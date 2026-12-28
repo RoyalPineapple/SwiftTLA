@@ -114,8 +114,8 @@ package enum WiredSystemSyntax {
             /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
             /// model under its own name.
             package let outputs: [String]
-            /// The own process's `@Step` methods that call or read an `@Owned` member. The own part's machine keeps each
-            /// with an empty body; the step runs in place on the whole struct.
+            /// The owner's `@Step` methods that reach an `@Owned` member. The storage view
+            /// omits their bodies, and the checked operation runs on the holder.
             package var memberSteps: [String] = []
             /// Complete owner facts for dispatch and formal names, and the same facts
             /// indexed by the declarations retained for native storage.
@@ -185,7 +185,7 @@ package enum WiredSystemSyntax {
                 // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
                 && !holdsOnlyOwned
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
-                // Its process's turns run on its own machine loaded from the struct.
+                // Each linked turn must identify a single site on the authored struct.
                 && (own?.hasProcess != true || own.map {
                     $0.checked.processes.count == 1 && $0.checked.processes.first?.family == nil
                         && $0.checked.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
@@ -407,7 +407,7 @@ package enum WiredSystemSyntax {
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
     private static let generatedNames: Set<String> = [
-        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "OwnMachine", "Delivery",
+        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "Delivery",
         "Configuration"
     ]
 

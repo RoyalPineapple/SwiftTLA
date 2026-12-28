@@ -16,11 +16,8 @@ import SwiftTLACompilerSupport
 /// A model with members is a member of other models: its `Machine` is its `Interleaving`, whose `SystemEffects` are
 /// the outputs of its own part.
 ///
-/// A model's own state and `@Action` methods are one more box, the first, with the role `self`: its machine is the
-/// `OwnMachine` that the plain pipeline generates from the struct without its members (`ownPart`). Its actions and the
-/// effects it requests are passthroughs of that box under their own names. A step of an own action runs the author's
-/// method on the whole struct, which may read and call the members: the specification's `load`, `perform` and
-/// `store` load, run and store it back.
+/// The holder's inputs and process sites are typed operations on the same struct that owns its members.
+/// Only real children need member storage. The scheduler retains the formal role and site of each turn.
 extension SwiftBackend {
     /// The name of the system's checked machine.
     static let systemMachineName = "Interleaving"
@@ -52,15 +49,13 @@ extension SwiftBackend {
         let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
         let steps = system.own?.memberSteps ?? []
         let part = try own?.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching,
-                                   hasKey: system.holdsOnlyOwned || system.holdsOnlyLinked, valueStep: system.holdsOnlyOwned)
-        let whole = !steps.isEmpty || (!system.holdsOnlyOwned && system.own?.hasProcess == true
-            && part.map { SwiftEmitter(model: $0).turnsNotInPlace().isEmpty } == true)
+                                   hasKey: true, valueStep: true)
         let source = try ownerEnabledness(system, own: own)
             + heldSteps(system, receipt: receipt, host: host)
             + systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
-                                compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity, whole: whole)
+                                compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
-            + linkedHolderSource(system, host: host, own: own, capacity: capacity)
+            + linkedHolderSource(system, own: own, capacity: capacity)
         guard let own, let part else {
             let surface = system.holdsOnlyOwned ? SwiftEmitter.noInputStep + "\n" : ""
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
@@ -70,17 +65,8 @@ extension SwiftBackend {
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
         }
-        // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
-        // run would stop where a turn cannot be taken.
-        if !steps.isEmpty, let stuck = SwiftEmitter(model: part).turnsNotInPlace().first {
-            throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
-                + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
-                + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
-                source: host.name)
-        }
-        guard system.holdsOnlyOwned else { return try members(for: part) + nativeDeclarations(source) }
         var emitter = SwiftEmitter(model: part)
-        var declarations = try emitter.ownerDeclarations()
+        var declarations = try emitter.ownerDeclarations(for: system)
         declarations += try emitter.ownedInitialDeclarations(for: system)
         declarations += try emitter.ownerTurnDeclarations()
         return declarations + (try nativeDeclarations(source))
@@ -1283,7 +1269,6 @@ extension SwiftBackend {
         }
 
         // Match the envelope once. Actions that call members must run on the whole holder.
-        // The own part's machine models such actions as empty, so never route them through it.
         let actions = system.own?.actions ?? []
         guard !actions.isEmpty else { return (take, "return false") }
         let matches = actions.map { ".\(name(WiredSystemSyntax.inputCaseName($0)))(let _own)" }
@@ -1780,27 +1765,7 @@ extension SwiftBackend {
     /// Each step is the author's method called on the struct (`_LinkedHolding.step`): what it sends through `$m` is
     /// what it says on the link `m`, and what it says through `outputs` stays in its outbox. `_sends` is the most each
     /// step can send on each link from its checked row.
-    /// The own actions that answer a caller who awaits them: each one's case of the model's `Machine.Action`, and its
-    /// answer, the author's method called on the struct `model` in place.
-    static func ownAnswers(_ system: WiredSystemSyntax.System, host: StructDeclSyntax)
-        -> [(pattern: String, reply: (_ model: String) -> String)] {
-        guard let own = system.own else { return [] }
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        let answering = Set(host.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .filter { $0.signature.returnClause != nil }.map(\.name.text))
-        return zip(own.actions, own.actionLabels).compactMap { action, labels in
-            guard answering.contains(action) else { return nil }
-            let values = labels.indices.map { "_\($0)" }
-            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
-            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return (".\(name(WiredSystemSyntax.inputCaseName(action)))(.\(name(action))\(pattern))", { model in
-                "SwiftTLA._linkedResult(\(model).\(name(action))(\(arguments.joined(separator: ", "))), "
-                    + "operation: Self.\(name("_LinkedOperation_" + action)))"
-            })
-        }
-    }
-
-    static func linkedHolderSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?, capacity: Capacity)
+    static func linkedHolderSource(_ system: WiredSystemSyntax.System, own compiled: MacroCompilation?, capacity: Capacity)
         throws -> String {
         guard system.holdsOnlyLinked, let own = system.own else { return "" }
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -1911,7 +1876,7 @@ extension SwiftBackend {
                              delivers: { _Input.\(role)($0) }, \(carries))
                 """)
         }
-        // Its process's turns, numbered as its own machine numbers them, each the author's `@Step` method.
+        // The schedule preserves the one-based sites of the authored process.
         let turnMethods = (compiled?.insideTurnActions ?? []).map { compiled?.methods[$0.compiledAction]?.name }
         let hasTurns = own.hasProcess && !turnMethods.isEmpty
         // Each turn's name, as the export writes it: its `@Step` method's (as `ownTurnNames` names a holder's of owned members).
@@ -1923,17 +1888,13 @@ extension SwiftBackend {
         // With owned members, a turn is the own process's or an owned member's (`ownedTurnMembers`).
         let ownedTurns = owned.isEmpty ? nil : try ownedTurnMembers(owned, system: system, hasTurns: hasTurns,
                                                                   capacity: capacity, turnNames: turnNames)
-        // An own action a caller awaits answers on the struct, in place, inside one step of the holder.
-        let answers = ownAnswers(system, host: host).map { answer in
-            "case \(answer.pattern):\n_sent = SwiftTLA._LinkedHolding.step(&self) {\n_reply = try \(answer.reply("$0"))\n}"
-        }
         if !awaits.isEmpty {
             // Validate and install only the continuation. Keep the actual doors,
             // queues and owned values on the same holder.
             inputCases.append("case _answer(SwiftTLA.TransitionEffectObservation, SwiftTLA.LinkedReturnAddress)")
             applies.append("""
                 case ._answer(let _reply, let _address):
-                    do { try OwnMachine._heldReceiving(_reply, address: _address, on: &self) }
+                    do { try Self._heldReceiving(_reply, address: _address, on: &self) }
                     catch { return false }
                     _sent = []
                 """)
@@ -1975,7 +1936,7 @@ extension SwiftBackend {
             public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in OwnMachine._heldTurns { try _visit(_turn) }
+                for _turn in Self._heldTurns { try _visit(_turn) }
             }
             @_documentation(visibility: internal)
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
@@ -1984,7 +1945,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _sent = SwiftTLA._LinkedHolding.step(&self) {
-                    guard try OwnMachine._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
+                    guard try Self._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
                 }
                 guard let _sent else { return false }
                 \(record)
@@ -2039,7 +2000,7 @@ extension SwiftBackend {
             public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}
             """
         let ownChecked = own.checked
-        // Its own marks, read from its struct without its members: its whole next step, its process, its actions. Its
+        // Owner marks cover the next step, the process and the actions. Its
         // members write their own, and the composer promises each mailbox's delivery. Its turns are its process's steps
         // in `turnMethods` order; a holder whose turn the gate can't name writes none, so its claims stay undecided.
         let fairness = ownChecked.model.map { model -> [String] in
@@ -2154,20 +2115,6 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { ._action(_action) }
             \(holderInputs(system))
-            \(answers.isEmpty ? "" : """
-            @_documentation(visibility: internal)
-            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
-                guard case ._action(let _action) = _input else { return nil }
-                var _reply: SwiftTLA.TransitionEffectObservation?
-                let _sent: [SwiftTLA._LinkedHolding.Sent]?
-                switch _action {
-                \((answers + ["default: return nil"]).joined(separator: "\n"))
-                }
-                guard let _sent, let _reply else { return nil }
-                _swiftTLARecordSent(_sent)
-                return _reply
-            }
-            """)
             \(awaits.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static func _linkedAnswered(_ _reply: SwiftTLA.TransitionEffectObservation, to _address: SwiftTLA.LinkedReturnAddress)
@@ -2192,11 +2139,11 @@ extension SwiftBackend {
         // A surrounding holder reserves against the whole role path. The local
         // process occupies box zero even when its enum case crosses a mixed boundary.
         var sites = hasTurns ? ["case ._own(let site): .init(number: site, box: 0, turn: site)"] : []
-        var visits = hasTurns ? ["for _turn in OwnMachine._heldTurns { try _visit(._own(_turn)) }"] : []
+        var visits = hasTurns ? ["for _turn in Self._heldTurns { try _visit(._own(_turn)) }"] : []
         var takes = hasTurns ? ["""
             case ._own(let _turn):
                 _sent = SwiftTLA._LinkedHolding.step(&self) {
-                    guard try OwnMachine._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
+                    guard try Self._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
                 }
             """] : []
         var names = hasTurns ? ["""

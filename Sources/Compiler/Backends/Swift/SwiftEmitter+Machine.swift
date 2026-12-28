@@ -200,6 +200,7 @@ extension SwiftEmitter {
         if let positions = try authoredProcessDeclarations() {
             declarations += try nativeDeclarations(positions)
         }
+        declarations += try processReceivingDeclarations()
         let fields = keptDeclarations()
         if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
         let turns = try checkedMemberTurns()
@@ -514,8 +515,8 @@ extension SwiftEmitter {
         return declarations
     }
 
-    mutating func ownerDeclarations() throws -> [DeclSyntax] {
-        var declarations = try valueStepMembers()
+    mutating func ownerDeclarations(for system: WiredSystemSyntax.System) throws -> [DeclSyntax] {
+        var declarations = try valueStepMembers(holder: system)
         if model.authoredHeader?.actions == nil { declarations += try actionDeclarations() }
         if let effects = model.effectsType {
             declarations += try nativeDeclarations("public typealias Effects = \(effects).Declaration")
