@@ -1079,7 +1079,7 @@ extension SwiftEmitter {
             identityCases.append((name: api.swiftIdentifier,
                 types: bindings.map { program.bindingTypes[$0.binder]! }))
             let parameters = try bindings.map { binding in
-                "\(binding.argumentPrefix)\(try swiftType(program.bindingTypes[binding.binder]!))"
+                "\(binding.declarationPrefix)\(try swiftType(program.bindingTypes[binding.binder]!))"
             }.joined(separator: ", ")
             return "case \(api.swiftIdentifier)" + (parameters.isEmpty ? "" : "(\(parameters))")
         }.joined(separator: "\n")
@@ -2757,7 +2757,7 @@ extension SwiftEmitter {
                 // The resolved call lists its arguments in the order of the action's parameters.
                 let arguments = try zip(action.bindings, call.arguments).compactMap { binding, value -> String? in
                     guard binding.isPublic else { return nil }
-                    return "\(binding.swiftIdentifier): \(try literal(value, as: program.bindingTypes[binding.binder]!))"
+                    return "\(binding.argumentPrefix)\(try literal(value, as: program.bindingTypes[binding.binder]!))"
                 }
                 let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                 name = FormalActionCall(
@@ -2774,7 +2774,7 @@ extension SwiftEmitter {
                     loops.append("for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {")
                     let apiBinding = action[binding.binder]
                     if apiBinding.isPublic {
-                        arguments.append("\(apiBinding.swiftIdentifier): \(binder(binding.binder))")
+                        arguments.append("\(apiBinding.argumentPrefix)\(binder(binding.binder))")
                     }
                 }
                 let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")

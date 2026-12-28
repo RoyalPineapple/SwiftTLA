@@ -31,7 +31,7 @@ extension SwiftEmitter {
             let pattern = ".\(name)" + payload(values.map { "let " + $0 })
             if !allInputs {
                 let fields = try bindings.map { binding in
-                    "\(binding.argumentPrefix)\(try swiftType(bindingType(binding.binder)))"
+                    "\(binding.declarationPrefix)\(try swiftType(bindingType(binding.binder)))"
                 }
                 let carried = zip(bindings, values).map { binding, value in binding.argumentPrefix + value }
                 requests.append("case \(name)\(payload(fields))")
