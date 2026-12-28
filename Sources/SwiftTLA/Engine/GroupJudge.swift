@@ -288,7 +288,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1161,7 +1161,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("08271259bf11de218278f1e432dde40b02924177dd8f0af1f37ebb7c8ee86294", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ab28473902df03b7572c4e0594c3bab996849349bd7e2dfc2a1e1ad4c4b8c211", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

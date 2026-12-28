@@ -1132,7 +1132,7 @@ package struct NumericFold {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .cancel, for: selected, visit)
@@ -1602,7 +1602,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("c44cc566ffbb90a61a51d9117dad6265737ea3b9806e6f942404c66be8185042", _build, [])
+        return ("8ba37eeba00128b1d3a45a4770dda3af7d42a9a9be9afade8a05935006ac6be9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

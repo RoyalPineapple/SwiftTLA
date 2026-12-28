@@ -104,7 +104,7 @@ extension SwiftEmitter {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            \(program.layout.parameters.isEmpty ? "return try .init(validating: [])"
+            \(program.layout.parameters.isEmpty ? "return try SwiftTLA._nativeFormalProjection([])"
                 : "return try configuration.formalParameters()")
         }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
@@ -252,7 +252,7 @@ extension SwiftEmitter {
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
             @_documentation(visibility: internal)
             public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                             _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                             _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
                 switch number {
                 \(insideCases.joined(separator: "\n"))
                 default: return

@@ -1048,7 +1048,7 @@ struct RetainedClaims {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .advance, for: selected, visit)
@@ -2144,7 +2144,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("175414359e86c32f164fdf7e32299d82731ab6247d04b24949f778e6f2294ef5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("a2185cf2826dce009661570d20700827d8a594e2cc150c2798e839b27b7aae9e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

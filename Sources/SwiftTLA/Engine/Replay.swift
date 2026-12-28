@@ -341,7 +341,7 @@ struct Replay {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1354,7 +1354,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("8223b23bdfcd7d1fbd54c4c402e2af53e16abe2aeb187c502df3b061956b3c46", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("984dc8a6655cde684e09a005b1e186c7bbb196ab878cfc5357601d6fb1b0d1d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

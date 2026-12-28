@@ -1560,7 +1560,7 @@ package struct VisibleSymbols {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .nextModule, for: selected, visit)
@@ -2121,7 +2121,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("fdd23da4eb804cfa2dd7d35fafce5f70be8e83e3cecea454e82e640a2f597f82", _build, [])
+        return ("13b5c6bea0d4d1f2845f9a376bf834add30f50dec07c4344a1e4fe50837242d7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -356,7 +356,7 @@ package struct PublicActionVerdict {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1330,7 +1330,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4cfa5d9475142a22a15ef90107eff946f557ac23ada05358ac2ae51c473a2cb4", _build, [])
+        return ("1aa8f6a8dc01d30c265cff8cc048a8f6f5795816801afa5bed4ced3924e334a6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

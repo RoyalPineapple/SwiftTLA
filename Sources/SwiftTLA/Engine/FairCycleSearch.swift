@@ -1015,7 +1015,7 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -2127,7 +2127,7 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .start, for: selected, visit)
@@ -2971,7 +2971,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("3fa862ac23353089f75a2f0c7e140f1420d00d4f1932612da9037d301d828bb0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1e0bf831892d6fae9b0d2df361cc1022997986ba411b4f90a763fe18244535df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

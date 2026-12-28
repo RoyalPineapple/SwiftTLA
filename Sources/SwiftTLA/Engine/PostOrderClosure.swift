@@ -1459,7 +1459,7 @@ package struct PostOrderClosure {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .walk, for: selected, visit)
@@ -2002,7 +2002,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("6ce7bd34fcce42ba7f30a4ff6887bcfef055284888f69ae9ebaae75dcf903461", _build, [])
+        return ("8f629a2da99d84f8ca5221131dde6efc5b80bd5de8c4c3b90183a2829dd7e55d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

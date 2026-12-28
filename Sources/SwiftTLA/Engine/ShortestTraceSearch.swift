@@ -1836,7 +1836,7 @@ package struct ShortestTraceSearch {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .admit, for: selected, visit)
@@ -2548,7 +2548,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("ddf8860a720b2af797d32c21ad6798d4aa0337f1d51b73b3e9f9e7ce7c818cf5", _build, [])
+        return ("175c9de5d4a43bcf284b3ad467b7a496ba88bac3a050587ead0f59ab54259e50", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1503,7 +1503,7 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .nextLeft, for: selected, visit)
@@ -2073,7 +2073,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("45855996bfc000fd689b08572efdfc96057476d078fe526da3547dcef7eb369e", _build, [])
+        return ("50b3ede80371c5128f74b3576d846f5e05bfadccce6646d0b3985e25dfe48f16", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
