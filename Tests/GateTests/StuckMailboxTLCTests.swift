@@ -62,3 +62,25 @@ struct StuckMailboxTLCTests {
         }
     }
 }
+
+extension CheckedOutputTLCTests {
+    @Test func unrelatedActivityCannotDrainFullMailboxes() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("CheckFixtures/EchoDeskFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        for name in ["EchoForeverDesk", "DrainedDesk"] {
+            let model = try #require(result.models.first { $0.name.swift == name })
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let (status, stdout, _) = try runTLC(model, in: directory)
+            if name == "EchoForeverDesk" {
+                #expect(status != 0)
+                #expect(stdout.contains("roomReturns") && stdout.contains("Back to state"), "\(stdout)")
+            } else {
+                #expect(status == 0, "\(stdout)")
+            }
+        }
+    }
+}
