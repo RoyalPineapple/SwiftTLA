@@ -303,7 +303,10 @@ struct OrderedValidationVisitorTests {
                     return true
                 }
                 let keys = raw.map(MachineStepKey<Bell>.init)
-                let accepted = try #require(transitions[source.snapshot])
+                guard let accepted = transitions[source.snapshot] else {
+                    Issue.record("The retained graph is missing the inspected source")
+                    return raw
+                }
                 #expect(accepted.map(\.action) == keys.map(\.action))
                 #expect(accepted.map(\.target) == keys.map(\.snapshot))
                 if let runs {
