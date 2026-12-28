@@ -285,7 +285,7 @@ def supplemental_receipts():
 
 
 def check_supplemental_receipts(log):
-    """Compare the two product logs together. The scheduling run emits no probe."""
+    """Compare the two product logs together. The serial Checker batches are reconciled separately."""
     expected = Counter(supplemental_receipts())
     actual = Counter(line for line in log.splitlines() if line.startswith(("Camera discard check · ", "Semantic probe · ")))
     if actual != expected:
@@ -360,7 +360,7 @@ def reconcile(native, formal=None):
 
 
 PRODUCTS = ("SwiftTLATests", "SwiftTLAGateTests")
-SCHEDULING = "SystemSchedulingModelTests/tlcChecksTheClaims"
+SERIAL_TLC = {"SystemSchedulingModelTests/tlcChecksTheClaims", "CheckerSelfCheckTests/comparesSmallGraphs"}
 
 
 def observed(path, *, native=False):
@@ -473,15 +473,15 @@ def supplement(ordinary, observed_in=None):
     supplemental = {selector(test) for group in pending.values() for test in group}
     if mandatory & discovered.keys():
         raise ValueError("A mandatory probe was selected in the native run too")
-    for method in {SCHEDULING} | supplemental:
+    for method in SERIAL_TLC | supplemental:
         if discovered[method] != 1:
             raise ValueError(f"missing or ambiguous probe: {method}")
-    serial = {test for test in pending[PRODUCTS[0]] if selector(test) == SCHEDULING}
+    serial = {test for test in pending[PRODUCTS[0]] if selector(test) in SERIAL_TLC}
     pending[PRODUCTS[0]] -= serial
-    if not serial or not all(pending.values()):
-        raise ValueError("empty scheduling or supplemental product selection")
+    if {selector(test) for test in serial} != SERIAL_TLC or not all(pending.values()):
+        raise ValueError("incomplete serial or empty supplemental product selection")
     if observed_in is None:
-        return exact_filter(supplemental - {SCHEDULING})
+        return exact_filter(supplemental - SERIAL_TLC)
     pending["scheduling"] = serial
     for leg, expected in pending.items():
         finished, skipped = observed(observed_in / f"{leg}.jsonl")
@@ -495,6 +495,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--filter", action="store_true")
+    mode.add_argument("--serial-tlc", action="store_true")
     mode.add_argument("--log", type=Path)
     mode.add_argument("--native", type=Path)
     mode.add_argument("--supplement", type=Path, metavar="ORDINARY")
@@ -504,6 +505,8 @@ if __name__ == "__main__":
         parser.error("--observed needs --supplement or --log")
     if args.filter:
         print(exact_filter({test for test, _ in cases()}))
+    elif args.serial_tlc:
+        print(exact_filter(SERIAL_TLC))
     elif args.native:
         reconcile(args.native)
         directory = args.native.parent

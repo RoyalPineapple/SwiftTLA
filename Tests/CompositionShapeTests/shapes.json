@@ -87,7 +87,7 @@
   "name": "T_OC_NNS",
   "member": "M_NNS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "T_L1_NNS",
@@ -111,7 +111,7 @@
   "name": "WO_OC_NNS",
   "member": "M_NNS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WO_L1_NNS",
@@ -135,7 +135,7 @@
   "name": "WL_OC_NNS",
   "member": "M_NNS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_L1_NNS",
@@ -243,7 +243,7 @@
   "name": "T_OC_NOS",
   "member": "M_NOS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "T_L1_NOS",
@@ -267,7 +267,7 @@
   "name": "WO_OC_NOS",
   "member": "M_NOS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WO_L1_NOS",
@@ -291,7 +291,7 @@
   "name": "WL_OC_NOS",
   "member": "M_NOS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_L1_NOS",
@@ -525,7 +525,7 @@
   "name": "WL_OC_PNN",
   "member": "M_PNN",
   "copies": "p.ms",
-  "gap": "deliversToABusyMember"
+  "gap": null
  },
  {
   "name": "WL_L1_PNN",
@@ -555,7 +555,7 @@
   "name": "T_OC_PNS",
   "member": "M_PNS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "T_L1_PNS",
@@ -579,7 +579,7 @@
   "name": "WO_OC_PNS",
   "member": "M_PNS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WO_L1_PNS",
@@ -603,7 +603,7 @@
   "name": "WL_OC_PNS",
   "member": "M_PNS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_L1_PNS",
@@ -675,7 +675,7 @@
   "name": "WL_O1_PNA",
   "member": "M_PNA",
   "copies": null,
-  "gap": "deliversToABusyMember"
+  "gap": null
  },
  {
   "name": "WL_OC_PNA",
@@ -789,7 +789,7 @@
   "name": "T_OC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "T_L1_POS",
@@ -813,7 +813,7 @@
   "name": "WO_OC_POS",
   "member": "M_POS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WO_L1_POS",
@@ -837,7 +837,7 @@
   "name": "WL_OC_POS",
   "member": "M_POS",
   "copies": "p.ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_L1_POS",
@@ -909,7 +909,7 @@
   "name": "WL_O1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "deliversToABusyMember"
+  "gap": null
  },
  {
   "name": "WL_OC_POA",
@@ -1143,7 +1143,7 @@
   "name": "WL_O1_PLA",
   "member": "M_PLA",
   "copies": null,
-  "gap": "deliversToABusyMember"
+  "gap": null
  },
  {
   "name": "WL_OC_PLA",

@@ -201,8 +201,8 @@ to find the broken result and refused message in the mutated services.
   function and case events for comparison with the ordinary run on the
   same tree. Ordinary CI runs the 137 required probe observations separately
   from its native methods. Both runs isolate LinkedRunTests and
-  ConcurrentNativeCheckTests. The tool-enabled run isolates the scheduling
-  comparison too. It cannot replace a full CI result.
+  ConcurrentNativeCheckTests. The tool-enabled run checks scheduling and the 34 Checker
+  batches together in one serial invocation. It cannot replace a full CI result.
   - `LivenessSelfCheckTests` splits 512 masks across 16 ranges. Each mask
     keeps all eight goals. The ordinary job checks all 4,096 row identities.
   - `CheckerSelfCheckTests` checks all 4,128 inputs natively. Compare the 34 ordered

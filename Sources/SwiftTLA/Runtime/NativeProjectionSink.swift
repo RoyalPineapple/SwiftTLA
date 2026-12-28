@@ -90,7 +90,11 @@ public struct _NativeProjectionCollector: _NativeProjectionSink {
     private var entries: [TLAStateProjection.Entry] = []
     private var value: TLAValue?
 
-    public init() {}
+    private let omittingHolderOutputs: Bool
+
+    public init() { omittingHolderOutputs = false }
+    init(omittingHolderOutputs: Bool) { self.omittingHolderOutputs = omittingHolderOutputs }
+
     private static func project<T>(_ input: T, _ write: (T, inout Self) throws -> Void) throws -> TLAValue {
         var child = Self()
         try write(input, &child)
@@ -144,6 +148,9 @@ public struct _NativeProjectionCollector: _NativeProjectionSink {
         value = .function(result)
     }
     public mutating func field<T>(_ token: TLAStateProjection.Token, _ value: T, _ write: (T, inout Self) throws -> Void) throws {
+        // The holder routes its requests within the turn. Identify the compiler's
+        // typed outbox even when an authored field owns the usual formal name.
+        if omittingHolderOutputs && T.self == [TransitionEffectObservation].self { return }
         entries.append(.init(token: token, value: try Self.project(value, write)))
     }
     public func projection() throws -> TLAStateProjection { try TLAStateProjection(validating: entries) }
