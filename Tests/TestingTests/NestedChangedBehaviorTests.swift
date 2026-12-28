@@ -18,12 +18,11 @@ struct NestedChangedBehaviorTests {
         let relay = try root.snapshot.members[relayIndex].machine(as: Relay.self)
         let chimeIndex = try #require(ConfiguredBoundaryRelay._SwiftTLASystem.members.firstIndex { $0.role == "chime" })
         let chime = try ConfiguredBoundaryChime.Machine.makeMachine(configuration: .init(debugLimit: debugLimit, reply: reply))
-        var local = relay.snapshot.members
-        local[chimeIndex] = SystemMemberState(chime)
-        let installed = Relay(members: local, queues: relay.snapshot.queues, configuration: relay.snapshot.configuration)
-        var members = root.snapshot.members
-        members[relayIndex] = SystemMemberState(installed)
-        return Machine(members: members, queues: root.snapshot.queues, configuration: root.snapshot.configuration)
+        var installed = relay
+        installed.snapshot.members[chimeIndex] = SystemMemberState(chime)
+        var changed = root
+        changed.snapshot.members[relayIndex] = SystemMemberState(installed)
+        return changed
     }
 
     private func check(_ root: Machine, plan: LinkedSearch, request: CheckRequest<Machine>, expected: Int) throws {

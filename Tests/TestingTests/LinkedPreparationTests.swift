@@ -131,7 +131,7 @@ struct LinkedPreparationTests {
             for edge in edges {
                 recorded.insert(.init(source: from, action: edge.action, target: try plan.key(edge.target)))
             }
-            let machine = Machine(members: source.members, queues: source.queues, configuration: source.configuration)
+            let machine = Machine(snapshot: source)
             for step in try machine.observedTurns() {
                 let target = try plan.key(step.machine.snapshot)
                 let turn = try step.machine._recordedTurn(step.action, from: source, to: step.machine.snapshot,

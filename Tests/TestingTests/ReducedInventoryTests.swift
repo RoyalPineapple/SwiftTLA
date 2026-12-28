@@ -103,7 +103,7 @@ struct ReducedInventoryTests {
         #expect(try Set(full.states.map(plan.key)) == Set(reduced.states.map(plan.key)))
 
         func row(_ snapshot: SystemSnapshot, in graph: ReachabilityGraph<Machine>) throws -> Set<Edge> {
-            let machine = Machine(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
+            let machine = Machine(snapshot: snapshot)
             let steps = try machine.observedTurns()
             let actual = try Set(steps.map { GraphEdge(action: $0.action, target: try plan.key($0.machine.snapshot)) })
             let recorded = try Set((graph.transitions[snapshot] ?? []).map {
