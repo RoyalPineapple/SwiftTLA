@@ -39,15 +39,22 @@ extension Gate {
     package static func processReceivers(in model: StructDeclSyntax) -> Set<SyntaxIdentifier> {
         var pass = Pass(model: model, nestedInModel: false, modelNames: builtInModels)
         _ = pass.processMethods()
-        return Set(pass.receivers.keys)
+        return Set(pass.receivers.map(\.id))
     }
 
     static func authoring(
         in model: StructDeclSyntax, nestedInModel: Bool, modelNames: Set<String> = Gate.builtInModels
-    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], receivers: [SyntaxIdentifier: String]) {
+    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], receivers: [Int: String]) {
         var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run()
-        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, pass.receivers)
+        // The engine expands a detached declaration. Receiver identifiers belong to the
+        // gate's folded tree, but their byte offsets within the model survive both operations.
+        let start = model.positionAfterSkippingLeadingTrivia.utf8Offset
+        var sites: [Int: String] = [:]
+        for token in pass.receivers {
+            sites[token.positionAfterSkippingLeadingTrivia.utf8Offset - start] = token.spelling
+        }
+        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, sites)
     }
 
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
@@ -110,7 +117,7 @@ private struct Pass {
     let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
     var awaited: [String: Set<String>] = [:]
-    var receivers: [SyntaxIdentifier: String] = [:]
+    var receivers: [TokenSyntax] = []
     private(set) var allowed: Set<SyntaxIdentifier> = []
     private var withoutAwaits: Set<SyntaxIdentifier> = []
 
@@ -296,7 +303,7 @@ private struct Pass {
             }
             // Swift type-checks every lexical await. Only reachable turns require a return wire.
             for call in calls.linked {
-                if let token = call.receiver { receivers[token.id] = token.spelling }
+                if let token = call.receiver { receivers.append(token) }
             }
             // The local call graph omits linked receivers. Both kinds suspend a procedure.
             if calls.calls.isEmpty { withoutAwaits.insert(next.id) }

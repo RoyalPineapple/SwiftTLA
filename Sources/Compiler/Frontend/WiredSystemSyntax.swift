@@ -532,7 +532,7 @@ package enum WiredSystemSyntax {
             + models + configuration.map(\.site) + (built.initializer.map { [$0.id] } ?? [])
             + handlers.map { Syntax($0.declaration).id })
         // A handler is own code: it may not call or read a linked member either.
-        let receivers = Set(checked.receivers.keys)
+        let receivers = checked.receiverIDs(in: system)
         let sendSites = try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), handlers: handlers,
             removed: removed.subtracting(claimIDs).subtracting(handlers.map { $0.declaration.id }), receivers: receivers)
         // Include claims in the same transitive dependency analysis as the

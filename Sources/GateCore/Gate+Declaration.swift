@@ -229,7 +229,19 @@ extension Gate {
         /// The model's own processes in reading order.
         package var processes: [Model.Process]
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
-        package let receivers: [SyntaxIdentifier: String]
+        let receivers: [Int: String]
+
+        /// Rebind only the exact receivers checked by the authoring pass, never every use of a service name.
+        package func receiverIDs(in declaration: StructDeclSyntax) -> Set<SyntaxIdentifier> {
+            let start = declaration.positionAfterSkippingLeadingTrivia
+            return Set(receivers.compactMap { offset, spelling in
+                let location = start.advanced(by: offset)
+                guard let token = declaration.token(at: location), token.positionAfterSkippingLeadingTrivia == location,
+                      (token.identifier?.name ?? token.text) == spelling else { return nil }
+                return token.id
+            })
+        }
+
         package var witnessServices: Set<String> { Set(receivers.values) }
         package let procedureNames: Set<String>
         /// Header spellings for the async twins, even when a step body refers to a sibling.
