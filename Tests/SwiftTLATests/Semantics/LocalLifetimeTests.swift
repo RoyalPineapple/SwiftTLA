@@ -5,7 +5,7 @@ import Testing
 
 struct LocalLifetimeTests {
     private func caller(_ key: Int, lifetime: Int = 1, process: Int = 1, site: Int = 1) -> LeasePool.Caller {
-        .init([7, 1], key: key, lifetime: lifetime, process: process, site: site)
+        LeasePool.caller(path: [7, 1], key: key, lifetime: lifetime, process: process, site: site)
     }
 
     @Test func aliasesShareOnePoolButDistinctEndpointsCanUseTheSameTicket() throws {
@@ -17,7 +17,10 @@ struct LocalLifetimeTests {
         let eastCall = try east.reserve(0, for: first)
         #expect(westCall.address != eastCall.address)
         #expect(west.route(eastCall) == .invalid)
-        #expect(west.route(.init(westCall.address, caller: second)) == .invalid)
+        var unrelated = LeasePool(endpoint: 1, tickets: [0], callers: [second])
+        let forged = try unrelated.reserve(0, for: second)
+        #expect(forged.address == westCall.address)
+        #expect(west.route(forged) == .invalid)
         #expect(throws: Refusal(reason: "ticket unavailable")) { try west.reserve(0, for: second) }
         #expect(throws: Refusal(reason: "already waiting")) { try west.reserve(1, for: first) }
         let other = try west.reserve(1, for: second)
@@ -188,5 +191,11 @@ struct LocalLifetimeTests {
         }
         #expect(server.pending.isEmpty)
         #expect(requests.pending.isEmpty && replies.pending.isEmpty)
+    }
+}
+
+private extension LeasePool {
+    mutating func consume(_ call: Call) throws(Refusal) -> Disposition {
+        try consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
     }
 }

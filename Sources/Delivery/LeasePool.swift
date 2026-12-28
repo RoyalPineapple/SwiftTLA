@@ -15,6 +15,11 @@ public struct LeasePool {
         public let site: Int
     }
 
+    /// Construct a caller before the pool has acquired any tickets.
+    public static func caller(path: [Int], key: Int, lifetime: Int, process: Int, site: Int) -> Caller {
+        Caller(path: path, key: key, lifetime: lifetime, process: process, site: site)
+    }
+
     /// The physical return route. Capture it before handing the input to a child.
     public struct Address: Hashable, Sendable {
         public let endpoint: Int
@@ -106,30 +111,5 @@ public struct LeasePool {
     @Invariant var accounted: Bool {
         retired.allSatisfy { ticket in pending.keys.contains(ticket) }
             && pending.keys.allSatisfy { ticket in tickets.contains(ticket) }
-    }
-}
-
-// These overloads expose the value records to callers in other modules.
-public extension LeasePool.Caller {
-    init(_ path: [Int], key: Int, lifetime: Int, process: Int, site: Int) {
-        self.init(path: path, key: key, lifetime: lifetime, process: process, site: site)
-    }
-}
-
-public extension LeasePool.Address {
-    init(_ endpoint: Int, ticket: Int) {
-        self.init(endpoint: endpoint, ticket: ticket)
-    }
-}
-
-public extension LeasePool.Call {
-    init(_ address: LeasePool.Address, caller: LeasePool.Caller) {
-        self.init(address: address, caller: caller)
-    }
-}
-
-public extension LeasePool {
-    mutating func consume(_ call: Call) throws(Refusal) -> Disposition {
-        try consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
     }
 }
