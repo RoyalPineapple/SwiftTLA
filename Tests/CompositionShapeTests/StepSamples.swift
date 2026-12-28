@@ -27,7 +27,7 @@ extension SystemMemberMachine {
 extension SystemMachine {
     func offeredInputs() throws -> [Action] {
         var inputs: [Action] = []
-        try Spec.visitInputs(at: snapshot.members, configuration: snapshot.configuration) { action, event in
+        try Spec.visitInputs(at: snapshot.models) { action, event in
             if case .step = event { inputs.append(action) }
         }
         return inputs
