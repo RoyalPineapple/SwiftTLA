@@ -192,10 +192,12 @@ to find the broken result and refused message in the mutated services.
 - **Train.** Run the remaining pinned-tool unit cases on the integrated
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
-  ci.yml with `tlc_backed_tests` runs every one of them: its `tlc-backed` leg
-  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed.
-  After the parallel tests it runs LinkedRunTests and the four scheduling model
-  comparisons separately, one case at a time, from the same build.
+  ci.yml with `tlc_backed_tests` builds only SwiftTLATests and SwiftTLAGateTests
+  and runs both products with pinned TLC. It runs LinkedRunTests,
+  ConcurrentNativeCheckTests and the scheduling model comparisons serially
+  from that same build. The TLC supplement has its own status. Pair it with
+  full CI on the same revision. For a stacked draft, dispatch CI once with
+  default inputs for the full check.
   - Whole Checker termination. `CheckerTerminationTLCTests` compares the
     composed Checker's graph and both progress claims with pinned TLC. It also
     removes fairness and withholds a replay confirmation in separate runs.
