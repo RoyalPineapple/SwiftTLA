@@ -56,11 +56,11 @@ struct ClaimReplayOrderTests {
     private let none = Trace(path: [], loop: [], edges: [])
 
     /// Distinct self-loops expose any replacement of the first witness.
-    private func ready() throws -> Checker.Machine {
-        var machine = try Checker.Machine.makeMachine(configuration: .init(
+    private func ready() throws -> CheckerRun {
+        var machine = CheckerRun(configuration: .init(
             budget: 2, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 3))
-        let arrival = Checker.Machine.Action.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
+        let arrival = Checker.StepInput.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
         _ = try machine.send(.start)
         _ = try machine.send(arrival)
         _ = try machine.send(.constraint(holds: true))
@@ -103,7 +103,7 @@ struct ClaimReplayOrderTests {
         }
     }
 
-    private func verify(_ answers: [TemporalStatus], from start: Checker.Machine) throws {
+    private func verify(_ answers: [TemporalStatus], from start: CheckerRun) throws {
         var machine = start
         let root = StateID(number: 1)
         for (index, status) in answers.enumerated() {
@@ -112,7 +112,7 @@ struct ClaimReplayOrderTests {
             var events = try machine.send(.judged(status: status, trace: evidence))
             if status == .violated {
                 try #require(events == [.confirm(from: root, to: root, edge: number)])
-                let waiting = try machine._liveState
+                let waiting = machine.checker
                 let before = expected(Array(answers.prefix(index)))
                 try #require(waiting.claim == -number && waiting.replay.replaying)
                 #expect(waiting.temporalStatus == before.0 && waiting.temporalTrace == before.1)
@@ -120,7 +120,7 @@ struct ClaimReplayOrderTests {
             }
             let after = expected(Array(answers.prefix(number)))
             let answer = Checker.Output.temporalVerdict(claim: .init(number: number), status: status, trace: evidence)
-            let current = try machine._liveState
+            let current = machine.checker
             #expect(current.temporalStatus == after.0 && current.temporalTrace == after.1)
             if number < answers.count {
                 #expect(current.claim == number + 1)
@@ -141,19 +141,19 @@ struct ClaimReplayOrderTests {
         let waiting = try machine.send(.judged(status: .violated, trace: candidate))
         let root = StateID(number: 1)
         try #require(waiting == [.confirm(from: root, to: root, edge: 2)])
-        let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.judged(status: .satisfied, trace: none)) }
-        #expect(machine.snapshot == before)
+        let before = machine.checker
+        #expect(throws: ComposedRefusal.self) { _ = try machine.send(.judged(status: .satisfied, trace: none)) }
+        #expect(machine.checker._sameTurnState(as: before))
         let failure = try machine.send(.stepped(taken: false))
         try #require(failure == [.checkerBug])
-        let model = try machine._liveState
+        let model = machine.checker
         #expect(!model.replay.replaying && model.temporalStatus == .unavailable && model.temporalTrace == none)
-        let after = machine.snapshot
+        let after = machine.checker
         for answer in [false, true] {
-            #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.stepped(taken: answer)) }
-            #expect(machine.snapshot == after)
+            #expect(throws: ComposedRefusal.self) { _ = try machine.send(.stepped(taken: answer)) }
+            #expect(machine.checker._sameTurnState(as: after))
         }
-        #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.judged(status: .violated, trace: candidate)) }
-        #expect(machine.snapshot == after)
+        #expect(throws: ComposedRefusal.self) { _ = try machine.send(.judged(status: .violated, trace: candidate)) }
+        #expect(machine.checker._sameTurnState(as: after))
     }
 }

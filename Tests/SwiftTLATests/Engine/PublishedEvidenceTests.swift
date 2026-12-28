@@ -170,10 +170,10 @@ extension PublishedEvidenceTests {
     @Test("The first stop and later shorter stop follow the finding, even when the last row exhausts the budget",
           arguments: [3, 4])
     func distinctStops(_ budget: Int) throws {
-        var machine = try Checker.Machine.makeMachine(configuration: .init(budget: budget, goals: 1, invariants: 1,
+        var machine = CheckerRun(configuration: .init(budget: budget, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: true, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 0))
-        let arrival = Checker.Machine.Action.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
+        let arrival = Checker.StepInput.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
         func review(_ bad: Bool) throws -> [Checker.Output] {
             _ = try machine.send(.constraint(holds: true))
             _ = try machine.send(.observedGoals(found: .init(members: [false])))
@@ -193,7 +193,10 @@ extension PublishedEvidenceTests {
         _ = try machine.send(arrival)
         _ = try machine.send(.identity(seen: 0, moved: false))
         let broken = try review(true)
-        try #require(broken == [.found(number: 1), budget == 3 ? .skipped : .admitted(state: .init(number: 4))])
+        // The child's admission is synchronous. Budget deferral is resolved after the finding.
+        let found = Checker.Output.found(number: 1)
+        let expected: [Checker.Output] = budget == 3 ? [found, .skipped] : [.admitted(state: .init(number: 4)), found]
+        try #require(broken == expected)
         _ = try machine.send(.expanded(stoppedWithMoves: true, stoppedWithout: false))
         var reports = try machine.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
         if budget == 4 {
@@ -213,22 +216,22 @@ extension PublishedEvidenceTests {
         try #require(reports == [
             .findings(findings: .init(sources: [2], firstBreaks: [1], stop: 2, lead: 0, leadStop: 3)), move
         ])
-        let initialReport = try machine._liveState
+        let initialReport = machine.checker
         try #require(initialReport.tracing == 1)
         let finding = try machine.send(.stepped(taken: true))
         try #require(finding == [.finding(number: 1, trace: first), move])
-        let firstStop = try machine._liveState
+        let firstStop = machine.checker
         try #require(firstStop.tracing == -2)
         let stop = try machine.send(.stepped(taken: true))
         try #require(stop == [.stopped(at: two, trace: first), .confirm(from: root, to: three, edge: 2)])
-        let secondStop = try machine._liveState
+        let secondStop = machine.checker
         try #require(secondStop.tracing == -3)
         let final = try machine.send(.stepped(taken: true))
         #expect(final == [
             .stopped(at: three, trace: shorter),
             .verdict(verdict: .broken(trace: shorter), goals: .init(reached: .init(members: [false]), searchedAll: budget == 4))
         ])
-        let done = try machine._liveState
+        let done = machine.checker
         #expect(done.tracing == 0 && done.leadTrace == shorter)
         #expect(done.explore.exploration.outcome == (budget == 4 ? .exhausted : .stateLimit))
     }

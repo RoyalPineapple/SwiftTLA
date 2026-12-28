@@ -411,9 +411,10 @@ public struct CheckerRun {
         return outputs
     }
 
-    var exploredGraph: StateGraph { held.model.checker.graph }
-    var searchedAll: Bool { held.model.checker.searchedAll }
-    var closedAllRows: Bool { held.model.checker.explore.exploration.outcome == .exhausted }
+    var checker: Checker { held.model.checker }
+    var exploredGraph: StateGraph { checker.graph }
+    var searchedAll: Bool { checker.searchedAll }
+    var closedAllRows: Bool { checker.explore.exploration.outcome == .exhausted }
 
     private(set) var findings: Findings?
     private(set) var found = 0
@@ -422,12 +423,12 @@ public struct CheckerRun {
     private(set) var answered: (ClaimID, TemporalStatus, Trace)?
     /// Original zero-based slots with an observed terminal different from the selected representative.
     var excludedSlots: Set<Int> = []
-    var checkedVisit: Int { held.model.checker.visits }
-    var waitingClaim: Int { max(0, held.model.checker.claim) }
+    var checkedVisit: Int { checker.visits }
+    var waitingClaim: Int { max(0, checker.claim) }
 
-    var level: Int { held.model.checker.explore.exploration.level }
-    var freezeHits: [Int] { held.model.checker.explore.hits }
-    var unfrozenMove: Bool { held.model.checker.explore.unfrozenMove }
+    var level: Int { checker.explore.exploration.level }
+    var freezeHits: [Int] { checker.explore.hits }
+    var unfrozenMove: Bool { checker.explore.unfrozenMove }
 
     /// One settled exchange for streaming, typed rows and buffered sides. Reports are ordered, not
     /// questions. A replay may settle into another confirmation, a report and a question in one turn.
