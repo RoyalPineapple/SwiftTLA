@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLADelivery
 
-typealias DeliveryQueue = Mailbox<Int>
+typealias DeliveryQueue = SwiftTLADelivery.Mailbox<Int>
 
 /// Two logical sends reach the same typed FIFO (shared), one returns to
 /// the source (head) and one reaches an independent FIFO (other).

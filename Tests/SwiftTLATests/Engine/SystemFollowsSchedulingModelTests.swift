@@ -95,7 +95,7 @@ struct SystemFollowsSchedulingModelTests {
         }
         let configuration = Self.configuration(Spec.self)
         for snapshot in graph.transitions.keys {
-            let system = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
+            let system = SystemMachine<Spec>(snapshot: snapshot)
             let count = SystemMachine<Spec>._systemInsideStepCount
             let taken = try (1..<count + 1).map { try system.insideStep($0) }
             let answers = try Self.answers(system)

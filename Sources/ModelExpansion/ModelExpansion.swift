@@ -232,8 +232,7 @@ extension ModelExpansion {
     /// a root or a domain for them. Gate admits Bool, Int and String here; only
     /// Bool has a whole-type input domain.
     private static func holderInputs(in model: StructDeclSyntax, header: Gate.ModelHeader) -> [DeclSyntax] {
-        let arguments = Set(header.valueParameters)
-        guard !arguments.isEmpty, header.modelParameters.isEmpty else { return [] }
+        guard !header.valueParameters.isEmpty, header.modelParameters.isEmpty else { return [] }
         var entries: [String] = [], reasons: [String] = []
         var inputs = 0
         for member in model.memberBlock.members {
@@ -241,8 +240,7 @@ extension ModelExpansion {
                   let action = header.action(of: method, in: model) else { continue }
             inputs += 1
             let needed = action.parameters.compactMap { parameter -> String? in
-                let type = parameter.type.trimmedDescription
-                guard parameter.domain == nil, arguments.contains(type) else { return nil }
+                guard let type = header.payloadArgument(parameter) else { return nil }
                 let message = "\(model.name.text) requires a value from its holder for '\(parameter.name)'. Supply an @In domain to check it alone."
                 let required = "\(type).self != Swift.Bool.self"
                 reasons.append("if \(required) { return \(String(reflecting: message)) }")
