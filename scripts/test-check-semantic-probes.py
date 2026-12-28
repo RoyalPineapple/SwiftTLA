@@ -196,18 +196,19 @@ class SupplementSelectionTests(unittest.TestCase):
         self.tlc = Path(temp.name) / "tlc"
         self.native.mkdir()
         self.tlc.mkdir()
-        self.serial = probes["SCHEDULING"]
+        self.serial = "SystemSchedulingModelTests/tlcChecksTheClaims"
+        self.checker = "CheckerSelfCheckTests/comparesSmallGraphs"
         self.pinned = {test for test, _ in cases}
         self.product, self.gate = probes["PRODUCTS"]
-        self.remaining = "CheckerSelfCheckTests/comparesSmallGraphs"
+        self.remaining = "CheckerTerminationTLCTests/negativeControls"
         self.extension = "CheckedOutputTLCTests/newExtension"
         self.write(self.native, self.product, ["NativeTests/count"],
-                   [self.remaining, self.serial, "OneStepBodyTests/compiledActionGrowth",
+                   [self.remaining, self.serial, self.checker, "OneStepBodyTests/compiledActionGrowth",
                     "EmitterGapBenchmarkTests/initialArrays", "ExternalFeatureCostTests/sample"])
         self.write(self.native, self.gate, [], [self.extension])
         self.write(self.tlc, self.product, [self.remaining])
         self.write(self.tlc, self.gate, [self.extension])
-        self.write(self.tlc, "scheduling", [self.serial])
+        self.write(self.tlc, "scheduling", [self.serial, self.checker])
 
     def write(self, folder, product, ran, skipped=()):
         module = self.product if product == "scheduling" else product.removeprefix("semantic-")
@@ -269,17 +270,29 @@ class SupplementSelectionTests(unittest.TestCase):
         pattern = re.compile(probes["supplement"](self.native))
         for test in [self.remaining, self.extension]:
             self.assertTrue(pattern.search(f"SwiftTLATests.{test}(arg:)"))
-        for test in [*self.pinned, self.serial, "LinkedRunTests/start", "ConcurrentNativeCheckTests/cancel",
+        self.assertEqual(probes["SERIAL_TLC"], {self.serial, self.checker})
+        for test in [*self.pinned, self.serial, self.checker, "LinkedRunTests/start", "ConcurrentNativeCheckTests/cancel",
                      "EmitterGapBenchmarkTests/initialArrays", "OneStepBodyTests/compiledActionGrowth",
                      "ExternalFeatureCostTests/sample", self.remaining + "Other"]:
             self.assertFalse(pattern.search(f"SwiftTLATests.{test}()"))
         with contextlib.redirect_stdout(io.StringIO()):
             probes["supplement"](self.native, self.tlc)
 
+    def test_serial_tlc_owns_both_methods_once(self):
+        for ran, skipped in [([self.serial], []), ([self.checker], []), ([self.serial], [self.checker]),
+                             ([self.serial, self.checker, self.remaining], [])]:
+            self.write(self.tlc, "scheduling", ran, skipped)
+            with self.assertRaises(ValueError):
+                probes["supplement"](self.native, self.tlc)
+        self.write(self.native, self.product, [self.checker], [self.serial, self.remaining])
+        with self.assertRaises(ValueError):
+            probes["supplement"](self.native)
+
     def test_supplement_needs_each_method_once(self):
         for ran, skipped in [([], []), ([self.remaining] * 2, []), ([], [self.remaining]),
                              ([self.remaining, next(iter(self.pinned))], []),
-                             ([self.remaining, self.serial], []), ([self.remaining, "Other/test"], [])]:
+                             ([self.remaining, self.serial], []), ([self.remaining, self.checker], []),
+                             ([self.remaining, "Other/test"], [])]:
             self.write(self.tlc, self.product, ran, skipped)
             with self.assertRaises(ValueError):
                 probes["supplement"](self.native, self.tlc)

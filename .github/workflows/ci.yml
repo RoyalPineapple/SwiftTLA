@@ -449,7 +449,9 @@ jobs:
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
               # Record the current full selection once before cutting over to the disjoint selectors.
               selection=(--filter 'SwiftTLATests|SwiftTLAGateTests' --skip 'LivenessSelfCheckTests/everyThreeStateGraph')
-              serial=(LinkedRunTests ConcurrentNativeCheckTests SystemSchedulingModelTests/tlcChecksTheClaims)
+              serial_tlc=$(python3 scripts/check-semantic-probes.py --serial-tlc)
+              test -n "$serial_tlc"
+              serial=(LinkedRunTests ConcurrentNativeCheckTests "$serial_tlc")
               serial_product=(--test-product SwiftTLATests) ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
@@ -536,13 +538,14 @@ jobs:
           fi
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
-          # Keep the linked actors' thread pool and the scheduling model's TLC process clear of the parallel suite.
+          # Keep the linked actors' thread pool and the scheduling and Checker TLC runs clear of the parallel suite.
           # Run every excluded filter separately from the same build, with its original timeout.
           for filter in "${serial[@]}"; do
             echo "::group::$filter"
             log=".build/test-diagnostics/swift-test-${filter//\//-}.log"
             events=()
-            if [[ "$filter" == SystemSchedulingModelTests/tlcChecksTheClaims ]]; then
+            if [[ "$filter" == "${serial_tlc:-}" ]]; then
+              log=.build/test-diagnostics/swift-test-scheduling.log
               events=(--event-stream-output-path .build/test-diagnostics/scheduling.jsonl --event-stream-version 0)
             else
               events=(--event-stream-output-path ".build/test-diagnostics/$filter.jsonl" --event-stream-version 0)
@@ -552,6 +555,10 @@ jobs:
             echo "::endgroup::"
             grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log"
             if grep -Eq ' (test|tests) skipped| skipped[ .]' "$log"; then exit 1; fi
+            # Keep the 34 TLC batch receipts in the same comparison log, exactly once.
+            if [[ "$filter" == "${serial_tlc:-}" ]]; then
+              cat "$log" >> .build/test-diagnostics/swift-test.log
+            fi
           done
           if [[ '${{ matrix.suite }}' == ordinary ]]; then
             python3 scripts/check-semantic-probes.py --native .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
