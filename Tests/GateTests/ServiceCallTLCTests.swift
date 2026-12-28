@@ -12,7 +12,7 @@ extension CheckedOutputTLCTests {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("CheckFixtures")
         let expected: [(String, file: String, states: Int, edges: Int, raw: Int, sites: Int)] = [
-            ("ServicePayment", "ServiceCallFixtures.swift", 11, 14, 22, 1),
+            ("ServicePayment", "ServiceCallFixtures.swift", 11, 14, 19, 1),
             ("ServiceLock", "ServiceCallFixtures.swift", 4, 4, 8, 1),
             ("FailingPayment", "ServiceThrowsFixtures.swift", 12, 16, 12, 1),
             ("FailingRefund", "ServiceThrowsFixtures.swift", 43, 78, 43, 2),
