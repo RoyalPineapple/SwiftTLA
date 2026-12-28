@@ -65,6 +65,7 @@ extension Model {
         for symmetry in symmetries { symmetry.domains.forEach(visit) }
         func visitTemporal(_ shape: Temporal.Shape) {
             switch shape {
+            case .all(let children): children.forEach(visitTemporal)
             case .alwaysStep(let selected, _, _, let predicate): visit(selected); visit(predicate)
             case .conditional(let test, let yes, let no): visit(test); visitTemporal(yes); visitTemporal(no)
             default: shape.conditions.forEach(visit)

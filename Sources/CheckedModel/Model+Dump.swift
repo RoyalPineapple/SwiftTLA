@@ -59,6 +59,7 @@ extension Model {
             let names = temporal.parameters.map(\.name)
             func describe(_ shape: Temporal.Shape) -> String {
                 switch shape {
+                case .all(let children): "all([\(children.map(describe).joined(separator: ", "))])"
                 case .always(let one): "always(\(text(one, names)))"
                 case .eventually(let one): "eventually(\(text(one, names)))"
                 case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"

@@ -3842,9 +3842,15 @@ extension ParserSession {
                   let no = decodeTemporalCondition(arguments[2].expression, scope: scope) else { return nil }
             return .conditional(predicate, then: yes, else: no)
         case "all":
-            algorithmParseFailure = "Give each temporal claim its own @Temporal property, or use a parameter for each value to check."
-            return nil
-        case "always", "eventually", "alwaysEventually", "eventuallyAlways", "leadsTo":
+            guard arguments.count == 1, arguments[0].label == nil,
+                  let array = arguments[0].expression.as(ArrayExprSyntax.self) else { return nil }
+            var children: [TemporalCondition<StateExpr>] = []
+            for element in array.elements {
+                guard let child = decodeTemporalCondition(element.expression, scope: scope) else { return nil }
+                children.append(child)
+            }
+            return .all(children)
+        case "always", "eventually", "alwaysEventually", "eventuallyAlways", "leadsTo", "eventuallyIfEver":
             guard arguments.allSatisfy({ $0.label == nil }) else { return nil }
             let values = arguments.compactMap { decodeTypedFacadeValue($0.expression, scope: scope) }
             guard values.count == arguments.count else { return nil }
@@ -3854,6 +3860,7 @@ extension ParserSession {
             case ("alwaysEventually", 1): return .alwaysEventually(values[0])
             case ("eventuallyAlways", 1): return .eventuallyAlways(values[0])
             case ("leadsTo", 2): return .leadsTo(values[0], values[1])
+            case ("eventuallyIfEver", 2): return .eventuallyIfEver(values[0], values[1])
             default: return nil
             }
         default: return nil

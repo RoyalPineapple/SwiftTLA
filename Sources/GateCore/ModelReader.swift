@@ -673,6 +673,10 @@ struct ModelReader {
                     func carried(_ shape: Model.Temporal.Shape) throws(Refusal) -> Model.Temporal.Shape {
                         func moved(_ value: Expr) -> Expr { held.carried(value, parameters: parameters, &scope) }
                         switch shape {
+                        case .all(let children):
+                            var result: [Model.Temporal.Shape] = []
+                            for child in children { result.append(try carried(child)) }
+                            return .all(result)
                         case .always(let one): return .always(moved(one))
                         case .eventually(let one): return .eventually(moved(one))
                         case .alwaysEventually(let one): return .alwaysEventually(moved(one))
