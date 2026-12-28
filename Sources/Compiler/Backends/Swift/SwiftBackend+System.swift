@@ -47,9 +47,10 @@ extension SwiftBackend {
         let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
         let steps = system.own?.memberSteps ?? []
         let part = try own?.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching)
+        let memberSettings = try settingsForRoles(system, receipt: receipt)
         let source = try (ownerQueries ? ownerEnabledness(own) : "")
             + heldSteps(system, receipt: receipt, host: host)
-            + systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
+            + systemSource(system, memberSettings: memberSettings, declaration: host, sites: sites, queries: queries, calls: calls,
                                 compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedHolderSource(system, own: own, capacity: capacity)
@@ -64,7 +65,7 @@ extension SwiftBackend {
         }
         var emitter = SwiftEmitter(model: part, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
-        declarations += try emitter.ownedInitialDeclarations(for: system)
+        declarations += try emitter.ownedInitialDeclarations(for: system, memberSettings: memberSettings)
         declarations += try emitter.ownerTurnDeclarations()
         return declarations + (try nativeDeclarations(source))
     }
@@ -404,13 +405,35 @@ extension SwiftBackend {
             """
     }
 
+    /// Share the bound configuration between initial choice enumeration and
+    /// the member descriptor. A supplied model contributes its settings only.
+    private static func settingsForRoles(
+        _ system: WiredSystemSyntax.System, receipt: (module: String, record: Gate.Record)?
+    ) throws -> [String: String] {
+        let fields = Set(system.configuration.map(\.name))
+        var settings: [String: String] = [:]
+        for member in system.members {
+            guard let arguments = member.configuration else { continue }
+            if arguments.contains(where: { if case .projected = $0.value { true } else { false } }) {
+                guard let receipt else {
+                    throw SourceParseDiagnostic(message: "Building '\(member.handle)' needs its bound settings.", source: member.site)
+                }
+                let field = receipt.record.settingName(module: receipt.module, member: member.handle)
+                settings[member.handle] = "try SwiftTLAGateRecord.\(field)(_configuration)"
+            } else {
+                let values = arguments.map { $0.swift(reading: "_configuration", fields: fields) }
+                settings[member.handle] = "\(member.typeName).Configuration(\(values.joined(separator: ", ")))"
+            }
+        }
+        return settings
+    }
+
     /// One offer per role, in declaration order. The initializer receives the
     /// chosen child values instead of constructing defaults and replacing them.
     static func initialValuesSource(
-        _ system: WiredSystemSyntax.System, ownerStart: (String) throws -> String? = { _ in nil }
+        _ system: WiredSystemSyntax.System, memberSettings: [String: String], ownerStart: (String) throws -> String? = { _ in nil }
     ) throws -> String {
         let configuration = system.configuration.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
-        let settingNames = Set(system.configuration.map(\.name))
         // A linked product has already selected the real child occurrences.
         // Consume them at the same authored initialization sites as owned choices.
         let reads = system.members.enumerated().map { index, member in
@@ -459,9 +482,8 @@ extension SwiftBackend {
                 argumentsForRoles.append("_\(member.handle): [:]")
                 continue
             }
-            let arguments = member.configuration?.map { $0.swift(reading: "_configuration", fields: settingNames) } ?? []
-            let load = "try \(member.typeName)._initialValues("
-                + "configuration: .init(\(arguments.joined(separator: ", "))), checking: &_checking)"
+            let input = memberSettings[member.handle] ?? ".init()"
+            let load = "try \(member.typeName)._initialValues(configuration: \(input), checking: &_checking)"
             domains.append("""
                 var _part\(index): [\(member.typeName)]?
                 func _offers\(index)() throws -> [\(member.typeName)] {
@@ -646,7 +668,8 @@ extension SwiftBackend {
             """
     }
 
-    private static func systemSource(_ system: WiredSystemSyntax.System, declaration: StructDeclSyntax,
+    private static func systemSource(_ system: WiredSystemSyntax.System, memberSettings: [String: String],
+                                     declaration: StructDeclSyntax,
                                      sites: [String: String], queries: SystemQueries, calls: [String: Set<String>],
                                      compiled: MacroCompilation?,
                                      hasTurnBindings: Bool, capacity: Capacity) throws -> String {
@@ -660,7 +683,6 @@ extension SwiftBackend {
         // The boxes: the own part first, then the members, each with the machine that a step of the box runs.
         let ownRole = WiredSystemSyntax.ownRole
         let boxes = system.members.map { (handle: $0.handle, machine: $0.typeName + ".Machine") }
-        let settingNames = Set(system.configuration.map(\.name))
         let actions = (system.own == nil ? [] : [(handle: ownRole, machine: typeName)]) + boxes
         let index = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.handle, $0.offset) })
         // A dictionary of copies is one box: its state is every copy's machine, by id.
@@ -907,14 +929,7 @@ extension SwiftBackend {
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
-        // A member built with arguments takes its Configuration from the system's: each argument is a field of the
-        // member's Configuration, and Swift checks the labels against it.
-        let memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
-            member.configuration.map { arguments in
-                (member.handle, "configuration: { _configuration in \(member.typeName).Configuration("
-                    + arguments.map { $0.swift(reading: "_configuration", fields: settingNames) }.joined(separator: ", ") + ") },")
-            }
-        })
+        let memberConfigurations = memberSettings.mapValues { "configuration: { _configuration in \($0) }," }
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             if let copy = roles[member.handle], copy.isCopies {
@@ -1140,7 +1155,7 @@ extension SwiftBackend {
         public typealias Machine = \(checked)
 
         \(queries.owner)
-        \(system.own != nil ? "" : try initialValuesSource(system))
+        \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
         \(temporalSelections.joined(separator: "\n"))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
