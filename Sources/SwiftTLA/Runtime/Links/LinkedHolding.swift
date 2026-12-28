@@ -67,6 +67,13 @@ public enum _LinkedHolding {
     }
 }
 
+/// The checked path of one turn through a holder that owns members while
+/// also holding links. The holder resolves the role before dispatch erases its type.
+@_documentation(visibility: internal)
+public protocol _OwnedTurnPath {
+    var _ownedSite: _OwnedTurn? { get }
+}
+
 /// A turn of a holder's owned member, as the holder lists it among its own (`_LinkedModel._Turn`): the member's own
 /// turn, whatever its type. The holder's generated code is the same for every member; the member's own type decides,
 /// through the overloads below, whether the one model protocol can drive it.
@@ -85,7 +92,7 @@ public struct _MemberTurn: Equatable, Sendable, CustomStringConvertible {
     @_documentation(visibility: internal)
     public func _ownedPosition(box: Int) -> _OwnedTurn? {
         if let site = turn as? Int { return _OwnedTurn(number: site, box: box, turn: site) }
-        guard let nested = turn as? _OwnedTurn else { return nil }
+        guard let nested = (turn as? _OwnedTurn) ?? (turn as? any _OwnedTurnPath)?._ownedSite else { return nil }
         return _OwnedTurn(number: nested.number, box: box, turn: nested.number, inner: [nested])
     }
 

@@ -2189,6 +2189,9 @@ extension SwiftBackend {
     ) throws -> String {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         var cases = hasTurns ? ["case _own(SwiftTLA.TLAValue.IntegerLiteralType)"] : []
+        // A surrounding holder reserves against the whole role path. The local
+        // process occupies box zero even when its enum case crosses a mixed boundary.
+        var sites = hasTurns ? ["case ._own(let site): .init(number: site, box: 0, turn: site)"] : []
         var visits = hasTurns ? ["for _turn in OwnMachine._heldTurns { try _visit(._own(_turn)) }"] : []
         var takes = hasTurns ? ["""
             case ._own(let _turn):
@@ -2196,7 +2199,6 @@ extension SwiftBackend {
                     guard try OwnMachine._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
                 }
             """] : []
-        var sends = hasTurns ? ["case ._own(let _turn): return \(try capacity.turn("_turn", owned: false))"] : []
         var names = hasTurns ? ["""
             case ._own(let _turn):
                 switch _turn {
@@ -2216,17 +2218,19 @@ extension SwiftBackend {
                     }
                 """)
             let box = (system.own == nil ? 0 : 1) + offset
-            sends.append("""
-                case .\(role)(let _turn):
-                    guard let _site = _turn._ownedPosition(box: \(box)) else { return \(capacity.unknown) }
-                    return \(try capacity.turn("_site", owned: true))
-                """)
+            sites.append("case .\(role)(let turn): turn._ownedPosition(box: \(box))")
             names.append("case .\(role)(let _turn): \"\(member.handle)_\" + SwiftTLA._memberTurnName(_turn, of: \(type).self)")
         }
         return """
             @_documentation(visibility: internal)
-            public enum _Turn: Equatable, Sendable {
+            public enum _Turn: Equatable, Sendable, SwiftTLA._OwnedTurnPath {
                 \(cases.joined(separator: "\n"))
+
+                public var _ownedSite: SwiftTLA._OwnedTurn? {
+                    switch self {
+                    \(sites.joined(separator: "\n"))
+                    }
+                }
             }
             @_documentation(visibility: internal)
             public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2238,9 +2242,8 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-                switch _turn {
-                \(sends.joined(separator: "\n"))
-                }
+                guard let _site = _turn._ownedSite else { return \(capacity.unknown) }
+                return \(try capacity.turn("_site", owned: true))
             }
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
