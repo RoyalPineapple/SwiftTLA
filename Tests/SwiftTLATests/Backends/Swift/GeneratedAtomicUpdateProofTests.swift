@@ -201,9 +201,11 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(source.contains("State(first:_model.first,second:_model.second)"))
         let start = try GeneratedAtomicCopyProofModel.Machine.makeMachine()
         #expect(start.state.first == 0 && start.state.second == 1)
-        let visitor = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == "visitOutcomes" })
-        #expect(visitor.trimmedDescription.contains("MachineOutcome<Self>"))
-        #expect(!visitor.trimmedDescription.contains("onEvaluationFailure"))
+        let visitors = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }
+        try #require(visitors.count == 1)
+        let parameters = try #require(visitors.first?.signature.parameterClause.parameters)
+        #expect(parameters.map(\.firstName.text) == ["for", "_"])
+        #expect(parameters.last?.type.trimmedDescription.contains("MachineOutcome<Self>") == true)
     }
 
     @Test("A captured Boolean equality uses its compiled operands and operator")

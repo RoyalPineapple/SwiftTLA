@@ -159,13 +159,14 @@ struct Explore {
     @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
-        reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
+        let prior = met
+        reached = GoalSet(members: (0..<goals).map { goal in prior.members[goal] || found.members[goal] })
         resolveArrival()
     }
 
     /// Each goal, and whether some arrival has met it.
     var met: GoalSet {
-        GoalSet(members: (0..<goals).map { goal in goal < reached.members.count && reached.members[goal] })
+        EngineGraphs.met(reached, goals: goals)
     }
 
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.

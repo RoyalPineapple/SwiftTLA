@@ -63,12 +63,19 @@ extension StateMachine {
 
     func visitDistinct(for selected: Action?, _ visit: (MachineStep<Self>) throws -> Bool) throws -> Bool {
         var seen = Set<MachineStepKey<Self>>()
+        return try visitVisible(for: selected) { step in
+            guard seen.insert(MachineStepKey(step)).inserted else { return true }
+            return try visit(step)
+        }
+    }
+
+    /// Keep equal bindings separate for checks that observe each arrival.
+    func visitVisible(for selected: Action?, _ visit: (MachineStep<Self>) throws -> Bool) throws -> Bool {
         var found = false
         var callbackFailed = false
         do {
             try visitOutcomes(for: selected) { outcome in
-                guard case .step(let step) = outcome, step.visible,
-                      seen.insert(MachineStepKey(step)).inserted else { return true }
+                guard case .step(let step) = outcome, step.visible else { return true }
                 found = true
                 do { return try visit(step) } catch {
                     callbackFailed = true

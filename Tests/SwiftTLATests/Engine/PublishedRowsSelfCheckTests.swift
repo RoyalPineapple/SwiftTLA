@@ -9,7 +9,7 @@ struct PublishedRowsSelfCheckTests {
 
     private func request(_ forge: Bool, _ lie: Bool) -> CheckRequest<Machine> {
         CheckRequest<Machine>("rows", configuration: .init(forge: forge, lie: lie),
-                              checking: Set(Machine.Property.allCases), deadlock: nil)
+                              checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
     }
 
     @Test("The graph alone accepts a forged endpoint only with a lying confirmation",
@@ -36,17 +36,17 @@ struct PublishedRowsSelfCheckTests {
         for _ in 0..<16 { try cursor.step(.advance) }
         let pending = try cursor._systemModel()
         try #require(pending.committed == [2] && pending.roots == [1, 2] && pending.ends == [0, 1, 1])
-        try #require(pending.checker.graph.count == 0 && pending.checker.pendingClaim == 0)
+        try #require(pending.checker.graph.count == 0 && pending.checker.claim == 0)
         try cursor.step(.advance)
         let handed = try cursor._systemModel()
-        try #require(handed.checker.graph.targets == [forge ? 1 : 2] && handed.checker.pendingClaim == 1)
+        try #require(handed.checker.graph.targets == [forge ? 1 : 2] && handed.checker.claim == 1)
         try cursor.step(.advance)
         let proposed = try cursor._systemModel()
         try #require(proposed.confirmation == forge && proposed.rejected == !forge)
         if forge { try cursor.step(.advance) }
         let final = try cursor._systemModel()
         try #require(final.rejected == !(forge && lie) && final.verdict == (forge && lie))
-        try #require(!final.checker.replay.replaying && final.checker.temporalBrokeAny == final.verdict)
+        try #require(!final.checker.replay.replaying && final.checker.temporalStatus == (final.verdict ? .violated : .satisfied))
         // The rejected model still offers both late answers to the Checker.
         try #require(try cursor.successors().isEmpty)
     }
@@ -54,11 +54,16 @@ struct PublishedRowsSelfCheckTests {
     @Test("Pinned TLC sees storage corruption at publication and the false trace only after the lying answer",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true], [false, true])
     func externalPublication(forge: Bool, lie: Bool) throws {
-        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection", "ClaimResolution",
+        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
                        "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker"]
         let subject = "SelfChecks/PublishedRowsSelfCheck"
         let id = "published-rows-\(forge)-\(lie)"
+        // In the shipped module the five prefix assertions are unconditional action safety
+        // checks. Only the diagnostic export gives each site a separate selection name.
+        let siteNames = Set((0..<5).map { "checker_paths___step_assert_prefix_\($0)" })
         let scenario = request(forge, lie)
+        let sites = Set(Machine.Property.allCases).subtracting(scenario.checking.properties)
+        try #require(Set(sites.compactMap { Machine.formalPropertyNames[$0] }) == siteNames)
         let spec = try checkedScenario(scenario, in: "../../Sources/EngineModels/\(subject).swift",
                                        importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         let controls = spec.checkNames.subtracting(["storedAsAdmitted", "noPublishedLie"])

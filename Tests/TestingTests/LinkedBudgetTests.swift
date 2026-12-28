@@ -37,6 +37,41 @@ struct LinkedBudgetTests {
         #expect(restored.discoveryStates == 0)
     }
 
+    @Test("The linked plan identifies concrete redirects with or without parent recording")
+    func captureDoesNotDetermineRedirects() throws {
+        typealias Machine = WideBudgetOwner.Machine
+        let starts = try Machine.initialMachines(configuration: .init(alternatives: 3, wrongReplyAt: -1))
+        let selection = try ClaimSelection<Machine>(model: "WideBudgetOwner", selection: [])
+        let request = CheckRequest<Machine>("WideBudgetOwner", checking: selection.checked, deadlock: nil, starts: { _ in starts })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let limit = defaultCheckStateLimit
+        let plan = try request.linkedSearch(initial: starts, maximumStates: limit, storage: ReductionStorage(root: directory))
+        try #require(plan.reduced)
+        let preparation = LinkedCapture<Machine>.prepare(request, initial: starts, maximumStates: limit, plan: plan)
+        guard case .capture(let observer) = preparation else {
+            Issue.record("Recording must be available for the configured owner: \(preparation)")
+            return
+        }
+        var rows: [[Machine.Action]] = []
+        var redirected: [Set<Int>] = []
+        for recorder in [nil, observer] {
+            var actions: [Machine.Action] = []
+            let search = CheckerRun.linkedSearch(plan, initial: starts, maximumStates: limit, capture: recorder)
+            let result = try search(request.checking, false, false, [], true) { item in
+                if case .edge(_, let action, _) = item.event { actions.append(action) }
+            }
+            let identity = try #require(result.summary.identityEvidence)
+            // All three asks return true. Only the first concrete choice is
+            // the stored representative of that service class.
+            #expect(identity.redirectedEdges.count == 2)
+            rows.append(actions)
+            redirected.append(identity.redirectedEdges)
+        }
+        #expect(rows[0] == rows[1])
+        #expect(redirected[0] == redirected[1])
+    }
+
     private func prepared<Spec: SystemSpecification>(
         _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
         expectedStates: Int, expectedEdges: Int, expectedClasses: Int, reply: TLAValue

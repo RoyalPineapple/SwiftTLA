@@ -411,9 +411,10 @@ public struct CheckerRun {
         return outputs
     }
 
-    var exploredGraph: StateGraph { held.model.checker.graph }
-    var searchedAll: Bool { held.model.checker.searchedAll }
-    var closedAllRows: Bool { held.model.checker.explore.exploration.outcome == .exhausted }
+    var checker: Checker { held.model.checker }
+    var exploredGraph: StateGraph { checker.graph }
+    var searchedAll: Bool { checker.searchedAll }
+    var closedAllRows: Bool { checker.explore.exploration.outcome == .exhausted }
 
     private(set) var findings: Findings?
     private(set) var found = 0
@@ -422,12 +423,12 @@ public struct CheckerRun {
     private(set) var answered: (ClaimID, TemporalStatus, Trace)?
     /// Original zero-based slots with an observed terminal different from the selected representative.
     var excludedSlots: Set<Int> = []
-    var checkedVisit: Int { held.model.checker.visits }
-    var waitingClaim: Int { held.model.checker.pendingClaim }
+    var checkedVisit: Int { checker.visits }
+    var waitingClaim: Int { max(0, checker.claim) }
 
-    var level: Int { held.model.checker.explore.exploration.level }
-    var freezeHits: [Int] { held.model.checker.explore.hits }
-    var unfrozenMove: Bool { held.model.checker.explore.unfrozenMove }
+    var level: Int { checker.explore.exploration.level }
+    var freezeHits: [Int] { checker.explore.hits }
+    var unfrozenMove: Bool { checker.explore.unfrozenMove }
 
     /// One settled exchange for streaming, typed rows and buffered sides. Reports are ordered, not
     /// questions. A replay may settle into another confirmation, a report and a question in one turn.
@@ -769,7 +770,7 @@ extension CheckerRun {
                     fairness: fairness, identity: { machine, _ in
                         guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
                         return try plan.key(snapshot)
-                    }, usesView: false, capture: capture, retaining: retaining, emit: { event, level, _ in
+                    }, usesView: false, linkedReduction: plan.reduced, capture: capture, retaining: retaining, emit: { event, level, _ in
                         if case .state = event { admitted += 1 }
                         try observe(.init(event: event, checkingLevel: level, identity: nil))
                     })
@@ -850,6 +851,7 @@ extension CheckerRun {
         usesView: Bool,
         generatedView: Bool = false,
         searchIdentity identityKind: NativeSearchIdentity? = nil,
+        linkedReduction: Bool = false,
         capture: LinkedCapture<Machine>? = nil,
         retaining: Bool = false,
         fairnessFailure unresolved: (any Error)? = nil,
@@ -860,7 +862,7 @@ extension CheckerRun {
         var discovery: Discovery.Writer? = retaining ? .init(maximumStates: maximumStates, directory: directory) : nil
         return try search(initialMachines: initialMachines, request: (checking, maximumStates, capture),
             stopping: (stopOnViolation, stopOnReachability), scope: (fairness, unresolved),
-            identity: identity, projection: (usesView, generatedView, identityKind),
+            identity: identity, projection: (usesView, generatedView, identityKind, linkedReduction),
             evidence: &writer, discovery: &discovery, emit: emit)
     }
 
@@ -871,7 +873,7 @@ extension CheckerRun {
         stopping: (violation: Bool, reachability: Bool),
         scope: (fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], failure: (any Error)?),
         identity: (Machine, Int) throws -> Identity,
-        projection: (usesView: Bool, generatedView: Bool, kind: NativeSearchIdentity?),
+        projection: (usesView: Bool, generatedView: Bool, kind: NativeSearchIdentity?, linkedReduction: Bool),
         evidence: inout CheckedEvidence<Machine>?,
         discovery: inout Discovery.Writer?,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
@@ -879,7 +881,7 @@ extension CheckerRun {
         let (checking, maximumStates, capture) = request
         let (stopOnViolation, stopOnReachability) = stopping
         let (fairness, unresolved) = scope
-        let (usesView, generatedView, identityKind) = projection
+        let (usesView, generatedView, identityKind, linkedReduction) = projection
         let retaining = evidence != nil
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let startedAt = DispatchTime.now().uptimeNanoseconds
@@ -902,7 +904,9 @@ extension CheckerRun {
         var released = 0
         var initialCount = 0
         var edgeCount = 0
-        let comparesRepresentatives = (usesView || stateComparison == .fingerprint64 || capture != nil)
+        // A linked quotient can merge different concrete arrivals even when nobody
+        // records a reduction for a parent. Capture must never affect slot identity.
+        let comparesRepresentatives = (usesView || stateComparison == .fingerprint64 || linkedReduction)
             && (retainsGraph || checking.capturesIdentityEvidence)
         var identityEvidence: ValidationIdentityEvidence? = comparesRepresentatives ? .init() : nil
         var identityRepresentatives: [Machine.Snapshot]? = identityEvidence == nil || retaining ? nil : []

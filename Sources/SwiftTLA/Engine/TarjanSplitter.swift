@@ -640,7 +640,7 @@ struct TarjanSplitter {
                 "takeRequest": .init(file: "TarjanSplitter.swift", line: 74, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
                 "walk": .init(file: "TarjanSplitter.swift", line: 89, column: 5, endLine: 112, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -676,13 +676,13 @@ struct TarjanSplitter {
         public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution)
         }
@@ -2007,7 +2007,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("bbe466d2a916cf2a0b034a41d1abd04f95aaff554e2cfd9d06084a8e9be9bd65", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a29e04701d3aecff62eb90641e0909b7d3d92c789e8ada4d08cb4e46c7937b4f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -52,7 +52,7 @@ struct LiveClaimsSelfCheckTests {
         try #require(try machine.successors().isEmpty)
         if withholdConfirmation {
             try #require(model.turn == 17 && model.delivered == 1 && model.publications == 16)
-            try #require(model.checker.temporalBroken == 2 && !model.confirmed && !model.reported)
+            try #require(model.checker.claim == -2 && !model.confirmed && !model.reported)
             try #require(model.checker.replay.replaying && model.checker.replay.trace == expectedTrace)
             let witness = try #require(result.witness)
             try #require(result.reason == .violatingFairLasso)
@@ -69,24 +69,24 @@ struct LiveClaimsSelfCheckTests {
         } else {
             try #require(model.turn == 18 && model.delivered == 2 && model.publications == 18)
             try #require(model.confirmed && model.reported && model.checker.temporalTrace == expectedTrace)
-            #expect(model.checker.pendingClaim == 0 && model.checker.temporalBroken == 0)
+            #expect(model.checker.claim == 0 && model.checker.temporalStatus == .violated)
         }
     }
 
     @Test("TLC confirms both published answers and detects a missing physical confirmation",
           .enabled(if: pinnedTLCIsInstalled))
     func exportedAnswers() throws {
-        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection", "ClaimResolution",
+        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
                        "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker",
                        "TemporalClaims", "TarjanSplitter", "GroupJudge",
                        "FairLoopSearch", "FairCycleSearch", "LassoSearch", "TemporalJudge"]
         let subject = "SelfChecks/LiveClaimsSelfCheck"
         let responsive = CheckRequest<Machine>("live", configuration: .init(withholdConfirmation: false),
-                                               checking: Set(Machine.Property.allCases), deadlock: nil)
+                                               checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
         let report = try compareEngineWithTLC(responsive, declaration: subject, id: "live-claims",
                                               maximumStates: 5_000, importing: imports, captureFailures: false)
         let stalled = CheckRequest<Machine>("withheld", configuration: .init(withholdConfirmation: true),
-                                            checking: Set(Machine.Property.allCases), deadlock: nil)
+                                            checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
         let spec = try checkedScenario(stalled, in: "../../Sources/EngineModels/\(subject).swift",
             importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         try #require(spec.temporalNames == ["answeredBoth", "checker_explore_exploration_terminates",
@@ -103,7 +103,7 @@ struct LiveClaimsSelfCheckTests {
         let last = try #require(states.last)
         try #require(last.contains("State \(count + 1): Stuttering"), "\(last)")
         try #require(last.contains("turn = 17") && last.contains("publications = 16"))
-        try #require(last.contains("pendingClaim |-> 0") && last.contains("temporalBroken |-> 2"))
+        try #require(last.contains("claim |-> -2"))
         try #require(last.contains("replaying |-> TRUE") && last.contains("edges |-> <<1>>"))
     }
 }

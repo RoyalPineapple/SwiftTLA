@@ -736,7 +736,7 @@ package struct PostOrderClosure {
                 "stoppedAtCycle": .init(file: "PostOrderClosure.swift", line: 165, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
                 "walk": .init(file: "PostOrderClosure.swift", line: 122, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -769,13 +769,13 @@ package struct PostOrderClosure {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -2002,7 +2002,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("8f629a2da99d84f8ca5221131dde6efc5b80bd5de8c4c3b90183a2829dd7e55d", _build, [])
+        return ("7be0ae3ae1de9c39daa32b7c382a65645cf9da3f7389ae6b1f9fb7cdd814b8a3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

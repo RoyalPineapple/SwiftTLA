@@ -500,8 +500,9 @@ package enum WiredSystemSyntax {
         // Include claims in the same transitive dependency analysis as the
         // actions. A field-only getter must not evaluate an unrelated turn.
         let claimIDs = Set(claims.map { $0.declaration.id })
-        let code = system.memberBlock.members.filter { !removed.contains($0.decl.id) || claimIDs.contains($0.decl.id) }
-        let observationUsers = try memberUsers(in: Array(code), handles: observedNames, receivers: receivers)
+        // SyntaxCollection.filter reparents the declarations. Keep the original IDs for both lookups below.
+        let code = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) || claimIDs.contains($0.decl.id) }
+        let observationUsers = try memberUsers(in: code, handles: observedNames, receivers: receivers)
         for index in claims.indices {
             claims[index].observesSystem = observationUsers.helpers.contains(claims[index].declaration.id)
         }

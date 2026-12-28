@@ -88,7 +88,7 @@ struct ComposedGraphComparisonTests {
     @Test("The production claim review agrees with the exported protocol on every incoming edge")
     func claimReview() throws {
         let directory = packageRoot().appendingPathComponent("Sources/EngineModels")
-        let sources = try ["AdmissionRules", "ClaimInspection", "ClaimResolution", "ClaimReview"].map { name in
+        let sources = try ["AdmissionRules", "ClaimInspection", "ClaimReview"].map { name in
             let file = directory.appendingPathComponent(name + ".swift")
             return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
         }

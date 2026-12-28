@@ -52,7 +52,12 @@ struct TemporalTraceEdgeTests {
         #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [2], loop: [1, 2], edges: [3, 1])) }
         #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [0, 1], loop: [], edges: [1])) }
         #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1, 3], loop: [], edges: [1])) }
-        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1, 2], loop: [], edges: [Int.min])) }
+        // The third slot exists, but it belongs to the reverse row.
+        for slot in [Int.min, -1, 3, 4, Int.max] {
+            #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1, 2], loop: [], edges: [slot])) }
+        }
+        // Slot one belongs to state one but reaches state two.
+        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1], loop: [1], edges: [1])) }
     }
 
     @Test("A violated temporal claim must supply a behavior for replay")

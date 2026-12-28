@@ -8,7 +8,7 @@ private struct SafetyOccurrence: StateMachine {
     let snapshot: Int
     let claim: TemporalCondition<@Sendable (Int, Int) throws -> Bool>
 
-    enum Tail { case excluded, overBudget, fault }
+    enum Tail { case excluded, admitted, overBudget, fault }
     var tail: Tail = .excluded
 
     static var formalPropertyNames: [Property: String] {
@@ -39,7 +39,7 @@ private struct SafetyOccurrence: StateMachine {
         func send(_ next: Self) throws -> Bool {
             try visit(.step(.init(action: .stay, successor: next)))
         }
-        if tail != .excluded {
+        if tail == .overBudget || tail == .fault {
             if snapshot == 0 {
                 _ = try send(.init(snapshot: 1, claim: claim, tail: tail))
             } else if snapshot == 1, try send(.init(snapshot: 0, claim: claim, tail: tail)) {
@@ -48,10 +48,10 @@ private struct SafetyOccurrence: StateMachine {
             }
             return
         }
-        // Two equal explicit arrivals, a boundary, a move back to the root and a
+        // Two equal explicit arrivals, a possible boundary, a move back to the root and a
         // physical self-loop, which is not the implicit state observation.
         for value in (snapshot == 0 ? [1, 1, 2] : [0, 1]) {
-            if try !send(.init(snapshot: value, claim: claim)) { break }
+            if try !send(.init(snapshot: value, claim: claim, tail: tail)) { break }
         }
     }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
@@ -307,6 +307,29 @@ struct FiniteSafetyObservationTests {
         _ = try MachineSimulator.run(initialMachines: [root], maximumDepth: 1,
             checking: .init(properties: [.finite], checkDeadlock: false), using: &generator)
         #expect(reads.withLock { $0 } == [0, 11, 1, 11, 1, 22, 2])
+    }
+
+    @Test("Two equal arrivals do not increase the odds of selecting their destination")
+    func sampleDistinct() throws {
+        struct Draw: RandomNumberGenerator {
+            var count = 0
+            mutating func next() -> UInt64 {
+                count += 1
+                return 0xA000_0000_0000_0000
+            }
+        }
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, _ in true }, tail: .admitted)
+        #expect(try root.successors(for: .stay).map(\.snapshot) == [1, 2])
+        // A draw at 5/8 selects index 1 in [1, 2] and also in [1, 1, 2].
+        var generator = Draw()
+        let result = try MachineSimulator.run(initialMachines: [root], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), using: &generator)
+        guard case .inconclusive(let path, .maximumDepth) = result else {
+            Issue.record("Expected one sampled transition")
+            return
+        }
+        #expect(path.map(\.state) == [0, 2])
+        #expect(generator.count == 2)
     }
 
     @Test("A declaration shares one reading per bank. Distinct readers and equal explicit occurrences stay distinct")

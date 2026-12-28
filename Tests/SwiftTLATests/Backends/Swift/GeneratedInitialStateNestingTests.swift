@@ -20,12 +20,13 @@ struct GeneratedInitialStateNestingTests {
         }.first)
         // The generated loop binds checked choices in sequence. More fields may widen the
         // initializer and the prefix projection, but must not deepen the syntax tree.
-        #expect(Self.maximumNesting(initialStates) <= 9)
+        let depth = Self.maximumNesting(initialStates)
+        #expect(depth <= 9, "Initial syntax nests \(depth) levels")
         // What the tool parses again: each member as its own text, with the default limit.
         for member in members {
             let syntax = Parser.parse(source: member.description)
             #expect(!syntax.hasMaximumNestingLevelOverflow)
-            #expect(!syntax.hasError)
+            #expect(!syntax.hasError, "\(member.description.prefix(220))")
         }
     }
 
@@ -75,7 +76,7 @@ struct GeneratedInitialStateNestingTests {
     }
 }
 
-private final class InitialStatesFinder: SyntaxVisitor {
+final class InitialStatesFinder: SyntaxVisitor {
     private var found: FunctionDeclSyntax?
 
     static func find(in node: some SyntaxProtocol) -> FunctionDeclSyntax? {

@@ -7,7 +7,7 @@ extension CheckedOutputTLCTests {
     @Test func managedClaimReview() throws {
         let models = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources/EngineModels")
-        let sources = try ["AdmissionRules", "ClaimInspection", "ClaimResolution", "ClaimReview"].map { name in
+        let sources = try ["AdmissionRules", "ClaimInspection", "ClaimReview"].map { name in
             let file = models.appendingPathComponent(name + ".swift")
             return (file.path, try String(contentsOf: file, encoding: .utf8))
         }

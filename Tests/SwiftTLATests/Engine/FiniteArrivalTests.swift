@@ -227,8 +227,11 @@ struct FiniteArrivalTests {
         #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: prefix, boundary: 2)) }
     }
 
-    @Test("Only the redirected occurrence is ineligible when the next VIEW hit is concrete")
-    func adjacentViewHits() throws {
+    @Test("Only the redirected occurrence is ineligible, even between two equal physical moves", arguments: [1, 2, 3])
+    func adjacentViewHits(_ slot: Int) throws {
+        // Preserve the two-slot control. The three-slot rows select each side of the redirected hit.
+        let count = slot == 2 ? 2 : 3
+        let projected = count - 1
         var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
@@ -240,33 +243,34 @@ struct FiniteArrivalTests {
             _ = try run.send(reply)
         }
 
-        // Two physical callbacks produce identical graph endpoints. Only the first
-        // actual destination was replaced by the representative.
-        _ = try run.send(arrival)
-        _ = try run.send(.constraint(holds: true))
-        let probe = try run.send(.identity(seen: 1, moved: true))
-        try #require(probe == [.probeTemporal])
-        let first = try run.send(.observedBoundary(failed: .init(members: [false])))
-        try #require(first == [.retained(state: .init(number: 1))])
-        _ = try run.send(arrival)
-        _ = try run.send(.constraint(holds: true))
-        let second = try run.send(.identity(seen: 1, moved: false))
-        try #require(second == [.retained(state: .init(number: 1))])
-        #expect(run.checkedVisit == 3)
-        let request = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
-        try #require(request == [.topology])
-        let questions = try run.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 2], targets: [1, 1], initial: [1]), projected: [1]))
+        // Every retained occurrence names the same pair of endpoints.
+        for edge in 1...count {
+            _ = try run.send(arrival)
+            _ = try run.send(.constraint(holds: true))
+            let answer = try run.send(.identity(seen: 1, moved: edge == projected))
+            if edge == projected {
+                try #require(answer == [.probeTemporal])
+                let retained = try run.send(.observedBoundary(failed: .init(members: [false])))
+                try #require(retained == [.retained(state: .init(number: 1))])
+            } else {
+                try #require(answer == [.retained(state: .init(number: 1))])
+            }
+        }
+        #expect(run.checkedVisit == count + 1)
+        let handoff = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(handoff == [.topology])
+        let wanted = StateGraph(count: 1, offsets: [0, count], targets: Array(repeating: 1, count: count), initial: [1])
+        let questions = try run.send(.sealed(graph: wanted, projected: [projected]))
         try #require(questions.last == .temporalClaim(number: .init(number: 1)))
-        #expect(run.exploredGraph == StateGraph(count: 1, offsets: [0, 2], targets: [1, 1], initial: [1]))
+        #expect(run.exploredGraph == wanted)
 
-        let redirect = Trace(path: [1, 1], loop: [], edges: [1])
+        let redirect = Trace(path: [1, 1], loop: [], edges: [projected])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: redirect, boundary: 0)) }
-        let physical = Trace(path: [1, 1], loop: [], edges: [2])
-        let confirmation = try run.send(.checkedPrefix(trace: physical, boundary: 0))
+        let physical = Trace(path: [1, 1], loop: [], edges: [slot])
+        let request = try run.send(.checkedPrefix(trace: physical, boundary: 0))
         let root = StateID(number: 1)
-        try #require(confirmation == [.confirm(from: root, to: root, edge: 2)])
-        // The second callback (seen 1, moved false) is the only concrete occurrence.
-        let result = try run.send(.stepped(taken: second == [.retained(state: root)]))
+        try #require(request == [.confirm(from: root, to: root, edge: slot)])
+        let result = try run.send(.stepped(taken: true))
         #expect(result.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: physical))
     }
 
@@ -293,5 +297,56 @@ struct FiniteArrivalTests {
         let result = try run.send(.checkedPrefix(trace: prefix, boundary: 1))
         #expect(result == [.temporalVerdict(claim: .init(number: 1), status: .violated, trace: prefix),
                            .finished(outcome: .violation)])
+    }
+
+    @Test("An excluded start's failed receipt outlives a later confirmed fair cycle")
+    func emptyWitnessLeads() throws {
+        var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
+            usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 2))
+        let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
+        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: false))
+        _ = try run.send(.start)
+        for admitted in [false, true] {
+            _ = try run.send(arrival)
+            _ = try run.send(.constraint(holds: admitted))
+            _ = try run.send(.observedGoals(found: .init(members: [false])))
+            let review = try run.send(.safety(broken: .init(members: [false])))
+            if admitted {
+                try #require(review == [.lookUpIdentity])
+                _ = try run.send(.identity(seen: 0, moved: false))
+            } else {
+                try #require(review == [.temporal])
+                _ = try run.send(.observedBoundary(failed: .init(members: [true, false])))
+            }
+        }
+        _ = try run.send(.initialsDone)
+        _ = try run.send(arrival)
+        let retained = try run.send(.identity(seen: 1, moved: false))
+        try #require(retained == [.retained(state: .init(number: 1))])
+        let handoff = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(handoff == [.topology])
+        let row = StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [1])
+        let questions = try run.send(.sealed(graph: row, projected: []))
+        try #require(Array(questions.suffix(2)) == [
+            .fairness(graph: .init(count: 1, offsets: [0, 1], targets: [1], initial: [1])),
+            .temporalClaim(number: .init(number: 1))
+        ])
+        let outside = Trace(path: [], loop: [], edges: [])
+        let later = Trace(path: [1], loop: [1], edges: [1])
+        let next = try run.send(.checkedPrefix(trace: outside, boundary: 1))
+        try #require(next == [
+            .temporalVerdict(claim: .init(number: 1), status: .violated, trace: outside),
+            .temporalClaim(number: .init(number: 2))
+        ])
+        let request = try run.send(.judged(status: .violated, trace: later))
+        let retainedRoot = StateID(number: 1)
+        try #require(request == [.confirm(from: retainedRoot, to: retainedRoot, edge: 1)])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: outside, boundary: 1)) }
+        let published = try run.send(.stepped(taken: true))
+        #expect(published == [
+            .temporalVerdict(claim: .init(number: 2), status: .violated, trace: later),
+            .verdict(verdict: .broken(trace: outside), goals: .init(reached: .init(members: [false]), searchedAll: true))
+        ])
     }
 }

@@ -111,7 +111,7 @@ struct TemporalJudgeSelfCheckTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: Problem.allCases)
     private func exportedAnswers(_ problem: Problem) throws {
         let scenario = CheckRequest<Search>("temporalJudge", configuration: problem.configuration,
-            checking: Set(Search.Property.allCases), deadlock: nil)
+            checking: Set(Search.claimSwiftNames.keys), deadlock: nil)
         try compareEngineWithTLC(scenario, declaration: "SelfChecks/TemporalJudgeSelfCheck",
             id: "temporal-judge-\(problem.rawValue)", maximumStates: 5_000,
             importing: ["EngineGraphs", "TemporalClaims", "PathSearch", "TarjanSplitter", "GroupJudge",

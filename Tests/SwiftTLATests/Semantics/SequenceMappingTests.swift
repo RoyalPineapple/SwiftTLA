@@ -1,3 +1,4 @@
+import Foundation
 import ModelRunSupport
 import Testing
 import UpstreamParity
@@ -28,13 +29,17 @@ struct SequenceMappingTests {
         #expect(machine.state.even == indices.map { $0 % 2 == 0 })
     }
 
-    @Test("an initial mapping over one through a length builds its array directly, without a set, a sort or a dictionary")
+    @Test("The authored initializer builds both mapped arrays once and the generated state takes them directly")
     func directInitialArray() throws {
-        let machine = try compiledFixture(ConfiguredSequenceMapping.self, in: "SequenceMappingFixtures.swift")
-            .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(machine.contains("SwiftTLA._nativeSequenceOffsets(length:"))
-        for helper in ["sequenceElements(", "integerRange(", "_nativeSequenceElements(", "_nativeIntegerRange("] {
-            #expect(!machine.contains(helper), "\(helper)")
+        let members = try compiledFixture(ConfiguredSequenceMapping.self, in: "SequenceMappingFixtures.swift").nativeMembers()
+        let initial = try #require(members.lazy.compactMap { InitialStatesFinder.find(in: $0) }.first)
+        let body = initial.description
+        let build = "let _model = ConfiguredSequenceMapping(length: configuration.`length`, scale: configuration.`scale`)"
+        #expect(body.components(separatedBy: build).count == 2)
+        #expect(body.contains("let _start = State(scaled: _model.scaled, even: _model.even, total: _model.total)"))
+        for helper in ["sequenceElements(", "integerRange(", "_nativeSequenceElements(", "_nativeIntegerRange(",
+                       "_nativeSequenceOffsets(", "_nativeMap(", ".sorted(", "Dictionary("] {
+            #expect(!body.contains(helper), "\(helper)")
         }
     }
 }
