@@ -8,10 +8,17 @@ struct ConstrainedFairnessTests {
         let report = try machine.checkReport(properties: [.negative], checkDeadlock: false, maximumStates: 10)
         #expect(report.propertyResults[.negative]?.observed == .violated)
         #expect(report.selectionSummary == .failed)
-        guard case .exhausted(let graph) = report.outcome else {
-            Issue.record("Expected the retained graph with its temporal safety finding")
+        guard case .counterexample(let violation) = report.outcome else {
+            Issue.record("Expected the initial safety failure to stop checking before fairness")
             return
         }
+        #expect(violation.violations == [.invariant(.negative)])
+        #expect(violation.trace.map(\.state) == [machine.snapshot])
+        #expect(violation.trace.map(\.action) == [nil])
+
+        // Exhaustive exploration must independently retain the same finite evidence.
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10,
+            checking: .init(properties: [.negative], checkDeadlock: false))
         let result = try #require(graph.temporalResults[.negative])
         #expect(result.reason == .violatingSafetyPrefix)
         #expect(result.safetyPrefix?.states == [machine.snapshot])

@@ -620,7 +620,7 @@ extension SystemMachine: SystemMemberMachine {
                 switch event {
                 case .attempt: break
                 case .capacityRejected: try visit(nil, [])
-                case .step(let settled):
+                case .step(let settled, _, _):
                     let result = try routing(settled, onto: snapshot.queues)
                     try visit(result?.member, result?.outputs ?? [])
                 }

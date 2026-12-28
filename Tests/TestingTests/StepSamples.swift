@@ -18,7 +18,7 @@ extension SystemWire {
                           front: TransitionEffectObservation?) throws -> [SystemBoxStep] {
         var results: [SystemBoxStep] = []
         try visitReceiver(states, configuration: configuration, front: front) { event in
-            if case .step(let step) = event { results.append(step) }
+            if case .step(let step, _, _) = event { results.append(step) }
         }
         return results
     }

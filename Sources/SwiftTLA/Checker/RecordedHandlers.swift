@@ -165,7 +165,7 @@ extension SystemMachine: RecordedSystem {
         for number in 1..<(layout.memberCounts[index] + 1) {
             var match: [RecordedTurn.Move]?
             try Spec.members[index].inside(snapshot.members[index], index, number, action) { turn, event in
-                guard match == nil, case .step(let step) = event, try reaches(after, via: step, turn, snapshot.queues) else { return }
+                guard match == nil, case .step(let step, _, _) = event, try reaches(after, via: step, turn, snapshot.queues) else { return }
                 match = try step.requests.compactMap { sent in
                     guard !LinkedDoorSend.isDoorMessage(sent.request),
                           !handler.dropped.contains(sent.request.baseName) else { return nil }
@@ -206,7 +206,7 @@ extension SystemMachine: RecordedSystem {
         }, { model in
             guard match == nil else { return }
             try Spec.visitStored(model, observed.log.takeRequests(), models) { event in
-                guard match == nil, case .step(let step) = event, try reaches(after, via: step, action, queues) else { return }
+                guard match == nil, case .step(let step, _, _) = event, try reaches(after, via: step, action, queues) else { return }
                 match = try observed.taken.withLock { $0 }.map { request in
                     guard let move = try handler(request) else { throw SystemMachineError.memberMismatch }
                     return move

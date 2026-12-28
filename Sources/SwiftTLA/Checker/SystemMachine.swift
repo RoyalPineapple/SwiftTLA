@@ -365,14 +365,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         switch event {
         case .attempt: try yield(.attempt(action))
         case .capacityRejected: try yield(.capacityRejected(action))
-        case .step(let step):
+        case .step(let step, let branch, let answered):
             try evaluating(action) {
                 try sending(step, onto: queues, as: action) { routed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
                     try yield(.step(.init(action: action, successor: routed.member, inside: site, outputs: routed.outputs,
-                                          branch: step.branch, answered: step.answered)))
+                                          branch: branch, answered: answered)))
                 }
             }
         }
@@ -386,7 +386,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             switch event {
             case .attempt: break
             case .capacityRejected: try visit(nil)
-            case .step(let settled): try visit(routing(settled, onto: queues, reserving: most))
+            case .step(let settled, _, _): try visit(routing(settled, onto: queues, reserving: most))
             }
         }
     }
