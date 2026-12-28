@@ -34,7 +34,7 @@ on:
         type: boolean
         default: false
       tlc_backed_tests:
-        description: Run the pinned TLC supplement only, alongside a separate full CI run
+        description: Run the pinned TLC suite for comparison with ordinary CI on this tree
         type: boolean
         default: false
 
@@ -389,6 +389,19 @@ jobs:
           # A change to this file or the dependencies still starts from the last saved dependency builds.
           restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
 
+      # The dependency cache may include diagnostics from a previous build.
+      - name: Identify the qualification tree
+        id: evidence
+        run: |
+          set -euo pipefail
+          if [[ -d .build/test-diagnostics ]]; then mv .build/test-diagnostics "$RUNNER_TEMP/previous-diagnostics"; fi
+          mkdir -p .build/test-diagnostics
+          git rev-parse 'HEAD^{tree}' > .build/test-diagnostics/source-tree.txt
+          tree=$(cat .build/test-diagnostics/source-tree.txt)
+          # Never let a different toolchain or an unsuccessful rerun hide a qualified artifact.
+          tools=$( { swift --version; if [[ "$RUNNER_OS" == macOS ]]; then xcodebuild -version; xcrun --sdk macosx --show-sdk-build-version; fi; } | shasum -a 256 | cut -d' ' -f1)
+          echo "key=$tree-$RUNNER_OS-$RUNNER_ARCH-$tools" >> "$GITHUB_OUTPUT"
+
       - name: Install the pinned TLC for the TLC-backed tests
         if: matrix.suite == 'tlc-backed'
         env:
@@ -422,6 +435,9 @@ jobs:
             # seeds.py reads the ordinary filter from this line.
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests')
               # Keep the cancellation test's deadline independent of the parallel test queue.
+              probes=$(python3 scripts/check-semantic-probes.py --filter)
+              test -n "$probes"
+              selection+=(--skip "$probes")
               serial=(LinkedRunTests ConcurrentNativeCheckTests)
               serial_product=(--test-product SwiftTLATests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
@@ -434,7 +450,7 @@ jobs:
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
-              # The 4,096 liveness inputs are native-only. CheckerSelfCheckTests also compares TLC here.
+              # Record the current full selection once before cutting over to the disjoint selectors.
               selection=(--filter 'SwiftTLATests|SwiftTLAGateTests' --skip 'LivenessSelfCheckTests/everyThreeStateGraph')
               serial=(LinkedRunTests ConcurrentNativeCheckTests SystemSchedulingModelTests/tlcChecksTheClaims)
               serial_product=(--test-product SwiftTLATests) ;;
@@ -501,7 +517,11 @@ jobs:
             : > .build/test-diagnostics/swift-test.log
             for product in "${products[@]}"; do
               echo "::group::$product"
-              "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${selection[@]}" \
+              events=()
+              if [[ "$product" == SwiftTLATests || "$product" == SwiftTLAGateTests ]]; then
+                events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
+              fi
+              "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${events[@]}" "${selection[@]}" \
                 2>&1 | tee ".build/test-diagnostics/swift-test-$product.log"
               echo "::endgroup::"
               cat ".build/test-diagnostics/swift-test-$product.log" >> .build/test-diagnostics/swift-test.log
@@ -512,9 +532,7 @@ jobs:
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
               2>&1 | tee .build/test-diagnostics/swift-test.log
           fi
-          if [[ '${{ matrix.suite }}' == ordinary ]]; then
-            grep -Fq 'liveness self-check: 4096 inputs,' .build/test-diagnostics/swift-test.log
-          elif [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
             for test in 'every three-state graph' 'on four-state graphs'; do
               grep -F "$test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
             done
@@ -526,12 +544,21 @@ jobs:
           for filter in "${serial[@]}"; do
             echo "::group::$filter"
             log=".build/test-diagnostics/swift-test-${filter//\//-}.log"
-            "${launch[@]}" "${flags[@]}" --skip-build --no-parallel "${serial_product[@]}" --filter "$filter" \
+            events=()
+            if [[ "$filter" == SystemSchedulingModelTests/tlcChecksTheClaims ]]; then
+              events=(--event-stream-output-path .build/test-diagnostics/scheduling.jsonl --event-stream-version 0)
+            else
+              events=(--event-stream-output-path ".build/test-diagnostics/$filter.jsonl" --event-stream-version 0)
+            fi
+            "${launch[@]}" "${flags[@]}" --skip-build --no-parallel "${events[@]}" "${serial_product[@]}" --filter "$filter" \
               2>&1 | tee "$log"
             echo "::endgroup::"
             grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log"
             if grep -Eq ' (test|tests) skipped| skipped[ .]' "$log"; then exit 1; fi
           done
+          if [[ '${{ matrix.suite }}' == ordinary ]]; then
+            python3 scripts/check-semantic-probes.py --native .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           # The TLC-backed leg must start a gated suite of each target, not skip it: one gated on the suite and one on the test.
           if [[ '${{ matrix.suite }}' == tlc-backed ]]; then
             for gated in 'Suite "?CheckedOutputTLCTests"?' 'Test "TLC checks the exported strongly connected components model'; do
@@ -554,18 +581,21 @@ jobs:
           test -n "$selection"
           result=0
           : > "$log"
-          # This leg builds only these products; the other leg's products hold no probe.
-          for product in SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests; do
-            swift test --skip-build --test-product "$product" --filter "$selection" 2>&1 | tee -a "$log" || result=$?
+          # All mandatory probe selectors belong to these two products.
+          for product in SwiftTLATests SwiftTLAGateTests; do
+            swift test --skip-build --test-product "$product" --filter "$selection" \
+              --event-stream-output-path ".build/test-diagnostics/semantic-$product.jsonl" --event-stream-version 0 \
+              2>&1 | tee -a "$log" || result=$?
           done
-          python3 scripts/check-semantic-probes.py --log "$log" | tee -a "$GITHUB_STEP_SUMMARY"
-          exit "$result"
+          python3 scripts/check-semantic-probes.py --log "$log" --observed .build/test-diagnostics | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$result" != 0 ]]; then exit "$result"; fi
+          cp .build/test-diagnostics/{source-tree,qualified-tree}.txt
 
       - name: Retain Swift test stack samples
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: swift-test-diagnostics-${{ matrix.suite }}-${{ env.SWIFT_TLA_SHA }}
+          name: swift-test-diagnostics-${{ matrix.suite }}-${{ steps.evidence.outputs.key }}${{ job.status != 'success' && '-incomplete' || '' }}
           path: .build/test-diagnostics
           if-no-files-found: error
           retention-days: 14
