@@ -49,7 +49,7 @@ extension SystemMachine {
         var members = snapshot.members
         for change in step.members { members[change.box] = change.member }
         return Self(members: members, queues: snapshot.queues, configuration: snapshot.configuration,
-                    owner: step.owner ?? snapshot.owner)
+                    owner: try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration))
     }
 }
 

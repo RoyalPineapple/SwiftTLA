@@ -46,8 +46,7 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
-    /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
-    /// model's `Machine`.
+    /// The checked operations belong to the value that holds the children.
     package var isOwnPart = false
     /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
     /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
@@ -623,10 +622,7 @@ package final class MacroCompilation: Sendable {
     package var hasMachine: Bool {
         !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
-    /// The own part of a model with members runs inside the model's `Machine`.
-    var machineName: String {
-        surface.isOwnPart ? SwiftBackend.ownMachineName : "Machine"
-    }
+    var machineName: String { "Machine" }
 
     /// Use the registered type of the authored actions. A holder's Machine.Action
     /// also carries deliveries and member turns.
@@ -636,15 +632,14 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>,
-                         hasKey: Bool, valueStep: Bool) throws -> MacroCompilation {
+    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
-        surface.emitsValueStep = valueStep
+        surface.emitsValueStep = true
         surface.ownedMembers = members
         surface.memberSteps = Set(memberSteps)
         surface.memberActions = memberActions
-        surface.hasHolderKey = hasKey
+        surface.hasHolderKey = true
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
