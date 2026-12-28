@@ -93,7 +93,7 @@ struct SwiftEmitter {
         return name
     }
 
-    func formalValue(_ value: String, type: CompiledValueType, receiver: String? = nil) throws -> String {
+    func formalValue(_ value: String, type: CompiledValueType) throws -> String {
         switch type {
         // The initialization verifier reads the control-location switch at the failure site.
         case .int, .bool, .string, .modelValue, .controlLocation, .unknown:
@@ -109,8 +109,7 @@ struct SwiftEmitter {
                 "(_ value: \(writerType(type))) throws -> SwiftTLA.TLAValue { return \(body) }", writer: true)
             shared.projections[type] = project
         }
-        let target = model.surface.isOwnPart ? writerHome : receiver ?? model.machineTypeName
-        return "try \(target).\(project)(\(value))"
+        return "try \(writerHome).\(project)(\(value))"
     }
 
     /// One set of typed sink functions for the model and its snapshot.
@@ -412,21 +411,6 @@ struct SwiftEmitter {
             return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(type))"
         case nil: return value
         }
-    }
-
-    func materializedSnapshotValue(_ id: VariableID, type: CompiledValueType) throws -> String {
-        guard case .stringKeyedDictionary = stateProjection(id), let field = stateMemberNames[id],
-              case .dictionary(_, let element) = type else {
-            return try formalValue(stateValue(id, prefix: "snapshot."), type: type, receiver: "Self")
-        }
-        // The typed state read is useful for computation. A materialized projection can apply the
-        // same NFC conversion as it builds the formal function, skipping the intermediate dictionary.
-        let key = "SwiftTLA._nativeFormalString(SwiftTLA._NativeString(sourceString: entry.key).formalString)"
-        let body = try formalDictionaryValueExpression("value", key: key, element: element)
-        let valueType = try swiftType(element)
-        let project = sharedFunctionName("_nativeFormalValue", signature:
-            "(_ value: [\(nativeStringType): \(valueType)]) throws -> SwiftTLA.TLAValue { return \(body) }")
-        return "try Self.\(project)(snapshot.state.\(field))"
     }
 
     /// Owned conditions read the holder's authored fields and continuation directly.
