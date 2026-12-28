@@ -56,7 +56,7 @@ extension LiveMachine {
         guard maximumStates > 0 else { return .stateLimitReached }
         let permitted = try starts.filter { try rows.holds($0) }
         guard !permitted.isEmpty else { return .settles(longestRun: 0) }
-        let run = try ComposedCheck(RunScope(starts: permitted, rows: rows, scope: .actor), budget: maximumStates)
+        let run = try ComposedCheck(RunScope(starts: permitted, rows: rows), budget: maximumStates)
         guard !run.side.incomplete else { return .noBound }
         guard run.goals?.searchedAll == true else { return .stateLimitReached }
         return try SettlingGraph(run).verdict()
@@ -90,12 +90,37 @@ extension LiveMachine {
         if rows.stutters { return true }
         guard !starts.isEmpty else { return false }
         guard maximumStates > 0 else { return nil }
-        let run = try ComposedCheck(RunScope(starts: starts, rows: rows, scope: .service), budget: maximumStates)
-        if rows.stutters { return true }
-        if run.side.incomplete { return nil }
-        return run.goals?.searchedAll == true ? false : nil
+        var collector = try CheckerRun(concreteLimit: maximumStates)
+        var states: [Self] = []
+        var index: [Snapshot: Int] = [:]
+        func admit(_ state: Self) throws {
+            _ = try collector.admit(state, key: state.snapshot, states: &states, index: &index)
+        }
+        // Every raw arrival is in this scope, even when the primary search
+        // excluded it or retained a different VIEW representative.
+        do {
+            let end = try CheckerRun.collect(starts, ask: { try collector.ask($0) }, initial: { start in
+                try admit(start)
+                return nil
+            }, expand: { source, probe in
+                guard !probe, states.indices.contains(source) else { throw ExplorationError.configurationMismatch }
+                guard let row = try rows.row(from: states[source], stopAtStutter: true), !rows.stutters else {
+                    throw ServiceScan.stop
+                }
+                for move in row.moves { try admit(move.next) }
+                return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+            })
+            if case .finished(.exhausted) = end { return false }
+            return nil
+        } catch ServiceScan.stop {
+            return rows.stutters ? true : nil
+        } catch ExplorationError.stateLimitExceeded {
+            return nil
+        }
     }
 }
+
+private enum ServiceScan: Error { case stop }
 
 /// A turn's real action and its fairness number. An outside input has no fairness number.
 private struct RunMove<Action: Hashable>: Equatable {
@@ -103,18 +128,14 @@ private struct RunMove<Action: Hashable>: Equatable {
     let turn: Int?
 }
 
-/// Actor and service claims have different reachability scopes. The actor can accept an input
-/// only at a quiet boundary. Service evidence also covers arrivals outside the primary constraints.
-/// Both consume the original physical occurrences, before any VIEW or identity projection.
+/// The actor accepts an input only at a quiet boundary.
 private struct RunScope<Machine: LiveMachine>: ComposedSide {
-    enum Scope { case actor, service }
     typealias State = Machine
     typealias Claim = Int
     typealias Key = Machine.Snapshot
     typealias Move = RunMove<Machine.Action>
     let starts: [Machine]
     let rows: RunObservations<Machine>
-    let scope: Scope
     var turns: [Int: Int] = [:]
     var turnCounts: [Int] = []
     var leavesScope = false
@@ -136,13 +157,10 @@ private struct RunScope<Machine: LiveMachine>: ComposedSide {
     }
 
     mutating func expand(from state: Machine) throws -> [(move: Move, to: Machine)] {
-        if incomplete || (scope == .service && rows.stutters) { return [] }
-        guard let row = try rows.row(from: state, stopAtStutter: scope == .service) else {
+        if incomplete { return [] }
+        guard let row = try rows.row(from: state) else {
             incomplete = true
             return []
-        }
-        if scope == .service {
-            return row.moves.map { (Move(action: $0.action, turn: nil), $0.next) }
         }
         let scheduled = state as? any ScheduledSystem
         let layout = scheduled?.layout
