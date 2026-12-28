@@ -75,8 +75,14 @@ extension ModelExpansion {
         }
         if member.is(InitializerDeclSyntax.self) {
             let names = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field -> String? in
-                guard field.binding.initializer != nil else { return nil }
-                return String(reflecting: field.name) + ": " + String(reflecting: field.backingName)
+                // A role initialized in the body takes its checked argument at the
+                // written assignment, rather than installing a stored default.
+                let owned = field.isMember && field.variable.attributes.contains {
+                    $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Owned"
+                }
+                guard field.binding.initializer != nil || owned else { return nil }
+                let storage = field.binding.initializer == nil ? "" : field.backingName
+                return String(reflecting: field.name) + ": " + String(reflecting: storage)
             }
             if !names.isEmpty { return ["@_TLAStartMembers([\(raw: names.joined(separator: ", "))])"] }
         }

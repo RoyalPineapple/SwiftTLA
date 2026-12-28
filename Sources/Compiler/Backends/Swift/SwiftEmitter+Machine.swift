@@ -1135,7 +1135,7 @@ extension SwiftEmitter {
 
     /// Swift executes stored defaults before the written init body. The IR also contains
     /// compiler-owned control cells, which are initialized only after projecting the authored state.
-    private mutating func initialStateSource(fragments: NativeExpressionFragments) throws -> String {
+    private mutating func initialStateSource(fragments: NativeExpressionFragments, roles: String? = nil) throws -> String {
         let facts = model.surface.authoredStruct
         let names = model.api.variables
         let starts = program.behavior.initializations
@@ -1179,6 +1179,8 @@ extension SwiftEmitter {
         // Bind only checked offers and the fields their domains actually need. Swift evaluates
         // all other user expressions, including those whose faults have no throwing override.
         var code = ""
+        let holding = roles != nil
+        let bindingOwner = holding ? "Self" : "State"
         var prefix = Array(starts.prefix(0))
         func binding(_ id: VariableID) -> String { "_choice\(id.ordinal)" }
         var pending = starts.filter { entry in
@@ -1215,9 +1217,9 @@ extension SwiftEmitter {
                 code += "let \(name): \(try swiftType(type)) = \(read)) { \(try self.expression(expression, state: "")) }\n"
             case .memberOf(let expression):
                 request = request.dropFirst()
-                code += try initialChoice(id, expression: expression, read: read)
+                code += try initialChoice(id, expression: expression, read: read, holding: holding)
                 code += """
-                let \(binding(id)) = _choices.binding(\(authoredStateValue(id, from: name)), for: \\State.\(stateMemberNames[id]!))
+                let \(binding(id)) = _choices.binding(\(authoredStateValue(id, from: name)), for: \\\(bindingOwner).\(stateMemberNames[id]!))
 
                 """
             }
@@ -1229,25 +1231,34 @@ extension SwiftEmitter {
         let settings = (facts?.startParameters ?? []).map { "\($0): configuration.`\($0)`" }
         let arguments = settings.joined(separator: ", ")
         let make = "\(model.surface.typeName)(\(arguments))"
-        if !names.isEmpty {
-            let supply = ordered.map(binding).joined(separator: ", ")
-            let build = supply.isEmpty && !model.surface.isOwnPart
-                ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
-            code += "let _model = \(build)\n"
+        let supply = ordered.map(binding).joined(separator: ", ")
+        if let roles {
+            code += """
+            \(roles)
+            let _model = SwiftTLA._withInitialBindings([\(supply)], members: _members) { \(make) }
+
+            """
+        } else {
+            if !names.isEmpty {
+                let build = supply.isEmpty && !model.surface.isOwnPart
+                    ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
+                code += "let _model = \(build)\n"
+            }
+            // A stored default retains its authored spelling. Normalize the resulting string
+            // while copying it into the initial state, before selection and control reads.
+            let fields = names.map { field in
+                let value = "_model.\(field.swiftIdentifier)"
+                let string = program.variableTypes[field.id] == .string
+                    && program.layout.variables[field.id.ordinal].authoredSwiftType == .swiftString
+                let stored = string ? "SwiftTLA._nativeSwiftString(\(value))" : value
+                return "\(field.argumentLabel): \(stored)"
+            }.joined(separator: ", ")
+            code += "let _start = State(\(fields))\n"
+            code += "guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else { continue }\n"
         }
-        // A stored default retains its authored spelling. Normalize the resulting string
-        // while copying it into the initial state, before selection and control reads.
-        let fields = names.map { field in
-            let value = "_model.\(field.swiftIdentifier)"
-            let string = program.variableTypes[field.id] == .string
-                && program.layout.variables[field.id.ordinal].authoredSwiftType == .swiftString
-            let stored = string ? "SwiftTLA._nativeSwiftString(\(value))" : value
-            return "\(field.argumentLabel): \(stored)"
-        }.joined(separator: ", ")
-        code += "let _start = State(\(fields))\n"
-        code += "guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else { continue }\n"
+        let stored = holding ? "_model" : "_start"
         for field in names where controlReads.contains(field.id) && !bound.contains(field.id) {
-            code += "let \(variable(field.id)) = \(try nativeStateValue(field.id, from: "_start.\(field.swiftIdentifier)"))\n"
+            code += "let \(variable(field.id)) = \(try nativeStateValue(field.id, from: "\(stored).\(field.swiftIdentifier)"))\n"
         }
         for entry in hidden {
             let id = entry.variable
@@ -1261,23 +1272,34 @@ extension SwiftEmitter {
                 case .value(let expression):
                     code += "let \(variable(id)): \(type) = \(read)) { \(try self.expression(expression, state: "")) }\n"
                 case .memberOf(let expression):
-                    code += try initialChoice(id, expression: expression, read: read)
+                    code += try initialChoice(id, expression: expression, read: read, holding: holding)
                 }
             }
             prefix.append(entry)
         }
-        let controls = hidden.map { ", \(variable($0.variable)): \(variable($0.variable))" }.joined()
-        code += "SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start\(controls)))\n"
+        if holding {
+            let controls = try initialControl(receiver: "_root", source: "")
+            if controls.positions.isEmpty && controls.setting.isEmpty {
+                code += "result.append(_model)\n"
+            } else {
+                code += "var _root = _model\n"
+                code += (controls.positions + controls.setting).joined(separator: "\n")
+                code += "\nresult.append(_root)\n"
+            }
+        } else {
+            let controls = hidden.map { ", \(variable($0.variable)): \(variable($0.variable))" }.joined()
+            code += "SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start\(controls)))\n"
+        }
         return code
     }
 
     /// Keep the domain lazy and out of the nested fault and choice closures.
-    private mutating func initialChoice(_ id: VariableID, expression: IRExpr, read: String) throws -> String {
+    private mutating func initialChoice(_ id: VariableID, expression: IRExpr, read: String, holding: Bool) throws -> String {
         let name = variable(id)
         let type = try swiftType(program.variableTypes[id]!)
         return """
         func \(name)_offer() throws -> [\(type)] {
-            \(try initialOffer(id, expression: expression))
+            \(try initialOffer(id, expression: expression, holding: holding))
         }
         guard let \(name): \(type) = \(read), {
             try _choices.next(\(name)_offer)
@@ -1286,7 +1308,7 @@ extension SwiftEmitter {
         """
     }
 
-    private mutating func initialOffer(_ id: VariableID, expression: IRExpr) throws -> String {
+    private mutating func initialOffer(_ id: VariableID, expression: IRExpr, holding: Bool) throws -> String {
         let name = variable(id)
         let type = program.variableTypes[id]!
         var code = ""
@@ -1331,7 +1353,7 @@ extension SwiftEmitter {
         } else {
             candidateSource = "\(try self.expression(expression, state: "")).sorted(by: \(try ordering(type)))"
         }
-        if let field = stateMemberNames[id] {
+        if !holding, let field = stateMemberNames[id] {
             let selecting = try selectedInitialRead(id, field: field)
             let membershipDomain = randomSubsetOperands?.domain ?? expression
             let membership = IRExpr(operation: .in, resultType: .bool, children: [
@@ -1356,6 +1378,21 @@ extension SwiftEmitter {
             code += "return " + candidateSource
         }
         return code
+    }
+
+    /// Supply the selected roles and the owner's own checked offers to one
+    /// construction of the complete value. Child choices follow their owner.
+    mutating func ownedInitialDeclarations(for system: WiredSystemSyntax.System) throws -> [DeclSyntax] {
+        let fragments = NativeExpressionFragments()
+        expressionFragments = fragments
+        defer { expressionFragments = nil }
+        let configuration = system.configuration.isEmpty ? "" : "let configuration = _configuration"
+        let sampling = hasRandomSubsetInitializer ? "let _sampleRandomSubset = false" : ""
+        let source = try SwiftBackend.initialValuesSource(system) { roles in
+            let initial = try initialStateSource(fragments: fragments, roles: roles)
+            return configuration + "\n" + sampling + "\n" + initial
+        }
+        return try fragments.declarations(source)
     }
 
     mutating func initialDeclarations(parameters: String, arguments: String) throws -> [DeclSyntax] {
@@ -1668,22 +1705,17 @@ extension SwiftEmitter {
         return declarations
     }
 
-    /// The author's struct holding one state of one configuration: its stored properties and, in a process model, where
-    /// the process stands. A step and a claim both start from it, so `position` reads the same in both. It is built with
-    /// the loading initializer the model's extension declares, which runs nothing of the author's `init`.
-    mutating func authoredModelFunction(configurationParameters: String) throws -> String? {
-        guard let authored = model.surface.authoredStruct else { return nil }
-        // State and Configuration hold the author's own types, so each moves as it is.
-        var arguments = ["_swiftTLALoading: state.state"]
-        if !machineArguments.isEmpty { arguments.append(machineArguments) }
-        guard program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil || $0.declaration.origin != .source }) else {
-            throw unsupported("a stored field outside State")
-        }
-        var positions: [String] = []
+    /// Control belongs to the same struct whether its values are the checked
+    /// start bindings or cells being restored from a leaf's saved state.
+    private mutating func initialControl(
+        receiver: String, source: String
+    ) throws -> (arguments: [String], positions: [String], setting: [String]) {
+        guard let authored = model.surface.authoredStruct else { return ([], [], []) }
+        var positions: [String] = [], arguments: [String] = []
         // `position` in the author's struct reads where each process stands in this state.
         for (ordinal, process) in authored.processes.enumerated() {
             guard let counter = counter(of: ordinal) else { continue }
-            let slot = "state." + variable(counter.id)
+            let slot = source + variable(counter.id)
             // The loader and the turn use the same conversion from a member to the stored position key.
             var key = ""
             if process.family != nil, let turn = process.turns.first,
@@ -1697,18 +1729,34 @@ extension SwiftEmitter {
                 ? "SwiftTLA._authoredPositions(\(slot), \(positionOwner)._authoredPosition\(suffix)\(key))"
                 : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"
             if model.surface.isOwnPart {
-                positions.append("model._swiftTLAPosition\(suffix) = \(value)")
+                positions.append("\(receiver)._swiftTLAPosition\(suffix) = \(value)")
             } else {
                 arguments.append("position\(suffix): " + value)
             }
         }
-        let load = authoredLoad(model.surface.typeName, arguments: arguments)
         // The struct keeps the process's kept values beside its position (`keptFields`).
-        var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
-        if startsOwnedFamilies { setting.append("model._swiftTLAFamiliesStarted = true") }
+        var setting = (keptFields() ?? []).map { "\(receiver).\($0.property) = \(source)\(variable($0.variable))" }
+        if startsOwnedFamilies { setting.append("\(receiver)._swiftTLAFamiliesStarted = true") }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
-            setting.append("model._swiftTLAArriving = state.\(variable(slot.id))")
+            setting.append("\(receiver)._swiftTLAArriving = \(source)\(variable(slot.id))")
         }
+        return (arguments, positions, setting)
+    }
+
+    /// The author's struct holding one state of one configuration: its stored properties and, in a process model, where
+    /// the process stands. A step and a claim both start from it, so `position` reads the same in both. It is built with
+    /// the loading initializer the model's extension declares, which runs nothing of the author's `init`.
+    mutating func authoredModelFunction(configurationParameters: String) throws -> String? {
+        guard let authored = model.surface.authoredStruct else { return nil }
+        // State and Configuration hold the author's own types, so each moves as it is.
+        var arguments = ["_swiftTLALoading: state.state"]
+        if !machineArguments.isEmpty { arguments.append(machineArguments) }
+        guard program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil || $0.declaration.origin != .source }) else {
+            throw unsupported("a stored field outside State")
+        }
+        let (argumentsForPosition, positions, setting) = try initialControl(receiver: "model", source: "state.")
+        arguments += argumentsForPosition
+        let load = authoredLoad(model.surface.typeName, arguments: arguments)
         if model.surface.isOwnPart, !authored.processes.isEmpty || model.effectsType != nil {
             let updates = positions + setting
             let save = updates.joined(separator: "\n")

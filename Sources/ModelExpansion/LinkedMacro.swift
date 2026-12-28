@@ -73,17 +73,34 @@ extension LinkedExpansion {
 
 extension ModelExpansion {
     static func linkedStorage(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
-        let defaults: [DeclSyntax] = system.members.compactMap { member in
-            guard let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value else { return nil }
+        var defaults: [DeclSyntax] = []
+        if system.holdsOnlyOwned {
+            let fields = system.members.map { member in
+                let type = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
+                return "let _\(member.handle): \(type)"
+            }
+            defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        }
+        for member in system.members {
+            let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value
             let name = member.handle
             let type = member.typeName
             if member.isLinked {
+                guard let expression else { continue }
                 let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
                 let stored = "SwiftTLA.\(wrapper)<\(type)>"
-                return "private static var _swiftTLAStart_\(raw: name): \(raw: stored) { .init(\(expression), role: \(literal: name)) }"
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: stored) { .init(\(expression), role: \(literal: name)) }")
+                continue
             }
             let stored = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
-            return "private static var _swiftTLAStart_\(raw: name): \(raw: stored) { \(expression) }"
+            let selected = system.holdsOnlyOwned
+                ? "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(name)" : "nil"
+            if let expression {
+                let read = system.holdsOnlyOwned ? "\(selected) ?? " : ""
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: stored) { \(raw: read)\(expression) }")
+            } else {
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: stored)? { \(raw: selected) }")
+            }
         }
         return defaults + (system.members + system.requirements).compactMap { member in
             guard member.isLinked, !member.isCopies,
@@ -186,15 +203,31 @@ extension StartMembersExpansion {
         guard let entries = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
             .as(DictionaryExprSyntax.self)?.content.as(DictionaryElementListSyntax.self) else { return [] }
         var storage: [String: String] = [:]
+        var supplied: Set<String> = []
         var defaults: [CodeBlockItemSyntax] = []
         for entry in entries {
             guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
                   let field = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return [] }
+            if field.isEmpty { supplied.insert(name); continue }
             defaults.append("self.\(raw: field) = Self._swiftTLAStart_\(raw: name)")
             if field.hasPrefix("_swiftTLAState_") { storage[name] = field }
         }
         let fields = StartReads(storage)
-        return defaults + original.statements.map { fields.visit($0) }
+        return defaults + original.statements.map { item -> CodeBlockItemSyntax in
+            let read = fields.visit(item)
+            guard !supplied.isEmpty,
+                  let expression = read.item.as(ExprSyntax.self) ?? read.item.as(ExpressionStmtSyntax.self)?.expression,
+                  let assignment = Gate.splitAssignment(expression),
+                  let role = Gate.explicitField(assignment.target) ?? assignment.target.as(DeclReferenceExprSyntax.self)?.baseName,
+                  supplied.contains(role.sourceIdentifierName) else { return read }
+            return """
+            if let _selected = Self._swiftTLAStart_\(raw: role.sourceIdentifierName) {
+                \(assignment.target) = _selected
+            } else {
+                \(read)
+            }
+            """
+        }
     }
 }
 

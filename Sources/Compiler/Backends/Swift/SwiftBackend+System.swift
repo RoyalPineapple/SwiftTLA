@@ -170,42 +170,51 @@ extension SwiftBackend {
             """
     }
 
-    /// Enumerate the owner's own choices and then each child's typed alternatives.
-    /// No choice is made while the loading initializer installs the selected values.
-    private static func initialValuesSource(_ system: WiredSystemSyntax.System, owner: String, restoresControl: Bool) -> String {
+    /// One offer per role, in declaration order. The initializer receives the
+    /// chosen child values instead of constructing defaults and replacing them.
+    static func initialValuesSource(_ system: WiredSystemSyntax.System, ownerStart: ((String) throws -> String)? = nil) throws -> String {
         guard system.holdsOnlyOwned else {
             return "public static var _hasLinkedMembers: \(nativeBoolType) { true }"
         }
         let configuration = system.configuration.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
-        var choices: [String] = []
-        var sizes: [String] = []
-        if let own = system.own {
-            let arguments = own.carriesConfiguration ? "configuration: _configuration" : ""
-            choices.append("let _own = try OwnMachine.initialMachines(\(arguments))")
-            sizes.append("_own.count")
-        }
-        var members: [String] = []
+        var domains: [String] = []
+        var selections: [String] = []
+        var argumentsForRoles: [String] = []
+        var remaining: [String] = []
         for (index, member) in system.members.enumerated() {
             if member.isCopies {
-                choices.append("try \(member.typeName).Machine._requireOwnedCopyStart(role: \(String(reflecting: member.handle)))")
-                members.append("[:]")
+                domains.append("try \(member.typeName).Machine._requireOwnedCopyStart(role: \(String(reflecting: member.handle)))")
+                argumentsForRoles.append("_\(member.handle): [:]")
                 continue
             }
             let arguments = member.configuration?.map { $0.swift(reading: "_configuration") } ?? []
-            choices.append("let _part\(index) = try \(member.typeName)._initialValues("
-                + "configuration: .init(\(arguments.joined(separator: ", "))), checking: &_checking)")
-            members.append("_part\(index)[_indices[\(sizes.count)]]")
-            sizes.append("_part\(index).count")
+            let load = "try \(member.typeName)._initialValues("
+                + "configuration: .init(\(arguments.joined(separator: ", "))), checking: &_checking)"
+            domains.append("""
+                var _part\(index): [\(member.typeName)]?
+                func _offers\(index)() throws -> [\(member.typeName)] {
+                    if let _part\(index) { return _part\(index) }
+                    let _values = \(load)
+                    _part\(index) = _values
+                    return _values
+                }
+                """)
+            selections.append("guard let _chosen\(index) = try _choices.next(_offers\(index)) else { continue }")
+            remaining.append("if _part\(index) == nil { _ = try _offers\(index)() }")
+            argumentsForRoles.append("_\(member.handle): _chosen\(index)")
         }
-        let fields = zip(system.members, members).map { ", \($0.handle): \($1)" }.joined()
-        let state = system.own == nil ? "" : ", _state: _own[_indices[0]].state"
-        let setting = system.configuration.isEmpty ? "()" : "_configuration"
-        let value = "\(owner)(_swiftTLASystemLoading: \(setting)\(state)\(fields))"
-        let start = restoresControl ? """
-            var _root = \(value)
-            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
-            return _root
-            """ : value
+        let selected = selections.joined(separator: "\n") + "\nlet _members = _SwiftTLAInitialMembers("
+            + argumentsForRoles.joined(separator: ", ") + ")\n"
+        let start: String
+        if let ownerStart {
+            start = try ownerStart(selected)
+        } else {
+            let inputs = system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }.joined(separator: ", ")
+            start = """
+            \(selected)
+            result.append(SwiftTLA._withInitialBindings([], members: _members) { Self(\(inputs)) })
+            """
+        }
         let links = system.members.map { "\($0.typeName)._hasLinkedMembers" }.joined(separator: " || ")
         return """
             @_documentation(visibility: internal)
@@ -218,12 +227,17 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _initialValues(configuration _configuration: \(configuration),
                                               checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-                \(choices.joined(separator: "\n"))
-                let _values: [Self] = SwiftTLA._initialProduct([\(sizes.joined(separator: ", "))]) { _indices in
+                \(domains.joined(separator: "\n"))
+                var result: [Self] = []
+                let _choices = SwiftTLA._InitialChoices(checking: true)
+                repeat {
+                    _choices.begin()
                     \(start)
-                }
-                try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) { $0 }
-                return _values
+                } while _choices.advance()
+                // An empty domain must not hide a disjoint fixed assumption.
+                \(remaining.joined(separator: "\n"))
+                try _checking?.checkHolder(_SwiftTLASystem.self, starts: result) { $0 }
+                return result
             }
             """
     }
@@ -930,7 +944,7 @@ extension SwiftBackend {
         public typealias Machine = \(checked)
 
         \(queries.owner)
-        \(initialValuesSource(system, owner: typeName, restoresControl: restoresControl))
+        \(system.holdsOnlyOwned && system.own != nil ? "" : try initialValuesSource(system))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)
