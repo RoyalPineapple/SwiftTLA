@@ -5,7 +5,7 @@ import Testing
 
 struct LocalLifetimeTests {
     private func caller(_ key: Int, lifetime: Int = 1, process: Int = 1, site: Int = 1) -> LeasePool.Caller {
-        .init(path: [7, 1], key: key, lifetime: lifetime, process: process, site: site)
+        .init([7, 1], key: key, lifetime: lifetime, process: process, site: site)
     }
 
     @Test func aliasesShareOnePoolButDistinctEndpointsCanUseTheSameTicket() throws {
@@ -17,7 +17,7 @@ struct LocalLifetimeTests {
         let eastCall = try east.reserve(0, for: first)
         #expect(westCall.address != eastCall.address)
         #expect(west.route(eastCall) == .invalid)
-        #expect(west.route(.init(address: westCall.address, caller: second)) == .invalid)
+        #expect(west.route(.init(westCall.address, caller: second)) == .invalid)
         #expect(throws: Refusal(reason: "ticket unavailable")) { try west.reserve(0, for: second) }
         #expect(throws: Refusal(reason: "already waiting")) { try west.reserve(1, for: first) }
         let other = try west.reserve(1, for: second)
@@ -27,6 +27,34 @@ struct LocalLifetimeTests {
         #expect(east.route(eastCall) == .resume)
         #expect(!west.available(0))
         #expect(west.available(1))
+    }
+
+    @Test func exhaustedPoolKeepsEveryIdentityUntilTerminalConsumption() throws {
+        let retired = caller(1)
+        let active = caller(1, process: 2)
+        let unrelated = caller(2)
+        let next = caller(1, lifetime: 2)
+        var pool = LeasePool(endpoint: 7, tickets: [1, 2, 3], callers: [retired, active, unrelated, next])
+        let first = try pool.reserve(1, for: retired)
+        let second = try pool.reserve(2, for: active)
+        let third = try pool.reserve(3, for: unrelated)
+        pool.retire(retired)
+        #expect(pool.route(first) == .retire)
+        #expect(pool.route(second) == .retire)
+        #expect(pool.route(third) == .resume)
+        for ticket in pool.tickets {
+            #expect(throws: Refusal(reason: "ticket unavailable")) { try pool.reserve(ticket, for: next) }
+        }
+        #expect(pool.consume(second) == .retire)
+        #expect(pool.available(2))
+        #expect(!pool.available(1) && !pool.available(3))
+        let replacement = try pool.reserve(2, for: next)
+        #expect(pool.route(second) == .invalid)
+        #expect(pool.consume(first) == .retire)
+        #expect(pool.route(replacement) == .resume)
+        #expect(pool.consume(third) == .resume)
+        #expect(pool.consume(replacement) == .resume)
+        #expect(pool.pending.isEmpty && pool.retired.isEmpty)
     }
 
     @Test func aRecreatedCallerCannotReceiveItsOldQueuedReply() throws {

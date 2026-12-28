@@ -13,38 +13,20 @@ public struct LeasePool {
         public let lifetime: Int
         public let process: Int
         public let site: Int
-
-        public init(path: [Int], key: Int, lifetime: Int, process: Int, site: Int) {
-            self.path = path
-            self.key = key
-            self.lifetime = lifetime
-            self.process = process
-            self.site = site
-        }
     }
 
     /// The physical return route. Capture it before handing the input to a child.
     public struct Address: Hashable, Sendable {
         public let endpoint: Int
         public let ticket: Int
-
-        public init(endpoint: Int, ticket: Int) {
-            self.endpoint = endpoint
-            self.ticket = ticket
-        }
     }
 
     public struct Call: Hashable, Sendable {
         public let address: Address
         public let caller: Caller
-
-        public init(address: Address, caller: Caller) {
-            self.address = address
-            self.caller = caller
-        }
     }
 
-    public enum Disposition: String, CaseIterable, Sendable {
+    public enum Disposition: String, CaseIterable, Hashable, Sendable {
         case resume, retire, invalid
     }
 
@@ -76,7 +58,7 @@ public struct LeasePool {
     ) throws(Refusal) -> Call {
         try #when(!closed, "receiver closed")
         try #when(available(ticket), "ticket unavailable")
-        try #when(!pending.keys.contains { key in pending[key]! == caller && !retired.contains(key) }, "already waiting")
+        try #when(!pending.keys.contains { key in pending[key]! == caller }, "already waiting")
         pending.updateValue(caller, forKey: ticket)
         return Call(address: Address(endpoint: endpoint, ticket: ticket), caller: caller)
     }
@@ -84,10 +66,11 @@ public struct LeasePool {
     /// Removing a caller retires all its sites and processes. The original
     /// ticket remains unavailable even if a replacement has the same key.
     @Action public mutating func retire(@In(\Self.callers) _ caller: Caller) {
-        retired = retired.union(Set(pending.keys.filter { ticket in
+        let removed = pending.keys.filter { ticket in
             pending[ticket]!.path == caller.path && pending[ticket]!.key == caller.key
                 && pending[ticket]!.lifetime == caller.lifetime
-        }))
+        }
+        retired = retired.union(Set(removed))
     }
 
     @Action public mutating func close() {
@@ -102,8 +85,8 @@ public struct LeasePool {
         return !matches ? Disposition.invalid : (retired.contains(ticket) ? Disposition.retire : Disposition.resume)
     }
 
-    /// The pool's own environment can present exactly the issued receipts.
-    /// A composed call that supplies a forged or duplicate receipt is a fault.
+    /// The pool's environment presents only issued receipts. The enclosing
+    /// holder can also supply malformed data, checked at consume below.
     public var outstanding: [Call] {
         tickets.filter { ticket in pending.keys.contains(ticket) }.map { ticket in
             Call(address: Address(endpoint: endpoint, ticket: ticket), caller: pending[ticket]!)
@@ -112,7 +95,10 @@ public struct LeasePool {
 
     @Action public mutating func consume(@In(\Self.outstanding) _ call: Call) -> Disposition {
         let result = route(call)
-        assert(result != Disposition.invalid)
+        if result == Disposition.invalid {
+            assert(false)
+            return Disposition.invalid
+        }
         pending.removeValue(forKey: call.address.ticket)
         retired.remove(call.address.ticket)
         return result
@@ -121,5 +107,24 @@ public struct LeasePool {
     @Invariant var accounted: Bool {
         retired.allSatisfy { ticket in pending.keys.contains(ticket) }
             && pending.keys.allSatisfy { ticket in tickets.contains(ticket) }
+    }
+}
+
+// These overloads expose the value records to callers in other modules.
+public extension LeasePool.Caller {
+    init(_ path: [Int], key: Int, lifetime: Int, process: Int, site: Int) {
+        self.init(path: path, key: key, lifetime: lifetime, process: process, site: site)
+    }
+}
+
+public extension LeasePool.Address {
+    init(_ endpoint: Int, ticket: Int) {
+        self.init(endpoint: endpoint, ticket: ticket)
+    }
+}
+
+public extension LeasePool.Call {
+    init(_ address: LeasePool.Address, caller: LeasePool.Caller) {
+        self.init(address: address, caller: caller)
     }
 }
