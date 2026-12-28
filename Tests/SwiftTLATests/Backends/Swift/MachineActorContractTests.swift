@@ -51,7 +51,9 @@ struct MachineActorContractTests {
         let actor = try await StartupWriter.Machine.Actor { output, _, _ in seen.withLock { $0.append(output) } }
         try await actor.send(.writerStarted)
         let before = await actor.state
-        await #expect(throws: (any Error).self) { try await actor.send(.writerStarted) }
+        await #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "ready && !started does not hold")) {
+            try await actor.send(.writerStarted)
+        }
         #expect(await actor.state == before)
         #expect(seen.withLock { $0 } == [.startWriter])
         #expect(try await actor.isEnabled(.writerStarted) == false)
@@ -88,7 +90,9 @@ struct MachineActorContractTests {
         try await reply.value
         #expect(await actor.state.started)
         // Taken once: a second reply is refused.
-        await #expect(throws: (any Error).self) { try await actor.send(.writerStarted) }
+        await #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "ready && !started does not hold")) {
+            try await actor.send(.writerStarted)
+        }
     }
 
     @Test("A startup stopped after its first output throws, and a pending reply gets stopped too")

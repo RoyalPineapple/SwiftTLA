@@ -1,4 +1,5 @@
 import Testing
+import SwiftTLA
 @testable import SwiftTLACompiler
 
 /// An action or claim is named by its method or property. `@TLAName("Name")` gives it another name in TLA+.
@@ -57,6 +58,9 @@ struct ClaimNameTests {
             @TLAName("Safe") @Invariant var low: Bool { value <= 1 }
             @TLAName("Safe") @Invariant var high: Bool { value >= 0 }
             """)
-        #expect(throws: (any Error).self) { _ = try CompiledModel(source: source, declarationNamed: "Named") }
+        #expect { _ = try CompiledModel(source: source, declarationNamed: "Named") } throws: { error in
+            guard let diagnostic = error as? CompilationDiagnostic else { return false }
+            return diagnostic.code == .duplicateInvariant && diagnostic.path == "invariants.Safe"
+        }
     }
 }

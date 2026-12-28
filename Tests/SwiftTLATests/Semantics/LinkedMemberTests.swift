@@ -209,7 +209,9 @@ struct LinkedMemberTests {
                 @Action mutating func press() throws { try bell.press() }
             }
             """
-        #expect(throws: (any Error).self) { _ = try CompiledModel(source: source, declarationNamed: "Door") }
+        #expect { _ = try CompiledModel(source: source, declarationNamed: "Door") } throws: { error in
+            String(describing: error).contains("A member is @Owned or @Linked, not both")
+        }
     }
 
     @Test("Checked by Swift: a model held in an unmarked stored property is refused at the author's line")
@@ -238,8 +240,11 @@ struct LinkedMemberTests {
         let result = try runExternalGeneratedConsumer(files: [("Chime.swift", chime), ("Holder.swift", holder),
             ("main.swift", "")], run: false)
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("Holder.swift:7:")
-            && result.output.contains("If `HeldChime` is a model, mark the property that holds it @Owned or @Linked"),
-            "\(result.output)")
+        let declaration = try #require(holder.split(separator: "\n", omittingEmptySubsequences: false)
+            .firstIndex { $0.contains("var chime:") })
+        #expect(result.output.split(separator: "\n").contains {
+            $0.contains("Holder.swift:\(declaration + 1):") && $0.contains(": error:")
+                && $0.contains("If `HeldChime` is a model, mark the property that holds it @Owned or @Linked")
+        }, "\(result.output)")
     }
 }

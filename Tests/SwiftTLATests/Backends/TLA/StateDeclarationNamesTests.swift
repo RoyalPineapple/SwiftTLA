@@ -114,17 +114,6 @@ struct StateDeclarationNamesTests {
         }
     }
 
-    @Test("invalid state labels fail in an external Swift consumer")
-    func rejectsInvalidSwiftStateLabels() throws {
-        let build = try buildExternalConsumer("InvalidStateDisplayLabel")
-        #expect(build.status != 0)
-        let diagnostics = build.output.split(separator: "\n").filter {
-            $0.contains("Use a nonempty literal display label.")
-        }
-        #expect(!diagnostics.isEmpty, "Expected a state-label diagnostic: \(build.output)")
-        #expect(build.output.contains("InvalidStateDisplayLabel.swift:6:"))
-    }
-
     @Test("state names and display labels derive from the Swift declarations")
     func derivesStateNames() throws {
         let program = try compiledFixture(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program

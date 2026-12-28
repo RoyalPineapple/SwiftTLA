@@ -399,9 +399,18 @@ struct SystemSchedulingModelTests {
 
     @Test("Nothing is picked while no inside step is enabled")
     func nothingIsPickedWhileQuiet() throws {
-        #expect(throws: (any Error).self) { _ = try replay([.pick], oldestFirst: true) }
-        #expect(throws: (any Error).self) {
-            _ = try replay([.enable(step: 1), .disable(step: 1), .pick], oldestFirst: false)
+        for oldestFirst in [true, false] {
+            var quiet = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
+            if !oldestFirst {
+                try quiet.send(.enable(step: 1))
+                try quiet.send(.disable(step: 1))
+            }
+            let before = quiet.snapshot
+            #expect { try quiet.send(.pick) } throws: { error in
+                if case GeneratedMachineError.noMatchingSuccessor = error { return true }
+                return false
+            }
+            #expect(quiet.snapshot == before)
         }
         var machine = try Machine.makeMachine(configuration: Self.twoWires())
         try machine.send(.input(box: 1, first: 1, second: 0))

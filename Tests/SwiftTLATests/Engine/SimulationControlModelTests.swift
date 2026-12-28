@@ -91,23 +91,30 @@ struct SimulationControlModelTests {
         #expect(try replay(admitted + [.startTrace, .deadEnd, .finishInconclusive, .reportFailure]).outcome == .failed)
     }
 
+    private func expectRefusal(of action: SimulationControl.Action, after prefix: [SimulationControl.Action]) throws {
+        var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        for step in prefix { try machine.send(step) }
+        let before = machine.snapshot
+        #expect { try machine.send(action) } throws: { error in
+            if case GeneratedMachineError.noMatchingSuccessor = error { return true }
+            return false
+        }
+        #expect(machine.snapshot == before)
+    }
+
     @Test("A step out of order is refused")
     func stepsOutOfOrderAreRefused() throws {
         let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]
         // A walk never takes more steps than the maximum depth.
-        #expect(throws: (any Error).self) { _ = try replay(admitted + [.startTrace, pick, .step, pick, .step, pick, .step]) }
+        try expectRefusal(of: pick, after: admitted + [.startTrace, pick, .step, pick, .step])
         // A finding ends the run: no walk follows it.
-        #expect(throws: (any Error).self) {
-            _ = try replay(admitted + [.startTrace, violationObservation, .successorViolation, .continueRun])
-        }
+        try expectRefusal(of: .continueRun, after: admitted + [.startTrace, violationObservation, .successorViolation])
         // An inconclusive walk is not returned while walks remain.
-        #expect(throws: (any Error).self) {
-            _ = try replay(admitted + [.startTrace, .deadEnd, .finishInconclusive, .returnResult])
-        }
+        try expectRefusal(of: .returnResult, after: admitted + [.startTrace, .deadEnd, .finishInconclusive])
         // No walk starts when no initial state is eligible.
-        #expect(throws: (any Error).self) { _ = try replay([.finishAdmission]) }
+        try expectRefusal(of: .finishAdmission, after: [])
         // Nothing follows the end of the run.
-        #expect(throws: (any Error).self) { _ = try replay([.noInitialStates, .admitInitial]) }
+        try expectRefusal(of: .admitInitial, after: [.noInitialStates])
     }
 
     @Test("The first decisive randomized observation ends the scan and raw violations have priority")
@@ -119,16 +126,14 @@ struct SimulationControlModelTests {
         #expect(SimulationControl.inspect(violation: true, eligible: false) == .violation)
         let rejected = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), .inspectAction(raw: false, violation: false, hasEligible: false)])
         #expect(rejected.rawSuccessorSeen)
-        #expect(throws: (any Error).self) { _ = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), .deadlock]) }
-        #expect(throws: (any Error).self) { _ = try replay(start + [pick, violationObservation]) }
-        #expect(throws: (any Error).self) {
-            _ = try replay(start + [.inspectAction(raw: false, violation: true, hasEligible: false)])
-        }
+        try expectRefusal(of: .deadlock, after: start + [.inspectAction(raw: true, violation: false, hasEligible: false)])
+        try expectRefusal(of: violationObservation, after: start + [pick])
+        try expectRefusal(of: .inspectAction(raw: false, violation: true, hasEligible: false), after: start)
         let decisive = try replay(start + [.inspectAction(raw: true, violation: true, hasEligible: true)])
         #expect(decisive.inspection == .violation)
-        #expect(throws: (any Error).self) { _ = try replay(start + [violationObservation, pick]) }
-        #expect(throws: (any Error).self) { _ = try replay(start + [pick, .deadEnd]) }
-        #expect(throws: (any Error).self) { _ = try replay(start + [.step]) }
+        try expectRefusal(of: pick, after: start + [violationObservation])
+        try expectRefusal(of: .deadEnd, after: start + [pick])
+        try expectRefusal(of: .step, after: start)
         let stepped = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), pick, .step])
         #expect(stepped.depth == 1 && !stepped.rawSuccessorSeen)
     }

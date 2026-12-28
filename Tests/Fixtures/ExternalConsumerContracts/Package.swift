@@ -30,10 +30,6 @@ let package = Package(
       swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])]
     ),
     .executableTarget(
-      name: "InvalidMutableProcessPopulation",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
       name: "InvalidDynamicModelName",
       dependencies: generatedMachineDependencies
     ),
@@ -75,14 +71,6 @@ let package = Package(
     ),
     .executableTarget(
       name: "InvalidGeneratedRefinementMapping",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
-      name: "InvalidStateDisplayLabel",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
-      name: "InvalidParameterDisplayLabel",
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(

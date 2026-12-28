@@ -170,15 +170,19 @@ struct EngineSourceLayoutTests {
 
     @Test("Target conflicts fail before expanding any model")
     func duplicateEngineInputs() {
-        #expect(throws: (any Error).self) {
+        #expect {
             _ = try MacroExpansionHost.EngineTarget(names: ["B.swift", "A.swift"]) { _ in
                 try MacroExpansionHost.parseEngineSource("@TLAShared struct Duplicate: Hashable, Sendable { let id: Int }")
             }
+        } throws: { error in
+            String(describing: error).contains("Multiple engine declarations named Duplicate")
         }
-        #expect(throws: (any Error).self) {
+        #expect {
             _ = try MacroExpansionHost.EngineTarget(names: ["A.swift", "A.swift"]) { _ in
                 try MacroExpansionHost.parseEngineSource("@TLAShared struct Part: Hashable, Sendable { let id: Int }")
             }
+        } throws: { error in
+            String(describing: error).contains("Multiple engine declarations named A.swift")
         }
     }
 
@@ -228,7 +232,10 @@ struct EngineSourceLayoutTests {
         #expect(accepted == sibling)
 
         let cycle = try #require(sources["Last.swift"])
-        #expect(throws: (any Error).self) { _ = try compile(cycle) }
+        #expect { _ = try compile(cycle) } throws: { error in
+            let diagnostic = String(describing: error)
+            return diagnostic.contains("First.accepts") && diagnostic.contains("calls itself")
+        }
     }
 
     private static func expand(_ source: String) throws -> String {
@@ -298,7 +305,7 @@ struct EngineSourceLayoutTests {
 
     @Test("An engine model's @Outputs enum beside the model is not a layout swifttla-generate accepts")
     func outputsBesideTheModel() {
-        #expect(throws: (any Error).self) {
+        #expect {
             _ = try MacroExpansionHost.expandEngineSource(Parser.parse(source: """
                 @TLAModel
                 struct Pinger {
@@ -309,6 +316,8 @@ struct EngineSourceLayoutTests {
                 @Outputs
                 enum PingerOut { case ping }
                 """), in: BasicMacroExpansionContext())
+        } throws: { error in
+            String(describing: error).contains("one top-level @TLAModel")
         }
     }
 
@@ -384,6 +393,8 @@ struct EngineSourceLayoutTests {
         "@TLALibrary enum Operators {}\nstruct Plain {}"
     ])
     func mixedFile(source: String) {
-        #expect(throws: (any Error).self) { try Self.expand(source) }
+        #expect { try Self.expand(source) } throws: { error in
+            String(describing: error).contains("one top-level @TLAModel")
+        }
     }
 }

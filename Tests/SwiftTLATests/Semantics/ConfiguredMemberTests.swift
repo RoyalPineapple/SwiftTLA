@@ -23,7 +23,9 @@ struct ConfiguredMemberTests {
         var machine = try CountedTicks.Machine.makeMachine(configuration: .init(ticks: 2))
         try machine.send(.tick)
         try machine.send(.tick)
-        #expect(throws: (any Error).self) { try machine.send(.tick) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "count < limit does not hold")) {
+            try machine.send(.tick)
+        }
         #expect(machine.configuration == CountedTicks.Configuration(ticks: 2))
     }
 

@@ -131,10 +131,11 @@ struct PendingDeliveriesAndIdleTests {
         // The ring waits at the lamp's door, which holds one: a second press would overfill it, so it is no step.
         #expect(try !bell.isEnabled(.press))
         let full = bell
-        #expect(throws: (any Error).self) {
-            var again = full
+        var again = full
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")) {
             try again.step(.press)
         }
+        #expect(again.snapshot == full.snapshot)
         var run = try StuckBell.Interleaving.makeMachine()
         #expect(try run.send(.press).isEmpty)
         #expect(try run.isEnabled(.press))
@@ -242,7 +243,7 @@ struct PendingDeliveriesAndIdleTests {
             }
             """)], run: false)
         #expect(hidden.status != 0, "\(hidden.output)")
-        #expect(hidden.output.contains("pendingDeliveries"), "\(hidden.output)")
+        #expect(hidden.output.contains("error: 'pendingDeliveries' is inaccessible due to 'private' protection level"), "\(hidden.output)")
     }
 
     // MARK: - Diagnostics

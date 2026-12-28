@@ -291,6 +291,7 @@ struct NestedWiredModelTests {
         let forgotten = try runExternalGeneratedConsumer(files: [("Members.swift", Self.handsetMembers),
             ("System.swift", system), ("Client.swift", "@main struct Client { static func main() {} }")], run: false)
         #expect(forgotten.status != 0, "\(forgotten.output)")
-        #expect(forgotten.output.contains("error:") && forgotten.output.contains("request"), "\(forgotten.output)")
+        #expect(forgotten.output.contains("error: switch must be exhaustive"), "\(forgotten.output)")
+        #expect(forgotten.output.contains("note: add missing case: '.request'"), "\(forgotten.output)")
     }
 }

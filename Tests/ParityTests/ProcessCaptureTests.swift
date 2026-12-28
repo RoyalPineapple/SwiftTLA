@@ -35,11 +35,15 @@ struct ProcessCaptureTests {
 
   @Test("invalid UTF-8 output fails capture instead of returning replacement text", arguments: ["1", "2"])
   func rejectsUndecodableOutput(stream: String) throws {
-    #expect(throws: (any Error).self) {
+    #expect {
       try executeProcess(
         executable: URL(fileURLWithPath: "/bin/sh"),
         arguments: ["-c", "printf '\\377' >&\(stream)"],
         directory: FileManager.default.temporaryDirectory, timeout: 2)
+    } throws: { error in
+      let failure = error as NSError
+      let decoding = [CocoaError.Code.fileReadCorruptFile, .fileReadInapplicableStringEncoding]
+      return failure.domain == NSCocoaErrorDomain && decoding.contains { $0.rawValue == failure.code }
     }
   }
 

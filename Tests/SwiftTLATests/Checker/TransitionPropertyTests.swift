@@ -103,12 +103,12 @@ struct TransitionPropertyTests {
     }
 
     @Test("Malformed step predicates fail compilation", arguments: [
-        ".alwaysStep(on: value) { before in before > 0 }",
-        ".alwaysStep(on: value) { before, after in 1 }",
-        ".alwaysStep(value) { before, after in after > before }"
+        (".alwaysStep(on: value) { before in before > 0 }", "Write one temporal formula"),
+        (".alwaysStep(on: value) { before, after in 1 }", "incompatible shapes Bool and Int"),
+        (".alwaysStep(value) { before, after in after > before }", "Write one temporal formula")
     ])
-    func rejectsMalformedSyntax(_ condition: String) throws {
-        #expect(throws: (any Error).self) {
+    func rejectsMalformedSyntax(_ condition: String, reason: String) throws {
+        #expect {
             _ = try CompiledModel(source: """
                 @TLAModel
                 struct Invalid {
@@ -117,6 +117,8 @@ struct TransitionPropertyTests {
                     @Temporal var claim: TemporalProperty { \(condition) }
                 }
                 """, declarationNamed: "Invalid")
+        } throws: { error in
+            String(describing: error).contains(reason)
         }
     }
 

@@ -87,9 +87,11 @@ struct ThrowingActionSyntaxTests {
         let result = Gate.check(source: source, file: "ThrowingProbe.swift")
         #expect(result.models.isEmpty)
         #expect(!result.diagnostics.isEmpty)
-        #expect(throws: (any Error).self) {
+        #expect {
             try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) #when(n < 3)\n        n = 1"),
                 declarationNamed: "ThrowingProbe")
+        } throws: { error in
+            String(describing: error).contains("could not be decoded: '\(spelling) #when(n < 3)'")
         }
     }
 

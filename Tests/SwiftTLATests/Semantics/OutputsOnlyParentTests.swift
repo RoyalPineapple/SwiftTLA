@@ -50,11 +50,15 @@ struct OutputsOnlyParentTests {
     }
 
     @Test("A model without members that declares outputs still needs a step to send them", arguments: [
-        "@TLAModel struct Silent { @Outputs enum Output { case said }\n private(set) var count = 0 }",
-        "@TLAModel struct Empty { @Outputs enum Output { case said } }",
+        ("@TLAModel struct Silent { @Outputs enum Output { case said }\n private(set) var count = 0 }",
+         "Outputs require independent @Action methods"),
+        ("@TLAModel struct Empty { @Outputs enum Output { case said } }",
+         "Declare a state property or an @Action"),
     ])
-    func outputsWithoutSteps(source: String) throws {
+    func outputsWithoutSteps(source: String, reason: String) throws {
         let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        #expect(throws: (any Error).self) { _ = try ModelSourceCompiler.parseForExpansion(model).model }
+        #expect { _ = try ModelSourceCompiler.parseForExpansion(model).model } throws: { error in
+            String(describing: error).contains(reason)
+        }
     }
 }

@@ -85,7 +85,7 @@ struct ElementWriteBeforeBranchTests {
         if finished {
             _ = try run.runToCompletion(maximumSteps: input.count + 3)
         } else {
-            #expect(throws: (any Error).self) { _ = try run.runToCompletion(maximumSteps: input.count + 3) }
+            #expect(throws: RunToCompletionError.deadlock(location: "tally")) { _ = try run.runToCompletion(maximumSteps: input.count + 3) }
         }
         #expect(PlainTally(run.state) == plain)
     }
