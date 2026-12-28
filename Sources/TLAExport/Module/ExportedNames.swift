@@ -6,6 +6,8 @@ package struct ExportedNames: Equatable, Sendable {
     package let module: TLAName
     package let variables: [TLAName: String]
     package let actions: [TLAName: String]
+    /// Fair reply operator to the hidden variable it toggles, separate from the authored state.
+    package let replyWitnesses: [TLAName: TLAName]
     /// Action declaration order ties a checked action to its operator even
     /// when a process has several turns with the same Swift method name.
     package let orderedActions: [TLAName]
@@ -18,6 +20,7 @@ package struct ExportedNames: Equatable, Sendable {
         module = names.module
         terminating = model.processes.isEmpty ? nil : names.terminating
         variables = Dictionary(uniqueKeysWithValues: zip(names.fields, model.fields.map(\.name.swift)))
+        replyWitnesses = names.replyWitnesses
         orderedActions = names.actions
         orderedActionsDefined = names.actionsDefined
         actions = Dictionary(uniqueKeysWithValues: zip(names.actions, model.actions.map(\.name.swift)))

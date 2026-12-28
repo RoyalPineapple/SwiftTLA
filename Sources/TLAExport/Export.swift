@@ -68,7 +68,9 @@ extension Model {
         let parameters = names.keys + names.settings + names.pools
         if !parameters.isEmpty { declarations.append(.constants(parameters)) }
         if !names.modelValues.isEmpty { declarations.append(.constants(names.modelValues)) }
-        if !fields.isEmpty { declarations.append(.variables(names.fields)) }
+        let replies = names.actions.compactMap { names.replyWitnesses[$0] }
+        let stateFields = names.fields + replies
+        if !stateFields.isEmpty { declarations.append(.variables(stateFields)) }
         let preludeAt = declarations.count
         // A process waiting with no possible turn is stuck. An action can wait for a caller.
         var checks = ExportedConfiguration(names, checksDeadlock: !processes.isEmpty)
@@ -118,6 +120,20 @@ extension Model {
         for index in helpers.indices where queries[index].isEmpty { try write(index) }
         // With one variable, `vars` would only rename it.
         let variables = fields.count == 1 ? names.fields[0] : names.variables
+        // Only Next and response fairness observe the extra bits. Ordinary action
+        // fairness and user properties still measure changes to the subject.
+        let state: TLAName
+        if replies.isEmpty {
+            state = variables
+        } else {
+            state = translate.fresh("replyVars")
+            declarations.append(.define(state, as: .tuple(stateFields.map { .name($0) })))
+            for view in checks.views {
+                let key = translate.fresh(view.text + "_withReplies")
+                declarations.append(.define(key, as: .tuple(([view] + replies).map { .name($0) })))
+                checks.witnessedViews[view] = key
+            }
+        }
 
         guard let initialOrder = initialOrder(reads: translate.reads, queries: queries) else {
             throw ExportDefect("cyclic or action-dependent starting value")
@@ -169,6 +185,7 @@ extension Model {
                 starts.append(.infix(.isIn, .name(names.fields[index]), members))
             }
         }
+        for reply in replies { starts.append(.infix(.equal, .name(reply), .bool(false))) }
         for condition in assumed { declarations.append(.assume(condition)) }
         let freeze = try translate.freezeClauses(selection, declarations: &declarations)
         if !checks.assumptionsOnly { declarations.append(.define(names.initial, as: .conjunction(starts))) }
@@ -183,6 +200,17 @@ extension Model {
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope, action: index)
             let actionName = names.actions[index]
+            // Instrument the admitted transition itself. Every alternative of one
+            // request fulfills the same promise, even with no visible state change.
+            let reply = names.replyWitnesses[actionName]
+            var filters = freeze
+            if let reply {
+                filters.append(.infix(.equal, .prime(.name(reply)), .prefix(.not, .name(reply))))
+            }
+            let other = replies.filter { $0 != reply }
+            if !other.isEmpty {
+                filters.append(.prefix(.unchanged, other.count == 1 ? .name(other[0]) : .tuple(other.map { .name($0) })))
+            }
             if forComparison, let safety = body.defined {
                 let predicate = translate.fresh(actionName.text + "_safe")
                 declarations.append(.define(predicate, parameters: parameters, as: safety))
@@ -213,11 +241,11 @@ extension Model {
                     case .unordered: checks.unorderedFailures.insert(actionName)
                     }
                 }
-                let transition = formula(body.transition, names, linked, bulleted: false, appending: freeze)
+                let transition = formula(body.transition, names, linked, bulleted: false, appending: filters)
                 let enabled = body.checksEachChoice ? transition : .ifThenElse(allowed, transition, .bool(false))
                 declarations.append(.define(actionName, parameters: parameters, as: enabled))
             } else {
-                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names, linked, appending: freeze)))
+                declarations.append(.define(actionName, parameters: parameters, as: formula(body.transition, names, linked, appending: filters)))
             }
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
@@ -263,7 +291,10 @@ extension Model {
             stepsByIndex[index] = step
             var frame = TLA.name(variables)
             var moves = translate.moves(always: false)
-            if let projection = action.fairnessProjection {
+            if reply != nil {
+                frame = .name(state)
+                moves = nil
+            } else if let projection = action.fairnessProjection {
                 moves = nil
                 let value = try translate.expression(projection, .init())
                 frame = value.tla
@@ -298,12 +329,12 @@ extension Model {
             if processes.contains(where: { $0.copy != nil }) {
                 for step in steps { finished.append(.prefix(.not, .prefix(.enabled, step))) }
             }
-            declarations.append(.define(names.terminating, as: .conjunction(finished + [.prefix(.unchanged, .name(variables))])))
+            declarations.append(.define(names.terminating, as: .conjunction(finished + [.prefix(.unchanged, .name(state))])))
             steps.append(.name(names.terminating))
         }
         if !checks.assumptionsOnly {
             declarations.append(.define(names.next, as: .disjunction(steps)))
-            try translate.specifications(variables: variables, steps: steps, promises: promises, into: &declarations, checks: &checks)
+            try translate.specifications(variables: variables, state: state, steps: steps, promises: promises, into: &declarations, checks: &checks)
         }
 
         var actionProperties: [TLAName] = []
@@ -448,6 +479,9 @@ extension Model {
         for (index, refinement) in refinements.enumerated() {
             let target = refinement.target
             let targetNames = try Names(target)
+            guard targetNames.replyWitnesses.isEmpty else {
+                throw ExportDefect("A refinement cannot map hidden service reply witnesses from subject fields")
+            }
             var substitutions: [(TLAName, TLA)] = []
             var defined: [TLA?] = []
             let destinations = target.settings.map(\.type) + target.fields.map(\.type)

@@ -22,7 +22,7 @@ extension Translator {
         var active = promises
         for index in excluded { active[index] = nil }
         for process in model.processes {
-            let retained = process.steps.filter { active[$0] != nil }
+            let retained = process.steps.filter { active[$0] != nil && !model.actions[$0].isServiceReply }
             guard let first = retained.first, var group = active[first] else { continue }
             let arguments = group.bindings.map { TLA.name($0.0) }
             for index in retained.dropFirst() {
@@ -44,7 +44,8 @@ extension Translator {
 
     /// Profiles change only the fairness obligations. All profiles use the same Init and Next.
     func specifications(
-        variables: TLAName, steps: [TLA], promises: [Promise?], into declarations: inout [TLADeclaration], checks: inout ExportedConfiguration
+        variables: TLAName, state: TLAName, steps: [TLA], promises: [Promise?],
+        into declarations: inout [TLADeclaration], checks: inout ExportedConfiguration
     ) throws(ExportDefect) {
         var common: [TLA] = []
         if model.nextFairness != .none {
@@ -110,7 +111,7 @@ extension Translator {
                 let promise = TLA.fairness(group.strong ? .strong : .weak, variables, moving(.call(operatorName, [.name(binder)])))
                 fairness.append(.quantified(.forAll, binder, in: try population(parameter, []).tla, promise))
             }
-            let start = TLA.infix(.and, .name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables)))
+            let start = TLA.infix(.and, .name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), state)))
             declarations.append(.define(specification, as: fairness.reduce(start) { .infix(.and, $0, $1) }))
         }
     }
