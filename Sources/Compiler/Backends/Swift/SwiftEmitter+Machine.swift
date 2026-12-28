@@ -2535,6 +2535,12 @@ extension SwiftEmitter {
                 }
                 """)
                 changes = "{ \(captureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)) }"
+            } else if case .action(let id) = condition.scope,
+                      let place = authoredMethod(of: id)?.turn,
+                      authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true {
+                // Every taken alternative at this site consumes a reply, including
+                // a typed error or a poll that returns to the same snapshot.
+                changes = "{ _, _ in true }"
             } else {
                 changes = "nil"
             }
