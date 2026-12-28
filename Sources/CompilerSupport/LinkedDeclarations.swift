@@ -30,6 +30,11 @@ package struct LinkedDeclarations: Sendable {
     /// with no remaining declarations is a real, empty environment.
     @TaskLocal package static var sourceDeclarations: [String: TLALinkage]?
 
+    /// One target's already parsed, normalized declarations, installed alongside its linkages.
+    /// The expansion copies these values into its parser, which may run on another compiler stack.
+    @TaskLocal package static var targetSyntax: [String: DeclSyntax] = [:]
+    package let declarations: [String: DeclSyntax]
+
     /// The identity of a declaration linked from source.
     private enum SourceDeclaration: TLALinked {
         static var tlaSwiftName: String { "" }
@@ -69,6 +74,7 @@ package struct LinkedDeclarations: Sendable {
             }
         }
         let current = Self.sourceDeclarations ?? [:]
+        self.declarations = Self.targetSyntax
         for entry in linked where current[entry.tlaSwiftName] == nil {
             register(entry, name: entry.tlaSwiftName, linkage: entry.tlaLinkage)
         }
@@ -125,14 +131,18 @@ package struct LinkedDeclarations: Sendable {
                 )
             }
             let parsed: DeclSyntax
-            do {
-                let file = try AuthoredSwiftSource.parse(candidate.text)
-                guard file.statements.count == 1, let declaration = file.statements.first?.item.as(DeclSyntax.self) else {
-                    throw AuthoredSwiftSource.Error.malformed
-                }
+            if let declaration = declarations[name] {
                 parsed = declaration
-            } catch {
-                throw SourceParseDiagnostic(message: "Invalid linked Swift type '\(name)'. \(error)", source: use)
+            } else {
+                do {
+                    let file = try AuthoredSwiftSource.parse(candidate.text)
+                    guard file.statements.count == 1, let declaration = file.statements.first?.item.as(DeclSyntax.self) else {
+                        throw AuthoredSwiftSource.Error.malformed
+                    }
+                    parsed = declaration
+                } catch {
+                    throw SourceParseDiagnostic(message: "Invalid linked Swift type '\(name)'. \(error)", source: use)
+                }
             }
             reached[name] = parsed
             pending += Self.typeNames(in: Syntax(parsed)).reversed().map {
