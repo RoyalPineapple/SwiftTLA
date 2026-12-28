@@ -409,7 +409,11 @@ struct StmtReader {
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
             do {
                 let list = Expr.field(output.field, .array(output.value.type), at: at)
-                return [.assign(output.field, try .apply(.arrayAppending, [list, output.value], at: at), at)]
+                var append = try Expr.apply(.arrayAppending, [list, output.value], at: at)
+                if holding.coveredByResponse {
+                    append.reservation = .covered
+                }
+                return [.assign(output.field, append, at)]
             } catch { throw expressions.refuse(call, error.description) }
         }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, &scope) }

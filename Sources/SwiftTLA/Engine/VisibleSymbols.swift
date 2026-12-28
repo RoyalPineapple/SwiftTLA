@@ -487,7 +487,7 @@ package struct VisibleSymbols {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -754,7 +754,8 @@ package struct VisibleSymbols {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: VisibleSymbols, _ right: VisibleSymbols, into visitor: inout Visitor) throws {
+            _ left: VisibleSymbols, _ right: VisibleSymbols, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.clash, right.clash, VisibleSymbols.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.edge, right.edge, VisibleSymbols.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.fromEdge, right.fromEdge, VisibleSymbols.Machine._nativeFormalVisit2)
@@ -1034,53 +1035,19 @@ package struct VisibleSymbols {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .nextModule:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .nextSymbol:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .qualify:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .insert:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.nextModule)
-            }
-
-            do {
-                try visit(.nextSymbol)
-            }
-
-            do {
-                try visit(.qualify)
-            }
-
-            do {
-                try visit(.insert)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1482,6 +1449,9 @@ package struct VisibleSymbols {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1799,6 +1769,35 @@ package struct VisibleSymbols {
                 try out.literal(VisibleSymbols.Machine._nativeFormalLiteral8)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> VisibleSymbols) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.nextModule)
+            }
+
+            do {
+                try visit(.nextSymbol)
+            }
+
+            do {
+                try visit(.qualify)
+            }
+
+            do {
+                try visit(.insert)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -1917,18 +1916,7 @@ package struct VisibleSymbols {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([2])
-        case 4:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1937,13 +1925,6 @@ package struct VisibleSymbols {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2028,31 +2009,6 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("internTableHoldsEachPairOnce", .invariant, holds: {
-                    $0.`internTableHoldsEachPairOnce`
-                }),
-            SwiftTLA._LinkedClaim("eachModuleShowsEachSymbolOnce", .invariant, holds: {
-                    $0.`eachModuleShowsEachSymbolOnce`
-                }),
-            SwiftTLA._LinkedClaim("foldedModuleShowsExactly", .invariant, holds: {
-                    $0.`foldedModuleShowsExactly`
-                }),
-            SwiftTLA._LinkedClaim("clashIsFirstDuplicate", .invariant, holds: {
-                    $0.`clashIsFirstDuplicate`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunHasTheSymbolsOrTheFirstClash", .invariant, holds: {
-                    $0.`finishedRunHasTheSymbolsOrTheFirstClash`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2121,7 +2077,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("91568ee1c8ec0aec5adfca62bf195863d54f585dfa405516e48ce65edc790335", _build, [])
+        return ("c40b6868566b8edce57fe4d3412fd3eff15d3b78de4b39304a8761386992c4a2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

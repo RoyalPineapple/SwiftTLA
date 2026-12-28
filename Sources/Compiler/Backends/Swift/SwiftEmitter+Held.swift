@@ -15,6 +15,8 @@ extension SwiftEmitter {
         return stored
     }
 
+    var positionOwner: String { model.surface.isOwnPart ? model.typeName : "Self" }
+
     /// Read control fields for execution, identity and projection from the same storage.
     func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
         if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
@@ -24,8 +26,8 @@ extension SwiftEmitter {
         if let ordinal = authoredProcesses.indices.first(where: { field.id == counter(of: $0)?.id }), locatesPosition {
             let suffix = positionSuffix(of: ordinal)
             let place = "\(value)._swiftTLAPosition\(suffix)"
-            return authoredProcesses[ordinal].family == nil ? "Self._authoredLocation\(suffix)(\(place))"
-                : "Self._storedPositions\(suffix)(\(place))"
+            return authoredProcesses[ordinal].family == nil ? "\(positionOwner)._authoredLocation\(suffix)(\(place))"
+                : "\(positionOwner)._storedPositions\(suffix)(\(place))"
         }
         return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\($0.property)" }
     }
@@ -229,7 +231,7 @@ extension SwiftEmitter {
             }.joined(separator: "\n")
             // Compare the actual continuation as well as the visible fields on self-loops.
             let holder = model.surface.hasHolderKey
-            let identity = "SwiftTLA._HeldKey<\(holder ? model.typeName : "Self")>"
+            let identity = "SwiftTLA._HeldKey<\(model.surface.isOwnPart ? model.typeName : "Self")>"
             func effects(_ root: String) -> String? {
                 if holder { return "\(root)._said.count + SwiftTLA._LinkedHolding.sentCount" }
                 return model.effectsType == nil ? nil : "\(root)._swiftTLAOutputs._said.count"
@@ -238,13 +240,13 @@ extension SwiftEmitter {
             let unchangedOutputs = effects(target).map { ", _count == \($0)" } ?? ""
             return """
             case \(pattern):
-                guard \(slot)\(key) == Self._authoredPosition\(suffix)(\(here)) else { return false }
+                guard \(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here)) else { return false }
                 let _before = \(identity)(_model)
                 \(reported)return try SwiftTLA._pickInPlace {
                     \(tentative)\(step.entry)
                     \(heldCall(step.call, action: action.compiledAction))
                     \(step.destination)
-                    \(target)._swiftTLAPosition\(suffix)\(key) = Self._authoredPosition\(suffix)(_to)
+                    \(target)._swiftTLAPosition\(suffix)\(key) = \(positionOwner)._authoredPosition\(suffix)(_to)
                     \(save)
                     if !_includeStutters, _before == \(identity)(\(target))\(unchangedOutputs) {
                         throw SwiftTLA.Refusal(reason: "The turn changes nothing.")
@@ -298,10 +300,19 @@ extension SwiftEmitter {
 
     /// The gate requires every query before the first write. The existing enabledness
     /// operation sees the turn's entry state, including the saved process position.
-    private func heldCall(_ body: String, action: SwiftTLA.ActionID) -> String {
-        guard asksEnabledness(action) else { return body }
-        return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
-            + "try _heldMachine(_start).isEnabled(_action) }) { \(body) }"
+    func enablednessAtEntry(_ body: String, onHeldMachine: Bool) -> String {
+        let type = onHeldMachine ? "Action" : "\(model.machineName).Action"
+        let receiver = onHeldMachine ? model.typeName : "Self"
+        let target = onHeldMachine ? "" : model.machineName + "."
+        let probe = model.surface.isOwnPart && model.surface.emitsValueStep
+            ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
+            : "\(target)_heldMachine(_start).isEnabled(_action)"
+        return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(type), _start: \(receiver)) in "
+            + "try \(probe) }) { \(body) }"
+    }
+
+    func heldCall(_ body: String, action: SwiftTLA.ActionID) -> String {
+        asksEnabledness(action) ? enablednessAtEntry(body, onHeldMachine: true) : body
     }
 
     /// Hosts without a value-step surface still bind the checked operation to
@@ -343,7 +354,7 @@ extension SwiftEmitter {
             """
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
-        let admitted = "guard _admitted || _admits(_input, on: _model) else { return false }\n"
+        let admitted = "guard _admitted || \(admissionOwner)._admits(_input, on: _model) else { return false }\n"
         let apply: String
         if model.api.actions.isEmpty {
             apply = uninhabited ? "" : "false"

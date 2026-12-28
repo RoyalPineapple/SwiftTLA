@@ -11,7 +11,8 @@ enum StrongFairness {
     /// For each action that can send to another model's mailbox, that mailbox, as the model's code names it: a
     /// `$member.send`, an awaited call's request, or any message `Stmt.mostMessages(in:)` counts on a link queue.
     static func linkSends(
-        _ actions: [Model.Action], rooms: [(field: FieldID, path: [Int], link: String?)], calls: [LinkedCalls.Invocation]
+        _ actions: [Model.Action], messages: [[MessageDestination: Int]],
+        rooms: [(field: FieldID, path: [Int], link: String?)], calls: [LinkedCalls.Invocation]
     ) -> [Int: String] {
         var sends: [Int: String] = [:]
         func note(_ index: Int, _ link: String) {
@@ -19,13 +20,13 @@ enum StrongFairness {
             sends[index] = link
         }
         for (index, action) in actions.enumerated() {
-            // A send to a copy writes that copy's list in the dictionary of mailboxes, which `mostMessages` does not
-            // count as a queue's message; any append to a link's mailbox is a send.
+            // Retain the conservative test for an append inside a dictionary of
+            // copies, even if its actual key is unavailable to the room projection.
             for room in rooms where room.path.isEmpty {
                 guard let link = room.link, appends(to: room.field, in: action.body) else { continue }
                 note(index, link)
             }
-            for (destination, count) in Stmt.mostMessages(in: action.body) where count > 0 {
+            for (destination, count) in messages[index] where count > 0 {
                 switch destination {
                 case .requirement(let role):
                     note(index, "$" + role)

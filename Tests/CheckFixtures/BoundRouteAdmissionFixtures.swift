@@ -1,0 +1,65 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct RoomSink {
+    private(set) var received = 0
+    @Action mutating func accept() { received += 1 }
+}
+
+@TLAModel
+struct RoomBell {
+    @Outputs enum Output: Hashable, Sendable { case quiet, loud }
+    @Action mutating func ring() { outputs.quiet() }
+    @Action mutating func warn() { outputs.loud() }
+}
+
+@TLAModel
+struct RoomDoor {
+    @Owned private(set) var bell = RoomBell()
+    @Linked(capacity: 3) var first = RoomSink()
+    @Linked(capacity: 3) var second = RoomSink()
+    @Action mutating func ring() { bell.ring() }
+    @Action mutating func warn() { bell.warn() }
+    @Outputs(of: \Self.bell)
+    private mutating func hear(_ notice: RoomBell.Output) throws {
+        switch notice {
+        case .quiet: break
+        case .loud:
+            try $first.send(.accept)
+            try $first.send(.accept)
+            try $second.send(.accept)
+        }
+    }
+}
+
+@TLAModel
+struct RoomSwitchboard {
+    @Linked var left: RoomSink
+    @Linked var right: RoomSink
+    @Owned private(set) var bell = RoomBell()
+    @Action mutating func ring() { bell.ring() }
+    @Outputs(of: \Self.bell)
+    private mutating func hear(_ notice: RoomBell.Output) throws {
+        switch notice {
+        case .quiet: try $left.send(.accept)
+        case .loud: try $right.send(.accept)
+        }
+        try $left.send(.accept)
+    }
+}
+
+@TLAModel
+struct RoomHall {
+    @Linked(capacity: 3) var sink = RoomSink()
+    @Owned private(set) var board = RoomSwitchboard(left: \Self.$sink, right: \Self.$sink)
+    @Action mutating func ring() { board.ring() }
+}
+
+@TLAModel
+struct RoomSplitHall {
+    @Linked(capacity: 3) var first = RoomSink()
+    @Linked(capacity: 3) var second = RoomSink()
+    @Owned private(set) var board = RoomSwitchboard(left: \Self.$first, right: \Self.$second)
+    @Action mutating func ring() { board.ring() }
+}

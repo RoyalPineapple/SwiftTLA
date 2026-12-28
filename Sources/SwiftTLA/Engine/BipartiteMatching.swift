@@ -431,7 +431,7 @@ struct BipartiteMatching {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = BipartiteMatching.State
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
@@ -693,7 +693,8 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: BipartiteMatching, _ right: BipartiteMatching, into visitor: inout Visitor) throws {
+            _ left: BipartiteMatching, _ right: BipartiteMatching, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.candidate, right.candidate, BipartiteMatching.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.current, right.current, BipartiteMatching.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.cursor, right.cursor, BipartiteMatching.Machine._nativeFormalVisit2)
@@ -967,53 +968,19 @@ struct BipartiteMatching {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .nextLeft:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .scan:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .foundPath:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .augment:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<BipartiteMatching>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.nextLeft)
-            }
-
-            do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.foundPath)
-            }
-
-            do {
-                try visit(.augment)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1425,6 +1392,9 @@ struct BipartiteMatching {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1744,6 +1714,35 @@ struct BipartiteMatching {
                 try out.literal(BipartiteMatching.Machine._nativeFormalLiteral8)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> BipartiteMatching) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<BipartiteMatching>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.nextLeft)
+            }
+
+            do {
+                try visit(.scan)
+            }
+
+            do {
+                try visit(.foundPath)
+            }
+
+            do {
+                try visit(.augment)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -1872,18 +1871,7 @@ struct BipartiteMatching {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([0])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1892,13 +1880,6 @@ struct BipartiteMatching {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1983,34 +1964,6 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("matchingIsAPartialInjectionOfCandidates", .invariant, holds: {
-                    $0.`matchingIsAPartialInjectionOfCandidates`
-                }),
-            SwiftTLA._LinkedClaim("leftVerticesBeforeTheRootAreMatched", .invariant, holds: {
-                    $0.`leftVerticesBeforeTheRootAreMatched`
-                }),
-            SwiftTLA._LinkedClaim("searchFollowsAlternatingPaths", .invariant, holds: {
-                    $0.`searchFollowsAlternatingPaths`
-                }),
-            SwiftTLA._LinkedClaim("augmentationWalksBackToTheRoot", .invariant, holds: {
-                    $0.`augmentationWalksBackToTheRoot`
-                }),
-            SwiftTLA._LinkedClaim("failureIsAHallViolation", .invariant, holds: {
-                    $0.`failureIsAHallViolation`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunMatchesEveryLeftVertex", .invariant, holds: {
-                    $0.`finishedRunMatchesEveryLeftVertex`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2073,7 +2026,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("60f9b5a109091dccf3c7e2a6cac56179f3a8e636954d25e5003ee31da651b5e5", _build, [])
+        return ("b885b7f2d3e2c1b5bbaf97b406e2ee0473983382703179b70324f9ab2df262c0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

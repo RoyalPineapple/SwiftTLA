@@ -152,8 +152,7 @@ extension EnabledActionTests {
         }
     }
 
-    @Test(arguments: ["finish", "Finish"])
-    func aStateViewCannotSelectAnInternalTurn(_ label: String) throws {
+    @Test func aViewSelectsTheAuthoredStepButNotItsFormalAlias() throws {
         let source = """
             @TLAModel struct ProcessView {
                 private(set) var ready = false
@@ -171,6 +170,15 @@ extension EnabledActionTests {
         let exported = try model.exported()
         #expect(exported.tla.contains("Projected == ENABLED reset"))
 
+        let selected = source.replacingOccurrences(of: ".action(.reset)", with: ".action(.finish)")
+        let resolved = Gate.check(source: selected, file: "ProcessView.swift")
+        try #require(resolved.diagnostics.isEmpty, "\(resolved.diagnostics)")
+        let checkedModel = try #require(resolved.models.first)
+        let selectedTurn = try #require(checkedModel.processes.first?.steps.first)
+        #expect(checkedModel.helpers.contains { $0.isStateView && $0.value.queriedActions == [selectedTurn] })
+        #expect(try checkedModel.exported().tla.contains("Projected == ENABLED Finish"))
+
+        let label = "Finish"
         let mutant = source.replacingOccurrences(of: ".action(.reset)", with: ".action(.\(label))")
         let checked = Gate.check(source: mutant, file: "ProcessView.swift")
         #expect(checked.models.isEmpty)

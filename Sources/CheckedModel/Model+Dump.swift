@@ -59,6 +59,7 @@ extension Model {
             let names = temporal.parameters.map(\.name)
             func describe(_ shape: Temporal.Shape) -> String {
                 switch shape {
+                case .all(let children): "all([\(children.map(describe).joined(separator: ", "))])"
                 case .always(let one): "always(\(text(one, names)))"
                 case .eventually(let one): "eventually(\(text(one, names)))"
                 case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
@@ -155,8 +156,9 @@ extension Model {
         case .setting(let id): settings[id.index].name.swift
         case .parameter(let id): parameters[id.index].swift
         case .local(let id): locals[id.index].name.swift
-        case .enabled(let id, let arguments):
-            "isEnabled(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
+        case .enabled(let id, let arguments, let probe):
+            "\(probe == .movement ? "canMove" : "isEnabled")"
+                + "(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
         case .call(let id, let arguments):
             "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
         case .apply(let op, let operands):

@@ -214,6 +214,8 @@ extension Model {
             }
             func checkSteps(_ shape: Temporal.Shape) throws(Expr.Malformed) {
                 switch shape {
+                case .all(let children):
+                    for child in children { try checkSteps(child) }
                 case .conditional(_, let yes, let no):
                     try checkSteps(yes)
                     try checkSteps(no)
@@ -328,7 +330,7 @@ extension Model {
             let declared = locals.indices.contains(id.index) ? locals[id.index].type : nil
             try require(declared == expression.type, "local \(id.index) is not \(expression.type)")
             try require(bound?.contains(id.index) ?? true, "local \(id.index) is read outside its scope")
-        case .enabled(let id, let arguments):
+        case .enabled(let id, let arguments, _):
             for argument in arguments { try check(argument, parameters: parameters, bound: bound) }
             try require(actions.indices.contains(id.index), "no action \(id.index)")
             let action = actions[id.index]
@@ -369,7 +371,7 @@ extension Expr {
         switch kind {
         case .bool, .int, .string, .keyValue, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
-             .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .record(let parts): parts
+             .apply(_, let parts), .call(_, let parts), .enabled(_, let parts, _), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
         case .binding(_, let value, let body): [value, body]

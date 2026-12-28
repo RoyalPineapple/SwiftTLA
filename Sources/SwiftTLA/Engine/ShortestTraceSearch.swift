@@ -534,7 +534,7 @@ package struct ShortestTraceSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
@@ -871,7 +871,8 @@ package struct ShortestTraceSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ShortestTraceSearch, _ right: ShortestTraceSearch, into visitor: inout Visitor) throws {
+            _ left: ShortestTraceSearch, _ right: ShortestTraceSearch, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.admitted, right.admitted, ShortestTraceSearch.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.candidate, right.candidate, ShortestTraceSearch.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.current, right.current, ShortestTraceSearch.Machine._nativeFormalVisit1)
@@ -1181,60 +1182,21 @@ package struct ShortestTraceSearch {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .admit:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .take:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .scan:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .startTrace:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .extendTrace:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.admit)
-            }
-
-            do {
-                try visit(.take)
-            }
-
-            do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.startTrace)
-            }
-
-            do {
-                try visit(.extendTrace)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1757,6 +1719,9 @@ package struct ShortestTraceSearch {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -2112,6 +2077,39 @@ package struct ShortestTraceSearch {
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral9)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ShortestTraceSearch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.admit)
+            }
+
+            do {
+                try visit(.take)
+            }
+
+            do {
+                try visit(.scan)
+            }
+
+            do {
+                try visit(.startTrace)
+            }
+
+            do {
+                try visit(.extendTrace)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -2315,20 +2313,7 @@ package struct ShortestTraceSearch {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([1])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([1])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -2337,13 +2322,6 @@ package struct ShortestTraceSearch {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2432,58 +2410,6 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("queueHoldsEachVisitedStateOnce", .invariant, holds: {
-                    $0.`queueHoldsEachVisitedStateOnce`
-                }),
-            SwiftTLA._LinkedClaim("queueIsInLevelOrder", .invariant, holds: {
-                    $0.`queueIsInLevelOrder`
-                }),
-            SwiftTLA._LinkedClaim("initialRootsKeepFirstOccurrence", .invariant, holds: {
-                    $0.`initialRootsKeepFirstOccurrence`
-                }),
-            SwiftTLA._LinkedClaim("parentsUseTheFirstOrderedEdge", .invariant, holds: {
-                    $0.`parentsUseTheFirstOrderedEdge`
-                }),
-            SwiftTLA._LinkedClaim("queueKeepsFirstDiscoveryOrder", .invariant, holds: {
-                    $0.`queueKeepsFirstDiscoveryOrder`
-                }),
-            SwiftTLA._LinkedClaim("foundGoalHasExpandedEarlierLevels", .invariant, holds: {
-                    $0.`foundGoalHasExpandedEarlierLevels`
-                }),
-            SwiftTLA._LinkedClaim("levelIsOneMoreThanParentsLevel", .invariant, holds: {
-                    $0.`levelIsOneMoreThanParentsLevel`
-                }),
-            SwiftTLA._LinkedClaim("expandedStatesHaveEverySuccessorVisited", .invariant, holds: {
-                    $0.`expandedStatesHaveEverySuccessorVisited`
-                }),
-            SwiftTLA._LinkedClaim("scannedEdgesLeadToVisitedStates", .invariant, holds: {
-                    $0.`scannedEdgesLeadToVisitedStates`
-                }),
-            SwiftTLA._LinkedClaim("foundMeansTheGoalIsVisited", .invariant, holds: {
-                    $0.`foundMeansTheGoalIsVisited`
-                }),
-            SwiftTLA._LinkedClaim("finishedSearchVisitedReachableStates", .invariant, holds: {
-                    $0.`finishedSearchVisitedReachableStates`
-                }),
-            SwiftTLA._LinkedClaim("traceFollowsTheStatesFoundFrom", .invariant, holds: {
-                    $0.`traceFollowsTheStatesFoundFrom`
-                }),
-            SwiftTLA._LinkedClaim("traceIsWrittenFromTheGoalBack", .invariant, holds: {
-                    $0.`traceIsWrittenFromTheGoalBack`
-                }),
-            SwiftTLA._LinkedClaim("finishedTraceReachesAnInitialState", .invariant, holds: {
-                    $0.`finishedTraceReachesAnInitialState`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2548,7 +2474,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("54f68b3c7b2cd130089f16af18306be9d9bbeacb418682a5f677eced80f97504", _build, [])
+        return ("166a3537c2059c674948456fd738e118c99cdd063d983f138816a13ee050cc1a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

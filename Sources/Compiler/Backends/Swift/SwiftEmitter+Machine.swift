@@ -155,8 +155,14 @@ extension SwiftEmitter {
     }
 
     mutating func machineMembers() throws -> [DeclSyntax] {
+        var domains: [DeclSyntax] = []
+        let members = try machineMembers(domains: &domains)
+        return members + domains
+    }
+
+    mutating func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         try verifyAuthoredRecordFields()
-        var declarations = try machineBody()
+        var declarations = try machineBody(domains: &domains)
         let invariantQueries = queries.machine
         if !invariantQueries.isEmpty { declarations += try nativeDeclarations(invariantQueries) }
         declarations += actorMembers()
@@ -173,17 +179,20 @@ extension SwiftEmitter {
             declarations += try systemMemberDeclarations()
             declarations += try processReceivingDeclarations()
         }
-        declarations += try finiteDomainDeclarations()
+        domains += try finiteDomainDeclarations()
         declarations += try sharedHelperDeclarations()
+        domains += try ownerWriterDeclarations()
         return declarations
     }
 
     /// The parent projects the very same fields that storing a member writes.
     private func ownedProjection(fields: String) -> String {
         guard !model.surface.isOwnPart else { return "" }
+        let projection = authoredLoad("SystemModel", arguments: ["_swiftTLALoading: state"], state: "state")
         let load = program.layout.parameters.isEmpty ? """
-            fileprivate static func _ownedModel(_ state: State) -> SystemModel {
-                SwiftTLA._buildAuthoredModel { SystemModel(_swiftTLALoading: state) }
+            @_documentation(visibility: internal)
+            public static func _ownedModel(_ state: State) -> SystemModel {
+                \(projection)
             }
             """ : ""
         return """
@@ -333,16 +342,20 @@ extension SwiftEmitter {
 
     /// The checked lowering stores a range counter directly, and a suspended
     /// return as a zero-or-one sequence (including an optional return).
-    private func embeddedLocalDeclaration() -> String {
-        guard authoredProcesses.count == 1, let process = authoredProcesses.first,
-              let plan = process.plan, !plan.locals.isEmpty else { return "" }
+    static func embeddedLocals(_ process: Model.Process?) -> String? {
+        guard let plan = process?.plan, !plan.locals.isEmpty else { return nil }
         let entries = plan.locals.map { local in
             "\(String(reflecting: local.storageName)): \(local.start == nil)"
         }
+        return "[\(entries.joined(separator: ", "))]"
+    }
+
+    private func embeddedLocalDeclaration() -> String {
+        guard authoredProcesses.count == 1, let locals = Self.embeddedLocals(authoredProcesses.first) else { return "" }
         return """
         @_documentation(visibility: internal)
         public static var _embeddedLocals: [\(nativeStringType): \(nativeBoolType)] {
-            [\(entries.joined(separator: ", "))]
+            \(locals)
         }
         """
     }
@@ -447,14 +460,14 @@ extension SwiftEmitter {
         """ + "\n"
     }
 
-    private mutating func machineBody() throws -> [DeclSyntax] {
+    private mutating func machineBody(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let configurationParameters = machineParameters
         let configurationArguments = machineArguments
         let appendedParameters = configurationParameters.isEmpty ? "" : ", \(configurationParameters)"
         let appendedArguments = configurationArguments.isEmpty ? "" : ", \(configurationArguments)"
         var declarations = try machineStateDeclarations(configurationParameters: configurationParameters,
             configurationArguments: configurationArguments)
-        declarations += try formalProjectionDeclarations()
+        declarations += try formalProjectionDeclarations(domains: &domains)
         declarations += try actionDeclarations()
         let sites = model.surface.actionLocations.sorted { $0.key < $1.key }
         if !sites.isEmpty {
@@ -485,14 +498,15 @@ extension SwiftEmitter {
                     + "with one parameter for each argument.")
         }
         declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments)
-        try appendPublicActionMembers(to: &declarations, parameters: appendedParameters, arguments: appendedArguments)
+        try appendPublicActionMembers(to: &declarations, domains: &domains, parameters: appendedParameters, arguments: appendedArguments)
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations()
         return declarations
     }
 
     private mutating func appendPublicActionMembers(
-        to declarations: inout [DeclSyntax], parameters appendedParameters: String, arguments appendedArguments: String
+        to declarations: inout [DeclSyntax], domains: inout [DeclSyntax],
+        parameters appendedParameters: String, arguments appendedArguments: String
     ) throws {
         let api = model.api
         for apiAction in api.actions {
@@ -500,8 +514,10 @@ extension SwiftEmitter {
                 configurationArguments: appendedArguments))
         }
         if let build = try authoredModelFunction(configurationParameters: appendedParameters) { declarations += try nativeDeclarations(build) }
-        if let control = try authoredProcessDeclarations() { declarations += try nativeDeclarations(control) }
-        declarations += try dispatchDeclarations(configurationArguments: appendedArguments)
+        if let control = try authoredProcessDeclarations() {
+            if model.surface.isOwnPart { domains += try nativeDeclarations(control) } else { declarations += try nativeDeclarations(control) }
+        }
+        declarations += try dispatchDeclarations(configurationArguments: appendedArguments, domains: &domains)
         if !api.actions.isEmpty {
             declarations.append(DeclSyntax(stringLiteral: """
             /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
@@ -895,7 +911,9 @@ extension SwiftEmitter {
             stored += type.components
         }
         func access(_ type: CompiledValueType) -> String {
-            publicTypes.contains(type) ? "public " : storedTypes.contains(type) ? "" : "private "
+            if publicTypes.contains(type) { return "public " }
+            if storedTypes.contains(type) { return "" }
+            return model.surface.isOwnPart ? "fileprivate " : "private "
         }
         for (index, element) in typeDeclarations.identityElements.enumerated() {
             var identityEmitter = self
@@ -1044,7 +1062,7 @@ extension SwiftEmitter {
                 ? "SwiftTLA.TLAValue.tuple(try \(variable(entry.variable)).map { try $0.formalValue })"
                 : try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
             let projected = fragments.insert(value)
-            return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(entry.variable.ordinal), value: \(projected))"
+            return "SwiftTLA._nativeFormalProjectionEntry(\(formalTokens), at: \(entry.variable.ordinal), value: \(projected))"
         }
         let capture = captures.isEmpty ? "" : "[" + captures.joined(separator: ", ") + "] in "
         return "{ \(capture)try SwiftTLA._nativeFormalProjection([\(entries.joined(separator: ", "))]) }"
@@ -1360,7 +1378,7 @@ extension SwiftEmitter {
         }
         if program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil }) {
             let bindings = try program.layout.variables.enumerated().map { index, variable in
-                let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
                 let type = try swiftType(program.variableTypes[variable.id]!)
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
@@ -1385,7 +1403,7 @@ extension SwiftEmitter {
             guard stateMemberNames[variable.id] != nil else { return nil }
             let type = program.variableTypes[variable.id]!
             return """
-            guard let _json\(index) = formalJSON.value(for: SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))) else {
+            guard let _json\(index) = formalJSON.value(for: SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: \(String(reflecting: variable.formalName)))
             }
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
@@ -1469,9 +1487,12 @@ extension SwiftEmitter {
         guard try finiteDomain(binding) != nil else {
             throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
         }
-        let values = "Self.\(finiteDomainName(name, index: index))"
+        let values = "\(admissionOwner).\(finiteDomainName(name, index: index))"
         return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
     }
+
+    /// A holder enumerates and checks its own arguments on the authored value.
+    var admissionOwner: String { model.surface.isOwnPart ? model.typeName : "Self" }
 
     /// The name of the one generated domain of parameter `index` of the author's method `method`.
     private func finiteDomainName(_ method: String, index: Int) -> String {
@@ -1615,17 +1636,12 @@ extension SwiftEmitter {
             }
             let suffix = positionSuffix(of: ordinal)
             arguments.append("position\(suffix): " + (process.family != nil
-                ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(suffix)\(key))"
-                : "Self._authoredPosition\(suffix)(\(slot))"))
+                ? "SwiftTLA._authoredPositions(\(slot), \(positionOwner)._authoredPosition\(suffix)\(key))"
+                : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"))
         }
         // Swift runs stored defaults on restoration too. Supply the saved choices without
         // evaluating domains again. The loading initializer never runs the written init body.
-        let loading = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: model.surface.isOwnPart)
-        let defaults = authored.startChoices.prefix(authored.defaultOfferCount).compactMap { name in
-            model.api.variables.first { $0.argumentLabel == name }.map { "state.state.\($0.swiftIdentifier)" }
-        }
-        let bindings = defaults.map { "SwiftTLA._InitialBinding(\($0))" }.joined(separator: ", ")
-        let load = defaults.isEmpty ? loading : "SwiftTLA._withInitialBindings([\(bindings)]) { \(loading) }"
+        let load = authoredLoad(model.surface.typeName, arguments: arguments, state: "state.state")
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
         if startsOwnedFamilies { setting.append("model._swiftTLAFamiliesStarted = true") }
@@ -1652,7 +1668,7 @@ extension SwiftEmitter {
     /// The author's struct `type` built with its loading initializer from `arguments`. Swift runs a stored property's
     /// written start in every initializer, the loading one too, and the initializer then replaces the value. A start
     /// that calls `#anyOf` runs with a choice to take.
-    func authoredLoad(_ type: String, arguments: [String], defaultsChoose: Bool) -> String {
+    func authoredLoad(_ type: String, arguments: [String], state: String) -> String {
         // A label in an argument list is never escaped, whatever word it is.
         let plain = arguments.map { argument -> String in
             guard argument.hasPrefix("`"), let end = argument.dropFirst().firstIndex(of: "`"),
@@ -1660,7 +1676,15 @@ extension SwiftEmitter {
             return String(argument[argument.index(after: argument.startIndex)..<end]) + argument[argument.index(after: end)...]
         }
         let build = "\(type)(\(plain.joined(separator: ", ")))"
-        guard defaultsChoose else { return build }
+        if let authored = model.surface.authoredStruct, authored.defaultsChoose {
+            let bindings = authored.startChoices.prefix(authored.defaultOfferCount).compactMap { name -> String? in
+                guard let field = model.api.variables.first(where: { $0.argumentLabel == name }) else { return nil }
+                return "SwiftTLA._InitialBinding(\(state).\(field.swiftIdentifier))"
+            }.joined(separator: ", ")
+            return "SwiftTLA._withInitialBindings([\(bindings)]) { \(build) }"
+        }
+        // A holder with no defaults of its own can still construct a member's stand-in.
+        guard model.surface.isOwnPart else { return build }
         return "\(build.contains("try ") ? "try " : "")SwiftTLA._buildAuthoredModel { \(build) }"
     }
 
@@ -1701,7 +1725,7 @@ extension SwiftEmitter {
                 && onStruct ? """
 
                     private static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
-                        -> _ControlLocation {
+                        -> \(try writerType(.controlLocation)) {
                         switch position {
                         \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
                         \(positions.count < process.positions.cases.count
@@ -1714,10 +1738,10 @@ extension SwiftEmitter {
                let map = program.variableTypes[pc.id], let action = model.processTurnActions[ordinal].first,
                let binding = action.bindings.first?.binder, let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
                let key = try processKey(binding, for: pc.id) {
-                let storage = try swiftType(map)
+                let storage = try writerType(map)
                 family = """
                     private static func _storedPositions\(suffix)(
-                        _ places: [\(try swiftType(type)): \(model.surface.typeName).\(process.positions.name)]
+                        _ places: [\(try writerType(type)): \(model.surface.typeName).\(process.positions.name)]
                     ) -> \(storage) {
                         SwiftTLA._nativeDictionary(places.map { \(binder(binding)), position in
                             (\(key), Self._authoredLocation\(suffix)(position))
@@ -1725,13 +1749,14 @@ extension SwiftEmitter {
                     }
                     """
             }
+            let stored = back + (family.isEmpty ? "" : "\n" + family)
             return """
-            private static func _authoredPosition\(positionSuffix(of: ordinal))(_ location: _ControlLocation) -> \
+            private static func _authoredPosition\(suffix)(_ location: \(try writerType(.controlLocation))) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))
                 }
-            }\(back)\(family.isEmpty ? "" : "\n" + family)
+            }\(stored)
             """
         }.joined(separator: "\n")
     }
@@ -2010,7 +2035,7 @@ extension SwiftEmitter {
         """)
     }
 
-    mutating func dispatchDeclarations(configurationArguments: String) throws -> [DeclSyntax] {
+    mutating func dispatchDeclarations(configurationArguments: String, domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let modeledCases = Set(model.api.actions.map(\.swiftIdentifier))
         let hasUnmodeledCases = model.surface.actionCases.values.contains { !modeledCases.contains($0.identifier) }
         guard !model.api.actions.isEmpty else {
@@ -2044,7 +2069,6 @@ extension SwiftEmitter {
             var admitPattern: [String] = []
             var checks: [String] = []
             var invocation: [String] = []
-            var visitorValidations: [String] = []
             var actionArguments: [String] = []
             var formalArguments: [String] = []
             var recordedArguments: [String] = []
@@ -2067,16 +2091,12 @@ extension SwiftEmitter {
                     if let membership = authored.membership {
                         let check = membership(name)
                         admitPattern.append("\(apiBinding.argumentPrefix)let \(name)")
-                        func validation(_ failure: String) -> String {
-                            """
-                            guard \(check) else {
-                                SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
-                                return \(failure)
-                            }
-                            """
+                        checks.append("""
+                        guard \(check) else {
+                            SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
+                            return false
                         }
-                        checks.append(validation("false"))
-                        visitorValidations.append(validation("()"))
+                        """)
                     } else {
                         admitPattern.append("\(apiBinding.argumentPrefix)_")
                     }
@@ -2091,15 +2111,16 @@ extension SwiftEmitter {
                     formalArguments.append(try formalLiteral(value))
                 }
             }
-            if loadsModel {
-                // The visitor takes the struct its caller loaded once for the state.
-                visitorValidations.insert("let _model = try _loaded.get()", at: 0)
-                candidatesLoadModel = true
-            }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             if !checks.isEmpty {
-                let admission = ".\(api.swiftIdentifier)(\(admitPattern.joined(separator: ", ")))"
-                admitCases.append("if case \(admission) = _input {\n\(checks.joined(separator: "\n"))\n}")
+                // Load only for the selected action's state-dependent domains. In particular a finite
+                // argument can refuse before the visitor needs a projection of the execution.
+                if loadsModel {
+                    candidatesLoadModel = true
+                    checks.insert("let _model = try _load()", at: 0)
+                }
+                let match = ".\(api.swiftIdentifier)(\(admitPattern.joined(separator: ", ")))"
+                admitCases.append("case \(match):\n\(checks.joined(separator: "\n"))\nreturn true")
             }
             let formalName = action.renderedName
             let arguments = recordedArguments.isEmpty ? "" : "(" + recordedArguments.joined(separator: ", ") + ")"
@@ -2118,7 +2139,6 @@ extension SwiftEmitter {
             }
             visitorCases.append("""
             case \(label):
-                \(visitorValidations.joined(separator: "\n"))
                 return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), visit)
             """)
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
@@ -2166,6 +2186,29 @@ extension SwiftEmitter {
             return false
         }
         """ : ""
+        let input = model.surface.isOwnPart ? model.inputActionType : "Action"
+        let admission = admitCases.isEmpty ? "" :
+            "guard try \(admissionOwner)._admits(action, on: _loaded.get()) else { return }\n            "
+        if !admitCases.isEmpty, hasUnmodeledCases || admitCases.count < model.api.actions.count {
+            admitCases.append("default: return true")
+        }
+        let allowed = admitCases.isEmpty ? "true" : """
+            switch _input {
+            \(admitCases.joined(separator: "\n"))
+            }
+            """
+        domains += try nativeDeclarations("""
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: \(input),
+                                    on _load: @autoclosure () throws -> \(model.typeName)) rethrows -> \(nativeBoolType) {
+            \(allowed)
+        }
+        fileprivate static func _visitActionCandidates(\(routedModel)_ visit: (\(input)) throws -> Void) throws {
+            \(candidatesLoadModel ? "let _model = try _loaded.get()" : "")
+            \(candidateEnumeration.joined(separator: "\n"))
+        }
+        """)
         let declarations = try fragments.declarations("""
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -2194,26 +2237,16 @@ extension SwiftEmitter {
         \(replyTransport)
         private func _visitOutcomes(for action: Action, \(routedModel)
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            \(admission)switch action {
                 \(visitorCases.joined(separator: "\n"))
             }
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: \(model.surface.typeName)) -> \(nativeBoolType) {
-            \(admitCases.joined(separator: "\n"))
-            return true
-        }
-        fileprivate static func _visitActionCandidates(\(routedModel)_ visit: (Action) throws -> Void) throws {
-            \(candidatesLoadModel ? "let _model = try _loaded.get()" : "")
-            \(candidateEnumeration.joined(separator: "\n"))
-        }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try Self._visitActionCandidates(\(routesModel ? "model: _loadedModel()" : "")) { SwiftTLA._appendNativeOutcome(&result, $0) }
+            try \(admissionOwner)._visitActionCandidates(\(routesModel ? "model: _loadedModel()" : "")) { SwiftTLA._appendNativeOutcome(&result, $0) }
             return result
         }
         public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
@@ -2241,7 +2274,7 @@ extension SwiftEmitter {
                     }
                 }
                 if let selected { try _visitAction(selected) }
-                else { try Self._visitActionCandidates(\(walkedModel)_visitAction) }
+                else { try \(admissionOwner)._visitActionCandidates(\(walkedModel)_visitAction) }
             } catch is _StopSuccessorTraversal {}
         }
         public func enabledActions() throws -> [Action] {
@@ -2488,6 +2521,7 @@ extension SwiftEmitter {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
             let body = authoredModelRead(read, needsEnabledness: false, configurationArguments: arguments)
             declarations += try fragments.declarations("""
+            public static var _firstFixedAssumption: \(nativeStringType)? { \(String(reflecting: assumptions[0])) }
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)
             }
@@ -2496,7 +2530,10 @@ extension SwiftEmitter {
             }
             """)
         } else {
-            declarations += try fragments.declarations("public func assumptionsHold() throws -> \(nativeBoolType) { true }")
+            declarations += try fragments.declarations("""
+            public static var _firstFixedAssumption: \(nativeStringType)? { nil }
+            public func assumptionsHold() throws -> \(nativeBoolType) { true }
+            """)
         }
         return declarations
     }

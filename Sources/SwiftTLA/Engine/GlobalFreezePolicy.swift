@@ -174,12 +174,12 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = GlobalFreezePolicy.State
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "7505e0bf92dd19e4771bc50a4afbbc909dabf5b3864ed48d386d1921a0faeade"
+            "25c4ee7a5c2bf9f95f4d52ae6a7f79b6deba67163a5a39ea719ea5abbf2dcaf5"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`firstHits`: .init(swiftName: "firstHits", formalName: "firstHits"),
@@ -244,7 +244,7 @@ package struct GlobalFreezePolicy {
             "GlobalFreezePolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "7505e0bf92dd19e4771bc50a4afbbc909dabf5b3864ed48d386d1921a0faeade"
+            "25c4ee7a5c2bf9f95f4d52ae6a7f79b6deba67163a5a39ea719ea5abbf2dcaf5"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -341,7 +341,8 @@ package struct GlobalFreezePolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: GlobalFreezePolicy, _ right: GlobalFreezePolicy, into visitor: inout Visitor) throws {
+            _ left: GlobalFreezePolicy, _ right: GlobalFreezePolicy, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.admitted, right.admitted, GlobalFreezePolicy.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, GlobalFreezePolicy.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.result, right.result, GlobalFreezePolicy.Machine._nativeFormalVisit4)
@@ -467,25 +468,11 @@ package struct GlobalFreezePolicy {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .decide:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<GlobalFreezePolicy>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.decide)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -696,6 +683,9 @@ package struct GlobalFreezePolicy {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validObservation"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validObservation`
@@ -828,7 +818,7 @@ package struct GlobalFreezePolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GlobalFreezePolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = GlobalFreezePolicy._stepInput(_input) else {
@@ -861,6 +851,19 @@ package struct GlobalFreezePolicy {
         }
         private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, GlobalFreezePolicy.Machine._nativeFormalVisit3)
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> GlobalFreezePolicy) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<GlobalFreezePolicy>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.decide)
+            }
+
         }
     }
 
@@ -954,10 +957,6 @@ package struct GlobalFreezePolicy {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -988,29 +987,17 @@ package struct GlobalFreezePolicy {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`decide` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "decide":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1083,28 +1070,6 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validObservation", .assumption, holds: {
-                    $0.`validObservation`
-                }),
-            SwiftTLA._LinkedClaim("admissibleExactlyWhenFrozenFieldsMatch", .invariant, holds: {
-                    $0.`admissibleExactlyWhenFrozenFieldsMatch`
-                }),
-            SwiftTLA._LinkedClaim("eachFieldRetainsOneHitLevel", .invariant, holds: {
-                    $0.`eachFieldRetainsOneHitLevel`
-                }),
-            SwiftTLA._LinkedClaim("rejectedMoveRecordsNoHits", .invariant, holds: {
-                    $0.`rejectedMoveRecordsNoHits`
-                }),
-            SwiftTLA._LinkedClaim("existingHitsNeverChange", .invariant, holds: {
-                    $0.`existingHitsNeverChange`
-                }),
-            SwiftTLA._LinkedClaim("admittedMoveRecordsExactlyNewHits", .invariant, holds: {
-                    $0.`admittedMoveRecordsExactlyNewHits`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1159,7 +1124,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("9e5e17b22ec7ed177e3ac16fa57b38eedb9823e30d9c1def1426672b57ec93f8", _build, [])
+        return ("732cff3af531a42db6beb592c1e6ad89519693e74b8da53f8846ade436919b91", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -348,7 +348,7 @@ package struct FiniteDomainOperations {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank__2"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -417,12 +417,12 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a095bfed1e0faa5822338f69a9654f52998909df12beab010e20875015898e64"
+            "7dd1b6f1636e681c9b91f7a12f3c3cc10c510d7aaf43e458087f9cd4fdb493d6"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`dimensions`: .init(swiftName: "dimensions", formalName: "dimensions"),
@@ -503,7 +503,7 @@ package struct FiniteDomainOperations {
             "FiniteDomainOperations"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "a095bfed1e0faa5822338f69a9654f52998909df12beab010e20875015898e64"
+            "7dd1b6f1636e681c9b91f7a12f3c3cc10c510d7aaf43e458087f9cd4fdb493d6"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -512,7 +512,7 @@ package struct FiniteDomainOperations {
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try FiniteDomainOperations.Machine._nativeFormalValue0(state.phase)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, value: SwiftTLA._nativeFormalInt(state.rank)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, value: SwiftTLA._nativeFormalInt(state.rank)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "points")!, value: try FiniteDomainOperations.Machine._nativeFormalValue2(state.points)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, value: try FiniteDomainOperations.Machine._nativeFormalValue3(state.picked))])
         }
@@ -589,7 +589,7 @@ package struct FiniteDomainOperations {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, SwiftTLA._nativeFormalProjectionToken(validating: "points")!, SwiftTLA._nativeFormalProjectionToken(validating: "picked")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "points")!, SwiftTLA._nativeFormalProjectionToken(validating: "picked")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.phase)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.rank)),
@@ -606,7 +606,8 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: FiniteDomainOperations, _ right: FiniteDomainOperations, into visitor: inout Visitor) throws {
+            _ left: FiniteDomainOperations, _ right: FiniteDomainOperations, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, FiniteDomainOperations.Machine._nativeFormalVisit8)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.picked, right.picked, FiniteDomainOperations.Machine._nativeFormalVisit10)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.points, right.points, FiniteDomainOperations.Machine._nativeFormalVisit12)
@@ -840,73 +841,26 @@ package struct FiniteDomainOperations {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<FiniteDomainOperations>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
+            }
+                    switch action {
                 case .begin:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .enumerate:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .finishEnumeration:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .draw(choice: let _choice_13):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_draw_0(contains: _choice_13) else {
-                SwiftTLA._noteRefusal("choice is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors3(from: _execution, _choice_13: _choice_13, configuration: configuration, model: _loaded, visit)
             case .finishSample:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .draw(choice: let _choice_13) = _input {
-                guard _model._swiftTLADomain_draw_0(contains: _choice_13) else {
-                    SwiftTLA._noteRefusal("choice is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FiniteDomainOperations>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                try visit(.begin)
-            }
-
-            do {
-                try visit(.enumerate)
-            }
-
-            do {
-                try visit(.finishEnumeration)
-            }
-
-            do {
-                for _choice_13 in _model._swiftTLADomain_draw_0() {
-                    try visit(.draw(choice: _choice_13))
-                }
-            }
-
-            do {
-                try visit(.finishSample)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1127,6 +1081,9 @@ package struct FiniteDomainOperations {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1301,7 +1258,7 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = FiniteDomainOperations._stepInput(_input) else {
@@ -1372,6 +1329,51 @@ package struct FiniteDomainOperations {
         }
         private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<[SwiftTLA.TLAValue.IntegerLiteralType]>, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.members(value, FiniteDomainOperations.Machine._nativeFormalVisit11)
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> FiniteDomainOperations) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .draw(choice: let _choice_13):
+                let _model = try _load()
+                guard _model._swiftTLADomain_draw_0(contains: _choice_13) else {
+                    SwiftTLA._noteRefusal("choice is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FiniteDomainOperations>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                try visit(.begin)
+            }
+
+            do {
+                try visit(.enumerate)
+            }
+
+            do {
+                try visit(.finishEnumeration)
+            }
+
+            do {
+                for _choice_13 in _model._swiftTLADomain_draw_0() {
+                    try visit(.draw(choice: _choice_13))
+                }
+            }
+
+            do {
+                try visit(.finishSample)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
         }
     }
 
@@ -1493,30 +1495,6 @@ package struct FiniteDomainOperations {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_enumerate: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishEnumeration: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_draw: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishSample: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1547,54 +1525,32 @@ package struct FiniteDomainOperations {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`begin` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`enumerate` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishEnumeration` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`draw` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishSample` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "begin":
-            0
-        case "enumerate":
-            0
-        case "finishEnumeration":
-            0
-        case "draw":
-            0
-        case "finishSample":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1667,31 +1623,6 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("enumerationHasNoDuplicates", .invariant, holds: {
-                    $0.`enumerationHasNoDuplicates`
-                }),
-            SwiftTLA._LinkedClaim("everyPointInDomain", .invariant, holds: {
-                    $0.`everyPointInDomain`
-                }),
-            SwiftTLA._LinkedClaim("ranksAndPointsAgree", .invariant, holds: {
-                    $0.`ranksAndPointsAgree`
-                }),
-            SwiftTLA._LinkedClaim("completedEnumerationHasEveryPoint", .invariant, holds: {
-                    $0.`completedEnumerationHasEveryPoint`
-                }),
-            SwiftTLA._LinkedClaim("sampleContainsDistinctRanks", .invariant, holds: {
-                    $0.`sampleContainsDistinctRanks`
-                }),
-            SwiftTLA._LinkedClaim("sampleHasRequestedCardinality", .invariant, holds: {
-                    $0.`sampleHasRequestedCardinality`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1737,7 +1668,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("47ca126dd831ed03f0b27b9ab57fa3d5d38d8b3f59644e15f5be321602559619", _build, [])
+        return ("180c4a3fc81d6099f331f7428917920406157feab9d3f0c612f4478672dbb3fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

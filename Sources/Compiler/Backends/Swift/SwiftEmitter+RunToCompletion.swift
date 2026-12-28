@@ -438,7 +438,7 @@ extension SwiftEmitter {
             \(pattern)
                 \(admit)
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
             """)
         }
         let setup = ["var _model = try Self._authoredModel(_execution\(configuration))", hidden ? "var _at = \(position)" : "",
@@ -471,7 +471,8 @@ extension SwiftEmitter {
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index,
               !quiet || (authored.quietSteps.contains(name) && !model.surface.memberSteps.contains(name)),
-              !asksEnabledness(action.compiledAction) else { return nil }
+              !asksEnabledness(action.compiledAction) || (!quiet && model.surface.isOwnPart && model.surface.emitsValueStep)
+        else { return nil }
         // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script.
         let picks = !authored.inPlaceSteps.contains(name)
         guard !picks || (!quiet && authored.pickingSteps.contains(name)) else { return nil }
@@ -565,7 +566,7 @@ extension SwiftEmitter {
                 _execution = \(snapshot(emptying: true))
                 defer { _execution = \(snapshot(emptying: false)) }
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """
         }
@@ -616,15 +617,18 @@ extension SwiftEmitter {
         }
         let cases = try framed ?? direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
-            let take = try inPlaceTake(step, authored: true) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
+            let take = try inPlaceTake(step, authored: true) { operation in
+                let body = heldCall(operation, action: turns[number - 1].compiledAction)
+                return "guard try SwiftTLA._takeMemberTurnInPlace({ \(body) }) else { return false }"
+            }
             return """
             case \(number):
-                guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
+                guard _model._swiftTLAPosition == \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
                     return false
                 }
                 var _at = _ControlLocation.location\(entry.ordinal)
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """
         }

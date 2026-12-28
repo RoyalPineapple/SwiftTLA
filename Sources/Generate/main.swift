@@ -26,7 +26,13 @@ func target(_ directory: URL, including input: String? = nil) -> MacroExpansionH
     var names = entries.filter { !$0.hasPrefix(".") && $0.hasSuffix(".swift") }
     if let input, !names.contains(input) { names.append(input) }
     do {
-        return try MacroExpansionHost.EngineTarget(names: names) { name in
+        let folder = directory.appendingPathComponent("SelfChecks")
+        var clients: [String] = []
+        if FileManager.default.fileExists(atPath: folder.path) {
+            clients = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .filter { !$0.hasPrefix(".") && $0.hasSuffix(".swift") }.map { "SelfChecks/" + $0 }
+        }
+        return try MacroExpansionHost.EngineTarget(names: names, clients: clients) { name in
             let url = directory.appendingPathComponent(name)
             guard let source = try? String(contentsOf: url, encoding: .utf8) else { fail("cannot read \(url.path)") }
             do {

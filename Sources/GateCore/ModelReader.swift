@@ -10,8 +10,9 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
-    /// Takes a required `@Linked` member whose model it cannot see as given by its holder (`Gate.check(ownPartAwaitingGivenLinks:)`).
-    var linksGiven = false
+    /// Awaited endpoints of the attached own view. These are signatures,
+    /// never extra stored roles or a proof that their implementations exist.
+    var attachedLinks: [String: TypeSyntax] = [:]
     /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
     var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
@@ -20,6 +21,7 @@ struct ModelReader {
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcesses: [Model.Process] = []
+    private(set) var resolvedSites: [Gate.OwnerSite] = []
     /// Swift also needs async signatures for procedures whose turns were inlined.
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
@@ -55,14 +57,13 @@ struct ModelReader {
         let model: Model
         let member: Member
         let claimIndices: [Int: Int]
-        /// The most each own action can send on each link, by action and then link, as `Stmt.mostMessages` counts
-        /// its carried body: the export's room guard, which the generated machines read from the plugin's record.
-        var mostSends: [String: [String: Int]] = [:]
+        var effects: OperationEffects?
     }
 
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
         let name = header.name
         resolvedProcesses = []
+        resolvedSites = []
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
@@ -70,6 +71,10 @@ struct ModelReader {
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A refusal for the requests themselves comes from the model's header.
+        // A composed body also contains generated priority tests and carried
+        // child queries. Only this declaration's own selections need Swift cases.
+        var queriedTurns = Set<Int>()
+        expressions.recordTurnSelection = { queriedTurns.insert($0) }
         expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
         expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
@@ -119,7 +124,6 @@ struct ModelReader {
             var storage = Model.Field.Storage.state
         }
         var slots: [Slot] = []
-        var actions: [Model.Action] = []
         var claims: [Model.Claim] = []
         var claimIndices: [Int: Int] = [:]
         var checks: [SyntaxIdentifier: Gate.CheckingDeclaration] = [:]
@@ -133,7 +137,7 @@ struct ModelReader {
             var constructor: FunctionCallExprSyntax?
         }
         var owned: [Declared] = []
-        var requirements: [String: String] = [:]
+        var requirements = attachedLinks.mapValues(\.trimmedDescription)
         var bindings: [String: [String: String]] = [:]
         /// One immutable binding map for a constructed member role. A copy's
         /// runtime ID does not change the service referenced by its constructor.
@@ -222,7 +226,7 @@ struct ModelReader {
                             }
                             let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
-                                guard role.bound == nil, members[type] != nil || linksGiven else {
+                                guard role.bound == nil, members[type] != nil else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
                                 }
                                 requirements[name] = type
@@ -561,6 +565,10 @@ struct ModelReader {
             do throws(Refusal) {
                 var held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
                 held.bindings = bindings[String(name.drop(while: { $0 == "$" }))] ?? [:]
+                if declared.copies, let fixed = member.model.claims.first(where: { $0.role == .assumption }) {
+                    throw expressions.refuse(node, "The @Assumption `\(fixed.name.swift)` of `\(name)` needs one fixed "
+                        + "member at startup. A dictionary of copies can be empty, so it cannot supply that receiver.")
+                }
                 if declared.copies {
                     // What the member's code reads as its own state is the copy under this id, for each id the
                     // dictionary holds.
@@ -673,6 +681,10 @@ struct ModelReader {
                     func carried(_ shape: Model.Temporal.Shape) throws(Refusal) -> Model.Temporal.Shape {
                         func moved(_ value: Expr) -> Expr { held.carried(value, parameters: parameters, &scope) }
                         switch shape {
+                        case .all(let children):
+                            var result: [Model.Temporal.Shape] = []
+                            for child in children { result.append(try carried(child)) }
+                            return .all(result)
                         case .always(let one): return .always(moved(one))
                         case .eventually(let one): return .eventually(moved(one))
                         case .alwaysEventually(let one): return .alwaysEventually(moved(one))
@@ -691,6 +703,20 @@ struct ModelReader {
                     }
                     temporals.append(.init(name: Name("\(name).\(temporal.name.swift)", tla: "\(name)_\(temporal.name.tla ?? temporal.name.swift)",
                         displayLabel: temporal.name.displayLabel), parameters: domains, shape: try carried(temporal.shape), span: temporal.span))
+                }
+                // Resolve an alias before pricing alternatives in the already checked
+                // handler. Different logical links may name the same physical inbox.
+                if Set(held.bindings.values).count != held.bindings.count, !held.member.responseBodies.isEmpty {
+                    var targets = Set(held.member.queues.compactMap { queue -> MessageDestination? in
+                        guard let first = queue.path.first, let field = member.positions.firstIndex(of: first) else { return nil }
+                        return .queue(FieldID(field), path: Array(queue.path.dropFirst()))
+                    })
+                    if let effects = held.member.outputs { targets.insert(.queue(effects, path: [])) }
+                    targets.formUnion(held.bindings.keys.map(MessageDestination.requirement))
+                    // A nested receipt has already resolved its symbolic rates here.
+                    targets.formUnion(held.bindings.values.map(MessageDestination.requirement))
+                    held.aliasedResponses = Stmt.responseBounds(handlers: held.member.responseBodies,
+                                                               destinations: targets, bindings: held.bindings)
                 }
                 holding.owned[held.name] = held
             } catch {
@@ -745,7 +771,9 @@ struct ModelReader {
         var owners: [SyntaxIdentifier: String] = [:]
         for method in libraries {
             owners[method.function.id] = method.owner
-            if declarationOnly { libraryBodies[method.name] = method.function.trimmedDescription }
+            // The engine's complete owner and an attached declaration both
+            // emit Swift calls to these exact, transitively reached helpers.
+            libraryBodies[method.name] = method.function.trimmedDescription
         }
         // Each pass has its own stack frame. A nested initializer or helper
         // does not need the temporaries of unrelated declarations on the stack.
@@ -922,6 +950,7 @@ struct ModelReader {
         // The process: where it waits is a field of the state, named `position`.
         var processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
+        processes.attachedLinks = attachedLinks
         processes.several = processFunctions.count > 1
         do {
             processes.serviceCalls = try Gate.serviceCalls(in: declaration)
@@ -1045,6 +1074,55 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // A helper or guard can ask for a later step. Reserve each body once in
+        // checked action order. The same address feeds the query and its process.
+        var bodies: [Model.Action?] = []
+        func reserve(_ count: Int) -> Range<Int> {
+            let first = bodies.count
+            bodies.append(contentsOf: repeatElement(nil, count: count))
+            return first..<bodies.count
+        }
+        let inputSlots = reserve(steps.count)
+        let roles = holding.owned.values.sorted { $0.field.index < $1.field.index }
+        let inheritedTakes = roles.map { ($0, reserve($0.member.model.takes.count)) }
+        let wireSlots = localWires.compactMap { wire in
+            holding.owned[wire.role].map { ($0, wire.field, reserve(1).lowerBound) }
+        }
+        let carriedTurns = roles.flatMap { held in
+            held.member.model.processes.map { process in (held, process, reserve(process.steps.count)) }
+        }
+        let ownSites = ownProcesses.enumerated().map { index, entry in
+            reserve(entry.shape.sites.count).enumerated().map { ordinal, action in
+                Gate.OwnerSite(path: [], process: index, ordinal: ordinal, action: action)
+            }
+        }
+        for (entry, sites) in zip(ownProcesses, ownSites) where entry.shape.family == nil {
+            for binding in sites {
+                let site = entry.shape.sites[binding.ordinal]
+                guard site.region == nil, site.frame == nil, !site.service, site.linked == nil else { continue }
+                expressions.selectedTurns.append(.init(name: Name.unescaped(site.step.name.text),
+                    site: binding, handles: [], ownBox: header.isSystem))
+            }
+        }
+        // Carry only plain owned roles. A linked process or a copy requires a
+        // different observer or a binding. Neither can supply this target.
+        for (held, process, slots) in carriedTurns where held.queues == nil && held.copies == nil && !process.linked {
+            for target in held.member.enabledSites {
+                let origin = target.site
+                guard process.steps.indices.contains(origin.ordinal), process.steps[origin.ordinal] == origin.action else { continue }
+                let site = Gate.OwnerSite(path: [held.field.index] + origin.path, process: origin.process,
+                    ordinal: origin.ordinal, action: slots.lowerBound + origin.ordinal)
+                expressions.selectedTurns.append(.init(name: target.name, site: site,
+                    handles: [held.name] + target.handles, ownBox: target.ownBox))
+            }
+        }
+
+        let pendingFields = localWires.isEmpty ? nil : localWires
+        // Every delivery needs a queued message. No member can have private
+        // work at an empty root if it has neither turns nor nested queues.
+        scope.onlyLocalDeliveries = !localWires.isEmpty && checkedShapes.isEmpty && requirements.isEmpty
+            && owned.allSatisfy { $0.member.model.processes.isEmpty && $0.member.model.takes.isEmpty }
+
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
         var checked = pending.map { ($0.index, $0.node) }
@@ -1053,9 +1131,15 @@ struct ModelReader {
                 let declared = scope.helpers[index]
                 scope.parameters = signatures[index] ?? []
                 scope.library = node.parent.flatMap { owners[$0.id] }
-                defer { scope.library = nil }
+                // A claim's source may be a getter declared anywhere in the owner.
+                // Keep the owner's queues out of library bodies and subsequent actions.
+                if scope.library == nil, checks[node.id] == nil { scope.pendingDeliveryQueues = pendingFields }
+                defer {
+                    scope.library = nil
+                    scope.pendingDeliveryQueues = nil
+                }
                 var reader = expressions
-                if scope.library == nil { reader.selectedActions = steps }
+                if scope.library == nil { reader.selectedActions = steps } else { reader.selectedTurns = [] }
                 let qualified = scope.library.map { _ in
                     DeclarationNames.tlaDeclarationStem(declared.name.split(separator: ".").joined(separator: "_"))
                 }
@@ -1119,7 +1203,6 @@ struct ModelReader {
         }
         if let output = header.output { readOutputs(output) }
 
-        let pendingFields: [FieldID]? = localWires.isEmpty ? nil : localWires.map(\.field)
         func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
@@ -1135,14 +1218,6 @@ struct ModelReader {
         /// An `@Invariant` that reads `previous`: a claim about every move, read like an action constraint, with the
         /// state before the move as fields and the state after it as parameters.
         func moveClaim(_ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name) throws(Refusal) -> Model.Claim {
-            let held = declaration.memberBlock.members.contains { member in
-                guard let attributes = member.decl.as(VariableDeclSyntax.self)?.attributes else { return false }
-                return attributes.has(Vocabulary.owned) || attributes.has(Vocabulary.linked)
-            }
-            if held {
-                throw expressions.refuse(variable, "A model with members cannot read `previous` yet. Check the move in the "
-                    + "member that makes it.")
-            }
             var reader = expressions
             reader.readsPrevious = true
             scope.parameters = []
@@ -1289,14 +1364,16 @@ struct ModelReader {
             default: break
             }
             guard let role = check.role.claimRole else { throw expressions.refuse(variable, check.role.propertyForm) }
-            if role == .invariant, Gate.readsPrevious(body) {
+            if role == .invariant, check.readsPrevious {
                 claims.append(try moveClaim(body, variable, label))
                 return
             }
             var claim = expressions
             claim.readsArrival = true
             claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunctions.isEmpty
-            if role != .assumption {
+            if role == .assumption {
+                claim.selectedTurns = []
+            } else {
                 claim.selectedActions = steps
                 scope.pendingDeliveryQueues = pendingFields
             }
@@ -1376,7 +1453,7 @@ struct ModelReader {
             refusals.append(error)
             return nil
         }
-        for input in steps {
+        for (id, input) in zip(inputSlots, steps) {
             do throws(Refusal) {
                 let function = input.method
                 guard let body = function.body else {
@@ -1402,34 +1479,27 @@ struct ModelReader {
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
                     try actionReader.readBody(body.statements, &inner, step: true, skipping: skip, returning: resultType)
                 }
-                actions.append(
-                    .init(name: name, parameters: parameters,
-                        fairness: input.fairness, body: reset + read, span: expressions.span(function),
-                        fairnessProjection: projection, result: result))
+                bodies[id] = .init(name: name, parameters: parameters, fairness: input.fairness,
+                    body: reset + read, span: expressions.span(function), fairnessProjection: projection, result: result)
             } catch { refusals.append(error) }
         }
 
         checkHelpers()
-        if actions.count == steps.count, Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
-            refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
-            return nil
-        }
-
         // Each linked member: a step in which it takes the next message from its inbox, and a
         // step in which this model's `@Outputs(of:)` method takes the next output it said. A member
         // that holds linked members of its own brings its steps that move their messages. Each of
         // these steps is also its queue's take, before the room check: `NoUnacceptedMessage`
         // asks that it be possible whenever the queue holds a message. A member's takes line up
         // with its steps after the authored ones.
-        let authored = actions.count
+        let authored = inputSlots.count
         var takes: [Model.Take] = []
         var ownTakes: [(Held, FieldID, Int, Int)] = []
         var invocations: [LinkedCalls.Invocation] = []
         var pendingCalls: [LinkedCalls.Invocation] = []
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+        for (held, slots) in inheritedTakes {
             do throws(Refusal) {
                 let carried = held.member.model.actions.dropFirst(held.member.authored)
-                for (action, take) in zip(carried, held.member.model.takes) {
+                for (id, (action, take)) in zip(slots, zip(carried, held.member.model.takes)) {
                     let name = held.queues == nil ? held.name : String(held.name.dropFirst())
                     let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                         try statements.carry(action, of: held, arguments: nil, &inner)
@@ -1438,7 +1508,7 @@ struct ModelReader {
                     let step = try held.addressed(.init(name: Name("\(name).\(action.name.swift)",
                         tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
                         parameters: action.parameters, fairness: action.fairness, body: body, span: action.span))
-                    actions.append(step)
+                    bodies[id] = step
                     guard let position = held.member.positions[take.field.index] else {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
                     }
@@ -1451,35 +1521,34 @@ struct ModelReader {
                 }
             } catch { refusals.append(error) }
         }
-        // Reserve local wire indices before carrying process turns. Returns use
-        // the checked invocation records collected from those turns.
-        for wire in localWires {
-            let field = fields[wire.field.index]
-            guard let owner = holding.owned[wire.role] else { continue }
-            ownTakes.append((owner, wire.field, actions.count, takes.count))
-            actions.append(.init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span))
+        // Fill local wire handlers after resolving the sites that issue calls.
+        for (owner, fieldID, id) in wireSlots {
+            let field = fields[fieldID.index]
+            ownTakes.append((owner, fieldID, id, takes.count))
+            bodies[id] = .init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span)
             takes.append(.init(name: Name(field.name.swift + ".takes", tla: (field.name.tla ?? field.name.swift) + "_takes"),
-                field: wire.field, path: [], body: [], span: field.span))
+                field: fieldID, path: [], body: [], span: field.span))
         }
 
         // All process steps follow the queue takes, including those of nested members.
         var processList: [Model.Process] = []
         // A linked member takes no message while one of its own owned members can take a turn, as its own export says.
         var busy: [String: [(member: Model.Process, carried: Model.Process)]] = [:]
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
-            for memberProcess in held.member.model.processes {
-                do throws(Refusal) {
-                    let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)
-                    invocations += calls
-                    processList.append(carried)
-                    if held.queues != nil, !memberProcess.path.isEmpty, !memberProcess.linked {
-                        busy[held.name, default: []].append((memberProcess, carried))
-                    }
-                    actions += steps
-                } catch { refusals.append(error) }
-            }
+        for (held, memberProcess, slots) in carriedTurns {
+            do throws(Refusal) {
+                let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: slots.lowerBound, reset: reset, &scope)
+                invocations += calls
+                processList.append(carried)
+                if held.queues != nil, !memberProcess.path.isEmpty, !memberProcess.linked {
+                    busy[held.name, default: []].append((memberProcess, carried))
+                }
+                guard carried.steps.elementsEqual(slots), steps.count == slots.count else {
+                    throw Refusal(message: "A carried turn lost its checked site.", span: memberProcess.span)
+                }
+                for (id, body) in zip(slots, steps) { bodies[id] = body }
+            } catch { refusals.append(error) }
         }
-        func readProcess(_ shape: ProcessReader.Shape, position: FieldID) {
+        func readProcess(_ shape: ProcessReader.Shape, position: FieldID, sites: [Gate.OwnerSite]) {
             do throws(Refusal) {
                 var (read, plan) = try processes.actions(shape, position: position, statements: actionReader, reset: reset, &scope)
                 if shape.family != nil, !several, steps.isEmpty, holding.owned.isEmpty, reset.isEmpty, refinements.isEmpty,
@@ -1488,20 +1557,37 @@ struct ModelReader {
                 }
                 let finished = try processes.finished(shape, position: position, &scope)
                 var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
-                    steps: Array(actions.count..<(actions.count + plan.turns.count)), finished: finished, span: expressions.span(shape.process))
+                    steps: sites.map(\.action), finished: finished, span: expressions.span(shape.process))
+                guard sites.count == plan.turns.count else {
+                    throw expressions.refuse(shape.process, "Every process turn must retain its checked site.")
+                }
                 own.plan = plan
                 for (site, turn) in plan.turns.enumerated() {
                     if let call = turn.call {
-                        invocations.append(.init(call, turn: turn, process: own, site: site, action: actions.count + site))
+                        invocations.append(.init(call, turn: turn, process: own, site: site, action: own.steps[site]))
                     }
                 }
                 resolvedProcesses.append(own)
-                actions += try read.get()
+                let checked = try read.get()
+                guard checked.count == sites.count else {
+                    throw expressions.refuse(shape.process, "Every process site must have one checked action.")
+                }
+                resolvedSites += sites
+                for (site, body) in zip(sites, checked) { bodies[site.action] = body }
                 processList.append(own)
             } catch { refusals.append(error) }
         }
 
-        for (shape, position) in ownProcesses { readProcess(shape, position: position) }
+        for (entry, sites) in zip(ownProcesses, ownSites) {
+            readProcess(entry.shape, position: entry.position, sites: sites)
+        }
+        var actions = bodies.compactMap { $0 }
+        guard actions.count == bodies.count else { return nil }
+        if Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
+            refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
+            return nil
+        }
+
         for invocation in invocations {
             do throws(Refusal) {
                 guard let target = holding.owned["$" + invocation.service] else {
@@ -1634,7 +1720,9 @@ struct ModelReader {
                             let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                             bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
                         }
-                        let read = bound + (try statements.read(method.body.statements, &handlerScope))
+                        var delivery = statements
+                        delivery.holding.reservation = .delivery
+                        let read = bound + (try delivery.read(method.body.statements, &handlerScope))
                         // A refusal leaves the output in the outbox, so it comes before the method's first write.
                         var progress = StmtReader.Progress(helpers: statements.helpers)
                         if let late = StmtReader.lateWhen(read, &progress, choices: false) { throw late }
@@ -1697,7 +1785,21 @@ struct ModelReader {
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             rooms += held.member.queues.map { (held.field, $0.path, $0.room, $0.link.map { "\(held.name).\($0)" }) }
         }
-        let linkSends = StrongFairness.linkSends(actions, rooms: rooms.map { ($0.field, $0.path, $0.link) },
+        let responseBodies: [String: [Stmt]]
+        do { responseBodies = try actionReader.reservationHandlers(in: scope) } catch {
+            refusals.append(error)
+            return nil
+        }
+        var roomTargets = Set(rooms.map { MessageDestination.queue($0.field, path: $0.path) })
+        if let effects = fields.firstIndex(where: { $0.name.swift == "$effects" }) {
+            roomTargets.insert(.queue(FieldID(effects), path: []))
+        }
+        roomTargets.formUnion(holding.requiredLinks.keys.map(MessageDestination.requirement))
+        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets)
+        // The carried actions already have physical field identities. Resolve copies
+        // and synchronous sends once for admission, fairness and both projections.
+        let messages = actions.map { Stmt.mostMessages(in: $0.body, throughCopies: true, responses: responses) }
+        let linkSends = StrongFairness.linkSends(actions, messages: messages, rooms: rooms.map { ($0.field, $0.path, $0.link) },
             calls: invocations + pendingCalls)
         refusals += StrongFairness.refusals(actions, sends: linkSends, authored: steps, ownSteps: Set(resolvedProcesses.flatMap(\.steps)),
             next: header.nextFairness, at: expressions)
@@ -1762,17 +1864,19 @@ struct ModelReader {
                         return try .apply(.or, [empty, fits], at: at)
                     }
                 }
-                admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
+                admitted = try actions.indices.map { (index: Int) throws(Refusal) -> Model.Action in
+                    let action = actions[index]
                     let changed = Stmt.assigned(in: action.body)
-                    let most = Stmt.mostMessages(in: action.body)
+                    let most = messages[index]
                     let taken = Stmt.takes(in: action.body)
                     var waits: [Stmt] = []
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
-                    for (field, path, room, _) in rooms where changed.contains(field) {
+                    for (field, path, room, _) in rooms {
+                        let destination = MessageDestination.queue(field, path: path)
+                        guard changed.contains(field) || most[destination] != nil else { continue }
                         let list = try queue(field, path)
                         if case .array = list.type {
-                            let destination = MessageDestination.queue(field, path: path)
                             if let adding = most[destination], adding > 0 {
                                 let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
                                 waits.append(.when(check, at))
@@ -1919,20 +2023,35 @@ struct ModelReader {
                 }
             }
             let model = try made(admitted)
+            if let pendingFields {
+                // A send or a take reads its own queue. Reject only an authored
+                // helper reaching a queue, including through another helper.
+                let queues = Set(pendingFields.map { $0.field.index })
+                let reads = model.helperReads
+                for action in model.actions where action.calledHelpers.contains(where: { !reads[$0].isDisjoint(with: queues) }) {
+                    throw Refusal(message: "The action '\(action.name.swift)' reads pendingDeliveries or isIdle through a helper. "
+                        + "Only a claim can inspect them.", span: action.span)
+                }
+            }
             // Every link the model's own steps can send on, by its property's name (`svc` for `@Linked var svc`), and
-            // the most each action sends there, zero included: a machine that finds no count stops (`_gateMostSends`).
+            // the most each action sends there, zero included: a missing bound is never treated as zero.
             let links = rooms.filter(\.path.isEmpty).compactMap { room in room.link.map { (room.field, String($0.drop { $0 == "$" })) } }
             var routes = Dictionary(links.map { (MessageDestination.queue($0.0, path: []), $0.1) },
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
-            let empty = Dictionary(routes.values.map { ($0, 0) }, uniquingKeysWith: max)
-            func sends(_ action: Model.Action) -> (String, [String: Int]) {
-                let most = action.mostMessages(throughCopies: true) { target, _ in routes[target] }
-                return (action.name.unescapedSwift, empty.merging(most, uniquingKeysWith: max))
-            }
-            let mostSends: [String: [String: Int]] = links.isEmpty && holding.requiredLinks.isEmpty ? [:]
-                : Dictionary(actions.map(sends), uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            member.enabledSites = expressions.selectedTurns
+            member.queriedSites = expressions.selectedTurns.filter { queriedTurns.contains($0.site.action) }
+            // The held-turn descriptor numbers the holder's own box first, then its roles
+            // in declaration order. The holding map itself has no iteration order.
+            let hasOwnPart = !steps.isEmpty || !ownProcesses.isEmpty || !handlers.isEmpty
+            let roles = ownedHeld.sorted { $0.field.index < $1.field.index }.map { ($0.name, $0.member.effects) }
+            member.responses = responses
+            if holding.requiredLinks.count > 1 { member.responseBodies = responseBodies }
+            let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes,
+                messages: messages, roles: roles,
+                own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
+            member.effects = effects
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
             member.pendingCalls = pendingCalls
@@ -1942,12 +2061,12 @@ struct ModelReader {
             }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else {
-                return Read(model: model, member: member, claimIndices: claimIndices, mostSends: mostSends)
+                return Read(model: model, member: member, claimIndices: claimIndices, effects: effects)
             }
             if let claim = claims.first(where: { $0.condition.readFields.contains(outputs.index) }) {
                 throw Refusal(message: "A model with members keeps no outputs in its state, so a claim cannot read them.", span: claim.span)
             }
-            return Read(model: try model.withoutField(outputs), member: member, claimIndices: claimIndices, mostSends: mostSends)
+            return Read(model: try model.withoutField(outputs), member: member, claimIndices: claimIndices, effects: effects)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.

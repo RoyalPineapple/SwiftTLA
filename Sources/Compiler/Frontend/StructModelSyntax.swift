@@ -70,7 +70,9 @@ package struct StructModelSyntax {
     let processes: [ProcessMethod]
     /// The model's one process, when it has exactly one. Its claims read `position` itself.
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
+    let enabledSites: [Gate.EnabledSite]
     let checkedModel: SwiftTLACheckedModel.Model?
+    let checkedInputs: [SwiftTLACheckedModel.Model.Action]?
     let libraryBodies: [String: String]
     /// Ties each compiled turn to the declaration whose method it calls.
     let turnIdentity: String?
@@ -98,7 +100,7 @@ package struct StructModelSyntax {
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
         let methods = actions.compactMap { action -> (String, GeneratedSurface.AuthoredStruct.Method)? in
             guard let input = action.input else { return nil }
-            let checked = checkedModel?.actions.first { $0.name.unescapedSwift == input.name.unescapedSwift }
+            let checked = checkedInputs?.first { $0.name.unescapedSwift == input.name.unescapedSwift }
             let sent = Set(checked?.parameters.indices.filter { checked?.parameters[$0].domain == .sentByHolder } ?? [])
             return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
@@ -526,7 +528,9 @@ package struct StructModelSyntax {
             : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: checked.libraryBodies)
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
-            checkedModel: checked.model, libraryBodies: checked.libraryBodies, turnIdentity: identity,
+            enabledSites: checked.enabledSites,
+            checkedModel: checked.model, checkedInputs: checked.authoredInputs,
+            libraryBodies: checked.libraryBodies, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,

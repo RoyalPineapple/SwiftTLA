@@ -4,13 +4,14 @@ import SwiftSyntax
 import SwiftTLAExport
 import Testing
 import enum SwiftTLAGateCore.Gate
+@testable import CheckFixtures
 @testable import SwiftTLA
 
 struct FramedLinkedProcedureTests {
     private typealias Machine = FramedProcedureOwner.Machine
 
     @Test func aProcedureWithOnlyImplicitTurnsKeepsItsFrame() throws {
-        let fixture = testSourceFile("FramedLinkedProcedureFixtures.swift")
+        let fixture = testSourceFile("../CheckFixtures/FramedLinkedProcedureFixtures.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let declarations = Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
         let client = try #require(declarations.first { $0.name.text == "FramedProcedureClient" })

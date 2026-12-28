@@ -27,6 +27,132 @@ struct PendingDeliveryCountTests {
         }
         """
 
+    @Test("An empty local queue cannot establish idleness with an independent process")
+    func idleRequiresTurnEvidence() {
+        let source = Self.service + """
+
+            @TLAModel struct TicketOwner {
+                @Linked var service = TicketService()
+                @Owned private(set) var client = TicketClient(service: \\Self.$service)
+                @Invariant var quiet: Bool { self.isIdle }
+            }
+            """
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("enabled process turns or nested queues") })
+        #expect(!result.models.contains { $0.name.swift == "TicketOwner" })
+    }
+
+    private static func panel(_ extra: String) -> String {
+        """
+        @TLAModel struct Light {
+            private(set) var lit = false
+            @Action mutating func light() throws {
+                try #when(!lit)
+                lit = true
+            }
+        }
+        @TLAModel struct Panel {
+            @Linked var lamp = Light()
+            private(set) var pressed = false
+            @Action mutating func press() throws {
+                try #when(!pressed)
+                try $lamp.send(.light)
+                pressed = true
+            }
+            \(extra)
+        }
+        """
+    }
+
+    @Test func aClaimSourceCanCallAnotherQueueGetter() throws {
+        let owner = try Self.read(Self.panel("""
+            private var waiting: Bool { pendingDeliveries.count > 0 }
+            private var needsDelivery: Bool { waiting }
+            @LeadsTo(from: \\Self.needsDelivery) var delivered: Bool { pressed }
+            @Temporal var quiet: TemporalProperty { .eventually(isIdle) }
+            """), model: "Panel")
+        let exported = try owner.exported()
+        #expect(exported.tla.contains("Len(lamp_inbox)"))
+        #expect(exported.tla.contains("~>"))
+        #expect(exported.configuration.contains("PROPERTY delivered"))
+    }
+
+    @Test(arguments: [
+        "try #when(ready()); changed = true",
+        "changed = ready()"
+    ])
+    func aClaimHelperCannotFeedAnActionOrItsGuard(_ body: String) {
+        let source = Self.panel("""
+            private(set) var changed = false
+            private var empty: Bool { pendingDeliveries.isEmpty }
+            private func ready() -> Bool { empty }
+            @Invariant var quiet: Bool { ready() }
+            @Action mutating func inspect() throws { \(body) }
+            """)
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("The action 'inspect' reads pendingDeliveries or isIdle") })
+        #expect(!result.models.contains { $0.name.swift == "Panel" })
+    }
+
+    @Test(arguments: ["pendingDeliveries.count > 0", "isIdle"])
+    func aDeliveryObservationCannotGuardAnAction(_ observation: String) {
+        let source = Self.panel("""
+            @Action mutating func guarded() throws {
+                try #when(\(observation))
+                try $lamp.send(.light)
+            }
+            """)
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        let name = observation == "isIdle" ? "isIdle" : "pendingDeliveries"
+        #expect(result.diagnostics.contains { $0.message.contains(name) })
+        #expect(!result.models.contains { $0.name.swift == "Panel" })
+    }
+
+    @Test func aGetterCannotEnableAnUnsupportedQueueOperation() {
+        let source = Self.panel("""
+            private var invalid: Bool { pendingDeliveries.first != nil }
+            @Invariant var unsupported: Bool { invalid }
+            """)
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("Read `pendingDeliveries.count`") })
+        #expect(!result.models.contains { $0.name.swift == "Panel" })
+    }
+
+    @Test func aGetterCannotEstablishIdlenessWithoutProcessEvidence() {
+        let source = Self.service + """
+
+            @TLAModel struct TicketOwner {
+                @Linked var service = TicketService()
+                @Owned private(set) var client = TicketClient(service: \\Self.$service)
+                private var noWork: Bool { self.isIdle }
+                @Invariant var quiet: Bool { noWork }
+            }
+            """
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("enabled process turns or nested queues") })
+        #expect(!result.models.contains { $0.name.swift == "TicketOwner" })
+    }
+
+    @Test("A waiting request is nonidle even if refused by the receiver")
+    func idleUsesThePhysicalInbox() throws {
+        let owner = try Self.read("""
+            @TLAModel struct Light {
+                private(set) var lit = false
+                @Action mutating func light() throws {
+                    try #when(!lit)
+                    lit = true
+                }
+            }
+            @TLAModel struct Panel {
+                @Linked var lamp = Light()
+                @Action mutating func press() throws { try $lamp.send(.light) }
+                @Reachable var waiting: Bool { !self.isIdle }
+            }
+            """, model: "Panel")
+        let text = try owner.exported().tla
+        #expect(text.contains("Len(lamp_inbox) = 0"))
+    }
+
     private static func read(_ source: String, model name: String) throws -> Model {
         let result = Gate.check(source: source, file: "PendingDeliveryCount.swift", copies: ["workers": 2])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
@@ -59,6 +185,9 @@ struct PendingDeliveryCountTests {
                 @Owned private(set) var second = TicketClient(service: \\Self.$service)
                 @Invariant var pendingBound: Bool { pendingDeliveries.count <= \(bound) }
                 @Reachable var waiting: Bool { !self.pendingDeliveries.isEmpty }
+                @Invariant var replies: Bool { self.pendingDeliveries.filter { item in item == .serviceOutput }.count <= 2 }
+                @Reachable var requestThenReply: Bool { pendingDeliveries == [.sentTo_service, .serviceOutput] }
+                @Reachable var replyThenRequest: Bool { pendingDeliveries == [.serviceOutput, .sentTo_service] }
                 @Temporal var drained: TemporalProperty { .eventually(pendingDeliveries.isEmpty) }
             }
             """, model: "TicketOwner")
@@ -110,6 +239,9 @@ struct PendingDeliveryCountTests {
                     switch output { case .measured(let value): events += value }
                 }
                 @Invariant var pendingBound: Bool { pendingDeliveries.count <= \(bound) }
+                @Invariant var outputsOnly: Bool { pendingDeliveries.filter { $0 == .serviceOutput }.count <= 2 }
+                @Reachable var twoOutputs: Bool { pendingDeliveries == [.serviceOutput, .serviceOutput] }
+                @Reachable var oneRequest: Bool { self.pendingDeliveries == [.sentTo_service] }
             }
             """, model: "MeterOwner")
     }
@@ -123,6 +255,126 @@ struct PendingDeliveryCountTests {
         guard case .array(.enumeration(let delivery)) = outbox.type else { throw ShapeError.malformedClaim }
         #expect(delivery.cases.map(\.name) == ["measured", "_return_measure"])
         #expect(try model.exported().tla.contains("Len(service_outbox) + Len(service_inbox)"))
+    }
+
+    @Test func oneCaseCountsOneResolvedQueueAndLiteralOrderFollowsTheLayout() throws {
+        let tickets = try Self.tickets(bound: 2)
+        let meter = try Self.meter(bound: 2)
+        let replies = try Self.count(tickets, claim: "replies")
+        let outputs = try Self.count(meter, claim: "outputsOnly")
+        #expect(Self.queueNames(replies, in: tickets) == ["$service.outbox"])
+        #expect(Self.queueNames(outputs, in: meter) == ["$service.outbox"])
+        // Without an ordinary handler the reply-only wire follows the inbox.
+        let ordered = try #require(tickets.claims.first { $0.name.swift == "requestThenReply" })
+        let reversed = try #require(tickets.claims.first { $0.name.swift == "replyThenRequest" })
+        #expect(Self.queueNames(ordered.condition, in: tickets) == ["$service.inbox", "$service.outbox"])
+        guard case .bool(false) = reversed.condition.kind else { throw ShapeError.malformedClaim }
+
+        // Two adjacent copies of the output case still require every other queue to be empty.
+        let repeated = try #require(meter.claims.first { $0.name.swift == "twoOutputs" })
+        let request = try #require(meter.claims.first { $0.name.swift == "oneRequest" })
+        for (claim, lengths) in [(repeated, [2, 0]), (request, [0, 1])] {
+            guard case .apply(.and, let terms) = claim.condition.kind, terms.count == 2 else {
+                throw ShapeError.malformedClaim
+            }
+            for (term, (queue, length)) in zip(terms, zip(["$service.outbox", "$service.inbox"], lengths)) {
+                guard case .apply(.equal, let pair) = term.kind, pair.count == 2,
+                      case .apply(.arrayCount, _) = pair[0].kind, case .int(let expected) = pair[1].kind else {
+                    throw ShapeError.malformedClaim
+                }
+                #expect(Self.queueNames(pair[0], in: meter) == [queue])
+                #expect(expected == length)
+            }
+        }
+        let text = try meter.exported().tla
+        #expect(text.contains("Len(service_outbox) = 2"))
+        #expect(text.contains("Len(service_inbox) = 0"))
+    }
+
+    @Test func anAuthoredLocalWinsOverTheClaimObservation() throws {
+        let model = try Self.read(Self.service + """
+            @TLAModel struct TicketOwner {
+                @Linked var service = TicketService()
+                @Owned private(set) var client = TicketClient(service: \\Self.$service)
+                @Invariant var localSequence: Bool {
+                    let pendingDeliveries = [1, 2]
+                    return pendingDeliveries == [1, 2]
+                }
+            }
+            """, model: "TicketOwner")
+        let local = try #require(model.claims.first { $0.name.swift == "localSequence" })
+        #expect(Self.queueNames(local.condition, in: model).isEmpty)
+    }
+
+    @Test(arguments: [
+        "pendingDeliveries.filter { $0 == .serviceInput }.count == 0",
+        "pendingDeliveries.filter { $0 != .serviceOutput }.count == 0",
+        "pendingDeliveries.filter { value in other == .serviceOutput }.count == 0",
+        "pendingDeliveries.filter { [saved] value in value == .serviceOutput }.count == 0",
+        "pendingDeliveries == [.sentTo_service, .otherOutput]",
+        "pendingDeliveries == [.serviceOutput, .sentTo_service, .badCase]",
+        "pendingDeliveries == [Delivery.serviceOutput]",
+    ])
+    func invalidCasesAndUnboundPredicatesAreRefused(_ expression: String) {
+        let source = Self.service + """
+            @TLAModel struct TicketOwner {
+                @Linked var service = TicketService()
+                @Owned private(set) var client = TicketClient(service: \\Self.$service)
+                @Invariant var bad: Bool { \(expression) }
+            }
+            """
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(!result.diagnostics.isEmpty)
+        #expect(!result.models.contains { $0.name.swift == "TicketOwner" })
+    }
+
+    @Test func aCopyDeliveryCannotBeReadAsAnUnaddressedCase() throws {
+        let source = """
+            @TLAModel struct Worker {
+                private(set) var runs = 0
+                @Action mutating func run() { runs += 1 }
+            }
+            @TLAModel struct Owner {
+                @Linked var workers: [MemberID<Worker>: Worker] = [:]
+                @Action mutating func start(_ id: MemberID<Worker>) throws {
+                    try #when($workers[id] == nil)
+                    $workers.insert(Worker(), forKey: id)
+                    try $workers[id]?.send(.run)
+                }
+                @Invariant var unsupported: Bool { pendingDeliveries == [.sentTo_workers] }
+            }
+            """
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift", copies: ["workers": 2])
+        #expect(result.diagnostics.contains {
+            $0.message == "A delivery case for a linked copy carries an id. Read "
+                + "`pendingDeliveries.count` across copies."
+        })
+        #expect(!result.models.contains { $0.name.swift == "Owner" })
+    }
+
+    @Test func collidingInputAndOutputTagsNeverSelectTheFirstQueue() {
+        let source = """
+            @TLAModel struct Chime {
+                @Outputs enum Output: Hashable, Sendable { case rang }
+                @Action mutating func ring() { outputs.rang() }
+            }
+            @TLAModel struct Lamp {
+                private(set) var lit = false
+                @Action mutating func light() { lit = true }
+            }
+            @TLAModel struct Room {
+                @Linked var sentTo_chime = Chime()
+                @Linked var chimeOutput = Lamp()
+                @Action mutating func ring() throws { try $sentTo_chime.send(.ring) }
+                @Outputs(of: \\Self.$sentTo_chime) private mutating func heard(_ event: Chime.Output) throws {
+                    switch event { case .rang: try $chimeOutput.send(.light) }
+                }
+                @Invariant var ambiguous: Bool { pendingDeliveries.filter { $0 == .sentTo_chimeOutput }.count <= 1 }
+            }
+            """
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("must name exactly one") })
+        #expect(!result.models.contains { $0.name.swift == "Room" })
     }
 
     @Test func unusedReturnDoesNotCreateReplyTransport() throws {
@@ -171,6 +423,13 @@ struct PendingDeliveryCountTests {
                     try $workers[id]?.send(.turn)
                 }
                 @Invariant var pendingBound: Bool { self.pendingDeliveries.count <= 2 }
+                @Reachable var waiting: Bool {
+                    pendingDeliveries.contains { delivery in
+                        switch delivery {
+                        case .sentTo_workers(let id): return $workers[id] != nil
+                        }
+                    }
+                }
             }
             """, model: "Owner")
         let count = try Self.count(model)
@@ -183,6 +442,20 @@ struct PendingDeliveryCountTests {
               case .local(let selected) = indexed[1].kind else { throw ShapeError.malformedClaim }
         #expect(id == selected)
         #expect(keys == operands[1])
+        let waiting = try #require(model.claims.first { $0.name.swift == "waiting" })
+        guard case .quantified(.containsWhere, let copy, let domain, let test) = waiting.condition.kind,
+              case .apply(.and, let terms) = test.kind, terms.count == 2,
+              case .apply(.intLess, let comparison) = terms[0].kind, comparison.count == 2,
+              case .int(0) = comparison[0].kind,
+              case .apply(.arrayCount, let pending) = comparison[1].kind, pending.count == 1,
+              case .apply(.dictValue, let queues) = pending[0].kind, queues.count == 2,
+              case .local(let recipient) = queues[1].kind,
+              case .binding(_, let tag, _) = terms[1].kind,
+              case .enumCase(_, let payload) = tag.kind, payload.count == 1,
+              case .local(let address) = payload[0].kind else { throw ShapeError.malformedClaim }
+        #expect(copy == recipient && recipient == address)
+        #expect(Self.queueNames(domain, in: model) == ["$workers.inbox"])
+        #expect(Self.queueNames(test, in: model) == ["$workers.inbox", "$workers"])
         #expect(try model.exported().tla.contains("SwiftMapSum"))
     }
 

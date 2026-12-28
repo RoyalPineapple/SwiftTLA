@@ -24,12 +24,13 @@ extension SystemMachine {
 
     /// The absence of an owned root is a property of the declaration. An error
     /// building a supported root must propagate, never retry via network startup.
-    static func ownedStarts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self]? {
+    static func ownedStarts(configuration: Spec.Configuration, pools: MemberIDPools,
+                            checking: inout _FixedConfiguration?) throws -> [Self]? {
         guard !Spec._hasLinkedMembers else { return nil }
         guard let author = Spec.Model.self as? any _LinkedComposable.Type, author._holdsTurnState else {
             throw SystemMachineError.memberMismatch
         }
-        let starts = try Spec._ownedInitialValues(configuration: configuration)
+        let starts = try Spec._ownedInitialValues(configuration: configuration, checking: &checking)
         let carried = SystemConfiguration(value: configuration, pools: pools)
         return try starts.map { start in
             guard let value = start as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }

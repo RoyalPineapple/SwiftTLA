@@ -4,7 +4,7 @@ import SwiftTLACheckedModel
 /// A temporal formula has a fixed shape, even when its initial condition varies from run to run.
 struct TemporalReader {
     let expressions: ExprReader
-    static let form = "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`."
+    static let form = "Use a temporal operator such as `.eventually(p)`, `.eventuallyIfEver(p, q)` or `.all([first, second])`."
 
     func read(_ value: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Model.Temporal.Shape {
         guard let call = value.as(FunctionCallExprSyntax.self), call.additionalTrailingClosures.isEmpty,
@@ -60,6 +60,14 @@ struct TemporalReader {
         }
         guard arguments.allSatisfy({ $0.label == nil }) else { throw expressions.refuse(call, Self.form) }
         switch (name, arguments.count) {
+        case ("all", 1):
+            guard let list = arguments[0].expression.as(ArrayExprSyntax.self) else {
+                throw expressions.refuse(arguments[0], "Write the claims in order inside `.all([first, second])`.")
+            }
+            var children: [Model.Temporal.Shape] = []
+            for item in list.elements { children.append(try read(item.expression, &scope)) }
+            return .all(children)
+        case ("eventuallyIfEver", 2): return .eventuallyIfEver(try condition(arguments[0]), try condition(arguments[1]))
         case ("always", 1): return .always(try condition(arguments[0]))
         case ("eventually", 1): return .eventually(try condition(arguments[0]))
         case ("alwaysEventually", 1): return .alwaysEventually(try condition(arguments[0]))

@@ -122,6 +122,15 @@ struct AuthoredStateLoadingTests {
             BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
         }, indentationWidth: .spaces(4))
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        if name == "DividingStartModel" {
+            // State queries are emitted by the expansion host, separately
+            // from Machine. Check all three readers on the assembled type.
+            let source = expanded.description
+            for value in ["state.state", "self", "state"] {
+                let binding = "SwiftTLA._InitialBinding(\(value).divisor)"
+                #expect(source.contains(binding), "Missing restored default \(binding)")
+            }
+        }
         let initializers = Parser.parse(source: expanded.description).statements
             .compactMap { $0.item.as(ExtensionDeclSyntax.self) }
             .filter { $0.extendedType.trimmedDescription == name }

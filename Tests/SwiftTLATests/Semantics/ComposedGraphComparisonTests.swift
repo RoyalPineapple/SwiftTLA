@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACheckedModel
@@ -12,35 +13,35 @@ import Testing
 struct ComposedGraphComparisonTests {
     @Test("The Swift checker's linked doorbell is TLC's, state for state and edge for edge")
     func linked() throws {
-        try compare(LinkedDoorbell.Machine.self, "LinkedDoorbell", in: "LinkedMemberFixtures.swift")
-        try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "LinkedMemberFixtures.swift")
+        try compare(LinkedDoorbell.Machine.self, "LinkedDoorbell", in: "../../CheckFixtures/LinkedMemberFixtures.swift")
+        try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "../../CheckFixtures/LinkedMemberFixtures.swift")
     }
 
     @Test("A linked member that holds a link takes a message between its process steps, as TLC finds")
     func nestedLinkInterleaves() throws {
-        try compare(ClerkCaller.Machine.self, "ClerkCaller", in: "NestedLinkFixtures.swift")
+        try compare(ClerkCaller.Machine.self, "ClerkCaller", in: "../../CheckFixtures/NestedLinkFixtures.swift")
     }
 
     @Test("Each linked copy owns the messages for its id")
     func linkedCopies() throws {
-        try compare(LinkedHub.Machine.self, "LinkedHub", in: "LinkedHubFixtures.swift", copies: ["lights": 2])
+        try compare(LinkedHub.Machine.self, "LinkedHub", in: "../../CheckFixtures/LinkedHubFixtures.swift", copies: ["lights": 2])
     }
 
     @Test("Each worker advances at its own position in the exported graph")
     func processCopies() throws {
-        try compare(OwnedShift.Machine.self, "OwnedShift", in: "ProcessCopiesFixtures.swift", copies: ["workers": 2])
-        try compare(LinkedShift.Machine.self, "LinkedShift", in: "ProcessCopiesFixtures.swift", copies: ["workers": 2])
+        try compare(OwnedShift.Machine.self, "OwnedShift", in: "../../CheckFixtures/ProcessCopiesFixtures.swift", copies: ["workers": 2])
+        try compare(LinkedShift.Machine.self, "LinkedShift", in: "../../CheckFixtures/ProcessCopiesFixtures.swift", copies: ["workers": 2])
     }
 
     @Test("The Swift checker's hub of two lights, held in copies, is TLC's")
     func copies() throws {
-        try compare(ExportHub.Machine.self, "ExportHub", in: "OwnedMemberExportFixtures.swift", copies: ["lights": 2])
+        try compare(ExportHub.Machine.self, "ExportHub", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift", copies: ["lights": 2])
     }
 
     @Test("The Swift checker's owned doorbell and tally watcher are TLC's")
     func owned() throws {
-        try compare(ExportDoorbell.Machine.self, "ExportDoorbell", in: "OwnedMemberExportFixtures.swift")
-        try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
+        try compare(ExportDoorbell.Machine.self, "ExportDoorbell", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift")
+        try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "../../CheckFixtures/OwnedMemberExportFixtures.swift")
     }
 
     @Test("A request whose argument an earlier `if` writes has the states TLC finds for the export")

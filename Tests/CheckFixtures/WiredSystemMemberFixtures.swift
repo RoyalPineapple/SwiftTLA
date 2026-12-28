@@ -129,3 +129,31 @@ struct Lamp {
         lit = true
     }
 }
+
+/// A single press moves from the bell inbox through the outbox to the listener.
+/// Neither member has a process, so only a queued message can make this system busy.
+@TLAModel
+struct DeliveryObserver {
+    @Linked var bell = Bell()
+    private(set) var pressed = false
+    private(set) var heard = false
+
+    @Action mutating func press() throws {
+        try #when(!pressed)
+        try $bell.send(.press)
+        pressed = true
+    }
+
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: Bell.Output) {
+        switch output {
+        case .ring: heard = true
+        }
+    }
+
+    @Temporal var posted: TemporalProperty { .eventually(pressed) }
+    @Temporal var drained: TemporalProperty { .eventually(isIdle) }
+
+    private var waitingForRing: Bool { pendingDeliveries.count > 0 }
+    @LeadsTo(from: \Self.waitingForRing) var delivered: Bool { heard }
+}

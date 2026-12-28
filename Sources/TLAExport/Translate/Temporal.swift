@@ -12,6 +12,11 @@ extension Translator {
     /// when the selected value does not change.
     func temporal(_ shape: Model.Temporal.Shape, _ scope: Scope, variables: TLAName) throws(ExportDefect) -> Temporal {
         switch shape {
+        case .all(let children):
+            var terms: [Temporal] = []
+            for child in children { terms.append(try temporal(child, scope, variables: variables)) }
+            return Temporal(formula: .conjunction(terms.map(\.formula)),
+                statesDefined: Defined.all(terms.map(\.statesDefined)), stepsDefined: Defined.all(terms.map(\.stepsDefined)))
         case .conditional(let condition, let yes, let no):
             let test = try expression(condition, scope)
             let first = try temporal(yes, scope, variables: variables)

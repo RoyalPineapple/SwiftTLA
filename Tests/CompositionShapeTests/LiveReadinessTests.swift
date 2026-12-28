@@ -13,6 +13,69 @@ struct LiveReadinessTests {
         }
     }
 
+    @Test func aShortCircuitedGetterNeverAsksForItsFailingTurn() throws {
+        var machine = try ReadinessQuestions.Machine.makeMachine()
+        try machine.step(.arm(failAt: 0))
+        let before = machine.snapshot
+        #expect(try machine.violatedInvariants(checking: [.guarded], atLevel: 1).isEmpty)
+        let model = try machine._systemModelForStep()
+        expectAssertion { _ = try ReadinessQuestions.Machine._ownedEnabled(._inside_worker(.poll), on: model) }
+        #expect(machine.snapshot == before)
+    }
+
+    @Test func generatedSelectionsStayPartialUntilTheSourceExpands() throws {
+        var machine = try ReadinessQuestions.Machine.makeMachine()
+        #expect(try machine.violatedInvariants(checking: [.twice], atLevel: 1) == [.twice])
+        try machine.step(.arm(failAt: 1))
+        let before = machine.snapshot
+        #expect(try machine.violatedInvariants(checking: [.twice], atLevel: 1).isEmpty)
+
+        // The successful silent first binding satisfies both reads. The
+        // second binding is still due when exploration visits this source.
+        let turn = ReadinessQuestions.Machine.Action._inside_worker(.poll)
+        var steps: [ReadinessQuestions.Machine.Action] = []
+        var receipts: [RecordedChoice] = []
+        var faults: [ReadinessQuestions.Machine.Action] = []
+        let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { event in
+            switch event {
+            case .edge(let source, let action, let target):
+                #expect(source == target)
+                steps.append(action)
+                receipts.append(try #require(recordedChoice()))
+            case .evaluationFailure(_, let action, .assertionFailed): faults.append(action)
+            default: break
+            }
+        }
+        #expect(steps == [turn])
+        #expect(receipts == [RecordedChoice(taken: [0], sizes: [2], values: [.int(0)])])
+        #expect(faults == [turn])
+        #expect(result.states == 1 && result.edges == 1)
+        #expect(result.firstEvaluationFailure != nil)
+        #expect(machine.snapshot == before)
+    }
+
+    @Test func readingTemporalFieldsDoesNotRunAnUnrelatedTurn() throws {
+        var machine = try ReadinessClaims.Machine.makeMachine()
+        let start = machine.snapshot
+        try machine.step(.arm)
+        let armed = machine.snapshot
+        expectAssertion { _ = try machine.isIdle }
+
+        let ids = try machine.temporalPropertyIds(checking: [.byID])
+        #expect(ids == [.byID: ["1", "2"]])
+        let formulas = try machine.temporalProperties(checking: [.armed, .marked, .byID])
+        for property in [ReadinessClaims.Machine.Property.armed, .marked] {
+            let leaf = try #require(formulas[property]?.predicates.first)
+            #expect(try !leaf(start, start))
+            #expect(try leaf(armed, armed))
+        }
+        let leaves = try #require(formulas[.byID]?.predicates)
+        #expect(try leaves.map { try $0(start, start) } == [false, true])
+        #expect(try leaves.map { try $0(armed, armed) } == [false, false])
+        #expect(machine.snapshot == armed)
+    }
+
     @Test func aSilentWitnessEndsTheLiveProbeButCheckingFindsTheLaterFault() throws {
         var machine = try ReadinessTree.Machine.makeMachine()
         try machine.step(.arm(failAt: 1))
@@ -176,6 +239,9 @@ extension AliasedSites {
     static var _valueSymmetry: ValueSymmetryRecord? { nil }
     static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }
+    static var _assumptions: [SystemAssumption<Model>] { [] }
+    static var _stateConstraints: [SystemStateConstraint<Model>] { [] }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }

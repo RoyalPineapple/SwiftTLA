@@ -444,7 +444,7 @@ package struct PostOrderClosure {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
@@ -711,7 +711,8 @@ package struct PostOrderClosure {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: PostOrderClosure, _ right: PostOrderClosure, into visitor: inout Visitor) throws {
+            _ left: PostOrderClosure, _ right: PostOrderClosure, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.candidate, right.candidate, PostOrderClosure.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.copied, right.copied, PostOrderClosure.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.cursor, right.cursor, PostOrderClosure.Machine._nativeFormalVisit2)
@@ -952,46 +953,17 @@ package struct PostOrderClosure {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .walk:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .stoppedAtCycle:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .copy:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.walk)
-            }
-
-            do {
-                try visit(.stoppedAtCycle)
-            }
-
-            do {
-                try visit(.copy)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1382,6 +1354,9 @@ package struct PostOrderClosure {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1665,6 +1640,31 @@ package struct PostOrderClosure {
                 try out.literal(PostOrderClosure.Machine._nativeFormalLiteral6)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> PostOrderClosure) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.walk)
+            }
+
+            do {
+                try visit(.stoppedAtCycle)
+            }
+
+            do {
+                try visit(.copy)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -1803,16 +1803,7 @@ package struct PostOrderClosure {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([3])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1821,13 +1812,6 @@ package struct PostOrderClosure {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1908,37 +1892,6 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("stackIsAPathFromTheRoot", .invariant, holds: {
-                    $0.`stackIsAPathFromTheRoot`
-                }),
-            SwiftTLA._LinkedClaim("everyEnteredNodeIsARootOrFoundByAnEdge", .invariant, holds: {
-                    $0.`everyEnteredNodeIsARootOrFoundByAnEdge`
-                }),
-            SwiftTLA._LinkedClaim("edgesHoldEachReadEdgeOnce", .invariant, holds: {
-                    $0.`edgesHoldEachReadEdgeOnce`
-                }),
-            SwiftTLA._LinkedClaim("finishedEdgesLeadToEarlierNodes", .invariant, holds: {
-                    $0.`finishedEdgesLeadToEarlierNodes`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunHasAnOrderOrACycle", .invariant, holds: {
-                    $0.`finishedRunHasAnOrderOrACycle`
-                }),
-            SwiftTLA._LinkedClaim("edgesFromEachNodeAreReadInOrder", .invariant, holds: {
-                    $0.`edgesFromEachNodeAreReadInOrder`
-                }),
-            SwiftTLA._LinkedClaim("cycleIsClosingEdgeAndStackSuffix", .invariant, holds: {
-                    $0.`cycleIsClosingEdgeAndStackSuffix`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2002,7 +1955,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("7be0ae3ae1de9c39daa32b7c382a65645cf9da3f7389ae6b1f9fb7cdd814b8a3", _build, [])
+        return ("1993ebb7fe3b96296878b912c5b9b46e8ec04f77bfb01d2ff7e357857507cdbe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

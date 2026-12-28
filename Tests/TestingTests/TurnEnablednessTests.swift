@@ -1,0 +1,46 @@
+@testable import CheckFixtures
+@_spi(Checking) @testable import SwiftTLA
+import SwiftTLATesting
+import Testing
+
+struct TurnEnablednessTests {
+    @Test func reportsTheSameSiteDuringExploration() async throws {
+        let report = try await #check(QueryPanel.self)
+        #expect(report.outcome == .held)
+        #expect(report.claims["tracksSite"] == .held)
+        #expect(report.claims["observedSilent"] == .reached)
+        #expect(report.distinctStates == 4)
+    }
+
+    @Test("An owned site reports silent completion independently of input priority")
+    func selectedOccurrence() throws {
+        let start = try QueryPanel.Machine.makeMachine()
+        let arm = QueryPanel.Machine.Action._inside_rack(._inside_clock(.arm))
+        let pulse = QueryPanel.Machine.Action._inside_rack(._inside_clock(.pulse))
+        let first = try start._liveState
+        #expect(first.tracksSite)
+        #expect(try !start._ownedEnabled(pulse))
+        #expect(try !start._ownedEnabled(.observe))
+        let armed = try #require(try start.successors().first(where: { $0.action == arm })?.machine)
+        let ready = try armed._liveState
+        #expect(ready.tracksSite)
+        #expect(ready.rack.clock.phase == 1)
+        #expect(try armed._ownedEnabled(pulse))
+        #expect(try armed._ownedEnabled(.observe))
+        #expect(try !armed.isEnabled(.observe))
+        let silent = try #require(try armed.successors().first(where: { $0.action == pulse })?.machine)
+        let before = try silent._liveState
+        #expect(before.tracksSite)
+        #expect(before.rack.clock.phase == 2 && !before.seen)
+        #expect(try silent._ownedEnabled(pulse))
+        #expect(try !silent._ownedEnabled(arm))
+        #expect(try !silent.isEnabled(pulse))
+        #expect(try silent.isEnabled(.observe))
+        let observed = try #require(try silent.successors().first(where: { $0.action == .observe })?.machine)
+        let after = try observed._liveState
+        #expect(after.observedSilent)
+        let intact = try silent._liveState
+        #expect(intact.structuralIdentity == before.structuralIdentity)
+        #expect(!intact.seen && intact.rack.clock.phase == 2)
+    }
+}

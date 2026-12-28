@@ -823,7 +823,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -1081,7 +1081,8 @@ struct SystemScheduling {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: SystemScheduling, _ right: SystemScheduling, into visitor: inout Visitor) throws {
+            _ left: SystemScheduling, _ right: SystemScheduling, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.accepting, right.accepting, SystemScheduling.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastRemoved, right.lastRemoved, SystemScheduling.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.length, right.length, SystemScheduling.Machine._nativeFormalVisit7)
@@ -1406,219 +1407,30 @@ struct SystemScheduling {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
+            }
+                    switch action {
                 case .input(box: let _box_24, first: let _first_25, second: let _second_26):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_input_0(contains: _box_24) else {
-                SwiftTLA._noteRefusal("box is not one of its @In values")
-                return ()
-            }
-            guard _model._swiftTLADomain_input_1(contains: _first_25) else {
-                SwiftTLA._noteRefusal("first is not one of its @In values")
-                return ()
-            }
-            guard _model._swiftTLADomain_input_2(contains: _second_26) else {
-                SwiftTLA._noteRefusal("second is not one of its @In values")
-                return ()
-            }
             return try Self._visitSuccessors0(from: _execution, _box_24: _box_24, _first_25: _first_25, _second_26: _second_26, configuration: configuration, model: _loaded, visit)
             case .accept(wire: let _wire_36):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_accept_0(contains: _wire_36) else {
-                SwiftTLA._noteRefusal("wire is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors1(from: _execution, _wire_36: _wire_36, configuration: configuration, model: _loaded, visit)
             case .refuse(wire: let _wire_39):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_refuse_0(contains: _wire_39) else {
-                SwiftTLA._noteRefusal("wire is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors2(from: _execution, _wire_39: _wire_39, configuration: configuration, model: _loaded, visit)
             case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_routeReturn_0(contains: _wire_42) else {
-                SwiftTLA._noteRefusal("wire is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_routeReturn_1.contains(_retired_43) else {
-                SwiftTLA._noteRefusal("retired is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
-                SwiftTLA._noteRefusal("operationMatches is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
-                SwiftTLA._noteRefusal("recipientMatches is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors3(from: _execution, _wire_42: _wire_42, _retired_43: _retired_43, _operationMatches_44: _operationMatches_44, _recipientMatches_45: _recipientMatches_45, configuration: configuration, model: _loaded, visit)
             case .answer(step: let _step_49, sending: let _sending_50):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_answer_0(contains: _step_49) else {
-                SwiftTLA._noteRefusal("step is not one of its @In values")
-                return ()
-            }
-            guard _model._swiftTLADomain_answer_1(contains: _sending_50) else {
-                SwiftTLA._noteRefusal("sending is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors4(from: _execution, _step_49: _step_49, _sending_50: _sending_50, configuration: configuration, model: _loaded, visit)
             case .enable(step: let _step_52):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_enable_0(contains: _step_52) else {
-                SwiftTLA._noteRefusal("step is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors5(from: _execution, _step_52: _step_52, configuration: configuration, model: _loaded, visit)
             case .disable(step: let _step_54):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_disable_0(contains: _step_54) else {
-                SwiftTLA._noteRefusal("step is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors6(from: _execution, _step_54: _step_54, configuration: configuration, model: _loaded, visit)
             case .pick:
-
                 return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .input(box: let _box_24, first: let _first_25, second: let _second_26) = _input {
-                guard _model._swiftTLADomain_input_0(contains: _box_24) else {
-                    SwiftTLA._noteRefusal("box is not one of its @In values")
-                    return false
-                }
-                guard _model._swiftTLADomain_input_1(contains: _first_25) else {
-                    SwiftTLA._noteRefusal("first is not one of its @In values")
-                    return false
-                }
-                guard _model._swiftTLADomain_input_2(contains: _second_26) else {
-                    SwiftTLA._noteRefusal("second is not one of its @In values")
-                    return false
-                }
-            }
-            if case .accept(wire: let _wire_36) = _input {
-                guard _model._swiftTLADomain_accept_0(contains: _wire_36) else {
-                    SwiftTLA._noteRefusal("wire is not one of its @In values")
-                    return false
-                }
-            }
-            if case .refuse(wire: let _wire_39) = _input {
-                guard _model._swiftTLADomain_refuse_0(contains: _wire_39) else {
-                    SwiftTLA._noteRefusal("wire is not one of its @In values")
-                    return false
-                }
-            }
-            if case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45) = _input {
-                guard _model._swiftTLADomain_routeReturn_0(contains: _wire_42) else {
-                    SwiftTLA._noteRefusal("wire is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_routeReturn_1.contains(_retired_43) else {
-                    SwiftTLA._noteRefusal("retired is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
-                    SwiftTLA._noteRefusal("operationMatches is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
-                    SwiftTLA._noteRefusal("recipientMatches is not one of its @In values")
-                    return false
-                }
-            }
-            if case .answer(step: let _step_49, sending: let _sending_50) = _input {
-                guard _model._swiftTLADomain_answer_0(contains: _step_49) else {
-                    SwiftTLA._noteRefusal("step is not one of its @In values")
-                    return false
-                }
-                guard _model._swiftTLADomain_answer_1(contains: _sending_50) else {
-                    SwiftTLA._noteRefusal("sending is not one of its @In values")
-                    return false
-                }
-            }
-            if case .enable(step: let _step_52) = _input {
-                guard _model._swiftTLADomain_enable_0(contains: _step_52) else {
-                    SwiftTLA._noteRefusal("step is not one of its @In values")
-                    return false
-                }
-            }
-            if case .disable(step: let _step_54) = _input {
-                guard _model._swiftTLADomain_disable_0(contains: _step_54) else {
-                    SwiftTLA._noteRefusal("step is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                for _box_24 in _model._swiftTLADomain_input_0() {
-                    for _first_25 in _model._swiftTLADomain_input_1() {
-                        for _second_26 in _model._swiftTLADomain_input_2() {
-                            try visit(.input(box: _box_24, first: _first_25, second: _second_26))
-                        }
-                    }
-                }
-            }
-
-            do {
-                for _wire_36 in _model._swiftTLADomain_accept_0() {
-                    try visit(.accept(wire: _wire_36))
-                }
-            }
-
-            do {
-                for _wire_39 in _model._swiftTLADomain_refuse_0() {
-                    try visit(.refuse(wire: _wire_39))
-                }
-            }
-
-            do {
-                for _wire_42 in _model._swiftTLADomain_routeReturn_0() {
-                    for _retired_43 in Self._domain_routeReturn_1 {
-                        for _operationMatches_44 in Self._domain_routeReturn_2 {
-                            for _recipientMatches_45 in Self._domain_routeReturn_3 {
-                                try visit(.routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
-                            }
-                        }
-                    }
-                }
-            }
-
-            do {
-                for _step_49 in _model._swiftTLADomain_answer_0() {
-                    for _sending_50 in _model._swiftTLADomain_answer_1() {
-                        try visit(.answer(step: _step_49, sending: _sending_50))
-                    }
-                }
-            }
-
-            do {
-                for _step_52 in _model._swiftTLADomain_enable_0() {
-                    try visit(.enable(step: _step_52))
-                }
-            }
-
-            do {
-                for _step_54 in _model._swiftTLADomain_disable_0() {
-                    try visit(.disable(step: _step_54))
-                }
-            }
-
-            do {
-                try visit(.pick)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2178,6 +1990,9 @@ struct SystemScheduling {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "wellFormed"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`wellFormed`
@@ -2524,7 +2339,7 @@ struct SystemScheduling {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = SystemScheduling._stepInput(_input) else {
@@ -2539,9 +2354,6 @@ struct SystemScheduling {
         public static func _systemRequesting(_ _model: SystemScheduling, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SystemScheduling {
             return _model
         }
-        static let _domain_routeReturn_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_routeReturn_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_routeReturn_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private final class _OperatorDepth {
             var value = 0
         }
@@ -2792,6 +2604,152 @@ struct SystemScheduling {
                         (try _recipientMatches_273())
                     }, _nativeDepth))
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> SystemScheduling) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .input(box: let _box_24, first: let _first_25, second: let _second_26):
+                let _model = try _load()
+                guard _model._swiftTLADomain_input_0(contains: _box_24) else {
+                    SwiftTLA._noteRefusal("box is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_input_1(contains: _first_25) else {
+                    SwiftTLA._noteRefusal("first is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_input_2(contains: _second_26) else {
+                    SwiftTLA._noteRefusal("second is not one of its @In values")
+                    return false
+                }
+                return true
+            case .accept(wire: let _wire_36):
+                let _model = try _load()
+                guard _model._swiftTLADomain_accept_0(contains: _wire_36) else {
+                    SwiftTLA._noteRefusal("wire is not one of its @In values")
+                    return false
+                }
+                return true
+            case .refuse(wire: let _wire_39):
+                let _model = try _load()
+                guard _model._swiftTLADomain_refuse_0(contains: _wire_39) else {
+                    SwiftTLA._noteRefusal("wire is not one of its @In values")
+                    return false
+                }
+                return true
+            case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
+                let _model = try _load()
+                guard _model._swiftTLADomain_routeReturn_0(contains: _wire_42) else {
+                    SwiftTLA._noteRefusal("wire is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_routeReturn_1.contains(_retired_43) else {
+                    SwiftTLA._noteRefusal("retired is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
+                    SwiftTLA._noteRefusal("operationMatches is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
+                    SwiftTLA._noteRefusal("recipientMatches is not one of its @In values")
+                    return false
+                }
+                return true
+            case .answer(step: let _step_49, sending: let _sending_50):
+                let _model = try _load()
+                guard _model._swiftTLADomain_answer_0(contains: _step_49) else {
+                    SwiftTLA._noteRefusal("step is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_answer_1(contains: _sending_50) else {
+                    SwiftTLA._noteRefusal("sending is not one of its @In values")
+                    return false
+                }
+                return true
+            case .enable(step: let _step_52):
+                let _model = try _load()
+                guard _model._swiftTLADomain_enable_0(contains: _step_52) else {
+                    SwiftTLA._noteRefusal("step is not one of its @In values")
+                    return false
+                }
+                return true
+            case .disable(step: let _step_54):
+                let _model = try _load()
+                guard _model._swiftTLADomain_disable_0(contains: _step_54) else {
+                    SwiftTLA._noteRefusal("step is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                for _box_24 in _model._swiftTLADomain_input_0() {
+                    for _first_25 in _model._swiftTLADomain_input_1() {
+                        for _second_26 in _model._swiftTLADomain_input_2() {
+                            try visit(.input(box: _box_24, first: _first_25, second: _second_26))
+                        }
+                    }
+                }
+            }
+
+            do {
+                for _wire_36 in _model._swiftTLADomain_accept_0() {
+                    try visit(.accept(wire: _wire_36))
+                }
+            }
+
+            do {
+                for _wire_39 in _model._swiftTLADomain_refuse_0() {
+                    try visit(.refuse(wire: _wire_39))
+                }
+            }
+
+            do {
+                for _wire_42 in _model._swiftTLADomain_routeReturn_0() {
+                    for _retired_43 in Self._domain_routeReturn_1 {
+                        for _operationMatches_44 in Self._domain_routeReturn_2 {
+                            for _recipientMatches_45 in Self._domain_routeReturn_3 {
+                                try visit(.routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
+                            }
+                        }
+                    }
+                }
+            }
+
+            do {
+                for _step_49 in _model._swiftTLADomain_answer_0() {
+                    for _sending_50 in _model._swiftTLADomain_answer_1() {
+                        try visit(.answer(step: _step_49, sending: _sending_50))
+                    }
+                }
+            }
+
+            do {
+                for _step_52 in _model._swiftTLADomain_enable_0() {
+                    try visit(.enable(step: _step_52))
+                }
+            }
+
+            do {
+                for _step_54 in _model._swiftTLADomain_disable_0() {
+                    try visit(.disable(step: _step_54))
+                }
+            }
+
+            do {
+                try visit(.pick)
+            }
+
+        }
+        static let _domain_routeReturn_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
     }
 
     public typealias StepInput = Machine.Action
@@ -2936,38 +2894,6 @@ struct SystemScheduling {
         return invariant._read(_value)
     }
 
-    public static var _swiftTLAMostOutputs_input: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_accept: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_refuse: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_routeReturn: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_answer: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_enable: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_disable: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_pick: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2998,64 +2924,38 @@ struct SystemScheduling {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`input` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`accept` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`refuse` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`routeReturn` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`answer` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`enable` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`disable` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`pick` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "input":
-            0
-        case "accept":
-            0
-        case "refuse":
-            0
-        case "routeReturn":
-            0
-        case "answer":
-            0
-        case "enable":
-            0
-        case "disable":
-            0
-        case "pick":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3125,55 +3025,6 @@ struct SystemScheduling {
             try _visit(_candidate)
         }
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("wellFormed", .assumption, holds: {
-                    $0.`wellFormed`
-                }),
-            SwiftTLA._LinkedClaim("orderIsPermutation", .invariant, holds: {
-                    $0.`orderIsPermutation`
-                }),
-            SwiftTLA._LinkedClaim("onlyAnEnabledStepIsPicked", .invariant, holds: {
-                    $0.`onlyAnEnabledStepIsPicked`
-                }),
-            SwiftTLA._LinkedClaim("quietExactlyWhenNothingIsEnabled", .invariant, holds: {
-                    $0.`quietExactlyWhenNothingIsEnabled`
-                }),
-            SwiftTLA._LinkedClaim("lastToRunEndsTheOrder", .invariant, holds: {
-                    $0.`lastToRunEndsTheOrder`
-                }),
-            SwiftTLA._LinkedClaim("boundedOvertaking", .invariant, holds: {
-                    $0.`boundedOvertaking`
-                }),
-            SwiftTLA._LinkedClaim("overtakingUsesEarlierPositions", .invariant, holds: {
-                    $0.`overtakingUsesEarlierPositions`
-                }),
-            SwiftTLA._LinkedClaim("oldestFirstChoosesEarliest", .invariant, holds: {
-                    $0.`oldestFirstChoosesEarliest`
-                }),
-            SwiftTLA._LinkedClaim("routingChoosesFirstMatch", .invariant, holds: {
-                    $0.`routingChoosesFirstMatch`
-                }),
-            SwiftTLA._LinkedClaim("stoppingIsTheRule", .invariant, holds: {
-                    $0.`stoppingIsTheRule`
-                }),
-            SwiftTLA._LinkedClaim("idleSystemIsQuiet", .invariant, holds: {
-                    $0.`idleSystemIsQuiet`
-                }),
-            SwiftTLA._LinkedClaim("queueWithinCapacity", .invariant, holds: {
-                    $0.`queueWithinCapacity`
-                }),
-            SwiftTLA._LinkedClaim("firstInFirstOut", .invariant, holds: {
-                    $0.`firstInFirstOut`
-                }),
-            SwiftTLA._LinkedClaim("removedOnlyByAcceptance", .invariant, holds: {
-                    $0.`removedOnlyByAcceptance`
-                }),
-            SwiftTLA._LinkedClaim("insideSendsAreAdmitted", .invariant, holds: {
-                    $0.`insideSendsAreAdmitted`
-                })]
     }
 
     @_documentation(visibility: internal)
@@ -3325,7 +3176,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("413e7c590452e548dca0bd441ea1ce731a10e374d6a94cee0a2d4499ea5ac684", _build, [])
+        return ("7a63428b89dd73f69eb821fc381d830c2b97fb0e2701f1e0d615066219e2b7a8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

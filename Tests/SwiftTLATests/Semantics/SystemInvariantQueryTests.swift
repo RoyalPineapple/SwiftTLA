@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import Testing
 @testable import SwiftTLA
@@ -75,7 +76,7 @@ struct SystemInvariantQueryTests {
 
     @Test("Linked storage, private verdicts, goals, aliases and foreign tokens stay out of public queries")
     func hiddenSelectors() throws {
-        let models = try String(contentsOf: testSourceFile("SystemInvariantQueryFixtures.swift"), encoding: .utf8)
+        let models = try String(contentsOf: testSourceFile("../CheckFixtures/SystemInvariantQueryFixtures.swift"), encoding: .utf8)
         let client = """
             import SwiftTLA
 

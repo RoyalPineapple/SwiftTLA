@@ -4,11 +4,12 @@ import SwiftSyntax
 import SwiftTLAExport
 import Testing
 import enum SwiftTLAGateCore.Gate
+@testable import CheckFixtures
 @testable import SwiftTLA
 
 struct RenamedLinkedOperationTests {
     private typealias Machine = RenamedLinkedOwner.Machine
-    private static let fixture = testSourceFile("RenamedLinkedOperationFixtures.swift")
+    private static let fixture = testSourceFile("../CheckFixtures/RenamedLinkedOperationFixtures.swift")
 
     @Test func declarationRetainsTheTypedSourceOperationAndNamedContinuation() throws {
         let source = try String(contentsOf: Self.fixture, encoding: .utf8)

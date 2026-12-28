@@ -26,6 +26,8 @@ struct Member {
     private let inputLabels: [[String?]]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
+    var enabledSites: [Gate.EnabledSite] = []
+    var queriedSites: [Gate.EnabledSite] = []
     var requirements: [String: String] = [:]
     /// Invocations whose required link is bound by an enclosing model.
     var pendingCalls: [LinkedCalls.Invocation] = []
@@ -34,6 +36,12 @@ struct Member {
     var queues: [(path: [Int], room: Int, link: String?)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
     let outputGraph: OwnedOutputGraph
+    var effects: OperationEffects?
+    /// Handler rows belong to the checked member, even if a partial declaration
+    /// lacks the process layout needed to expose an executable turn descriptor.
+    var responses: [String: [MessageDestination: Int]] = [:]
+    // Only an open receiver needs to regroup checked alternatives on a later alias.
+    var responseBodies: [String: [Stmt]] = [:]
 
     func input(named operation: String) -> (action: Model.Action, labels: [String?])? {
         let name = Name.unescaped(operation)
@@ -83,6 +91,7 @@ struct Held {
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
     var copies: Copies?
     var bindings: [String: String] = [:]
+    var aliasedResponses: [String: [MessageDestination: Int]]?
     /// Immutable arguments in the holder's checked scope, in the member's setting order.
     var settings: [Expr] = []
 
@@ -221,7 +230,8 @@ struct Holding {
     var linkedHandlers: [String] = []
 
     struct Wire {
-        let role: String
+        let route: LinkedWire
+        var role: String { route.role }
         let field: FieldID
         let capacity: Int
     }
@@ -276,7 +286,7 @@ struct Holding {
             fields.append(.init(name: name, type: empty.type, start: .value(empty), span: at, storage: .queue))
             scope.declare(field: name.swift, empty.type)
             owned[wire.role]?.queues = queues
-            result.append(Wire(role: wire.role, field: id, capacity: queues.capacity))
+            result.append(Wire(route: wire, field: id, capacity: queues.capacity))
         }
         return result
     }
@@ -287,6 +297,20 @@ struct Holding {
     /// The output a method's parameter holds, by local, when the call that made it names it: a `switch` over it
     /// carries only the case that takes it, as `OwnedOutputGraph` follows only that case.
     var known: [LocalID: Int] = [:]
+    /// Before producing an event we need its handler's maximum. A queued
+    /// delivery already has a body with the reachable handler arms inlined.
+    enum Reservation {
+        case operation, symbolicHandler, delivery
+    }
+    var reservation = Reservation.operation
+
+    var reservesResponse: Bool {
+        reservation == .symbolicHandler || (reservation == .operation && active.isEmpty)
+    }
+
+    var coveredByResponse: Bool {
+        reservation == .operation && !active.isEmpty
+    }
 
     /// The fields that hold members: changed only through the member's own actions.
     var memberFields: Set<Int> {
@@ -695,12 +719,12 @@ extension StmtReader {
             // Read first with the outputs taken as early as they can be; a handler that cannot move keeps the copies.
             let saved = scope
             do {
-                return (try carry(body, held, move, pending: [], early: [], &scope), values.map { $0.moved(move) })
+                return (try carry(body, held, move, pending: [], early: [], &scope).statements, values.map { $0.moved(move) })
             } catch {
                 scope = saved
             }
         }
-        return (try carry(body, held, move, pending: [], early: nil, &scope), values.map { $0.moved(move) })
+        return (try carry(body, held, move, pending: [], early: nil, &scope).statements, values.map { $0.moved(move) })
     }
 
     /// Keep a member's process independent of the holder's inputs and queue takes.
@@ -784,8 +808,11 @@ extension StmtReader {
     /// Keep a required send in source order until the enclosing owner supplies the physical queue.
     private func route(_ message: Expr, door: String, to held: Held?, at: SourceSpan) throws(Refusal) -> Stmt {
         let role = String(door.dropFirst())
+        let covered = holding.coveredByResponse || (holding.reservation != .delivery && message.reservation == .covered)
         if let required = holding.requiredLinks[role], message.type == .enumeration(required.inputs) {
-            return .send(role, message, at)
+            var sent = message
+            sent.reservation = covered ? .covered : nil
+            return .send(role, sent, at)
         }
         guard let held, let queues = held.queues, let inbox = queues.inbox, message.type == .enumeration(held.member.inputs) else {
             throw Refusal(message: "A linked send needs a matching service inbox.", span: at)
@@ -801,7 +828,59 @@ extension StmtReader {
                 request = try Expr.enumCase(queues.delivery.inputs, index, values: arguments, at: at)
             } catch { throw Refusal(message: error.description, span: at) }
         }
-        return try LinkedDelivery.enqueue(request, to: held, queue: inbox, at: at)
+        let send = try LinkedDelivery.enqueue(request, to: held, queue: inbox, at: at)
+        guard covered, case .assign(let field, var append, let site) = send else { return send }
+        append.reservation = .covered
+        return .assign(field, append, site)
+    }
+
+    private func receipt(_ event: Expr, append: Expr, from held: Held) -> Expr {
+        var result = event
+        if append.reservation != .covered && holding.reservesResponse {
+            result.reservation = .event(receiver: held.name, demand: MessageDemand(copies: 1))
+        }
+        return result
+    }
+
+    private func carriedReceipt(_ value: Expr, from held: Held, moving move: Move) throws(Refusal) -> Expr {
+        var carried = value.moved(move)
+        guard case .event(let receiver, let child) = value.reservation,
+              holding.reservesResponse else { return carried }
+        var demand = MessageDemand()
+        let rates = held.aliasedResponses ?? held.member.responses
+        var row = child.queues
+        if let handler = rates[receiver] {
+            for (target, unit) in handler {
+                row[target] = Stmt.reserving(row[target, default: 0], rate: unit, copies: child.copies)
+            }
+        } else if let output = held.member.outputs, child.copies != 0 {
+            row[.queue(output, path: [])] = Int(Int32.max)
+        }
+        // Ports move with the same checked owner and bindings as the concrete sends.
+        // An ordinary event crosses another handler; a linked send already has its price.
+        for (target, count) in row where count > 0 {
+            let queue: MessageDestination
+            switch target {
+            case .queue(let field, let path):
+                if held.member.outputs == field {
+                    if held.queues == nil, holding.answers[held.name] == nil { demand.copies = count }
+                    continue
+                }
+                guard held.member.positions.indices.contains(field.index), let position = held.member.positions[field.index] else {
+                    throw Refusal(message: "The receiver's queue is absent from the held record.", span: value.span)
+                }
+                queue = .queue(held.field, path: [position] + path)
+            case .requirement(let role):
+                let door = held.aliasedResponses == nil ? held.bindings[role] : role
+                guard let door, let inbox = holding.owned[door]?.queues?.inbox else {
+                    throw Refusal(message: "The handler's linked requirement `\(role)` has no bound inbox.", span: value.span)
+                }
+                queue = .queue(inbox, path: [])
+            }
+            demand.queues[queue] = Stmt.reserving(demand.queues[queue, default: 0], rate: count)
+        }
+        if demand != MessageDemand() { carried.reservation = .event(receiver: held.name, demand: demand) }
+        return carried
     }
 
     /// The member's statements as the holder's. An output is kept until the member's step ends,
@@ -811,11 +890,12 @@ extension StmtReader {
     /// outputs waiting, so the text doubles at every such `if`. With `early` (the member's statements that follow
     /// `body` in its step), the outputs said before such an `if` are taken just ahead of it and an arm's outputs at
     /// the end of the arm, and what follows is read once. A handler moves only ahead of member statements it cannot
-    /// tell apart from running after them (`moveAhead`); otherwise the reading throws and the caller copies.
+    /// tell apart from running after them (`moveAhead`); otherwise the reader keeps typed deliveries until the child finishes.
     /// An awaited member's answer (`answers`) is read only that way: `said` counts its outputs on the path so far.
     private func carry(_ body: [Stmt], _ held: Held, _ move: Move, pending: [Stmt], early later: [Stmt]?, said: Int = 0,
-                       _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+                       collecting: Bool = false, _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], reserved: MessageDemand) {
         var result: [Stmt] = []
+        var reserved = MessageDemand()
         var pending = pending
         var said = said
         for (position, statement) in body.enumerated() {
@@ -824,12 +904,20 @@ extension StmtReader {
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
-            case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
+            case .local(let id, let value, let at):
+                var argument = try carriedReceipt(value, from: held, moving: move)
+                if collecting, case .event(_, let cost) = argument.reservation {
+                    reserved.add(cost)
+                    argument.reservation = nil
+                }
+                result.append(.local(move.local(id), argument, at))
             case .send(let role, let message, let at):
                 guard let door = held.bindings[role] else {
                     throw Refusal(message: "The linked requirement `\(role)` has no binding.", span: at)
                 }
-                result.append(try route(message.moved(move), door: door, to: holding.owned[door], at: at))
+                var routed = message.moved(move)
+                routed.reservation = message.reservation
+                result.append(try route(routed, door: door, to: holding.owned[door], at: at))
             case .assign(let field, let value, let at):
                 if field == held.member.outputs {
                     if case .arrayLiteral(let items) = value.kind, items.isEmpty { continue }
@@ -863,7 +951,8 @@ extension StmtReader {
                         pending += try answer.keep(.local(local, operands[1].type, at: at))
                         continue
                     }
-                    let (bound, handler) = try take(operands[1].moved(move), from: held, at: at, &scope)
+                    let event = receipt(operands[1].moved(move), append: value, from: held)
+                    let (bound, handler) = try take(event, from: held, at: at, &scope)
                     result += bound
                     pending += handler
                     continue
@@ -871,7 +960,9 @@ extension StmtReader {
                 guard let property = held.member.positions[field.index] else { continue }
                 do {
                     let state = held.state(at: at)
-                    result.append(.assign(held.field, try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at), at))
+                    var stored = try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at)
+                    if holding.reservation != .delivery, value.reservation == .covered { stored.reservation = .covered }
+                    result.append(.assign(held.field, stored, at))
                 } catch {
                     throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
                 }
@@ -891,16 +982,28 @@ extension StmtReader {
                         pending = []
                     }
                     let after = later.map { rest + $0 }
-                    let yes = try carry(then, held, move, pending: [], early: after, &scope)
-                    let no = try carry(otherwise, held, move, pending: [], early: after, &scope)
-                    result.append(.branch(test.moved(move), then: yes, else: no, at))
+                    let yes = try carry(then, held, move, pending: [], early: after, collecting: collecting, &scope)
+                    let no = try carry(otherwise, held, move, pending: [], early: after, collecting: collecting, &scope)
+                    reserved.add(yes.reserved.joining(no.reserved))
+                    result.append(.branch(test.moved(move), then: yes.statements, else: no.statements, at))
+                    continue
+                }
+                // Keep the child suffix at its original site. Its record of sent outputs crosses
+                // the join. Keep refusals in the original mutually exclusive arms: turning
+                // them into successive tests could put a sibling's guard after a write.
+                if holding.answers[held.name] == nil, held.queues == nil, held.copies == nil,
+                   !(then + otherwise).contains(where: { $0.refuses || $0.bindsChoice }) {
+                    let joined = try splitOutput(test.moved(move), then: then, else: otherwise, at: at,
+                                                 under: nil, of: held, moving: move, &scope)
+                    result += joined.before
+                    pending += joined.after
                     continue
                 }
                 // What follows the `if` runs after either arm, and the outputs wait for its end.
                 result.append(.branch(test.moved(move),
-                    then: try carry(then + rest, held, move, pending: pending, early: nil, said: said, &scope),
-                    else: try carry(otherwise + rest, held, move, pending: pending, early: nil, said: said, &scope), at))
-                return result
+                    then: try carry(then + rest, held, move, pending: pending, early: nil, said: said, &scope).statements,
+                    else: try carry(otherwise + rest, held, move, pending: pending, early: nil, said: said, &scope).statements, at))
+                return (result, reserved)
             }
         }
         if let later, !later.isEmpty, !pending.isEmpty { try moveAhead(pending, of: later, held) }
@@ -909,7 +1012,127 @@ extension StmtReader {
                 + "never get an answer. Say one output on every path.", span: answer.span)
         }
         // The outputs run after the member's step; the step rule keeps every refusal ahead of the first write (`StmtReader.lateWhen`).
-        return result + pending
+        return (result + pending, reserved)
+    }
+
+    /// An owned output records its arguments in the child's step. The handler itself belongs after
+    /// that step, including the shared work following the branch. Neither list crosses a choice binder.
+    private struct Delivery {
+        var before: [Stmt] = []
+        var after: [Stmt] = []
+        // Payload captures from both arms occur before the join, but only one arm pays.
+        var reserved = MessageDemand()
+    }
+
+    /// Keep a test at its original state version. Even if an arm overwrites a field the test reads,
+    /// its saved Boolean still selects precisely the same handlers after the child returns.
+    private func splitOutput(_ test: Expr, then yes: [Stmt], else no: [Stmt], at span: SourceSpan,
+                             under parent: Expr?, of held: Held, moving move: Move,
+                             _ scope: inout Scope) throws(Refusal) -> Delivery {
+        let selected = scope.block { $0.bind("selectedOutput", .bool, at: span) }
+        let flag = Expr.local(selected, .bool, at: span)
+        var condition: Expr
+        let rejected: Expr
+        do {
+            condition = if let parent { try Expr.conditional(parent, test, .bool(false, at: span), at: span) } else { test }
+            let opposite = try Expr.apply(.not, [flag], at: span)
+            rejected = if let parent { try Expr.apply(.and, [parent, opposite], at: span) } else { opposite }
+        } catch {
+            throw Refusal(message: "Invalid owned output selection: \(error.description).", span: span)
+        }
+        let left = try outputArm(yes, when: flag, of: held, moving: move, &scope)
+        let right = try outputArm(no, when: rejected, of: held, moving: move, &scope)
+        let reserved = left.reserved.joining(right.reserved)
+        if parent == nil, reserved != MessageDemand() { condition.reservation = .event(receiver: held.name, demand: reserved) }
+        return Delivery(before: [.local(selected, condition, span)] + left.before + right.before,
+                        after: [.branch(flag, then: left.after, else: right.after, span)], reserved: reserved)
+    }
+
+    /// One arm may not run at all. Save a value exactly where it is computed, leaving the inactive
+    /// arm empty without evaluating its payload. The read is scoped by the *same* saved selection.
+    /// No state field, additional action, free choice or fabricated value of the payload type is needed.
+    private func capture(_ value: Expr, when selected: Expr, at span: SourceSpan, _ scope: inout Scope)
+        throws(Refusal) -> (binding: Stmt, read: Expr) {
+        do {
+            let present = try Expr.arrayLiteral([value], of: value.type, at: span)
+            let absent = try Expr.arrayLiteral([], of: value.type, at: span)
+            let guarded = try Expr.conditional(selected, present, absent, at: span)
+            let id = scope.block { $0.bind("capturedOutput", guarded.type, at: span) }
+            let slot = Expr.local(id, guarded.type, at: span)
+            let read = try Expr.apply(.arraySubscript, [slot, .int(0, at: span)], at: span)
+            return (.local(id, guarded, span), read)
+        } catch {
+            throw Refusal(message: "Invalid owned output capture: \(error.description).", span: span)
+        }
+    }
+
+    /// Carry one deterministic arm without appending its continuation. Only bindings which cross a
+    /// split need to escape the lexical arm. The selected handler reads its own saved parameters
+    /// but sees the holder as left by the completed member and every earlier delivery.
+    private func outputArm(_ body: [Stmt], when selected: Expr, of held: Held, moving incoming: Move,
+                           _ scope: inout Scope) throws(Refusal) -> Delivery {
+        guard let output = held.member.outputs else { return Delivery() }
+        var move = incoming
+        var delivery = Delivery()
+        var segment: [Stmt] = []
+        func flush(_ scope: inout Scope) throws(Refusal) {
+            guard let first = segment.first else { return }
+            // This segment has no physical output append, but can include a child
+            // receipt (even for a specialized arm that returned silently). Its price
+            // belongs to the enclosing alternative once, just as a capture's does.
+            let (statements, reserved) = try carry(segment, held, move, pending: [], early: nil, collecting: true, &scope)
+            delivery.reserved.add(reserved)
+            if !statements.isEmpty {
+                delivery.before.append(.branch(selected, then: statements, else: [], first.span))
+            }
+            segment.removeAll(keepingCapacity: true)
+        }
+        let last = body.lastIndex { $0.writtenFields.contains(output.index) }
+        for (position, statement) in body.enumerated() {
+            if last == nil || position > (last ?? 0) {
+                segment.append(contentsOf: body[position...])
+                break
+            }
+            switch statement {
+            case .branch(let test, let yes, let no, let at) where statement.writtenFields.contains(output.index):
+                try flush(&scope)
+                let nested = try splitOutput(test.moved(move), then: yes, else: no, at: at,
+                                             under: selected, of: held, moving: move, &scope)
+                delivery.before += nested.before
+                delivery.after += nested.after
+                delivery.reserved.add(nested.reserved)
+            case .assign(let field, let value, let at) where field == held.member.outputs:
+                if case .arrayLiteral(let items) = value.kind, items.isEmpty { continue }
+                try flush(&scope)
+                guard case .apply(.arrayAppending, let operands) = value.kind, operands.count == 2 else {
+                    throw Refusal(message: "Invalid owned output append.", span: at)
+                }
+                let event = receipt(operands[1].moved(move), append: value, from: held)
+                let (bound, handler) = try take(event, from: held, at: at, &scope)
+                for case .local(let local, let argument, let site) in bound {
+                    let captured = try capture(argument, when: selected, at: site, &scope)
+                    delivery.before.append(captured.binding)
+                    var received = captured.read
+                    received.reservation = argument.reservation
+                    delivery.after.append(.local(local, received, site))
+                }
+                delivery.after += handler
+            case .local(let local, let value, let at):
+                try flush(&scope)
+                let receipt = try carriedReceipt(value, from: held, moving: move)
+                if case .event(_, let cost) = receipt.reservation {
+                    delivery.reserved.add(cost)
+                }
+                let captured = try capture(receipt, when: selected, at: at, &scope)
+                delivery.before.append(captured.binding)
+                let previous = move.localValue
+                move.localValue = { id, site in id == local ? captured.read : previous?(id, site) }
+            default:
+                segment.append(statement)
+            }
+        }
+        try flush(&scope)
+        return delivery
     }
 
     /// Throws unless the holder's `handlers` can run ahead of the member's statements `later` without changing what
@@ -970,6 +1193,24 @@ extension StmtReader {
 
     /// The holder's `@Outputs(of:)` method for one output: the output named now, as the member
     /// made it, and the method's body to run when the member's step ends.
+    /// One checked row per receiving role. The event here has its declared type but no
+    /// selected tag. This statement family is for reservation only; the concrete event
+    /// delivery below still executes just its selected handler arm.
+    func reservationHandlers(in scope: Scope) throws(Refusal) -> [String: [Stmt]] {
+        var handlers: [String: [Stmt]] = [:]
+        for (role, method) in holding.handlers {
+            guard let held = holding.owned[role], held.queues == nil, let slot = held.member.outputs,
+                  case .array(let event) = held.member.model.fields[slot.index].type else { continue }
+            let at = expressions.span(method.output)
+            var room = scope
+            let argument = Expr.local(room.bind("received", event, at: at), event, at: at)
+            var symbolic = self
+            symbolic.holding.reservation = .symbolicHandler
+            handlers[role] = try symbolic.take(argument, from: held, at: at, &room).body
+        }
+        return handlers
+    }
+
     private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
         guard let method = holding.handlers[held.name] else {
             throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
@@ -995,6 +1236,7 @@ extension StmtReader {
                 let key = block.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                 bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
             }
+            if holding.reservation == .symbolicHandler && !holding.active.isEmpty { return (bound, []) }
             return (bound, try inner.read(method.body.statements, &block))
         }
     }
@@ -1191,6 +1433,14 @@ extension Model {
 }
 
 private extension Stmt {
+    var bindsChoice: Bool {
+        switch self {
+        case .pick, .request(_?, _?, _): true
+        case .branch(_, let yes, let no, _): (yes + no).contains(where: \.bindsChoice)
+        default: false
+        }
+    }
+
     var containsAssertion: Bool {
         switch self {
         case .assertion: true

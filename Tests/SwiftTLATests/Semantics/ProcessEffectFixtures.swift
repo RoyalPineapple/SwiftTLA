@@ -35,32 +35,3 @@ struct JobWorker {
         current = 0
     }
 }
-
-/// Counts the jobs reported finished.
-@TLAModel
-struct ShiftTally {
-    fileprivate(set) var count = 0
-
-    @Action mutating func record() {
-        count += 1
-    }
-}
-
-/// The worker's output from inside its process reaches the model's `@Outputs` method in the step that makes it, like
-/// an action's output.
-@TLAModel
-struct Shift {
-    @Owned private(set) var worker = ShiftWorker()
-    @Owned private(set) var tally = ShiftTally()
-
-    @Action mutating func assign() {
-        worker.assign()
-    }
-
-    @Outputs(of: \Self.worker)
-    private mutating func workerSaid(_ output: ShiftWorker.Output) {
-        switch output {
-        case .finished: tally.record()
-        }
-    }
-}

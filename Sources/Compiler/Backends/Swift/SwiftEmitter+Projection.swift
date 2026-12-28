@@ -4,9 +4,16 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension SwiftEmitter {
+    /// One token table for the checked fields. Both the owner's typed walk and
+    /// any remaining snapshot consumers index it in the layout's original order.
+    var formalTokens: String {
+        let home = model.surface.isOwnPart ? model.typeName : "Self"
+        return "\(home).__swifttlaFormalProjectionTokens"
+    }
+
     /// Serialize resolved native values only at the independent validation boundary.
     /// Every model gets the typed walk; the materialised projection is its fallback.
-    func formalProjectionDeclarations() throws -> [DeclSyntax] {
+    func formalProjectionDeclarations(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let fields = try program.layout.variables.map { variable in
             let name = variable.formalName
             guard TLAStateProjection.Token(validating: name) != nil else {
@@ -18,7 +25,7 @@ extension SwiftEmitter {
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
         }.joined(separator: ", ")
-        // A generic type has no static stored properties; a generic machine computes its table.
+        // Generic declarations compute the table because they cannot store a static property.
         let table = DeclSyntax(stringLiteral: program.typeParameters.isEmpty ? """
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [\(tokens)]
         """ : """
@@ -47,7 +54,7 @@ extension SwiftEmitter {
         } else {
             let entries = try fields.enumerated().map { index, field in
                 let value = try materializedSnapshotValue(field.id, type: field.type)
-                return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(index), value: \(value))"
+                return "SwiftTLA._nativeFormalProjectionEntry(\(formalTokens), at: \(index), value: \(value))"
             }.joined(separator: ",\n")
             projection = DeclSyntax(stringLiteral: """
             public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
@@ -55,7 +62,13 @@ extension SwiftEmitter {
             }
             """)
         }
-        return [table, projection, walk] + (try heldFieldsDeclaration(fields))
+        let held = try heldFieldsDeclaration(fields)
+        if model.surface.isOwnPart {
+            domains.append(table)
+            domains += held
+            return [projection, walk]
+        }
+        return [table, projection, walk] + held
     }
 
     /// Each field's visit of the projection sink, in the projection's canonical order: the UTF-8 order of the formal
@@ -66,7 +79,7 @@ extension SwiftEmitter {
         let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
         return try order.map { index in
             let field = fields[index]
-            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+            let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
             let value = try read(field.id)
             if program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root {
                 return "try sink.field(\(token), \(value)) { try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
@@ -90,20 +103,14 @@ extension SwiftEmitter {
         let visits = try order.compactMap { index -> String? in
             let field = fields[index]
             guard let left = try read(field.id, "left"), let right = try read(field.id, "right") else { return nil }
-            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+            let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
             let write = program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root
                 ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
             return "try visitor.field(\(token), \(left), \(right), \(write))"
-        } + program.layout.parameters.map {
-            "try visitor.setting(left.`\($0.reference.name)`, right.`\($0.reference.name)`)"
         }
-        return [DeclSyntax(stringLiteral: """
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: \(model.typeName), _ right: \(model.typeName), into visitor: inout Visitor) throws {
-            \(visits.joined(separator: "\n"))
-        }
-        """)]
+        let walk = SwiftBackend.holderFields(model.typeName, read: visits,
+            settings: program.layout.parameters.map(\.reference.name), members: model.surface.ownedMembers)
+        return try nativeDeclarations(walk)
     }
 
     func formalValueExpression(_ value: String, type: CompiledValueType) throws -> String {

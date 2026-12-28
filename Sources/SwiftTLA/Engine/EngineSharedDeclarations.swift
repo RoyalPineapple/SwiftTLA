@@ -4,3 +4,389 @@
 package var engineSharedDeclarations: [any TLALinked.Type] {
     [AdmissionRules.self, StateID.self, StateSet.self, StateGraph.self, ClaimID.self, GoalSet.self, InvariantSet.self, Findings.self, FieldSet.self, GoalReport.self, Trace.self, Fairness.self, ExplorationOutcome.self, TemporalStatus.self, Reason.self, Verdict.self, NumberedGraph.self, EngineGraphs.self, FreezeRules.self, TemporalKind.self, TemporalNode.self, TemporalGraph.self, TemporalGraphFailure.self, TemporalFrame.self, TemporalOrder.self, LassoRegion.self, TemporalClause.self, TemporalResult.self, GoalAbsence.self, TemporalRequest.self, TemporalDecision.self, TemporalObservations.self, ProjectionScope.self]
 }
+
+extension AdmissionPolicy {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`decide`: return true
+        }
+    }
+}
+
+extension ArrivalReview {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`beginInitial`: return true
+        case .`arrive`: return true
+        case .`constraint`: return true
+        case .`identity`: return true
+        case .`reviewMove`: return true
+        case .`probed`: return true
+        case .`observedGoal`: return true
+        case .`safety`: return true
+        }
+    }
+}
+
+extension CandidateIndex {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`scan`: return true
+        case .`probe`: return true
+        case .`append`: return true
+        case .`rebuild`: return true
+        case .`place`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension CheckVerdict {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`record`: return true
+        case .`finish`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension Checker {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`scopes`: return true
+        case .`start`: return true
+        case .`arrive`: return true
+        case .`constraint`: return true
+        case .`identity`: return true
+        case .`probed`: return true
+        case .`observedBoundary`: return true
+        case .`observedGoals`: return true
+        case .`safety`: return true
+        case .`evaluationFailed`: return true
+        case .`checkedStop`: return true
+        case .`initialsDone`: return true
+        case .`expanded`: return true
+        case .`stepped`: return true
+        case .`checkedPrefix`: return true
+        case .`judged`: return true
+        case .`sealed`: return true
+        }
+    }
+}
+
+extension ChoiceEnumeration {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`ask`: return true
+        case .`endRun`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension ClaimInspection {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`goal`: return true
+        case .`safety`: return true
+        case .`probed`: return true
+        }
+    }
+}
+
+extension ClaimReview {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`observedGoal`: return true
+        case .`safety`: return true
+        case .`probed`: return true
+        }
+    }
+}
+
+extension ExactExplorationVerdict {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`assess`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension ExplorationControl {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`admitInitial`: return true
+        case .`initialOverBudget`: return true
+        case .`initialViolation`: return true
+        case .`initialReachability`: return true
+        case .`finishAdmission`: return true
+        case .`noInitialStates`: return true
+        case .`startLayer`: return true
+        case .`takeSource`: return true
+        case .`discoverSuccessor`: return true
+        case .`successorOverBudget`: return true
+        case .`successorViolation`: return true
+        case .`arrivalViolation`: return true
+        case .`noStop`: return true
+        case .`successorReachability`: return true
+        case .`evaluationFailed`: return true
+        case .`finishSource`: return true
+        case .`exhaust`: return true
+        }
+    }
+}
+
+extension Explore {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`start`: return true
+        case .`arrive`: return true
+        case .`constraint`: return true
+        case .`identity`: return true
+        case .`reviewMove`: return true
+        case .`probed`: return true
+        case .`observedGoals`: return true
+        case .`safety`: return true
+        case .`checkedStop`: return true
+        case .`evaluationFailed`: return true
+        case .`initialsDone`: return true
+        case .`expanded`: return true
+        }
+    }
+}
+
+extension FairCycleSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`find`: return true
+        }
+    }
+}
+
+extension FairLoopSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`search`: return true
+        }
+    }
+}
+
+extension FiniteDomainOperations {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`enumerate`: return true
+        case .`finishEnumeration`: return true
+        case .`draw`: return true
+        case .`finishSample`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension GlobalFreezePolicy {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`decide`: return true
+        }
+    }
+}
+
+extension GroupJudge {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`load`: return true
+        case .`judge`: return true
+        }
+    }
+}
+
+extension LassoSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`find`: return true
+        case .`reuse`: return true
+        }
+    }
+}
+
+extension LinkedPartition {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`classify`: return true
+        case .`finishRound`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension LiveExecution {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`commit`: return true
+        case .`finish`: return true
+        case .`fail`: return true
+        }
+    }
+}
+
+extension OrderedSelection {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`scan`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension OutcomeDispatch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`visit`: return true
+        case .`finish`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension PathSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`find`: return true
+        case .`reach`: return true
+        case .`nearest`: return true
+        case .`reuse`: return true
+        case .`prefix`: return false
+        }
+    }
+}
+
+extension ProjectionReview {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`scanInitial`: return true
+        case .`scanEdge`: return true
+        case .`answerTransition`: return true
+        case .`answerFairness`: return true
+        case .`answerFairBehavior`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension PublicActionVerdict {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`inspect`: return true
+        case .`Terminating`: return true
+        }
+    }
+}
+
+extension Replay {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`replay`: return true
+        case .`retire`: return true
+        case .`stepped`: return true
+        }
+    }
+}
+
+extension ReplayControl {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`answerShape`: return true
+        case .`answerBranch`: return true
+        case .`answerDispatch`: return true
+        case .`answerConfiguration`: return true
+        case .`answerSnapshot`: return true
+        }
+    }
+}
+
+extension RetainedClaims {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`answerTransition`: return true
+        case .`answerCondition`: return true
+        case .`answerBehavior`: return true
+        }
+    }
+}
+
+extension Scheduler {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`join`: return true
+        case .`leave`: return true
+        case .`offer`: return true
+        case .`withdraw`: return true
+        case .`pick`: return true
+        }
+    }
+}
+
+extension SimulationControl {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`admitInitial`: return true
+        case .`initialViolation`: return true
+        case .`initialFailure`: return true
+        case .`finishAdmission`: return true
+        case .`noInitialStates`: return true
+        case .`startTrace`: return true
+        case .`inspectAction`: return true
+        case .`step`: return true
+        case .`successorViolation`: return true
+        case .`deadlock`: return true
+        case .`deadEnd`: return true
+        case .`reachMaximumDepth`: return true
+        case .`walkFailure`: return true
+        case .`finishInconclusive`: return true
+        case .`temporalViolation`: return true
+        case .`finishFailure`: return true
+        case .`reportFailure`: return true
+        case .`continueRun`: return true
+        case .`returnResult`: return true
+        }
+    }
+}
+
+extension SystemScheduling {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`input`: return true
+        case .`accept`: return true
+        case .`refuse`: return true
+        case .`routeReturn`: return false
+        case .`answer`: return true
+        case .`enable`: return true
+        case .`disable`: return true
+        case .`pick`: return true
+        }
+    }
+}
+
+extension TarjanSplitter {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`split`: return true
+        }
+    }
+}
+
+extension TemporalJudge {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`judge`: return true
+        case .`evaluated`: return true
+        }
+    }
+}

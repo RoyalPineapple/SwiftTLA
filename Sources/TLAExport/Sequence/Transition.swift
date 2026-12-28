@@ -84,122 +84,144 @@ struct Sequencer {
         return result
     }
 
-    private func step(_ body: [Stmt], _ scope: Translator.Scope, path: Path) throws(ExportDefect) -> Step {
-        guard let first = body.first else { return Step(transition: .update(scope.assigned), defined: nil) }
-        let rest = Array(body.dropFirst())
-        func here(_ condition: TLA?, target: Int? = nil) -> TLA? {
-            guard translate.reportingFailures, let failure = condition?.failure else { return condition }
-            return condition?.reporting(failure.after(path.writes, target: target, action: path.action, branch: path.branch, choices: path.choices))
+    /// Sequence straight-line statements and joined branches without retaining a
+    /// Swift call frame per binding. Only separate alternatives need their own walk.
+    private func step(_ body: [Stmt], _ initial: Translator.Scope, path start: Path) throws(ExportDefect) -> Step {
+        var current = initial
+        var history = start
+        var pending: [(Step) -> Step] = []
+        func finish(_ result: Step) -> Step {
+            pending.reversed().reduce(result) { step, wrap in wrap(step) }
         }
-        func reached(_ guardCondition: TLA?, _ value: TLA) -> TLA {
-            guard let guardCondition else { return value }
-            return .infix(.implies, guardCondition, value)
-        }
-        switch first {
-        case .send: throw ExportDefect("A required linked send reached export without a physical inbox.")
-        case .when(let condition, _):
-            if translate.words != nil, case .bool(false) = condition.kind {
-                let sites = Set(rest.flatMap(\.assertionSites))
-                return Step(transition: .guarded(.bool(false), .update(scope.assigned)), defined: nil,
-                    assertions: Dictionary(uniqueKeysWithValues: sites.map { ($0, .bool(true)) }))
+        var rest = body[...]
+        while let first = rest.popFirst() {
+            let path = history
+            let scope = current
+            func here(_ condition: TLA?, target: Int? = nil) -> TLA? {
+                guard translate.reportingFailures, let failure = condition?.failure else { return condition }
+                return condition?.reporting(failure.after(
+                    path.writes, target: target, action: path.action, branch: path.branch, choices: path.choices))
             }
-            let test = try translate.expression(condition, scope)
-            let after = try step(rest, scope, path: path)
-            // What follows a `#when` runs only if it let the step through.
-            return Step(
-                transition: path.guarded(test.defined, .guarded(test.tla, after.transition)),
-                defined: Defined.all([here(test.defined), Defined.when(test.tla, after.defined)]),
-                assertions: after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) })
-        case .assertion(let condition, let site):
-            let test = try translate.expression(condition, scope)
-            let after = try step(rest, scope, path: path)
-            // A failed assertion violates the invariant, even when a later guard
-            // refuses the step or a different choice can complete it.
-            var assertions = after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) }
-            if translate.reportingFailures { assertions[site] = reached(test.defined, test.tla) }
-            // Swift stops at a false assert, so the step never completes past it: the action has no successor
-            // there, and the invariant reports it at the state before.
-            let stops: Transition = path.checksEachChoice
-                ? path.guarded(Defined.all([test.defined, test.tla]), after.transition) : .guarded(test.tla, after.transition)
-            return Step(transition: stops,
-                defined: Defined.all([here(test.defined), test.tla, Defined.when(test.tla, after.defined)]), assertions: assertions)
-        case .assign(let field, let value, _):
-            var next = scope
-            let assigned = try translate.expression(value, scope)
-            // A comparison names every write. Otherwise a write is named only when the field is written again later,
-            // so the later write would copy it, and its value is more than a name or a literal.
-            func writtenAgain(_ statements: [Stmt]) -> Bool {
-                statements.contains { statement in
-                    switch statement {
-                    case .assign(let other, _, _): other.index == field.index
-                    case .branch(_, let yes, let no, _): writtenAgain(yes) || writtenAgain(no)
-                    default: false
+            func reached(_ guardCondition: TLA?, _ value: TLA) -> TLA {
+                guard let guardCondition else { return value }
+                return .infix(.implies, guardCondition, value)
+            }
+            switch first {
+            case .send: throw ExportDefect("A required linked send reached export without a physical inbox.")
+            case .when(let condition, _):
+                if translate.words != nil, case .bool(false) = condition.kind {
+                    let sites = Set(rest.flatMap(\.assertionSites))
+                    return finish(Step(transition: .guarded(.bool(false), .update(scope.assigned)), defined: nil,
+                        assertions: Dictionary(uniqueKeysWithValues: sites.map { ($0, .bool(true)) })))
+                }
+                let test = try translate.expression(condition, scope)
+                pending.append { after in
+                    // What follows a `#when` runs only if it let the step through.
+                    Step(
+                        transition: path.guarded(test.defined, .guarded(test.tla, after.transition)),
+                        defined: Defined.all([here(test.defined), Defined.when(test.tla, after.defined)]),
+                        assertions: after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) })
+                }
+            case .assertion(let condition, let site):
+                let test = try translate.expression(condition, scope)
+                pending.append { after in
+                    // A failed assertion violates the invariant, even when a later guard
+                    // refuses the step or a different choice can complete it.
+                    var assertions = after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) }
+                    if translate.reportingFailures { assertions[site] = reached(test.defined, test.tla) }
+                    // Swift stops at a false assert, so the step never completes past it: the action has no successor
+                    // there, and the invariant reports it at the state before.
+                    let stops: Transition = path.checksEachChoice
+                        ? path.guarded(Defined.all([test.defined, test.tla]), after.transition) : .guarded(test.tla, after.transition)
+                    return Step(transition: stops,
+                        defined: Defined.all([here(test.defined), test.tla, Defined.when(test.tla, after.defined)]), assertions: assertions)
+                }
+            case .assign(let field, let value, _):
+                var next = scope
+                let assigned = try translate.expression(value, scope)
+                // A comparison names every write. Otherwise a write is named only when the field is written again later,
+                // so the later write would copy it, and its value is more than a name or a literal.
+                func writtenAgain(_ statements: ArraySlice<Stmt>) -> Bool {
+                    statements.contains { statement in
+                        switch statement {
+                        case .assign(let other, _, _): other.index == field.index
+                        case .branch(_, let yes, let no, _): writtenAgain(yes[...]) || writtenAgain(no[...])
+                        default: false
+                        }
                     }
                 }
+                let token = assigned.tla.text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "\"" }
+                    || ["<<>>", "{}"].contains(assigned.tla.text)
+                let named = path.bindWrites && (self.translate.reportingFailures || (!token && writtenAgain(rest)))
+                let name = named ? translate.fresh("__write") : nil
+                let saved = name.map(TLA.name) ?? assigned.tla
+                next.assigned[field.index] = saved
+                var prefix = path
+                if self.translate.reportingFailures { prefix.writes.append((target: field.index, value: saved)) }
+                current = next
+                history = prefix
+                pending.append { after in
+                    if let name {
+                        let bound: Transition = translate.reportingFailures
+                            ? .bind(name, assigned.tla, after.transition) : .once(name, assigned.tla, after.transition)
+                        return Step(transition: path.guarded(assigned.defined, bound),
+                            defined: Defined.all([here(assigned.defined, target: field.index), Defined.binding(name, assigned.tla, after.defined)]),
+                            assertions: after.assertions.mapValues { reached(assigned.defined, .letIn(name, assigned.tla, $0)) })
+                    }
+                    return Step(transition: path.guarded(assigned.defined, after.transition),
+                        defined: Defined.all([here(assigned.defined, target: field.index), after.defined]),
+                        assertions: after.assertions.mapValues { reached(assigned.defined, $0) })
+                }
+            case .pick(let local, let values, _), .request(let local?, let values?, _):
+                let domain = try translate.members(values, scope)
+                let name = translate.names.locals[local.index]
+                var picked = path
+                if path.checksEachChoice { picked.choices.append(.name(name)) }
+                history = picked
+                pending.append { after in
+                    // Existence gives the transitions. Safety must hold for every choice, even
+                    // when a different member can complete the step without a trap.
+                    Step(transition: path.guarded(domain.defined, .pick(name, domain.tla, after.transition)),
+                        defined: Defined.all([here(domain.defined), Defined.choices(name, in: domain.tla, after.defined)]),
+                        assertions: after.assertions.mapValues { reached(domain.defined, .quantified(.forAll, name, in: domain.tla, $0)) })
+                }
+            case .request:
+                // A request without a reply has no visible state change.
+                continue
+            case .local(let local, let value, _):
+                // The `let` is written as a `LET`, not copied into each use: a copy placed under a
+                // binder that reuses one of its bound names would change meaning.
+                let bound = try translate.expression(value, scope)
+                let name = translate.names.locals[local.index]
+                pending.append { after in
+                    Step(
+                        transition: path.guarded(bound.defined, .bind(name, bound.tla, after.transition)),
+                        defined: Defined.all([here(bound.defined), Defined.binding(name, bound.tla, after.defined)]),
+                        assertions: after.assertions.mapValues { reached(bound.defined, .letIn(name, bound.tla, $0)) })
+                }
+            case .branch(let condition, let yes, let no, _):
+                if let joined = try join(condition, yes, no, rest, scope, path: path) {
+                    current = joined.scope
+                    pending.append(joined.wrap)
+                    continue
+                }
+                // What follows the `if` runs after either arm, so it continues both.
+                let test = try translate.expression(condition, scope)
+                var lhs = path, rhs = path
+                if self.translate.reportingFailures { lhs.branch.append(0); rhs.branch.append(1) }
+                let taken = try step(yes + rest, scope, path: lhs)
+                let other = try step(no + rest, scope, path: rhs)
+                var assertions: [SourceSpan: TLA] = [:]
+                for site in Set(taken.assertions.keys).union(other.assertions.keys) {
+                    let check = Defined.either(test.tla, taken.assertions[site], other.assertions[site])
+                    assertions[site] = check.map { reached(test.defined, $0) }
+                }
+                return finish(Step(
+                    transition: path.guarded(test.defined, .branch(test.tla, taken.transition, other.transition)),
+                    defined: Defined.all([here(test.defined), Defined.either(test.tla, taken.defined, other.defined)]), assertions: assertions))
             }
-            let token = assigned.tla.text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "\"" }
-                || ["<<>>", "{}"].contains(assigned.tla.text)
-            let named = path.bindWrites && (translate.reportingFailures || (!token && writtenAgain(rest)))
-            let name = named ? translate.fresh("__write") : nil
-            let saved = name.map(TLA.name) ?? assigned.tla
-            next.assigned[field.index] = saved
-            var prefix = path
-            if translate.reportingFailures { prefix.writes.append((target: field.index, value: saved)) }
-            let after = try step(rest, next, path: prefix)
-            if let name {
-                let bound: Transition = translate.reportingFailures
-                    ? .bind(name, assigned.tla, after.transition) : .once(name, assigned.tla, after.transition)
-                return Step(transition: path.guarded(assigned.defined, bound),
-                    defined: Defined.all([here(assigned.defined, target: field.index), Defined.binding(name, assigned.tla, after.defined)]),
-                    assertions: after.assertions.mapValues { reached(assigned.defined, .letIn(name, assigned.tla, $0)) })
-            }
-            return Step(transition: path.guarded(assigned.defined, after.transition),
-                defined: Defined.all([here(assigned.defined, target: field.index), after.defined]),
-                assertions: after.assertions.mapValues { reached(assigned.defined, $0) })
-        case .pick(let local, let values, _):
-            let domain = try translate.members(values, scope)
-            let name = translate.names.locals[local.index]
-            var picked = path
-            if path.checksEachChoice { picked.choices.append(.name(name)) }
-            let after = try step(rest, scope, path: picked)
-            // Existence gives the transitions. Safety must hold for every choice, even
-            // when a different member can complete the step without a trap.
-            return Step(transition: path.guarded(domain.defined, .pick(name, domain.tla, after.transition)),
-                defined: Defined.all([here(domain.defined), Defined.choices(name, in: domain.tla, after.defined)]),
-                assertions: after.assertions.mapValues { reached(domain.defined, .quantified(.forAll, name, in: domain.tla, $0)) })
-        case .request(let local?, let values?, let at):
-            // A request answered in place is a choice of every reply, in the same action.
-            return try step([.pick(local, values, at)] + rest, scope, path: path)
-        case .request:
-            // A request that replies with nothing changes nothing the export sees.
-            return try step(rest, scope, path: path)
-        case .local(let local, let value, _):
-            // The `let` is written as a `LET`, not copied into each use: a copy placed under a
-            // binder that reuses one of its bound names would change meaning.
-            let bound = try translate.expression(value, scope)
-            let name = translate.names.locals[local.index]
-            let after = try step(rest, scope, path: path)
-            return Step(
-                transition: path.guarded(bound.defined, .bind(name, bound.tla, after.transition)),
-                defined: Defined.all([here(bound.defined), Defined.binding(name, bound.tla, after.defined)]),
-                assertions: after.assertions.mapValues { reached(bound.defined, .letIn(name, bound.tla, $0)) })
-        case .branch(let condition, let yes, let no, _):
-            if let joined = try join(condition, yes, no, rest, scope, path: path) { return joined }
-            // What follows the `if` runs after either arm, so it continues both.
-            let test = try translate.expression(condition, scope)
-            var lhs = path, rhs = path
-            if translate.reportingFailures { lhs.branch.append(0); rhs.branch.append(1) }
-            let taken = try step(yes + rest, scope, path: lhs)
-            let other = try step(no + rest, scope, path: rhs)
-            var assertions: [SourceSpan: TLA] = [:]
-            for site in Set(taken.assertions.keys).union(other.assertions.keys) {
-                let check = Defined.either(test.tla, taken.assertions[site], other.assertions[site])
-                assertions[site] = check.map { reached(test.defined, $0) }
-            }
-            return Step(
-                transition: path.guarded(test.defined, .branch(test.tla, taken.transition, other.transition)),
-                defined: Defined.all([here(test.defined), Defined.either(test.tla, taken.defined, other.defined)]), assertions: assertions)
         }
+        return finish(Step(transition: .update(current.assigned), defined: nil))
     }
 }
 
@@ -213,8 +235,8 @@ extension Sequencer {
     /// picked value is bound only inside its arm), and in a comparison, whose failure reports name the branch path of
     /// every site.
     private func join(
-        _ condition: Expr, _ yes: [Stmt], _ no: [Stmt], _ rest: [Stmt], _ scope: Translator.Scope, path: Path
-    ) throws(ExportDefect) -> Step? {
+        _ condition: Expr, _ yes: [Stmt], _ no: [Stmt], _ rest: ArraySlice<Stmt>, _ scope: Translator.Scope, path: Path
+    ) throws(ExportDefect) -> (scope: Translator.Scope, wrap: (Step) -> Step)? {
         guard !translate.reportingFailures, rest.contains(where: \.branches),
             !(yes + no).contains(where: \.picks) else { return nil }
         // Swift scopes a `let` in an arm to the arm. Keep the copies if what follows still reads one.
@@ -268,24 +290,25 @@ extension Sequencer {
         let name = translate.fresh("__join")
         var next = scope
         for (label, field) in zip(labels, order) { next.assigned[field] = .field(.name(name), label) }
-        let after = try step(rest, next, path: path)
-        let allowed = TLA.field(.name(name), allowedLabel)
-        let continued = refuses ? Transition.guarded(allowed, after.transition) : after.transition
-        let restDefined = refuses ? Defined.when(allowed, after.defined) : after.defined
-        let armsDefined = Defined.either(test.tla, taken.defined, other.defined)
-        var assertions: [SourceSpan: TLA] = [:]
-        for site in Set(taken.assertions.keys).union(other.assertions.keys) {
-            assertions[site] = Defined.either(test.tla, taken.assertions[site], other.assertions[site])
-        }
-        for (site, check) in after.assertions {
-            let reached = refuses ? TLA.infix(.implies, allowed, check) : check
-            let bound = TLA.letIn(name, joined, reached)
-            assertions[site] = armsDefined.map { .infix(.implies, $0, bound) } ?? bound
-        }
-        if let guardDefined = test.defined { assertions = assertions.mapValues { .infix(.implies, guardDefined, $0) } }
-        return Step(transition: .once(name, joined, continued),
-            defined: Defined.all([test.defined, armsDefined, Defined.binding(name, joined, restDefined)]),
-            assertions: assertions)
+        return (next, { after in
+            let allowed = TLA.field(.name(name), allowedLabel)
+            let continued = refuses ? Transition.guarded(allowed, after.transition) : after.transition
+            let restDefined = refuses ? Defined.when(allowed, after.defined) : after.defined
+            let armsDefined = Defined.either(test.tla, taken.defined, other.defined)
+            var assertions: [SourceSpan: TLA] = [:]
+            for site in Set(taken.assertions.keys).union(other.assertions.keys) {
+                assertions[site] = Defined.either(test.tla, taken.assertions[site], other.assertions[site])
+            }
+            for (site, check) in after.assertions {
+                let reached = refuses ? TLA.infix(.implies, allowed, check) : check
+                let bound = TLA.letIn(name, joined, reached)
+                assertions[site] = armsDefined.map { .infix(.implies, $0, bound) } ?? bound
+            }
+            if let guardDefined = test.defined { assertions = assertions.mapValues { .infix(.implies, guardDefined, $0) } }
+            return Step(transition: .once(name, joined, continued),
+                defined: Defined.all([test.defined, armsDefined, Defined.binding(name, joined, restDefined)]),
+                assertions: assertions)
+        })
     }
 }
 

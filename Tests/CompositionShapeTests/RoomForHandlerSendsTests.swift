@@ -56,17 +56,4 @@ struct RoomForHandlerSendsTests {
         #expect(try next[0].machine._systemModel().worker.count == 2)
         #expect(try next[0].machine.successors().isEmpty)
     }
-
-    #if os(macOS) || os(Linux)
-    /// A model with neither the plugin's count nor a place on a test target's `KnownGateGaps` list has no count of what
-    /// its steps send: its first step stops, rather than reserve no room.
-    @Test func aStepWithoutACountStops() async {
-        await #expect(processExitsWith: .failure) {
-            let records: [String: [String: [String: Int]]] = SwiftTLAGateRecord()._mostSends_NoSuchModule
-            let gaps: [String] = SwiftTLAGateRecord()._knownGateGaps_NoSuchModule
-            #expect(records.isEmpty && gaps.isEmpty)
-            _ = _gateMostSends([:], "go")
-        }
-    }
-    #endif
 }

@@ -27,12 +27,26 @@ extension ParserSession {
     func decodeStructEnabledness(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         let selection: Gate.EnabledSelection
         do {
-            selection = try Gate.enabledSelection(call, in: structActions)
+            selection = try Gate.enabledSelection(call, in: structActions, turns: selectedTurns)
         } catch {
             return invalidEnabledness(error.message, at: error.source)
         }
-        let action = structActions[selection.index].name
-        let formalName = action.tla ?? action.unescapedSwift
+        let formalName: String
+        switch selection.target {
+        case .input(let index):
+            let name = structActions[index].name
+            formalName = name.tla ?? name.unescapedSwift
+        case .turn(let site):
+            guard site.path.isEmpty, structProcesses.indices.contains(site.process) else {
+                return invalidEnabledness("Read an owned step on the checked composition.", at: call)
+            }
+            let process = structProcesses[site.process]
+            guard process.checked.steps.indices.contains(site.ordinal),
+                  process.plan.turns.indices.contains(site.ordinal), process.checked.steps[site.ordinal] == site.action else {
+                return invalidEnabledness("This turn does not belong to the selected owner.", at: call)
+            }
+            return .enabledAction(process.plan.turns[site.ordinal].action)
+        }
         guard let argument = selection.argument else { return .enabledAction(formalName) }
         guard let type = try? sourceTypeResolver.resolve(argument.type),
               let value = decodeTypedFacadeValue(argument.value, scope: scope, expectedEnumType: type.enumerationType, expectedType: type) else {

@@ -38,8 +38,6 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _ownedObservation(_ output: _Said) -> TransitionEffectObservation?
     /// The top model's outside inputs, in generated order, with each argument domain read at this value.
     func _visitLinkedInputs(_ visit: (_Input) throws -> Void) throws
-    /// The claims the author marks on the model, in declaration order, each read from the model's value.
-    static var _linkedClaims: [_LinkedClaim<Self>] { get }
     /// Whether every process of the model has finished: a state where nothing can run is stuck only if some process
     /// has not.
     var _finished: Bool { get }
@@ -55,6 +53,19 @@ public protocol _LinkedComposable: _LinkedModel {
     /// The call sites at which the model's process awaits an answer on a link, in order.
     static var _linkedAwaitSites: [Int] { get }
 }
+
+extension _LinkedComposable {
+    /// A model without a process is always finished. The macro writes it on every model it makes `_LinkedComposable`.
+    public var _finished: Bool { true }
+}
+
+/// Whether every process of an `@Owned` member has finished.
+@_documentation(visibility: internal)
+public func _ownedMemberFinished<Member: _LinkedComposable>(_ member: Member) -> Bool { member._finished }
+
+/// A member the composer can't read yet has no process the composer knows of.
+@_documentation(visibility: internal)
+public func _ownedMemberFinished<Member>(_ member: Member) -> Bool { true }
 
 extension _LinkedComposable {
     public static func _linkedAnswered(_: TransitionEffectObservation, to _: LinkedReturnAddress) -> _Input? { nil }
@@ -754,9 +765,6 @@ extension LinkedMember {
             return (stored.base as? LinkedRequest)?.formal(formal) ?? formal
         }
         inputName = { stored in ownedLinks(stored).map { $0.name(stored) } ?? Model._linkedName(input(stored)) }
-        typeName = String(describing: Model.self)
-        claims = Model._linkedClaims.map { LinkedMemberClaim($0, value: value) }
-        finished = { value($0)._finished }
     }
 }
 
