@@ -90,21 +90,111 @@ struct ExplorationControl {
     /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
     let budget: Int
 
-    private(set) var phase: Phase = .admitting
-    private(set) var outcome: ExplorationOutcome = .running
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) var outcome: ExplorationOutcome {
+        get {
+            _swiftTLAState_outcome
+        }
+        set {
+            _swiftTLAState_outcome = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_outcome
+        }
+    }
     /// States inserted so far. Each has an id below this count.
-    private(set) var discovered: Int = 0
+    private(set) var discovered: Int {
+        get {
+            _swiftTLAState_discovered
+        }
+        set {
+            _swiftTLAState_discovered = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_discovered
+        }
+    }
     /// The next state to expand.
-    private(set) var head: Int = 0
+    private(set) var head: Int {
+        get {
+            _swiftTLAState_head
+        }
+        set {
+            _swiftTLAState_head = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_head
+        }
+    }
     /// First source of the current layer, and one past its last source.
-    private(set) var layerStart: Int = 0
-    private(set) var layerEnd: Int = 0
+    private(set) var layerStart: Int {
+        get {
+            _swiftTLAState_layerStart
+        }
+        set {
+            _swiftTLAState_layerStart = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_layerStart
+        }
+    }
+    private(set) var layerEnd: Int {
+        get {
+            _swiftTLAState_layerEnd
+        }
+        set {
+            _swiftTLAState_layerEnd = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_layerEnd
+        }
+    }
     /// Layers started. Initial states are at level one.
-    private(set) var level: Int = 0
+    private(set) var level: Int {
+        get {
+            _swiftTLAState_level
+        }
+        set {
+            _swiftTLAState_level = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_level
+        }
+    }
     /// A source has been taken and its successors are being visited.
-    private(set) var visiting: Bool = false
+    private(set) var visiting: Bool {
+        get {
+            _swiftTLAState_visiting
+        }
+        set {
+            _swiftTLAState_visiting = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_visiting
+        }
+    }
     /// A violation at an arrival waits while the rest of its level is checked for a stop.
-    private(set) var violationHeld: Bool = false
+    private(set) var violationHeld: Bool {
+        get {
+            _swiftTLAState_violationHeld
+        }
+        set {
+            _swiftTLAState_violationHeld = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_violationHeld
+        }
+    }
 
     static func hasRoom(discovered: Int, budget: Int) -> Bool { discovered < budget }
 
@@ -270,16 +360,34 @@ struct ExplorationControl {
     // that changes the state is enabled.
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    struct State {
-        var phase: Phase = .admitting
-        var outcome: ExplorationOutcome = .running
-        var discovered: Int = 0
-        var head: Int = 0
-        var layerStart: Int = 0
-        var layerEnd: Int = 0
-        var level: Int = 0
-        var visiting: Bool = false
-        var violationHeld: Bool = false
+    struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var outcome: ExplorationOutcome
+        var discovered: Int
+        var head: Int
+        var layerStart: Int
+        var layerEnd: Int
+        var level: Int
+        var visiting: Bool
+        var violationHeld: Bool
+        public init(phase: Phase = .admitting, outcome: ExplorationOutcome = .running, discovered: Int = 0, head: Int = 0, layerStart: Int = 0, layerEnd: Int = 0, level: Int = 0, visiting: Bool = false, violationHeld: Bool = false) {
+            self.phase = phase
+            self.outcome = outcome
+            self.discovered = discovered
+            self.head = head
+            self.layerStart = layerStart
+            self.layerEnd = layerEnd
+            self.level = level
+            self.visiting = visiting
+            self.violationHeld = violationHeld
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.head: .init(swiftName: "head", formalName: "head"), \State.layerStart: .init(swiftName: "layerStart", formalName: "layerStart"), \State.layerEnd: .init(swiftName: "layerEnd", formalName: "layerEnd"), \State.level: .init(swiftName: "level", formalName: "level"), \State.visiting: .init(swiftName: "visiting", formalName: "visiting"), \State.violationHeld: .init(swiftName: "violationHeld", formalName: "violationHeld")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.phase: "phase", \State.outcome: "outcome", \State.discovered: "discovered", \State.head: "head", \State.layerStart: "layerStart", \State.layerEnd: "layerEnd", \State.level: "level", \State.visiting: "visiting", \State.violationHeld: "violationHeld"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ExplorationControl(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -324,28 +432,6 @@ struct ExplorationControl {
                 _all = false
             }
             return _all
-        }
-
-        public init(phase: Phase = .admitting, outcome: ExplorationOutcome = .running, discovered: Int = 0, head: Int = 0, layerStart: Int = 0, layerEnd: Int = 0, level: Int = 0, visiting: Bool = false, violationHeld: Bool = false) {
-            self.phase = phase
-            self.outcome = outcome
-            self.discovered = discovered
-            self.head = head
-            self.layerStart = layerStart
-            self.layerEnd = layerEnd
-            self.level = level
-            self.visiting = visiting
-            self.violationHeld = violationHeld
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.head: .init(swiftName: "head", formalName: "head"), \State.layerStart: .init(swiftName: "layerStart", formalName: "layerStart"), \State.layerEnd: .init(swiftName: "layerEnd", formalName: "layerEnd"), \State.level: .init(swiftName: "level", formalName: "level"), \State.visiting: .init(swiftName: "visiting", formalName: "visiting"), \State.violationHeld: .init(swiftName: "violationHeld", formalName: "violationHeld")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.outcome: "outcome", \State.discovered: "discovered", \State.head: "head", \State.layerStart: "layerStart", \State.layerEnd: "layerEnd", \State.level: "level", \State.visiting: "visiting", \State.violationHeld: "violationHeld"]
         }
     }
 
@@ -2275,6 +2361,86 @@ struct ExplorationControl {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
+    init(budget: Int) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_outcome = Self._swiftTLAStart_outcome
+        self._swiftTLAState_discovered = Self._swiftTLAStart_discovered
+        self._swiftTLAState_head = Self._swiftTLAStart_head
+        self._swiftTLAState_layerStart = Self._swiftTLAStart_layerStart
+        self._swiftTLAState_layerEnd = Self._swiftTLAStart_layerEnd
+        self._swiftTLAState_level = Self._swiftTLAStart_level
+        self._swiftTLAState_visiting = Self._swiftTLAStart_visiting
+        self._swiftTLAState_violationHeld = Self._swiftTLAStart_violationHeld
+        self.budget = budget
+    }
+
+    init(budget: Int, phase: Phase, outcome: ExplorationOutcome, discovered: Int, head: Int, layerStart: Int, layerEnd: Int, level: Int, visiting: Bool, violationHeld: Bool) {
+        self.budget = budget
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_outcome = outcome
+        self._swiftTLAState_discovered = discovered
+        self._swiftTLAState_head = head
+        self._swiftTLAState_layerStart = layerStart
+        self._swiftTLAState_layerEnd = layerEnd
+        self._swiftTLAState_level = level
+        self._swiftTLAState_visiting = visiting
+        self._swiftTLAState_violationHeld = violationHeld
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .admitting
+    }
+
+    private var _swiftTLAState_outcome: ExplorationOutcome
+
+    private static var _swiftTLAStart_outcome: ExplorationOutcome {
+        .running
+    }
+
+    private var _swiftTLAState_discovered: Int
+
+    private static var _swiftTLAStart_discovered: Int {
+        0
+    }
+
+    private var _swiftTLAState_head: Int
+
+    private static var _swiftTLAStart_head: Int {
+        0
+    }
+
+    private var _swiftTLAState_layerStart: Int
+
+    private static var _swiftTLAStart_layerStart: Int {
+        0
+    }
+
+    private var _swiftTLAState_layerEnd: Int
+
+    private static var _swiftTLAStart_layerEnd: Int {
+        0
+    }
+
+    private var _swiftTLAState_level: Int
+
+    private static var _swiftTLAStart_level: Int {
+        0
+    }
+
+    private var _swiftTLAState_visiting: Bool
+
+    private static var _swiftTLAStart_visiting: Bool {
+        false
+    }
+
+    private var _swiftTLAState_violationHeld: Bool
+
+    private static var _swiftTLAStart_violationHeld: Bool {
+        false
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, budget _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, outcome _field2: @escaping (_Source) throws -> ExplorationOutcome, discovered _field3: @escaping (_Source) throws -> Int, head _field4: @escaping (_Source) throws -> Int, layerStart _field5: @escaping (_Source) throws -> Int, layerEnd _field6: @escaping (_Source) throws -> Int, level _field7: @escaping (_Source) throws -> Int, visiting _field8: @escaping (_Source) throws -> Bool, violationHeld _field9: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2302,7 +2468,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("40827c89e75066c0b612098d51f8485183591870384b62c15567236a5bee1b96", _build, [])
+        return ("6434f6e606d39270d6875994ba07178962e2d6566b08aee4dd4506ad86ee58f3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2337,9 +2503,6 @@ struct ExplorationControl {
 extension ExplorationControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ExplorationControl.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ExplorationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2348,15 +2511,15 @@ extension ExplorationControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberMod
 
 extension ExplorationControl {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`outcome` = _swiftTLAState.`outcome`
-        self.`discovered` = _swiftTLAState.`discovered`
-        self.`head` = _swiftTLAState.`head`
-        self.`layerStart` = _swiftTLAState.`layerStart`
-        self.`layerEnd` = _swiftTLAState.`layerEnd`
-        self.`level` = _swiftTLAState.`level`
-        self.`visiting` = _swiftTLAState.`visiting`
-        self.`violationHeld` = _swiftTLAState.`violationHeld`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_outcome` = _swiftTLAState.`outcome`
+        self.`_swiftTLAState_discovered` = _swiftTLAState.`discovered`
+        self.`_swiftTLAState_head` = _swiftTLAState.`head`
+        self.`_swiftTLAState_layerStart` = _swiftTLAState.`layerStart`
+        self.`_swiftTLAState_layerEnd` = _swiftTLAState.`layerEnd`
+        self.`_swiftTLAState_level` = _swiftTLAState.`level`
+        self.`_swiftTLAState_visiting` = _swiftTLAState.`visiting`
+        self.`_swiftTLAState_violationHeld` = _swiftTLAState.`violationHeld`
         self.`budget` = _swiftTLAConfiguration.`budget`
     }
 }

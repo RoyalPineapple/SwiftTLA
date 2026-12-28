@@ -73,30 +73,140 @@ package struct ShortestTraceSearch {
     /// The position in `targets` of the edge each state was found by. Zero where `parent` is zero.
     private(set) package var parentEdge: [Int]
     /// Visited states in the order of discovery.
-    private(set) package var queue: [Int] = []
+    private(set) package var queue: [Int] {
+        get {
+            _swiftTLAState_queue
+        }
+        set {
+            _swiftTLAState_queue = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_queue
+        }
+    }
     /// Initial states read so far. The one read last is `initial[admitted]`.
-    private(set) package var admitted: Int = 0
+    private(set) package var admitted: Int {
+        get {
+            _swiftTLAState_admitted
+        }
+        set {
+            _swiftTLAState_admitted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_admitted
+        }
+    }
     /// States taken from the queue so far. The one taken last is `queue[head]`.
-    private(set) package var head: Int = 0
+    private(set) package var head: Int {
+        get {
+            _swiftTLAState_head
+        }
+        set {
+            _swiftTLAState_head = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_head
+        }
+    }
     /// The state taken last, `queue[head]`: its edges are being read. Zero before the first is taken.
-    private(set) package var current: Int = 0
+    private(set) package var current: Int {
+        get {
+            _swiftTLAState_current
+        }
+        set {
+            _swiftTLAState_current = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_current
+        }
+    }
     /// The position in `targets` of the last edge of `current` that has been dealt with.
-    private(set) package var edge: Int = 0
+    private(set) package var edge: Int {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
     /// The state being considered for a visit: the initial state read last, or the target of the edge
     /// after `edge`.
-    private(set) package var candidate: Int = 0
+    private(set) package var candidate: Int {
+        get {
+            _swiftTLAState_candidate
+        }
+        set {
+            _swiftTLAState_candidate = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_candidate
+        }
+    }
     /// The goal has a level.
-    private(set) package var found: Bool = false
+    private(set) package var found: Bool {
+        get {
+            _swiftTLAState_found
+        }
+        set {
+            _swiftTLAState_found = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_found
+        }
+    }
     /// The next state to write into the trace, zero when there is none.
-    private(set) package var walker: Int = 0
+    private(set) package var walker: Int {
+        get {
+            _swiftTLAState_walker
+        }
+        set {
+            _swiftTLAState_walker = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_walker
+        }
+    }
     /// The trace from an initial state to the goal. Empty until the goal is found; then one entry for each
     /// level of the goal, zero until written.
-    private(set) package var trace: [Int] = []
+    private(set) package var trace: [Int] {
+        get {
+            _swiftTLAState_trace
+        }
+        set {
+            _swiftTLAState_trace = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_trace
+        }
+    }
     /// For each entry of `trace`, the position in `targets` of the edge that leads to it. Zero for the
     /// initial state and for an entry not yet written.
-    private(set) package var traceEdges: [Int] = []
+    private(set) package var traceEdges: [Int] {
+        get {
+            _swiftTLAState_traceEdges
+        }
+        set {
+            _swiftTLAState_traceEdges = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_traceEdges
+        }
+    }
 
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int) {
+        self._swiftTLAState_queue = Self._swiftTLAStart_queue
+        self._swiftTLAState_admitted = Self._swiftTLAStart_admitted
+        self._swiftTLAState_head = Self._swiftTLAStart_head
+        self._swiftTLAState_current = Self._swiftTLAStart_current
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
+        self._swiftTLAState_candidate = Self._swiftTLAStart_candidate
+        self._swiftTLAState_found = Self._swiftTLAStart_found
+        self._swiftTLAState_walker = Self._swiftTLAStart_walker
+        self._swiftTLAState_trace = Self._swiftTLAStart_trace
+        self._swiftTLAState_traceEdges = Self._swiftTLAStart_traceEdges
         self.stateCount = stateCount
         self.offsets = offsets
         self.targets = targets
@@ -394,25 +504,20 @@ package struct ShortestTraceSearch {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State {
+    package struct State : SwiftTLA._AuthoredModelState {
         package var level: [Int]
         package var parent: [Int]
         package var parentEdge: [Int]
-        package var queue: [Int] = []
-        package var admitted: Int = 0
-        package var head: Int = 0
-        package var current: Int = 0
-        package var edge: Int = 0
-        package var candidate: Int = 0
-        package var found: Bool = false
-        package var walker: Int = 0
-        package var trace: [Int] = []
-        package var traceEdges: [Int] = []
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = ShortestTraceSearch(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
+        package var queue: [Int]
+        package var admitted: Int
+        package var head: Int
+        package var current: Int
+        package var edge: Int
+        package var candidate: Int
+        package var found: Bool
+        package var walker: Int
+        package var trace: [Int]
+        package var traceEdges: [Int]
         public init(level: [Int], parent: [Int], parentEdge: [Int], queue: [Int] = [], admitted: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, candidate: Int = 0, found: Bool = false, walker: Int = 0, trace: [Int] = [], traceEdges: [Int] = []) {
             self.level = level
             self.parent = parent
@@ -428,15 +533,16 @@ package struct ShortestTraceSearch {
             self.trace = trace
             self.traceEdges = traceEdges
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.level: .init(swiftName: "level", formalName: "level"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.parentEdge: .init(swiftName: "parentEdge", formalName: "parentEdge"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.trace: .init(swiftName: "trace", formalName: "trace"), \State.traceEdges: .init(swiftName: "traceEdges", formalName: "traceEdges")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.level: "level", \State.parent: "parent", \State.parentEdge: "parentEdge", \State.queue: "queue", \State.admitted: "admitted", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.candidate: "candidate", \State.found: "found", \State.walker: "walker", \State.trace: "trace", \State.traceEdges: "traceEdges"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ShortestTraceSearch(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -2443,16 +2549,76 @@ package struct ShortestTraceSearch {
         self.level = level
         self.parent = parent
         self.parentEdge = parentEdge
-        self.queue = queue
-        self.admitted = admitted
-        self.head = head
-        self.current = current
-        self.edge = edge
-        self.candidate = candidate
-        self.found = found
-        self.walker = walker
-        self.trace = trace
-        self.traceEdges = traceEdges
+        self._swiftTLAState_queue = queue
+        self._swiftTLAState_admitted = admitted
+        self._swiftTLAState_head = head
+        self._swiftTLAState_current = current
+        self._swiftTLAState_edge = edge
+        self._swiftTLAState_candidate = candidate
+        self._swiftTLAState_found = found
+        self._swiftTLAState_walker = walker
+        self._swiftTLAState_trace = trace
+        self._swiftTLAState_traceEdges = traceEdges
+    }
+
+    private var _swiftTLAState_queue: [Int]
+
+    private static var _swiftTLAStart_queue: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_admitted: Int
+
+    private static var _swiftTLAStart_admitted: Int {
+        0
+    }
+
+    private var _swiftTLAState_head: Int
+
+    private static var _swiftTLAStart_head: Int {
+        0
+    }
+
+    private var _swiftTLAState_current: Int
+
+    private static var _swiftTLAStart_current: Int {
+        0
+    }
+
+    private var _swiftTLAState_edge: Int
+
+    private static var _swiftTLAStart_edge: Int {
+        0
+    }
+
+    private var _swiftTLAState_candidate: Int
+
+    private static var _swiftTLAStart_candidate: Int {
+        0
+    }
+
+    private var _swiftTLAState_found: Bool
+
+    private static var _swiftTLAStart_found: Bool {
+        false
+    }
+
+    private var _swiftTLAState_walker: Int
+
+    private static var _swiftTLAStart_walker: Int {
+        0
+    }
+
+    private var _swiftTLAState_trace: [Int]
+
+    private static var _swiftTLAStart_trace: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_traceEdges: [Int]
+
+    private static var _swiftTLAStart_traceEdges: [Int] {
+        []
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -2474,7 +2640,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("462f6425eb2a7373ba4fbabe7fe3510c0928b06f34f8775dbfd73e2eee0502ba", _build, [])
+        return ("2177838c01c69b1abe0e68ad11778578c9c1a65ba529de183af25ef91afcb21b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2513,9 +2679,6 @@ extension ShortestTraceSearch.Configuration {
     package var stepBound: Int { initial.count + targets.count + 3 * stateCount + 4 }
 }
 
-extension ShortestTraceSearch.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ShortestTraceSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2527,16 +2690,16 @@ extension ShortestTraceSearch {
         self.`level` = _swiftTLAState.`level`
         self.`parent` = _swiftTLAState.`parent`
         self.`parentEdge` = _swiftTLAState.`parentEdge`
-        self.`queue` = _swiftTLAState.`queue`
-        self.`admitted` = _swiftTLAState.`admitted`
-        self.`head` = _swiftTLAState.`head`
-        self.`current` = _swiftTLAState.`current`
-        self.`edge` = _swiftTLAState.`edge`
-        self.`candidate` = _swiftTLAState.`candidate`
-        self.`found` = _swiftTLAState.`found`
-        self.`walker` = _swiftTLAState.`walker`
-        self.`trace` = _swiftTLAState.`trace`
-        self.`traceEdges` = _swiftTLAState.`traceEdges`
+        self.`_swiftTLAState_queue` = _swiftTLAState.`queue`
+        self.`_swiftTLAState_admitted` = _swiftTLAState.`admitted`
+        self.`_swiftTLAState_head` = _swiftTLAState.`head`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_candidate` = _swiftTLAState.`candidate`
+        self.`_swiftTLAState_found` = _swiftTLAState.`found`
+        self.`_swiftTLAState_walker` = _swiftTLAState.`walker`
+        self.`_swiftTLAState_trace` = _swiftTLAState.`trace`
+        self.`_swiftTLAState_traceEdges` = _swiftTLAState.`traceEdges`
         self.`stateCount` = _swiftTLAConfiguration.`stateCount`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`targets` = _swiftTLAConfiguration.`targets`

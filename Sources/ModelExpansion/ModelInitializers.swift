@@ -5,6 +5,13 @@ import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
 
 extension ModelExpansion {
+    static func memberDefaults(_ members: [WiredSystemSyntax.System.Member]) -> [String] {
+        members.compactMap { member in
+            guard member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer != nil else { return nil }
+            return "self._\(member.handle) = Self._swiftTLAStart_\(member.handle)"
+        }
+    }
+
     /// A refinement builds a value of another model in the module, with each setting and state property
     /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
     static func modelInitializers(
@@ -22,13 +29,17 @@ extension ModelExpansion {
         // access to it, and an owned or linked property stores its value in a private backing field.
         // Swift's memberwise initializer is internal at most, so another module builds a public or package model
         // only through an initializer the macro writes (`outsideAccess`).
-        let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { field in
+        let defaults = stored.filter { $0.binding.initializer != nil }.map {
+            "self.\($0.backingName) = Self._swiftTLAStart_\($0.name)"
+        }
+        let needsInitializer = !defaults.isEmpty || positionType != nil || !authored.isEmpty || stored.contains { field in
             heldNames.contains(field.name) || field.variable.modifiers.contains {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
         } || outsideAccess(model) != nil
         guard needsInitializer || projectsState else { return [] }
 
+        var projection: [DeclSyntax] = []
         var fields: [InitializerField] = []
         for property in stored {
             let binding = property.binding, name = property.identifier
@@ -56,11 +67,17 @@ extension ModelExpansion {
                 input = type
                 value = name.text
             }
-            let storage = member != nil ? "_" + name.sourceIdentifierName : name.text
+            if member == nil, var start = binding.initializer?.value {
+                if let macro = start.as(MacroExpansionExprSyntax.self), macro.macroName.text == "anyOf" {
+                    start = ModelWord.anyOf.expression(of: macro)
+                }
+                projection.append("private var \(raw: property.backingName): \(raw: type)")
+                projection.append("private static var _swiftTLAStart_\(raw: property.name): \(raw: type) { \(start) }")
+            }
+            let storage = property.backingName == property.name ? name.text : property.backingName
             fields.append(InitializerField(name: name, type: input, setting: property.setting,
                 assignment: "self.\(storage) = \(value)"))
         }
-        var projection: [DeclSyntax] = []
         if projectsState {
             projection.append(Self.projection(fields, carriesStorage: carriesStorage))
         }
@@ -77,14 +94,15 @@ extension ModelExpansion {
         let settings = fields.filter(\.setting)
         func initializer(_ parameters: [InitializerField]) -> DeclSyntax {
             let inputs = parameters.map { "\($0.name.text): \($0.type)" }.joined(separator: ", ")
-            let assignments = parameters.map(\.assignment).joined(separator: "\n")
+            let starts = parameters.count == settings.count ? defaults : []
+            let assignments = (starts + parameters.map(\.assignment)).joined(separator: "\n")
             // The settings-only start is the one another module builds the struct with (`outsideAccess`).
             let start = links.isEmpty && parameters.map(\.name.text) == settings.map(\.name.text)
             let access = start ? outsideAccess(model).map { $0 + " " } ?? "" : ""
             return "\(raw: access)init(\(raw: inputs)) { \(raw: assignments) }"
         }
         // Adding a member initializer suppresses the synthesized start. Keep its settings-only call
-        // and let Swift evaluate the authored property defaults there.
+        // and evaluate the authored defaults only there.
         if authored.isEmpty, fields.count != settings.count {
             signatures.insert(settings, at: 0)
         }
@@ -96,7 +114,7 @@ extension ModelExpansion {
         let parameters = settings.map { "\($0.name.text): \($0.type)" } + links.map {
             "\($0.handle): Swift.KeyPath<_Owner, SwiftTLA.LinkedDoor<\($0.typeName)>>"
         }
-        let body = authored.isEmpty ? settings.map(\.assignment).joined(separator: "\n")
+        let body = authored.isEmpty ? (defaults + settings.map(\.assignment)).joined(separator: "\n")
             : "self.init(" + settings.map { "\($0.name.text): \($0.name.text)" }.joined(separator: ", ") + ")"
         let bound: DeclSyntax = "init<_Owner>(\(raw: parameters.joined(separator: ", "))) { \(raw: body) }"
         return needed.map { parameters -> DeclSyntax in
@@ -169,7 +187,7 @@ extension ModelExpansion {
     /// The extension preserves Swift's memberwise initializer on the original struct.
     static func loadingInitializer(_ storage: Gate.NativeStorage, members: [WiredSystemSyntax.System.Member] = []) -> String {
         var parameters = ["_swiftTLALoading _swiftTLAState: State"]
-        var assignments = storage.state.map { "self.`\($0)` = _swiftTLAState.`\($0)`" }
+        var assignments = storage.state.map { "self.`\(storage.storedName($0))` = _swiftTLAState.`\($0)`" }
         if !storage.settings.isEmpty {
             parameters.append("configuration _swiftTLAConfiguration: Configuration")
             assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
@@ -177,6 +195,7 @@ extension ModelExpansion {
         // The own machine holds no member. The system replaces each one from its snapshot when it loads the whole
         // model. Until then a member that the authored init builds is a stand-in: a linked member gets an empty door,
         // and an owned member is built with the same arguments as in the authored init.
+        assignments += memberDefaults(members)
         for member in members where member.initializedInInit {
             if member.isLinked {
                 assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")

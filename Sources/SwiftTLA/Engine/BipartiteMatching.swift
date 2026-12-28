@@ -68,19 +68,85 @@ struct BipartiteMatching {
     /// entered it last.
     private(set) var cursor: [Int]
     /// The left vertex of the current round. Every left vertex before it has a partner.
-    private(set) var root: Int = 0
+    private(set) var root: Int {
+        get {
+            _swiftTLAState_root
+        }
+        set {
+            _swiftTLAState_root = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_root
+        }
+    }
     /// The left vertex whose candidates are being read; zero between two rounds.
-    private(set) var current: Int = 0
+    private(set) var current: Int {
+        get {
+            _swiftTLAState_current
+        }
+        set {
+            _swiftTLAState_current = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_current
+        }
+    }
     /// The candidate read last.
-    private(set) var candidate: Int = 0
+    private(set) var candidate: Int {
+        get {
+            _swiftTLAState_candidate
+        }
+        set {
+            _swiftTLAState_candidate = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_candidate
+        }
+    }
     /// While a path is augmented: the left vertex that takes `gift`. Zero otherwise.
-    private(set) var walker: Int = 0
+    private(set) var walker: Int {
+        get {
+            _swiftTLAState_walker
+        }
+        set {
+            _swiftTLAState_walker = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_walker
+        }
+    }
     /// While a path is augmented: the right vertex `walker` takes. Zero otherwise.
-    private(set) var gift: Int = 0
+    private(set) var gift: Int {
+        get {
+            _swiftTLAState_gift
+        }
+        set {
+            _swiftTLAState_gift = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_gift
+        }
+    }
     /// The root has no augmenting path.
-    private(set) var failed: Bool = false
+    private(set) var failed: Bool {
+        get {
+            _swiftTLAState_failed
+        }
+        set {
+            _swiftTLAState_failed = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_failed
+        }
+    }
 
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int]) {
+        self._swiftTLAState_root = Self._swiftTLAStart_root
+        self._swiftTLAState_current = Self._swiftTLAStart_current
+        self._swiftTLAState_candidate = Self._swiftTLAStart_candidate
+        self._swiftTLAState_walker = Self._swiftTLAStart_walker
+        self._swiftTLAState_gift = Self._swiftTLAStart_gift
+        self._swiftTLAState_failed = Self._swiftTLAStart_failed
         self.leftCount = leftCount
         self.rightCount = rightCount
         self.offsets = offsets
@@ -301,24 +367,19 @@ struct BipartiteMatching {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    struct State {
+    struct State : SwiftTLA._AuthoredModelState {
         var partner: [Int]
         var owner: [Int]
         var seen: [Int]
         var from: [Int]
         var via: [Int]
         var cursor: [Int]
-        var root: Int = 0
-        var current: Int = 0
-        var candidate: Int = 0
-        var walker: Int = 0
-        var gift: Int = 0
-        var failed: Bool = false
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = BipartiteMatching(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
+        var root: Int
+        var current: Int
+        var candidate: Int
+        var walker: Int
+        var gift: Int
+        var failed: Bool
         public init(partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int = 0, current: Int = 0, candidate: Int = 0, walker: Int = 0, gift: Int = 0, failed: Bool = false) {
             self.partner = partner
             self.owner = owner
@@ -333,15 +394,16 @@ struct BipartiteMatching {
             self.gift = gift
             self.failed = failed
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.partner: .init(swiftName: "partner", formalName: "partner"), \State.owner: .init(swiftName: "owner", formalName: "owner"), \State.seen: .init(swiftName: "seen", formalName: "seen"), \State.from: .init(swiftName: "from", formalName: "from"), \State.via: .init(swiftName: "via", formalName: "via"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.gift: .init(swiftName: "gift", formalName: "gift"), \State.failed: .init(swiftName: "failed", formalName: "failed")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.partner: "partner", \State.owner: "owner", \State.seen: "seen", \State.from: "from", \State.via: "via", \State.cursor: "cursor", \State.root: "root", \State.current: "current", \State.candidate: "candidate", \State.walker: "walker", \State.gift: "gift", \State.failed: "failed"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = BipartiteMatching(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -1999,12 +2061,48 @@ struct BipartiteMatching {
         self.from = from
         self.via = via
         self.cursor = cursor
-        self.root = root
-        self.current = current
-        self.candidate = candidate
-        self.walker = walker
-        self.gift = gift
-        self.failed = failed
+        self._swiftTLAState_root = root
+        self._swiftTLAState_current = current
+        self._swiftTLAState_candidate = candidate
+        self._swiftTLAState_walker = walker
+        self._swiftTLAState_gift = gift
+        self._swiftTLAState_failed = failed
+    }
+
+    private var _swiftTLAState_root: Int
+
+    private static var _swiftTLAStart_root: Int {
+        0
+    }
+
+    private var _swiftTLAState_current: Int
+
+    private static var _swiftTLAStart_current: Int {
+        0
+    }
+
+    private var _swiftTLAState_candidate: Int
+
+    private static var _swiftTLAStart_candidate: Int {
+        0
+    }
+
+    private var _swiftTLAState_walker: Int
+
+    private static var _swiftTLAStart_walker: Int {
+        0
+    }
+
+    private var _swiftTLAState_gift: Int
+
+    private static var _swiftTLAStart_gift: Int {
+        0
+    }
+
+    private var _swiftTLAState_failed: Bool
+
+    private static var _swiftTLAStart_failed: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -2026,7 +2124,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("e446af432783d3d0aab8816d644b7bf00f034776ea9c35331260dbca29954d63", _build, [])
+        return ("79fddd32240363a40a7fcd7204ee218ae2821a32181a8f58e55bdf2d4d2e35e4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2074,9 +2172,6 @@ extension BipartiteMatching.Configuration {
     var stepBound: Int { leftCount * (targets.count + 2 * leftCount + 2) + 2 }
 }
 
-extension BipartiteMatching.State: SwiftTLA._AuthoredModelState {
-}
-
 extension BipartiteMatching.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2091,12 +2186,12 @@ extension BipartiteMatching {
         self.`from` = _swiftTLAState.`from`
         self.`via` = _swiftTLAState.`via`
         self.`cursor` = _swiftTLAState.`cursor`
-        self.`root` = _swiftTLAState.`root`
-        self.`current` = _swiftTLAState.`current`
-        self.`candidate` = _swiftTLAState.`candidate`
-        self.`walker` = _swiftTLAState.`walker`
-        self.`gift` = _swiftTLAState.`gift`
-        self.`failed` = _swiftTLAState.`failed`
+        self.`_swiftTLAState_root` = _swiftTLAState.`root`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_candidate` = _swiftTLAState.`candidate`
+        self.`_swiftTLAState_walker` = _swiftTLAState.`walker`
+        self.`_swiftTLAState_gift` = _swiftTLAState.`gift`
+        self.`_swiftTLAState_failed` = _swiftTLAState.`failed`
         self.`leftCount` = _swiftTLAConfiguration.`leftCount`
         self.`rightCount` = _swiftTLAConfiguration.`rightCount`
         self.`offsets` = _swiftTLAConfiguration.`offsets`

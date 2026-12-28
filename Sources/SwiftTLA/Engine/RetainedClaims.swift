@@ -139,10 +139,21 @@ struct RetainedClaims {
     }
 
     private var _review: ProjectionReview
-    private(set) var published = false
+    private(set) var published: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_published
+        }
+        set {
+            _swiftTLAState_published = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_published
+        }
+    }
 
     init(initialAllowed: [Bool], offsets: [Int], targets: [Int], redirects: Set<Int>, projections: [Int],
          fairnessCount: Int, scope: ProjectionScope, fairnessUnavailable: Bool) {
+        self._swiftTLAState_published = Self._swiftTLAStart_published
         self.initialAllowed = initialAllowed
         self.offsets = offsets
         self.targets = targets
@@ -152,8 +163,8 @@ struct RetainedClaims {
         self.scope = scope
         self.fairnessUnavailable = fairnessUnavailable
         review = ProjectionReview(initialAllowed: initialAllowed, offsets: offsets, targets: targets,
-            redirects: redirects, projections: projections, fairnessCount: fairnessCount, scope: scope,
-            fairnessUnavailable: fairnessUnavailable)
+                    redirects: redirects, projections: projections, fairnessCount: fairnessCount, scope: scope,
+                    fairnessUnavailable: fairnessUnavailable)
     }
 
     private static func run() async throws {
@@ -206,19 +217,15 @@ struct RetainedClaims {
 
     var answers: TemporalProperty { .eventually(published && review.phase == .done) }
 
-    struct State {
-        var published = false
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var published : SwiftTLA.TLAValue.BooleanLiteralType
         public init(published: SwiftTLA.TLAValue.BooleanLiteralType = false) {
             self.published = published
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.published: .init(swiftName: "published", formalName: "published")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.published: "published"]
         }
@@ -424,7 +431,7 @@ struct RetainedClaims {
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _model = SwiftTLA._buildAuthoredModel {
+                let _model = SwiftTLA._withInitialBindings([]) {
                     RetainedClaims(initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
                 }
                 let _start = State(published: _model.published)
@@ -530,11 +537,12 @@ struct RetainedClaims {
                 })
 
         }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> RetainedClaims {
-            var model = SwiftTLA._buildAuthoredModel {
-                RetainedClaims(_swiftTLALoading: state.state, configuration: configuration)
-            }
+        fileprivate static func _restoreControl(_ state: Snapshot, into model: inout RetainedClaims) {
             model._swiftTLAArriving = state._value__swiftTLA_effects_1
+        }
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> RetainedClaims {
+            var model = RetainedClaims(_swiftTLALoading: state.state, configuration: configuration)
+            Self._restoreControl(state, into: &model)
             return model
         }
         @_documentation(visibility: internal)
@@ -1348,13 +1356,11 @@ struct RetainedClaims {
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-        let _own = try OwnMachine.initialMachines(configuration: _configuration).map {
-            try $0._systemStep().member._systemModel()
-        }
+        let _own = try OwnMachine.initialMachines(configuration: _configuration)
         let _part0 = try ProjectionReview._initialValues(configuration: .init(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
-            var _root = _own[_indices[0]]
-            _root.`_review` = _part0[_indices[1]]
+            var _root = RetainedClaims(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]].state, review: _part0[_indices[1]])
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
             return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
@@ -1795,14 +1801,15 @@ struct RetainedClaims {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> RetainedClaims {
-            try SwiftTLA._buildAuthoredModel { () throws -> RetainedClaims in
-                var _system = try _models.model(0, as: RetainedClaims.OwnMachine.self)
-                _system.`_review` = try _models.model(1, as: ProjectionReview.Machine.self)
-                if let _idle = _models._isIdle {
-                    _system._swiftTLAIsIdle = _idle
-                }
-                return _system
+            let _owner = try _models._ownMachine(as: RetainedClaims.OwnMachine.self)
+            let _configuration = try _models._configuration(as: Configuration.self)
+            let _saved1 = try _models.model(1, as: ProjectionReview.Machine.self)
+            var _system = RetainedClaims(_swiftTLASystemLoading: _configuration, _state: _owner.state, review: _saved1)
+            RetainedClaims.OwnMachine._restoreControl(_owner.snapshot, into: &_system)
+            if let _idle = _models._isIdle {
+                _system._swiftTLAIsIdle = _idle
             }
+            return _system
         }
 
 
@@ -2107,7 +2114,13 @@ struct RetainedClaims {
         self.scope = scope
         self.fairnessUnavailable = fairnessUnavailable
         self._review = review
-        self.published = published
+        self._swiftTLAState_published = published
+    }
+
+    private var _swiftTLAState_published: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_published: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     @_documentation(visibility: internal)
@@ -2118,7 +2131,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("b73504728beba12521d99d46f1dcc2fd8a95dcb936e2f5ca5cc83c1a6b84053d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("174588c3ea00d8c5623c8b66428ed3accd4dcae74c652b72ee1e0ebf41697210", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2152,9 +2165,6 @@ struct RetainedClaims {
     }
 }
 
-extension RetainedClaims.State: SwiftTLA._AuthoredModelState {
-}
-
 extension RetainedClaims: SwiftTLA.SystemMemberModel {
 }
 
@@ -2165,8 +2175,23 @@ extension RetainedClaims: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension RetainedClaims {
+    fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, review _swiftTLAMember0: ProjectionReview) {
+        self.`_swiftTLAState_published` = _swiftTLAState.`published`
+        self.`initialAllowed` = _swiftTLAConfiguration.`initialAllowed`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+        self.`redirects` = _swiftTLAConfiguration.`redirects`
+        self.`projections` = _swiftTLAConfiguration.`projections`
+        self.`fairnessCount` = _swiftTLAConfiguration.`fairnessCount`
+        self.`scope` = _swiftTLAConfiguration.`scope`
+        self.`fairnessUnavailable` = _swiftTLAConfiguration.`fairnessUnavailable`
+        self.`_review` = _swiftTLAMember0
+    }
+}
+
+extension RetainedClaims {
     private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`published` = _swiftTLAState.`published`
+        self.`_swiftTLAState_published` = _swiftTLAState.`published`
         self.`initialAllowed` = _swiftTLAConfiguration.`initialAllowed`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`targets` = _swiftTLAConfiguration.`targets`

@@ -82,21 +82,98 @@ package struct ChoiceEnumeration {
     package let first: [Int]
 
     /// The script of the run in progress.
-    private(set) package var script: [Int] = []
+    private(set) package var script: [Int] {
+        get {
+            _swiftTLAState_script
+        }
+        set {
+            _swiftTLAState_script = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_script
+        }
+    }
     /// The indices the run in progress has taken, in order.
-    private(set) package var taken: [Int] = []
+    private(set) package var taken: [Int] {
+        get {
+            _swiftTLAState_taken
+        }
+        set {
+            _swiftTLAState_taken = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_taken
+        }
+    }
     /// The number of values each choice of the run in progress offered.
-    private(set) package var sizes: [Int] = []
+    private(set) package var sizes: [Int] {
+        get {
+            _swiftTLAState_sizes
+        }
+        set {
+            _swiftTLAState_sizes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_sizes
+        }
+    }
     /// Number of cached choice-order slots. A cache entry survives only while the choices before it stay the same.
-    private(set) package var orderCount: Int = 0
-    private(set) package var orderNodes: [Int] = []
+    private(set) package var orderCount: Int {
+        get {
+            _swiftTLAState_orderCount
+        }
+        set {
+            _swiftTLAState_orderCount = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_orderCount
+        }
+    }
+    private(set) package var orderNodes: [Int] {
+        get {
+            _swiftTLAState_orderNodes
+        }
+        set {
+            _swiftTLAState_orderNodes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_orderNodes
+        }
+    }
     /// The node the run in progress has reached.
-    private(set) package var node: Int = 1
+    private(set) package var node: Int {
+        get {
+            _swiftTLAState_node
+        }
+        set {
+            _swiftTLAState_node = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_node
+        }
+    }
     /// For each node, the number of runs that ended there.
     private(set) package var ended: [Int]
-    private(set) package var phase: Phase = .running
+    private(set) package var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
 
     init(offered: [Int], first: [Int]) {
+        self._swiftTLAState_script = Self._swiftTLAStart_script
+        self._swiftTLAState_taken = Self._swiftTLAStart_taken
+        self._swiftTLAState_sizes = Self._swiftTLAStart_sizes
+        self._swiftTLAState_orderCount = Self._swiftTLAStart_orderCount
+        self._swiftTLAState_orderNodes = Self._swiftTLAStart_orderNodes
+        self._swiftTLAState_node = Self._swiftTLAStart_node
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
         self.offered = offered
         self.first = first
         ended = Array(repeating: 0, count: offered.count)
@@ -225,15 +302,32 @@ package struct ChoiceEnumeration {
 
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    package struct State {
-        package var script: [Int] = []
-        package var taken: [Int] = []
-        package var sizes: [Int] = []
-        package var orderCount: Int = 0
-        package var orderNodes: [Int] = []
-        package var node: Int = 1
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var script: [Int]
+        package var taken: [Int]
+        package var sizes: [Int]
+        package var orderCount: Int
+        package var orderNodes: [Int]
+        package var node: Int
         package var ended: [Int]
-        package var phase: Phase = .running
+        package var phase: Phase
+        public init(script: [Int] = [], taken: [Int] = [], sizes: [Int] = [], orderCount: Int = 0, orderNodes: [Int] = [], node: Int = 1, ended: [Int], phase: Phase = .running) {
+            self.script = script
+            self.taken = taken
+            self.sizes = sizes
+            self.orderCount = orderCount
+            self.orderNodes = orderNodes
+            self.node = node
+            self.ended = ended
+            self.phase = phase
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.script: .init(swiftName: "script", formalName: "script"), \State.taken: .init(swiftName: "taken", formalName: "taken"), \State.sizes: .init(swiftName: "sizes", formalName: "sizes"), \State.orderCount: .init(swiftName: "orderCount", formalName: "orderCount"), \State.orderNodes: .init(swiftName: "orderNodes", formalName: "orderNodes"), \State.node: .init(swiftName: "node", formalName: "node"), \State.ended: .init(swiftName: "ended", formalName: "ended"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.script: "script", \State.taken: "taken", \State.sizes: "sizes", \State.orderCount: "orderCount", \State.orderNodes: "orderNodes", \State.node: "node", \State.ended: "ended", \State.phase: "phase"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ChoiceEnumeration(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -254,27 +348,6 @@ package struct ChoiceEnumeration {
                 _all = false
             }
             return _all
-        }
-
-        public init(script: [Int] = [], taken: [Int] = [], sizes: [Int] = [], orderCount: Int = 0, orderNodes: [Int] = [], node: Int = 1, ended: [Int], phase: Phase = .running) {
-            self.script = script
-            self.taken = taken
-            self.sizes = sizes
-            self.orderCount = orderCount
-            self.orderNodes = orderNodes
-            self.node = node
-            self.ended = ended
-            self.phase = phase
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.script: .init(swiftName: "script", formalName: "script"), \State.taken: .init(swiftName: "taken", formalName: "taken"), \State.sizes: .init(swiftName: "sizes", formalName: "sizes"), \State.orderCount: .init(swiftName: "orderCount", formalName: "orderCount"), \State.orderNodes: .init(swiftName: "orderNodes", formalName: "orderNodes"), \State.node: .init(swiftName: "node", formalName: "node"), \State.ended: .init(swiftName: "ended", formalName: "ended"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.script: "script", \State.taken: "taken", \State.sizes: "sizes", \State.orderCount: "orderCount", \State.orderNodes: "orderNodes", \State.node: "node", \State.ended: "ended", \State.phase: "phase"]
         }
     }
 
@@ -1352,14 +1425,56 @@ package struct ChoiceEnumeration {
     init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {
         self.offered = offered
         self.first = first
-        self.script = script
-        self.taken = taken
-        self.sizes = sizes
-        self.orderCount = orderCount
-        self.orderNodes = orderNodes
-        self.node = node
+        self._swiftTLAState_script = script
+        self._swiftTLAState_taken = taken
+        self._swiftTLAState_sizes = sizes
+        self._swiftTLAState_orderCount = orderCount
+        self._swiftTLAState_orderNodes = orderNodes
+        self._swiftTLAState_node = node
         self.ended = ended
-        self.phase = phase
+        self._swiftTLAState_phase = phase
+    }
+
+    private var _swiftTLAState_script: [Int]
+
+    private static var _swiftTLAStart_script: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_taken: [Int]
+
+    private static var _swiftTLAStart_taken: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_sizes: [Int]
+
+    private static var _swiftTLAStart_sizes: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_orderCount: Int
+
+    private static var _swiftTLAStart_orderCount: Int {
+        0
+    }
+
+    private var _swiftTLAState_orderNodes: [Int]
+
+    private static var _swiftTLAStart_orderNodes: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_node: Int
+
+    private static var _swiftTLAStart_node: Int {
+        1
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .running
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1381,7 +1496,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("fd82e7e3bf44ab354b7a9a6002b6ff7066a2635eeae2499acd7c9224e172a377", _build, [])
+        return ("03cd6c8339261a547d47cd46f155c0d0055af7d24c4927bfd213086ecf384183", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1416,9 +1531,6 @@ package struct ChoiceEnumeration {
 extension ChoiceEnumeration.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ChoiceEnumeration.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ChoiceEnumeration.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1427,14 +1539,14 @@ extension ChoiceEnumeration: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberMode
 
 extension ChoiceEnumeration {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`script` = _swiftTLAState.`script`
-        self.`taken` = _swiftTLAState.`taken`
-        self.`sizes` = _swiftTLAState.`sizes`
-        self.`orderCount` = _swiftTLAState.`orderCount`
-        self.`orderNodes` = _swiftTLAState.`orderNodes`
-        self.`node` = _swiftTLAState.`node`
+        self.`_swiftTLAState_script` = _swiftTLAState.`script`
+        self.`_swiftTLAState_taken` = _swiftTLAState.`taken`
+        self.`_swiftTLAState_sizes` = _swiftTLAState.`sizes`
+        self.`_swiftTLAState_orderCount` = _swiftTLAState.`orderCount`
+        self.`_swiftTLAState_orderNodes` = _swiftTLAState.`orderNodes`
+        self.`_swiftTLAState_node` = _swiftTLAState.`node`
         self.`ended` = _swiftTLAState.`ended`
-        self.`phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
         self.`offered` = _swiftTLAConfiguration.`offered`
         self.`first` = _swiftTLAConfiguration.`first`
     }

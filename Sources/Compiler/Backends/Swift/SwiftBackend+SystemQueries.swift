@@ -1,4 +1,5 @@
 import SwiftSyntax
+import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
 
 extension SwiftBackend {
@@ -99,11 +100,12 @@ extension SwiftBackend {
             let variables = own?.api.variables ?? []
             var loads: [String] = []
             var projected: [String] = []
-            if !variables.isEmpty {
+            if let part = system.own, !variables.isEmpty {
+                let storage = Gate.NativeStorage(part.view, checked: part.storage)
                 projected.append("\(ownName): try parts._ownMachine(as: \(owner).\(ownMachineName).self).state")
                 let parts = variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }
                 fields.append((ownName, "\(owner).State", "\(owner).State(\(parts.joined(separator: ", ")))"))
-                loads += variables.map { "self.\($0.swiftIdentifier) = _state.\(ownName).\($0.swiftIdentifier)" }
+                loads += variables.map { "self.`\(storage.storedName($0.argumentLabel))` = _state.\(ownName).\($0.swiftIdentifier)" }
             }
             for (offset, member) in system.members.enumerated() where !member.isLinked {
                 let machine = member.typeName + ".Machine", field = member.handle
@@ -133,7 +135,7 @@ extension SwiftBackend {
             let load = complete ? "private init(_swiftTLAOwned _state: OwnedState) {\n" + loads.joined(separator: "\n") + "\n}" : ""
             let build = complete ? """
                 public static func _ownedModel(_ state: _OwnedState) -> Model {
-                    SwiftTLA._buildAuthoredModel { Model(_swiftTLAOwned: state) }
+                    Model(_swiftTLAOwned: state)
                 }
                 """ : ""
             return ("""

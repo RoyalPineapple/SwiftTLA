@@ -33,7 +33,7 @@ struct StateDeclarationNamesTests {
             let program = model.program
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.variables.first?.argumentLabel == name)
-            // The compiler passes the formal name to the State macro (`@_TLAState(formalNames:)`), which writes the field identity.
+            // The generated state record carries the same formal identity as the export.
             let file = try AuthoredSwiftSource.parse(source)
             let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
                 file: .init(moduleName: "GeneratedConsumer", fullFilePath: "BoundStateNames.swift")

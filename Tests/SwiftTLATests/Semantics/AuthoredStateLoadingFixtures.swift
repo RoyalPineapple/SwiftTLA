@@ -47,7 +47,6 @@ struct DividingStartProcessModel {
     @Invariant var visitsFollowPosition: Bool { visits == 2 || position != .finished }
 }
 
-
 @TLAModel
 struct CheckedOfferStart {
     let order: [Int]
@@ -80,4 +79,11 @@ struct DependentEmptyStart {
         try #when(value > 0)
         value = 0
     }
+}
+
+@TLAModel
+struct MissingStartElement {
+    private(set) var value: Int = [13][1]
+    @Action mutating func clear() { value = 0 }
+    @Invariant var nonnegative: Bool { value >= 0 }
 }

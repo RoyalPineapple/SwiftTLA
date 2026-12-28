@@ -185,10 +185,50 @@ package struct FiniteDomainOperations {
     let requested: Int
     let sample: Bool
 
-    private(set) var phase: Phase = .start
-    private(set) var rank: Int = 0
-    private(set) var points: Set<[Int]> = []
-    private(set) var picked: Set<Int> = []
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) var rank: Int {
+        get {
+            _swiftTLAState_rank
+        }
+        set {
+            _swiftTLAState_rank = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_rank
+        }
+    }
+    private(set) var points: Set<[Int]> {
+        get {
+            _swiftTLAState_points
+        }
+        set {
+            _swiftTLAState_points = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_points
+        }
+    }
+    private(set) var picked: Set<Int> {
+        get {
+            _swiftTLAState_picked
+        }
+        set {
+            _swiftTLAState_picked = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_picked
+        }
+    }
 
     var validConfiguration: Bool {
         dimensions >= 0 && radix >= 0 && bound >= 1 && requested >= 0 && cardinality >= 0
@@ -305,11 +345,24 @@ package struct FiniteDomainOperations {
     }
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    package struct State {
-        var phase: Phase = .start
-        var rank: Int = 0
-        var points: Set<[Int]> = []
-        var picked: Set<Int> = []
+    package struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var rank: Int
+        var points: Set<[Int]>
+        var picked: Set<Int>
+        public init(phase: Phase = .start, rank: Int = 0, points: Set<[Int]> = [], picked: Set<Int> = []) {
+            self.phase = phase
+            self.rank = rank
+            self.points = points
+            self.picked = picked
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank__2"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.phase: "phase", \State.rank: "rank", \State.points: "points", \State.picked: "picked"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = FiniteDomainOperations(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -336,23 +389,6 @@ package struct FiniteDomainOperations {
                 _all = false
             }
             return _all
-        }
-
-        public init(phase: Phase = .start, rank: Int = 0, points: Set<[Int]> = [], picked: Set<Int> = []) {
-            self.phase = phase
-            self.rank = rank
-            self.points = points
-            self.picked = picked
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.rank: .init(swiftName: "rank", formalName: "rank__2"), \State.points: .init(swiftName: "points", formalName: "points"), \State.picked: .init(swiftName: "picked", formalName: "picked")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.rank: "rank", \State.points: "points", \State.picked: "picked"]
         }
     }
 
@@ -1641,6 +1677,54 @@ package struct FiniteDomainOperations {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
+    init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_rank = Self._swiftTLAStart_rank
+        self._swiftTLAState_points = Self._swiftTLAStart_points
+        self._swiftTLAState_picked = Self._swiftTLAStart_picked
+        self.dimensions = dimensions
+        self.radix = radix
+        self.bound = bound
+        self.requested = requested
+        self.sample = sample
+    }
+
+    init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool, phase: Phase, rank: Int, points: Set<[Int]>, picked: Set<Int>) {
+        self.dimensions = dimensions
+        self.radix = radix
+        self.bound = bound
+        self.requested = requested
+        self.sample = sample
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_rank = rank
+        self._swiftTLAState_points = points
+        self._swiftTLAState_picked = picked
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .start
+    }
+
+    private var _swiftTLAState_rank: Int
+
+    private static var _swiftTLAStart_rank: Int {
+        0
+    }
+
+    private var _swiftTLAState_points: Set<[Int]>
+
+    private static var _swiftTLAStart_points: Set<[Int]> {
+        []
+    }
+
+    private var _swiftTLAState_picked: Set<Int>
+
+    private static var _swiftTLAStart_picked: Set<Int> {
+        []
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, dimensions _field0: (()) throws -> Int, radix _field1: (()) throws -> Int, bound _field2: (()) throws -> Int, requested _field3: (()) throws -> Int, sample _field4: (()) throws -> Bool, phase _field5: @escaping (_Source) throws -> Phase, rank _field6: @escaping (_Source) throws -> Int, points _field7: @escaping (_Source) throws -> Set<[Int]>, picked _field8: @escaping (_Source) throws -> Set<Int>,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1668,7 +1752,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("bc4c91c4dd53aafd4a61546308619449ba02af0fa687a96c603c6ab9ca93b032", _build, [])
+        return ("213908d810046c058c0987fab4f8c44f5a9b0d4c34ac51e5b9012206f47a02e3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1709,9 +1793,6 @@ extension FiniteDomainOperations.RangeDisposition: SwiftTLA.FiniteTLAValueDomain
 extension FiniteDomainOperations.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension FiniteDomainOperations.State: SwiftTLA._AuthoredModelState {
-}
-
 extension FiniteDomainOperations.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1720,10 +1801,10 @@ extension FiniteDomainOperations: SwiftTLA.ModelDefinition, SwiftTLA.SystemMembe
 
 extension FiniteDomainOperations {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`rank` = _swiftTLAState.`rank`
-        self.`points` = _swiftTLAState.`points`
-        self.`picked` = _swiftTLAState.`picked`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_rank` = _swiftTLAState.`rank`
+        self.`_swiftTLAState_points` = _swiftTLAState.`points`
+        self.`_swiftTLAState_picked` = _swiftTLAState.`picked`
         self.`dimensions` = _swiftTLAConfiguration.`dimensions`
         self.`radix` = _swiftTLAConfiguration.`radix`
         self.`bound` = _swiftTLAConfiguration.`bound`

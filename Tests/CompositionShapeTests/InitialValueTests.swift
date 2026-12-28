@@ -2,19 +2,18 @@ import SwiftTLA
 import Testing
 
 struct InitialValueTests {
-    @Test func aNestedIntegerDefaultCannotSpendItsParentSlot() throws {
-        // Both children run before the owner's default. All four fields are Int.
-        let root = SwiftTLA._withInitialBindings([SwiftTLA._InitialBinding(1)]) { ChosenStore() }
-        #expect(root.place == 1)
-        #expect(root.shelf.pick == 0)
-        #expect(root.shelf.limit.value == 0)
-        #expect(root.other.value == 0)
-
-        // The child's own default now takes that binding. Its written initializer
-        // then constructs a grandchild, whose start belongs to the grandchild.
-        let child = SwiftTLA._withInitialBindings([SwiftTLA._InitialBinding(1)]) { ChosenShelf(end: 7) }
-        #expect(child.pick == 1)
-        #expect(child.limit.value == 0)
+    @Test func restoringMixedRolesKeepsBothSelectedChoices() throws {
+        let roots = try RestoredBox.Machine.initialMachines()
+        try #require(roots.count == 6)
+        var selected: [Int] = []
+        for root in roots {
+            let saved = try root.ownedState
+            let model = try root._systemModel()
+            #expect(model.mark == saved.own.mark)
+            #expect(model.leaf.value == saved.leaf.value)
+            selected.append(model.mark * 2 + model.leaf.value)
+        }
+        #expect(selected == Array(0...5))
     }
 
     @Test func eachNestedChoiceKeepsItsOwnConfigurationAndOrder() throws {

@@ -148,11 +148,51 @@ package struct OutcomeDispatch {
     }
 
     let alternatives: Int
-    private(set) var observations: [Bool] = []
-    private(set) var successes = 0
+    private(set) var observations: [Bool] {
+        get {
+            _swiftTLAState_observations
+        }
+        set {
+            _swiftTLAState_observations = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observations
+        }
+    }
+    private(set) var successes: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_successes
+        }
+        set {
+            _swiftTLAState_successes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_successes
+        }
+    }
     /// Only a completed scan publishes a selection.
-    private(set) var outcome: Verdict = .missing
-    private(set) var phase: Phase = .visiting
+    private(set) var outcome: Verdict {
+        get {
+            _swiftTLAState_outcome
+        }
+        set {
+            _swiftTLAState_outcome = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_outcome
+        }
+    }
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
 
     var validAlternatives: Bool { alternatives >= 0 }
 
@@ -211,11 +251,24 @@ package struct OutcomeDispatch {
 
     var terminates: TemporalProperty { .eventually(phase != .visiting) }
 
-    package struct State {
-        var observations: [Bool] = []
-        var successes = 0
-        var outcome: Verdict = .missing
-        var phase: Phase = .visiting
+    package struct State : SwiftTLA._AuthoredModelState {
+        var observations: [Bool]
+        var successes : SwiftTLA.TLAValue.IntegerLiteralType
+        var outcome: Verdict
+        var phase: Phase
+        public init(observations: [Bool] = [], successes: SwiftTLA.TLAValue.IntegerLiteralType = 0, outcome: Verdict = .missing, phase: Phase = .visiting) {
+            self.observations = observations
+            self.successes = successes
+            self.outcome = outcome
+            self.phase = phase
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.observations: .init(swiftName: "observations", formalName: "observations"), \State.successes: .init(swiftName: "successes", formalName: "successes"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.observations: "observations", \State.successes: "successes", \State.outcome: "outcome", \State.phase: "phase"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = OutcomeDispatch(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -239,23 +292,6 @@ package struct OutcomeDispatch {
                 _all = false
             }
             return _all
-        }
-
-        public init(observations: [Bool] = [], successes: SwiftTLA.TLAValue.IntegerLiteralType = 0, outcome: Verdict = .missing, phase: Phase = .visiting) {
-            self.observations = observations
-            self.successes = successes
-            self.outcome = outcome
-            self.phase = phase
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.observations: .init(swiftName: "observations", formalName: "observations"), \State.successes: .init(swiftName: "successes", formalName: "successes"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.observations: "observations", \State.successes: "successes", \State.outcome: "outcome", \State.phase: "phase"]
         }
     }
 
@@ -1384,6 +1420,46 @@ package struct OutcomeDispatch {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
+    init(alternatives: Int) {
+        self._swiftTLAState_observations = Self._swiftTLAStart_observations
+        self._swiftTLAState_successes = Self._swiftTLAStart_successes
+        self._swiftTLAState_outcome = Self._swiftTLAStart_outcome
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self.alternatives = alternatives
+    }
+
+    init(alternatives: Int, observations: [Bool], successes: SwiftTLA.TLAValue.IntegerLiteralType, outcome: Verdict, phase: Phase) {
+        self.alternatives = alternatives
+        self._swiftTLAState_observations = observations
+        self._swiftTLAState_successes = successes
+        self._swiftTLAState_outcome = outcome
+        self._swiftTLAState_phase = phase
+    }
+
+    private var _swiftTLAState_observations: [Bool]
+
+    private static var _swiftTLAStart_observations: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_successes: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_successes: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_outcome: Verdict
+
+    private static var _swiftTLAStart_outcome: Verdict {
+        .missing
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .visiting
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, alternatives _field0: (()) throws -> Int, observations _field1: @escaping (_Source) throws -> [Bool], successes _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, outcome _field3: @escaping (_Source) throws -> Verdict, phase _field4: @escaping (_Source) throws -> Phase,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1411,7 +1487,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("f21bef2e34327b7cff22db0c12432565daf7324c36d32e2ffab322be89c6c30b", _build, [])
+        return ("df50c05a5cb66eec85faf1294170e1944da0992569d4df6a490c5341008e85be", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1452,9 +1528,6 @@ extension OutcomeDispatch.Selection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.For
 extension OutcomeDispatch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension OutcomeDispatch.State: SwiftTLA._AuthoredModelState {
-}
-
 extension OutcomeDispatch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1463,10 +1536,10 @@ extension OutcomeDispatch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel 
 
 extension OutcomeDispatch {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`observations` = _swiftTLAState.`observations`
-        self.`successes` = _swiftTLAState.`successes`
-        self.`outcome` = _swiftTLAState.`outcome`
-        self.`phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_observations` = _swiftTLAState.`observations`
+        self.`_swiftTLAState_successes` = _swiftTLAState.`successes`
+        self.`_swiftTLAState_outcome` = _swiftTLAState.`outcome`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
         self.`alternatives` = _swiftTLAConfiguration.`alternatives`
     }
 }

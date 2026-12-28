@@ -110,9 +110,39 @@ package struct ExactExplorationVerdict {
     package let deadlockSelected: Bool
     package let deadlockDefinite: Bool
 
-    private(set) var limit: Limit = .projected
-    private(set) package var applies: Bool = false
-    private(set) package var finished: Bool = false
+    private(set) var limit: Limit {
+        get {
+            _swiftTLAState_limit
+        }
+        set {
+            _swiftTLAState_limit = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_limit
+        }
+    }
+    private(set) package var applies: Bool {
+        get {
+            _swiftTLAState_applies
+        }
+        set {
+            _swiftTLAState_applies = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_applies
+        }
+    }
+    private(set) package var finished: Bool {
+        get {
+            _swiftTLAState_finished
+        }
+        set {
+            _swiftTLAState_finished = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_finished
+        }
+    }
 
     package static func scopeLimitApplies(_ limit: Limit, projected: Bool, fingerprints: Bool, exhaustiveStarts: Bool,
                                           configuredStarts: Bool, startsMatch: Bool, exhausted: Bool, excluded: Bool) -> Bool {
@@ -158,10 +188,22 @@ package struct ExactExplorationVerdict {
     }
     var terminates: TemporalProperty { .eventually(finished) }
 
-    package struct State {
-        var limit: Limit = .projected
-        package var applies: Bool = false
-        package var finished: Bool = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        var limit: Limit
+        package var applies: Bool
+        package var finished: Bool
+        public init(limit: Limit = .projected, applies: Bool = false, finished: Bool = false) {
+            self.limit = limit
+            self.applies = applies
+            self.finished = finished
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.limit: .init(swiftName: "limit", formalName: "limit"), \State.applies: .init(swiftName: "applies", formalName: "applies"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.limit: "limit", \State.applies: "applies", \State.finished: "finished"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ExactExplorationVerdict(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -173,22 +215,6 @@ package struct ExactExplorationVerdict {
                 _all = false
             }
             return _all
-        }
-
-        public init(limit: Limit = .projected, applies: Bool = false, finished: Bool = false) {
-            self.limit = limit
-            self.applies = applies
-            self.finished = finished
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.limit: .init(swiftName: "limit", formalName: "limit"), \State.applies: .init(swiftName: "applies", formalName: "applies"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.limit: "limit", \State.applies: "applies", \State.finished: "finished"]
         }
     }
 
@@ -1221,6 +1247,9 @@ package struct ExactExplorationVerdict {
     }
 
     package init(projected: Bool, fingerprints: Bool, exhaustiveStarts: Bool, configuredStarts: Bool, startsMatch: Bool, exhausted: Bool, excluded: Bool, traversalDependent: Bool, traversalAvailable: Bool, missingProperties: Bool, unknownProperties: Bool, needsDeadlock: Bool, deadlockSelected: Bool, deadlockDefinite: Bool) {
+        self._swiftTLAState_limit = Self._swiftTLAStart_limit
+        self._swiftTLAState_applies = Self._swiftTLAStart_applies
+        self._swiftTLAState_finished = Self._swiftTLAStart_finished
         self.projected = projected
         self.fingerprints = fingerprints
         self.exhaustiveStarts = exhaustiveStarts
@@ -1252,9 +1281,27 @@ package struct ExactExplorationVerdict {
         self.needsDeadlock = needsDeadlock
         self.deadlockSelected = deadlockSelected
         self.deadlockDefinite = deadlockDefinite
-        self.limit = limit
-        self.applies = applies
-        self.finished = finished
+        self._swiftTLAState_limit = limit
+        self._swiftTLAState_applies = applies
+        self._swiftTLAState_finished = finished
+    }
+
+    private var _swiftTLAState_limit: Limit
+
+    private static var _swiftTLAStart_limit: Limit {
+        .projected
+    }
+
+    private var _swiftTLAState_applies: Bool
+
+    private static var _swiftTLAStart_applies: Bool {
+        false
+    }
+
+    private var _swiftTLAState_finished: Bool
+
+    private static var _swiftTLAStart_finished: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1276,7 +1323,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("cc041d43f5ba182d33554300f1246bc48774696a014ff4ebc09b07f891346c53", _build, [])
+        return ("9c41495c3958dbaead1d7982472585a17542777e2dc5fd65f9bcdeed0d29c85d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1311,9 +1358,6 @@ package struct ExactExplorationVerdict {
 extension ExactExplorationVerdict.Limit: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ExactExplorationVerdict.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ExactExplorationVerdict.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1322,9 +1366,9 @@ extension ExactExplorationVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemb
 
 extension ExactExplorationVerdict {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`limit` = _swiftTLAState.`limit`
-        self.`applies` = _swiftTLAState.`applies`
-        self.`finished` = _swiftTLAState.`finished`
+        self.`_swiftTLAState_limit` = _swiftTLAState.`limit`
+        self.`_swiftTLAState_applies` = _swiftTLAState.`applies`
+        self.`_swiftTLAState_finished` = _swiftTLAState.`finished`
         self.`projected` = _swiftTLAConfiguration.`projected`
         self.`fingerprints` = _swiftTLAConfiguration.`fingerprints`
         self.`exhaustiveStarts` = _swiftTLAConfiguration.`exhaustiveStarts`

@@ -29,19 +29,63 @@ struct Scheduler {
     var turns: ClosedRange<Int> { 1...count }
 
     /// The turns, the one that ran longest ago first.
-    private(set) var order: [Int] = []
+    private(set) var order: [Int] {
+        get {
+            _swiftTLAState_order
+        }
+        set {
+            _swiftTLAState_order = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_order
+        }
+    }
 
     /// The turns that exist now. Environment.
-    private(set) var present: Set<Int> = []
+    private(set) var present: Set<Int> {
+        get {
+            _swiftTLAState_present
+        }
+        set {
+            _swiftTLAState_present = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_present
+        }
+    }
     /// The turns that can run now. Environment.
-    private(set) var ready: Set<Int> = []
+    private(set) var ready: Set<Int> {
+        get {
+            _swiftTLAState_ready
+        }
+        set {
+            _swiftTLAState_ready = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ready
+        }
+    }
     /// The turn the last pick ran, or zero before the first.
-    private(set) var ran = 0
+    private(set) var ran: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_ran
+        }
+        set {
+            _swiftTLAState_ran = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ran
+        }
+    }
     /// For each turn, the picks since it last ran at which it was ready and another turn ran, across its leaving and
     /// joining again.
     private(set) var overtaken: [Int]
 
     init(count: Int) {
+        self._swiftTLAState_order = Self._swiftTLAStart_order
+        self._swiftTLAState_present = Self._swiftTLAStart_present
+        self._swiftTLAState_ready = Self._swiftTLAStart_ready
+        self._swiftTLAState_ran = Self._swiftTLAStart_ran
         self.count = count
         overtaken = Array(repeating: 0, count: count)
     }
@@ -122,12 +166,26 @@ struct Scheduler {
         (0..<order.count).allSatisfy { place in overtaken[order[place] - 1] + place < count }
     }
 
-    struct State {
-        var order: [Int] = []
-        var present: Set<Int> = []
-        var ready: Set<Int> = []
-        var ran = 0
+    struct State : SwiftTLA._AuthoredModelState {
+        var order: [Int]
+        var present: Set<Int>
+        var ready: Set<Int>
+        var ran : SwiftTLA.TLAValue.IntegerLiteralType
         var overtaken: [Int]
+        public init(order: [Int] = [], present: Set<Int> = [], ready: Set<Int> = [], ran: SwiftTLA.TLAValue.IntegerLiteralType = 0, overtaken: [Int]) {
+            self.order = order
+            self.present = present
+            self.ready = ready
+            self.ran = ran
+            self.overtaken = overtaken
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.order: .init(swiftName: "order", formalName: "order"), \State.present: .init(swiftName: "present", formalName: "present"), \State.ready: .init(swiftName: "ready", formalName: "ready"), \State.ran: .init(swiftName: "ran", formalName: "ran"), \State.overtaken: .init(swiftName: "overtaken", formalName: "overtaken")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.order: "order", \State.present: "present", \State.ready: "ready", \State.ran: "ran", \State.overtaken: "overtaken"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = Scheduler(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -145,24 +203,6 @@ struct Scheduler {
                 _all = false
             }
             return _all
-        }
-
-        public init(order: [Int] = [], present: Set<Int> = [], ready: Set<Int> = [], ran: SwiftTLA.TLAValue.IntegerLiteralType = 0, overtaken: [Int]) {
-            self.order = order
-            self.present = present
-            self.ready = ready
-            self.ran = ran
-            self.overtaken = overtaken
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.order: .init(swiftName: "order", formalName: "order"), \State.present: .init(swiftName: "present", formalName: "present"), \State.ready: .init(swiftName: "ready", formalName: "ready"), \State.ran: .init(swiftName: "ran", formalName: "ran"), \State.overtaken: .init(swiftName: "overtaken", formalName: "overtaken")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.order: "order", \State.present: "present", \State.ready: "ready", \State.ran: "ran", \State.overtaken: "overtaken"]
         }
     }
 
@@ -1356,11 +1396,35 @@ struct Scheduler {
 
     init(count: Int, order: [Int], present: Set<Int>, ready: Set<Int>, ran: SwiftTLA.TLAValue.IntegerLiteralType, overtaken: [Int]) {
         self.count = count
-        self.order = order
-        self.present = present
-        self.ready = ready
-        self.ran = ran
+        self._swiftTLAState_order = order
+        self._swiftTLAState_present = present
+        self._swiftTLAState_ready = ready
+        self._swiftTLAState_ran = ran
         self.overtaken = overtaken
+    }
+
+    private var _swiftTLAState_order: [Int]
+
+    private static var _swiftTLAStart_order: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_present: Set<Int>
+
+    private static var _swiftTLAStart_present: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_ready: Set<Int>
+
+    private static var _swiftTLAStart_ready: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_ran: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_ran: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1414,7 +1478,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("b2d8b0f1846555837513703c5c44984e8d42ced61afb696ee88e18f0cefc5aa5", _build, [])
+        return ("204c83be55ddef5dae1f9607d5aad81f74b6f0d867e07e6c42166be6f31813a8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1446,9 +1510,6 @@ struct Scheduler {
     }
 }
 
-extension Scheduler.State: SwiftTLA._AuthoredModelState {
-}
-
 extension Scheduler.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1457,10 +1518,10 @@ extension Scheduler: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension Scheduler {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`order` = _swiftTLAState.`order`
-        self.`present` = _swiftTLAState.`present`
-        self.`ready` = _swiftTLAState.`ready`
-        self.`ran` = _swiftTLAState.`ran`
+        self.`_swiftTLAState_order` = _swiftTLAState.`order`
+        self.`_swiftTLAState_present` = _swiftTLAState.`present`
+        self.`_swiftTLAState_ready` = _swiftTLAState.`ready`
+        self.`_swiftTLAState_ran` = _swiftTLAState.`ran`
         self.`overtaken` = _swiftTLAState.`overtaken`
         self.`count` = _swiftTLAConfiguration.`count`
     }

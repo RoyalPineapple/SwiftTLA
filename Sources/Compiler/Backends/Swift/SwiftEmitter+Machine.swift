@@ -188,7 +188,7 @@ extension SwiftEmitter {
     /// The parent projects the very same fields that storing a member writes.
     private func ownedProjection(fields: String) -> String {
         guard !model.surface.isOwnPart else { return "" }
-        let projection = authoredLoad("SystemModel", arguments: ["_swiftTLALoading: state"], state: "state")
+        let projection = authoredLoad("SystemModel", arguments: ["_swiftTLALoading: state"])
         let load = program.layout.parameters.isEmpty ? """
             @_documentation(visibility: internal)
             public static func _ownedModel(_ state: State) -> SystemModel {
@@ -1170,8 +1170,9 @@ extension SwiftEmitter {
         let make = "\(model.surface.typeName)(\(arguments))"
         if !names.isEmpty {
             let supply = ordered.map(binding).joined(separator: ", ")
-            let build = supply.isEmpty ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
-            code += "let _model = \(model.surface.isOwnPart ? "SwiftTLA._buildAuthoredModel { \(build) }" : build)\n"
+            let build = supply.isEmpty && !model.surface.isOwnPart
+                ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
+            code += "let _model = \(build)\n"
         }
         // A stored default retains its authored spelling. Normalize the resulting string
         // while copying it into the initial state, before selection and control reads.
@@ -1617,6 +1618,7 @@ extension SwiftEmitter {
         guard program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil || $0.declaration.origin != .source }) else {
             throw unsupported("a stored field outside State")
         }
+        var positions: [String] = []
         // `position` in the author's struct reads where each process stands in this state.
         for (ordinal, process) in authored.processes.enumerated() {
             guard let counter = counter(of: ordinal) else { continue }
@@ -1630,18 +1632,35 @@ extension SwiftEmitter {
                 key = ", key: { \(binder(binding)) in \(read) }"
             }
             let suffix = positionSuffix(of: ordinal)
-            arguments.append("position\(suffix): " + (process.family != nil
+            let value = process.family != nil
                 ? "SwiftTLA._authoredPositions(\(slot), \(positionOwner)._authoredPosition\(suffix)\(key))"
-                : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"))
+                : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"
+            if model.surface.isOwnPart {
+                positions.append("model._swiftTLAPosition\(suffix) = \(value)")
+            } else {
+                arguments.append("position\(suffix): " + value)
+            }
         }
-        // Swift runs stored defaults on restoration too. Supply the saved choices without
-        // evaluating domains again. The loading initializer never runs the written init body.
-        let load = authoredLoad(model.surface.typeName, arguments: arguments, state: "state.state")
+        let load = authoredLoad(model.surface.typeName, arguments: arguments)
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
         if startsOwnedFamilies { setting.append("model._swiftTLAFamiliesStarted = true") }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
             setting.append("model._swiftTLAArriving = state.\(variable(slot.id))")
+        }
+        if model.surface.isOwnPart, !authored.processes.isEmpty || model.effectsType != nil {
+            let updates = positions + setting
+            let save = updates.joined(separator: "\n")
+            return """
+            fileprivate static func _restoreControl(_ state: Snapshot, into model: inout \(model.surface.typeName)) {
+                \(save)
+            }
+            private static func _authoredModel(_ state: Snapshot\(configurationParameters)) throws -> \(model.surface.typeName) {
+                var model = \(load)
+                Self._restoreControl(state, into: &model)
+                return model
+            }
+            """
         }
         let body = setting.isEmpty ? "return \(load)" : "var model = \(load)\n\(setting.joined(separator: "\n"))\nreturn model"
         return """
@@ -1660,27 +1679,14 @@ extension SwiftEmitter {
         "let _loaded: \(loadedModelType) = SwiftTLA._authoredLoad { try Self._authoredModel(\(state)\(configurationArguments)) }"
     }
 
-    /// The author's struct `type` built with its loading initializer from `arguments`. Swift runs a stored property's
-    /// written start in every initializer, the loading one too, and the initializer then replaces the value. A start
-    /// that calls `#anyOf` runs with a choice to take.
-    func authoredLoad(_ type: String, arguments: [String], state: String) -> String {
+    func authoredLoad(_ type: String, arguments: [String]) -> String {
         // A label in an argument list is never escaped, whatever word it is.
         let plain = arguments.map { argument -> String in
             guard argument.hasPrefix("`"), let end = argument.dropFirst().firstIndex(of: "`"),
                   argument[argument.index(after: end)...].hasPrefix(":") else { return argument }
             return String(argument[argument.index(after: argument.startIndex)..<end]) + argument[argument.index(after: end)...]
         }
-        let build = "\(type)(\(plain.joined(separator: ", ")))"
-        if let authored = model.surface.authoredStruct, authored.defaultsChoose {
-            let bindings = authored.startChoices.prefix(authored.defaultOfferCount).compactMap { name -> String? in
-                guard let field = model.api.variables.first(where: { $0.argumentLabel == name }) else { return nil }
-                return "SwiftTLA._InitialBinding(\(state).\(field.swiftIdentifier))"
-            }.joined(separator: ", ")
-            return "SwiftTLA._withInitialBindings([\(bindings)]) { \(build) }"
-        }
-        // A holder with no defaults of its own can still construct a member's stand-in.
-        guard model.surface.isOwnPart else { return build }
-        return "\(build.contains("try ") ? "try " : "")SwiftTLA._buildAuthoredModel { \(build) }"
+        return "\(type)(\(plain.joined(separator: ", ")))"
     }
 
     /// Loads `state` into the author's struct as `_model` and returns `read`.

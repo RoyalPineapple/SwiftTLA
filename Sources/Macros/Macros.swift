@@ -274,12 +274,6 @@ public macro _TLAActionPayloads(
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
 @attached(member, names: arbitrary)
-@attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = [],
-                       formalNames: [String: String] = [:]) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredStateMacro")
-
-@attached(member, names: arbitrary)
 @attached(extension, conformances: GeneratedModelConfiguration)
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredConfigurationMacro")
@@ -325,3 +319,11 @@ public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAMod
 /// `@Unfair @Step private func outside(_ id: ID) {}`. The process can wait here forever.
 @attached(peer)
 public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+@_documentation(visibility: internal)
+@attached(body)
+public macro _TLAStartMembers(_ names: [String: String]) = #externalMacro(module: "SwiftTLAModelPlugin", type: "StartMembersMacro")
+
+@_documentation(visibility: internal)
+@attached(accessor, names: named(get), named(set), named(_modify))
+public macro _TLAStateField() = #externalMacro(module: "SwiftTLAModelPlugin", type: "StateFieldMacro")
