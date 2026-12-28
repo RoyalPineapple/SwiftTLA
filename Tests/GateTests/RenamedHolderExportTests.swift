@@ -376,6 +376,24 @@ struct RenamedHolderExportTests {
         #expect(try root.exported().tla.contains("submit"))
     }
 
+    @Test func aHolderCannotHideAnUnmarkedConcreteRootParameter() {
+        let template = inbox.replacingOccurrences(of: "func put(_ payload: Payload)",
+            with: "func put(_ payload: Payload, key: Int)")
+        let client = """
+            import RelayKit
+            typealias Inbox = SendableInbox<Bool>
+            @TLAModel struct Author {
+                @Owned private(set) var slot = Inbox()
+                @Action mutating func submit() throws(Refusal) {
+                    try slot.put(true, key: 7)
+                }
+            }
+            """
+        let rejected = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("Posts.swift", template)]])
+        #expect(rejected.diagnostics.contains { $0.message.contains("finite external inputs") })
+        #expect(rejected.bindings.isEmpty)
+    }
+
     @Test func payloadsRequireAccessibleAliasesAndAFiniteExternalDomain() {
         for alias in [
             "private typealias Inbox = SendableInbox<Bool>",

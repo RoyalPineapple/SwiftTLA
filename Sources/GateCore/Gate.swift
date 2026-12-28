@@ -573,7 +573,8 @@ public enum Gate {
                 if let result = reader.read(holder, header: header), reader.refusals.isEmpty {
                     // A payload sent by an owner has the owner's concrete call
                     // sites as its domain. It still cannot be a standalone alias.
-                    let heldPayload = !payloads.isEmpty && held.contains(alias.id)
+                    let heldPayload = held.contains(alias.id)
+                        && header.hasPayloadRefusal(for: result.model)
                     if result.member.requirements.isEmpty && (!result.model.checkedOnlyInHolder || heldPayload) {
                         let record = Record(alias, file: file, enclosing: [])
                         members[alias.id] = result.member
