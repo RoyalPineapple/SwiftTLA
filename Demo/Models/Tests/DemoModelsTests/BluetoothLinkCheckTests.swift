@@ -4,10 +4,8 @@ import Testing
 
 /// The central and one device, checked together as the members of `BluetoothLink`.
 struct BluetoothLinkCheckTests {
-    // A seeded bug to try (see Documentation/CheckingMachinesTogether.md for how members are checked together):
-    // delete `outputs.connectionsLost()` from the central's `resetting` step in BluetoothLink.swift.
-    // Each model alone still passes. This check then fails on `liveDeviceNeedsRadio`: the radio turns on, the device
-    // connects (its request reaches the central inside the step), the radio resets, and the device keeps its connection.
+    // After a connection, resetting the radio must also disconnect the device.
+    // Only the composed model can check liveDeviceNeedsRadio across both members.
     @Test("The central and a device together keep their rule, answer a refused request and reach their goals")
     func centralAndDeviceTogether() async throws {
         let report = try await #check(BluetoothLink.self, maximumStates: 10_000)

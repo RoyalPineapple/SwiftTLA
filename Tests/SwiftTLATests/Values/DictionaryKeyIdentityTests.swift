@@ -73,7 +73,7 @@ struct DictionaryKeyIdentityTests {
     }
 
     // A struct model's `Action` is generated, so the fixture can no longer hold a sibling `Action.Key` with its own
-    // witness; the test keeps its name because the seed table refers to it.
+    // witness.
     @Test func sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes() throws {
         let source = try dictionarySnapshotSource()
         _ = try CompiledModel(fixtureSource: source, declarationNamed: "DictionarySnapshotIdentityModel")
