@@ -1360,9 +1360,7 @@ struct TarjanSplitter {
             State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
         }
         fileprivate static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
 
         @_documentation(visibility: internal)
@@ -2007,7 +2005,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("a29e04701d3aecff62eb90641e0909b7d3d92c789e8ada4d08cb4e46c7937b4f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4fca8ab5540b5b19ad9ff71537238f38190478894bedc7500391ac070bef5515", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

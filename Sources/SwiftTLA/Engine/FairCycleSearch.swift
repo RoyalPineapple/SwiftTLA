@@ -2073,9 +2073,7 @@ struct FairCycleSearch {
             State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges)
         }
         fileprivate static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
 
         @_documentation(visibility: internal)
@@ -2971,7 +2969,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("1bb8da4b78356c5ee94bf3a8536b27ac621b6d32318168e578b12757fa8a93f3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5ce9970936730fdafa56752fcab17a33a27f7ba4fba4311e1e26c20546e926a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

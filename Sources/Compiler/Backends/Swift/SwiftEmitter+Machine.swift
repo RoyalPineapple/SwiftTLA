@@ -181,9 +181,10 @@ extension SwiftEmitter {
     /// The parent projects the very same fields that storing a member writes.
     private func ownedProjection(fields: String) -> String {
         guard !model.surface.isOwnPart else { return "" }
+        let projection = authoredLoad("SystemModel", arguments: ["_swiftTLALoading: state"], state: "state")
         let load = program.layout.parameters.isEmpty ? """
             fileprivate static func _ownedModel(_ state: State) -> SystemModel {
-                SwiftTLA._buildAuthoredModel { SystemModel(_swiftTLALoading: state) }
+                \(projection)
             }
             """ : ""
         return """
@@ -1620,12 +1621,7 @@ extension SwiftEmitter {
         }
         // Swift runs stored defaults on restoration too. Supply the saved choices without
         // evaluating domains again. The loading initializer never runs the written init body.
-        let loading = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: model.surface.isOwnPart)
-        let defaults = authored.startChoices.prefix(authored.defaultOfferCount).compactMap { name in
-            model.api.variables.first { $0.argumentLabel == name }.map { "state.state.\($0.swiftIdentifier)" }
-        }
-        let bindings = defaults.map { "SwiftTLA._InitialBinding(\($0))" }.joined(separator: ", ")
-        let load = defaults.isEmpty ? loading : "SwiftTLA._withInitialBindings([\(bindings)]) { \(loading) }"
+        let load = authoredLoad(model.surface.typeName, arguments: arguments, state: "state.state")
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
         if startsOwnedFamilies { setting.append("model._swiftTLAFamiliesStarted = true") }
@@ -1652,7 +1648,7 @@ extension SwiftEmitter {
     /// The author's struct `type` built with its loading initializer from `arguments`. Swift runs a stored property's
     /// written start in every initializer, the loading one too, and the initializer then replaces the value. A start
     /// that calls `#anyOf` runs with a choice to take.
-    func authoredLoad(_ type: String, arguments: [String], defaultsChoose: Bool) -> String {
+    func authoredLoad(_ type: String, arguments: [String], state: String) -> String {
         // A label in an argument list is never escaped, whatever word it is.
         let plain = arguments.map { argument -> String in
             guard argument.hasPrefix("`"), let end = argument.dropFirst().firstIndex(of: "`"),
@@ -1660,7 +1656,15 @@ extension SwiftEmitter {
             return String(argument[argument.index(after: argument.startIndex)..<end]) + argument[argument.index(after: end)...]
         }
         let build = "\(type)(\(plain.joined(separator: ", ")))"
-        guard defaultsChoose else { return build }
+        if let authored = model.surface.authoredStruct, authored.defaultsChoose {
+            let bindings = authored.startChoices.prefix(authored.defaultOfferCount).compactMap { name -> String? in
+                guard let field = model.api.variables.first(where: { $0.argumentLabel == name }) else { return nil }
+                return "SwiftTLA._InitialBinding(\(state).\(field.swiftIdentifier))"
+            }.joined(separator: ", ")
+            return "SwiftTLA._withInitialBindings([\(bindings)]) { \(build) }"
+        }
+        // A holder with no defaults of its own can still construct a member's stand-in.
+        guard model.surface.isOwnPart else { return build }
         return "\(build.contains("try ") ? "try " : "")SwiftTLA._buildAuthoredModel { \(build) }"
     }
 

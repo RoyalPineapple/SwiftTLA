@@ -1860,9 +1860,7 @@ struct PathSearch {
             State(phase: _model.phase, graph: _model.graph, from: _model.from, collecting: _model.collecting, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, ends: _model.ends, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path)
         }
         fileprivate static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
 
         @_documentation(visibility: internal)
@@ -2694,7 +2692,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("1ba03e93f7f317da6ebf0de3adf0fc93125ded41e5ba2b93c5094cad0b50f825", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5cfb9e464cde6b9cbf6af49c905b2d2e77b8292c4e2176384a5a3b5105619176", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
