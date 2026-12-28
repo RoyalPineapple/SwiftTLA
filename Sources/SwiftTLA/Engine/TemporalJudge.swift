@@ -1402,6 +1402,36 @@ struct TemporalJudge {
         }
     }
 
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+        let _members = _SwiftTLAInitialMembers(_paths: try _parts.model(0, as: PathSearch.Machine.self), _loops: try _parts.model(1, as: FairLoopSearch.Machine.self), _lassos: try _parts.model(2, as: LassoSearch.Machine.self))
+        return try _holderStarts(configuration: .init()) { _ in
+            _members
+        }
+    }
+
+    private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: true)
+        repeat {
+            _choices.begin()
+
+
+            guard let _members = try _select(_choices) else {
+                continue
+            }
+            let _model = SwiftTLA._withInitialBindings([], members: _members) {
+                TemporalJudge()
+            }
+            let _value__swiftTLA_effects_29: [SwiftTLA.TransitionEffectObservation] = []
+            var _root = _model
+            _root._swiftTLAArriving = _value__swiftTLA_effects_29
+            result.append(_root)
+
+        } while _choices.advance()
+        return result
+    }
+
     @_documentation(visibility: internal)
     public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
         PathSearch._hasLinkedMembers || FairLoopSearch._hasLinkedMembers || LassoSearch._hasLinkedMembers
@@ -1443,32 +1473,19 @@ struct TemporalJudge {
             _part2 = _values
             return _values
         }
-        var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
-        repeat {
-            _choices.begin()
-
-
+        let result = try _holderStarts(configuration: _configuration) { _choices in
             guard let _chosen0 = try _choices.next(_offers0) else {
-                continue
+                return nil
             }
             guard let _chosen1 = try _choices.next(_offers1) else {
-                continue
+                return nil
             }
             guard let _chosen2 = try _choices.next(_offers2) else {
-                continue
+                return nil
             }
-            let _members = _SwiftTLAInitialMembers(_paths: _chosen0, _loops: _chosen1, _lassos: _chosen2)
+            return _SwiftTLAInitialMembers(_paths: _chosen0, _loops: _chosen1, _lassos: _chosen2)
 
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                TemporalJudge()
-            }
-            let _value__swiftTLA_effects_29: [SwiftTLA.TransitionEffectObservation] = []
-            var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_29
-            result.append(_root)
-
-        } while _choices.advance()
+        }
         // An empty domain must not hide a disjoint fixed assumption.
         if _part0 == nil {
             _ = try _offers0()
@@ -1532,13 +1549,13 @@ struct TemporalJudge {
         }
         var _at = _ControlLocation.location0
         let _wasHolder = SwiftTLA._HeldKey<TemporalJudge>(_model)
-        let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
         guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`advance`())
             }) else {
             return false
         }
         _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<TemporalJudge>(_model) == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
+        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<TemporalJudge>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
             return false
         }
         _model._swiftTLAPosition = TemporalJudge._authoredPosition(_at)
@@ -2191,9 +2208,6 @@ struct TemporalJudge {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: TemporalJudge.State(phase: _model.phase, asking: _model.asking, cycleRegion: _model.cycleRegion, input: _model.input, formula: _model.formula, safety: _model.safety, available: _model.available, stack: _model.stack, cursor: _model.cursor, skipping: _model.skipping, returning: _model.returning, current: _model.current, roots: _model.roots, reachable: _model.reachable, node: _model.node, negative: _model.negative, triggers: _model.triggers, inhabited: _model.inhabited, fair: _model.fair, rejected: _model.rejected, offsets: _model.offsets, targets: _model.targets, takes: _model.takes, source: _model.source, edge: _model.edge, start: _model.start, suffix: _model.suffix, best: _model.best, result: _model.result), paths: PathSearch.Machine._ownedState(_model._paths), loops: FairLoopSearch.Machine._ownedState(_model._loops), lassos: LassoSearch.Machine._ownedState(_model._lassos))
         }
-        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
-            throw SwiftTLA.SystemMachineError.memberMismatch
-        }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
             Model(_swiftTLAOwned: state)
         }
@@ -2213,8 +2227,25 @@ struct TemporalJudge {
                                            checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
         try Model._initialValues(configuration: configuration, checking: &checking)
         }
+        public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
+        try Model._networkRoots(_parts)
+        }
+
         public typealias OwnAction = TemporalJudge.Action
         public typealias OwnEffect = TemporalJudge.SystemEffects.Effect
+        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: .success(model)) { _own in
+            if case .judge = _own {
+                try _visit(.`_input_judge`(_own))
+            }
+            if case .evaluated = _own {
+                try _visit(.`_input_evaluated`(_own))
+            }
+        }
+        }
+        public static func _ownerFinished(_ model: Model) -> Bool {
+            model._swiftTLAPosition == .finished
+        }
         public static var _ownerInputs: [String: String] {
             ["judge": "judge", "evaluated": "evaluated"]
         }
@@ -2269,81 +2300,7 @@ struct TemporalJudge {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
-        /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
-        /// effects, by their public names.
-        public enum SystemEffects: SwiftTLA.WiredEffects {
-            public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
-                public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
-                private init() {
-                }
-                public static let `judge` = SwiftTLA._systemOutput(Effect(), TemporalJudge.SystemActions().`judge`)
-                public static let `evaluated` = SwiftTLA._systemOutput(Effect(), TemporalJudge.SystemActions().`evaluated`)
-                public static let `answer` = SwiftTLA._systemOutput(Effect(), TemporalJudge.SystemActions().`answer`)
-                public static let `evaluate` = SwiftTLA._systemOutput(Effect(), TemporalJudge.SystemActions().`evaluate`)
-                public static let `trigger` = SwiftTLA._systemOutput(Effect(), TemporalJudge.SystemActions().`trigger`)
-            }
-
-            public enum _Probe_0_judge: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`judge`
-            }
-            public enum _Probe_1_evaluated: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`evaluated`
-            }
-            public enum _Probe_2_answer: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`answer`
-            }
-            public enum _Probe_3_evaluate: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`evaluate`
-            }
-            public enum _Probe_4_trigger: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`trigger`
-            }
-
-            /// Every passthrough of the system, for the check that a model holding it names each effect: a
-            /// passed-through action has a default, a passed-through effect none that a model holding it can use.
-            public protocol _EveryEffect {
-                associatedtype `judge`: SwiftTLA.SystemNameMark = _Probe_0_judge.Kind._Unnamed
-                associatedtype `evaluated`: SwiftTLA.SystemNameMark = _Probe_1_evaluated.Kind._Unnamed
-                associatedtype `answer`: SwiftTLA.SystemNameMark = _Probe_2_answer.Kind._Unnamed
-                associatedtype `evaluate`: SwiftTLA.SystemNameMark = _Probe_3_evaluate.Kind._Unnamed
-                associatedtype `trigger`: SwiftTLA.SystemNameMark = _Probe_4_trigger.Kind._Unnamed
-            }
-
-            /// The values each passed-through effect carries, as the member's own family gives them.
-            @dynamicMemberLookup
-            nonisolated public struct _Payload {
-                public init() {
-                }
-                public let `judge` = TemporalJudge.SystemEffects._Payload().`judge`
-                public let `evaluated` = TemporalJudge.SystemEffects._Payload().`evaluated`
-                public let `answer` = TemporalJudge.SystemEffects._Payload().`answer`
-                public let `evaluate` = TemporalJudge.SystemEffects._Payload().`evaluate`
-                public let `trigger` = TemporalJudge.SystemEffects._Payload().`trigger`
-                public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                    SwiftTLA.SystemNoPayload()
-                }
-            }
-        }
-
-        nonisolated public enum _OutputPayload_0: SwiftTLA._SystemOutputPayloadProbe {
-        public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`judge`)
-        }
-
-        nonisolated public enum _OutputPayload_1: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`evaluated`)
-        }
-
-        nonisolated public enum _OutputPayload_2: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answer`)
-        }
-
-        nonisolated public enum _OutputPayload_3: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`evaluate`)
-        }
-
-        nonisolated public enum _OutputPayload_4: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`trigger`)
-        }
+        public typealias SystemEffects = Model.SystemEffects
 
         /// What leaves the model, as an application receives it: one case for each own output and each
         /// passed-through output, by its public name, with the output's values (one value is itself, more are a
@@ -2362,9 +2319,13 @@ struct TemporalJudge {
             case `_inside_loops`(FairLoopSearch.Machine.Action)
             case `_inside_lassos`(LassoSearch.Machine.Action)
             case `_input_judge`(TemporalJudge.Action)
-            public static let `judge` = SystemActions().`judge`._value
+            public static var `judge`: TemporalJudge._SystemCall_judge<Action> {
+                SystemActions().`judge`._value
+            }
             case `_input_evaluated`(TemporalJudge.Action)
-            public static let `evaluated` = SystemActions().`evaluated`._value
+            public static var `evaluated`: TemporalJudge._SystemCall_evaluated<Action> {
+                SystemActions().`evaluated`._value
+            }
             case `_input_answer`(TemporalJudge.Action)
             public static let `answer` = SystemActions().`answer`._value
             case `_input_evaluate`(TemporalJudge.Action)
@@ -2409,7 +2370,9 @@ struct TemporalJudge {
                         nil
                     }
                 })
-            public static let `judge` = SwiftTLA._systemActionName(Self(), TemporalJudge.SystemActions().`judge`)
+            public static var `judge`: Self {
+                Self()
+            }
             public let `evaluated` = TemporalJudge.SystemActions().`evaluated`._lifted(Action.`_input_evaluated`, {
                     if case .`_input_evaluated`(let action) = $0 {
                         action
@@ -2417,7 +2380,9 @@ struct TemporalJudge {
                         nil
                     }
                 })
-            public static let `evaluated` = SwiftTLA._systemActionName(Self(), TemporalJudge.SystemActions().`evaluated`)
+            public static var `evaluated`: Self {
+                Self()
+            }
             public let `answer` = TemporalJudge.SystemActions().`answer`._lifted(Action.`_input_answer`, {
                     if case .`_input_answer`(let action) = $0 {
                         action
@@ -2459,19 +2424,21 @@ struct TemporalJudge {
             }
         }
 
-        public static let name = "TemporalJudge"
+        public static var name: Swift.String {
+            "TemporalJudge"
+        }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(PathSearch.Machine.self, role: "paths",
 
-        action: Action.`_inside_paths`,
-        memberAction: { action in
-            guard case .`_inside_paths`(let memberAction) = action else {
+                action: Action.`_inside_paths`,
+                memberAction: { action in
+                    guard case .`_inside_paths`(let memberAction) = action else {
                             return nil
                         }
-            return memberAction
-        },
-        property: Property.`paths`),
+                    return memberAction
+                },
+                property: Property.`paths`),
             SwiftTLA.SystemMember(FairLoopSearch.Machine.self, role: "loops",
 
                 action: Action.`_inside_loops`,
@@ -2604,7 +2571,14 @@ struct TemporalJudge {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> TemporalJudge {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        var _system = try _models._root(as: Model.self)
+        _system.`_paths` = try _models.model(0, as: PathSearch.Machine.self)
+        _system.`_loops` = try _models.model(1, as: FairLoopSearch.Machine.self)
+        _system.`_lassos` = try _models.model(2, as: LassoSearch.Machine.self)
+        if let _idle = _models._isIdle {
+            _system._swiftTLAIsIdle = _idle
+        }
+        return _system
         }
 
 
@@ -2663,8 +2637,7 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
-        SwiftTLA._holdsOwnedTurnState(PathSearch.self) && SwiftTLA._holdsOwnedTurnState(FairLoopSearch.self) && SwiftTLA._holdsOwnedTurnState(LassoSearch.self)
+    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(PathSearch.self) && SwiftTLA._holdsOwnedTurnState(FairLoopSearch.self) && SwiftTLA._holdsOwnedTurnState(LassoSearch.self)
 
     @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
@@ -3252,7 +3225,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("99fa34ebe48e5c8fd55152a0cd449feac7211c8c151548aa068183195d30eea7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("b4f97fec1a7d790e7efc632c067a8fda0e32c40d814f28ec9bfea876f35e94c2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3300,43 +3273,6 @@ extension TemporalJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension TemporalJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
-}
-
-extension TemporalJudge {
-    fileprivate init(_swiftTLASystemLoading _: Swift.Void, _state _swiftTLAState: State, paths _swiftTLAMember0: PathSearch, loops _swiftTLAMember1: FairLoopSearch, lassos _swiftTLAMember2: LassoSearch) {
-        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
-        self.`_swiftTLAState_asking` = _swiftTLAState.`asking`
-        self.`_swiftTLAState_cycleRegion` = _swiftTLAState.`cycleRegion`
-        self.`_swiftTLAState_input` = _swiftTLAState.`input`
-        self.`_swiftTLAState_formula` = _swiftTLAState.`formula`
-        self.`_swiftTLAState_safety` = _swiftTLAState.`safety`
-        self.`_swiftTLAState_available` = _swiftTLAState.`available`
-        self.`_swiftTLAState_stack` = _swiftTLAState.`stack`
-        self.`_swiftTLAState_cursor` = _swiftTLAState.`cursor`
-        self.`_swiftTLAState_skipping` = _swiftTLAState.`skipping`
-        self.`_swiftTLAState_returning` = _swiftTLAState.`returning`
-        self.`_swiftTLAState_current` = _swiftTLAState.`current`
-        self.`_swiftTLAState_roots` = _swiftTLAState.`roots`
-        self.`_swiftTLAState_reachable` = _swiftTLAState.`reachable`
-        self.`_swiftTLAState_node` = _swiftTLAState.`node`
-        self.`_swiftTLAState_negative` = _swiftTLAState.`negative`
-        self.`_swiftTLAState_triggers` = _swiftTLAState.`triggers`
-        self.`_swiftTLAState_inhabited` = _swiftTLAState.`inhabited`
-        self.`_swiftTLAState_fair` = _swiftTLAState.`fair`
-        self.`_swiftTLAState_rejected` = _swiftTLAState.`rejected`
-        self.`_swiftTLAState_offsets` = _swiftTLAState.`offsets`
-        self.`_swiftTLAState_targets` = _swiftTLAState.`targets`
-        self.`_swiftTLAState_takes` = _swiftTLAState.`takes`
-        self.`_swiftTLAState_source` = _swiftTLAState.`source`
-        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
-        self.`_swiftTLAState_start` = _swiftTLAState.`start`
-        self.`_swiftTLAState_suffix` = _swiftTLAState.`suffix`
-        self.`_swiftTLAState_best` = _swiftTLAState.`best`
-        self.`_swiftTLAState_result` = _swiftTLAState.`result`
-        self.`_paths` = _swiftTLAMember0
-        self.`_loops` = _swiftTLAMember1
-        self.`_lassos` = _swiftTLAMember2
-    }
 }
 
 extension TemporalJudge: SwiftTLA._SaysOutputs {

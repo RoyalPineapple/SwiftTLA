@@ -561,6 +561,36 @@ struct FairLoopSearch {
         }
     }
 
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+        let _members = _SwiftTLAInitialMembers(_splitter: try _parts.model(0, as: TarjanSplitter.Machine.self), _judge: try _parts.model(1, as: GroupJudge.Machine.self))
+        return try _holderStarts(configuration: .init()) { _ in
+            _members
+        }
+    }
+
+    private static func _holderStarts(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: true)
+        repeat {
+            _choices.begin()
+
+
+            guard let _members = try _select(_choices) else {
+                continue
+            }
+            let _model = SwiftTLA._withInitialBindings([], members: _members) {
+                FairLoopSearch()
+            }
+            let _value__swiftTLA_effects_8: [SwiftTLA.TransitionEffectObservation] = []
+            var _root = _model
+            _root._swiftTLAArriving = _value__swiftTLA_effects_8
+            result.append(_root)
+
+        } while _choices.advance()
+        return result
+    }
+
     @_documentation(visibility: internal)
     public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
         TarjanSplitter._hasLinkedMembers || GroupJudge._hasLinkedMembers
@@ -593,29 +623,16 @@ struct FairLoopSearch {
             _part1 = _values
             return _values
         }
-        var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
-        repeat {
-            _choices.begin()
-
-
+        let result = try _holderStarts(configuration: _configuration) { _choices in
             guard let _chosen0 = try _choices.next(_offers0) else {
-                continue
+                return nil
             }
             guard let _chosen1 = try _choices.next(_offers1) else {
-                continue
+                return nil
             }
-            let _members = _SwiftTLAInitialMembers(_splitter: _chosen0, _judge: _chosen1)
+            return _SwiftTLAInitialMembers(_splitter: _chosen0, _judge: _chosen1)
 
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                FairLoopSearch()
-            }
-            let _value__swiftTLA_effects_8: [SwiftTLA.TransitionEffectObservation] = []
-            var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_8
-            result.append(_root)
-
-        } while _choices.advance()
+        }
         // An empty domain must not hide a disjoint fixed assumption.
         if _part0 == nil {
             _ = try _offers0()
@@ -675,13 +692,13 @@ struct FairLoopSearch {
         }
         var _at = _ControlLocation.location0
         let _wasHolder = SwiftTLA._HeldKey<FairLoopSearch>(_model)
-        let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
         guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`judgeNext`())
             }) else {
             return false
         }
         _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<FairLoopSearch>(_model) == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
+        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<FairLoopSearch>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
             return false
         }
         _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_at)
@@ -959,9 +976,6 @@ struct FairLoopSearch {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: FairLoopSearch.State(searching: _model.searching, graph: _model.graph, fairness: _model.fairness, meeting: _model.meeting, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), splitter: TarjanSplitter.Machine._ownedState(_model._splitter), judge: GroupJudge.Machine._ownedState(_model._judge))
         }
-        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
-            throw SwiftTLA.SystemMachineError.memberMismatch
-        }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
             Model(_swiftTLAOwned: state)
         }
@@ -981,8 +995,22 @@ struct FairLoopSearch {
                                            checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
         try Model._initialValues(configuration: configuration, checking: &checking)
         }
+        public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
+        try Model._networkRoots(_parts)
+        }
+
         public typealias OwnAction = FairLoopSearch.Action
         public typealias OwnEffect = FairLoopSearch.SystemEffects.Effect
+        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: .success(model)) { _own in
+            if case .search = _own {
+                try _visit(.`_input_search`(_own))
+            }
+        }
+        }
+        public static func _ownerFinished(_ model: Model) -> Bool {
+            model._swiftTLAPosition == .finished
+        }
         public static var _ownerInputs: [String: String] {
             ["search": "search"]
         }
@@ -1032,51 +1060,7 @@ struct FairLoopSearch {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
-        /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
-        /// effects, by their public names.
-        public enum SystemEffects: SwiftTLA.WiredEffects {
-            public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
-                public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
-                private init() {
-                }
-                public static let `search` = SwiftTLA._systemOutput(Effect(), FairLoopSearch.SystemActions().`search`)
-                public static let `found` = SwiftTLA._systemOutput(Effect(), FairLoopSearch.SystemActions().`found`)
-            }
-
-            public enum _Probe_0_search: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`search`
-            }
-            public enum _Probe_1_found: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`found`
-            }
-
-            /// Every passthrough of the system, for the check that a model holding it names each effect: a
-            /// passed-through action has a default, a passed-through effect none that a model holding it can use.
-            public protocol _EveryEffect {
-                associatedtype `search`: SwiftTLA.SystemNameMark = _Probe_0_search.Kind._Unnamed
-                associatedtype `found`: SwiftTLA.SystemNameMark = _Probe_1_found.Kind._Unnamed
-            }
-
-            /// The values each passed-through effect carries, as the member's own family gives them.
-            @dynamicMemberLookup
-            nonisolated public struct _Payload {
-                public init() {
-                }
-                public let `search` = FairLoopSearch.SystemEffects._Payload().`search`
-                public let `found` = FairLoopSearch.SystemEffects._Payload().`found`
-                public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                    SwiftTLA.SystemNoPayload()
-                }
-            }
-        }
-
-        nonisolated public enum _OutputPayload_0: SwiftTLA._SystemOutputPayloadProbe {
-        public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`search`)
-        }
-
-        nonisolated public enum _OutputPayload_1: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`found`)
-        }
+        public typealias SystemEffects = Model.SystemEffects
 
         /// What leaves the model, as an application receives it: one case for each own output and each
         /// passed-through output, by its public name, with the output's values (one value is itself, more are a
@@ -1094,7 +1078,9 @@ struct FairLoopSearch {
             case `_inside_splitter`(TarjanSplitter.Machine.Action)
             case `_inside_judge`(GroupJudge.Machine.Action)
             case `_input_search`(FairLoopSearch.Action)
-            public static let `search` = SystemActions().`search`._value
+            public static var `search`: FairLoopSearch._SystemCall_search<Action> {
+                SystemActions().`search`._value
+            }
             case `_input_found`(FairLoopSearch.Action)
             public static let `found` = SystemActions().`found`._value
 
@@ -1127,7 +1113,9 @@ struct FairLoopSearch {
                         nil
                     }
                 })
-            public static let `search` = SwiftTLA._systemActionName(Self(), FairLoopSearch.SystemActions().`search`)
+            public static var `search`: Self {
+                Self()
+            }
             public let `found` = FairLoopSearch.SystemActions().`found`._lifted(Action.`_input_found`, {
                     if case .`_input_found`(let action) = $0 {
                         action
@@ -1153,19 +1141,21 @@ struct FairLoopSearch {
             }
         }
 
-        public static let name = "FairLoopSearch"
+        public static var name: Swift.String {
+            "FairLoopSearch"
+        }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(TarjanSplitter.Machine.self, role: "splitter",
 
-        action: Action.`_inside_splitter`,
-        memberAction: { action in
-            guard case .`_inside_splitter`(let memberAction) = action else {
+                action: Action.`_inside_splitter`,
+                memberAction: { action in
+                    guard case .`_inside_splitter`(let memberAction) = action else {
                             return nil
                         }
-            return memberAction
-        },
-        property: Property.`splitter`),
+                    return memberAction
+                },
+                property: Property.`splitter`),
             SwiftTLA.SystemMember(GroupJudge.Machine.self, role: "judge",
 
                 action: Action.`_inside_judge`,
@@ -1277,7 +1267,13 @@ struct FairLoopSearch {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairLoopSearch {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        var _system = try _models._root(as: Model.self)
+        _system.`_splitter` = try _models.model(0, as: TarjanSplitter.Machine.self)
+        _system.`_judge` = try _models.model(1, as: GroupJudge.Machine.self)
+        if let _idle = _models._isIdle {
+            _system._swiftTLAIsIdle = _idle
+        }
+        return _system
         }
 
 
@@ -1334,8 +1330,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
-        SwiftTLA._holdsOwnedTurnState(TarjanSplitter.self) && SwiftTLA._holdsOwnedTurnState(GroupJudge.self)
+    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(TarjanSplitter.self) && SwiftTLA._holdsOwnedTurnState(GroupJudge.self)
 
     @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
@@ -1678,7 +1673,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("f39fd5221eaaaf1bdbf242db12fd073badc9b37b70657ffaf4c8ef41f72a7b60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("24b27cf87dcbd6671c57520631d638c9455e74446ec37ba8aa285fdab4b08191", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1721,21 +1716,6 @@ extension FairLoopSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairLoopSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
-}
-
-extension FairLoopSearch {
-    fileprivate init(_swiftTLASystemLoading _: Swift.Void, _state _swiftTLAState: State, splitter _swiftTLAMember0: TarjanSplitter, judge _swiftTLAMember1: GroupJudge) {
-        self.`_swiftTLAState_searching` = _swiftTLAState.`searching`
-        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
-        self.`_swiftTLAState_fairness` = _swiftTLAState.`fairness`
-        self.`_swiftTLAState_meeting` = _swiftTLAState.`meeting`
-        self.`_swiftTLAState_waiting` = _swiftTLAState.`waiting`
-        self.`_swiftTLAState_retry` = _swiftTLAState.`retry`
-        self.`_swiftTLAState_fair` = _swiftTLAState.`fair`
-        self.`_swiftTLAState_rejected` = _swiftTLAState.`rejected`
-        self.`_splitter` = _swiftTLAMember0
-        self.`_judge` = _swiftTLAMember1
-    }
 }
 
 extension FairLoopSearch: SwiftTLA._SaysOutputs {
