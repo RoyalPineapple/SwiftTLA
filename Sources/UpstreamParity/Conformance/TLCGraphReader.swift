@@ -47,19 +47,22 @@ package struct TLCGraphEventStream: Equatable, Sendable {
 
 package struct TLCGraphReader: Sendable {
     private let finiteGraphCase: FiniteGraphCase
+    private let replies: ReplyWitnesses
     private let renderedActions: [String: String]
     private let decodesFormalStrings: Bool
     private let decodesConfiguredInt64: Bool
 
-    package init(finiteGraphCase: FiniteGraphCase, decodesFormalStrings: Bool = false, decodesConfiguredInt64: Bool = false) {
+    package init(finiteGraphCase: FiniteGraphCase, decodesFormalStrings: Bool = false, decodesConfiguredInt64: Bool = false,
+                 generated: Bool = false) {
         self.finiteGraphCase = finiteGraphCase
+        self.replies = ReplyWitnesses(generated ? finiteGraphCase.renderedActions : [])
         self.decodesFormalStrings = decodesFormalStrings
         self.decodesConfiguredInt64 = decodesConfiguredInt64
         self.renderedActions = Dictionary(
             uniqueKeysWithValues: finiteGraphCase.renderedActions.map {
                 (
                     tlaInvocationLocationIdentity(
-                        action: $0.sourceName,
+                        action: generated ? $0.emittedBaseName : $0.sourceName,
                         arguments: $0.arguments.map(\.description)
                     ),
                     $0.renderedName
@@ -111,6 +114,9 @@ package struct TLCGraphReader: Sendable {
                         throw TLCGraphEventError.invalidRecord(line: line, reason: "invalid initial callback")
                     }
                     let state = try parseState(try dictionary(object, "state", line), line: line)
+                    if !replies.fields.isEmpty, try replyBits(state, line: line).values.contains(true) {
+                        throw TLCGraphEventError.invalidRecord(line: line, reason: "initial reply witness")
+                    }
                     initialStates.insert(try registerRepresentative(state, in: &representatives, line: line))
                 case "transition":
                     try exactKeys(object, [
@@ -151,6 +157,13 @@ package struct TLCGraphReader: Sendable {
                     let notInModel = try bool(flags, "notInModel", line)
                     let source = try parseState(try dictionary(object, "source", line), line: line)
                     let target = try parseState(try dictionary(object, "target", line), line: line)
+                    if !replies.fields.isEmpty {
+                        let before = try replyBits(source, line: line)
+                        let after = try replyBits(target, line: line)
+                        guard resolvedActions.allSatisfy({ replies.agrees(action: $0, before: before, after: after) }) else {
+                            throw TLCGraphEventError.invalidRecord(line: line, reason: "reply occurrence disagrees with action")
+                        }
+                    }
                     let seen = try bool(flags, "seen", line)
                     if callback == "writeState.actionPredicate" {
                         guard try string(object, "reachable", line) == "excluded",
@@ -230,7 +243,11 @@ package struct TLCGraphReader: Sendable {
         _ stream: TLCGraphEventStream,
         outcome: TLCExecutionOutcome
     ) throws -> GraphRun {
-        let canonicalStatesByFingerprint = try stream.states.mapValues(canonicalState)
+        let canonicalStatesByFingerprint = try stream.states.mapValues { state in
+            let raw = try canonicalState(state)
+            guard !replies.fields.isEmpty else { return raw }
+            return CanonicalState(bindings: raw.bindings.filter { !replies.fields.contains($0.key) })
+        }
         func canonicalRepresentative(_ fingerprint: String) throws -> CanonicalState {
             guard let state = canonicalStatesByFingerprint[fingerprint] else {
                 throw TLCGraphEventError.invalidRecord(line: 0, reason: "unmapped fingerprint")
@@ -247,9 +264,10 @@ package struct TLCGraphReader: Sendable {
                 target: try canonicalRepresentative(transition.target).key
             ))
         }
+        let subjects = canonicalStatesByFingerprint.values
         let graph = try CanonicalGraph(
             initialStates: initialStates,
-            states: canonicalStatesByFingerprint.values,
+            states: replies.fields.isEmpty ? AnySequence(subjects) : AnySequence(Set(subjects)),
             edges: edges
         )
         return try GraphRun(
@@ -351,6 +369,20 @@ package struct TLCGraphReader: Sendable {
                 line: line, reason: "fingerprint binding outside declared symmetry orbit")
         }
         return representative.fingerprint
+    }
+
+    private func replyBits(_ state: TLCGraphState, line: Int) throws -> [String: Bool] {
+        var bits: [String: Bool] = [:]
+        for binding in state.bindings where replies.fields.contains(binding.name) {
+            guard binding.tla == "TRUE" || binding.tla == "FALSE" else {
+                throw TLCGraphEventError.invalidRecord(line: line, reason: "invalid reply witness")
+            }
+            bits[binding.name] = binding.tla == "TRUE"
+        }
+        guard bits.count == replies.fields.count else {
+            throw TLCGraphEventError.invalidRecord(line: line, reason: "missing reply witness")
+        }
+        return bits
     }
 
     private func canonicalState(_ state: TLCGraphState) throws -> CanonicalState {
