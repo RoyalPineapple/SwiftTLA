@@ -64,7 +64,15 @@ struct ComposedCounterexampleTests {
         let events = try #require(steps.last?.turn?.events)
         #expect(events.moves.map(\.path) == ["visit"])
         #expect(events.moves.map(\.action) == ["arrive"])
-        #expect(events.moves.first?.location?.line == 247)
+        let location = try #require(events.moves.first?.location)
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("CheckFixtures/ChildProcessCheckFixtures.swift")
+        #expect(URL(fileURLWithPath: location.fileID).lastPathComponent == fixture.lastPathComponent)
+        let lines = try String(contentsOf: fixture, encoding: .utf8).components(separatedBy: "\n")
+        // StuckVisit also declares arrive(). Check the exact step on the linked owner.
+        let owner = try #require(lines.firstIndex(of: "struct FinishingVisit {"))
+        let step = try #require(lines[owner...].firstIndex { $0.contains("func arrive()") })
+        #expect(location.line == step + 1)
         #expect(events.pending.map(\.effect) == ["arrived"])
     }
 
