@@ -1,6 +1,7 @@
 import PortTestScope
 import PortRegistry
 import UpstreamPorts
+import ModelRunSupport
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
@@ -271,11 +272,9 @@ struct MachineValidationTests {
     #if os(macOS) || os(Linux)
     @Test("Unchecked Swift arithmetic stops the isolated startup before any sibling graph")
     func trappingSibling() async {
-        await #expect(processExitsWith: .failure) {
-            do {
-                _ = try TrappingSiblingModel.Machine.initialMachines()
-            } catch { return }
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            try atTrap { try TrappingSiblingModel.Machine.initialMachines() }
+        })
     }
     #endif
 

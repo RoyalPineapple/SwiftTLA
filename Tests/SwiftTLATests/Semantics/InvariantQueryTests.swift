@@ -1,6 +1,7 @@
 import Foundation
 @_spi(Checking) import SwiftTLA
 import SwiftTLAMacros
+import ModelRunSupport
 import Testing
 
 @TLAModel
@@ -62,9 +63,10 @@ struct InvariantQueryTests {
 
     #if os(macOS) || os(Linux)
     @Test func selectingThePartialGetterStillTraps() async {
-        await #expect(processExitsWith: .failure) {
-            _ = PartialQuery.State(denominator: 0).satisfies(.partial)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let state = PartialQuery.State(denominator: 0)
+            atTrap { state.satisfies(.partial) }
+        })
     }
     #endif
 

@@ -71,15 +71,6 @@ struct SequenceEditBoundsMachine {
     @Action mutating func prefix() { row = row.prefix(length: position + 1) }
 }
 
-/// `readHead` reads the first element of an empty array.
-@TLAModel
-struct EmptySequenceReadMachine {
-    private(set) var sequence: [Int] = []
-    private(set) var head = 0
-
-    @Action mutating func readHead() { head = sequence[0] }
-}
-
 /// Filters, maps and searches the configured input with `1 % element`, which divides by a zero element.
 @TLAModel
 struct ArrayPredicateSearchMachine {

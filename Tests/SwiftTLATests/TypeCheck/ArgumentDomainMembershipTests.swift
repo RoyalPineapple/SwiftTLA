@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 
@@ -172,10 +173,10 @@ struct ArgumentDomainMembershipTests {
 extension ArgumentDomainMembershipTests {
     @Test("a domain whose expression divides by zero stops the process")
     func failingDomainStops() async {
-        await #expect(processExitsWith: .failure) {
-            let machine = try? ArgumentDomainShapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 0, wide: true))
-            _ = try? machine?.isEnabled(.inFailingUnion(value: 1))
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try ArgumentDomainShapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 0, wide: true))
+            try atTrap { try machine.isEnabled(.inFailingUnion(value: 1)) }
+        })
     }
 }
 #endif

@@ -119,16 +119,16 @@ extension StandardFunctionLibraryTests {
 }
 
 // The last element of an empty array is a read outside it: the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension StandardFunctionLibraryTests {
     @Test("the last element of an empty array stops the process")
     func missingLastStops() async {
-        await #expect(processExitsWith: .failure) {
+        expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(StandardUtilityModel())
-            _ = try? machine.send(.clear)
-            _ = try? machine.send(.last)
-        }
+            _ = try machine.send(.clear)
+            guard machine.state.items.isEmpty else { return }
+            try atTrap { try machine.send(.last) }
+        })
     }
 }
 #endif

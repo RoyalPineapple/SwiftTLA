@@ -1,5 +1,6 @@
 import SwiftTLA
 import SwiftTLACheckedModel
+import ModelRunSupport
 import Testing
 
 struct ArrayMutationTests {
@@ -55,11 +56,10 @@ struct ArrayMutationTests {
     /// catches the stop in a child process.
     @Test("An invalid second swap index stops the process")
     func swapOutOfBounds() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard var machine = try? SwappableItems.Machine.makeMachine() else { return }
-            _ = try? machine.step(.swap(last: machine.state.items.count))
-        }
+        expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try SwappableItems.Machine.makeMachine()
+            try atTrap { try machine.step(.swap(last: machine.state.items.count)) }
+        })
     }
     #endif
 }

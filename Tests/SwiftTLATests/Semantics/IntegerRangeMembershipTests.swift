@@ -152,27 +152,30 @@ struct IntegerRangeMembershipTests {
 }
 
 // A division by zero in the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension IntegerRangeMembershipTests {
     @Test("a range membership whose candidate or bound divides by zero stops the process")
     func failingMembershipStops() async {
-        await #expect(processExitsWith: .failure) {
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            _ = try? machine.send(.overflow)
-        }
-        await #expect(processExitsWith: .failure) {
+            guard machine.state.zero == 0 else { return }
+            try atTrap { try machine.send(.overflow) }
+        })
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            _ = try? machine.send(.candidateFailure)
-        }
-        await #expect(processExitsWith: .failure) {
+            guard machine.state.zero == 0 else { return }
+            try atTrap { try machine.send(.candidateFailure) }
+        })
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            _ = try? machine.send(.lowerFailure)
-        }
-        await #expect(processExitsWith: .failure) {
+            guard machine.state.zero == 0 else { return }
+            try atTrap { try machine.send(.lowerFailure) }
+        })
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(IntegerRangeMembershipModel(lower: 0, upper: 0, value: 0))
-            _ = try? machine.send(.upperFailure)
-        }
+            guard machine.state.zero == 0 else { return }
+            try atTrap { try machine.send(.upperFailure) }
+        })
     }
 }
 #endif

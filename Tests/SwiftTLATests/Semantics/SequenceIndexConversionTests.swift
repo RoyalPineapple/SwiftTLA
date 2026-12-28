@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import SwiftTLAMacros
+import ModelRunSupport
 import Testing
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
@@ -84,15 +85,15 @@ struct SequenceIndexConversionTests {
 }
 
 // An overflow in the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension SequenceIndexConversionTests {
     @Test("a rotation whose index sum overflows stops the process")
     func overflowingRotationStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? AuthoredSequenceStorageModel.Machine.makeMachine()
-            _ = try? machine?.send(.overflowingRotation)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
+            guard machine.state.zero[1] != nil else { return }
+            try atTrap { try machine.send(.overflowingRotation) }
+        })
     }
 }
 #endif

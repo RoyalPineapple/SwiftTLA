@@ -1,4 +1,5 @@
 import SwiftParser
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 import SwiftTLAMacros
@@ -66,23 +67,24 @@ struct GeneratedBooleanOperatorTests {
         // LeftFailure, ConditionFailure and Negation evaluate `1 / divisor` with divisor 0: see the exit tests below.
     }
 
-    // The invariant runs the author's property, where a division by zero stops the program, as in the app. Each check
-    // runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
     #if os(macOS) || os(Linux)
     @Test("an invariant that evaluates a quotient by zero stops the process")
     func invariantOperandFailureStops() async {
-        await #expect(processExitsWith: .failure) {
-            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
-            _ = try? zero?.violatedInvariants(checking: [.LeftFailure], atLevel: 0)
-        }
-        await #expect(processExitsWith: .failure) {
-            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
-            _ = try? zero?.violatedInvariants(checking: [.ConditionFailure], atLevel: 0)
-        }
-        await #expect(processExitsWith: .failure) {
-            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
-            _ = try? zero?.violatedInvariants(checking: [.Negation], atLevel: 0)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard let zero = try InvariantOperandFailureModel.Machine.initialMachines()
+                .first(where: { $0.state.divisor == 0 }) else { return }
+            try atTrap { try zero.violatedInvariants(checking: [.LeftFailure], atLevel: 0) }
+        })
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard let zero = try InvariantOperandFailureModel.Machine.initialMachines()
+                .first(where: { $0.state.divisor == 0 }) else { return }
+            try atTrap { try zero.violatedInvariants(checking: [.ConditionFailure], atLevel: 0) }
+        })
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard let zero = try InvariantOperandFailureModel.Machine.initialMachines()
+                .first(where: { $0.state.divisor == 0 }) else { return }
+            try atTrap { try zero.violatedInvariants(checking: [.Negation], atLevel: 0) }
+        })
     }
     #endif
 

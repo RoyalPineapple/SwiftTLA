@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 
@@ -308,22 +309,22 @@ import Testing
     /// Every sender into a mailbox must hold the mailbox's system's publishing lock, so an actor can't link to a
     /// mailbox of another system.
     @Test func anActorCantLinkToAMailboxOfAnotherSystem() async {
-        await #expect(processExitsWith: .failure) {
+        expectTrap(.link, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let system = LinkSystem()
             let box = Mailbox<Note>(capacity: 1, in: LinkSystem())
             let lone = LinkedActor(OneShot(kind: .lone), name: "lone", system: system)
-            await lone.connect(inboxes: [], ports: [LinkPort(box) { $0 }])
-        }
+            await atAsyncTrap { await lone.connect(inboxes: [], ports: [LinkPort(box) { $0 }]) }
+        })
     }
 
     /// Nor take from one: its wakes would be counted in the other system.
     @Test func anActorCantTakeFromAMailboxOfAnotherSystem() async {
-        await #expect(processExitsWith: .failure) {
+        expectTrap(.inbox, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let system = LinkSystem()
             let box = Mailbox<Note>(capacity: 1, in: LinkSystem())
             let tail = LinkedActor(Tail(chain: false), name: "tail", system: system)
-            await tail.connect(inboxes: [LinkInbox(box)], ports: [])
-        }
+            await atAsyncTrap { await tail.connect(inboxes: [LinkInbox(box)], ports: []) }
+        })
     }
 
     /// Wired in one system, the same actors and mailboxes connect.

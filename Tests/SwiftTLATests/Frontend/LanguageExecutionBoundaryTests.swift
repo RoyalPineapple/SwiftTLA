@@ -1,6 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import ModelRunSupport
 import Testing
 @testable import SwiftTLACompiler
 
@@ -20,21 +21,21 @@ struct LanguageExecutionBoundaryTests {
     /// stop in a child process.
     @Test("A reversed model range stops the process")
     func reversedChoiceRange() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            let empty = try? LanguageExecutionBoundaryModel.Machine.makeMachine(.init(limit: 0, key: 1, table: [1: 8], value: 0))
-            _ = try? empty?.successors(for: .pick)
-        }
+        expectTrap(.range, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let empty = try LanguageExecutionBoundaryModel.Machine.makeMachine(.init(limit: 0, key: 1, table: [1: 8], value: 0))
+            guard empty.state.limit == 0 else { return }
+            try atTrap { try empty.successors(for: .pick) }
+        })
     }
 
     /// `table[key]!` with a key the table does not hold unwraps nil, which stops the process.
     @Test("A reached read of a missing key stops the process")
     func missingKeyStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            let missing = try? LanguageExecutionBoundaryModel.Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
-            _ = try? missing?.successors(for: .read)
-        }
+        expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let missing = try LanguageExecutionBoundaryModel.Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
+            guard missing.state.table[missing.state.key] == nil else { return }
+            try atTrap { try missing.successors(for: .read) }
+        })
     }
     #endif
 

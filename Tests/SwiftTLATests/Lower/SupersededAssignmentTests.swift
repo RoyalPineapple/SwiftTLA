@@ -1,4 +1,5 @@
 import SwiftTLA
+import ModelRunSupport
 import Testing
 import UpstreamParity
 
@@ -26,12 +27,12 @@ struct SupersededAssignmentTests {
     #if os(macOS) || os(Linux)
     @Test("From a limit of Int.max the superseded write overflows and stops the process")
     func supersededOverflowStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard var failure = (try? SupersededAssignmentModel.Machine.initialMachines())?
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard var failure = try SupersededAssignmentModel.Machine.initialMachines()
                 .first(where: { $0.state.limit == Int.max }) else { return }
-            _ = try? failure.step(.advance)
-        }
+            guard failure.state.count == 0 else { return }
+            try atTrap { try failure.step(.advance) }
+        })
     }
     #endif
 

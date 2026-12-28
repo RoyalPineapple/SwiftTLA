@@ -1,6 +1,7 @@
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import ModelRunSupport
 import Testing
 
 @Suite struct AuthoredIntegerArithmeticTests {
@@ -67,11 +68,11 @@ import Testing
     #if os(macOS) || os(Linux)
     @Test("Int.min remainder by minus one in the author's action stops the process")
     func remainderOverflow() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            var machine = try? SignedModuloOutputModel.Machine.makeMachine()
-            _ = try? machine?.send(.overflowRemainder)
-        }
+        expectTrap(.remainderOverflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try SignedModuloOutputModel.Machine.makeMachine()
+            guard machine.state.minimum == .min, machine.state.minusOne == -1 else { return }
+            try atTrap { try machine.send(.overflowRemainder) }
+        })
     }
     #endif
 
@@ -151,10 +152,10 @@ import Testing
     #if os(macOS) || os(Linux)
     @Test("A division by zero in the author's action stops the process")
     func divisionByZeroStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? SwiftHelperDivisionFailureModel.Machine.makeMachine().successors(for: .compute)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try SwiftHelperDivisionFailureModel.Machine.makeMachine()
+            try atTrap { try machine.successors(for: .compute) }
+        })
     }
     #endif
 

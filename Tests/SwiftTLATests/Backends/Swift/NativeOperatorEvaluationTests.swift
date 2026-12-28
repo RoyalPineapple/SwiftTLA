@@ -13,11 +13,11 @@ import Testing
     #if os(macOS) || os(Linux)
     @Test("a function read outside its domain stops the process when the machine takes the step")
     func missingFunctionKeyStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
+        expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(MissingFunctionKey())
-            _ = try? machine.send(.read)
-        }
+            guard machine.state.table[machine.state.key] == nil else { return }
+            try atTrap { try machine.send(.read) }
+        })
     }
     #endif
 }

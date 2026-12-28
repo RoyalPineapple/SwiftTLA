@@ -2,6 +2,7 @@ import Foundation
 import SwiftTLAGateCore
 import SwiftTLAExport
 @testable import SwiftTLA
+import ModelRunSupport
 import Testing
 
 @Suite("Checked record views in invariant predicates")
@@ -17,32 +18,32 @@ struct CheckedViewInvariantTests {
     #if os(macOS) || os(Linux)
     @Test("A predicate that divides by a zero record field stops the process")
     func divisionByZeroStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard var machine = try? CheckedViewInvariantMachine.Machine.makeMachine() else { return }
-            guard (try? machine.step(.zero)) != nil else { return }
-            _ = try? machine.violatedInvariants(checking: [.EarlierFailure], atLevel: 1)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedViewInvariantMachine.Machine.makeMachine()
+            try machine.step(.zero)
+            guard machine.state.slot.secondValue?.id == 0 else { return }
+            try atTrap { try machine.violatedInvariants(checking: [.EarlierFailure], atLevel: 1) }
+        })
     }
 
     @Test("A predicate that reads the record of a slot holding an Int stops the process")
     func missingRecordStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard var machine = try? CheckedViewInvariantMachine.Machine.makeMachine() else { return }
-            guard (try? machine.step(.replace)) != nil else { return }
-            _ = try? machine.violatedInvariants(checking: [.WithinLimit], atLevel: 1)
-        }
+        expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedViewInvariantMachine.Machine.makeMachine()
+            try machine.step(.replace)
+            guard machine.state.slot.secondValue == nil else { return }
+            try atTrap { try machine.violatedInvariants(checking: [.WithinLimit], atLevel: 1) }
+        })
     }
 
     @Test("A view in a skipped branch cannot justify a later required read")
     func requiredViewAfterSkippedBranchStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so the required read must stop the process.
-            guard var machine = try? CheckedViewInvariantMachine.Machine.makeMachine() else { return }
-            guard (try? machine.step(.replace)) != nil, machine.state.slot.firstValue == 0 else { return }
-            _ = try? machine.violatedInvariants(checking: [.RequiredView], atLevel: 1)
-        }
+        expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedViewInvariantMachine.Machine.makeMachine()
+            try machine.step(.replace)
+            guard machine.state.slot.firstValue == 0 else { return }
+            try atTrap { try machine.violatedInvariants(checking: [.RequiredView], atLevel: 1) }
+        })
     }
     #endif
 

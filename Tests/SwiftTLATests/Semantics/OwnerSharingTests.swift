@@ -5,6 +5,7 @@ import SwiftTLACheckedModel
 import SwiftTLAExport
 @testable import SwiftTLACompiler
 import SwiftTLAGateCore
+import ModelRunSupport
 import Testing
 import UpstreamParity
 
@@ -65,17 +66,12 @@ struct OwnerSharingTests {
 
     #if os(macOS) || os(Linux)
     @Test("Swift arithmetic traps in the authored step before it can commit a successor")
-    func firstFailure() async throws {
-        _ = try CompetingCharges.Machine.makeMachine()
-        await #expect(processExitsWith: .failure) {
-            do {
-                let start = try CompetingCharges.Machine.makeMachine()
-                _ = try start.successors()
-            } catch {
-                // A thrown error is not evidence that the author arithmetic trapped.
-                return
-            }
-        }
+    func firstFailure() async {
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let start = try CompetingCharges.Machine.makeMachine()
+            guard start.state.largest == .max, start.state.divisor == 0 else { return }
+            try atTrap { try start.successors() }
+        })
     }
     #endif
 

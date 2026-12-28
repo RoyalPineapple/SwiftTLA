@@ -1,4 +1,5 @@
 import Foundation
+import ModelRunSupport
 import Testing
 import SwiftTLACheckedModel
 @testable import SwiftTLA
@@ -303,45 +304,50 @@ extension NativeExecutionBoundaryTests {
     }
 }
 
-// The overflowing turns stop the program in the author's Swift, as in the app. Each check runs in a child process;
-// a thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension NativeExecutionBoundaryTests {
     @Test("an addition past Int.max stops the process when the machine takes the step")
     func additionOverflowStopsOnSend() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? CheckedExecutionOverflow.Machine.makeMachine()
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedExecutionOverflow.Machine.makeMachine()
+            guard machine.state.count == .max else { return }
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("an addition past Int.max stops the process when a check explores the step")
     func additionOverflowStopsDuringChecking() async {
-        await #expect(processExitsWith: .failure) {
-            guard let machine = try? CheckedExecutionOverflow.Machine.makeMachine() else { return }
-            _ = try? CheckerRun.run(initialMachines: [machine], maximumStates: 2,
-                checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try CheckedExecutionOverflow.Machine.makeMachine()
+            guard machine.state.count == .max else { return }
+            try atTrap {
+                try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+            }
+        })
     }
 
     @Test("a subtraction past either Int bound stops the process")
     func subtractionOverflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? CheckedSubtractionOverflow.Machine.makeMachine(.init(count: Int.max))
-            _ = try? machine?.step(.advance)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? CheckedSubtractionUnderflow.Machine.makeMachine()
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedSubtractionOverflow.Machine.makeMachine(.init(count: Int.max))
+            guard machine.state.count == .max else { return }
+            try atTrap { try machine.step(.advance) }
+        })
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedSubtractionUnderflow.Machine.makeMachine()
+            guard machine.state.count == -Int.max else { return }
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("negating Int.min stops the process")
     func negationOverflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? CheckedNestedNegation.Machine.makeMachine(.init(count: -Int.max))
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try CheckedNestedNegation.Machine.makeMachine(.init(count: -Int.max))
+            guard machine.state.count == -Int.max else { return }
+            try atTrap { try machine.step(.advance) }
+        })
     }
 }
 #endif

@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 import SwiftSyntax
 import SwiftTLACompilerSupport
@@ -250,18 +251,15 @@ struct InPlaceCollectionStepTests {
     }
 }
 
-// With the largest stride and a cursor above zero, `insertSum` overflows: the author's method stops the program, as it
-// does in the app. Each check runs in a child process. A thrown error returns normally, so only a stop of the process
-// fails the child.
 #if os(macOS) || os(Linux)
 extension InPlaceCollectionStepTests {
     @Test("a set insert whose sum overflows stops the process")
     func overflowingInsertSumStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? InPlaceSetSteps.Machine.initialMachines()
-                .first { $0.state.cursor == 1 && $0.state.stride == .max }
-            _ = try? machine?.send(.insertSum)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard var machine = try InPlaceSetSteps.Machine.initialMachines()
+                .first(where: { $0.state.cursor == 1 && $0.state.stride == .max }) else { return }
+            try atTrap { try machine.send(.insertSum) }
+        })
     }
 }
 #endif
