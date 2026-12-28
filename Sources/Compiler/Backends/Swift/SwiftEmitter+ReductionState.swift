@@ -6,7 +6,7 @@ extension SwiftEmitter {
         let settings = configuration.isEmpty ? "SwiftTLA.TLAStateProjection(validating: [])" : "configuration.formalParameters()"
         let bindings = model.api.variables.map { variable in
             let index = variable.id.ordinal
-            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+            let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
             let field = "_execution.state.\(variable.swiftIdentifier)"
             return "guard let _field\(index) = _saved._restoringField(\(token), matching: \(field)) else { return nil }"
         }

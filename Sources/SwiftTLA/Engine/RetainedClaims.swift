@@ -313,13 +313,13 @@ struct RetainedClaims {
                 \Configuration.`fairnessUnavailable`: .init(swiftName: "fairnessUnavailable", formalName: "fairnessUnavailable")]
         }
         fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initialAllowed")!, value: try RetainedClaims.OwnMachine._nativeFormalValue0(input.`initialAllowed`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try RetainedClaims.OwnMachine._nativeFormalValue1(input.`offsets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try RetainedClaims.OwnMachine._nativeFormalValue1(input.`targets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "redirects")!, value: try RetainedClaims.OwnMachine._nativeFormalValue2(input.`redirects`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "projections")!, value: try RetainedClaims.OwnMachine._nativeFormalValue1(input.`projections`)),
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initialAllowed")!, value: try RetainedClaims._nativeFormalValue0(input.`initialAllowed`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try RetainedClaims._nativeFormalValue1(input.`offsets`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try RetainedClaims._nativeFormalValue1(input.`targets`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "redirects")!, value: try RetainedClaims._nativeFormalValue2(input.`redirects`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "projections")!, value: try RetainedClaims._nativeFormalValue1(input.`projections`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairnessCount")!, value: SwiftTLA._nativeFormalInt(input.`fairnessCount`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "scope")!, value: try RetainedClaims.OwnMachine._nativeFormalValue3(input.`scope`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "scope")!, value: try RetainedClaims._nativeFormalValue3(input.`scope`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairnessUnavailable")!, value: SwiftTLA.TLAValue.bool(input.`fairnessUnavailable`))])
         }
         public let configuration: Configuration
@@ -396,7 +396,6 @@ struct RetainedClaims {
         public var snapshot: Snapshot {
             _execution
         }
-        fileprivate static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "published")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -404,8 +403,8 @@ struct RetainedClaims {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.published, RetainedClaims.OwnMachine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot._value__swiftTLA_effects_1) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.published, RetainedClaims._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 1), snapshot._value__swiftTLA_effects_1) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -535,26 +534,6 @@ struct RetainedClaims {
             }
             model._swiftTLAArriving = state._value__swiftTLA_effects_1
             return model
-        }
-        private static func _authoredPosition(_ location: _ControlLocation) -> RetainedClaims.Position {
-            switch location {
-            case .location0:
-                return .`advance`
-            case .location1:
-                return .finished
-            default:
-                Swift.preconditionFailure("The process stands at a location that is no step of its function.")
-            }
-        }
-        fileprivate static func _authoredLocation(_ position: RetainedClaims.Position)
-            -> _ControlLocation {
-            switch position {
-            case .`advance`:
-                return .location0
-            case .finished:
-                return .location1
-
-            }
         }
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -987,7 +966,7 @@ struct RetainedClaims {
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+            guard _model._swiftTLAPosition == RetainedClaims._authoredPosition(.location0) else {
                 return false
             }
             var _at = _ControlLocation.location0
@@ -1001,7 +980,7 @@ struct RetainedClaims {
             if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<RetainedClaims>(_model) == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
                 return false
             }
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            _model._swiftTLAPosition = RetainedClaims._authoredPosition(_at)
             return true
             default:
                 return nil
@@ -1071,38 +1050,6 @@ struct RetainedClaims {
             _model._swiftTLARequester = _requester
             return _model
         }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA.TLAValue.bool(element)
-                })
-        }
-        private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
-        }
-        private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-            return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            }
-        }
-        private static func _nativeFormalValue3(_ value: ProjectionScope) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`fingerprint`:
-                    return SwiftTLA._nativeFormalString("fingerprint")
-                case .`full`:
-                    return SwiftTLA._nativeFormalString("full")
-                case .`traversal`:
-                    return SwiftTLA._nativeFormalString("traversal")
-                case .`view`:
-                    return SwiftTLA._nativeFormalString("view")
-                }
-            }()
-        }
-        fileprivate static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
-        }
     }
 
     public enum StepInput: Sendable {
@@ -1158,12 +1105,14 @@ struct RetainedClaims {
         }
     }
 
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "published")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+
     @_documentation(visibility: internal)
     public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
         _ left: RetainedClaims, _ right: RetainedClaims, into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 0), left.published, right.published, RetainedClaims.OwnMachine._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 1), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 0), left.published, right.published, RetainedClaims._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 1), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -1177,6 +1126,28 @@ struct RetainedClaims {
         try visitor.setting(left.`scope`, right.`scope`)
         try visitor.setting(left.`fairnessUnavailable`, right.`fairnessUnavailable`)
         try visitor.setting(SwiftTLA._ownedIdentity(left.`review`), SwiftTLA._ownedIdentity(right.`review`))
+    }
+
+    private static func _authoredPosition(_ location: OwnMachine._ControlLocation) -> RetainedClaims.Position {
+        switch location {
+        case .location0:
+            return .`advance`
+        case .location1:
+            return .finished
+        default:
+            Swift.preconditionFailure("The process stands at a location that is no step of its function.")
+        }
+    }
+
+    private static func _authoredLocation(_ position: RetainedClaims.Position)
+        -> OwnMachine._ControlLocation {
+        switch position {
+        case .`advance`:
+            return .location0
+        case .finished:
+            return .location1
+
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -1238,6 +1209,43 @@ struct RetainedClaims {
     static let _domain_answerCondition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
 
     static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA.TLAValue.bool(element)
+            })
+    }
+
+    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
+        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
+            SwiftTLA._nativeFormalInt(element)
+        }
+    }
+
+    private static func _nativeFormalValue3(_ value: ProjectionScope) throws -> SwiftTLA.TLAValue {
+        return try { () throws -> SwiftTLA.TLAValue in
+            switch value {
+            case .`fingerprint`:
+                return SwiftTLA._nativeFormalString("fingerprint")
+            case .`full`:
+                return SwiftTLA._nativeFormalString("full")
+            case .`traversal`:
+                return SwiftTLA._nativeFormalString("traversal")
+            case .`view`:
+                return SwiftTLA._nativeFormalString("view")
+            }
+        }()
+    }
+
+    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.boolean(value)
+    }
 
     public typealias Effects = OutputRequests.Declaration
 
@@ -2108,7 +2116,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("3db99e4987baca56a976d4d227f4c506aa21c4fa4a78f0fe94ff82659043b04c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("0ce548673a5ac6b2bee1682cfc7ccf87fe574ae911fd2d5bf91b11e5f15f721e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

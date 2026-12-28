@@ -15,8 +15,10 @@ extension SwiftEmitter {
         return stored
     }
 
+    var positionOwner: String { model.surface.isOwnPart ? model.typeName : "Self" }
+
     /// Read control fields for execution, identity and projection from the same storage.
-    func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false, owner: String = "Self") -> String? {
+    func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
         if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
             guard model.effectsType != nil else { return "[SwiftTLA.TransitionEffectObservation]()" }
             return arriving ? "\(value)._swiftTLAArriving ?? []" : "SwiftTLA._heldOutputs(\(value)._swiftTLAOutputs)"
@@ -24,8 +26,8 @@ extension SwiftEmitter {
         if let ordinal = authoredProcesses.indices.first(where: { field.id == counter(of: $0)?.id }), locatesPosition {
             let suffix = positionSuffix(of: ordinal)
             let place = "\(value)._swiftTLAPosition\(suffix)"
-            return authoredProcesses[ordinal].family == nil ? "\(owner)._authoredLocation\(suffix)(\(place))"
-                : "\(owner)._storedPositions\(suffix)(\(place))"
+            return authoredProcesses[ordinal].family == nil ? "\(positionOwner)._authoredLocation\(suffix)(\(place))"
+                : "\(positionOwner)._storedPositions\(suffix)(\(place))"
         }
         return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\($0.property)" }
     }
@@ -238,13 +240,13 @@ extension SwiftEmitter {
             let unchangedOutputs = effects(target).map { ", _count == \($0)" } ?? ""
             return """
             case \(pattern):
-                guard \(slot)\(key) == Self._authoredPosition\(suffix)(\(here)) else { return false }
+                guard \(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here)) else { return false }
                 let _before = \(identity)(_model)
                 \(reported)return try SwiftTLA._pickInPlace {
                     \(tentative)\(step.entry)
                     \(heldCall(step.call, action: action.compiledAction))
                     \(step.destination)
-                    \(target)._swiftTLAPosition\(suffix)\(key) = Self._authoredPosition\(suffix)(_to)
+                    \(target)._swiftTLAPosition\(suffix)\(key) = \(positionOwner)._authoredPosition\(suffix)(_to)
                     \(save)
                     if !_includeStutters, _before == \(identity)(\(target))\(unchangedOutputs) {
                         throw SwiftTLA.Refusal(reason: "The turn changes nothing.")

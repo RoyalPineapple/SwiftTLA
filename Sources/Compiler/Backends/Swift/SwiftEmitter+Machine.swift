@@ -181,6 +181,7 @@ extension SwiftEmitter {
         }
         domains += try finiteDomainDeclarations()
         declarations += try sharedHelperDeclarations()
+        domains += try ownerWriterDeclarations()
         return declarations
     }
 
@@ -512,7 +513,9 @@ extension SwiftEmitter {
                 configurationArguments: appendedArguments))
         }
         if let build = try authoredModelFunction(configurationParameters: appendedParameters) { declarations += try nativeDeclarations(build) }
-        if let control = try authoredProcessDeclarations() { declarations += try nativeDeclarations(control) }
+        if let control = try authoredProcessDeclarations() {
+            if model.surface.isOwnPart { domains += try nativeDeclarations(control) } else { declarations += try nativeDeclarations(control) }
+        }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, domains: &domains)
         if !api.actions.isEmpty {
             declarations.append(DeclSyntax(stringLiteral: """
@@ -907,7 +910,9 @@ extension SwiftEmitter {
             stored += type.components
         }
         func access(_ type: CompiledValueType) -> String {
-            publicTypes.contains(type) ? "public " : storedTypes.contains(type) ? "" : "private "
+            if publicTypes.contains(type) { return "public " }
+            if storedTypes.contains(type) { return "" }
+            return model.surface.isOwnPart ? "fileprivate " : "private "
         }
         for (index, element) in typeDeclarations.identityElements.enumerated() {
             var identityEmitter = self
@@ -1056,7 +1061,7 @@ extension SwiftEmitter {
                 ? "SwiftTLA.TLAValue.tuple(try \(variable(entry.variable)).map { try $0.formalValue })"
                 : try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
             let projected = fragments.insert(value)
-            return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(entry.variable.ordinal), value: \(projected))"
+            return "SwiftTLA._nativeFormalProjectionEntry(\(formalTokens), at: \(entry.variable.ordinal), value: \(projected))"
         }
         let capture = captures.isEmpty ? "" : "[" + captures.joined(separator: ", ") + "] in "
         return "{ \(capture)try SwiftTLA._nativeFormalProjection([\(entries.joined(separator: ", "))]) }"
@@ -1385,7 +1390,7 @@ extension SwiftEmitter {
             guard stateMemberNames[variable.id] != nil else { return nil }
             let type = program.variableTypes[variable.id]!
             return """
-            guard let _json\(index) = formalJSON.value(for: SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))) else {
+            guard let _json\(index) = formalJSON.value(for: SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: \(String(reflecting: variable.formalName)))
             }
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
@@ -1618,8 +1623,8 @@ extension SwiftEmitter {
             }
             let suffix = positionSuffix(of: ordinal)
             arguments.append("position\(suffix): " + (process.family != nil
-                ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(suffix)\(key))"
-                : "Self._authoredPosition\(suffix)(\(slot))"))
+                ? "SwiftTLA._authoredPositions(\(slot), \(positionOwner)._authoredPosition\(suffix)\(key))"
+                : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"))
         }
         // Swift runs stored defaults on restoration too. Supply the saved choices without
         // evaluating domains again. The loading initializer never runs the written init body.
@@ -1703,8 +1708,8 @@ extension SwiftEmitter {
             let back = Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 
-                    \(fieldHelperAccess) static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
-                        -> _ControlLocation {
+                    private static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
+                        -> \(try writerType(.controlLocation)) {
                         switch position {
                         \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
                         \(positions.count < process.positions.cases.count
@@ -1717,10 +1722,10 @@ extension SwiftEmitter {
                let map = program.variableTypes[pc.id], let action = model.processTurnActions[ordinal].first,
                let binding = action.bindings.first?.binder, let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
                let key = try processKey(binding, for: pc.id) {
-                let storage = try swiftType(map)
+                let storage = try writerType(map)
                 family = """
-                    \(fieldHelperAccess) static func _storedPositions\(suffix)(
-                        _ places: [\(try swiftType(type)): \(model.surface.typeName).\(process.positions.name)]
+                    private static func _storedPositions\(suffix)(
+                        _ places: [\(try writerType(type)): \(model.surface.typeName).\(process.positions.name)]
                     ) -> \(storage) {
                         SwiftTLA._nativeDictionary(places.map { \(binder(binding)), position in
                             (\(key), Self._authoredLocation\(suffix)(position))
@@ -1728,13 +1733,14 @@ extension SwiftEmitter {
                     }
                     """
             }
+            let stored = back + (family.isEmpty ? "" : "\n" + family)
             return """
-            private static func _authoredPosition\(positionSuffix(of: ordinal))(_ location: _ControlLocation) -> \
+            private static func _authoredPosition\(suffix)(_ location: \(try writerType(.controlLocation))) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))
                 }
-            }\(back)\(family.isEmpty ? "" : "\n" + family)
+            }\(stored)
             """
         }.joined(separator: "\n")
     }

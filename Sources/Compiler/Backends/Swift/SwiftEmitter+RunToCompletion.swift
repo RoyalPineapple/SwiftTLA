@@ -438,7 +438,7 @@ extension SwiftEmitter {
             \(pattern)
                 \(admit)
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
             """)
         }
         let setup = ["var _model = try Self._authoredModel(_execution\(configuration))", hidden ? "var _at = \(position)" : "",
@@ -565,7 +565,7 @@ extension SwiftEmitter {
                 _execution = \(snapshot(emptying: true))
                 defer { _execution = \(snapshot(emptying: false)) }
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """
         }
@@ -619,12 +619,12 @@ extension SwiftEmitter {
             let take = try inPlaceTake(step, authored: true) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
             return """
             case \(number):
-                guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
+                guard _model._swiftTLAPosition == \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
                     return false
                 }
                 var _at = _ControlLocation.location\(entry.ordinal)
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """
         }
