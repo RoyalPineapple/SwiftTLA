@@ -1,0 +1,164 @@
+@testable import CheckFixtures
+import SwiftTLA
+import SwiftTLADelivery
+import Testing
+
+struct LocalLifetimeTests {
+    private func caller(_ key: Int, lifetime: Int = 1, process: Int = 1, site: Int = 1) -> LeasePool.Caller {
+        .init(path: [7, 1], key: key, lifetime: lifetime, process: process, site: site)
+    }
+
+    @Test func aliasesShareOnePoolButDistinctEndpointsCanUseTheSameTicket() throws {
+        let first = caller(7)
+        let second = caller(7, site: 2)
+        var west = LeasePool(endpoint: 1, tickets: [0, 1], callers: [first, second])
+        var east = LeasePool(endpoint: 2, tickets: [0, 1], callers: [first, second])
+        let westCall = try west.reserve(0, for: first)
+        let eastCall = try east.reserve(0, for: first)
+        #expect(westCall.address != eastCall.address)
+        #expect(west.route(eastCall) == .invalid)
+        #expect(west.route(.init(address: westCall.address, caller: second)) == .invalid)
+        #expect(throws: Refusal(reason: "ticket unavailable")) { try west.reserve(0, for: second) }
+        #expect(throws: Refusal(reason: "already waiting")) { try west.reserve(1, for: first) }
+        let other = try west.reserve(1, for: second)
+        #expect(west.consume(other) == .resume)
+        #expect(west.route(other) == .invalid)
+        #expect(west.route(westCall) == .resume)
+        #expect(east.route(eastCall) == .resume)
+        #expect(!west.available(0))
+        #expect(west.available(1))
+    }
+
+    @Test func aRecreatedCallerCannotReceiveItsOldQueuedReply() throws {
+        let old = caller(7)
+        let new = caller(7, lifetime: 2)
+        var pool = LeasePool(endpoint: 1, tickets: [1, 2, 3], callers: [old, new])
+        let first = try pool.reserve(1, for: old)
+        let config = InventoryDriver.Configuration(
+            offers: [.take(amount: 0)], tickets: [1, 2, 3],
+            receiver: .init(initial: 2), inbox: .init(capacity: 1), outbox: .init(capacity: 3))
+        let root = try #require(try InventoryDriver.Machine.initialMachines(configuration: config).first)
+        var driver = try root._systemModelForStep()
+        let deliver = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
+        try driver.post(.take(amount: 0), ticket: first.address.ticket)
+        #expect(!pool.available(1))
+        pool.retire(old)
+        let replacement = try pool.reserve(2, for: new)
+        #expect(throws: Refusal(reason: "ticket unavailable")) { try pool.reserve(1, for: new) }
+        let delivered = driver._take(deliver)
+        try #require(delivered)
+        #expect(!pool.available(1))
+        try driver.post(.take(amount: 0), ticket: replacement.address.ticket)
+        let newer = driver._take(deliver)
+        try #require(newer)
+        for expected in [first, replacement] {
+            guard case .reply(let ticket, .take(2)) = try driver.drain() else {
+                Issue.record("The quiet operation should publish one reply")
+                return
+            }
+            let receipt = try #require(pool.outstanding.first { $0.address.ticket == ticket })
+            #expect(receipt == expected)
+            let disposition = pool.consume(receipt)
+            if expected == first {
+                #expect(disposition == .retire)
+                #expect(pool.route(replacement) == .resume)
+            } else {
+                #expect(disposition == .resume)
+            }
+        }
+        #expect(pool.outstanding.isEmpty)
+        let reused = try pool.reserve(1, for: new)
+        #expect(reused.caller == new)
+        #expect(pool.route(first) == .invalid)
+        #expect(pool.route(reused) == .resume)
+    }
+
+    private enum Answer: Equatable, Sendable {
+        case approved(Bool)
+        case failure(Int)
+    }
+
+    @Test func twoFramesRetainTheirOwnRoutesAcrossReverseCompletion() throws {
+        let left = caller(1)
+        let right = caller(2)
+        let broker = caller(9)
+        let otherSite = caller(9, site: 2)
+        var parent = LeasePool(endpoint: 1, tickets: [1, 2], callers: [left, right])
+        var service = LeasePool(endpoint: 2, tickets: [11, 12], callers: [broker, otherSite])
+        let a = try parent.reserve(1, for: left)
+        let b = try parent.reserve(2, for: right)
+        let x = try service.reserve(11, for: broker)
+        let y = try service.reserve(12, for: otherSite)
+        var frames = Continuations<Answer>(capacity: 2)
+        var inbox = Mailbox<LeasePool.Call>(capacity: 2)
+        inbox.append(a)
+        inbox.append(b)
+        try frames.suspend(inbox.current(), awaiting: x)
+        inbox.removeFirst()
+        #expect(throws: Refusal(reason: "duplicate continuation")) { try frames.suspend(b, awaiting: x) }
+        try frames.suspend(inbox.current(), awaiting: y)
+        inbox.removeFirst()
+        #expect(inbox.pending.isEmpty)
+        #expect(frames.waiting.map(\.upstream) == [a, b])
+        #expect(throws: Refusal(reason: "no completed call")) { try frames.resume(a) }
+
+        frames.receive(y, value: .failure(17))
+        #expect(service.consume(y) == .resume)
+        #expect(frames.waiting.map(\.downstream) == [x])
+        #expect(!parent.available(2))
+        frames.receive(x, value: .approved(false))
+        #expect(service.consume(x) == .resume)
+        #expect(service.outstanding.isEmpty)
+        #expect(frames.ready.map(\.request) == [b, a])
+
+        var outbox = Mailbox<Continuations<Answer>.Completion>(capacity: 1)
+        outbox.append(try frames.resume(b))
+        #expect(!outbox.hasRoom(for: 1))
+        #expect(frames.ready.map(\.request) == [a])
+        #expect(!parent.available(1) && !parent.available(2))
+        let denial = try outbox.current()
+        #expect(denial.request == b && denial.value == .failure(17))
+        outbox.removeFirst()
+        #expect(parent.consume(denial.request) == .resume)
+        #expect(parent.available(2) && !parent.available(1))
+        #expect(throws: Refusal(reason: "no completed call")) { try frames.resume(b) }
+        outbox.append(try frames.resume(a))
+        let answer = try outbox.current()
+        #expect(answer.request == a && answer.value == .approved(false))
+        outbox.removeFirst()
+        #expect(parent.consume(answer.request) == .resume)
+        #expect(frames.ready.isEmpty && frames.waiting.isEmpty)
+        #expect(parent.outstanding.isEmpty)
+    }
+
+    @Test func closingTheReceiverDrainsTwoAcceptedCallsBeforeReuse() throws {
+        let first = caller(7, process: 1)
+        let second = caller(7, process: 2)
+        var server = LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second])
+        var requests = Mailbox<LeasePool.Call>(capacity: 2)
+        let a = try server.reserve(1, for: first)
+        let b = try server.reserve(2, for: second)
+        requests.append(a)
+        requests.append(b)
+        let held = try requests.current()
+        server.close()
+        #expect(!server.reusable)
+        #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first) }
+        #expect(held == a)
+        #expect(requests.pending == [a, b])
+        var replies = Mailbox<LeasePool.Call>(capacity: 1)
+        for expected in [a, b] {
+            let admitted = try requests.current()
+            #expect(admitted == expected)
+            requests.removeFirst()
+            replies.append(admitted)
+            #expect(!server.reusable)
+            let saved = try replies.current()
+            replies.removeFirst()
+            #expect(server.consume(saved) == .resume)
+            #expect(server.reusable == (expected == b))
+        }
+        #expect(server.pending.isEmpty)
+        #expect(requests.pending.isEmpty && replies.pending.isEmpty)
+    }
+}
