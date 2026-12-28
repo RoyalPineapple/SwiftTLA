@@ -587,7 +587,7 @@ struct LassoSearch {
             "LassoSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "175a6d93129deb6d45aff0607850721aff6102cbf4a30373934d0bbf8ce349a2"
+            "70bebddf9482faa47f37cebad1212264027827e61a556e7b2656d9aa3f63410a"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -2568,7 +2568,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("80fb6b676e1657b78a23d79f881d12f2e3b34e9f6113cb42540cab096806bdb5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("e6c42f8da8af5faaef87bc2efb1182d7944b0873974d2f45a1594474efb72bb0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

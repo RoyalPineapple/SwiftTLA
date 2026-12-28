@@ -762,7 +762,9 @@ struct ModelReader {
         var owners: [SyntaxIdentifier: String] = [:]
         for method in libraries {
             owners[method.function.id] = method.owner
-            if declarationOnly { libraryBodies[method.name] = method.function.trimmedDescription }
+            // The engine's complete owner and an attached declaration both
+            // emit Swift calls to these exact, transitively reached helpers.
+            libraryBodies[method.name] = method.function.trimmedDescription
         }
         // Each pass has its own stack frame. A nested initializer or helper
         // does not need the temporaries of unrelated declarations on the stack.

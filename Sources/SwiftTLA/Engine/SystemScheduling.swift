@@ -828,7 +828,7 @@ struct SystemScheduling {
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0e250504c74b82082fdc347cbfb8c471c60880db2bd5e0560493b56ff378c6bb"
+            "3be8bfea1f3c7bcce308c929f2e96785ae4d5f4db6e58e0dff34eedc07818c51"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`boxes`: .init(swiftName: "boxes", formalName: "boxes"),
@@ -965,7 +965,7 @@ struct SystemScheduling {
             "SystemScheduling"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "0e250504c74b82082fdc347cbfb8c471c60880db2bd5e0560493b56ff378c6bb"
+            "3be8bfea1f3c7bcce308c929f2e96785ae4d5f4db6e58e0dff34eedc07818c51"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -3222,7 +3222,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("cf0381ff5e0733a7289dab2817d352ba979f1acf3b9f7e5055caff37b095f979", _build, [])
+        return ("8121a803e771581078a5d3d7e56c1611849f10915232dbcd630f1c5d88b0735d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

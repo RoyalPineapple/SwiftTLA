@@ -544,7 +544,7 @@ package struct AdmissionPolicy {
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "18ed1b91be21e7603f87cf8829a26ae2d32ac8a77eadb7ea0079d003ed92df89"
+            "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -664,7 +664,7 @@ package struct AdmissionPolicy {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "18ed1b91be21e7603f87cf8829a26ae2d32ac8a77eadb7ea0079d003ed92df89"
+            "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -1831,7 +1831,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("93c06cb4349b4a1a81e91efa6501168bc4806e421cd022bd4858b986557685d8", _build, [])
+        return ("6c1dc2352d5c220534282e5b4dace4636353c7e69049bb7ab301a61acc047204", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

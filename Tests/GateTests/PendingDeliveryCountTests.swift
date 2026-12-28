@@ -254,7 +254,10 @@ struct PendingDeliveryCountTests {
             }
             """
         let result = Gate.check(source: source, file: "PendingDeliveryCount.swift", copies: ["workers": 2])
-        #expect(result.diagnostics.contains { $0.message.contains("copy id") })
+        #expect(result.diagnostics.contains {
+            $0.message == "A delivery case for a linked copy carries an id. Read "
+                + "`pendingDeliveries.count` across copies."
+        })
         #expect(!result.models.contains { $0.name.swift == "Owner" })
     }
 

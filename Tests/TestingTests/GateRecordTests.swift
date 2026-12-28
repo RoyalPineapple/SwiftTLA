@@ -121,7 +121,7 @@ extension GateRecordTests {
                     heard += 1
                     outputs.heard()
                 }
-                @Invariant var viaArriving: Bool { (_swiftTLAArriving ?? []).isEmpty }
+                @Invariant var viaArriving: Bool { _swiftTLAArriving == nil || _swiftTLAArriving!.isEmpty }
             }
 
             @TLAModel

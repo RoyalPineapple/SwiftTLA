@@ -148,6 +148,7 @@ struct GeneratorDriverAgreementTests {
             @TLAModel struct Parent<Key: TLAKey> {
                 let keys: Set<Key>
                 @Owned private(set) var child = Child()
+                init(keys: Set<Key>) { self.keys = keys }
                 @Action mutating func begin(@In(\Self.keys) key: Key, flag: Bool) throws {
                     try child.begin()
                 }
