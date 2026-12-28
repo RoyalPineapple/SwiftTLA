@@ -1198,15 +1198,7 @@ package struct LinkedPartition {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`classify` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishRound` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1349,18 +1341,18 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("365f46204ed1fa007cd8da0841261fca062aa98b0433b8e969f62049d7e1c52d", _build, [])
+        return ("d1ef1305086e083d535beae196170e70bb8f928a61d6759df60b35a84b3cb480", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "LinkedPartition",
-            outputs: [],
-            actions: ["classify": .init(emits: [], calls: []), "finishRound": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "LinkedPartition",
+        outputs: [],
+        actions: ["classify": .init(emits: [], calls: []), "finishRound": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1528,4 +1520,10 @@ extension LinkedPartition: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LinkedPartition: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension LinkedPartition: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension LinkedPartition: SwiftTLA._SaysOutputs {
 }

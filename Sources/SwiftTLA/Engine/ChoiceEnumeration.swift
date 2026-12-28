@@ -1319,15 +1319,7 @@ package struct ChoiceEnumeration {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`ask` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`endRun` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1496,18 +1488,18 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("180278bcabf20df8873e095d6b2956f909b809f909d1fa53159cdc09221237c1", _build, [])
+        return ("db3c70ab3576eeb1c0da38644cf163cf328883a9363d5512e429857d6450456a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ChoiceEnumeration",
-            outputs: [],
-            actions: ["ask": .init(emits: [], calls: []), "endRun": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "ChoiceEnumeration",
+        outputs: [],
+        actions: ["ask": .init(emits: [], calls: []), "endRun": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1556,4 +1548,10 @@ extension ChoiceEnumeration: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ChoiceEnumeration: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ChoiceEnumeration: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ChoiceEnumeration: SwiftTLA._SaysOutputs {
 }

@@ -1736,9 +1736,7 @@ package struct AdmissionPolicy {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`decide` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1954,18 +1952,18 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a253ccc59f333df0004328dfefeb09e81365b0bf7f3bfe3d67c170fbd9ef6437", _build, [])
+        return ("b3ccd81fc037f59bcadccc7e8848f814e52ad0a0133223b7aaf987983b2dd999", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "AdmissionPolicy",
-            outputs: [],
-            actions: ["decide": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "AdmissionPolicy",
+        outputs: [],
+        actions: ["decide": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2037,4 +2035,10 @@ extension AdmissionPolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension AdmissionPolicy: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension AdmissionPolicy: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension AdmissionPolicy: SwiftTLA._SaysOutputs {
 }

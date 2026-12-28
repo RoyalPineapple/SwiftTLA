@@ -2077,11 +2077,11 @@ package struct PostOrderClosure {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "PostOrderClosure",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "PostOrderClosure",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2153,4 +2153,10 @@ extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PostOrderClosure: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension PostOrderClosure: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension PostOrderClosure: SwiftTLA._SaysOutputs {
 }

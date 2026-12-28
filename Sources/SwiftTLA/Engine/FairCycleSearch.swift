@@ -2918,6 +2918,13 @@ struct FairCycleSearch {
         }
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`find`:
+            return .init(toHolder: 0)
+        }
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2972,8 +2979,8 @@ struct FairCycleSearch {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`find` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -3283,18 +3290,18 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("39993399d5320f1d3d5c037f1f7f32a18d4bba9c85d3c18559e37feed10357c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("90248f6e8e2fce3d9f6952e676b6c18f980763632c2ed0fd81b9beec34c73f30", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "FairCycleSearch",
-            outputs: ["answer"],
-            actions: ["find": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "FairCycleSearch",
+        outputs: ["answer"],
+        actions: ["find": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -3422,6 +3429,9 @@ extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairCycleSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension FairCycleSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension FairCycleSearch: SwiftTLA._SaysOutputs {

@@ -834,67 +834,67 @@ struct ClaimReview {
             try OutputRequests._output(_request)
         }
 
-        /// One action for each passed-through action, by its public name, the deliveries of the wires,
+            /// One action for each passed-through action, by its public name, the deliveries of the wires,
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(ClaimReview.Action)
-            case `_inside_inspection`(ClaimInspection.Machine.Action)
-            case `_input_begin`(ClaimReview.Action)
-            public static var `begin`: ClaimReview._SystemCall_begin<Action> {
-                SystemActions().`begin`._value
-            }
-            case `_input_observedGoal`(ClaimReview.Action)
-            public static var `observedGoal`: ClaimReview._SystemCall_observedGoal<Action> {
-                SystemActions().`observedGoal`._value
-            }
-            case `_input_safety`(ClaimReview.Action)
-            public static var `safety`: ClaimReview._SystemCall_safety<Action> {
-                SystemActions().`safety`._value
-            }
-            case `_input_probed`(ClaimReview.Action)
-            public static var `probed`: Action {
-                SystemActions().`probed`._value
-            }
-            case `_input_reachability`(ClaimReview.Action)
-            public static let `reachability` = SystemActions().`reachability`._value
-            case `_input_invariants`(ClaimReview.Action)
-            public static let `invariants` = SystemActions().`invariants`._value
-            case `_input_temporal`(ClaimReview.Action)
-            public static let `temporal` = SystemActions().`temporal`._value
-            case `_input_violation`(ClaimReview.Action)
-            public static let `violation` = SystemActions().`violation`._value
-            case `_input_goal`(ClaimReview.Action)
-            public static let `goal` = SystemActions().`goal`._value
-            case `_input_keepGoing`(ClaimReview.Action)
-            public static let `keepGoing` = SystemActions().`keepGoing`._value
+        case `_inside_inspection`(ClaimInspection.Machine.Action)
+        case `_input_begin`(ClaimReview.Action)
+        public static var `begin`: ClaimReview._SystemCall_begin<Action> {
+            SystemActions().`begin`._value
+        }
+        case `_input_observedGoal`(ClaimReview.Action)
+        public static var `observedGoal`: ClaimReview._SystemCall_observedGoal<Action> {
+            SystemActions().`observedGoal`._value
+        }
+        case `_input_safety`(ClaimReview.Action)
+        public static var `safety`: ClaimReview._SystemCall_safety<Action> {
+            SystemActions().`safety`._value
+        }
+        case `_input_probed`(ClaimReview.Action)
+        public static var `probed`: Action {
+            SystemActions().`probed`._value
+        }
+        case `_input_reachability`(ClaimReview.Action)
+        public static let `reachability` = SystemActions().`reachability`._value
+        case `_input_invariants`(ClaimReview.Action)
+        public static let `invariants` = SystemActions().`invariants`._value
+        case `_input_temporal`(ClaimReview.Action)
+        public static let `temporal` = SystemActions().`temporal`._value
+        case `_input_violation`(ClaimReview.Action)
+        public static let `violation` = SystemActions().`violation`._value
+        case `_input_goal`(ClaimReview.Action)
+        public static let `goal` = SystemActions().`goal`._value
+        case `_input_keepGoing`(ClaimReview.Action)
+        public static let `keepGoing` = SystemActions().`keepGoing`._value
 
             /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
             public var description: SwiftTLA.TLAValue.StringLiteralType {
                 switch self {
                 case .`_inside_self`(let action):
-                    "_inside_self(\(action))"
-                case .`_inside_inspection`(let action):
-                    "_inside_inspection(\(action))"
-                case .`_input_begin`(let action):
-                    SwiftTLA._systemPassthroughDescription("begin", action)
-                case .`_input_observedGoal`(let action):
-                    SwiftTLA._systemPassthroughDescription("observedGoal", action)
-                case .`_input_safety`(let action):
-                    SwiftTLA._systemPassthroughDescription("safety", action)
-                case .`_input_probed`(let action):
-                    SwiftTLA._systemPassthroughDescription("probed", action)
-                case .`_input_reachability`(let action):
-                    SwiftTLA._systemPassthroughDescription("reachability", action)
-                case .`_input_invariants`(let action):
-                    SwiftTLA._systemPassthroughDescription("invariants", action)
-                case .`_input_temporal`(let action):
-                    SwiftTLA._systemPassthroughDescription("temporal", action)
-                case .`_input_violation`(let action):
-                    SwiftTLA._systemPassthroughDescription("violation", action)
-                case .`_input_goal`(let action):
-                    SwiftTLA._systemPassthroughDescription("goal", action)
-                case .`_input_keepGoing`(let action):
-                    SwiftTLA._systemPassthroughDescription("keepGoing", action)
+                "_inside_self(\(action))"
+            case .`_inside_inspection`(let action):
+                "_inside_inspection(\(action))"
+            case .`_input_begin`(let action):
+                SwiftTLA._systemPassthroughDescription("begin", action)
+            case .`_input_observedGoal`(let action):
+                SwiftTLA._systemPassthroughDescription("observedGoal", action)
+            case .`_input_safety`(let action):
+                SwiftTLA._systemPassthroughDescription("safety", action)
+            case .`_input_probed`(let action):
+                SwiftTLA._systemPassthroughDescription("probed", action)
+            case .`_input_reachability`(let action):
+                SwiftTLA._systemPassthroughDescription("reachability", action)
+            case .`_input_invariants`(let action):
+                SwiftTLA._systemPassthroughDescription("invariants", action)
+            case .`_input_temporal`(let action):
+                SwiftTLA._systemPassthroughDescription("temporal", action)
+            case .`_input_violation`(let action):
+                SwiftTLA._systemPassthroughDescription("violation", action)
+            case .`_input_goal`(let action):
+                SwiftTLA._systemPassthroughDescription("goal", action)
+            case .`_input_keepGoing`(let action):
+                SwiftTLA._systemPassthroughDescription("keepGoing", action)
                 }
             }
         }
@@ -903,104 +903,111 @@ struct ClaimReview {
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
-            }
+        }
             public let `begin` = ClaimReview.SystemActions().`begin`._lifted(Action.`_input_begin`, {
-                    if case .`_input_begin`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static var `begin`: Self {
-                Self()
-            }
-            public let `observedGoal` = ClaimReview.SystemActions().`observedGoal`._lifted(Action.`_input_observedGoal`, {
-                    if case .`_input_observedGoal`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static var `observedGoal`: Self {
-                Self()
-            }
-            public let `safety` = ClaimReview.SystemActions().`safety`._lifted(Action.`_input_safety`, {
-                    if case .`_input_safety`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static var `safety`: Self {
-                Self()
-            }
-            public let `probed` = ClaimReview.SystemActions().`probed`._lifted(Action.`_input_probed`, {
-                    if case .`_input_probed`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public let `reachability` = ClaimReview.SystemActions().`reachability`._lifted(Action.`_input_reachability`, {
-                    if case .`_input_reachability`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `reachability` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`reachability`)
-            public let `invariants` = ClaimReview.SystemActions().`invariants`._lifted(Action.`_input_invariants`, {
-                    if case .`_input_invariants`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `invariants` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`invariants`)
-            public let `temporal` = ClaimReview.SystemActions().`temporal`._lifted(Action.`_input_temporal`, {
-                    if case .`_input_temporal`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `temporal` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`temporal`)
-            public let `violation` = ClaimReview.SystemActions().`violation`._lifted(Action.`_input_violation`, {
-                    if case .`_input_violation`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `violation` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`violation`)
-            public let `goal` = ClaimReview.SystemActions().`goal`._lifted(Action.`_input_goal`, {
-                    if case .`_input_goal`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `goal` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`goal`)
-            public let `keepGoing` = ClaimReview.SystemActions().`keepGoing`._lifted(Action.`_input_keepGoing`, {
-                    if case .`_input_keepGoing`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `keepGoing` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`keepGoing`)
+                if case .`_input_begin`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static var `begin`: Self {
+            Self()
+        }
+        public let `observedGoal` = ClaimReview.SystemActions().`observedGoal`._lifted(Action.`_input_observedGoal`, {
+                if case .`_input_observedGoal`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static var `observedGoal`: Self {
+            Self()
+        }
+        public let `safety` = ClaimReview.SystemActions().`safety`._lifted(Action.`_input_safety`, {
+                if case .`_input_safety`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static var `safety`: Self {
+            Self()
+        }
+        public let `probed` = ClaimReview.SystemActions().`probed`._lifted(Action.`_input_probed`, {
+                if case .`_input_probed`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public let `reachability` = ClaimReview.SystemActions().`reachability`._lifted(Action.`_input_reachability`, {
+                if case .`_input_reachability`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `reachability` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`reachability`)
+        public let `invariants` = ClaimReview.SystemActions().`invariants`._lifted(Action.`_input_invariants`, {
+                if case .`_input_invariants`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `invariants` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`invariants`)
+        public let `temporal` = ClaimReview.SystemActions().`temporal`._lifted(Action.`_input_temporal`, {
+                if case .`_input_temporal`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `temporal` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`temporal`)
+        public let `violation` = ClaimReview.SystemActions().`violation`._lifted(Action.`_input_violation`, {
+                if case .`_input_violation`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `violation` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`violation`)
+        public let `goal` = ClaimReview.SystemActions().`goal`._lifted(Action.`_input_goal`, {
+                if case .`_input_goal`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `goal` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`goal`)
+        public let `keepGoing` = ClaimReview.SystemActions().`keepGoing`._lifted(Action.`_input_keepGoing`, {
+                if case .`_input_keepGoing`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `keepGoing` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`keepGoing`)
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+            SwiftTLA.SystemNoAction()
+        }
         }
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `beginsWithoutAnswers`
-            case `inspection`(ClaimInspection.Machine.Property)
+        case `inspection`(ClaimInspection.Machine.Property)
 
             public static var allCases: [Property] {
                 [.`beginsWithoutAnswers`] + _SwiftTLASystem.memberProperties
             }
+        }
+
+        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
+            if case ._inside_inspection(let value) = action {
+            return (0, value)
+        }
+            return nil
         }
 
         public static var name: Swift.String {
@@ -1037,13 +1044,6 @@ struct ClaimReview {
                 SwiftTLA.SystemOutputSite(from: 0,
                     method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             ]
-        }
-
-        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
-            if case .`_inside_inspection`(let value) = action {
-                return (0, value)
-            }
-            return nil
         }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
@@ -1181,19 +1181,32 @@ struct ClaimReview {
                 }()])
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`begin`:
+            return .init(toHolder: 1)
+        case .`observedGoal`:
+            return .init(toHolder: 1)
+        case .`safety`:
+            return .init(toHolder: 1)
+        case .`probed`:
+            return .init(toHolder: 1)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_begin` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_begin`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_observedGoal` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_observedGoal`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_safety` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_safety`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_probed` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_probed`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -1445,20 +1458,20 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("ec339bccf3855c483ed63a326cdd75302b7721c6e61985229b6cbe88c6c55c75", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("3e695d4d7174e7ee38b6e5fa928cb33bd498c65e174b0a546e69ebe223313cc6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ClaimReview",
-            outputs: ["goal", "invariants", "keepGoing", "reachability", "temporal", "violation"],
-            actions: ["begin": .init(emits: [], calls: [.init(member: "inspection", action: "begin")]), "observedGoal": .init(emits: [], calls: [.init(member: "inspection", action: "goal")]), "safety": .init(emits: [], calls: [.init(member: "inspection", action: "safety")]), "probed": .init(emits: [], calls: [.init(member: "inspection", action: "probed")])],
-            handlers: [.init(member: "inspection", method: "inspected", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["complete"], reach: .init(emits: ["goal", "keepGoing", "violation"], calls: []), file: "", line: 0)])],
-            members: ["inspection": {
-                        ClaimInspection._swiftTLAOutputGraph
-                    }]
+        model: "ClaimReview",
+        outputs: ["goal", "invariants", "keepGoing", "reachability", "temporal", "violation"],
+        actions: ["begin": .init(emits: [], calls: [.init(member: "inspection", action: "begin")]), "observedGoal": .init(emits: [], calls: [.init(member: "inspection", action: "goal")]), "safety": .init(emits: [], calls: [.init(member: "inspection", action: "safety")]), "probed": .init(emits: [], calls: [.init(member: "inspection", action: "probed")])],
+        handlers: [.init(member: "inspection", method: "inspected", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["complete"], reach: .init(emits: ["goal", "keepGoing", "violation"], calls: []), file: "", line: 0)])],
+        members: ["inspection": {
+                    ClaimInspection._swiftTLAOutputGraph
+                }]
         )
     }
 
@@ -1486,6 +1499,9 @@ extension ClaimReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ClaimReview: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ClaimReview: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension ClaimReview: SwiftTLA._SaysOutputs {

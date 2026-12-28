@@ -1692,38 +1692,38 @@ struct LassoSearch {
             try OutputRequests._output(_request)
         }
 
-        /// One action for each passed-through action, by its public name, the deliveries of the wires,
+            /// One action for each passed-through action, by its public name, the deliveries of the wires,
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(LassoSearch.Action)
-            case `_inside_cycles`(FairCycleSearch.Machine.Action)
-            case `_inside_paths`(PathSearch.Machine.Action)
-            case `_input_find`(LassoSearch.Action)
-            public static var `find`: LassoSearch._SystemCall_find<Action> {
-                SystemActions().`find`._value
-            }
-            case `_input_reuse`(LassoSearch.Action)
-            public static var `reuse`: LassoSearch._SystemCall_reuse<Action> {
-                SystemActions().`reuse`._value
-            }
-            case `_input_answer`(LassoSearch.Action)
-            public static let `answer` = SystemActions().`answer`._value
+        case `_inside_cycles`(FairCycleSearch.Machine.Action)
+        case `_inside_paths`(PathSearch.Machine.Action)
+        case `_input_find`(LassoSearch.Action)
+        public static var `find`: LassoSearch._SystemCall_find<Action> {
+            SystemActions().`find`._value
+        }
+        case `_input_reuse`(LassoSearch.Action)
+        public static var `reuse`: LassoSearch._SystemCall_reuse<Action> {
+            SystemActions().`reuse`._value
+        }
+        case `_input_answer`(LassoSearch.Action)
+        public static let `answer` = SystemActions().`answer`._value
 
             /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
             public var description: SwiftTLA.TLAValue.StringLiteralType {
                 switch self {
                 case .`_inside_self`(let action):
-                    "_inside_self(\(action))"
-                case .`_inside_cycles`(let action):
-                    "_inside_cycles(\(action))"
-                case .`_inside_paths`(let action):
-                    "_inside_paths(\(action))"
-                case .`_input_find`(let action):
-                    SwiftTLA._systemPassthroughDescription("find", action)
-                case .`_input_reuse`(let action):
-                    SwiftTLA._systemPassthroughDescription("reuse", action)
-                case .`_input_answer`(let action):
-                    SwiftTLA._systemPassthroughDescription("answer", action)
+                "_inside_self(\(action))"
+            case .`_inside_cycles`(let action):
+                "_inside_cycles(\(action))"
+            case .`_inside_paths`(let action):
+                "_inside_paths(\(action))"
+            case .`_input_find`(let action):
+                SwiftTLA._systemPassthroughDescription("find", action)
+            case .`_input_reuse`(let action):
+                SwiftTLA._systemPassthroughDescription("reuse", action)
+            case .`_input_answer`(let action):
+                SwiftTLA._systemPassthroughDescription("answer", action)
                 }
             }
         }
@@ -1732,49 +1732,59 @@ struct LassoSearch {
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
-            }
+        }
             public let `find` = LassoSearch.SystemActions().`find`._lifted(Action.`_input_find`, {
-                    if case .`_input_find`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static var `find`: Self {
-                Self()
-            }
-            public let `reuse` = LassoSearch.SystemActions().`reuse`._lifted(Action.`_input_reuse`, {
-                    if case .`_input_reuse`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static var `reuse`: Self {
-                Self()
-            }
-            public let `answer` = LassoSearch.SystemActions().`answer`._lifted(Action.`_input_answer`, {
-                    if case .`_input_answer`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `answer` = SwiftTLA._systemActionName(Self(), LassoSearch.SystemActions().`answer`)
+                if case .`_input_find`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static var `find`: Self {
+            Self()
+        }
+        public let `reuse` = LassoSearch.SystemActions().`reuse`._lifted(Action.`_input_reuse`, {
+                if case .`_input_reuse`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static var `reuse`: Self {
+            Self()
+        }
+        public let `answer` = LassoSearch.SystemActions().`answer`._lifted(Action.`_input_answer`, {
+                if case .`_input_answer`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `answer` = SwiftTLA._systemActionName(Self(), LassoSearch.SystemActions().`answer`)
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+            SwiftTLA.SystemNoAction()
+        }
         }
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `witnessCloses`
-            case `answers`
-            case `cycles`(FairCycleSearch.Machine.Property)
-            case `paths`(PathSearch.Machine.Property)
+        case `answers`
+        case `cycles`(FairCycleSearch.Machine.Property)
+        case `paths`(PathSearch.Machine.Property)
 
             public static var allCases: [Property] {
                 [.`witnessCloses`, .`answers`] + _SwiftTLASystem.memberProperties
             }
+        }
+
+        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
+            if case ._inside_cycles(let value) = action {
+            return (0, value)
+        }
+        if case ._inside_paths(let value) = action {
+            return (1, value)
+        }
+            return nil
         }
 
         public static var name: Swift.String {
@@ -1838,16 +1848,6 @@ struct LassoSearch {
                 SwiftTLA.SystemOutputSite(from: 1,
                     method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             ]
-        }
-
-        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
-            if case .`_inside_cycles`(let value) = action {
-                return (0, value)
-            }
-            if case .`_inside_paths`(let value) = action {
-                return (1, value)
-            }
-            return nil
         }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
@@ -2040,13 +2040,22 @@ struct LassoSearch {
                 }()])
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`find`:
+            return .init(toHolder: 0)
+        case .`reuse`:
+            return .init(toHolder: 0)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_find` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_find`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_reuse` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_reuse`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -2475,22 +2484,22 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("9ed016f4c829370e0a3260b0137aff32446272807f45700063a83e36f694e0e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("8705b31b5bd39e70402eab9d46c5dcf65e50a0a8124e4f9752bda4dd52c5091e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "LassoSearch",
-            outputs: ["answer"],
-            actions: ["find": .init(emits: [], calls: [.init(member: "paths", action: "nearest")]), "reuse": .init(emits: [], calls: [.init(member: "paths", action: "reuse")])],
-            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "", line: 0)])],
-            members: ["cycles": {
-                        FairCycleSearch._swiftTLAOutputGraph
-                    }, "paths": {
-                        PathSearch._swiftTLAOutputGraph
-                    }]
+        model: "LassoSearch",
+        outputs: ["answer"],
+        actions: ["find": .init(emits: [], calls: [.init(member: "paths", action: "nearest")]), "reuse": .init(emits: [], calls: [.init(member: "paths", action: "reuse")])],
+        handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "", line: 0)])],
+        members: ["cycles": {
+                    FairCycleSearch._swiftTLAOutputGraph
+                }, "paths": {
+                    PathSearch._swiftTLAOutputGraph
+                }]
         )
     }
 
@@ -2521,6 +2530,9 @@ extension LassoSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LassoSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension LassoSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension LassoSearch: SwiftTLA._SaysOutputs {

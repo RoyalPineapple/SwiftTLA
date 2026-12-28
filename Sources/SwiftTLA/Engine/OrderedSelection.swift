@@ -966,12 +966,7 @@ package struct OrderedSelection {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`scan` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1110,18 +1105,18 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("398f735f7ca66321514ec008edd7729267bddb0d47d6c0e89d6c69254d7c77f8", _build, [])
+        return ("ee7df9470284b768dc8563c8dcd6ffe867b2105e4c21b37f4d751f6d94d3600c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "OrderedSelection",
-            outputs: [],
-            actions: ["scan": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "OrderedSelection",
+        outputs: [],
+        actions: ["scan": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1164,4 +1159,10 @@ extension OrderedSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension OrderedSelection: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension OrderedSelection: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension OrderedSelection: SwiftTLA._SaysOutputs {
 }

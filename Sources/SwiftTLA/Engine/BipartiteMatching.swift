@@ -2113,11 +2113,11 @@ struct BipartiteMatching {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "BipartiteMatching",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "BipartiteMatching",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2188,4 +2188,10 @@ extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension BipartiteMatching: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension BipartiteMatching: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension BipartiteMatching: SwiftTLA._SaysOutputs {
 }

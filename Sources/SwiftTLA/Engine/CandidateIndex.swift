@@ -1591,27 +1591,7 @@ package struct CandidateIndex {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`begin` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`scan` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`probe` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`append` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`rebuild` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`place` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1773,18 +1753,18 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("5128f1c0197a0fdefc12064f6788cd9d4fd0c40c84f867e51efdd99cd7046a4c", _build, [])
+        return ("7de37aa19a028f921fdc4be692fd478311e4a86248b6df63b891418aaaca1cff", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "CandidateIndex",
-            outputs: [],
-            actions: ["begin": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "probe": .init(emits: [], calls: []), "append": .init(emits: [], calls: []), "rebuild": .init(emits: [], calls: []), "place": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "CandidateIndex",
+        outputs: [],
+        actions: ["begin": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "probe": .init(emits: [], calls: []), "append": .init(emits: [], calls: []), "rebuild": .init(emits: [], calls: []), "place": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1832,4 +1812,10 @@ extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CandidateIndex: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension CandidateIndex: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension CandidateIndex: SwiftTLA._SaysOutputs {
 }

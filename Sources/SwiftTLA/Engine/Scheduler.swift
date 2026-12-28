@@ -1284,21 +1284,7 @@ struct Scheduler {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`join` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`leave` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`offer` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`withdraw` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`pick` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1483,18 +1469,18 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("e3414c06f9e13317f2e617db71538f0bde66c7346dfc429203b394b25948d727", _build, [])
+        return ("734e703468f37265707f55eb6fea0ceccd89b92050cc5e6806b07ea7f5a56ad0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "Scheduler",
-            outputs: [],
-            actions: ["join": .init(emits: [], calls: []), "leave": .init(emits: [], calls: []), "offer": .init(emits: [], calls: []), "withdraw": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "Scheduler",
+        outputs: [],
+        actions: ["join": .init(emits: [], calls: []), "leave": .init(emits: [], calls: []), "offer": .init(emits: [], calls: []), "withdraw": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1536,4 +1522,10 @@ extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Scheduler: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension Scheduler: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension Scheduler: SwiftTLA._SaysOutputs {
 }

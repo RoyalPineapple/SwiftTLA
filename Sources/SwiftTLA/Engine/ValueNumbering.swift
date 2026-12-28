@@ -2617,11 +2617,11 @@ package struct ValueNumbering {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ValueNumbering",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "ValueNumbering",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2693,4 +2693,10 @@ extension ValueNumbering: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ValueNumbering: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ValueNumbering: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ValueNumbering: SwiftTLA._SaysOutputs {
 }

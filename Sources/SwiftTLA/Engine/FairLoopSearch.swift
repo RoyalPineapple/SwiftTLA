@@ -1071,32 +1071,32 @@ struct FairLoopSearch {
             try OutputRequests._output(_request)
         }
 
-        /// One action for each passed-through action, by its public name, the deliveries of the wires,
+            /// One action for each passed-through action, by its public name, the deliveries of the wires,
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(FairLoopSearch.Action)
-            case `_inside_splitter`(TarjanSplitter.Machine.Action)
-            case `_inside_judge`(GroupJudge.Machine.Action)
-            case `_input_search`(FairLoopSearch.Action)
-            public static var `search`: FairLoopSearch._SystemCall_search<Action> {
-                SystemActions().`search`._value
-            }
-            case `_input_found`(FairLoopSearch.Action)
-            public static let `found` = SystemActions().`found`._value
+        case `_inside_splitter`(TarjanSplitter.Machine.Action)
+        case `_inside_judge`(GroupJudge.Machine.Action)
+        case `_input_search`(FairLoopSearch.Action)
+        public static var `search`: FairLoopSearch._SystemCall_search<Action> {
+            SystemActions().`search`._value
+        }
+        case `_input_found`(FairLoopSearch.Action)
+        public static let `found` = SystemActions().`found`._value
 
             /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
             public var description: SwiftTLA.TLAValue.StringLiteralType {
                 switch self {
                 case .`_inside_self`(let action):
-                    "_inside_self(\(action))"
-                case .`_inside_splitter`(let action):
-                    "_inside_splitter(\(action))"
-                case .`_inside_judge`(let action):
-                    "_inside_judge(\(action))"
-                case .`_input_search`(let action):
-                    SwiftTLA._systemPassthroughDescription("search", action)
-                case .`_input_found`(let action):
-                    SwiftTLA._systemPassthroughDescription("found", action)
+                "_inside_self(\(action))"
+            case .`_inside_splitter`(let action):
+                "_inside_splitter(\(action))"
+            case .`_inside_judge`(let action):
+                "_inside_judge(\(action))"
+            case .`_input_search`(let action):
+                SwiftTLA._systemPassthroughDescription("search", action)
+            case .`_input_found`(let action):
+                SwiftTLA._systemPassthroughDescription("found", action)
                 }
             }
         }
@@ -1105,40 +1105,50 @@ struct FairLoopSearch {
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
-            }
+        }
             public let `search` = FairLoopSearch.SystemActions().`search`._lifted(Action.`_input_search`, {
-                    if case .`_input_search`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static var `search`: Self {
-                Self()
-            }
-            public let `found` = FairLoopSearch.SystemActions().`found`._lifted(Action.`_input_found`, {
-                    if case .`_input_found`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `found` = SwiftTLA._systemActionName(Self(), FairLoopSearch.SystemActions().`found`)
+                if case .`_input_search`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static var `search`: Self {
+            Self()
+        }
+        public let `found` = FairLoopSearch.SystemActions().`found`._lifted(Action.`_input_found`, {
+                if case .`_input_found`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `found` = SwiftTLA._systemActionName(Self(), FairLoopSearch.SystemActions().`found`)
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+            SwiftTLA.SystemNoAction()
+        }
         }
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `fairGroupsAreFair`
-            case `retriesShrink`
-            case `finishes`
-            case `splitter`(TarjanSplitter.Machine.Property)
-            case `judge`(GroupJudge.Machine.Property)
+        case `retriesShrink`
+        case `finishes`
+        case `splitter`(TarjanSplitter.Machine.Property)
+        case `judge`(GroupJudge.Machine.Property)
 
             public static var allCases: [Property] {
                 [.`fairGroupsAreFair`, .`retriesShrink`, .`finishes`] + _SwiftTLASystem.memberProperties
             }
+        }
+
+        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
+            if case ._inside_splitter(let value) = action {
+            return (0, value)
+        }
+        if case ._inside_judge(let value) = action {
+            return (1, value)
+        }
+            return nil
         }
 
         public static var name: Swift.String {
@@ -1202,16 +1212,6 @@ struct FairLoopSearch {
                 SwiftTLA.SystemOutputSite(from: 1,
                     method: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             ]
-        }
-
-        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
-            if case .`_inside_splitter`(let value) = action {
-                return (0, value)
-            }
-            if case .`_inside_judge`(let value) = action {
-                return (1, value)
-            }
-            return nil
         }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
@@ -1388,10 +1388,17 @@ struct FairLoopSearch {
                 }()])
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`search`:
+            return .init(toHolder: 0)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_search` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_search`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -1673,22 +1680,22 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("0b3a0045ba396a0d83861dfeaad5ce65eb2d828a418c4860c4d2a782b5ea7931", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("99282c3b39ba3db7e0cdef85ea105433d96f5df56b75751fbfa6d4e5a6ecda36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "FairLoopSearch",
-            outputs: ["found"],
-            actions: ["search": .init(emits: [], calls: [.init(member: "judge", action: "load"), .init(member: "splitter", action: "split")])],
-            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "", line: 0)])],
-            members: ["judge": {
-                        GroupJudge._swiftTLAOutputGraph
-                    }, "splitter": {
-                        TarjanSplitter._swiftTLAOutputGraph
-                    }]
+        model: "FairLoopSearch",
+        outputs: ["found"],
+        actions: ["search": .init(emits: [], calls: [.init(member: "judge", action: "load"), .init(member: "splitter", action: "split")])],
+        handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "", line: 0)])],
+        members: ["judge": {
+                    GroupJudge._swiftTLAOutputGraph
+                }, "splitter": {
+                    TarjanSplitter._swiftTLAOutputGraph
+                }]
         )
     }
 
@@ -1716,6 +1723,9 @@ extension FairLoopSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairLoopSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension FairLoopSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension FairLoopSearch: SwiftTLA._SaysOutputs {

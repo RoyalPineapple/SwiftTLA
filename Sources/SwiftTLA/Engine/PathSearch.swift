@@ -2617,6 +2617,21 @@ struct PathSearch {
         return invariant._read(_value)
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`find`:
+            return .init(toHolder: 0)
+        case .`reach`:
+            return .init(toHolder: 0)
+        case .`nearest`:
+            return .init(toHolder: 0)
+        case .`reuse`:
+            return .init(toHolder: 0)
+        case .`prefix`:
+            return .init(toHolder: 0)
+        }
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2665,20 +2680,8 @@ struct PathSearch {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`find` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`reach` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`nearest` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`reuse` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`prefix` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -2952,18 +2955,18 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("002c9a5141cb8862a22fcd7ffd6b1c13ad5f47824832b80ef1bd22137d546afc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("25de6283e53115778e3ca4bf4e6a56e0f008afd2dcdeed92fed5e9ce8c430122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "PathSearch",
-            outputs: ["path", "reached", "unreachable"],
-            actions: ["find": .init(emits: [], calls: []), "reach": .init(emits: [], calls: []), "nearest": .init(emits: [], calls: []), "reuse": .init(emits: [], calls: []), "prefix": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "PathSearch",
+        outputs: ["path", "reached", "unreachable"],
+        actions: ["find": .init(emits: [], calls: []), "reach": .init(emits: [], calls: []), "nearest": .init(emits: [], calls: []), "reuse": .init(emits: [], calls: []), "prefix": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -3020,6 +3023,9 @@ extension PathSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PathSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension PathSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension PathSearch: SwiftTLA._SaysOutputs {
