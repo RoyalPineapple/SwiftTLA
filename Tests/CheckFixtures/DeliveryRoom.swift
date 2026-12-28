@@ -2,15 +2,26 @@ import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLADelivery
 
+typealias DeliveryQueue = Mailbox<Int>
+
 /// Two logical sends reach the same typed FIFO (shared), one returns to
 /// the source (head) and one reaches an independent FIFO (other).
 @TLAModel
 struct DeliveryRoom {
-    @Owned private(set) var head: Mailbox<Int>
-    @Owned private(set) var shared: Mailbox<Int>
-    @Owned private(set) var other: Mailbox<Int>
-    @Owned private(set) var publications: Mailbox<Int>
+    let capacity: Int
+    @Owned private(set) var head: DeliveryQueue
+    @Owned private(set) var shared: DeliveryQueue
+    @Owned private(set) var other: DeliveryQueue
+    @Owned private(set) var publications: DeliveryQueue
     private(set) var completed = false
+
+    init(capacity: Int) {
+        self.capacity = capacity
+        head = DeliveryQueue(capacity: 1)
+        shared = DeliveryQueue(capacity: capacity)
+        other = DeliveryQueue(capacity: 1)
+        publications = DeliveryQueue(capacity: 2)
+    }
 
     @Action mutating func prepare(@In(1...4) _ slot: Int) throws(Refusal) {
         try #when(!completed)

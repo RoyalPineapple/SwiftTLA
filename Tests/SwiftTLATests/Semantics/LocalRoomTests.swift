@@ -25,9 +25,7 @@ struct LocalRoomTests {
             ._input_either(.either), ._input_both(.both), ._input_optionalPair(.optionalPair),
             ._input_loop(.loop), ._input_bothTargets(.bothTargets), ._input_oneTarget(.oneTarget)
         ]
-        let settings = DeliveryRoom.Configuration(
-            head: .init(capacity: 1), shared: .init(capacity: capacity),
-            other: .init(capacity: 1), publications: .init(capacity: 2))
+        let settings = DeliveryRoom.Configuration(capacity: capacity)
         let starts = try DeliveryRoom.Machine.initialMachines(configuration: settings)
         try #require(starts.count == 1)
         let root = try #require(starts.first)

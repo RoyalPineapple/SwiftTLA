@@ -361,6 +361,26 @@ struct RenamedHolderExportTests {
         #expect(!result.models.contains { $0.name.swift == "Inbox" })
     }
 
+    @Test func holderSuppliesTheIntegerAliasDomain() throws {
+        let client = """
+            import RelayKit
+            typealias Inbox = SendableInbox<Int>
+            @TLAModel struct Author {
+                @Owned private(set) var slot = Inbox()
+                @Action mutating func submit() throws(Refusal) {
+                    try slot.put(7)
+                }
+            }
+            """
+        let accepted = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("Posts.swift", inbox)]])
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let role = try #require(accepted.models.first { $0.name.swift == "Inbox" })
+        #expect(role.checkedOnlyInHolder)
+        let root = try #require(accepted.models.first { $0.name.swift == "Author" })
+        #expect(!root.checkedOnlyInHolder)
+        #expect(try root.exported().tla.contains("submit"))
+    }
+
     @Test func payloadsRequireAccessibleAliasesAndAFiniteExternalDomain() {
         for alias in [
             "private typealias Inbox = SendableInbox<Bool>",

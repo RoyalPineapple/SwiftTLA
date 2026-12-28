@@ -12,7 +12,7 @@ extension SwiftBackend {
             let argument: String
             var child = "", stored = ""
             if let payload = binding.payloads.first {
-                guard binding.owner.processes.isEmpty, binding.suppliedRoles.isEmpty, !owner.checkedOnlyInHolder else {
+                guard binding.owner.processes.isEmpty, binding.suppliedRoles.isEmpty else {
                     throw SourceParseDiagnostic(message: "Resolve a payload root without a process or nested members.",
                                                 source: binding.declaration)
                 }

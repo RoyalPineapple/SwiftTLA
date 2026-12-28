@@ -318,7 +318,7 @@ extension SwiftBackend {
 
     package static func boundStarts(_ binding: Gate.Result.Binding) throws -> String {
         let authored = binding.declaration
-        guard let header = binding.owner.header, let model = binding.owner.model, !model.checkedOnlyInHolder else {
+        guard let header = binding.owner.header, let model = binding.owner.model else {
             throw SourceParseDiagnostic(message: "Start a complete concrete holder.", source: authored.name)
         }
         let fixed = Set<String>(model.settings.enumerated().compactMap { index, setting in

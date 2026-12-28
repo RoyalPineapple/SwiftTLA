@@ -72,7 +72,7 @@ extension Gate.Result {
             }
             return """
                 extension \(record.name) {
-                    static func _swiftTLAWrites(_ input: Machine.OwnAction, to queue: Swift.PartialKeyPath<Self>) -> Swift.Int {
+                    static func _swiftTLAWrites(_ input: _SwiftTLASystem.OwnAction, to queue: Swift.PartialKeyPath<Self>) -> Swift.Int {
                         \(rows.joined(separator: "\n"))
                         Swift.preconditionFailure("A write projection must name the checked operation and its physical destination.")
                     }

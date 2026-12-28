@@ -50,6 +50,10 @@ extension SwiftBackend {
                             source: header.parameters[offset].syntax)
                     }
                     domain = "_model." + model.settings[id.index].name.swift
+                case .sentByHolder:
+                    // The holder supplies the actual value at its typed call.
+                    // There is no independent root input for this parameter.
+                    domain = "([] as [\(try binding.boundType(header.parameters[offset].type))])"
                 case .wholeType where parameter.type == .bool:
                     domain = "[false, true]"
                 default:
