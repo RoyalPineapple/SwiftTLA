@@ -378,6 +378,11 @@ func _checkingMove<Model: _LinkedModel>(_ model: inout Model, _ turn: Model._Tur
     }
 }
 
+struct ComposedRefusal: Error, CustomStringConvertible {
+    let action: String
+    var description: String { "the composed Checker refused \(action)" }
+}
+
 /// One run of the authored Checker. Keep its struct between replies so its graph and work tables stay in place.
 /// Every reply settles before the next one.
 public struct CheckerRun {

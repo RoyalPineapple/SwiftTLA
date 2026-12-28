@@ -4,29 +4,34 @@ import SwiftTLATesting
 import Testing
 
 struct ComposedSwapsTests {
-    @Test("The composer keeps one concrete state per family, including the claim's fixed fillings")
+    @Test("The checker keeps one concrete state per family, including the claim's fixed fillings")
     func families() throws {
         typealias Machine = SwapFavouringTill.Machine
         let initial = try Machine.initialMachines(configuration: .init(menu: Set(SwapFavouringTill.Filling.allCases)))
         let first = try #require(initial.first)
-        let side = try #require(try CompositionSide.single(initial, checkDeadlock: false))
         let safety = Set(Machine.invariantProperties)
         let facts = try first._valueSymmetryFacts()
         let plan = try #require(ValueSymmetryPlan(facts, checking: safety, safety: safety))
         let search = try #require(plan.searches.first)
-        let reduced = try side.swapping(search) { Machine.claimSwiftNames[$0] ?? String(describing: $0) }
-        let (run, ambiguous) = try ChoiceAmbiguity.watching { try ComposedCheck(reduced, budget: 100) }
+        let request = CheckRequest<Machine>("SwapFavouringTill", checking: safety, deadlock: nil, starts: { _ in initial })
+        let (report, ambiguous) = try ChoiceAmbiguity.watching {
+            try request.checkReport(initial: initial, maximumStates: 100, swapping: search.group)
+        }
         #expect(!ambiguous)
-        #expect(run.verdict == "holds")
+        guard case .exhausted(let reduced) = report.outcome else { Issue.record("Expected complete quotient"); return }
+        #expect(report.coverage.propertyResults[.noReuben]?.observed == .satisfied)
         // The three possible fillings give 1 + 3 + 9 orders. With two interchangeable fillings the
         // pairs are BLT/BLT, BLT/other, other/BLT, two alike or two different.
-        let full = try ComposedCheck(side, budget: 100)
-        #expect(full.stored.count == 13)
-        #expect(run.stored.count == 8)
-        var graph = try side.checking([])
-        #expect(graph.invariants.isEmpty)
-        let broken = try graph.broken(at: side.starts[0], atLevel: 1)
-        #expect(broken.isEmpty)
+        let full = try ReachabilityGraph(initialMachines: initial, maximumStates: 100,
+                                         checking: ModelChecks(properties: safety, checkDeadlock: false))
+        #expect(full.safetyViolations.isEmpty)
+        #expect(full.stateCount == 13)
+        #expect(reduced.stateCount == 8)
+        let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100,
+                                          checking: ModelChecks(properties: [], checkDeadlock: false))
+        #expect(graph.checking.properties.isEmpty)
+        #expect(graph.initialStates == [first.snapshot])
+        #expect(graph.safetyViolations.isEmpty)
     }
 
     @Test("A named filling stays put in its own search and the concrete witness survives")

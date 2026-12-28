@@ -40,24 +40,67 @@ struct RankedTemporalMoves {
 struct TemporalTraceEdgeTests {
     private typealias Machine = RankedTemporalMoves.Machine
 
-    private func search(_ inputs: [Machine.Action]) throws -> ComposedCheck<CompositionSide> {
-        let side = try #require(CompositionSide(RankedTemporalMoves(), inputs: inputs, checkDeadlock: false))
-        return try ComposedCheck(side, budget: 4)
+    private func search(_ inputs: [Machine.Action]) throws -> LinkedCompositionGraph {
+        let composition = try #require(LinkedComposition(composing: RankedTemporalMoves(), inputs: inputs))
+        return try composition.explore(maximumStates: 4)
     }
 
-    @Test("Trace lookup refuses invalid positions before indexing the graph")
-    func malformedTrace() throws {
-        let run = try search([.ordinary, .promised, .reset])
-        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [2], loop: [2], edges: [0])) }
-        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [2], loop: [1, 2], edges: [3, 1])) }
-        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [0, 1], loop: [], edges: [1])) }
-        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1, 3], loop: [], edges: [1])) }
-        // The third slot exists, but it belongs to the reverse row.
-        for slot in [Int.min, -1, 3, 4, Int.max] {
-            #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1, 2], loop: [], edges: [slot])) }
+    /// Check the production rows, including their input order and parallel slots.
+    /// The public request below checks the generated model's unrestricted domain.
+    private func violation(_ run: LinkedCompositionGraph) throws -> Trace {
+        let states = try run.states.map { state in
+            let root = try #require(state.values.first?.base as? LinkedKeyed<RankedTemporalMoves>)
+            return root.value
         }
-        // Slot one belongs to state one but reaches state two.
-        #expect(throws: ComposedRefusal.self) { _ = try run.steps(Trace(path: [1], loop: [1], edges: [1])) }
+        let labels = run.edges.map(\.step)
+        let promised = RankedTemporalMoves._linkedName(RankedTemporalMoves._linkedInput(.promised))
+        let condition = try #require(RankedTemporalMoves._linkedFairness?.first)
+        let scope = condition.name
+        #expect(condition.strong)
+        #expect(condition.covers?(.input(.promised)) == true)
+        #expect(condition.covers?(.input(.ordinary)) == false)
+        var offsets = [0]
+        for source in run.states.indices {
+            offsets.append(offsets[source] + run.edges.filter { $0.from == source }.count)
+        }
+        let graph = StateGraph(count: states.count, offsets: offsets, targets: run.edges.map { $0.to + 1 },
+                               initial: run.starts.map { $0 + 1 })
+        let checker = TemporalGraphAdapter<Int, Int, Int>(
+            graph: graph, actions: labels.indices.map { $0 + 1 }, redirects: [],
+            fairness: [(1, condition.strong)], matches: { slot, _ in labels[slot - 1] == promised },
+            changes: { from, to, _ in from != to },
+            actionOrder: { labels[$0 - 1] < labels[$1 - 1] })
+        let starts = graph.initial.map { $0 - 1 }
+        let reached = states.map(\.reachesOne)
+        let missed = states.map(\.reachesTwo)
+        let first = try checker.evaluate(.eventually { state, _ in reached[state] },
+                                         initialStates: starts, renderScope: { _ in scope })
+        let second = try checker.evaluate(.eventually { state, _ in missed[state] },
+                                          initialStates: starts, renderScope: { _ in scope })
+        #expect(first.report.status == (reached.contains(true) ? .satisfied : .violated))
+        #expect(second.report.status == .violated)
+        return second.trace
+    }
+
+    @Test("The checker rejects non-roots and malformed physical slots before replay")
+    func malformedTrace() throws {
+        let graph = StateGraph(count: 2, offsets: [0, 2, 3], targets: [2, 2, 1], initial: [1])
+        var columns = CheckedColumns<Int, String>()
+        columns.states = [0, 1]
+        columns.moves = ["ordinary", "promised", "reset"]
+        try columns.verify(graph)
+        for slot in [Int.min, -1, 0, 3, 4, Int.max] {
+            #expect(throws: ExplorationError.configurationMismatch) {
+                _ = try columns.receipt(slot, from: 1, to: 2, in: graph)
+            }
+        }
+        for (from, to) in [(0, 1), (1, 3), (1, 1)] {
+            #expect(throws: ExplorationError.configurationMismatch) {
+                _ = try columns.receipt(1, from: from, to: to, in: graph)
+            }
+        }
+        #expect(try columns.receipt(1, from: 1, to: 2, in: graph).move == "ordinary")
+        #expect(try columns.receipt(2, from: 1, to: 2, in: graph).move == "promised")
     }
 
     @Test("A violated temporal claim must supply a behavior for replay")
@@ -75,6 +118,9 @@ struct TemporalTraceEdgeTests {
         try #require(request == [.topology])
         let questions = try engine.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]), projected: []))
         #expect(questions.last == .temporalClaim(number: ClaimID(number: 1)))
+        for invalid in [Trace(path: [2], loop: [2], edges: [0]), Trace(path: [2], loop: [1, 2], edges: [3, 1])] {
+            #expect(throws: ComposedRefusal.self) { _ = try engine.send(.judged(status: .violated, trace: invalid)) }
+        }
         let absent = Trace(path: [], loop: [], edges: [])
         #expect(throws: ComposedRefusal.self) { _ = try engine.send(.judged(status: .violated, trace: absent)) }
         let prefix = Trace(path: [1], loop: [], edges: [])
@@ -129,12 +175,10 @@ struct TemporalTraceEdgeTests {
     @Test("The linked run and replay both name the fair action among parallel edges")
     func parallelFairMove() throws {
         let run = try search([.ordinary, .promised, .reset])
-        #expect(run.temporal["RankedTemporalMoves.reachesOne"] == .satisfied)
-        #expect(run.temporal["RankedTemporalMoves.reachesTwo"] == .violated)
-        let trace = try #require(run.temporalTraces["RankedTemporalMoves.reachesTwo"])
-        #expect(trace == Trace(path: [1], loop: [2, 1], edges: [2, 3]))
-        let steps = try run.steps(trace)
-        #expect(steps.compactMap { $0.move?.step } == ["promised", "reset"])
+        let trace = try violation(run)
+        try #require(trace == Trace(path: [1], loop: [2, 1], edges: [2, 3]))
+        #expect(run.edges.map(\.step) == ["ordinary", "promised", "reset"])
+        #expect(trace.edges.map { run.edges[$0 - 1].step } == ["promised", "reset"])
 
         var replay = Replay()
         replay.replay(trace: trace)
@@ -151,10 +195,9 @@ struct TemporalTraceEdgeTests {
     @Test("The retained graph names an explicit self-loop, ranking the actions before implicit stutter")
     func namedLoop() throws {
         let run = try search([.zulu, .alpha])
-        let trace = try #require(run.temporalTraces["RankedTemporalMoves.reachesTwo"])
+        let trace = try violation(run)
         #expect(trace == Trace(path: [1], loop: [1], edges: [2]))
-        let steps = try run.steps(trace)
-        #expect(steps.last?.move?.step == "alpha")
+        #expect(run.edges.map(\.step) == ["zulu", "alpha"])
         var replay = Replay()
         replay.replay(trace: trace)
         let state = StateID(number: 1)
@@ -164,11 +207,9 @@ struct TemporalTraceEdgeTests {
     @Test("An implicit stutter on an empty row needs no authored action")
     func implicitStutter() throws {
         let run = try search([])
-        let trace = try #require(run.temporalTraces["RankedTemporalMoves.reachesTwo"])
+        let trace = try violation(run)
         #expect(trace == Trace(path: [1], loop: [1], edges: [0]))
-        let steps = try run.steps(trace)
-        #expect(steps.count == 2)
-        #expect(steps.last?.move == nil)
+        #expect(run.edges.isEmpty)
         var replay = Replay()
         replay.replay(trace: trace)
         #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])

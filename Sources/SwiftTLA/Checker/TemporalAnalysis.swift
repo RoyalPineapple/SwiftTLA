@@ -123,3 +123,14 @@ package struct GraphEdge<State: Hashable & Sendable, Action: Hashable & Sendable
     package let action: Action?
     package let target: State
 }
+
+extension TemporalAnalysisStatus {
+    var authored: TemporalStatus {
+        switch self {
+        case .satisfied: .satisfied
+        case .violated: .violated
+        case .vacuous: .vacuous
+        case .unavailable: .unavailable
+        }
+    }
+}
