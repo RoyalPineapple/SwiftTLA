@@ -74,7 +74,6 @@ extension SystemMachine {
         guard routes == Spec._links, roles == routes.map(\.role), Set(roles).count == roles.count,
               Spec.wires.count == routes.reduce(0, { $0 + ($1.receives ? 1 : 0) + ($1.handler == nil && !$1.returns ? 0 : 1) })
         else { throw LinkedPlanError.invalid }
-        let owner = members.firstIndex { $0.role == "self" } ?? members.count
         for route in routes {
             guard let index = members.firstIndex(where: { $0.role == route.role }) else { throw LinkedPlanError.invalid }
             let wires = Spec.wires.filter { $0.linkedMember == index }
@@ -82,7 +81,7 @@ extension SystemMachine {
             let replies = wires.filter { $0.carried == nil }
             guard wires.allSatisfy({ $0.capacity == route.capacity }),
                   inputs.count == (route.receives ? 1 : 0),
-                  inputs.allSatisfy({ $0.sender == owner && $0.carried == LinkedDoorSend.effectName(route.role) }),
+                  inputs.allSatisfy({ $0.sender == members.count && $0.carried == LinkedDoorSend.effectName(route.role) }),
                   replies.count == (route.handler == nil && !route.returns ? 0 : 1),
                   replies.allSatisfy({ $0.sender == index && $0.dropped == route.dropped }),
                   Spec._outputSites.filter({ $0.sender == index }).map(\.method) == (route.handler.map({ [$0] }) ?? [])
@@ -139,8 +138,7 @@ extension SystemMachine: LinkedProvider {
     }
 
     func projected(by children: LinkedSearch) throws -> SystemMemberState {
-        let key = try children.key(snapshot)
-        return SystemMemberState(Self(members: key.members, queues: key.queues, configuration: key.configuration))
+        try SystemMemberState(Self(snapshot: children.key(snapshot)))
     }
 
     /// Resolve every owner and every legal start before any exploration. Mutual sends
@@ -152,7 +150,7 @@ extension SystemMachine: LinkedProvider {
         let routes = Spec._links
         try Self.validateRoutes(routes)
         var nodes: [LinkedNode] = []
-        for (index, member) in Spec.members.enumerated() where member.role != "self" {
+        for (index, member) in Spec.members.enumerated() {
             try Task.checkCancellation()
             let path = prefix + member.role
             let initial: [SystemMemberState]
@@ -201,7 +199,7 @@ extension SystemMachine {
     /// code may change without changing the enclosing model's source.
     package var comparisonTypes: [any SystemMemberMachine.Type] {
         var types: [any SystemMemberMachine.Type] = [Self.self]
-        for (index, member) in Spec.members.enumerated() where member.role != "self" {
+        for (index, member) in Spec.members.enumerated() {
             guard let machine = snapshot.members[index].base else { continue }
             if let nested = machine as? any LinkedProvider {
                 types += nested.comparisonTypes
@@ -214,13 +212,17 @@ extension SystemMachine {
 
     func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord] {
         let members = Spec.members
-        var rows: [[TLARecord.Field]] = [[]]
+        let model = try Self.model(at: snapshot, observing: false)
+        let fields = try Spec._ownerProjection(model, exported: false).entries.map {
+            TLARecord.Field($0.token.description, $0.value)
+        }
+        var rows = [fields]
         for (index, member) in members.enumerated() {
             let variants = try plan.alternatives(at: index, key: snapshot.members[index])
             guard !variants.isEmpty, rows.count <= 512 / variants.count else { throw LinkedPlanError.incomplete }
             rows = rows.flatMap { row in
                 variants.map { value in
-                    row + (member.role == "self" ? value.fields : [.init(member.role, .record(value))])
+                    row + [.init(member.role, .record(value))]
                 }
             }
         }
