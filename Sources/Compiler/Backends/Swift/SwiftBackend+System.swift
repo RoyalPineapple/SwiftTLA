@@ -1888,14 +1888,13 @@ extension SwiftBackend {
             "case \(answer.pattern):\n_sent = SwiftTLA._LinkedHolding.step(&self) {\n_reply = try \(answer.reply("$0"))\n}"
         }
         if !awaits.isEmpty {
-            // The answer its process waits for moves the process on, on its own machine loaded from the struct.
+            // Validate and install only the continuation. Keep the actual doors,
+            // queues and owned values on the same holder.
             inputCases.append("case _answer(SwiftTLA.TransitionEffectObservation, SwiftTLA.LinkedReturnAddress)")
             applies.append("""
                 case ._answer(let _reply, let _address):
-                    guard \(owned.isEmpty ? "let" : "var") _next = try? OwnMachine._heldMachine(self)
-                        ._systemReceiving(_reply, address: _address)._systemModel()
-                    else { return false }
-                    \(owned.map { "_next.\(name($0.handle)) = \(name($0.handle))\n" }.joined())self = _next
+                    do { try OwnMachine._heldReceiving(_reply, address: _address, on: &self) }
+                    catch { return false }
                     _sent = []
                 """)
             sends.append("if case ._answer = _input { return SwiftTLA.LinkSlots.none }")
