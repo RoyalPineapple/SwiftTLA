@@ -1384,6 +1384,8 @@ package struct FiniteDomainOperations {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["Terminating": "Terminating", "begin": "begin", "draw": "draw", "enumerate": "enumerate", "finishEnumeration": "finishEnumeration", "finishSample": "finishSample"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

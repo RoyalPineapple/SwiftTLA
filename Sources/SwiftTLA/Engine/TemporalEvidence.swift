@@ -1169,6 +1169,8 @@ package struct TemporalEvidence {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["Terminating": "Terminating", "decide": "decide"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

@@ -1249,6 +1249,8 @@ struct ClaimInspection {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["begin": "begin", "goal": "goal", "probed": "probed", "safety": "safety"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

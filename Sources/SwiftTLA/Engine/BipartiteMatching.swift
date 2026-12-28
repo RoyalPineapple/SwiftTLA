@@ -1836,6 +1836,11 @@ struct BipartiteMatching {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2443,7 +2448,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("86bd1425e21f59931cc6d21e05f937c7a72deb4b4192730182ef808da35f2ff1", _build, [])
+        return ("39fad702cf87bd5bf3e64b3a8357f4c347775a07e3d8cd7b57d1dfca1f8d98cb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

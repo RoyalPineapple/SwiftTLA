@@ -179,7 +179,7 @@ struct CheckedGraphSpecification: GraphSpecification {
             }
             exported = try model.exported()
         }
-        assertions = try model.assertionOperators(in: exported)
+        assertions = try model.assertionOperators(in: exported, captureFailures: captureFailures)
         let available = Set(exported.checks.claims.keys.map(\.text)).union(assertions.keys)
         let selected = selection ?? available
         guard selected.isSubset(of: available) else {

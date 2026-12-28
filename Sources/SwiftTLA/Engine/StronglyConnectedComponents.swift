@@ -1822,6 +1822,11 @@ package struct StronglyConnectedComponents {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2426,7 +2431,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("c0e76b9af7e24398d2c5c35db6500cd033b43728c1669318d8175600c6d287fc", _build, [])
+        return ("9ff44e980f78430cf2c97fb0e068bd1762c23fd655746b032373c0dbe1d2961c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

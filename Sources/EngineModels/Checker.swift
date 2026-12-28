@@ -136,7 +136,13 @@ struct Checker {
                                       TemporalStatus.unavailable]) status: TemporalStatus,
                                  @In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [1], edges: [0])]) trace: Trace) throws {
         try #when(pendingClaim > 0)
-        try #when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty)
+        try #when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
+                   && graph.initial.contains(trace.path[0])
+                   && trace.edges.count + 1 == trace.path.count + trace.loop.count
+                   && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1]
+                   && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count }
+                   && trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count }
+                   && trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count })
                   || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty))
         let number = pendingClaim
         pendingClaim = 0
@@ -248,13 +254,20 @@ struct Checker {
         switch output {
         case .path(let trace): replay.replay(trace: trace)
         case .unreachable: outputs.checkerBug()
+        case .reached: outputs.checkerBug()
         }
     }
 
     @Outputs(of: \Self.replay)
     private mutating func replayed(_ output: Replay.Output) {
         switch output {
-        case .confirm(let from, let to, let edge): outputs.confirm(from: from, to: to, edge: edge)
+        case .confirm(let from, let to, let edge):
+            if EngineGraphs.connects(edge, from: from.number, to: to.number, in: graph) {
+                outputs.confirm(from: from, to: to, edge: edge)
+            } else {
+                replay.retire()
+                outputs.checkerBug()
+            }
         case .diverged: outputs.checkerBug()
         case .confirmed(let trace):
             if temporalBroken > 0 {
@@ -276,6 +289,14 @@ struct Checker {
         } else {
             conclude()
         }
+    }
+
+    /// Replay knows the trace. Only its owner has the original rows and their edge ordinals.
+    @Invariant var confirmationMatchesGraph: Bool {
+        !replay.replaying || (replay.step >= 0 && replay.step < replay.trace.edges.count
+            && replay.step + 1 < replay.path.count
+            && EngineGraphs.connects(replay.trace.edges[replay.step], from: replay.path[replay.step],
+                                     to: replay.path[replay.step + 1], in: graph))
     }
 
     @Invariant var temporalOrder: Bool {

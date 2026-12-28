@@ -1967,6 +1967,8 @@ package struct RefinementSearch {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["Terminating": "Terminating", "answerFairBehavior": "answerFairBehavior", "answerFairness": "answerFairness", "answerTransition": "answerTransition", "scanEdge": "scanEdge", "scanInitial": "scanInitial"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

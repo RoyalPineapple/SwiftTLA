@@ -11,13 +11,13 @@ import SwiftTLAMacros
 ///
 /// ## Input and result
 ///
-/// The configuration fixes the graph. The caller numbers the allowed states from 1 in state order, includes only the allowed internal edges, and adds a stutter edge for each node. A stutter edge leaves the state unchanged. Edges leaving node `n` occupy `offsets[n - 1]..<offsets[n]` in the Swift array `targets`. Edge ID `e` starts at 1. `ranks[e - 1]` records the action order. Equal actions have equal ranks, and stuttering ranks after every action.
+/// Each request fixes the graph. The caller numbers the allowed states from 1 in state order, includes only the allowed internal edges, and adds a stutter edge for each node. A stutter edge leaves the state unchanged. Edges leaving node `n` occupy `offsets[n - 1]..<offsets[n]` in the Swift array `targets`. Edge ID `e` starts at 1. `ranks[e - 1]` records the action order. Equal actions have equal ranks, and stuttering ranks after every action.
 ///
 /// There are `conditionCount` fairness conditions. For a zero-based condition index `c`, `strong[c]` identifies strong fairness. `takes[(e - 1) * conditionCount + c]` says whether edge `e` takes the action. `enabled[(n - 1) * conditionCount + c]` says whether that action is enabled in node `n`.
 ///
 /// A fair repeating walk must take each weakly fair action or visit a state where it is disabled. For strong fairness it must take the action or never encounter a state where it is enabled. If the caller marks any node as `required`, the walk must visit at least one of those nodes.
 ///
-/// On success, `found` is true. `cycle` holds the state IDs from `root` back to `root`, and `cycleEdges` holds the corresponding edge IDs, each one being a position in the flat target list numbered from 1. On failure, `found` is false.
+/// The search sends one answer. On success, `found` is true. `cycle` holds the state IDs from `root` back to `root`, and `cycleEdges` holds the corresponding edge IDs, each one being a position in the flat target list numbered from 1. On failure, `found` is false and both lists are empty.
 ///
 /// ## How the search works
 ///
@@ -27,98 +27,79 @@ import SwiftTLAMacros
 ///
 /// An edge returning to `root` completes a cycle if the resulting configuration meets the fairness and required-state conditions. The search finishes the current level before selecting the earliest completion. The final steps reconstruct its state and edge lists.
 ///
-/// The invariants check configuration uniqueness, the changes in fairness status along each edge, and that expanded edges are accounted for. A finished witness is a fair closed walk through the root, and the kept completion is shortest. A failure result excludes a fair completion in the supplied search graph. The winning level must have been expanded before the result is chosen. `terminates` checks that the configuration search ends: the process is weakly fair, so its steps keep running, and there are finitely many configurations, each taken and expanded at most once.
-///
-/// The steps of `LivenessChecker.makeCycle` (LivenessChecker.swift) and where each one is here:
-///
-/// | Statement of `makeCycle`                                              | Here |
-/// |-----------------------------------------------------------------------|------|
-/// | `CycleSearchConfiguration(state:visitedRequiredState:takenActions:disabledActions:enabledActions:)` | a configuration: `node`, `visited`, `status`. The three sets are folded into one status per condition, which is all that `isFair` reads |
-/// | `let initial = advance(.initial(at: root), state: root, edge: nil)`   | `start`: configuration one, `initialStatus` |
-/// | `while !frontier.isEmpty`, `for (configuration, path) in frontier`    | `take`: `head += 1` through the queue, one level after another |
-/// | `for edge in edges(from:) where component.contains(edge.target) && allowsEdge(edge)` | `scan`: the edges of the node, which the caller already restricted |
-/// | `advance(configuration, state: edge.target, edge: edge)`              | `scan`: `nextStatus`, `nextVisited` |
-/// | `if nextConfiguration.state == root, isFair(nextConfiguration)`       | `scan` keeps it as a completion |
-/// | `completed.append(nextPath)`, `completed.min(by: cyclePathOrder)`     | `scan`: keeps the completion that `precedes` the kept one |
-/// | `guard let previous = seen[nextConfiguration] else { seen[...] = nextPath }` | `scan`: a new configuration is appended to the queue |
-/// | `if nextPath.actions.count == previous.actions.count, cyclePathOrder(nextPath, previous)` | `scan`: a configuration found again on the same level takes the earlier way |
-/// | `if let shortest = completed.min(...) { return ... }`                 | `take`: a completion ends the search after its level; `startCycle` sets `found`, `extendCycle` writes the walk out |
-/// | `return nil`                                                          | `take` with the queue read and no completion; `startCycle` leaves `found` false |
+/// The invariants check configuration uniqueness, the changes in fairness status along each edge, and that expanded edges are accounted for. A finished witness is a fair closed walk through the root, and the kept completion is shortest. A failure result excludes a fair completion in the supplied search graph. The winning level must have been expanded before the result is chosen. The holder checks that every request gets an answer under weak process fairness.
 @TLAModel
-package struct FairCycleSearch {
-    package let nodeCount: Int
-    /// One entry for each node and one more: the number of edges that leave earlier nodes.
-    package let offsets: [Int]
-    package let targets: [Int]
-    /// For each edge, the place of its action in action order. The stutter edge ranks last.
-    package let ranks: [Int]
-    package let conditionCount: Int
-    package let strong: [Bool]
-    /// For each edge and condition, `(edge - 1) * conditionCount + condition - 1`: the edge takes the action.
-    package let takes: [Bool]
-    /// For each node and condition, `(node - 1) * conditionCount + condition - 1`: the action is enabled.
-    package let enabled: [Bool]
-    /// For each node: a fair cycle must visit one of the nodes marked here, when any is.
-    package let required: [Bool]
-    package let root: Int
-
-    /// For each configuration found, in the order found: its node.
-    private(set) package var node: [Int] = []
-    /// For each configuration: the walk to it has visited a required node.
-    private(set) package var visited: [Bool] = []
-    /// For each configuration and condition, `(configuration - 1) * conditionCount + condition - 1`: its status.
-    private(set) package var status: [Int] = []
-    /// For each configuration: the number of nodes on the walk to it. The first configuration is on level one.
-    private(set) package var level: [Int] = []
-    /// For each configuration: the configuration it was found from, zero for the first.
-    private(set) package var parent: [Int] = []
-    /// For each configuration: the edge it was found by, zero for the first.
-    private(set) package var parentEdge: [Int] = []
-    /// Each configuration found, by its `key`.
-    private(set) package var numbered: [[Int]: Int] = [:]
-    /// Configurations taken from the queue so far. The one taken last is `current`.
-    private(set) package var head: Int = 0
-    private(set) package var current: Int = 0
-    /// The position in `targets` of the last edge of `current`'s node that has been dealt with.
-    private(set) package var edge: Int = 0
-    /// The configuration and edge of the kept completion; zero when there is none.
-    private(set) package var bestParent: Int = 0
-    private(set) package var bestEdge: Int = 0
-    private(set) package var found: Bool = false
-    /// The next configuration to write into the cycle, zero when there is none.
-    private(set) package var walker: Int = 0
-    private(set) package var cycle: [Int] = []
-    private(set) package var cycleEdges: [Int] = []
-
-    init(nodeCount: Int, offsets: [Int], targets: [Int], ranks: [Int], conditionCount: Int, strong: [Bool],
-         takes: [Bool], enabled: [Bool], required: [Bool], root: Int) {
-        self.nodeCount = nodeCount
-        self.offsets = offsets
-        self.targets = targets
-        self.ranks = ranks
-        self.conditionCount = conditionCount
-        self.strong = strong
-        self.takes = takes
-        self.enabled = enabled
-        self.required = required
-        self.root = root
+struct FairCycleSearch {
+    @Outputs enum Output: Hashable, Sendable {
+        case answer(found: Bool, cycle: [Int], cycleEdges: [Int])
     }
 
-    @Assumption var validConfiguration: Bool {
-        let hasOffsetShape = nodeCount >= 1 && offsets.count == nodeCount + 1
-            && offsets[0] == 0 && offsets[nodeCount] == targets.count
-        let hasOrderedOffsets = hasOffsetShape && (0..<nodeCount).allSatisfy { number in
-            offsets[number] <= offsets[number + 1]
-        }
-        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { slot in
-            targets[slot] >= 1 && targets[slot] <= nodeCount
-        }
-        return hasValidTargets && ranks.count == targets.count && ranks.allSatisfy { rank in rank > 0 }
-            && conditionCount >= 0 && strong.count == conditionCount
-            && takes.count == targets.count * conditionCount
-            && enabled.count == nodeCount * conditionCount
-            && required.count == nodeCount
-            && root >= 1 && root <= nodeCount
+    private(set) var searching = false
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var ranks: [Int] = []
+    private(set) var fairness = Fairness(strong: [], takes: [], enabled: [])
+    private(set) var required: [Bool] = []
+    private(set) var root: Int = 0
+
+    var offsets: [Int] { graph.offsets }
+    var targets: [Int] { graph.targets }
+    var conditionCount: Int { fairness.strong.count }
+    var strong: [Bool] { fairness.strong }
+    var takes: [Bool] { fairness.takes }
+    var enabled: [Bool] { fairness.enabled }
+
+    /// For each configuration found, in the order found: its node.
+    private(set) var node: [Int] = []
+    /// For each configuration: the walk to it has visited a required node.
+    private(set) var visited: [Bool] = []
+    /// For each configuration and condition, `(configuration - 1) * conditionCount + condition - 1`: its status.
+    private(set) var status: [Int] = []
+    /// For each configuration: the number of nodes on the walk to it. The first configuration is on level one.
+    private(set) var level: [Int] = []
+    /// For each configuration: the configuration it was found from, zero for the first.
+    private(set) var parent: [Int] = []
+    /// For each configuration: the edge it was found by, zero for the first.
+    private(set) var parentEdge: [Int] = []
+    /// Each configuration found, by its `key`.
+    private(set) var numbered: [[Int]: Int] = [:]
+    /// Configurations taken from the queue so far. The one taken last is `current`.
+    private(set) var head: Int = 0
+    private(set) var current: Int = 0
+    /// The position in `targets` of the last edge of `current`'s node that has been dealt with.
+    private(set) var edge: Int = 0
+    /// The configuration and edge of the kept completion; zero when there is none.
+    private(set) var bestParent: Int = 0
+    private(set) var bestEdge: Int = 0
+    private(set) var found: Bool = false
+    /// The next configuration to write into the cycle, zero when there is none.
+    private(set) var walker: Int = 0
+    private(set) var cycle: [Int] = []
+    private(set) var cycleEdges: [Int] = []
+
+    /// Only the holder asks, including from its output handlers. Every question starts a fresh search.
+    @Action mutating func find(graph: StateGraph, ranks: [Int], fairness: Fairness, required: StateSet, root: Int) {
+        self.graph = graph
+        self.ranks = ranks
+        self.fairness = fairness
+        self.required = required.members
+        self.root = root
+        node = []
+        visited = []
+        status = []
+        level = []
+        parent = []
+        parentEdge = []
+        numbered = [:]
+        head = 0
+        current = 0
+        edge = 0
+        bestParent = 0
+        bestEdge = 0
+        found = false
+        walker = 0
+        cycle = []
+        cycleEdges = []
+        searching = true
     }
 
     /// Whether some node is required.
@@ -211,17 +192,21 @@ package struct FairCycleSearch {
     /// Number the root's configuration, expand the queue one configuration at a time until it is read or the level
     /// of a kept completion is done, then write the kept completion's walk out.
     @Process private static func run() async throws {
-        try await start()
-        while try await take() {
-            while try await scan() {}
-        }
-        if try await startCycle() {
-            while try await extendCycle() {}
+        while true {
+            try await start()
+            while try await take() {
+                while try await scan() {}
+            }
+            if try await startCycle() {
+                while try await extendCycle() {}
+            }
+            try await answer()
         }
     }
 
     /// Numbers the configuration of the root before any edge: configuration one.
-    @Step private mutating func start() {
+    @Step private mutating func start() throws {
+        try #when(searching)
         let first = (1..<conditionCount + 1).map { condition in initialStatus(condition) }
         let hasVisited = required[root - 1]
         node = [root]
@@ -306,6 +291,12 @@ package struct FairCycleSearch {
         return walker != 0
     }
 
+    /// Return to the waiting step before the holder can ask its next question.
+    @Step private mutating func answer() {
+        searching = false
+        outputs.answer(found: found, cycle: cycle, cycleEdges: cycleEdges)
+    }
+
     // Each configuration is numbered once, by its key, and the tables have one entry for each.
     @Invariant var configurationsAreNumberedOnce: Bool {
         visited.count == node.count && level.count == node.count
@@ -320,7 +311,7 @@ package struct FairCycleSearch {
 
     // The initial configuration records the root's required mark and each condition's enabledness before any edge.
     @Invariant var startsWithTheRootConfiguration: Bool {
-        position == .start ? node.isEmpty : !node.isEmpty && node[0] == root && visited[0] == required[root - 1]
+        position == .start && searching ? node.isEmpty : root == 0 || !node.isEmpty && node[0] == root && visited[0] == required[root - 1]
             && (0..<conditionCount).allSatisfy { condition in
                 let present = enabled[(root - 1) * conditionCount + condition]
                 return status[condition] == (strong[condition] == present ? 1 : 0)
@@ -374,7 +365,7 @@ package struct FairCycleSearch {
     // A finished cycle starts and ends at the root, each edge leaves the node before it and leads to the node after
     // it, and the cycle is fair: it is the walk to the kept completion and the completing edge.
     @Invariant var finishedCycleIsAFairClosedWalk: Bool {
-        position != .finished || !found || (
+        searching || !found || (
             walker == 0 && cycle.count == cycleEdges.count + 1 && cycle.count >= 2
                 && cycle[0] == root && cycle[cycle.count - 1] == root
                 && (0..<cycleEdges.count).allSatisfy { slot in
@@ -454,20 +445,20 @@ package struct FairCycleSearch {
     // A search that finds nothing has expanded every configuration it reached, and none has an edge that completes a
     // cycle: with the invariant above, no fair cycle through the root exists.
     @Invariant var notFoundMeansNoFairCycle: Bool {
-        position != .finished || found || (head == node.count && bestParent == 0)
+        searching || found || (head == node.count && bestParent == 0 && cycle.isEmpty && cycleEdges.isEmpty)
     }
 
     // A found cycle has considered every configuration at or below its finishing level. Combined with edge
     // completeness and the root claim, all shorter and equal-length competing paths have been represented.
     @Invariant var foundExpandedTheWinningLevel: Bool {
-        position != .finished || !found || (bestParent != 0 && (1..<node.count + 1).allSatisfy { configuration in
+        searching || !found || (bestParent != 0 && (1..<node.count + 1).allSatisfy { configuration in
             level[configuration - 1] > level[bestParent - 1] || isExpanded(configuration)
         })
     }
 
     // The returned arrays are exactly the winning predecessor chain and completion edge, not merely a fair walk.
     @Invariant var finishedCycleIsTheKeptCompletion: Bool {
-        position != .finished || !found || (bestParent != 0
+        searching || !found || (bestParent != 0
             && cycle == pathNodes(bestParent) + [root]
             && cycleEdges.count == level[bestParent - 1]
             && cycleEdges == pathEdges(bestParent) + [bestEdge])
@@ -516,23 +507,6 @@ package struct FairCycleSearch {
     }
 
     @Invariant var finishedCycleIsFairByDefinition: Bool {
-        position != .finished || !found || walkIsFair(nodes: cycle, edges: cycleEdges)
-    }
-
-    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
-}
-
-extension FairCycleSearch.Configuration {
-    /// A step limit no run reaches. There are at most `nodeCount * 2 * 3^conditionCount` configurations. Each is taken
-    /// once, each edge of its node takes one step and leaving its node one; writing the cycle takes one step for each
-    /// configuration on it. The count saturates at `Int.max` instead of overflowing.
-    package var stepBound: Int {
-        func times(_ lhs: Int, _ rhs: Int) -> Int {
-            let (product, overflow) = lhs.multipliedReportingOverflow(by: rhs)
-            return overflow ? Int.max : product
-        }
-        let configurations = (0..<conditionCount).reduce(times(nodeCount, 2)) { count, _ in times(count, 3) }
-        let steps = times(configurations, 2 * targets.count + 4)
-        return steps > Int.max - 8 ? Int.max : steps + 8
+        searching || !found || walkIsFair(nodes: cycle, edges: cycleEdges)
     }
 }

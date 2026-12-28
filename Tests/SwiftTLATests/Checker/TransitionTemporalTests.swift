@@ -5,7 +5,7 @@ import Testing
 struct TransitionTemporalTests {
     private enum PredicateError: Error { case evaluated }
 
-    private func checker() -> LivenessChecker<Int, Int, Int> {
+    private func checker() -> TemporalGraphAdapter<Int, Int, Int> {
         .init(states: [0, 1, 2, 10, 11, 99], transitions: [
             0: [.init(source: 0, action: 0, target: 1)],
             1: [.init(source: 1, action: 1, target: 2)],
@@ -37,7 +37,7 @@ struct TransitionTemporalTests {
         ]
         for example in cases {
             // Strong fairness rules out stuttering at each state where filtered progress was enabled.
-            let checker = LivenessChecker<Int, Int, Int>(states: [0, 1],
+            let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1],
                 transitions: [0: [.init(source: 0, action: 0, target: 1)]],
                 fairness: [(1, true)], matches: { $0 == $1 },
                 actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 },
@@ -98,7 +98,7 @@ struct TransitionTemporalTests {
 
     @Test("A vacuous initial branch cannot erase an independent fair behavior")
     func distinguishesFairStarts() throws {
-        let checker = LivenessChecker<Int, Int, Int>(states: [0, 1, 2],
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1, 2],
             transitions: [0: [.init(source: 0, action: 0, target: 1)]],
             fairness: [(1, false)], matches: { $0 == $1 },
             actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 },
@@ -163,7 +163,7 @@ struct TransitionTemporalTests {
         let condition: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .always { _, _ in
             throw PredicateError.evaluated
         }
-        let invalid = LivenessChecker<Int, Int, Int>(states: [0],
+        let invalid = TemporalGraphAdapter<Int, Int, Int>(states: [0],
             transitions: [0: [.init(source: 0, action: 0, target: 1)]],
             fairness: [], matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
         let result = try invalid.analyze(condition, initialStates: [0], renderScope: String.init)

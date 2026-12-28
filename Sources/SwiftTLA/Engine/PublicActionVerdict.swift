@@ -1014,6 +1014,8 @@ package struct PublicActionVerdict {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["Terminating": "Terminating", "inspect": "inspect"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

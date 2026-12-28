@@ -1691,6 +1691,11 @@ struct TarjanSplitter {
             ["split": "split"]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2406,7 +2411,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("ed489c97d2744e08e321cf14c7efb1861a8f1c6980f27c6ccbdf10abcea7fbec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("885add35c79388f064421163a1f05145fbd25556b863d58d2c2d1f0cd3bd7ab8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

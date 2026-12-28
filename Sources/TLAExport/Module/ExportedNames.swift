@@ -9,6 +9,8 @@ package struct ExportedNames: Equatable, Sendable {
     /// Action declaration order ties a checked action to its operator even
     /// when a process has several turns with the same Swift method name.
     package let orderedActions: [TLAName]
+    /// Safety operators in the same declaration order. Only actions with obligations emit one.
+    package let orderedActionsDefined: [TLAName]
     package let terminating: TLAName?
 
     init(_ names: Names, _ model: Model) {
@@ -17,6 +19,7 @@ package struct ExportedNames: Equatable, Sendable {
         terminating = model.processes.isEmpty ? nil : names.terminating
         variables = Dictionary(uniqueKeysWithValues: zip(names.fields, model.fields.map(\.name.swift)))
         orderedActions = names.actions
+        orderedActionsDefined = names.actionsDefined
         actions = Dictionary(uniqueKeysWithValues: zip(names.actions, model.actions.map(\.name.swift)))
     }
 

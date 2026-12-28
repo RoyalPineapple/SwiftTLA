@@ -295,12 +295,7 @@ struct Rendering {
             } else {
                 checker = swift.replacingOccurrences(of: ".", with: "_")
             }
-            // A step of a member that holds members of its own is its own part's: `clerk_self_finish`.
-            let nested = swift.split(separator: ".").count == 2
-                ? SystemFormalNames.stepName(role: String(swift.prefix { $0 != "." }),
-                                             label: SystemFormalNames.stepName(role: "self", label: String(swift.drop { $0 != "." }.dropFirst())))
-                : nil
-            if checker == label || nested == label { return tla.text }
+            if checker == label { return tla.text }
         }
         throw Unmapped(description: "no TLA+ action for the Swift step `\(label)`")
     }

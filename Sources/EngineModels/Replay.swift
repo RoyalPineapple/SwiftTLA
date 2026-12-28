@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 /// Does the author's code really take every step of this path?
 ///
-/// Ask the outer edge to confirm each selected move, including a move back to the same state. Only the
-/// implicit stutter at the end of a behavior needs no move in the author's model.
+/// Ask the outer edge to confirm each concrete move, including a named self-loop.
+/// Implicit stutters in a fair behavior stay in the trace and need no confirmation.
 @TLAModel
 struct Replay {
     @Outputs enum Output: Hashable, Sendable {
@@ -30,6 +30,11 @@ struct Replay {
         next()
     }
 
+    /// The owner rejected the requested occurrence before forwarding the question.
+    @Action mutating func retire() {
+        replaying = false
+    }
+
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws {
         try #when(replaying && step + 1 < path.count)
         if taken {
@@ -42,24 +47,34 @@ struct Replay {
     }
 
     private mutating func next() {
-        if trace.edges.count + 1 != path.count {
-            replaying = false
-            outputs.diverged(at: step + 1)
-        } else if step < trace.edges.count && trace.edges[step] != 0 {
-            outputs.confirm(from: StateID(number: path[step]), to: StateID(number: path[step + 1]),
-                            edge: trace.edges[step])
-        } else if step < trace.edges.count && (trace.loop.count != 1 || step + 2 != path.count
-                                                   || path[step] != path[step + 1]) {
+        if trace.path.isEmpty || trace.edges.count + 1 != path.count
+            || (!trace.loop.isEmpty && trace.path[trace.path.count - 1] != path[path.count - 1]) {
             replaying = false
             outputs.diverged(at: step + 1)
         } else {
-            replaying = false
-            outputs.confirmed(trace: trace)
+            if step < trace.edges.count && trace.edges[step] == 0 {
+                let pending = (step..<trace.edges.count).filter { index in
+                    trace.edges[index] != 0 || path[index] != path[index + 1]
+                        || !EngineGraphs.implicitStep(at: index, pathCount: trace.path.count, loopCount: trace.loop.count)
+                }
+                step = pending.isEmpty ? trace.edges.count : pending[0]
+            }
+            if step == trace.edges.count {
+                replaying = false
+                outputs.confirmed(trace: trace)
+            } else if trace.edges[step] <= 0 {
+                replaying = false
+                outputs.diverged(at: step + 1)
+            } else {
+                outputs.confirm(from: StateID(number: path[step]), to: StateID(number: path[step + 1]),
+                                edge: trace.edges[step])
+            }
         }
     }
 
     /// The edge number distinguishes an explicit self-loop from a stutter.
     @Invariant var asksOnlyMoves: Bool {
-        !replaying || (step < trace.edges.count && trace.edges[step] > 0)
+        !replaying || (path == trace.path + trace.loop && path.count == trace.edges.count + 1
+            && step >= 0 && step < trace.edges.count && trace.edges[step] > 0)
     }
 }

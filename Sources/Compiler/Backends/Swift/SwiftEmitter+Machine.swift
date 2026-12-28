@@ -297,6 +297,8 @@ extension SwiftEmitter {
         public typealias SystemEffects = \(effects)
         @_documentation(visibility: internal)
         public static var _inputNames: [\(nativeStringType): \(nativeStringType)] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
+        \(embeddedPositionDeclaration())
+        \(embeddedLocalDeclaration())
         \(ownedProjection(fields: fields))
         \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)
@@ -323,6 +325,42 @@ extension SwiftEmitter {
             \(marking)return _model
         }
         """)
+    }
+
+    /// The gate proves whether this machine may elide its sole position. If the
+    /// counter is stored, always export its current value, including at a self-loop.
+    private func embeddedPositionDeclaration() -> String {
+        guard authoredProcesses.count == 1, let process = authoredProcesses.first else { return "" }
+        let constant: String
+        if counter(of: 0) != nil {
+            constant = "nil"
+        } else {
+            guard process.plan?.canOmitPosition == true, process.plan?.entry == 0,
+                  process.positions.cases.count == 2, let step = process.positions.cases.first else { return "" }
+            constant = String(reflecting: step.text)
+        }
+        return """
+        @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: \(nativeStringType), constant: \(nativeStringType)?)? {
+            ("position", \(constant))
+        }
+        """
+    }
+
+    /// The checked lowering stores a range counter directly, and a suspended
+    /// return as a zero-or-one sequence (including an optional return).
+    private func embeddedLocalDeclaration() -> String {
+        guard authoredProcesses.count == 1, let process = authoredProcesses.first,
+              let plan = process.plan, !plan.locals.isEmpty else { return "" }
+        let entries = plan.locals.map { local in
+            "\(String(reflecting: local.storageName)): \(local.start == nil)"
+        }
+        return """
+        @_documentation(visibility: internal)
+        public static var _embeddedLocals: [\(nativeStringType): \(nativeBoolType)] {
+            [\(entries.joined(separator: ", "))]
+        }
+        """
     }
 
     /// The model's actions, as a model holding it names them (`SystemMemberMachine.SystemActions`): a `SystemAction`

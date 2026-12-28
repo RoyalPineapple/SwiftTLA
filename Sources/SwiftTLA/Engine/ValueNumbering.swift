@@ -2131,6 +2131,11 @@ package struct ValueNumbering {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2872,7 +2877,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("034d0b632eb555ffb7e70d0eb97730e2628bbf42758f7b8cbc507b4981d26082", _build, [])
+        return ("655212b42b0c5518db7d6006f586fe9f95664ae72129d7e03645565b499b8bb6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

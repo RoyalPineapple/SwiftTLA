@@ -824,6 +824,7 @@ extension ModelExpansion {
             let field = formal.fields[process.position.index].name
             return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
         } ?? ""
+        let kept = formal.processes.first?.plan?.locals.isEmpty == false ? ", locals: Machine._embeddedLocals" : ""
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let families = checked.processes.contains { $0.family != nil }
         let site = families ? "_turn.site" : "_turn"
@@ -928,7 +929,7 @@ extension ModelExpansion {
             "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(self.structuralIdentity) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName))
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName)\(kept))
             }
             """,
             "public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_input) }",

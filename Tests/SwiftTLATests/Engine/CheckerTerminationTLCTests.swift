@@ -16,7 +16,7 @@ struct CheckerTerminationTLCTests {
     func fair() throws {
         let scenario = CheckRequest<Machine>("wholeChecker", configuration: .init(
             size: 2, edges: 2, initial: 1, bad: 0, goal: 0, deadlock: true, budget: 2, withholdConfirmation: false),
-            checking: Set(Machine.Property.allCases), deadlock: nil)
+            checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
         try compareEngineWithTLC(scenario, declaration: Self.subject, id: "whole-checker", importing: Self.imports,
                                    captureFailures: false)
     }
@@ -29,7 +29,7 @@ struct CheckerTerminationTLCTests {
             : CheckerSelfCheck.Configuration(size: 1, edges: 0, initial: 1, bad: 0, goal: 0, deadlock: false,
                                              budget: 1, withholdConfirmation: false)
         let scenario = CheckRequest<Machine>("progress", configuration: configuration,
-                                              checking: Set(Machine.Property.allCases), deadlock: nil,
+                                              checking: Set(Machine.claimSwiftNames.keys), deadlock: nil,
                                               behavior: stalled ? .specification : .initialAndNext)
         let spec = try checkedScenario(scenario, in: "../../Sources/EngineModels/\(Self.subject).swift",
                                       importing: Self.imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)

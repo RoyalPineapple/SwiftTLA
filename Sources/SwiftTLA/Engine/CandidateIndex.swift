@@ -1416,6 +1416,8 @@ package struct CandidateIndex {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["Terminating": "Terminating", "append": "append", "begin": "begin", "place": "place", "probe": "probe", "rebuild": "rebuild", "scan": "scan"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

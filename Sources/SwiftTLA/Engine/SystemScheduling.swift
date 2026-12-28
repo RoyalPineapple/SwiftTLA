@@ -2691,6 +2691,8 @@ struct SystemScheduling {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["accept": "accept", "answer": "answer", "disable": "disable", "enable": "enable", "input": "input", "pick": "pick", "refuse": "refuse", "routeReturn": "routeReturn"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

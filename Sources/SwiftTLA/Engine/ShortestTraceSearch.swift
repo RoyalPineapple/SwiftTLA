@@ -2152,6 +2152,11 @@ package struct ShortestTraceSearch {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2901,7 +2906,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("49c2a68cb2fb931236b22884cd98573fac83712d77d73006e4f11f18da7ef098", _build, [])
+        return ("a871da01160a7e31020fefd841dbf4e0aa802831db17c2058bbeb7f1aefdda30", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

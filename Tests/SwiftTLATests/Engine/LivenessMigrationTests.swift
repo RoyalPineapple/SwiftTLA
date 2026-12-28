@@ -2,7 +2,7 @@
 import Testing
 
 struct LivenessMigrationTests {
-    private typealias Checker = LivenessChecker<Int, Int, Int>
+    private typealias Checker = TemporalGraphAdapter<Int, Int, Int>
 
     @Test("A retry records its rejected parent before its weakly unfair child")
     func retryOrder() throws {

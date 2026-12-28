@@ -30,7 +30,7 @@ struct LivenessTraversalBenchmarkTests {
 
         for _ in 0..<3 {
             let start = ContinuousClock.now
-            let checker = LivenessChecker<Int, Int, Int>(states: states, transitions: transitions,
+            let checker = TemporalGraphAdapter<Int, Int, Int>(states: states, transitions: transitions,
                 fairness: [], matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
             let result = try checker.analyze(.always { $0 != 1 || $1 != sink }, initialStates: [0], renderScope: String.init)
             let elapsed = ContinuousClock.now - start

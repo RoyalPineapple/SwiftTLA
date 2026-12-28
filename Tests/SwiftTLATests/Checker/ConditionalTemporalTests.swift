@@ -9,7 +9,7 @@ struct ConditionalTemporalTests {
     private typealias Condition = TemporalCondition<@Sendable (Int, Int) throws -> Bool>
     private enum PredicateError: Error { case evaluated }
 
-    private func checker() -> LivenessChecker<Int, Int, Int> {
+    private func checker() -> TemporalGraphAdapter<Int, Int, Int> {
         let transitions = [0: [2], 1: [2]]
         return .init(states: [0, 1, 2], transitions:
             Dictionary(uniqueKeysWithValues: transitions.map { source, targets in

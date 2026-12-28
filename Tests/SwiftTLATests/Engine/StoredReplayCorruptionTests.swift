@@ -1,0 +1,147 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+/// Corrupt stored evidence after the real search or request, independently of
+/// malformed input handling and the public verdict projection.
+struct StoredReplayCorruptionTests {
+    private struct Case {
+        let graph: StateGraph
+        let slot: Int
+        let forged: Int
+
+        var path: [Int] { [1, graph.count] }
+    }
+
+    // Evidence: no second slot. Endpoint: same source, wrong target, in
+    // both arrival orders. Origin: same target, different initial source.
+    private var cases: [Case] {
+        [
+            Case(graph: .init(count: 2, offsets: [0, 1, 1], targets: [2], initial: [1]), slot: 1, forged: 2),
+            Case(graph: .init(count: 2, offsets: [0, 2, 2], targets: [1, 2], initial: [1]), slot: 2, forged: 1),
+            Case(graph: .init(count: 2, offsets: [0, 2, 2], targets: [2, 1], initial: [1]), slot: 1, forged: 2),
+            Case(graph: .init(count: 3, offsets: [0, 1, 2, 2], targets: [3, 3], initial: [1, 2]), slot: 1, forged: 2)
+        ]
+    }
+
+    private func writer(_ graph: StateGraph) throws -> PathSearch.Machine {
+        let states = 1...graph.count
+        var model = PathSearch()
+        model.find(graph: graph, from: .init(members: states.map { graph.initial.contains($0) }),
+                   to: .init(members: states.map { $0 == graph.count }), within: .init(members: states.map { _ in true }),
+                   keeping: graph.targets.map { _ in true })
+        var machine = PathSearch.Machine._heldMachine(model)
+        // The first row contains the destination in each fixture. Stop on
+        // the complete path, while the writer still owes its output.
+        for _ in 0...graph.initial.count { try machine.step(.start) }
+        try machine.step(.take)
+        for _ in 0..<graph.offsets[1] where machine.state.found == 0 { try machine.step(.scan) }
+        try machine.step(.take)
+        try #require(machine.state.phase == .writing && machine.state.walker == graph.count)
+        return machine
+    }
+
+    private func reject(_ machine: PathSearch.Machine, changing edit: (inout PathSearch.State) -> Void) throws {
+        var state = machine.state
+        edit(&state)
+        let forged = try PathSearch.Machine._machineForRefinement(state, carrying: machine.snapshot._swiftTLACarried)
+        let failures = try forged.violatedInvariants(checking: [.pathFollowsMoves], atLevel: 1)
+        #expect(failures == [.pathFollowsMoves])
+    }
+
+    @Test func reconstructedMovesMustMatchTheGraphAndFilters() throws {
+        for item in cases {
+            var machine = try writer(item.graph)
+            try machine.step(.write)
+            try #require(machine.state.path == [item.graph.count] && machine.state.walker == 1)
+            #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+            try reject(machine) { $0.via[item.graph.count - 1] = item.forged }
+
+            try machine.step(.write)
+            try #require(machine.state.path == item.path && machine.state.walker == 0)
+            try #require(machine.state.via[item.graph.count - 1] == item.slot)
+            #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+            try reject(machine) { $0.via[item.graph.count - 1] = item.forged }
+            try reject(machine) { $0.keeping[item.slot - 1] = false }
+            try reject(machine) { $0.within[item.graph.count - 1] = false }
+            try reject(machine) { $0.path.insert(1, at: 0) }
+        }
+    }
+
+    // Replay knows its local shape. Only the owner has the graph. Use the
+    // generated initializer to replace this one private(set) child in a copy.
+    private func replacingReplay(in original: Checker, with mutated: Replay) -> Checker {
+        Checker(
+            budget: original.budget, goals: original.goals, invariants: original.invariants,
+            usesView: original.usesView, frozenFields: original.frozenFields,
+            shorterStops: original.shorterStops, stopOnViolation: original.stopOnViolation,
+            stopOnReachability: original.stopOnReachability, retainGraph: original.retainGraph,
+            temporalClaims: original.temporalClaims, explore: original.explore, paths: original.paths,
+            replay: mutated, pendingClaim: original.pendingClaim, temporalBroken: original.temporalBroken,
+            graph: original.graph, findings: original.findings, searchedAll: original.searchedAll,
+            tracing: original.tracing, leadTrace: original.leadTrace, temporalTrace: original.temporalTrace,
+            temporalBrokeAny: original.temporalBrokeAny, temporalOpen: original.temporalOpen,
+            temporalVacuous: original.temporalVacuous)
+    }
+
+    private func waiting(for graph: StateGraph) -> Checker {
+        let state = Checker.State(pendingClaim: 1, graph: graph, searchedAll: true)
+        return Checker(_swiftTLALoading: state, configuration: .init(
+            budget: graph.count, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
+            stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 1))
+    }
+
+    @Test(arguments: [0, 2])
+    func aTemporalWitnessMustStartAtAnInitialState(_ loop: Int) throws {
+        let graph = StateGraph(count: 2, offsets: [0, 1, 2], targets: [2, 2], initial: [1])
+        var owner = waiting(for: graph)
+        let wrong = Trace(path: [2], loop: [2], edges: [loop])
+        #expect(throws: Refusal.self) { try owner.judged(status: .violated, trace: wrong) }
+        #expect(owner.pendingClaim == 1 && !owner.replay.replaying && owner._said.isEmpty)
+        let right = Trace(path: [1, 2], loop: [2], edges: [1, loop])
+        try owner.judged(status: .violated, trace: right)
+        #expect(owner._said == [.confirm(from: .init(number: 1), to: .init(number: 2), edge: 1)])
+    }
+
+    private func pending(_ item: Case) throws -> Checker {
+        let graph = item.graph
+        var owner = waiting(for: graph)
+        let trace = Trace(path: item.path, loop: [graph.count], edges: [item.slot, 0])
+        try owner.judged(status: .violated, trace: trace)
+        let expected = Checker.Output.confirm(from: .init(number: 1), to: .init(number: graph.count), edge: item.slot)
+        try #require(owner._said == [expected])
+        try #require(owner.replay.replaying && owner.replay.step == 0)
+        return owner
+    }
+
+    @Test func aPendingConfirmationMustStillNameItsStoredMove() throws {
+        for item in cases {
+            let owner = try pending(item)
+            #expect(owner.replay.asksOnlyMoves)
+            #expect(owner.confirmationMatchesGraph)
+            var state = Replay.Machine._heldMachine(owner.replay).state
+            let trace = state.trace
+            var slots = trace.edges
+            slots[state.step] = item.forged
+            state.trace = Trace(path: trace.path, loop: trace.loop, edges: slots)
+            let corrupted = replacingReplay(in: owner, with: Replay(_swiftTLALoading: state))
+            // The very same positive, well-shaped ordinal passes the old local
+            // claim. The compositional invariant must kill this mutation.
+            #expect(corrupted.replay.asksOnlyMoves)
+            #expect(!corrupted.confirmationMatchesGraph)
+        }
+    }
+
+    @Test func aQuestionMustUseTheAdjacentPairInTheSuppliedTrace() throws {
+        let item = try #require(cases.first)
+        let owner = try pending(item)
+        var state = Replay.Machine._heldMachine(owner.replay).state
+        try #require(state.path == [1, 2, 2])
+        state.path[1] = 1
+        let disconnected = Replay(_swiftTLALoading: state)
+        #expect(!disconnected.asksOnlyMoves)
+        state.path = [1, 2, 2]
+        state.step = 1
+        let stutter = Replay(_swiftTLALoading: state)
+        #expect(!stutter.asksOnlyMoves)
+    }
+}

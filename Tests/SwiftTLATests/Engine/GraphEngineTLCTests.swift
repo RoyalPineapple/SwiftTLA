@@ -52,15 +52,16 @@ struct GraphEngineTLCTests {
 
     @Test("TLC agrees on required-state fair-cycle search and equal-length path ties", .enabled(if: pinnedTLCIsInstalled))
     func fairCycleSearch() throws {
-        typealias Model = SwiftTLAEngineModels.FairCycleSearch
+        typealias Model = SwiftTLAEngineModels.FairCycleSearchSelfCheck
         // A diamond whose branches converge at required node 4. The edges to node 2 arrive in reverse rank order.
         // Both branches return to root 1, taking the strong fair action on the closing edge.
         let scenario = CheckRequest<Model.Machine>("fairCycleSearch", configuration: .init(
-            nodeCount: 4, offsets: [0, 3, 4, 5, 6], targets: [3, 2, 2, 4, 4, 1], ranks: [1, 2, 1, 1, 1, 1],
-            conditionCount: 1, strong: [true], takes: [false, false, false, false, false, true],
+            offsets: [0, 3, 4, 5, 6], targets: [3, 2, 2, 4, 4, 1], ranks: [1, 2, 1, 1, 1, 1],
+            strong: [true], takes: [false, false, false, false, false, true],
             enabled: [true, true, true, true], required: [false, false, false, true], root: 1),
             checking: Set(Model.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "FairCycleSearch", id: "engine-fair-cycle-search")
+        try compareEngineWithTLC(scenario, declaration: "SelfChecks/FairCycleSearchSelfCheck", id: "engine-fair-cycle-search",
+            importing: ["EngineGraphs", "FairCycleSearch"])
     }
 
     @Test("TLC agrees on accepted and rejected abstract observations, including fairness", .enabled(if: pinnedTLCIsInstalled))
@@ -113,12 +114,11 @@ struct GraphEngineTLCTests {
         try compareEngineWithTLC(scenario, declaration: "LinkedPartition", id: "engine-linked-partition")
     }
 
-    @Test("TLC agrees on the first minimum witness across shorter, equal and later candidates", .enabled(if: pinnedTLCIsInstalled))
+    @Test("TLC agrees on the first minimum witness across parallel named loops", .enabled(if: pinnedTLCIsInstalled))
     func witnessSelection() throws {
-        typealias Model = SwiftTLAEngineModels.WitnessSelection
-        let scenario = CheckRequest<Model.Machine>("witnessSelection", configuration: .init(
-            keys: [[3, 1], [2, 1], [2, 2], [2, 1], [1, 3], [1, 2], [1, 2]]),
-            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "WitnessSelection", id: "engine-witness-selection")
+        // With stutter excluded, the second edge outranks the first and ties the third.
+        try compareTemporalJudgeWithTLC(id: "engine-witness-selection", configuration: .init(
+            offsets: [0, 3], targets: [1, 1, 1], labels: [2, 1, 1], strong: [false], takes: [true, true, true],
+            enabled: [true], target: 2, expected: 2, expectedLoop: [1], expectedEdges: [2]))
     }
 }

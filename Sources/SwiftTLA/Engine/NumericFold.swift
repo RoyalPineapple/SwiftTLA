@@ -1302,6 +1302,11 @@ package struct NumericFold {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -1809,7 +1814,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("20f396fc1319b5d76f8f0e042713cfd2df6697a495ad08c44ac406daf9502813", _build, [])
+        return ("4371bef3939b140b58e5b87f5f0d3db28afc40ca56fb7537883798836123c9bd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

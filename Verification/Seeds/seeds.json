@@ -132,9 +132,9 @@
   {
     "id": "liveness-violation-reported-satisfied",
     "construct": "liveness under fairness",
-    "file": "Sources/SwiftTLA/Engine/TemporalPolicy.swift",
-    "find": "hasWitness ? .violated : (hasBehavior ? .satisfied : .vacuous)",
-    "replace": "hasWitness ? .satisfied : (hasBehavior ? .satisfied : .vacuous)",
+    "file": "Sources/SwiftTLA/Engine/TemporalJudge.swift",
+    "find": "trace.path.isEmpty ? (inhabited ? TemporalStatus.satisfied : TemporalStatus.vacuous) : TemporalStatus.violated",
+    "replace": "trace.path.isEmpty ? (inhabited ? TemporalStatus.satisfied : TemporalStatus.vacuous) : TemporalStatus.satisfied",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "A state liveness property with a violating fair lasso is reported as satisfied."
@@ -142,9 +142,9 @@
   {
     "id": "liveness-prefix-keeps-unsorted-edges",
     "construct": "ordered witness prefix through the generated trace search",
-    "file": "Sources/SwiftTLA/Checker/LivenessChecker.swift",
-    "find": "for edge in row.sorted(by: orderedBy) {",
-    "replace": "for edge in row {",
+    "file": "Sources/SwiftTLA/Checker/TemporalGraphAdapter.swift",
+    "find": "let row = (transitions[source] ?? []).sorted { left, right in\n                let lhs = left.action.flatMap { actionRanks[$0] } ?? stutter\n                let rhs = right.action.flatMap { actionRanks[$0] } ?? stutter\n                return lhs == rhs ? stateOrder(left.target, right.target) : lhs < rhs\n            }\n",
+    "replace": "let row = transitions[source] ?? []\n",
     "expect_layer": "tests",
     "expect_test": "LivenessTraversalTests/prefixUsesFirstOrderedEdge",
     "why": "An equal-length path through the first edge in storage order wins over the first edge in action order. The expected state and action sequences catch the change even though reachability is identical."
@@ -152,9 +152,9 @@
   {
     "id": "liveness-leads-to-reach-crosses-response",
     "construct": "leads-to candidates reachable without satisfying the response",
-    "file": "Sources/SwiftTLA/Checker/LivenessChecker.swift",
-    "find": "let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)\n            search = .init(cycleStates: cycleStates, prefixStates: triggers,\n",
-    "replace": "let cycleStates = try traversal.reachable(from: Array(triggers))\n            search = .init(cycleStates: cycleStates, prefixStates: triggers,\n",
+    "file": "Sources/SwiftTLA/Engine/TemporalJudge.swift",
+    "find": "from: StateSet(members: from), within: StateSet(members: negative))",
+    "replace": "from: StateSet(members: from), within: StateSet(members: allStates))",
     "expect_layer": "tests",
     "expect_test": "LivenessTraversalTests/leadsToDoesNotCrossResponse",
     "why": "The fair components include states accessible only by crossing the response. The expected component set detects the extra states even if the restricted prefix still produces the right witness."
@@ -1494,9 +1494,9 @@
   {
     "id": "empty-fair-population-reported-satisfied",
     "construct": "existence of a reachable fair behavior",
-    "file": "Sources/SwiftTLA/Engine/TemporalPolicy.swift",
-    "find": "hasWitness ? .violated : (hasBehavior ? .satisfied : .vacuous)",
-    "replace": "hasWitness ? .violated : .satisfied",
+    "file": "Sources/SwiftTLA/Engine/TemporalJudge.swift",
+    "find": "trace.path.isEmpty ? (inhabited ? TemporalStatus.satisfied : TemporalStatus.vacuous) : TemporalStatus.violated",
+    "replace": "trace.path.isEmpty ? TemporalStatus.satisfied : TemporalStatus.violated",
     "expect_layer": "tests",
     "expect_test": "ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
     "why": "Without any reachable fair behavior an eventuality can have no refutation, but that cannot establish an inhabited positive result."

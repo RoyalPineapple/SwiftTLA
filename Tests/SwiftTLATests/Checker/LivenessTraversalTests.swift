@@ -3,9 +3,30 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LivenessTraversalTests {
+    @Test("An equal-length path to one lasso root keeps the first discovery")
+    func diamondKeepsFirstArrivalAtOneRoot() throws {
+        // The action order reaches 3 before 2. State ranking never gets a second prefix for root 4.
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: [1, 2, 3, 4], transitions: [
+            1: [.init(source: 1, action: 1, target: 3), .init(source: 1, action: 2, target: 2)],
+            2: [.init(source: 2, action: 3, target: 4)],
+            3: [.init(source: 3, action: 4, target: 4)],
+            4: [],
+        ], fairness: [], matches: { $0 == $1 },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+
+        let result = try checker.analyze(.eventuallyAlways { state, _ in state != 4 },
+            initialStates: [1], renderScope: String.init)
+        #expect(result.status == .violated)
+        #expect(result.reason == .violatingFairLasso)
+        let witness = try #require(result.witness)
+        #expect(witness.prefix == [1, 3, 4])
+        #expect(witness.prefixActions == [1, 4])
+        #expect(witness.cycle == [4, 4])
+        #expect(witness.cycleActions == [nil])
+    }
     @Test("A lasso prefix follows sorted first discovery and keeps the selected edge")
     func prefixUsesFirstOrderedEdge() throws {
-        let checker = LivenessChecker<Int, Int, Int>(states: [0, 1, 2, 4, 5], transitions: [
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1, 2, 4, 5], transitions: [
             0: [.init(source: 0, action: 90, target: 1), .init(source: 0, action: 0, target: 2)],
             1: [.init(source: 1, action: 10, target: 4)],
             2: [.init(source: 2, action: 22, target: 4), .init(source: 2, action: 21, target: 4)],
@@ -29,7 +50,7 @@ struct LivenessTraversalTests {
             2: [.init(source: 2, action: 2, target: 2)]
         ]
         for reverse in [false, true] {
-            let checker = LivenessChecker<Int, Int, Int>(states: states, transitions: transitions,
+            let checker = TemporalGraphAdapter<Int, Int, Int>(states: states, transitions: transitions,
                 fairness: [(0, false)], matches: { _, _ in true }, changes: { _, _, _ in true },
                 actionOrder: { reverse ? $0 > $1 : $0 < $1 }, stateOrder: { _, _ in false })
             let result = try checker.analyze(.alwaysEventually { _, _ in false }, initialStates: [1, 2], renderScope: String.init)
@@ -43,7 +64,7 @@ struct LivenessTraversalTests {
 
     @Test("A leads-to witness stays below the response after its trigger")
     func leadsToDoesNotCrossResponse() throws {
-        let checker = LivenessChecker<Int, Int, Int>(states: Set(0...6), transitions: [
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: Set(0...6), transitions: [
             0: [.init(source: 0, action: 0, target: 1)],
             1: [.init(source: 1, action: 42, target: 2), .init(source: 1, action: 42, target: 3)],
             2: [.init(source: 2, action: 0, target: 5), .init(source: 2, action: 0, target: 6)],
@@ -90,7 +111,7 @@ struct LivenessTraversalTests {
                 ? [edge(trigger, 20, detour), edge(trigger, 1, response)]
                 : [edge(trigger, 30, left), edge(trigger, 22, right), edge(trigger, 21, right), edge(trigger, 1, response)]
         }
-        let checker = LivenessChecker<Int, Int, Int>(states: Set(initial...detour), transitions: transitions,
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: Set(initial...detour), transitions: transitions,
             fairness: [(1, false)], matches: { $0 == $1 },
             actionOrder: { $0 / 10 < $1 / 10 }, stateOrder: { $0 < $1 })
         let isTrigger: @Sendable (Int, Int) -> Bool = { state, _ in triggers.contains(state) }
