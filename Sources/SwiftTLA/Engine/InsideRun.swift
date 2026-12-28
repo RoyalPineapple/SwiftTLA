@@ -306,7 +306,7 @@ package struct InsideRun {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = InsideRun.State
         public typealias Action = InsideRun.Action
         public typealias Configuration = InsideRun.Configuration
@@ -516,7 +516,8 @@ package struct InsideRun {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: InsideRun, _ right: InsideRun, into visitor: inout Visitor) throws {
+            _ left: InsideRun, _ right: InsideRun, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.current, right.current, InsideRun.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.cursor, right.cursor, InsideRun.Machine._nativeFormalVisit4)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.decision, right.decision, InsideRun.Machine._nativeFormalVisit9)
@@ -686,32 +687,13 @@ package struct InsideRun {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .advance:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: InsideRun) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<InsideRun>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.advance)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1237,6 +1219,23 @@ package struct InsideRun {
                 try out.literal(InsideRun.Machine._nativeFormalLiteral13)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> InsideRun) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<InsideRun>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.advance)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -1326,12 +1325,7 @@ package struct InsideRun {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1340,13 +1334,6 @@ package struct InsideRun {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1495,7 +1482,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("00e2b14b9af89393efc2a50bb9ebf87d6997488860f0c54ad342ad13f268c0e2", _build, [])
+        return ("acdc755881144b3898c7b565b8a30e7ba51c99d0452fca9fa3a3dae406dc2ff5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

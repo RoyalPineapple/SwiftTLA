@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACheckedModel
@@ -63,7 +64,7 @@ struct LinkedBoundaryTests {
 
     @Test("The comparison writer stores a class and keeps the concrete scheduler and refusal probes")
     func export() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("LinkedBoundaryFixtures.swift")
+        let url = testSourceFile("../CheckFixtures/LinkedBoundaryFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: url, encoding: .utf8), file: url.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "BoundaryRequester" })

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLAExport
@@ -69,7 +70,7 @@ struct ProcessEffectTests {
 
     @Test("The TLA+ export assigns the requests of a process step")
     func exportAssignsTheRequests() throws {
-        let sources = try ["ProcessCopiesFixtures.swift", "ProcessEffectFixtures.swift"].map { file in
+        let sources = try ["../CheckFixtures/ProcessCopiesFixtures.swift", "ProcessEffectFixtures.swift"].map { file in
             (file: file, source: try String(contentsOf: testSourceFile(file), encoding: .utf8))
         }
         let result = Gate.check(sources: sources)

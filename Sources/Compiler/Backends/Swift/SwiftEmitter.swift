@@ -109,6 +109,10 @@ struct SwiftEmitter {
         return "try \(receiver ?? model.machineTypeName).\(project)(\(value))"
     }
 
+    /// State walks on the holder and snapshot walks inside the same file share
+    /// the identical sink specializations and counter conversions.
+    var fieldHelperAccess: String { model.surface.isOwnPart ? "fileprivate" : "private" }
+
     /// The generated formal visit of one type, shared by the state walk and VIEW values.
     /// `body` reads `value` and writes to `out`; it may request visits of component types first.
     func sharedFormalVisit(_ type: CompiledValueType, body: () throws -> String) throws -> String {
@@ -120,7 +124,7 @@ struct SwiftEmitter {
         let name = "_nativeFormalVisit\(shared.declarations.count)"
         shared.formalVisits[type] = name
         shared.declarations.append("""
-        private static func \(name)<\(sink): SwiftTLA._NativeProjectionSink>(_ value: \(input), _ out: inout \(sink)) throws {
+        \(fieldHelperAccess) static func \(name)<\(sink): SwiftTLA._NativeProjectionSink>(_ value: \(input), _ out: inout \(sink)) throws {
         \(content)
         }
         """)

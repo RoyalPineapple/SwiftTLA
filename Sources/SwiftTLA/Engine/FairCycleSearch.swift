@@ -746,7 +746,7 @@ struct FairCycleSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = FairCycleSearch.State
         public typealias Action = FairCycleSearch.Action
         public typealias Effects = FairCycleSearch.Effects
@@ -1066,7 +1066,8 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: FairCycleSearch, _ right: FairCycleSearch, into visitor: inout Visitor) throws {
+            _ left: FairCycleSearch, _ right: FairCycleSearch, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), left.bestEdge, right.bestEdge, FairCycleSearch.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), left.bestParent, right.bestParent, FairCycleSearch.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.current, right.current, FairCycleSearch.Machine._nativeFormalVisit5)
@@ -1465,84 +1466,25 @@ struct FairCycleSearch {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .find(graph: let ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: let ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: let ___binder_4_1_29_0_4_0_1_2_s0_2, required: let ___binder_4_1_29_0_4_0_1_3_s0_3, root: let ___binder_4_1_29_0_4_0_1_4_s0_4):
-
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_29_0_4_0_1_0_s0_0: ___binder_4_1_29_0_4_0_1_0_s0_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, ___binder_4_1_29_0_4_0_1_3_s0_3: ___binder_4_1_29_0_4_0_1_3_s0_3, ___binder_4_1_29_0_4_0_1_4_s0_4: ___binder_4_1_29_0_4_0_1_4_s0_4, model: _loaded, visit)
             case .start:
-
                 return try Self._visitSuccessors1(from: _execution, model: _loaded, visit)
             case .take:
-
                 return try Self._visitSuccessors2(from: _execution, model: _loaded, visit)
             case .scan:
-
                 return try Self._visitSuccessors3(from: _execution, model: _loaded, visit)
             case .startCycle:
-
                 return try Self._visitSuccessors4(from: _execution, model: _loaded, visit)
             case .extendCycle:
-
                 return try Self._visitSuccessors5(from: _execution, model: _loaded, visit)
             case .answer:
-
                 return try Self._visitSuccessors6(from: _execution, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors7(from: _execution, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for ___binder_4_1_29_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                    for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                        for ___binder_4_1_29_0_4_0_1_2_s0_2 in ([] as [Fairness]) {
-                            for ___binder_4_1_29_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
-                                for ___binder_4_1_29_0_4_0_1_4_s0_4 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
-                                    try visit(.find(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            do {
-                try visit(.start)
-            }
-
-            do {
-                try visit(.take)
-            }
-
-            do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.startCycle)
-            }
-
-            do {
-                try visit(.extendCycle)
-            }
-
-            do {
-                try visit(.answer)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2072,7 +2014,8 @@ struct FairCycleSearch {
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges)
         }
-        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+        @_documentation(visibility: internal)
+        public static func _ownedModel(_ state: State) -> SystemModel {
             SwiftTLA._buildAuthoredModel {
                 SystemModel(_swiftTLALoading: state)
             }
@@ -2382,7 +2325,7 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = FairCycleSearch._stepInput(_input) else {
@@ -2399,11 +2342,6 @@ struct FairCycleSearch {
             _model._swiftTLARequester = _requester
             return _model
         }
-        static let _domain_find_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-        static let _domain_find_1: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
-        static let _domain_find_2: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
-        static let _domain_find_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
-        static let _domain_find_4: [SwiftTLA.TLAValue.IntegerLiteralType] = SwiftTLA._authoredDomain([] as [SwiftTLA.TLAValue.IntegerLiteralType])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2507,6 +2445,62 @@ struct FairCycleSearch {
         private static func _nativeFormalValue23(_ value: StateSet) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.record(TLARecord([.init("members", try FairCycleSearch.Machine._nativeFormalValue2(value.`members`))]))
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> FairCycleSearch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                for ___binder_4_1_29_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                    for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                        for ___binder_4_1_29_0_4_0_1_2_s0_2 in ([] as [Fairness]) {
+                            for ___binder_4_1_29_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
+                                for ___binder_4_1_29_0_4_0_1_4_s0_4 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
+                                    try visit(.find(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            do {
+                try visit(.start)
+            }
+
+            do {
+                try visit(.take)
+            }
+
+            do {
+                try visit(.scan)
+            }
+
+            do {
+                try visit(.startCycle)
+            }
+
+            do {
+                try visit(.extendCycle)
+            }
+
+            do {
+                try visit(.answer)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_find_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
+        static let _domain_find_1: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
+        static let _domain_find_2: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
+        static let _domain_find_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
+        static let _domain_find_4: [SwiftTLA.TLAValue.IntegerLiteralType] = SwiftTLA._authoredDomain([] as [SwiftTLA.TLAValue.IntegerLiteralType])
     }
 
     public enum StepInput: Sendable {
@@ -2706,10 +2700,6 @@ struct FairCycleSearch {
         }
     }
 
-    public static var _swiftTLAMostOutputs_find: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2740,22 +2730,27 @@ struct FairCycleSearch {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([5])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([0])
-        case 6:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                    if _turn == 1 {
+                        return 0
+                    }
+                    if _turn == 2 {
+                        return 0
+                    }
+                    if _turn == 3 {
+                        return 0
+                    }
+                    if _turn == 4 {
+                        return 0
+                    }
+                    if _turn == 5 {
+                        return 0
+                    }
+                    if _turn == 6 {
+                        return 1
+                    }
+                    return SwiftTLA.LinkSlots.uncountable
+                }()])
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -2767,15 +2762,6 @@ struct FairCycleSearch {
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
         0
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "find":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2971,7 +2957,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("1e0bf831892d6fae9b0d2df361cc1022997986ba411b4f90a763fe18244535df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("cae26395de2e91aa2113df1a57cbae8695571c60cd9d3db6d7123fb1f02534e6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

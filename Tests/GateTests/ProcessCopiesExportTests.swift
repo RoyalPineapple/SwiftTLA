@@ -7,7 +7,7 @@ import Testing
 struct ProcessCopiesExportTests {
     static func shift(_ name: String, stalled: Bool = false, starter: Bool = false) throws -> Model {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/ProcessCopiesFixtures.swift")
+            .appendingPathComponent("CheckFixtures/ProcessCopiesFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         var input = stalled ? source.replacingOccurrences(of: "jobs > 0", with: "jobs > 1") : source
         try #require(!stalled || input != source)

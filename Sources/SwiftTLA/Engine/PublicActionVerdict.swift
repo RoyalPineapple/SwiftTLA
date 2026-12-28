@@ -237,7 +237,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -388,7 +388,8 @@ package struct PublicActionVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: PublicActionVerdict, _ right: PublicActionVerdict, into visitor: inout Visitor) throws {
+            _ left: PublicActionVerdict, _ right: PublicActionVerdict, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.evaluated, right.evaluated, PublicActionVerdict.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.expectedKind, right.expectedKind, PublicActionVerdict.Machine._nativeFormalVisit9)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.observedKind, right.observedKind, PublicActionVerdict.Machine._nativeFormalVisit9)
@@ -541,74 +542,18 @@ package struct PublicActionVerdict {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<PublicActionVerdict>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
+            }
+                    switch action {
                 case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
-            guard Self._domain_inspect_0.contains(_expected_0) else {
-            SwiftTLA._noteRefusal("expected is not one of its @In values")
-            return ()
-            }
-            guard Self._domain_inspect_1.contains(_observed_1) else {
-                SwiftTLA._noteRefusal("observed is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_inspect_2.contains(_matches_2) else {
-                SwiftTLA._noteRefusal("matches is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_inspect_3.contains(_unchanged_3) else {
-                SwiftTLA._noteRefusal("unchanged is not one of its @In values")
-                return ()
-            }
             return try Self._visitSuccessors0(from: _execution, _expected_0: _expected_0, _observed_1: _observed_1, _matches_2: _matches_2, _unchanged_3: _unchanged_3, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors1(from: _execution, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3) = _input {
-                guard Self._domain_inspect_0.contains(_expected_0) else {
-                    SwiftTLA._noteRefusal("expected is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_inspect_1.contains(_observed_1) else {
-                    SwiftTLA._noteRefusal("observed is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_inspect_2.contains(_matches_2) else {
-                    SwiftTLA._noteRefusal("matches is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_inspect_3.contains(_unchanged_3) else {
-                    SwiftTLA._noteRefusal("unchanged is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PublicActionVerdict>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for _expected_0 in Self._domain_inspect_0 {
-                    for _observed_1 in Self._domain_inspect_1 {
-                        for _matches_2 in Self._domain_inspect_2 {
-                            for _unchanged_3 in Self._domain_inspect_3 {
-                                try visit(.inspect(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3))
-                            }
-                        }
-                    }
-                }
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -836,7 +781,8 @@ package struct PublicActionVerdict {
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)
         }
-        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+        @_documentation(visibility: internal)
+        public static func _ownedModel(_ state: State) -> SystemModel {
             SwiftTLA._buildAuthoredModel {
                 SystemModel(_swiftTLALoading: state)
             }
@@ -959,7 +905,7 @@ package struct PublicActionVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = PublicActionVerdict._stepInput(_input) else {
@@ -974,10 +920,6 @@ package struct PublicActionVerdict {
         public static func _systemRequesting(_ _model: PublicActionVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PublicActionVerdict {
             return _model
         }
-        static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
-        static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
-        static let _domain_inspect_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_inspect_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: Kind) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1050,6 +992,56 @@ package struct PublicActionVerdict {
                 try out.literal(PublicActionVerdict.Machine._nativeFormalLiteral12)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> PublicActionVerdict) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
+                guard Self._domain_inspect_0.contains(_expected_0) else {
+                    SwiftTLA._noteRefusal("expected is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspect_1.contains(_observed_1) else {
+                    SwiftTLA._noteRefusal("observed is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspect_2.contains(_matches_2) else {
+                    SwiftTLA._noteRefusal("matches is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspect_3.contains(_unchanged_3) else {
+                    SwiftTLA._noteRefusal("unchanged is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PublicActionVerdict>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                for _expected_0 in Self._domain_inspect_0 {
+                    for _observed_1 in Self._domain_inspect_1 {
+                        for _matches_2 in Self._domain_inspect_2 {
+                            for _unchanged_3 in Self._domain_inspect_3 {
+                                try visit(.inspect(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3))
+                            }
+                        }
+                    }
+                }
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
+        static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
+        static let _domain_inspect_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_inspect_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
     }
 
     public typealias StepInput = Machine.Action
@@ -1130,14 +1122,6 @@ package struct PublicActionVerdict {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_inspect: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1168,34 +1152,20 @@ package struct PublicActionVerdict {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`inspect` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "inspect":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1330,7 +1300,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("1aa8f6a8dc01d30c265cff8cc048a8f6f5795816801afa5bed4ced3924e334a6", _build, [])
+        return ("3861f05fc9ce5165df3ad9ef859aa46b77e56a28b7219f7d74266ed62d49f650", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

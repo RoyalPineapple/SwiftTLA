@@ -622,7 +622,7 @@ package struct ProjectionReview {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ProjectionReview.State
         public typealias Action = ProjectionReview.Action
         public typealias Configuration = ProjectionReview.Configuration
@@ -947,7 +947,8 @@ package struct ProjectionReview {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ProjectionReview, _ right: ProjectionReview, into visitor: inout Visitor) throws {
+            _ left: ProjectionReview, _ right: ProjectionReview, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.approvedConditions, right.approvedConditions, ProjectionReview.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.approvedEdges, right.approvedEdges, ProjectionReview.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.approvedProbes, right.approvedProbes, ProjectionReview.Machine._nativeFormalVisit6)
@@ -1216,94 +1217,26 @@ package struct ProjectionReview {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ProjectionReview>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
+            }
+                    switch action {
                 case .scanInitial:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .scanEdge:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .answerTransition(allowed: let _allowed_23):
-                guard Self._domain_answerTransition_0.contains(_allowed_23) else {
-                SwiftTLA._noteRefusal("allowed is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors2(from: _execution, _allowed_23: _allowed_23, configuration: configuration, model: _loaded, visit)
             case .answerFairness(holds: let _holds_31):
-                guard Self._domain_answerFairness_0.contains(_holds_31) else {
-                SwiftTLA._noteRefusal("holds is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors3(from: _execution, _holds_31: _holds_31, configuration: configuration, model: _loaded, visit)
             case .answerFairBehavior(exists: let _exists_40):
-                guard Self._domain_answerFairBehavior_0.contains(_exists_40) else {
-                SwiftTLA._noteRefusal("exists is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors4(from: _execution, _exists_40: _exists_40, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .answerTransition(allowed: let _allowed_23) = _input {
-                guard Self._domain_answerTransition_0.contains(_allowed_23) else {
-                    SwiftTLA._noteRefusal("allowed is not one of its @In values")
-                    return false
-                }
-            }
-            if case .answerFairness(holds: let _holds_31) = _input {
-                guard Self._domain_answerFairness_0.contains(_holds_31) else {
-                    SwiftTLA._noteRefusal("holds is not one of its @In values")
-                    return false
-                }
-            }
-            if case .answerFairBehavior(exists: let _exists_40) = _input {
-                guard Self._domain_answerFairBehavior_0.contains(_exists_40) else {
-                    SwiftTLA._noteRefusal("exists is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ProjectionReview>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.scanInitial)
-            }
-
-            do {
-                try visit(.scanEdge)
-            }
-
-            do {
-                for _allowed_23 in Self._domain_answerTransition_0 {
-                    try visit(.answerTransition(allowed: _allowed_23))
-                }
-            }
-
-            do {
-                for _holds_31 in Self._domain_answerFairness_0 {
-                    try visit(.answerFairness(holds: _holds_31))
-                }
-            }
-
-            do {
-                for _exists_40 in Self._domain_answerFairBehavior_0 {
-                    try visit(.answerFairBehavior(exists: _exists_40))
-                }
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1878,7 +1811,7 @@ package struct ProjectionReview {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ProjectionReview, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = ProjectionReview._stepInput(_input) else {
@@ -1893,9 +1826,6 @@ package struct ProjectionReview {
         public static func _systemRequesting(_ _model: ProjectionReview, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ProjectionReview {
             return _model
         }
-        static let _domain_answerFairBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerFairness_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
@@ -2028,6 +1958,69 @@ package struct ProjectionReview {
                 try out.literal(ProjectionReview.Machine._nativeFormalLiteral23)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ProjectionReview) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .answerTransition(allowed: let _allowed_23):
+                guard Self._domain_answerTransition_0.contains(_allowed_23) else {
+                    SwiftTLA._noteRefusal("allowed is not one of its @In values")
+                    return false
+                }
+                return true
+            case .answerFairness(holds: let _holds_31):
+                guard Self._domain_answerFairness_0.contains(_holds_31) else {
+                    SwiftTLA._noteRefusal("holds is not one of its @In values")
+                    return false
+                }
+                return true
+            case .answerFairBehavior(exists: let _exists_40):
+                guard Self._domain_answerFairBehavior_0.contains(_exists_40) else {
+                    SwiftTLA._noteRefusal("exists is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ProjectionReview>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.scanInitial)
+            }
+
+            do {
+                try visit(.scanEdge)
+            }
+
+            do {
+                for _allowed_23 in Self._domain_answerTransition_0 {
+                    try visit(.answerTransition(allowed: _allowed_23))
+                }
+            }
+
+            do {
+                for _holds_31 in Self._domain_answerFairness_0 {
+                    try visit(.answerFairness(holds: _holds_31))
+                }
+            }
+
+            do {
+                for _exists_40 in Self._domain_answerFairBehavior_0 {
+                    try visit(.answerFairBehavior(exists: _exists_40))
+                }
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_answerFairBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerFairness_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
     }
 
     public typealias StepInput = Machine.Action
@@ -2244,30 +2237,6 @@ package struct ProjectionReview {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_scanInitial: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_scanEdge: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_answerTransition: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_answerFairness: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_answerFairBehavior: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2298,54 +2267,32 @@ package struct ProjectionReview {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`scanInitial` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`scanEdge` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`answerTransition` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`answerFairness` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`answerFairBehavior` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "scanInitial":
-            0
-        case "scanEdge":
-            0
-        case "answerTransition":
-            0
-        case "answerFairness":
-            0
-        case "answerFairBehavior":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2550,7 +2497,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("a328adf6319b9dc4700b520d2a601ffcdd09ee874160a96f71f62e542a1663f2", _build, [])
+        return ("abd15154e6ff0dcd4db6ca8ccde5d6f21ced9d86118825ef5098865da98857b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

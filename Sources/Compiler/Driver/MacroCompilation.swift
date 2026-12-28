@@ -631,6 +631,13 @@ package final class MacroCompilation: Sendable {
         surface.isOwnPart ? SwiftBackend.ownMachineName : "Machine"
     }
 
+    /// Use the registered type of the authored actions. A holder's Machine.Action
+    /// also carries deliveries and member turns.
+    var inputActionType: String {
+        if surface.isOwnPart, let actions = authoredHeader?.actions { return actions }
+        return "\(machineName).Action"
+    }
+
     /// The same model as the own part of a model with members (`isOwnPart`).
     package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>,
                          hasKey: Bool, valueStep: Bool) throws -> MacroCompilation {
@@ -722,10 +729,13 @@ package enum SwiftBackend {
         if !compilation.hasMachine {
             return try emitter.assumptionMembers()
         }
-        var members = try emitter.machineMembers()
+        var domains: [DeclSyntax] = []
+        var members = try emitter.machineMembers(domains: &domains)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
+        if !compilation.surface.isOwnPart { members += domains }
         guard compilation.namespace else { return members }
         var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
+        if compilation.surface.isOwnPart { declarations += domains }
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
         if compilation.isSystemMember, !compilation.surface.isOwnPart {
@@ -768,7 +778,8 @@ package enum SwiftBackend {
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            conformance += emitter.heldStored() == nil ? ", SwiftTLA._HeldFields" : ", SwiftTLA._HeldMachine"
+            if !compilation.surface.isOwnPart { conformance += ", SwiftTLA._HeldFields" }
+            if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldMachine" }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

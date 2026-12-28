@@ -385,7 +385,7 @@ package struct CandidateIndex {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = CandidateIndex.State
         public typealias Action = CandidateIndex.Action
         public typealias Configuration = CandidateIndex.Configuration
@@ -579,7 +579,8 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: CandidateIndex, _ right: CandidateIndex, into visitor: inout Visitor) throws {
+            _ left: CandidateIndex, _ right: CandidateIndex, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.consumed, right.consumed, CandidateIndex.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.kept, right.kept, CandidateIndex.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, CandidateIndex.Machine._nativeFormalVisit11)
@@ -842,67 +843,23 @@ package struct CandidateIndex {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .begin:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .scan:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .probe:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .append:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .rebuild:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             case .place:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.begin)
-            }
-
-            do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.probe)
-            }
-
-            do {
-                try visit(.append)
-            }
-
-            do {
-                try visit(.rebuild)
-            }
-
-            do {
-                try visit(.place)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1299,7 +1256,7 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = CandidateIndex._stepInput(_input) else {
@@ -1369,6 +1326,43 @@ package struct CandidateIndex {
             case .`start`:
                 try out.literal(CandidateIndex.Machine._nativeFormalLiteral10)
             }
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> CandidateIndex) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.begin)
+            }
+
+            do {
+                try visit(.scan)
+            }
+
+            do {
+                try visit(.probe)
+            }
+
+            do {
+                try visit(.append)
+            }
+
+            do {
+                try visit(.rebuild)
+            }
+
+            do {
+                try visit(.place)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
         }
     }
 
@@ -1502,34 +1496,6 @@ package struct CandidateIndex {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_scan: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_probe: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_append: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_rebuild: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_place: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1560,59 +1526,35 @@ package struct CandidateIndex {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`begin` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`scan` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`probe` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`append` = _input {
-            return SwiftTLA.LinkSlots([1])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`rebuild` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`place` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "begin":
-            0
-        case "scan":
-            0
-        case "probe":
-            0
-        case "append":
-            1
-        case "rebuild":
-            0
-        case "place":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1750,7 +1692,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("c39654c025989ce59a406fa0b052dc4cf78ab3755303a7073e2057d60180ee64", _build, [])
+        return ("c87d796f74a1a4075ca626be84e7ab1eb04265f1f647ddeddae3763823e60599", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

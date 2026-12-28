@@ -383,7 +383,7 @@ package struct InitializationCertificate {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
@@ -617,7 +617,8 @@ package struct InitializationCertificate {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: InitializationCertificate, _ right: InitializationCertificate, into visitor: inout Visitor) throws {
+            _ left: InitializationCertificate, _ right: InitializationCertificate, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.admitted, right.admitted, InitializationCertificate.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.cursor, right.cursor, InitializationCertificate.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.initializedBy, right.initializedBy, InitializationCertificate.Machine._nativeFormalVisit3)
@@ -888,53 +889,19 @@ package struct InitializationCertificate {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .nextToAdmit:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .admit:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .cover:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .certify:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.nextToAdmit)
-            }
-
-            do {
-                try visit(.admit)
-            }
-
-            do {
-                try visit(.cover)
-            }
-
-            do {
-                try visit(.certify)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1656,6 +1623,35 @@ package struct InitializationCertificate {
                 try out.literal(InitializationCertificate.Machine._nativeFormalLiteral8)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> InitializationCertificate) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.nextToAdmit)
+            }
+
+            do {
+                try visit(.admit)
+            }
+
+            do {
+                try visit(.cover)
+            }
+
+            do {
+                try visit(.certify)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -1769,18 +1765,7 @@ package struct InitializationCertificate {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([0])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1789,13 +1774,6 @@ package struct InitializationCertificate {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1961,7 +1939,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("3a6bb942a8f461d853ec972891c2785472432917a70f6726b27318158f493b83", _build, [])
+        return ("9328895e36366487d7bf2bc587b9ec4bb285fba30597cba418e750252481edd9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -166,9 +166,10 @@ extension MacroExpansionHost {
     package struct EngineTarget {
         private let files: [(name: String, file: SourceFileSyntax)]
         private let declarations: Census
+        private let owners: [String: Gate.DeclarationResult]
         package let registry: String
 
-        package init(names: [String], parse: (String) throws -> SourceFileSyntax) throws {
+        package init(names: [String], clients selfChecks: [String] = [], parse: (String) throws -> SourceFileSyntax) throws {
             var inputs: [(name: String, file: SourceFileSyntax)] = []
             for name in names.sorted() {
                 guard inputs.last?.name != name else { throw EngineExpansionError.duplicateDeclaration(name) }
@@ -183,7 +184,29 @@ extension MacroExpansionHost {
             let order = try Self.modelOrder(clients.map(\.file), declarations: index)
             files = linked + order.map { clients[$0] }
             declarations = index
-            registry = linkedDeclarationsSource(index.names)
+            let checks = try selfChecks.sorted().map { ($0, try parse($0)) }
+            let target = Gate.engineDeclarations(in: inputs + checks)
+            guard target.diagnostics.isEmpty else {
+                throw EngineExpansionError.expansion(target.diagnostics.map(\.description).joined(separator: "\n"))
+            }
+            owners = target.declarations
+            var registry = linkedDeclarationsSource(index.names)
+            for (file, _) in clients {
+                guard let owner = target.declarations[file], let model = owner.model else {
+                    throw EngineExpansionError.expansion("Missing checked engine declaration in \(file).")
+                }
+                let turns = Set(model.processes.flatMap(\.steps))
+                if model.actions.indices.contains(where: { !turns.contains($0) }) {
+                    registry += """
+
+                    extension \(model.name.swift) {
+                        static var _inputCommitsInPlace: Bool { \(owner.inputCommitsInPlace) }
+                    }
+
+                    """
+                }
+            }
+            self.registry = registry
         }
 
         /// All declaration files precede their clients. Keep the existing compiler as the
@@ -198,7 +221,12 @@ extension MacroExpansionHost {
                 for (name, file) in selected {
                     let context = BasicMacroExpansionContext(
                         sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: name)])
-                    let result = Result { try MacroExpansionHost.expand(file, in: context) }
+                    let result = Result {
+                        if let owner = owners[name] {
+                            return try MacroExpansionHost.expandEngineModel(file, in: context, prepared: owner)
+                        }
+                        return try MacroExpansionHost.expandDeclarations(file, in: context).description
+                    }
                     let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
                     guard errors.isEmpty else {
                         throw EngineExpansionError.expansion(errors.map { "\(name): \($0.message)" }.joined(separator: "\n"))
@@ -339,7 +367,8 @@ extension MacroExpansionHost {
 
     /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration (its `@Outputs` enum inside
     /// it), then extensions.
-    package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
+    package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext,
+                                          prepared: Gate.DeclarationResult? = nil) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
         let declarations = file.statements.dropFirst(imports.count)
@@ -364,7 +393,7 @@ extension MacroExpansionHost {
         let memberContext = contextFor(Syntax(original))
         let detached = memberContext.detach(DeclSyntax(fromProtocol: original))
         guard let declaration = detached.asProtocol(DeclGroupSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
-        let checked = declaration.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        let checked = prepared ?? declaration.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
         var surface: [DeclSyntax] = []
         var own: Gate.DeclarationResult?
         let members = try ModelMacro.Expansion.expandMembers(

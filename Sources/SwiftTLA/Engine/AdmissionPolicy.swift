@@ -539,12 +539,12 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "8114064d39413c043f7beef36c7eb1ab804e9e190162d23930ac92b513ac8a48"
+            "18ed1b91be21e7603f87cf8829a26ae2d32ac8a77eadb7ea0079d003ed92df89"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -664,7 +664,7 @@ package struct AdmissionPolicy {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "8114064d39413c043f7beef36c7eb1ab804e9e190162d23930ac92b513ac8a48"
+            "18ed1b91be21e7603f87cf8829a26ae2d32ac8a77eadb7ea0079d003ed92df89"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -788,7 +788,8 @@ package struct AdmissionPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: AdmissionPolicy, _ right: AdmissionPolicy, into visitor: inout Visitor) throws {
+            _ left: AdmissionPolicy, _ right: AdmissionPolicy, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.afterIdentity, right.afterIdentity, AdmissionPolicy.Machine._nativeFormalVisit9)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.beforeIdentity, right.beforeIdentity, AdmissionPolicy.Machine._nativeFormalVisit13)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.checkInitial, right.checkInitial, AdmissionPolicy.Machine._nativeFormalVisit14)
@@ -946,25 +947,11 @@ package struct AdmissionPolicy {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .decide:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.decide)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1351,7 +1338,7 @@ package struct AdmissionPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = AdmissionPolicy._stepInput(_input) else {
@@ -1498,6 +1485,19 @@ package struct AdmissionPolicy {
                 try out.literal(AdmissionPolicy.Machine._nativeFormalLiteral21)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> AdmissionPolicy) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.decide)
+            }
+
+        }
     }
 
     public typealias StepInput = Machine.Action
@@ -1614,10 +1614,6 @@ package struct AdmissionPolicy {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1648,29 +1644,17 @@ package struct AdmissionPolicy {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`decide` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "decide":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1847,7 +1831,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("1ed1f82d110d373afe82c656497d7749672bed106e9d37eff7da74109e9ba577", _build, [])
+        return ("93c06cb4349b4a1a81e91efa6501168bc4806e421cd022bd4858b986557685d8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

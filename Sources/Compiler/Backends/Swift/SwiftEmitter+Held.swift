@@ -16,7 +16,7 @@ extension SwiftEmitter {
     }
 
     /// Read control fields for execution, identity and projection from the same storage.
-    func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
+    func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false, owner: String = "Self") -> String? {
         if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
             guard model.effectsType != nil else { return "[SwiftTLA.TransitionEffectObservation]()" }
             return arriving ? "\(value)._swiftTLAArriving ?? []" : "SwiftTLA._heldOutputs(\(value)._swiftTLAOutputs)"
@@ -24,8 +24,8 @@ extension SwiftEmitter {
         if let ordinal = authoredProcesses.indices.first(where: { field.id == counter(of: $0)?.id }), locatesPosition {
             let suffix = positionSuffix(of: ordinal)
             let place = "\(value)._swiftTLAPosition\(suffix)"
-            return authoredProcesses[ordinal].family == nil ? "Self._authoredLocation\(suffix)(\(place))"
-                : "Self._storedPositions\(suffix)(\(place))"
+            return authoredProcesses[ordinal].family == nil ? "\(owner)._authoredLocation\(suffix)(\(place))"
+                : "\(owner)._storedPositions\(suffix)(\(place))"
         }
         return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\($0.property)" }
     }
@@ -229,7 +229,7 @@ extension SwiftEmitter {
             }.joined(separator: "\n")
             // Compare the actual continuation as well as the visible fields on self-loops.
             let holder = model.surface.hasHolderKey
-            let identity = "SwiftTLA._HeldKey<\(holder ? model.typeName : "Self")>"
+            let identity = "SwiftTLA._HeldKey<\(model.surface.isOwnPart ? model.typeName : "Self")>"
             func effects(_ root: String) -> String? {
                 if holder { return "\(root)._said.count + SwiftTLA._LinkedHolding.sentCount" }
                 return model.effectsType == nil ? nil : "\(root)._swiftTLAOutputs._said.count"
@@ -343,7 +343,7 @@ extension SwiftEmitter {
             """
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
-        let admitted = "guard _admitted || _admits(_input, on: _model) else { return false }\n"
+        let admitted = "guard _admitted || \(admissionOwner)._admits(_input, on: _model) else { return false }\n"
         let apply: String
         if model.api.actions.isEmpty {
             apply = uninhabited ? "" : "false"

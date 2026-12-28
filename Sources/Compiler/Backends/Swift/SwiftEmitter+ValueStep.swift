@@ -81,7 +81,7 @@ extension SwiftEmitter {
                 bodies.append("case \(pattern):\n\(invoke)\nreturn .\(name)")
             }
         }
-        let request = allInputs ? "public typealias StepInput = \(machine).Action" : """
+        let request = allInputs ? "public typealias StepInput = \(model.inputActionType)" : """
             public enum StepInput: Sendable {
                 \(requests.joined(separator: "\n"))
             }
@@ -94,7 +94,7 @@ extension SwiftEmitter {
             """
         var members = try nativeDeclarations("""
             \(request)
-            fileprivate static func _stepInput(_ _action: \(machine).Action) -> StepInput? {
+            fileprivate static func _stepInput(_ _action: \(model.inputActionType)) -> StepInput? {
                 \(bridge)
             }
 

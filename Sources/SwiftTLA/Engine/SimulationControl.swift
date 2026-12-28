@@ -787,7 +787,7 @@ struct SimulationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = SimulationControl.State
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
@@ -1131,7 +1131,8 @@ struct SimulationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: SimulationControl, _ right: SimulationControl, into visitor: inout Visitor) throws {
+            _ left: SimulationControl, _ right: SimulationControl, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.depth, right.depth, SimulationControl.Machine._nativeFormalVisit4)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.eligible, right.eligible, SimulationControl.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.inspection, right.inspection, SimulationControl.Machine._nativeFormalVisit9)
@@ -1655,183 +1656,52 @@ struct SimulationControl {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
+            }
+                    switch action {
                 case .admitInitial:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .initialViolation:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .initialFailure:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .finishAdmission:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .noInitialStates:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             case .startTrace:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, visit)
             case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-                guard Self._domain_inspectAction_0.contains(_raw_16) else {
-                SwiftTLA._noteRefusal("raw is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_inspectAction_1.contains(_violation_17) else {
-                SwiftTLA._noteRefusal("violation is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_inspectAction_2.contains(_hasEligible_18) else {
-                SwiftTLA._noteRefusal("hasEligible is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors6(from: _execution, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, model: _loaded, visit)
             case .step:
-
                 return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, visit)
             case .successorViolation:
-
                 return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, visit)
             case .deadlock:
-
                 return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, visit)
             case .deadEnd:
-
                 return try Self._visitSuccessors10(from: _execution, configuration: configuration, model: _loaded, visit)
             case .reachMaximumDepth:
-
                 return try Self._visitSuccessors11(from: _execution, configuration: configuration, model: _loaded, visit)
             case .walkFailure:
-
                 return try Self._visitSuccessors12(from: _execution, configuration: configuration, model: _loaded, visit)
             case .finishInconclusive:
-
                 return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, visit)
             case .temporalViolation:
-
                 return try Self._visitSuccessors14(from: _execution, configuration: configuration, model: _loaded, visit)
             case .finishFailure:
-
                 return try Self._visitSuccessors15(from: _execution, configuration: configuration, model: _loaded, visit)
             case .reportFailure:
-
                 return try Self._visitSuccessors16(from: _execution, configuration: configuration, model: _loaded, visit)
             case .continueRun:
-
                 return try Self._visitSuccessors17(from: _execution, configuration: configuration, model: _loaded, visit)
             case .returnResult:
-
                 return try Self._visitSuccessors18(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18) = _input {
-                guard Self._domain_inspectAction_0.contains(_raw_16) else {
-                    SwiftTLA._noteRefusal("raw is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_inspectAction_1.contains(_violation_17) else {
-                    SwiftTLA._noteRefusal("violation is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_inspectAction_2.contains(_hasEligible_18) else {
-                    SwiftTLA._noteRefusal("hasEligible is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.admitInitial)
-            }
-
-            do {
-                try visit(.initialViolation)
-            }
-
-            do {
-                try visit(.initialFailure)
-            }
-
-            do {
-                try visit(.finishAdmission)
-            }
-
-            do {
-                try visit(.noInitialStates)
-            }
-
-            do {
-                try visit(.startTrace)
-            }
-
-            do {
-                for _raw_16 in Self._domain_inspectAction_0 {
-                    for _violation_17 in Self._domain_inspectAction_1 {
-                        for _hasEligible_18 in Self._domain_inspectAction_2 {
-                            try visit(.inspectAction(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
-                        }
-                    }
-                }
-            }
-
-            do {
-                try visit(.step)
-            }
-
-            do {
-                try visit(.successorViolation)
-            }
-
-            do {
-                try visit(.deadlock)
-            }
-
-            do {
-                try visit(.deadEnd)
-            }
-
-            do {
-                try visit(.reachMaximumDepth)
-            }
-
-            do {
-                try visit(.walkFailure)
-            }
-
-            do {
-                try visit(.finishInconclusive)
-            }
-
-            do {
-                try visit(.temporalViolation)
-            }
-
-            do {
-                try visit(.finishFailure)
-            }
-
-            do {
-                try visit(.reportFailure)
-            }
-
-            do {
-                try visit(.continueRun)
-            }
-
-            do {
-                try visit(.returnResult)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2459,7 +2329,7 @@ struct SimulationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SimulationControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = SimulationControl._stepInput(_input) else {
@@ -2474,9 +2344,6 @@ struct SimulationControl {
         public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
             return _model
         }
-        static let _domain_inspectAction_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_inspectAction_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_inspectAction_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -2617,6 +2484,117 @@ struct SimulationControl {
                 try out.literal(SimulationControl.Machine._nativeFormalLiteral8)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> SimulationControl) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
+                guard Self._domain_inspectAction_0.contains(_raw_16) else {
+                    SwiftTLA._noteRefusal("raw is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspectAction_1.contains(_violation_17) else {
+                    SwiftTLA._noteRefusal("violation is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspectAction_2.contains(_hasEligible_18) else {
+                    SwiftTLA._noteRefusal("hasEligible is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.admitInitial)
+            }
+
+            do {
+                try visit(.initialViolation)
+            }
+
+            do {
+                try visit(.initialFailure)
+            }
+
+            do {
+                try visit(.finishAdmission)
+            }
+
+            do {
+                try visit(.noInitialStates)
+            }
+
+            do {
+                try visit(.startTrace)
+            }
+
+            do {
+                for _raw_16 in Self._domain_inspectAction_0 {
+                    for _violation_17 in Self._domain_inspectAction_1 {
+                        for _hasEligible_18 in Self._domain_inspectAction_2 {
+                            try visit(.inspectAction(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
+                        }
+                    }
+                }
+            }
+
+            do {
+                try visit(.step)
+            }
+
+            do {
+                try visit(.successorViolation)
+            }
+
+            do {
+                try visit(.deadlock)
+            }
+
+            do {
+                try visit(.deadEnd)
+            }
+
+            do {
+                try visit(.reachMaximumDepth)
+            }
+
+            do {
+                try visit(.walkFailure)
+            }
+
+            do {
+                try visit(.finishInconclusive)
+            }
+
+            do {
+                try visit(.temporalViolation)
+            }
+
+            do {
+                try visit(.finishFailure)
+            }
+
+            do {
+                try visit(.reportFailure)
+            }
+
+            do {
+                try visit(.continueRun)
+            }
+
+            do {
+                try visit(.returnResult)
+            }
+
+        }
+        static let _domain_inspectAction_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_inspectAction_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_inspectAction_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
     }
 
     public typealias StepInput = Machine.Action
@@ -2925,82 +2903,6 @@ struct SimulationControl {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_admitInitial: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_initialViolation: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_initialFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishAdmission: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_noInitialStates: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_startTrace: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_inspectAction: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_step: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_successorViolation: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_deadlock: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_deadEnd: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_reachMaximumDepth: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_walkFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishInconclusive: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_temporalViolation: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_reportFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_continueRun: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_returnResult: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -3031,119 +2933,71 @@ struct SimulationControl {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`admitInitial` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`initialViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`initialFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishAdmission` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`noInitialStates` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`startTrace` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`inspectAction` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`step` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`successorViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`deadlock` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`deadEnd` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`reachMaximumDepth` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`walkFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishInconclusive` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`temporalViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`reportFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`continueRun` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`returnResult` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "admitInitial":
-            0
-        case "initialViolation":
-            0
-        case "initialFailure":
-            0
-        case "finishAdmission":
-            0
-        case "noInitialStates":
-            0
-        case "startTrace":
-            0
-        case "inspectAction":
-            0
-        case "step":
-            0
-        case "successorViolation":
-            0
-        case "deadlock":
-            0
-        case "deadEnd":
-            0
-        case "reachMaximumDepth":
-            0
-        case "walkFailure":
-            0
-        case "finishInconclusive":
-            0
-        case "temporalViolation":
-            0
-        case "finishFailure":
-            0
-        case "reportFailure":
-            0
-        case "continueRun":
-            0
-        case "returnResult":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3332,7 +3186,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("313b79a06a0f101dad8bea4286156ff8a59593a7a2e1903bde311c1ba965c6ff", _build, [])
+        return ("f3bf5f559e827a8d7e2cab997b63e947e865fa0e3c7637a58401798b8a02e3d0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

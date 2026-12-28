@@ -80,6 +80,15 @@ public struct _MemberTurn: Equatable, Sendable, CustomStringConvertible {
         same = { ($0 as? Turn) == turn }
     }
 
+    /// A mixed holder carries the member's turn erased for dispatch. Restore only its
+    /// position for the holder's checked selector. No bound is read from the member.
+    @_documentation(visibility: internal)
+    public func _ownedPosition(box: Int) -> _OwnedTurn? {
+        if let site = turn as? Int { return _OwnedTurn(number: site, box: box, turn: site) }
+        guard let nested = turn as? _OwnedTurn else { return nil }
+        return _OwnedTurn(number: nested.number, box: box, turn: nested.number, inner: [nested])
+    }
+
     public var description: String { "\(turn)" }
 
     public static func == (left: Self, right: Self) -> Bool { left.same(right.turn) }
@@ -127,16 +136,3 @@ public func _memberTurnName<Member: _LinkedComposable>(_ turn: _MemberTurn, of _
 @_documentation(visibility: internal)
 @inlinable
 public func _memberTurnName<Member>(_ turn: _MemberTurn, of _: Member.Type) -> String { "\(turn)" }
-
-/// The most a member's `turn` sends on each of its links, port 0 its outputs.
-@_documentation(visibility: internal)
-@inlinable
-public func _memberSends<Member: _LinkedModel>(_ turn: _MemberTurn, of _: Member.Type) -> LinkSlots {
-    guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
-    return Member._sends(turn)
-}
-
-/// A member that is no `_LinkedModel` has no turns (`_memberTurns`).
-@_documentation(visibility: internal)
-@inlinable
-public func _memberSends<Member>(_: _MemberTurn, of _: Member.Type) -> LinkSlots { LinkSlots([]) }

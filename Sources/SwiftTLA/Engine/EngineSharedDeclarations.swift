@@ -4,3 +4,135 @@
 package var engineSharedDeclarations: [any TLALinked.Type] {
     [AdmissionRules.self, StateID.self, StateSet.self, StateGraph.self, ClaimID.self, GoalSet.self, InvariantSet.self, Findings.self, FieldSet.self, GoalReport.self, Trace.self, Fairness.self, ExplorationOutcome.self, TemporalStatus.self, Reason.self, Verdict.self, NumberedGraph.self, EngineGraphs.self, FreezeRules.self, TemporalKind.self, TemporalNode.self, TemporalGraph.self, TemporalGraphFailure.self, TemporalFrame.self, TemporalOrder.self, LassoRegion.self, TemporalClause.self, TemporalResult.self, GoalAbsence.self, TemporalRequest.self, TemporalDecision.self, TemporalObservations.self, ProjectionScope.self]
 }
+
+extension AdmissionPolicy {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ArrivalReview {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension CandidateIndex {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension CheckVerdict {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension Checker {
+    static var _inputCommitsInPlace: Bool { false }
+}
+
+extension ChoiceEnumeration {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ClaimInspection {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ClaimResolution {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ClaimReview {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ExactExplorationVerdict {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ExplorationControl {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension Explore {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension FairCycleSearch {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension FairLoopSearch {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension FiniteDomainOperations {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension GlobalFreezePolicy {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension GroupJudge {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension LassoSearch {
+    static var _inputCommitsInPlace: Bool { false }
+}
+
+extension LinkedPartition {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension LiveExecution {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension OrderedSelection {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension OutcomeDispatch {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension PathSearch {
+    static var _inputCommitsInPlace: Bool { false }
+}
+
+extension ProjectionReview {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension PublicActionVerdict {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension Replay {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension ReplayControl {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension RetainedClaims {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension Scheduler {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension SimulationControl {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension SystemScheduling {
+    static var _inputCommitsInPlace: Bool { false }
+}
+
+extension TarjanSplitter {
+    static var _inputCommitsInPlace: Bool { true }
+}
+
+extension TemporalJudge {
+    static var _inputCommitsInPlace: Bool { false }
+}

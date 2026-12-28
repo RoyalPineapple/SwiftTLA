@@ -9,7 +9,7 @@ import Testing
 /// until the holder's `@Outputs(of:)` method takes it in a later step of the holder.
 struct LinkedMemberExportTests {
     static let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("SwiftTLATests/Semantics/LinkedMemberFixtures.swift")
+        .appendingPathComponent("CheckFixtures/LinkedMemberFixtures.swift")
 
     static func read(replacing original: String = "", with mutant: String = "") throws -> Gate.Result {
         let source = try String(contentsOf: file, encoding: .utf8)
@@ -121,7 +121,7 @@ extension CheckedOutputTLCTests {
     /// Tests/Fixtures/ComposedGraphs; the Swift checker's state count in `ComposedGraphComparisonTests`.
     @Test func aCarriedRequestReadsTheArgumentBoundInItsArm() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/ScopedRequestFixtures.swift")
+            .appendingPathComponent("CheckFixtures/ScopedRequestFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "ScopedRequestOwner" })
@@ -133,7 +133,7 @@ extension CheckedOutputTLCTests {
     /// process steps, before it has asked: 14 states, the exact labeled edges held in Tests/Fixtures/ComposedGraphs.
     @Test func aMemberHoldingALinkTakesMessagesBetweenItsSteps() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/NestedLinkFixtures.swift")
+            .appendingPathComponent("CheckFixtures/NestedLinkFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "ClerkCaller" })
@@ -145,7 +145,7 @@ extension CheckedOutputTLCTests {
     /// The chime's note, then the bell handler's, then the press's: `inOrder` holds and `heard` reaches 132.
     @Test func handlerRequestsQueueInCallOrder() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/HandlerOrderFixtures.swift")
+            .appendingPathComponent("CheckFixtures/HandlerOrderFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "OrderChainPanel" })
@@ -156,7 +156,7 @@ extension CheckedOutputTLCTests {
     /// Each worker copy gets its own weak fairness, and the liveness claim holds.
     @Test func fairCopiesAreFairPerCopy() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/ProcessCopiesFixtures.swift")
+            .appendingPathComponent("CheckFixtures/ProcessCopiesFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path, copies: ["workers": 2])
         let model = try #require(result.models.first { $0.name.swift == "FairShift" }, "\(result.diagnostics)")
         #expect(try model.exported().tla.contains(

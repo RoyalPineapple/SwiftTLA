@@ -442,13 +442,13 @@ struct TurnReadingTests {
         #expect(!checked.inPlaceSteps.contains("enter"))
     }
 
-    @Test("The own part of a holder with its own process reads which of its steps run in place from its view")
-    func ownPartWithAProcessRunsInPlace() throws {
+    @Test("A holder's actual send and process turn retain separate write sets")
+    func holderWithAProcessRunsInPlace() throws {
         let source = """
             @TLAModel struct Desk {
                 @Outputs enum Output: Hashable, Sendable { case done }
                 private(set) var rung = false
-                @Linked var bell: Bell
+                @Linked var bell = Bell()
                 @Action mutating func ring() throws {
                     try $bell.send(.ring)
                     rung = true
@@ -460,23 +460,23 @@ struct TurnReadingTests {
                 }
             }
             """
-        // The own part's view, as `WiredSystemSyntax` writes it: no member, and an action that reaches one is empty.
-        let view = """
-            @TLAModel struct Desk {
-                @Outputs enum Output: Hashable, Sendable { case done }
-                private(set) var rung = false
-                @Action mutating func ring() throws {}
-                @Process private static func run() async throws { try await finish() }
-                @Step private mutating func finish() throws {
-                    try #when(rung)
-                    outputs.done()
-                }
+        let bell = """
+            @TLAModel struct Bell {
+                private(set) var rang = false
+                @Action mutating func ring() { rang = true }
             }
             """
-        func parsed(_ text: String) throws -> StructDeclSyntax {
-            try #require(Parser.parse(source: text).statements.first?.item.as(StructDeclSyntax.self))
-        }
-        let own = try #require(try Gate.check(declaration: parsed(source)).forOwnPart(parsed(view)))
+        let accepted = Gate.engineDeclarations(in: [
+            ("Desk.swift", Parser.parse(source: source)),
+            ("Bell.swift", Parser.parse(source: bell))
+        ])
+        #expect(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let own = try #require(accepted.declarations["Desk.swift"])
+        let model = try #require(own.model)
+        let turn = try #require(own.processes.first?.steps.first)
+        #expect(model.actions[turn].name.unescapedSwift == "finish")
+        #expect(!own.stillSteps.contains("ring"))
+        #expect(own.writtenFields["ring"] == nil)
         #expect(own.inPlaceSteps.contains("finish"))
         #expect(own.inPlaceSteps.contains("ring"))
         // `finish` writes nothing but its output: a turn of it that stayed put would compare what it said.

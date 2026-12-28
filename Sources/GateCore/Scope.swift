@@ -8,7 +8,9 @@ struct Scope {
     private(set) var settings: [(name: String, type: ModelType)] = []
     var positionDomain: Expr?
     /// A claim's actual local physical wires, supplied by the resolved owner layout.
-    var pendingDeliveryQueues: [FieldID]?
+    var pendingDeliveryQueues: [Holding.Wire]?
+    /// True only when the owner layout proves that all internal work is on these wires.
+    var onlyLocalDeliveries = false
     var library: String?
     var parameters: [(name: String, type: ModelType)] = []
     /// A helper as its callers see it. `labels` is `nil` for a computed property.

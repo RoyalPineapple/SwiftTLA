@@ -13,6 +13,18 @@ extension Gate {
             "_judged_" + module + "_" + model.replacingOccurrences(of: ".", with: "_")
         }
 
+        /// A missing operation selects a process turn. A missing link selects ordinary outputs.
+        /// Encode the components separately so role paths and escaped names cannot alias.
+        package func demandName(module: String, operation: String?, link: String?) -> String {
+            func component(_ text: String?) -> String {
+                guard let text else { return "n" }
+                return "s" + text.utf8.map { String(Int($0), radix: 16) }.map {
+                    $0.count == 1 ? "0" + $0 : $0
+                }.joined()
+            }
+            return "_demand_" + [module, name, digest, operation, link].map(component).joined(separator: "_")
+        }
+
         package init(_ model: StructDeclSyntax, file: String, enclosing: [String]) {
             name = (enclosing + [model.name.text]).joined(separator: ".")
             let filename = file.split(separator: "/").last ?? ""

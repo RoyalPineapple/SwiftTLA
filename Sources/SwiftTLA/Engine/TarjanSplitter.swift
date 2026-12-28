@@ -400,7 +400,7 @@ struct TarjanSplitter {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = TarjanSplitter.State
         public typealias Action = TarjanSplitter.Action
         public typealias Effects = TarjanSplitter.Effects
@@ -610,7 +610,8 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: TarjanSplitter, _ right: TarjanSplitter, into visitor: inout Visitor) throws {
+            _ left: TarjanSplitter, _ right: TarjanSplitter, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.asked, right.asked, TarjanSplitter.Machine._nativeFormalVisit4)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.base, right.base, TarjanSplitter.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.graph, right.graph, TarjanSplitter.Machine._nativeFormalVisit8)
@@ -930,64 +931,21 @@ struct TarjanSplitter {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, model: _loaded, visit)
             case .takeRequest:
-
                 return try Self._visitSuccessors1(from: _execution, model: _loaded, visit)
             case .startWalk:
-
                 return try Self._visitSuccessors2(from: _execution, model: _loaded, visit)
             case .walk:
-
                 return try Self._visitSuccessors3(from: _execution, model: _loaded, visit)
             case .answer:
-
                 return try Self._visitSuccessors4(from: _execution, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors5(from: _execution, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
-                        try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
-                    }
-                }
-            }
-
-            do {
-                try visit(.takeRequest)
-            }
-
-            do {
-                try visit(.startWalk)
-            }
-
-            do {
-                try visit(.walk)
-            }
-
-            do {
-                try visit(.answer)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1359,7 +1317,8 @@ struct TarjanSplitter {
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
         }
-        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+        @_documentation(visibility: internal)
+        public static func _ownedModel(_ state: State) -> SystemModel {
             SwiftTLA._buildAuthoredModel {
                 SystemModel(_swiftTLALoading: state)
             }
@@ -1603,7 +1562,7 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = TarjanSplitter._stepInput(_input) else {
@@ -1620,8 +1579,6 @@ struct TarjanSplitter {
             _model._swiftTLARequester = _requester
             return _model
         }
-        static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-        static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1694,6 +1651,45 @@ struct TarjanSplitter {
                 try out.literal(TarjanSplitter.Machine._nativeFormalLiteral16)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> TarjanSplitter) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
+                        try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
+                    }
+                }
+            }
+
+            do {
+                try visit(.takeRequest)
+            }
+
+            do {
+                try visit(.startWalk)
+            }
+
+            do {
+                try visit(.walk)
+            }
+
+            do {
+                try visit(.answer)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
+        static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
     }
 
     public enum StepInput: Sendable {
@@ -1787,10 +1783,6 @@ struct TarjanSplitter {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_split: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1821,18 +1813,21 @@ struct TarjanSplitter {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([2])
-        case 3:
-            SwiftTLA.LinkSlots([3])
-        case 4:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                    if _turn == 1 {
+                        return 0
+                    }
+                    if _turn == 2 {
+                        return 0
+                    }
+                    if _turn == 3 {
+                        return 0
+                    }
+                    if _turn == 4 {
+                        return 1
+                    }
+                    return SwiftTLA.LinkSlots.uncountable
+                }()])
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1844,15 +1839,6 @@ struct TarjanSplitter {
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
         0
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "split":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2007,7 +1993,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("bbe466d2a916cf2a0b034a41d1abd04f95aaff554e2cfd9d06084a8e9be9bd65", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8cedce11836540951bcabf8b2d240c0f8b89e607a80841d28994a23cc5936e69", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

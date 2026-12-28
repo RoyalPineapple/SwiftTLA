@@ -144,3 +144,48 @@ struct RecorderShelf {
         box.record(value: value)
     }
 }
+
+/// A member's own invariant is checked on every state of the model and reported under the member's role.
+/// Its members are declared inside it: a nested model is a member like any other. Each tick waits at the linked
+/// counter's door.
+@TLAModel
+struct TickCounting {
+    @TLAModel
+    struct Ticker {
+        @Outputs enum Output: Hashable, Sendable { case tick }
+
+        fileprivate(set) var ticks = 0
+
+        @Action mutating func advance() throws {
+            try #when(ticks < 2)
+            ticks += 1
+            outputs.tick()
+        }
+    }
+
+    @TLAModel
+    struct Counter {
+        fileprivate(set) var count = 0
+
+        @Action mutating func increment() throws {
+            try #when(count < 2)
+            count += 1
+        }
+
+        @Invariant var belowTwo: Bool { count < 2 }
+    }
+
+    @Owned private(set) var ticker = Ticker()
+    @Linked var counter = Counter()
+
+    @Action mutating func advance() throws {
+        try ticker.advance()
+    }
+
+    @Outputs(of: \Self.ticker)
+    private mutating func tickerSaid(_ output: Ticker.Output) throws {
+        switch output {
+        case .tick: try $counter.send(.increment)
+        }
+    }
+}

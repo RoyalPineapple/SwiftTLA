@@ -17,9 +17,8 @@ public enum Gate {
         /// composed export even though they have no standalone exported model.
         package let memberRecords: [Record]
         public let diagnostics: [Diagnostic]
-        /// The most each accepted model's own actions can send on each link, by the model's record key, then action,
-        /// then link (`ModelReader.Read.mostSends`).
-        package var mostSends: [String: [String: [String: Int]]] = [:]
+        /// Checked operation effects by bound model.
+        package var effects: [String: OperationEffects] = [:]
         /// What the accepted models will do that their authors may not mean. A warning refuses nothing.
         public var warnings: [Diagnostic] = []
     }
@@ -39,7 +38,30 @@ public enum Gate {
         unread: Set<String> = []
     ) -> Result {
         CompilerStack.run {
-            read(sources: sources, values: values, copies: copies, libraries: libraries, unread: unread)
+            read(trees: sources.map { ($0.file, parse($0.source)) }, values: values, copies: copies, libraries: libraries, unread: unread)
+        }
+    }
+
+    /// The engine generator already has the parsed target. Use the same dependency order,
+    /// reader and closed-world diagnostics as a module check. An absent dependency proves nothing.
+    package static func engineDeclarations(
+        in files: [(file: String, tree: SourceFileSyntax)]
+    ) -> (diagnostics: [Diagnostic], declarations: [String: DeclarationResult]) {
+        CompilerStack.run {
+            var owners: [SourceSpan: DeclarationResult] = [:]
+            let result = read(trees: files, values: [:], copies: [:], libraries: [:], unread: []) { model, checked, members in
+                var owner = checked
+                owner.inputCommitsInPlace = members.allSatisfy { owners[$0]?.inputCommitsInPlace == true }
+                    && inputCommitsInPlace(model)
+                owners[model.span] = owner
+            }
+            guard result.diagnostics.isEmpty else { return (result.diagnostics, [:]) }
+            // EngineTarget enforces one top-level model per file. Do not select a nested model by name.
+            var accepted: [String: DeclarationResult] = [:]
+            for (model, _) in result.declarations {
+                accepted[model.span.file] = owners[model.span]
+            }
+            return ([], accepted)
         }
     }
 
@@ -51,8 +73,9 @@ public enum Gate {
     }
 
     private static func read(
-        sources: [(file: String, source: String)], values: [String: String],
-        copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>
+        trees inputs: [(file: String, tree: SourceFileSyntax)], values: [String: String],
+        copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>,
+        accepted: ((Model, DeclarationResult, [SourceSpan]) -> Void)? = nil
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
@@ -104,8 +127,7 @@ public enum Gate {
             }
         }
         var imported: [String: [String]] = [:]
-        for (file, source) in sources {
-            let parsed = parse(source)
+        for (file, parsed) in inputs {
             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
             let tree = folded.as(SourceFileSyntax.self) ?? parsed
             let converter = SourceLocationConverter(fileName: file, tree: tree)
@@ -183,7 +205,7 @@ public enum Gate {
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
-        var mostSends: [SyntaxIdentifier: [String: [String: Int]]] = [:]
+        var effects: [SyntaxIdentifier: OperationEffects] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
         for (file, declaration, _) in waiting {
             for name in heldTypes(declaration) {
@@ -220,15 +242,29 @@ public enum Gate {
                     continue
                 }
                 let nested = owners[declaration.id].map(modelIDs.contains) ?? false
-                let issues = authoringDiagnostics(in: declaration, nestedInModel: nested, modelNames: macros.names)
+                let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nested, modelNames: macros.names)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]))
                 }
                 if issues.isEmpty, let result = reader.read(declaration, header: header) {
                     if result.member.requirements.isEmpty { read[declaration.id] = result.model }
-                    if !result.mostSends.isEmpty { mostSends[declaration.id] = result.mostSends }
+                    effects[declaration.id] = result.effects
                     members[declaration.id] = result.member
+                    if let accepted, reader.refusals.isEmpty, result.member.requirements.isEmpty {
+                        let held = dependencies[declaration.id, default: [:]].values
+                        let models = held.compactMap { read[$0]?.span }
+                        if models.count == held.count, !nested {
+                            var checked = DeclarationResult(header: header, model: result.model, claimIndices: result.claimIndices,
+                                processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
+                                stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
+                                linkedCalls: reader.linkedCalls, diagnostics: [], unresolved: [])
+                            checked.libraryBodies = reader.libraryBodies
+                            checked.serviceSteps = reader.serviceSteps
+                            checked.effects = result.effects
+                            accepted(result.model, checked, models)
+                        }
+                    }
                 }
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]) }
                 warnings += reader.warnings.map { Diagnostic($0, locations[$0.span.file], severity: .warning) }
@@ -249,8 +285,10 @@ public enum Gate {
         let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
         let records = order.compactMap { id, record in members[id].map { _ in record } }
         var result = Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)
-        result.mostSends = Dictionary(order.compactMap { id, record in mostSends[id].map { (record.key, $0) } },
-            uniquingKeysWith: { first, _ in first })
+        for (key, records) in Dictionary(grouping: order, by: { $0.1.key }) {
+            guard records.count == 1, let (id, _) = records.first else { continue }
+            result.effects[key] = effects[id]
+        }
         return result
     }
 }

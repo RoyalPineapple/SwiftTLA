@@ -10,8 +10,9 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
-    /// Takes a required `@Linked` member whose model it cannot see as given by its holder (`Gate.check(ownPartAwaitingGivenLinks:)`).
-    var linksGiven = false
+    /// Awaited endpoints of the attached own view. These are signatures,
+    /// never extra stored roles or a proof that their implementations exist.
+    var attachedLinks: [String: TypeSyntax] = [:]
     /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
     var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
@@ -55,9 +56,7 @@ struct ModelReader {
         let model: Model
         let member: Member
         let claimIndices: [Int: Int]
-        /// The most each own action can send on each link, by action and then link, as `Stmt.mostMessages` counts
-        /// its carried body: the export's room guard, which the generated machines read from the plugin's record.
-        var mostSends: [String: [String: Int]] = [:]
+        var effects: OperationEffects?
     }
 
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
@@ -133,7 +132,7 @@ struct ModelReader {
             var constructor: FunctionCallExprSyntax?
         }
         var owned: [Declared] = []
-        var requirements: [String: String] = [:]
+        var requirements = attachedLinks.mapValues(\.trimmedDescription)
         var bindings: [String: [String: String]] = [:]
         /// One immutable binding map for a constructed member role. A copy's
         /// runtime ID does not change the service referenced by its constructor.
@@ -222,7 +221,7 @@ struct ModelReader {
                             }
                             let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
-                                guard role.bound == nil, members[type] != nil || linksGiven else {
+                                guard role.bound == nil, members[type] != nil else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
                                 }
                                 requirements[name] = type
@@ -696,6 +695,20 @@ struct ModelReader {
                     temporals.append(.init(name: Name("\(name).\(temporal.name.swift)", tla: "\(name)_\(temporal.name.tla ?? temporal.name.swift)",
                         displayLabel: temporal.name.displayLabel), parameters: domains, shape: try carried(temporal.shape), span: temporal.span))
                 }
+                // Resolve an alias before pricing alternatives in the already checked
+                // handler. Different logical links may name the same physical inbox.
+                if Set(held.bindings.values).count != held.bindings.count, !held.member.responseBodies.isEmpty {
+                    var targets = Set(held.member.queues.compactMap { queue -> MessageDestination? in
+                        guard let first = queue.path.first, let field = member.positions.firstIndex(of: first) else { return nil }
+                        return .queue(FieldID(field), path: Array(queue.path.dropFirst()))
+                    })
+                    if let effects = held.member.outputs { targets.insert(.queue(effects, path: [])) }
+                    targets.formUnion(held.bindings.keys.map(MessageDestination.requirement))
+                    // A nested receipt has already resolved its symbolic rates here.
+                    targets.formUnion(held.bindings.values.map(MessageDestination.requirement))
+                    held.aliasedResponses = Stmt.responseBounds(handlers: held.member.responseBodies,
+                                                               destinations: targets, bindings: held.bindings)
+                }
                 holding.owned[held.name] = held
             } catch {
                 refusals.append(error)
@@ -926,6 +939,7 @@ struct ModelReader {
         // The process: where it waits is a field of the state, named `position`.
         var processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
+        processes.attachedLinks = attachedLinks
         processes.several = processFunctions.count > 1
         do {
             processes.serviceCalls = try Gate.serviceCalls(in: declaration)
@@ -1123,7 +1137,11 @@ struct ModelReader {
         }
         if let output = header.output { readOutputs(output) }
 
-        let pendingFields: [FieldID]? = localWires.isEmpty ? nil : localWires.map(\.field)
+        let pendingFields = localWires.isEmpty ? nil : localWires
+        // Every delivery needs a queued message. No member can have private
+        // work at an empty root if it has neither turns nor nested queues.
+        scope.onlyLocalDeliveries = !localWires.isEmpty && checkedShapes.isEmpty && requirements.isEmpty
+            && owned.allSatisfy { $0.member.model.processes.isEmpty && $0.member.model.takes.isEmpty }
         func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
@@ -1701,7 +1719,21 @@ struct ModelReader {
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             rooms += held.member.queues.map { (held.field, $0.path, $0.room, $0.link.map { "\(held.name).\($0)" }) }
         }
-        let linkSends = StrongFairness.linkSends(actions, rooms: rooms.map { ($0.field, $0.path, $0.link) },
+        let responseBodies: [String: [Stmt]]
+        do { responseBodies = try actionReader.reservationHandlers(in: scope) } catch {
+            refusals.append(error)
+            return nil
+        }
+        var roomTargets = Set(rooms.map { MessageDestination.queue($0.field, path: $0.path) })
+        if let effects = fields.firstIndex(where: { $0.name.swift == "$effects" }) {
+            roomTargets.insert(.queue(FieldID(effects), path: []))
+        }
+        roomTargets.formUnion(holding.requiredLinks.keys.map(MessageDestination.requirement))
+        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets)
+        // The carried actions already have physical field identities. Resolve copies
+        // and synchronous sends once for admission, fairness and both projections.
+        let messages = actions.map { Stmt.mostMessages(in: $0.body, throughCopies: true, responses: responses) }
+        let linkSends = StrongFairness.linkSends(actions, messages: messages, rooms: rooms.map { ($0.field, $0.path, $0.link) },
             calls: invocations + pendingCalls)
         refusals += StrongFairness.refusals(actions, sends: linkSends, authored: steps, ownSteps: Set(resolvedProcesses.flatMap(\.steps)),
             next: header.nextFairness, at: expressions)
@@ -1766,17 +1798,19 @@ struct ModelReader {
                         return try .apply(.or, [empty, fits], at: at)
                     }
                 }
-                admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
+                admitted = try actions.indices.map { (index: Int) throws(Refusal) -> Model.Action in
+                    let action = actions[index]
                     let changed = Stmt.assigned(in: action.body)
-                    let most = Stmt.mostMessages(in: action.body)
+                    let most = messages[index]
                     let taken = Stmt.takes(in: action.body)
                     var waits: [Stmt] = []
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
-                    for (field, path, room, _) in rooms where changed.contains(field) {
+                    for (field, path, room, _) in rooms {
+                        let destination = MessageDestination.queue(field, path: path)
+                        guard changed.contains(field) || most[destination] != nil else { continue }
                         let list = try queue(field, path)
                         if case .array = list.type {
-                            let destination = MessageDestination.queue(field, path: path)
                             if let adding = most[destination], adding > 0 {
                                 let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
                                 waits.append(.when(check, at))
@@ -1924,19 +1958,22 @@ struct ModelReader {
             }
             let model = try made(admitted)
             // Every link the model's own steps can send on, by its property's name (`svc` for `@Linked var svc`), and
-            // the most each action sends there, zero included: a machine that finds no count stops (`_gateMostSends`).
+            // the most each action sends there, zero included: a missing bound is never treated as zero.
             let links = rooms.filter(\.path.isEmpty).compactMap { room in room.link.map { (room.field, String($0.drop { $0 == "$" })) } }
             var routes = Dictionary(links.map { (MessageDestination.queue($0.0, path: []), $0.1) },
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
-            let empty = Dictionary(routes.values.map { ($0, 0) }, uniquingKeysWith: max)
-            func sends(_ action: Model.Action) -> (String, [String: Int]) {
-                let most = action.mostMessages(throughCopies: true) { target, _ in routes[target] }
-                return (action.name.unescapedSwift, empty.merging(most, uniquingKeysWith: max))
-            }
-            let mostSends: [String: [String: Int]] = links.isEmpty && holding.requiredLinks.isEmpty ? [:]
-                : Dictionary(actions.map(sends), uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            // The held-turn descriptor numbers the holder's own box first, then its roles
+            // in declaration order. The holding map itself has no iteration order.
+            let hasOwnPart = !steps.isEmpty || !ownProcesses.isEmpty || !handlers.isEmpty
+            let roles = ownedHeld.sorted { $0.field.index < $1.field.index }.map { ($0.name, $0.member.effects) }
+            member.responses = responses
+            if holding.requiredLinks.count > 1 { member.responseBodies = responseBodies }
+            let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes,
+                messages: messages, roles: roles,
+                own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
+            member.effects = effects
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
             member.pendingCalls = pendingCalls
@@ -1946,12 +1983,12 @@ struct ModelReader {
             }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else {
-                return Read(model: model, member: member, claimIndices: claimIndices, mostSends: mostSends)
+                return Read(model: model, member: member, claimIndices: claimIndices, effects: effects)
             }
             if let claim = claims.first(where: { $0.condition.readFields.contains(outputs.index) }) {
                 throw Refusal(message: "A model with members keeps no outputs in its state, so a claim cannot read them.", span: claim.span)
             }
-            return Read(model: try model.withoutField(outputs), member: member, claimIndices: claimIndices, mostSends: mostSends)
+            return Read(model: try model.withoutField(outputs), member: member, claimIndices: claimIndices, effects: effects)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.

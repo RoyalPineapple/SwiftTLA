@@ -8,6 +8,15 @@ public struct Expr: Hashable, Sendable {
     public let type: ModelType
     public let span: SourceSpan
 
+    /// A carried event binds its argument before executing its specialized handler. Its
+    /// receipt reserves the handler's whole domain once. The concrete sends already
+    /// accounted for by that receipt stay in the execution body, marked as covered.
+    package enum Reservation: Hashable, Sendable {
+        case event(receiver: String, demand: MessageDemand)
+        case covered
+    }
+    package var reservation: Reservation?
+
     public indirect enum Kind: Hashable, Sendable {
         case bool(Bool)
         case int(Int)
