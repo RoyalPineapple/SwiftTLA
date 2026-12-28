@@ -59,7 +59,7 @@ extension SwiftEmitter {
                 \(body)
             }
             let _next = try Self._authoredModel(nextState\(arguments))
-            return \(enabled.isEmpty ? "" : "try ")SwiftTLA._withTemporalSelections(\(values)) {
+            return try SwiftTLA._withTemporalSelections(\(values)) {
                 \(body)
             }
             """
