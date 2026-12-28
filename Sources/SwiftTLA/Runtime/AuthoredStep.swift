@@ -20,15 +20,6 @@ public func _forEachAuthoredSuccessor<Model>(
     try forEachSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
 }
 
-/// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
-/// property's written start, such as `var ready = #anyOf(0...1)`, in every initializer; the loading initializer then
-/// replaces the value it took. The author's `init` does not run.
-@_documentation(visibility: internal)
-@inlinable
-public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> Model {
-    try withFirstChoices(load)
-}
-
 /// Marks one call of an author's method. The machine writes `try _authoredStep(model.method())` for every method:
 /// a method that cannot throw needs no `try` of its own, and this function gives the `try` a throwing call.
 @_documentation(visibility: internal)

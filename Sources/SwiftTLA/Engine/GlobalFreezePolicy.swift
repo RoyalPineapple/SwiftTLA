@@ -39,9 +39,39 @@ package struct GlobalFreezePolicy {
     package let changed: [Bool]
     package let containsGoal: [Bool]
 
-    private(set) package var admitted: Bool = false
-    private(set) package var result: [Int] = []
-    private(set) package var finished: Bool = false
+    private(set) package var admitted: Bool {
+        get {
+            _swiftTLAState_admitted
+        }
+        set {
+            _swiftTLAState_admitted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_admitted
+        }
+    }
+    private(set) package var result: [Int] {
+        get {
+            _swiftTLAState_result
+        }
+        set {
+            _swiftTLAState_result = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_result
+        }
+    }
+    private(set) package var finished: Bool {
+        get {
+            _swiftTLAState_finished
+        }
+        set {
+            _swiftTLAState_finished = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_finished
+        }
+    }
 
     var validObservation: Bool {
         successorLevel > 0 && firstHits.count == changed.count && firstHits.count == containsGoal.count
@@ -83,10 +113,22 @@ package struct GlobalFreezePolicy {
 
     var terminates: TemporalProperty { .eventually(finished) }
 
-    package struct State {
-        package var admitted: Bool = false
-        package var result: [Int] = []
-        package var finished: Bool = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var admitted: Bool
+        package var result: [Int]
+        package var finished: Bool
+        public init(admitted: Bool = false, result: [Int] = [], finished: Bool = false) {
+            self.admitted = admitted
+            self.result = result
+            self.finished = finished
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.result: .init(swiftName: "result", formalName: "result"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.admitted: "admitted", \State.result: "result", \State.finished: "finished"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = GlobalFreezePolicy(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -110,22 +152,6 @@ package struct GlobalFreezePolicy {
                 _all = false
             }
             return _all
-        }
-
-        public init(admitted: Bool = false, result: [Int] = [], finished: Bool = false) {
-            self.admitted = admitted
-            self.result = result
-            self.finished = finished
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.result: .init(swiftName: "result", formalName: "result"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.admitted: "admitted", \State.result: "result", \State.finished: "finished"]
         }
     }
 
@@ -1089,6 +1115,9 @@ package struct GlobalFreezePolicy {
     }
 
     package init(firstHits: [Int], successorLevel: Int, changed: [Bool], containsGoal: [Bool]) {
+        self._swiftTLAState_admitted = Self._swiftTLAStart_admitted
+        self._swiftTLAState_result = Self._swiftTLAStart_result
+        self._swiftTLAState_finished = Self._swiftTLAStart_finished
         self.firstHits = firstHits
         self.successorLevel = successorLevel
         self.changed = changed
@@ -1100,9 +1129,27 @@ package struct GlobalFreezePolicy {
         self.successorLevel = successorLevel
         self.changed = changed
         self.containsGoal = containsGoal
-        self.admitted = admitted
-        self.result = result
-        self.finished = finished
+        self._swiftTLAState_admitted = admitted
+        self._swiftTLAState_result = result
+        self._swiftTLAState_finished = finished
+    }
+
+    private var _swiftTLAState_admitted: Bool
+
+    private static var _swiftTLAStart_admitted: Bool {
+        false
+    }
+
+    private var _swiftTLAState_result: [Int]
+
+    private static var _swiftTLAStart_result: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_finished: Bool
+
+    private static var _swiftTLAStart_finished: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1124,7 +1171,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("c12841a7ed23cf6114d7631c8b33597df7645563f51ab28aa7a3b794ed92b155", _build, [])
+        return ("1c6791581b06a57bd868276888a405ce0dde6c0dd77413c845c9f6c89036df0d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1156,9 +1203,6 @@ package struct GlobalFreezePolicy {
     }
 }
 
-extension GlobalFreezePolicy.State: SwiftTLA._AuthoredModelState {
-}
-
 extension GlobalFreezePolicy.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1167,9 +1211,9 @@ extension GlobalFreezePolicy: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberMod
 
 extension GlobalFreezePolicy {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`admitted` = _swiftTLAState.`admitted`
-        self.`result` = _swiftTLAState.`result`
-        self.`finished` = _swiftTLAState.`finished`
+        self.`_swiftTLAState_admitted` = _swiftTLAState.`admitted`
+        self.`_swiftTLAState_result` = _swiftTLAState.`result`
+        self.`_swiftTLAState_finished` = _swiftTLAState.`finished`
         self.`firstHits` = _swiftTLAConfiguration.`firstHits`
         self.`successorLevel` = _swiftTLAConfiguration.`successorLevel`
         self.`changed` = _swiftTLAConfiguration.`changed`

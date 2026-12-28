@@ -140,8 +140,7 @@ extension SwiftEmitter {
         }
         if !simple.isEmpty {
             let name = selector("Invariant", for: simple)
-            let load = authoredLoad(owner, arguments: ["_swiftTLALoading: self"] + (configured ? ["configuration: configuration"] : []),
-                state: "self")
+            let load = authoredLoad(owner, arguments: ["_swiftTLALoading: self"] + (configured ? ["configuration: configuration"] : []))
             output.state = methods(name, simple, loading: load)
             output.owner += methods(name, simple, loading: "self", onModel: true) + "\n"
         }

@@ -47,16 +47,53 @@ package struct NumericFold {
     let maximum: Int
     private(set) var negative: [Int]
     private(set) var nonnegative: [Int]
-    private(set) var total: Int = 0
-    private(set) var accumulated: Int = 0
-    private(set) var overflow: Bool = false
+    private(set) var total: Int {
+        get {
+            _swiftTLAState_total
+        }
+        set {
+            _swiftTLAState_total = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_total
+        }
+    }
+    private(set) var accumulated: Int {
+        get {
+            _swiftTLAState_accumulated
+        }
+        set {
+            _swiftTLAState_accumulated = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_accumulated
+        }
+    }
+    private(set) var overflow: Bool {
+        get {
+            _swiftTLAState_overflow
+        }
+        set {
+            _swiftTLAState_overflow = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_overflow
+        }
+    }
 
     init(operands: [Int], minimum: Int, maximum: Int) {
+        self._swiftTLAState_total = Self._swiftTLAStart_total
+        self._swiftTLAState_accumulated = Self._swiftTLAStart_accumulated
+        self._swiftTLAState_overflow = Self._swiftTLAStart_overflow
         self.operands = operands
         self.minimum = minimum
         self.maximum = maximum
-        negative = operands.filter { operand in operand < 0 }
-        nonnegative = operands.filter { operand in operand >= 0 }
+        negative = operands.filter { operand in
+            operand < 0
+        }
+        nonnegative = operands.filter { operand in
+            operand >= 0
+        }
     }
 
     var validConfiguration: Bool {
@@ -165,17 +202,12 @@ package struct NumericFold {
     }
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State {
+    package struct State : SwiftTLA._AuthoredModelState {
         var negative: [Int]
         var nonnegative: [Int]
-        var total: Int = 0
-        var accumulated: Int = 0
-        var overflow: Bool = false
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = NumericFold(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
+        var total: Int
+        var accumulated: Int
+        var overflow: Bool
         public init(negative: [Int], nonnegative: [Int], total: Int = 0, accumulated: Int = 0, overflow: Bool = false) {
             self.negative = negative
             self.nonnegative = nonnegative
@@ -183,15 +215,16 @@ package struct NumericFold {
             self.accumulated = accumulated
             self.overflow = overflow
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.negative: .init(swiftName: "negative", formalName: "negative"), \State.nonnegative: .init(swiftName: "nonnegative", formalName: "nonnegative"), \State.total: .init(swiftName: "total", formalName: "total"), \State.accumulated: .init(swiftName: "accumulated", formalName: "accumulated"), \State.overflow: .init(swiftName: "overflow", formalName: "overflow")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.negative: "negative", \State.nonnegative: "nonnegative", \State.total: "total", \State.accumulated: "accumulated", \State.overflow: "overflow"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = NumericFold(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -1540,9 +1573,27 @@ package struct NumericFold {
         self.maximum = maximum
         self.negative = negative
         self.nonnegative = nonnegative
-        self.total = total
-        self.accumulated = accumulated
-        self.overflow = overflow
+        self._swiftTLAState_total = total
+        self._swiftTLAState_accumulated = accumulated
+        self._swiftTLAState_overflow = overflow
+    }
+
+    private var _swiftTLAState_total: Int
+
+    private static var _swiftTLAStart_total: Int {
+        0
+    }
+
+    private var _swiftTLAState_accumulated: Int
+
+    private static var _swiftTLAStart_accumulated: Int {
+        0
+    }
+
+    private var _swiftTLAState_overflow: Bool
+
+    private static var _swiftTLAStart_overflow: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -1564,7 +1615,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("36674bbe391fe32a0eb40990c542f87c8cc6a73cecc913e4630d9e9b139eeda4", _build, [])
+        return ("f76062aa4ee88beccb52d6627a0a837b6f5290a4896e34254676d6167752b8f3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1596,9 +1647,6 @@ package struct NumericFold {
     }
 }
 
-extension NumericFold.State: SwiftTLA._AuthoredModelState {
-}
-
 extension NumericFold.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1609,9 +1657,9 @@ extension NumericFold {
     private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`negative` = _swiftTLAState.`negative`
         self.`nonnegative` = _swiftTLAState.`nonnegative`
-        self.`total` = _swiftTLAState.`total`
-        self.`accumulated` = _swiftTLAState.`accumulated`
-        self.`overflow` = _swiftTLAState.`overflow`
+        self.`_swiftTLAState_total` = _swiftTLAState.`total`
+        self.`_swiftTLAState_accumulated` = _swiftTLAState.`accumulated`
+        self.`_swiftTLAState_overflow` = _swiftTLAState.`overflow`
         self.`operands` = _swiftTLAConfiguration.`operands`
         self.`minimum` = _swiftTLAConfiguration.`minimum`
         self.`maximum` = _swiftTLAConfiguration.`maximum`

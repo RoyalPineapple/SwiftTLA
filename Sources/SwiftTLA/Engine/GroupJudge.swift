@@ -96,9 +96,29 @@ struct GroupJudge {
             "2dab76f32e5c77f661cf379d760b3825d1d291d3f889c5210166495c839667ad"
         }
     }
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var graph: StateGraph {
+        get {
+            _swiftTLAState_graph
+        }
+        set {
+            _swiftTLAState_graph = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_graph
+        }
+    }
     /// The promises, laid out as `Fairness` says.
-    private(set) var fairness = Fairness(strong: [], takes: [], enabled: [])
+    private(set) var fairness: Fairness {
+        get {
+            _swiftTLAState_fairness
+        }
+        set {
+            _swiftTLAState_fairness = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_fairness
+        }
+    }
 
     /// Only the holder asks: the graph and promises the groups to judge come from.
     mutating func load(graph: StateGraph, fairness: Fairness) {
@@ -149,21 +169,17 @@ struct GroupJudge {
         return failing.isEmpty ? 0 : failing[0]
     }
 
-    struct State {
-        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var fairness = Fairness(strong: [], takes: [], enabled: [])
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var graph : StateGraph
+        var fairness : Fairness
         public init(graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), fairness: Fairness = Fairness(strong: [], takes: [], enabled: [])) {
             self.graph = graph
             self.fairness = fairness
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.graph: .init(swiftName: "graph", formalName: "graph"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.graph: "graph", \State.fairness: "fairness"]
         }
@@ -1107,6 +1123,28 @@ struct GroupJudge {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init() {
+        self._swiftTLAState_graph = Self._swiftTLAStart_graph
+        self._swiftTLAState_fairness = Self._swiftTLAStart_fairness
+    }
+
+    init(graph: StateGraph, fairness: Fairness) {
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_fairness = fairness
+    }
+
+    private var _swiftTLAState_graph: StateGraph
+
+    private static var _swiftTLAStart_graph: StateGraph {
+        StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    }
+
+    private var _swiftTLAState_fairness: Fairness
+
+    private static var _swiftTLAStart_fairness: Fairness {
+        Fairness(strong: [], takes: [], enabled: [])
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, fairness _field1: @escaping (_Source) throws -> Fairness,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1131,7 +1169,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("0a64328ddd55da6cd44f823e12ae915eefc005da390c50ce19bd2510116f15ee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2fe0396d4800c648633dd73086ee08f4b48780fcc9bede7971b934f65b51d556", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1163,16 +1201,13 @@ struct GroupJudge {
     }
 }
 
-extension GroupJudge.State: SwiftTLA._AuthoredModelState {
-}
-
 extension GroupJudge: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension GroupJudge {
     init(_swiftTLALoading _swiftTLAState: State) {
-        self.`graph` = _swiftTLAState.`graph`
-        self.`fairness` = _swiftTLAState.`fairness`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_fairness` = _swiftTLAState.`fairness`
     }
 }
 

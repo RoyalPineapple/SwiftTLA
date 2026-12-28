@@ -170,10 +170,7 @@ struct TemporalJudge {
         }
     }
 
-    private(set) var paths: PathSearch = PathSearch() {
-        @storageRestrictions(initializes: _paths) init(initialValue) {
-            _paths = initialValue
-        }
+    private(set) var paths: PathSearch {
         get {
             _paths
         }
@@ -193,10 +190,7 @@ struct TemporalJudge {
     }
 
     private var _paths: PathSearch
-    private(set) var loops: FairLoopSearch = FairLoopSearch() {
-        @storageRestrictions(initializes: _loops) init(initialValue) {
-            _loops = initialValue
-        }
+    private(set) var loops: FairLoopSearch {
         get {
             _loops
         }
@@ -216,10 +210,7 @@ struct TemporalJudge {
     }
 
     private var _loops: FairLoopSearch
-    private(set) var lassos: LassoSearch = LassoSearch() {
-        @storageRestrictions(initializes: _lassos) init(initialValue) {
-            _lassos = initialValue
-        }
+    private(set) var lassos: LassoSearch {
         get {
             _lassos
         }
@@ -240,38 +231,326 @@ struct TemporalJudge {
 
     private var _lassos: LassoSearch
 
-    private(set) var phase: Phase = .idle
-    private(set) var asking = false
-    private(set) var cycleRegion: [Bool] = []
-    private(set) var input = TemporalGraph(graph: StateGraph(count: 0, offsets: [0], targets: [], initial: []),
-        fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [], actionRanks: [])
-    private(set) var formula: [TemporalClause] = []
-    private(set) var safety = false
-    private(set) var available = false
-    private(set) var stack: [TemporalFrame] = []
-    private(set) var cursor = 0
-    private(set) var skipping = 0
-    private(set) var returning = false
-    private(set) var current = 0
-    private(set) var roots: [Int] = []
-    private(set) var reachable: [Bool] = []
-    private(set) var node = TemporalNode(kind: .all, children: 0, states: [], moves: [], trigger: [])
-    private(set) var negative: [Bool] = []
-    private(set) var triggers: [Bool] = []
-    private(set) var inhabited = false
-    private(set) var fair: [Set<Int>] = []
-    private(set) var rejected: [Set<Int>] = []
-    private(set) var offsets: [Int] = [0]
-    private(set) var targets: [Int] = []
-    private(set) var takes: [Bool] = []
-    private(set) var source = 0
-    private(set) var edge = 0
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) var asking: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_asking
+        }
+        set {
+            _swiftTLAState_asking = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_asking
+        }
+    }
+    private(set) var cycleRegion: [Bool] {
+        get {
+            _swiftTLAState_cycleRegion
+        }
+        set {
+            _swiftTLAState_cycleRegion = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cycleRegion
+        }
+    }
+    private(set) var input: TemporalGraph {
+        get {
+            _swiftTLAState_input
+        }
+        set {
+            _swiftTLAState_input = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_input
+        }
+    }
+    private(set) var formula: [TemporalClause] {
+        get {
+            _swiftTLAState_formula
+        }
+        set {
+            _swiftTLAState_formula = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_formula
+        }
+    }
+    private(set) var safety: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_safety
+        }
+        set {
+            _swiftTLAState_safety = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_safety
+        }
+    }
+    private(set) var available: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_available
+        }
+        set {
+            _swiftTLAState_available = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_available
+        }
+    }
+    private(set) var stack: [TemporalFrame] {
+        get {
+            _swiftTLAState_stack
+        }
+        set {
+            _swiftTLAState_stack = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_stack
+        }
+    }
+    private(set) var cursor: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_cursor
+        }
+        set {
+            _swiftTLAState_cursor = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cursor
+        }
+    }
+    private(set) var skipping: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_skipping
+        }
+        set {
+            _swiftTLAState_skipping = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_skipping
+        }
+    }
+    private(set) var returning: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_returning
+        }
+        set {
+            _swiftTLAState_returning = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_returning
+        }
+    }
+    private(set) var current: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_current
+        }
+        set {
+            _swiftTLAState_current = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_current
+        }
+    }
+    private(set) var roots: [Int] {
+        get {
+            _swiftTLAState_roots
+        }
+        set {
+            _swiftTLAState_roots = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_roots
+        }
+    }
+    private(set) var reachable: [Bool] {
+        get {
+            _swiftTLAState_reachable
+        }
+        set {
+            _swiftTLAState_reachable = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_reachable
+        }
+    }
+    private(set) var node: TemporalNode {
+        get {
+            _swiftTLAState_node
+        }
+        set {
+            _swiftTLAState_node = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_node
+        }
+    }
+    private(set) var negative: [Bool] {
+        get {
+            _swiftTLAState_negative
+        }
+        set {
+            _swiftTLAState_negative = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_negative
+        }
+    }
+    private(set) var triggers: [Bool] {
+        get {
+            _swiftTLAState_triggers
+        }
+        set {
+            _swiftTLAState_triggers = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_triggers
+        }
+    }
+    private(set) var inhabited: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_inhabited
+        }
+        set {
+            _swiftTLAState_inhabited = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_inhabited
+        }
+    }
+    private(set) var fair: [Set<Int>] {
+        get {
+            _swiftTLAState_fair
+        }
+        set {
+            _swiftTLAState_fair = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_fair
+        }
+    }
+    private(set) var rejected: [Set<Int>] {
+        get {
+            _swiftTLAState_rejected
+        }
+        set {
+            _swiftTLAState_rejected = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_rejected
+        }
+    }
+    private(set) var offsets: [Int] {
+        get {
+            _swiftTLAState_offsets
+        }
+        set {
+            _swiftTLAState_offsets = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_offsets
+        }
+    }
+    private(set) var targets: [Int] {
+        get {
+            _swiftTLAState_targets
+        }
+        set {
+            _swiftTLAState_targets = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_targets
+        }
+    }
+    private(set) var takes: [Bool] {
+        get {
+            _swiftTLAState_takes
+        }
+        set {
+            _swiftTLAState_takes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_takes
+        }
+    }
+    private(set) var source: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_source
+        }
+        set {
+            _swiftTLAState_source = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_source
+        }
+    }
+    private(set) var edge: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
     /// Root index for separate prefix searches, or completed layer count in a single-root safety scan.
-    private(set) var start = 0
-    private(set) var suffix = Trace(path: [], loop: [], edges: [])
-    private(set) var best = Trace(path: [], loop: [], edges: [])
-    private(set) var result = TemporalResult(status: .satisfied, trace: Trace(path: [], loop: [], edges: []),
-        conjunct: 0, fair: [], rejected: [], reportsFairness: false)
+    private(set) var start: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_start
+        }
+        set {
+            _swiftTLAState_start = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_start
+        }
+    }
+    private(set) var suffix: Trace {
+        get {
+            _swiftTLAState_suffix
+        }
+        set {
+            _swiftTLAState_suffix = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_suffix
+        }
+    }
+    private(set) var best: Trace {
+        get {
+            _swiftTLAState_best
+        }
+        set {
+            _swiftTLAState_best = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_best
+        }
+    }
+    private(set) var result: TemporalResult {
+        get {
+            _swiftTLAState_result
+        }
+        set {
+            _swiftTLAState_result = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_result
+        }
+    }
 
     var allStates: [Bool] { Array(repeating: true, count: input.graph.count) }
     var allMoves: [Bool] { Array(repeating: true, count: input.graph.targets.count) }
@@ -740,42 +1019,39 @@ struct TemporalJudge {
         (phase != .reading && phase != .readTrigger) || (current > 0 && current <= formula.count)
     }
 
-    struct State {
-        var phase: Phase = .idle
-        var asking = false
-        var cycleRegion: [Bool] = []
-        var input = TemporalGraph(graph: StateGraph(count: 0, offsets: [0], targets: [], initial: []),
-            fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [], actionRanks: [])
-        var formula: [TemporalClause] = []
-        var safety = false
-        var available = false
-        var stack: [TemporalFrame] = []
-        var cursor = 0
-        var skipping = 0
-        var returning = false
-        var current = 0
-        var roots: [Int] = []
-        var reachable: [Bool] = []
-        var node = TemporalNode(kind: .all, children: 0, states: [], moves: [], trigger: [])
-        var negative: [Bool] = []
-        var triggers: [Bool] = []
-        var inhabited = false
-        var fair: [Set<Int>] = []
-        var rejected: [Set<Int>] = []
-        var offsets: [Int] = [0]
-        var targets: [Int] = []
-        var takes: [Bool] = []
-        var source = 0
-        var edge = 0
-        var start = 0
-        var suffix = Trace(path: [], loop: [], edges: [])
-        var best = Trace(path: [], loop: [], edges: [])
-        var result = TemporalResult(status: .satisfied, trace: Trace(path: [], loop: [], edges: []),
-            conjunct: 0, fair: [], rejected: [], reportsFairness: false)
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var asking : SwiftTLA.TLAValue.BooleanLiteralType
+        var cycleRegion: [Bool]
+        var input : TemporalGraph
+        var formula: [TemporalClause]
+        var safety : SwiftTLA.TLAValue.BooleanLiteralType
+        var available : SwiftTLA.TLAValue.BooleanLiteralType
+        var stack: [TemporalFrame]
+        var cursor : SwiftTLA.TLAValue.IntegerLiteralType
+        var skipping : SwiftTLA.TLAValue.IntegerLiteralType
+        var returning : SwiftTLA.TLAValue.BooleanLiteralType
+        var current : SwiftTLA.TLAValue.IntegerLiteralType
+        var roots: [Int]
+        var reachable: [Bool]
+        var node : TemporalNode
+        var negative: [Bool]
+        var triggers: [Bool]
+        var inhabited : SwiftTLA.TLAValue.BooleanLiteralType
+        var fair: [Set<Int>]
+        var rejected: [Set<Int>]
+        var offsets: [Int]
+        var targets: [Int]
+        var takes: [Bool]
+        var source : SwiftTLA.TLAValue.IntegerLiteralType
+        var edge : SwiftTLA.TLAValue.IntegerLiteralType
+        var start : SwiftTLA.TLAValue.IntegerLiteralType
+        var suffix : Trace
+        var best : Trace
+        var result : TemporalResult
         public init(phase: Phase = .idle, asking: SwiftTLA.TLAValue.BooleanLiteralType = false, cycleRegion: [Bool] = [], input: TemporalGraph = TemporalGraph(graph: StateGraph(count: 0, offsets: [0], targets: [], initial: []),
-                    fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [], actionRanks: []), formula: [TemporalClause] = [], safety: SwiftTLA.TLAValue.BooleanLiteralType = false, available: SwiftTLA.TLAValue.BooleanLiteralType = false, stack: [TemporalFrame] = [], cursor: SwiftTLA.TLAValue.IntegerLiteralType = 0, skipping: SwiftTLA.TLAValue.IntegerLiteralType = 0, returning: SwiftTLA.TLAValue.BooleanLiteralType = false, current: SwiftTLA.TLAValue.IntegerLiteralType = 0, roots: [Int] = [], reachable: [Bool] = [], node: TemporalNode = TemporalNode(kind: .all, children: 0, states: [], moves: [], trigger: []), negative: [Bool] = [], triggers: [Bool] = [], inhabited: SwiftTLA.TLAValue.BooleanLiteralType = false, fair: [Set<Int>] = [], rejected: [Set<Int>] = [], offsets: [Int] = [0], targets: [Int] = [], takes: [Bool] = [], source: SwiftTLA.TLAValue.IntegerLiteralType = 0, edge: SwiftTLA.TLAValue.IntegerLiteralType = 0, start: SwiftTLA.TLAValue.IntegerLiteralType = 0, suffix: Trace = Trace(path: [], loop: [], edges: []), best: Trace = Trace(path: [], loop: [], edges: []), result: TemporalResult = TemporalResult(status: .satisfied, trace: Trace(path: [], loop: [], edges: []),
-                    conjunct: 0, fair: [], rejected: [], reportsFairness: false)) {
+                fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [], actionRanks: []), formula: [TemporalClause] = [], safety: SwiftTLA.TLAValue.BooleanLiteralType = false, available: SwiftTLA.TLAValue.BooleanLiteralType = false, stack: [TemporalFrame] = [], cursor: SwiftTLA.TLAValue.IntegerLiteralType = 0, skipping: SwiftTLA.TLAValue.IntegerLiteralType = 0, returning: SwiftTLA.TLAValue.BooleanLiteralType = false, current: SwiftTLA.TLAValue.IntegerLiteralType = 0, roots: [Int] = [], reachable: [Bool] = [], node: TemporalNode = TemporalNode(kind: .all, children: 0, states: [], moves: [], trigger: []), negative: [Bool] = [], triggers: [Bool] = [], inhabited: SwiftTLA.TLAValue.BooleanLiteralType = false, fair: [Set<Int>] = [], rejected: [Set<Int>] = [], offsets: [Int] = [0], targets: [Int] = [], takes: [Bool] = [], source: SwiftTLA.TLAValue.IntegerLiteralType = 0, edge: SwiftTLA.TLAValue.IntegerLiteralType = 0, start: SwiftTLA.TLAValue.IntegerLiteralType = 0, suffix: Trace = Trace(path: [], loop: [], edges: []), best: Trace = Trace(path: [], loop: [], edges: []), result: TemporalResult = TemporalResult(status: .satisfied, trace: Trace(path: [], loop: [], edges: []),
+                conjunct: 0, fair: [], rejected: [], reportsFairness: false)) {
             self.phase = phase
             self.asking = asking
             self.cycleRegion = cycleRegion
@@ -806,13 +1082,10 @@ struct TemporalJudge {
             self.best = best
             self.result = result
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.asking: .init(swiftName: "asking", formalName: "asking"), \State.cycleRegion: .init(swiftName: "cycleRegion", formalName: "cycleRegion"), \State.input: .init(swiftName: "input", formalName: "input"), \State.formula: .init(swiftName: "formula", formalName: "formula"), \State.safety: .init(swiftName: "safety", formalName: "safety"), \State.available: .init(swiftName: "available", formalName: "available"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.skipping: .init(swiftName: "skipping", formalName: "skipping"), \State.returning: .init(swiftName: "returning", formalName: "returning"), \State.current: .init(swiftName: "current", formalName: "current"), \State.roots: .init(swiftName: "roots", formalName: "roots"), \State.reachable: .init(swiftName: "reachable", formalName: "reachable"), \State.node: .init(swiftName: "node", formalName: "node"), \State.negative: .init(swiftName: "negative", formalName: "negative"), \State.triggers: .init(swiftName: "triggers", formalName: "triggers"), \State.inhabited: .init(swiftName: "inhabited", formalName: "inhabited"), \State.fair: .init(swiftName: "fair", formalName: "fair"), \State.rejected: .init(swiftName: "rejected", formalName: "rejected"), \State.offsets: .init(swiftName: "offsets", formalName: "offsets"), \State.targets: .init(swiftName: "targets", formalName: "targets"), \State.takes: .init(swiftName: "takes", formalName: "takes"), \State.source: .init(swiftName: "source", formalName: "source"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.start: .init(swiftName: "start", formalName: "start"), \State.suffix: .init(swiftName: "suffix", formalName: "suffix"), \State.best: .init(swiftName: "best", formalName: "best"), \State.result: .init(swiftName: "result", formalName: "result")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.asking: "asking", \State.cycleRegion: "cycleRegion", \State.input: "input", \State.formula: "formula", \State.safety: "safety", \State.available: "available", \State.stack: "stack", \State.cursor: "cursor", \State.skipping: "skipping", \State.returning: "returning", \State.current: "current", \State.roots: "roots", \State.reachable: "reachable", \State.node: "node", \State.negative: "negative", \State.triggers: "triggers", \State.inhabited: "inhabited", \State.fair: "fair", \State.rejected: "rejected", \State.offsets: "offsets", \State.targets: "targets", \State.takes: "takes", \State.source: "source", \State.edge: "edge", \State.start: "start", \State.suffix: "suffix", \State.best: "best", \State.result: "result"]
         }
@@ -878,6 +1151,18 @@ struct TemporalJudge {
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
+    }
+
+    private static var _swiftTLAStart_paths: PathSearch {
+        PathSearch()
+    }
+
+    private static var _swiftTLAStart_loops: FairLoopSearch {
+        FairLoopSearch()
+    }
+
+    private static var _swiftTLAStart_lassos: LassoSearch {
+        LassoSearch()
     }
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
@@ -1045,7 +1330,7 @@ struct TemporalJudge {
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _model = SwiftTLA._buildAuthoredModel {
+                let _model = SwiftTLA._withInitialBindings([]) {
                     TemporalJudge()
                 }
                 let _start = State(phase: _model.phase, asking: _model.asking, cycleRegion: _model.cycleRegion, input: _model.input, formula: _model.formula, safety: _model.safety, available: _model.available, stack: _model.stack, cursor: _model.cursor, skipping: _model.skipping, returning: _model.returning, current: _model.current, roots: _model.roots, reachable: _model.reachable, node: _model.node, negative: _model.negative, triggers: _model.triggers, inhabited: _model.inhabited, fair: _model.fair, rejected: _model.rejected, offsets: _model.offsets, targets: _model.targets, takes: _model.takes, source: _model.source, edge: _model.edge, start: _model.start, suffix: _model.suffix, best: _model.best, result: _model.result)
@@ -1135,11 +1420,12 @@ struct TemporalJudge {
                 })
 
         }
-        private static func _authoredModel(_ state: Snapshot) throws -> TemporalJudge {
-            var model = SwiftTLA._buildAuthoredModel {
-                TemporalJudge(_swiftTLALoading: state.state)
-            }
+        fileprivate static func _restoreControl(_ state: Snapshot, into model: inout TemporalJudge) {
             model._swiftTLAArriving = state._value__swiftTLA_effects_29
+        }
+        private static func _authoredModel(_ state: Snapshot) throws -> TemporalJudge {
+            var model = TemporalJudge(_swiftTLALoading: state.state)
+            Self._restoreControl(state, into: &model)
             return model
         }
         @_documentation(visibility: internal)
@@ -2432,35 +2718,35 @@ struct TemporalJudge {
     }
 
     private init(_swiftTLAOwned _state: OwnedState) {
-        self.phase = _state.own.phase
-        self.asking = _state.own.asking
-        self.cycleRegion = _state.own.cycleRegion
-        self.input = _state.own.input
-        self.formula = _state.own.formula
-        self.safety = _state.own.safety
-        self.available = _state.own.available
-        self.stack = _state.own.stack
-        self.cursor = _state.own.cursor
-        self.skipping = _state.own.skipping
-        self.returning = _state.own.returning
-        self.current = _state.own.current
-        self.roots = _state.own.roots
-        self.reachable = _state.own.reachable
-        self.node = _state.own.node
-        self.negative = _state.own.negative
-        self.triggers = _state.own.triggers
-        self.inhabited = _state.own.inhabited
-        self.fair = _state.own.fair
-        self.rejected = _state.own.rejected
-        self.offsets = _state.own.offsets
-        self.targets = _state.own.targets
-        self.takes = _state.own.takes
-        self.source = _state.own.source
-        self.edge = _state.own.edge
-        self.start = _state.own.start
-        self.suffix = _state.own.suffix
-        self.best = _state.own.best
-        self.result = _state.own.result
+        self.`_swiftTLAState_phase` = _state.own.phase
+        self.`_swiftTLAState_asking` = _state.own.asking
+        self.`_swiftTLAState_cycleRegion` = _state.own.cycleRegion
+        self.`_swiftTLAState_input` = _state.own.input
+        self.`_swiftTLAState_formula` = _state.own.formula
+        self.`_swiftTLAState_safety` = _state.own.safety
+        self.`_swiftTLAState_available` = _state.own.available
+        self.`_swiftTLAState_stack` = _state.own.stack
+        self.`_swiftTLAState_cursor` = _state.own.cursor
+        self.`_swiftTLAState_skipping` = _state.own.skipping
+        self.`_swiftTLAState_returning` = _state.own.returning
+        self.`_swiftTLAState_current` = _state.own.current
+        self.`_swiftTLAState_roots` = _state.own.roots
+        self.`_swiftTLAState_reachable` = _state.own.reachable
+        self.`_swiftTLAState_node` = _state.own.node
+        self.`_swiftTLAState_negative` = _state.own.negative
+        self.`_swiftTLAState_triggers` = _state.own.triggers
+        self.`_swiftTLAState_inhabited` = _state.own.inhabited
+        self.`_swiftTLAState_fair` = _state.own.fair
+        self.`_swiftTLAState_rejected` = _state.own.rejected
+        self.`_swiftTLAState_offsets` = _state.own.offsets
+        self.`_swiftTLAState_targets` = _state.own.targets
+        self.`_swiftTLAState_takes` = _state.own.takes
+        self.`_swiftTLAState_source` = _state.own.source
+        self.`_swiftTLAState_edge` = _state.own.edge
+        self.`_swiftTLAState_start` = _state.own.start
+        self.`_swiftTLAState_suffix` = _state.own.suffix
+        self.`_swiftTLAState_best` = _state.own.best
+        self.`_swiftTLAState_result` = _state.own.result
         self._paths = PathSearch.Machine._ownedModel(_state.`paths`)
         self._loops = FairLoopSearch.Machine._ownedModel(_state.`loops`)
         self._lassos = LassoSearch.Machine._ownedModel(_state.`lassos`)
@@ -2503,17 +2789,13 @@ struct TemporalJudge {
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-        let _own = try OwnMachine.initialMachines().map {
-            try $0._systemStep().member._systemModel()
-        }
+        let _own = try OwnMachine.initialMachines()
         let _part0 = try PathSearch._initialValues(configuration: .init(), checking: &_checking)
         let _part1 = try FairLoopSearch._initialValues(configuration: .init(), checking: &_checking)
         let _part2 = try LassoSearch._initialValues(configuration: .init(), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
-            var _root = _own[_indices[0]]
-            _root.`_paths` = _part0[_indices[1]]
-            _root.`_loops` = _part1[_indices[2]]
-            _root.`_lassos` = _part2[_indices[3]]
+            var _root = TemporalJudge(_swiftTLASystemLoading: (), _state: _own[_indices[0]].state, paths: _part0[_indices[1]], loops: _part1[_indices[2]], lassos: _part2[_indices[3]])
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
             return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
@@ -2537,9 +2819,7 @@ struct TemporalJudge {
             _OwnedState(own: try parts._ownMachine(as: TemporalJudge.OwnMachine.self).state, paths: try parts._project(1, as: PathSearch.Machine.self, PathSearch.Machine._ownedState), loops: try parts._project(2, as: FairLoopSearch.Machine.self, FairLoopSearch.Machine._ownedState), lassos: try parts._project(3, as: LassoSearch.Machine.self, LassoSearch.Machine._ownedState))
         }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
-            SwiftTLA._buildAuthoredModel {
             Model(_swiftTLAOwned: state)
-        }
         }
         public typealias _Invariant = TemporalJudge.Invariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -2946,16 +3226,16 @@ struct TemporalJudge {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> TemporalJudge {
-            try SwiftTLA._buildAuthoredModel { () throws -> TemporalJudge in
-                var _system = try _models.model(0, as: TemporalJudge.OwnMachine.self)
-                _system.`_paths` = try _models.model(1, as: PathSearch.Machine.self)
-                _system.`_loops` = try _models.model(2, as: FairLoopSearch.Machine.self)
-                _system.`_lassos` = try _models.model(3, as: LassoSearch.Machine.self)
-                if let _idle = _models._isIdle {
-                    _system._swiftTLAIsIdle = _idle
-                }
-                return _system
+            let _owner = try _models._ownMachine(as: TemporalJudge.OwnMachine.self)
+            let _saved1 = try _models.model(1, as: PathSearch.Machine.self)
+            let _saved2 = try _models.model(2, as: FairLoopSearch.Machine.self)
+            let _saved3 = try _models.model(3, as: LassoSearch.Machine.self)
+            var _system = TemporalJudge(_swiftTLASystemLoading: (), _state: _owner.state, paths: _saved1, loops: _saved2, lassos: _saved3)
+            TemporalJudge.OwnMachine._restoreControl(_owner.snapshot, into: &_system)
+            if let _idle = _models._isIdle {
+                _system._swiftTLAIsIdle = _idle
             }
+            return _system
         }
 
 
@@ -3346,41 +3626,249 @@ struct TemporalJudge {
     }
 
     init() {
+        self._paths = Self._swiftTLAStart_paths
+        self._loops = Self._swiftTLAStart_loops
+        self._lassos = Self._swiftTLAStart_lassos
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_asking = Self._swiftTLAStart_asking
+        self._swiftTLAState_cycleRegion = Self._swiftTLAStart_cycleRegion
+        self._swiftTLAState_input = Self._swiftTLAStart_input
+        self._swiftTLAState_formula = Self._swiftTLAStart_formula
+        self._swiftTLAState_safety = Self._swiftTLAStart_safety
+        self._swiftTLAState_available = Self._swiftTLAStart_available
+        self._swiftTLAState_stack = Self._swiftTLAStart_stack
+        self._swiftTLAState_cursor = Self._swiftTLAStart_cursor
+        self._swiftTLAState_skipping = Self._swiftTLAStart_skipping
+        self._swiftTLAState_returning = Self._swiftTLAStart_returning
+        self._swiftTLAState_current = Self._swiftTLAStart_current
+        self._swiftTLAState_roots = Self._swiftTLAStart_roots
+        self._swiftTLAState_reachable = Self._swiftTLAStart_reachable
+        self._swiftTLAState_node = Self._swiftTLAStart_node
+        self._swiftTLAState_negative = Self._swiftTLAStart_negative
+        self._swiftTLAState_triggers = Self._swiftTLAStart_triggers
+        self._swiftTLAState_inhabited = Self._swiftTLAStart_inhabited
+        self._swiftTLAState_fair = Self._swiftTLAStart_fair
+        self._swiftTLAState_rejected = Self._swiftTLAStart_rejected
+        self._swiftTLAState_offsets = Self._swiftTLAStart_offsets
+        self._swiftTLAState_targets = Self._swiftTLAStart_targets
+        self._swiftTLAState_takes = Self._swiftTLAStart_takes
+        self._swiftTLAState_source = Self._swiftTLAStart_source
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
+        self._swiftTLAState_start = Self._swiftTLAStart_start
+        self._swiftTLAState_suffix = Self._swiftTLAStart_suffix
+        self._swiftTLAState_best = Self._swiftTLAStart_best
+        self._swiftTLAState_result = Self._swiftTLAStart_result
     }
 
     init(paths: PathSearch, loops: FairLoopSearch, lassos: LassoSearch, phase: Phase, asking: SwiftTLA.TLAValue.BooleanLiteralType, cycleRegion: [Bool], input: TemporalGraph, formula: [TemporalClause], safety: SwiftTLA.TLAValue.BooleanLiteralType, available: SwiftTLA.TLAValue.BooleanLiteralType, stack: [TemporalFrame], cursor: SwiftTLA.TLAValue.IntegerLiteralType, skipping: SwiftTLA.TLAValue.IntegerLiteralType, returning: SwiftTLA.TLAValue.BooleanLiteralType, current: SwiftTLA.TLAValue.IntegerLiteralType, roots: [Int], reachable: [Bool], node: TemporalNode, negative: [Bool], triggers: [Bool], inhabited: SwiftTLA.TLAValue.BooleanLiteralType, fair: [Set<Int>], rejected: [Set<Int>], offsets: [Int], targets: [Int], takes: [Bool], source: SwiftTLA.TLAValue.IntegerLiteralType, edge: SwiftTLA.TLAValue.IntegerLiteralType, start: SwiftTLA.TLAValue.IntegerLiteralType, suffix: Trace, best: Trace, result: TemporalResult) {
         self._paths = paths
         self._loops = loops
         self._lassos = lassos
-        self.phase = phase
-        self.asking = asking
-        self.cycleRegion = cycleRegion
-        self.input = input
-        self.formula = formula
-        self.safety = safety
-        self.available = available
-        self.stack = stack
-        self.cursor = cursor
-        self.skipping = skipping
-        self.returning = returning
-        self.current = current
-        self.roots = roots
-        self.reachable = reachable
-        self.node = node
-        self.negative = negative
-        self.triggers = triggers
-        self.inhabited = inhabited
-        self.fair = fair
-        self.rejected = rejected
-        self.offsets = offsets
-        self.targets = targets
-        self.takes = takes
-        self.source = source
-        self.edge = edge
-        self.start = start
-        self.suffix = suffix
-        self.best = best
-        self.result = result
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_asking = asking
+        self._swiftTLAState_cycleRegion = cycleRegion
+        self._swiftTLAState_input = input
+        self._swiftTLAState_formula = formula
+        self._swiftTLAState_safety = safety
+        self._swiftTLAState_available = available
+        self._swiftTLAState_stack = stack
+        self._swiftTLAState_cursor = cursor
+        self._swiftTLAState_skipping = skipping
+        self._swiftTLAState_returning = returning
+        self._swiftTLAState_current = current
+        self._swiftTLAState_roots = roots
+        self._swiftTLAState_reachable = reachable
+        self._swiftTLAState_node = node
+        self._swiftTLAState_negative = negative
+        self._swiftTLAState_triggers = triggers
+        self._swiftTLAState_inhabited = inhabited
+        self._swiftTLAState_fair = fair
+        self._swiftTLAState_rejected = rejected
+        self._swiftTLAState_offsets = offsets
+        self._swiftTLAState_targets = targets
+        self._swiftTLAState_takes = takes
+        self._swiftTLAState_source = source
+        self._swiftTLAState_edge = edge
+        self._swiftTLAState_start = start
+        self._swiftTLAState_suffix = suffix
+        self._swiftTLAState_best = best
+        self._swiftTLAState_result = result
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .idle
+    }
+
+    private var _swiftTLAState_asking: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_asking: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_cycleRegion: [Bool]
+
+    private static var _swiftTLAStart_cycleRegion: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_input: TemporalGraph
+
+    private static var _swiftTLAStart_input: TemporalGraph {
+        TemporalGraph(graph: StateGraph(count: 0, offsets: [0], targets: [], initial: []),
+                fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [], actionRanks: [])
+    }
+
+    private var _swiftTLAState_formula: [TemporalClause]
+
+    private static var _swiftTLAStart_formula: [TemporalClause] {
+        []
+    }
+
+    private var _swiftTLAState_safety: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_safety: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_available: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_available: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_stack: [TemporalFrame]
+
+    private static var _swiftTLAStart_stack: [TemporalFrame] {
+        []
+    }
+
+    private var _swiftTLAState_cursor: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_cursor: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_skipping: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_skipping: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_returning: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_returning: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_current: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_current: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_roots: [Int]
+
+    private static var _swiftTLAStart_roots: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_reachable: [Bool]
+
+    private static var _swiftTLAStart_reachable: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_node: TemporalNode
+
+    private static var _swiftTLAStart_node: TemporalNode {
+        TemporalNode(kind: .all, children: 0, states: [], moves: [], trigger: [])
+    }
+
+    private var _swiftTLAState_negative: [Bool]
+
+    private static var _swiftTLAStart_negative: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_triggers: [Bool]
+
+    private static var _swiftTLAStart_triggers: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_inhabited: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_inhabited: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_fair: [Set<Int>]
+
+    private static var _swiftTLAStart_fair: [Set<Int>] {
+        []
+    }
+
+    private var _swiftTLAState_rejected: [Set<Int>]
+
+    private static var _swiftTLAStart_rejected: [Set<Int>] {
+        []
+    }
+
+    private var _swiftTLAState_offsets: [Int]
+
+    private static var _swiftTLAStart_offsets: [Int] {
+        [0]
+    }
+
+    private var _swiftTLAState_targets: [Int]
+
+    private static var _swiftTLAStart_targets: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_takes: [Bool]
+
+    private static var _swiftTLAStart_takes: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_source: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_source: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_edge: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_edge: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_start: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_start: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_suffix: Trace
+
+    private static var _swiftTLAStart_suffix: Trace {
+        Trace(path: [], loop: [], edges: [])
+    }
+
+    private var _swiftTLAState_best: Trace
+
+    private static var _swiftTLAStart_best: Trace {
+        Trace(path: [], loop: [], edges: [])
+    }
+
+    private var _swiftTLAState_result: TemporalResult
+
+    private static var _swiftTLAStart_result: TemporalResult {
+        TemporalResult(status: .satisfied, trace: Trace(path: [], loop: [], edges: []),
+                conjunct: 0, fair: [], rejected: [], reportsFairness: false)
     }
 
     @_documentation(visibility: internal)
@@ -3396,7 +3884,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("3f7658cdb3753578cb47b04b7bad696abe5097fbcf0a75b4ca9d727883015273", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("077b0be61f61abf9d79bbd7b13d28456c5ae083732369c2653adb5874419be42", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3437,9 +3925,6 @@ struct TemporalJudge {
 extension TemporalJudge.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension TemporalJudge.State: SwiftTLA._AuthoredModelState {
-}
-
 extension TemporalJudge: SwiftTLA.SystemMemberModel {
 }
 
@@ -3450,36 +3935,76 @@ extension TemporalJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension TemporalJudge {
+    fileprivate init(_swiftTLASystemLoading _: Swift.Void, _state _swiftTLAState: State, paths _swiftTLAMember0: PathSearch, loops _swiftTLAMember1: FairLoopSearch, lassos _swiftTLAMember2: LassoSearch) {
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_asking` = _swiftTLAState.`asking`
+        self.`_swiftTLAState_cycleRegion` = _swiftTLAState.`cycleRegion`
+        self.`_swiftTLAState_input` = _swiftTLAState.`input`
+        self.`_swiftTLAState_formula` = _swiftTLAState.`formula`
+        self.`_swiftTLAState_safety` = _swiftTLAState.`safety`
+        self.`_swiftTLAState_available` = _swiftTLAState.`available`
+        self.`_swiftTLAState_stack` = _swiftTLAState.`stack`
+        self.`_swiftTLAState_cursor` = _swiftTLAState.`cursor`
+        self.`_swiftTLAState_skipping` = _swiftTLAState.`skipping`
+        self.`_swiftTLAState_returning` = _swiftTLAState.`returning`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_roots` = _swiftTLAState.`roots`
+        self.`_swiftTLAState_reachable` = _swiftTLAState.`reachable`
+        self.`_swiftTLAState_node` = _swiftTLAState.`node`
+        self.`_swiftTLAState_negative` = _swiftTLAState.`negative`
+        self.`_swiftTLAState_triggers` = _swiftTLAState.`triggers`
+        self.`_swiftTLAState_inhabited` = _swiftTLAState.`inhabited`
+        self.`_swiftTLAState_fair` = _swiftTLAState.`fair`
+        self.`_swiftTLAState_rejected` = _swiftTLAState.`rejected`
+        self.`_swiftTLAState_offsets` = _swiftTLAState.`offsets`
+        self.`_swiftTLAState_targets` = _swiftTLAState.`targets`
+        self.`_swiftTLAState_takes` = _swiftTLAState.`takes`
+        self.`_swiftTLAState_source` = _swiftTLAState.`source`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_start` = _swiftTLAState.`start`
+        self.`_swiftTLAState_suffix` = _swiftTLAState.`suffix`
+        self.`_swiftTLAState_best` = _swiftTLAState.`best`
+        self.`_swiftTLAState_result` = _swiftTLAState.`result`
+        self.`_paths` = _swiftTLAMember0
+        self.`_loops` = _swiftTLAMember1
+        self.`_lassos` = _swiftTLAMember2
+    }
+}
+
+extension TemporalJudge {
     private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`asking` = _swiftTLAState.`asking`
-        self.`cycleRegion` = _swiftTLAState.`cycleRegion`
-        self.`input` = _swiftTLAState.`input`
-        self.`formula` = _swiftTLAState.`formula`
-        self.`safety` = _swiftTLAState.`safety`
-        self.`available` = _swiftTLAState.`available`
-        self.`stack` = _swiftTLAState.`stack`
-        self.`cursor` = _swiftTLAState.`cursor`
-        self.`skipping` = _swiftTLAState.`skipping`
-        self.`returning` = _swiftTLAState.`returning`
-        self.`current` = _swiftTLAState.`current`
-        self.`roots` = _swiftTLAState.`roots`
-        self.`reachable` = _swiftTLAState.`reachable`
-        self.`node` = _swiftTLAState.`node`
-        self.`negative` = _swiftTLAState.`negative`
-        self.`triggers` = _swiftTLAState.`triggers`
-        self.`inhabited` = _swiftTLAState.`inhabited`
-        self.`fair` = _swiftTLAState.`fair`
-        self.`rejected` = _swiftTLAState.`rejected`
-        self.`offsets` = _swiftTLAState.`offsets`
-        self.`targets` = _swiftTLAState.`targets`
-        self.`takes` = _swiftTLAState.`takes`
-        self.`source` = _swiftTLAState.`source`
-        self.`edge` = _swiftTLAState.`edge`
-        self.`start` = _swiftTLAState.`start`
-        self.`suffix` = _swiftTLAState.`suffix`
-        self.`best` = _swiftTLAState.`best`
-        self.`result` = _swiftTLAState.`result`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_asking` = _swiftTLAState.`asking`
+        self.`_swiftTLAState_cycleRegion` = _swiftTLAState.`cycleRegion`
+        self.`_swiftTLAState_input` = _swiftTLAState.`input`
+        self.`_swiftTLAState_formula` = _swiftTLAState.`formula`
+        self.`_swiftTLAState_safety` = _swiftTLAState.`safety`
+        self.`_swiftTLAState_available` = _swiftTLAState.`available`
+        self.`_swiftTLAState_stack` = _swiftTLAState.`stack`
+        self.`_swiftTLAState_cursor` = _swiftTLAState.`cursor`
+        self.`_swiftTLAState_skipping` = _swiftTLAState.`skipping`
+        self.`_swiftTLAState_returning` = _swiftTLAState.`returning`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_roots` = _swiftTLAState.`roots`
+        self.`_swiftTLAState_reachable` = _swiftTLAState.`reachable`
+        self.`_swiftTLAState_node` = _swiftTLAState.`node`
+        self.`_swiftTLAState_negative` = _swiftTLAState.`negative`
+        self.`_swiftTLAState_triggers` = _swiftTLAState.`triggers`
+        self.`_swiftTLAState_inhabited` = _swiftTLAState.`inhabited`
+        self.`_swiftTLAState_fair` = _swiftTLAState.`fair`
+        self.`_swiftTLAState_rejected` = _swiftTLAState.`rejected`
+        self.`_swiftTLAState_offsets` = _swiftTLAState.`offsets`
+        self.`_swiftTLAState_targets` = _swiftTLAState.`targets`
+        self.`_swiftTLAState_takes` = _swiftTLAState.`takes`
+        self.`_swiftTLAState_source` = _swiftTLAState.`source`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_start` = _swiftTLAState.`start`
+        self.`_swiftTLAState_suffix` = _swiftTLAState.`suffix`
+        self.`_swiftTLAState_best` = _swiftTLAState.`best`
+        self.`_swiftTLAState_result` = _swiftTLAState.`result`
+        self._paths = Self._swiftTLAStart_paths
+        self._loops = Self._swiftTLAStart_loops
+        self._lassos = Self._swiftTLAStart_lassos
         if let _swiftTLALoadedPosition {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }

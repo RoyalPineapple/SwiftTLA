@@ -311,10 +311,7 @@ struct ArrivalReview {
     let stopOnViolation: Bool
     let stopOnReachability: Bool
 
-    private(set) var review: ClaimReview = ClaimReview() {
-        @storageRestrictions(initializes: _review) init(initialValue) {
-            _review = initialValue
-        }
+    private(set) var review: ClaimReview {
         get {
             _review
         }
@@ -335,19 +332,86 @@ struct ArrivalReview {
 
     private var _review: ClaimReview
 
-    private(set) var phase: Phase = .idle
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
     /// A constraint excludes this successor: its claims are checked, and then it is skipped.
-    private(set) var excluded = false
+    private(set) var excluded: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_excluded
+        }
+        set {
+            _swiftTLAState_excluded = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_excluded
+        }
+    }
     /// An initial state is being reviewed.
-    private(set) var initial = false
+    private(set) var initial: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_initial
+        }
+        set {
+            _swiftTLAState_initial = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_initial
+        }
+    }
     /// The identity was seen before, and whether this arrival moved to another representative.
     var known: Bool { seenState > 0 }
-    private(set) var redirected = false
-    private(set) var decision: Decision = .none
+    private(set) var redirected: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_redirected
+        }
+        set {
+            _swiftTLAState_redirected = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_redirected
+        }
+    }
+    private(set) var decision: Decision {
+        get {
+            _swiftTLAState_decision
+        }
+        set {
+            _swiftTLAState_decision = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_decision
+        }
+    }
     /// The state a seen arrival is.
-    private(set) var seenState: Int = 0
+    private(set) var seenState: Int {
+        get {
+            _swiftTLAState_seenState
+        }
+        set {
+            _swiftTLAState_seenState = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_seenState
+        }
+    }
 
     init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool) {
+        self._review = Self._swiftTLAStart_review
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_excluded = Self._swiftTLAStart_excluded
+        self._swiftTLAState_initial = Self._swiftTLAStart_initial
+        self._swiftTLAState_redirected = Self._swiftTLAStart_redirected
+        self._swiftTLAState_decision = Self._swiftTLAStart_decision
+        self._swiftTLAState_seenState = Self._swiftTLAStart_seenState
         self.usesView = usesView
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
@@ -512,14 +576,13 @@ struct ArrivalReview {
     /// An initial state or a view may redirect an arrival to another concrete representative.
     var probesOnlyRedirects: Bool { phase != .probing || ((initial || usesView) && redirected) }
 
-    struct State {
-        var phase: Phase = .idle
-        var excluded = false
-        var initial = false
-        var redirected = false
-        var decision: Decision = .none
-        var seenState: Int = 0
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var excluded : SwiftTLA.TLAValue.BooleanLiteralType
+        var initial : SwiftTLA.TLAValue.BooleanLiteralType
+        var redirected : SwiftTLA.TLAValue.BooleanLiteralType
+        var decision: Decision
+        var seenState: Int
         public init(phase: Phase = .idle, excluded: SwiftTLA.TLAValue.BooleanLiteralType = false, initial: SwiftTLA.TLAValue.BooleanLiteralType = false, redirected: SwiftTLA.TLAValue.BooleanLiteralType = false, decision: Decision = .none, seenState: Int = 0) {
             self.phase = phase
             self.excluded = excluded
@@ -528,13 +591,10 @@ struct ArrivalReview {
             self.decision = decision
             self.seenState = seenState
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.excluded: .init(swiftName: "excluded", formalName: "excluded"), \State.initial: .init(swiftName: "initial", formalName: "initial"), \State.redirected: .init(swiftName: "redirected", formalName: "redirected"), \State.decision: .init(swiftName: "decision", formalName: "decision"), \State.seenState: .init(swiftName: "seenState", formalName: "seenState")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.excluded: "excluded", \State.initial: "initial", \State.redirected: "redirected", \State.decision: "decision", \State.seenState: "seenState"]
         }
@@ -590,6 +650,10 @@ struct ArrivalReview {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    private static var _swiftTLAStart_review: ClaimReview {
+        ClaimReview()
+    }
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = ClaimReview._SwiftTLAHoldable.self
@@ -731,7 +795,7 @@ struct ArrivalReview {
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _model = SwiftTLA._buildAuthoredModel {
+                let _model = SwiftTLA._withInitialBindings([]) {
                     ArrivalReview(usesView: configuration.`usesView`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`)
                 }
                 let _start = State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState)
@@ -901,11 +965,12 @@ struct ArrivalReview {
                 })
 
         }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ArrivalReview {
-            var model = SwiftTLA._buildAuthoredModel {
-                ArrivalReview(_swiftTLALoading: state.state, configuration: configuration)
-            }
+        fileprivate static func _restoreControl(_ state: Snapshot, into model: inout ArrivalReview) {
             model._swiftTLAArriving = state._value__swiftTLA_effects_6
+        }
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ArrivalReview {
+            var model = ArrivalReview(_swiftTLALoading: state.state, configuration: configuration)
+            Self._restoreControl(state, into: &model)
             return model
         }
         @_documentation(visibility: internal)
@@ -1879,10 +1944,12 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-        let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
+        let _own = try OwnMachine.initialMachines(configuration: _configuration)
         let _part0 = try ClaimReview._initialValues(configuration: .init(), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
-            ArrivalReview(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], review: _part0[_indices[1]])
+            var _root = ArrivalReview(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]].state, review: _part0[_indices[1]])
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
+            return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
             $0
@@ -2720,14 +2787,15 @@ struct ArrivalReview {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> ArrivalReview {
-            try SwiftTLA._buildAuthoredModel { () throws -> ArrivalReview in
-                var _system = ArrivalReview(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self), _state: try _models._ownMachine(as: ArrivalReview.OwnMachine.self).state, review: try _models.model(1, as: ClaimReview.Machine.self))
-
-                if let _idle = _models._isIdle {
-                    _system._swiftTLAIsIdle = _idle
-                }
-                return _system
+            let _owner = try _models._ownMachine(as: ArrivalReview.OwnMachine.self)
+            let _configuration = try _models._configuration(as: Configuration.self)
+            let _saved1 = try _models.model(1, as: ClaimReview.Machine.self)
+            var _system = ArrivalReview(_swiftTLASystemLoading: _configuration, _state: _owner.state, review: _saved1)
+            ArrivalReview.OwnMachine._restoreControl(_owner.snapshot, into: &_system)
+            if let _idle = _models._isIdle {
+                _system._swiftTLAIsIdle = _idle
             }
+            return _system
         }
 
 
@@ -3023,12 +3091,48 @@ struct ArrivalReview {
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         self._review = review
-        self.phase = phase
-        self.excluded = excluded
-        self.initial = initial
-        self.redirected = redirected
-        self.decision = decision
-        self.seenState = seenState
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_excluded = excluded
+        self._swiftTLAState_initial = initial
+        self._swiftTLAState_redirected = redirected
+        self._swiftTLAState_decision = decision
+        self._swiftTLAState_seenState = seenState
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .idle
+    }
+
+    private var _swiftTLAState_excluded: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_excluded: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_initial: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_initial: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_redirected: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_redirected: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_decision: Decision
+
+    private static var _swiftTLAStart_decision: Decision {
+        .none
+    }
+
+    private var _swiftTLAState_seenState: Int
+
+    private static var _swiftTLAStart_seenState: Int {
+        0
     }
 
     private func _swiftTLADomain_arrive_0() -> [Bool] {
@@ -3103,7 +3207,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("6980721ee47ca9b24a0c4b764915de51324ca91f411d9edfc7a651a128cb2a1f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("f7416f6424ec23f7119363e8b1534ef75bec28719bd58f3fbdeea62112e8ace5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3143,9 +3247,6 @@ extension ArrivalReview.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCol
 extension ArrivalReview.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ArrivalReview.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ArrivalReview: SwiftTLA.SystemMemberModel {
 }
 
@@ -3157,12 +3258,12 @@ extension ArrivalReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 
 extension ArrivalReview {
     fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, review _swiftTLAMember0: ClaimReview) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`excluded` = _swiftTLAState.`excluded`
-        self.`initial` = _swiftTLAState.`initial`
-        self.`redirected` = _swiftTLAState.`redirected`
-        self.`decision` = _swiftTLAState.`decision`
-        self.`seenState` = _swiftTLAState.`seenState`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_excluded` = _swiftTLAState.`excluded`
+        self.`_swiftTLAState_initial` = _swiftTLAState.`initial`
+        self.`_swiftTLAState_redirected` = _swiftTLAState.`redirected`
+        self.`_swiftTLAState_decision` = _swiftTLAState.`decision`
+        self.`_swiftTLAState_seenState` = _swiftTLAState.`seenState`
         self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`stopOnViolation` = _swiftTLAConfiguration.`stopOnViolation`
         self.`stopOnReachability` = _swiftTLAConfiguration.`stopOnReachability`
@@ -3172,15 +3273,16 @@ extension ArrivalReview {
 
 extension ArrivalReview {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`excluded` = _swiftTLAState.`excluded`
-        self.`initial` = _swiftTLAState.`initial`
-        self.`redirected` = _swiftTLAState.`redirected`
-        self.`decision` = _swiftTLAState.`decision`
-        self.`seenState` = _swiftTLAState.`seenState`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_excluded` = _swiftTLAState.`excluded`
+        self.`_swiftTLAState_initial` = _swiftTLAState.`initial`
+        self.`_swiftTLAState_redirected` = _swiftTLAState.`redirected`
+        self.`_swiftTLAState_decision` = _swiftTLAState.`decision`
+        self.`_swiftTLAState_seenState` = _swiftTLAState.`seenState`
         self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`stopOnViolation` = _swiftTLAConfiguration.`stopOnViolation`
         self.`stopOnReachability` = _swiftTLAConfiguration.`stopOnReachability`
+        self._review = Self._swiftTLAStart_review
     }
 }
 

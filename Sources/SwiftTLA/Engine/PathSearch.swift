@@ -145,30 +145,210 @@ struct PathSearch {
         }
     }
 
-    private(set) var phase: Phase = .idle
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) var graph: StateGraph {
+        get {
+            _swiftTLAState_graph
+        }
+        set {
+            _swiftTLAState_graph = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_graph
+        }
+    }
     /// The `from` states, in number order.
-    private(set) var from: [Int] = []
-    private(set) var collecting = false
-    private(set) var to: [Bool] = []
-    private(set) var within: [Bool] = []
+    private(set) var from: [Int] {
+        get {
+            _swiftTLAState_from
+        }
+        set {
+            _swiftTLAState_from = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_from
+        }
+    }
+    private(set) var collecting: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_collecting
+        }
+        set {
+            _swiftTLAState_collecting = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_collecting
+        }
+    }
+    private(set) var to: [Bool] {
+        get {
+            _swiftTLAState_to
+        }
+        set {
+            _swiftTLAState_to = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_to
+        }
+    }
+    private(set) var within: [Bool] {
+        get {
+            _swiftTLAState_within
+        }
+        set {
+            _swiftTLAState_within = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_within
+        }
+    }
     /// A loop may exclude some moves. Filtering while scanning preserves the original graph's move numbers.
-    private(set) var keeping: [Bool] = []
+    private(set) var keeping: [Bool] {
+        get {
+            _swiftTLAState_keeping
+        }
+        set {
+            _swiftTLAState_keeping = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_keeping
+        }
+    }
     /// The state each visited state was found from; zero for a start, minus one for a state not visited.
-    private(set) var parent: [Int] = []
+    private(set) var parent: [Int] {
+        get {
+            _swiftTLAState_parent
+        }
+        set {
+            _swiftTLAState_parent = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_parent
+        }
+    }
     /// The one-based move that found each state, zero for starts and states still to visit.
-    private(set) var via: [Int] = []
-    private(set) var queue: [Int] = []
+    private(set) var via: [Int] {
+        get {
+            _swiftTLAState_via
+        }
+        set {
+            _swiftTLAState_via = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_via
+        }
+    }
+    private(set) var queue: [Int] {
+        get {
+            _swiftTLAState_queue
+        }
+        set {
+            _swiftTLAState_queue = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_queue
+        }
+    }
     /// Exclusive queue bounds of complete discovery layers, only for collecting searches.
-    private(set) var ends: [Int] = []
-    private(set) var started: Int = 0
-    private(set) var head: Int = 0
-    private(set) var current: Int = 0
-    private(set) var edge: Int = 0
+    private(set) var ends: [Int] {
+        get {
+            _swiftTLAState_ends
+        }
+        set {
+            _swiftTLAState_ends = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ends
+        }
+    }
+    private(set) var started: Int {
+        get {
+            _swiftTLAState_started
+        }
+        set {
+            _swiftTLAState_started = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_started
+        }
+    }
+    private(set) var head: Int {
+        get {
+            _swiftTLAState_head
+        }
+        set {
+            _swiftTLAState_head = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_head
+        }
+    }
+    private(set) var current: Int {
+        get {
+            _swiftTLAState_current
+        }
+        set {
+            _swiftTLAState_current = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_current
+        }
+    }
+    private(set) var edge: Int {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
     /// The state found in `to`, zero while none is.
-    private(set) var found: Int = 0
-    private(set) var walker: Int = 0
-    private(set) var path: [Int] = []
+    private(set) var found: Int {
+        get {
+            _swiftTLAState_found
+        }
+        set {
+            _swiftTLAState_found = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_found
+        }
+    }
+    private(set) var walker: Int {
+        get {
+            _swiftTLAState_walker
+        }
+        set {
+            _swiftTLAState_walker = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_walker
+        }
+    }
+    private(set) var path: [Int] {
+        get {
+            _swiftTLAState_path
+        }
+        set {
+            _swiftTLAState_path = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_path
+        }
+    }
 
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
     /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
@@ -349,30 +529,25 @@ struct PathSearch {
             })
     }
 
-    struct State {
-        var phase: Phase = .idle
-        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var from: [Int] = []
-        var collecting = false
-        var to: [Bool] = []
-        var within: [Bool] = []
-        var keeping: [Bool] = []
-        var parent: [Int] = []
-        var via: [Int] = []
-        var queue: [Int] = []
-        var ends: [Int] = []
-        var started: Int = 0
-        var head: Int = 0
-        var current: Int = 0
-        var edge: Int = 0
-        var found: Int = 0
-        var walker: Int = 0
-        var path: [Int] = []
-        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = PathSearch(_swiftTLALoading: self)
-            return invariant._read(_value)
-        }
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var graph : StateGraph
+        var from: [Int]
+        var collecting : SwiftTLA.TLAValue.BooleanLiteralType
+        var to: [Bool]
+        var within: [Bool]
+        var keeping: [Bool]
+        var parent: [Int]
+        var via: [Int]
+        var queue: [Int]
+        var ends: [Int]
+        var started: Int
+        var head: Int
+        var current: Int
+        var edge: Int
+        var found: Int
+        var walker: Int
+        var path: [Int]
         public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), from: [Int] = [], collecting: SwiftTLA.TLAValue.BooleanLiteralType = false, to: [Bool] = [], within: [Bool] = [], keeping: [Bool] = [], parent: [Int] = [], via: [Int] = [], queue: [Int] = [], ends: [Int] = [], started: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, found: Int = 0, walker: Int = 0, path: [Int] = []) {
             self.phase = phase
             self.graph = graph
@@ -393,15 +568,16 @@ struct PathSearch {
             self.walker = walker
             self.path = path
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.from: .init(swiftName: "from", formalName: "from"), \State.collecting: .init(swiftName: "collecting", formalName: "collecting"), \State.to: .init(swiftName: "to", formalName: "to"), \State.within: .init(swiftName: "within", formalName: "within"), \State.keeping: .init(swiftName: "keeping", formalName: "keeping"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.via: .init(swiftName: "via", formalName: "via"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.ends: .init(swiftName: "ends", formalName: "ends"), \State.started: .init(swiftName: "started", formalName: "started"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.path: .init(swiftName: "path", formalName: "path")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.graph: "graph", \State.from: "from", \State.collecting: "collecting", \State.to: "to", \State.within: "within", \State.keeping: "keeping", \State.parent: "parent", \State.via: "via", \State.queue: "queue", \State.ends: "ends", \State.started: "started", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.found: "found", \State.walker: "walker", \State.path: "path"]
+        }
+        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = PathSearch(_swiftTLALoading: self)
+            return invariant._read(_value)
         }
     }
 
@@ -2616,6 +2792,156 @@ struct PathSearch {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init() {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_graph = Self._swiftTLAStart_graph
+        self._swiftTLAState_from = Self._swiftTLAStart_from
+        self._swiftTLAState_collecting = Self._swiftTLAStart_collecting
+        self._swiftTLAState_to = Self._swiftTLAStart_to
+        self._swiftTLAState_within = Self._swiftTLAStart_within
+        self._swiftTLAState_keeping = Self._swiftTLAStart_keeping
+        self._swiftTLAState_parent = Self._swiftTLAStart_parent
+        self._swiftTLAState_via = Self._swiftTLAStart_via
+        self._swiftTLAState_queue = Self._swiftTLAStart_queue
+        self._swiftTLAState_ends = Self._swiftTLAStart_ends
+        self._swiftTLAState_started = Self._swiftTLAStart_started
+        self._swiftTLAState_head = Self._swiftTLAStart_head
+        self._swiftTLAState_current = Self._swiftTLAStart_current
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
+        self._swiftTLAState_found = Self._swiftTLAStart_found
+        self._swiftTLAState_walker = Self._swiftTLAStart_walker
+        self._swiftTLAState_path = Self._swiftTLAStart_path
+    }
+
+    init(phase: Phase, graph: StateGraph, from: [Int], collecting: SwiftTLA.TLAValue.BooleanLiteralType, to: [Bool], within: [Bool], keeping: [Bool], parent: [Int], via: [Int], queue: [Int], ends: [Int], started: Int, head: Int, current: Int, edge: Int, found: Int, walker: Int, path: [Int]) {
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_from = from
+        self._swiftTLAState_collecting = collecting
+        self._swiftTLAState_to = to
+        self._swiftTLAState_within = within
+        self._swiftTLAState_keeping = keeping
+        self._swiftTLAState_parent = parent
+        self._swiftTLAState_via = via
+        self._swiftTLAState_queue = queue
+        self._swiftTLAState_ends = ends
+        self._swiftTLAState_started = started
+        self._swiftTLAState_head = head
+        self._swiftTLAState_current = current
+        self._swiftTLAState_edge = edge
+        self._swiftTLAState_found = found
+        self._swiftTLAState_walker = walker
+        self._swiftTLAState_path = path
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .idle
+    }
+
+    private var _swiftTLAState_graph: StateGraph
+
+    private static var _swiftTLAStart_graph: StateGraph {
+        StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    }
+
+    private var _swiftTLAState_from: [Int]
+
+    private static var _swiftTLAStart_from: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_collecting: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_collecting: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_to: [Bool]
+
+    private static var _swiftTLAStart_to: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_within: [Bool]
+
+    private static var _swiftTLAStart_within: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_keeping: [Bool]
+
+    private static var _swiftTLAStart_keeping: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_parent: [Int]
+
+    private static var _swiftTLAStart_parent: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_via: [Int]
+
+    private static var _swiftTLAStart_via: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_queue: [Int]
+
+    private static var _swiftTLAStart_queue: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_ends: [Int]
+
+    private static var _swiftTLAStart_ends: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_started: Int
+
+    private static var _swiftTLAStart_started: Int {
+        0
+    }
+
+    private var _swiftTLAState_head: Int
+
+    private static var _swiftTLAStart_head: Int {
+        0
+    }
+
+    private var _swiftTLAState_current: Int
+
+    private static var _swiftTLAStart_current: Int {
+        0
+    }
+
+    private var _swiftTLAState_edge: Int
+
+    private static var _swiftTLAStart_edge: Int {
+        0
+    }
+
+    private var _swiftTLAState_found: Int
+
+    private static var _swiftTLAStart_found: Int {
+        0
+    }
+
+    private var _swiftTLAState_walker: Int
+
+    private static var _swiftTLAStart_walker: Int {
+        0
+    }
+
+    private var _swiftTLAState_path: [Int]
+
+    private static var _swiftTLAStart_path: [Int] {
+        []
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, phase _field0: @escaping (_Source) throws -> Phase, graph _field1: @escaping (_Source) throws -> StateGraph, from _field2: @escaping (_Source) throws -> [Int], collecting _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, to _field4: @escaping (_Source) throws -> [Bool], within _field5: @escaping (_Source) throws -> [Bool], keeping _field6: @escaping (_Source) throws -> [Bool], parent _field7: @escaping (_Source) throws -> [Int], via _field8: @escaping (_Source) throws -> [Int], queue _field9: @escaping (_Source) throws -> [Int], ends _field10: @escaping (_Source) throws -> [Int], started _field11: @escaping (_Source) throws -> Int, head _field12: @escaping (_Source) throws -> Int, current _field13: @escaping (_Source) throws -> Int, edge _field14: @escaping (_Source) throws -> Int, found _field15: @escaping (_Source) throws -> Int, walker _field16: @escaping (_Source) throws -> Int, path _field17: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2640,7 +2966,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("a074f76ed269d7d27f8eabdb8c040b3b01551a08d2e9f376404e857e3faf63e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d5e2333edcf4434b498ada0eb0e1346f3f207864ba2c9ce185f424ceb7b1bc91", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2675,32 +3001,29 @@ struct PathSearch {
 extension PathSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension PathSearch.State: SwiftTLA._AuthoredModelState {
-}
-
 extension PathSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension PathSearch {
     private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`graph` = _swiftTLAState.`graph`
-        self.`from` = _swiftTLAState.`from`
-        self.`collecting` = _swiftTLAState.`collecting`
-        self.`to` = _swiftTLAState.`to`
-        self.`within` = _swiftTLAState.`within`
-        self.`keeping` = _swiftTLAState.`keeping`
-        self.`parent` = _swiftTLAState.`parent`
-        self.`via` = _swiftTLAState.`via`
-        self.`queue` = _swiftTLAState.`queue`
-        self.`ends` = _swiftTLAState.`ends`
-        self.`started` = _swiftTLAState.`started`
-        self.`head` = _swiftTLAState.`head`
-        self.`current` = _swiftTLAState.`current`
-        self.`edge` = _swiftTLAState.`edge`
-        self.`found` = _swiftTLAState.`found`
-        self.`walker` = _swiftTLAState.`walker`
-        self.`path` = _swiftTLAState.`path`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_from` = _swiftTLAState.`from`
+        self.`_swiftTLAState_collecting` = _swiftTLAState.`collecting`
+        self.`_swiftTLAState_to` = _swiftTLAState.`to`
+        self.`_swiftTLAState_within` = _swiftTLAState.`within`
+        self.`_swiftTLAState_keeping` = _swiftTLAState.`keeping`
+        self.`_swiftTLAState_parent` = _swiftTLAState.`parent`
+        self.`_swiftTLAState_via` = _swiftTLAState.`via`
+        self.`_swiftTLAState_queue` = _swiftTLAState.`queue`
+        self.`_swiftTLAState_ends` = _swiftTLAState.`ends`
+        self.`_swiftTLAState_started` = _swiftTLAState.`started`
+        self.`_swiftTLAState_head` = _swiftTLAState.`head`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_found` = _swiftTLAState.`found`
+        self.`_swiftTLAState_walker` = _swiftTLAState.`walker`
+        self.`_swiftTLAState_path` = _swiftTLAState.`path`
         if let _swiftTLALoadedPosition {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }

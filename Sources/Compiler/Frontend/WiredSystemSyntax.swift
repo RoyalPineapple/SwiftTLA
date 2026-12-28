@@ -161,7 +161,6 @@ package enum WiredSystemSyntax {
         package var enabledMembers: [Gate.EnabledSite] = []
         package var needsEnabledReceipt = false
         package let own: Own?
-        package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
         /// One decision for direct startup, typed dispatch and generated conformance.
         /// A wrapper with no state or actions of its own still takes all of its children's turns.
         package var holdsOnlyOwned: Bool {

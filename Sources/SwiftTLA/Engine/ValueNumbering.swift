@@ -49,22 +49,132 @@ package struct ValueNumbering {
     private(set) package var value: [Int]
     /// The nodes being walked, the last one deepest, and the position in `targets` of the child
     /// each one read last.
-    private(set) package var frames: [Int] = []
-    private(set) package var cursors: [Int] = []
+    private(set) package var frames: [Int] {
+        get {
+            _swiftTLAState_frames
+        }
+        set {
+            _swiftTLAState_frames = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_frames
+        }
+    }
+    private(set) package var cursors: [Int] {
+        get {
+            _swiftTLAState_cursors
+        }
+        set {
+            _swiftTLAState_cursors = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cursors
+        }
+    }
     /// Roots read so far.
-    private(set) package var admitted: Int = 0
+    private(set) package var admitted: Int {
+        get {
+            _swiftTLAState_admitted
+        }
+        set {
+            _swiftTLAState_admitted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_admitted
+        }
+    }
     /// The class of each key.
-    private(set) package var classes: [[Int]: Int] = [:]
-    private(set) package var counts: [Int] = []
-    private(set) package var costs: [Int] = []
+    private(set) package var classes: [[Int]: Int] {
+        get {
+            _swiftTLAState_classes
+        }
+        set {
+            _swiftTLAState_classes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_classes
+        }
+    }
+    private(set) package var counts: [Int] {
+        get {
+            _swiftTLAState_counts
+        }
+        set {
+            _swiftTLAState_counts = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_counts
+        }
+    }
+    private(set) package var costs: [Int] {
+        get {
+            _swiftTLAState_costs
+        }
+        set {
+            _swiftTLAState_costs = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_costs
+        }
+    }
     /// Numbered nodes in the order they were numbered.
-    private(set) package var order: [Int] = []
+    private(set) package var order: [Int] {
+        get {
+            _swiftTLAState_order
+        }
+        set {
+            _swiftTLAState_order = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_order
+        }
+    }
     /// The node being numbered, its class, and the position in `targets` of the child priced last.
-    private(set) package var node: Int = 0
-    private(set) package var number: Int = 0
-    private(set) package var edge: Int = 0
+    private(set) package var node: Int {
+        get {
+            _swiftTLAState_node
+        }
+        set {
+            _swiftTLAState_node = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_node
+        }
+    }
+    private(set) package var number: Int {
+        get {
+            _swiftTLAState_number
+        }
+        set {
+            _swiftTLAState_number = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_number
+        }
+    }
+    private(set) package var edge: Int {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
 
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int]) {
+        self._swiftTLAState_frames = Self._swiftTLAStart_frames
+        self._swiftTLAState_cursors = Self._swiftTLAStart_cursors
+        self._swiftTLAState_admitted = Self._swiftTLAStart_admitted
+        self._swiftTLAState_classes = Self._swiftTLAStart_classes
+        self._swiftTLAState_counts = Self._swiftTLAStart_counts
+        self._swiftTLAState_costs = Self._swiftTLAStart_costs
+        self._swiftTLAState_order = Self._swiftTLAStart_order
+        self._swiftTLAState_node = Self._swiftTLAStart_node
+        self._swiftTLAState_number = Self._swiftTLAStart_number
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
         self.count = count
         self.code = code
         self.offsets = offsets
@@ -365,24 +475,19 @@ package struct ValueNumbering {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State {
+    package struct State : SwiftTLA._AuthoredModelState {
         package var visited: [Bool]
         package var value: [Int]
-        package var frames: [Int] = []
-        package var cursors: [Int] = []
-        package var admitted: Int = 0
-        package var classes: [[Int]: Int] = [:]
-        package var counts: [Int] = []
-        package var costs: [Int] = []
-        package var order: [Int] = []
-        package var node: Int = 0
-        package var number: Int = 0
-        package var edge: Int = 0
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = ValueNumbering(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
+        package var frames: [Int]
+        package var cursors: [Int]
+        package var admitted: Int
+        package var classes: [[Int]: Int]
+        package var counts: [Int]
+        package var costs: [Int]
+        package var order: [Int]
+        package var node: Int
+        package var number: Int
+        package var edge: Int
         public init(visited: [Bool], value: [Int], frames: [Int] = [], cursors: [Int] = [], admitted: Int = 0, classes: [[Int]: Int] = [:], counts: [Int] = [], costs: [Int] = [], order: [Int] = [], node: Int = 0, number: Int = 0, edge: Int = 0) {
             self.visited = visited
             self.value = value
@@ -397,15 +502,16 @@ package struct ValueNumbering {
             self.number = number
             self.edge = edge
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.visited: .init(swiftName: "visited", formalName: "visited"), \State.value: .init(swiftName: "value", formalName: "value"), \State.frames: .init(swiftName: "frames", formalName: "frames"), \State.cursors: .init(swiftName: "cursors", formalName: "cursors"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.classes: .init(swiftName: "classes", formalName: "classes"), \State.counts: .init(swiftName: "counts", formalName: "counts"), \State.costs: .init(swiftName: "costs", formalName: "costs"), \State.order: .init(swiftName: "order", formalName: "order"), \State.node: .init(swiftName: "node", formalName: "node"), \State.number: .init(swiftName: "number", formalName: "number2"), \State.edge: .init(swiftName: "edge", formalName: "edge")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.visited: "visited", \State.value: "value", \State.frames: "frames", \State.cursors: "cursors", \State.admitted: "admitted", \State.classes: "classes", \State.counts: "counts", \State.costs: "costs", \State.order: "order", \State.node: "node", \State.number: "number", \State.edge: "edge"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ValueNumbering(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -2435,16 +2541,76 @@ package struct ValueNumbering {
         self.roots = roots
         self.visited = visited
         self.value = value
-        self.frames = frames
-        self.cursors = cursors
-        self.admitted = admitted
-        self.classes = classes
-        self.counts = counts
-        self.costs = costs
-        self.order = order
-        self.node = node
-        self.number = number
-        self.edge = edge
+        self._swiftTLAState_frames = frames
+        self._swiftTLAState_cursors = cursors
+        self._swiftTLAState_admitted = admitted
+        self._swiftTLAState_classes = classes
+        self._swiftTLAState_counts = counts
+        self._swiftTLAState_costs = costs
+        self._swiftTLAState_order = order
+        self._swiftTLAState_node = node
+        self._swiftTLAState_number = number
+        self._swiftTLAState_edge = edge
+    }
+
+    private var _swiftTLAState_frames: [Int]
+
+    private static var _swiftTLAStart_frames: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_cursors: [Int]
+
+    private static var _swiftTLAStart_cursors: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_admitted: Int
+
+    private static var _swiftTLAStart_admitted: Int {
+        0
+    }
+
+    private var _swiftTLAState_classes: [[Int]: Int]
+
+    private static var _swiftTLAStart_classes: [[Int]: Int] {
+        [:]
+    }
+
+    private var _swiftTLAState_counts: [Int]
+
+    private static var _swiftTLAStart_counts: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_costs: [Int]
+
+    private static var _swiftTLAStart_costs: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_order: [Int]
+
+    private static var _swiftTLAStart_order: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_node: Int
+
+    private static var _swiftTLAStart_node: Int {
+        0
+    }
+
+    private var _swiftTLAState_number: Int
+
+    private static var _swiftTLAStart_number: Int {
+        0
+    }
+
+    private var _swiftTLAState_edge: Int
+
+    private static var _swiftTLAStart_edge: Int {
+        0
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -2466,7 +2632,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("f202aaf1d15faaedbd6ee1e4e16a9e5e716c4ffc966ab24fb140fcb466b94f62", _build, [])
+        return ("c7da2ac3efac21c4984221d25404b1a3abdcb4c91275f512a8d17f981ef9f330", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2514,9 +2680,6 @@ extension ValueNumbering.Configuration {
     package var stepBound: Int { 4 * roots.count + 2 * targets.count + 4 * count + 2 }
 }
 
-extension ValueNumbering.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ValueNumbering.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2527,16 +2690,16 @@ extension ValueNumbering {
     private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`visited` = _swiftTLAState.`visited`
         self.`value` = _swiftTLAState.`value`
-        self.`frames` = _swiftTLAState.`frames`
-        self.`cursors` = _swiftTLAState.`cursors`
-        self.`admitted` = _swiftTLAState.`admitted`
-        self.`classes` = _swiftTLAState.`classes`
-        self.`counts` = _swiftTLAState.`counts`
-        self.`costs` = _swiftTLAState.`costs`
-        self.`order` = _swiftTLAState.`order`
-        self.`node` = _swiftTLAState.`node`
-        self.`number` = _swiftTLAState.`number`
-        self.`edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_frames` = _swiftTLAState.`frames`
+        self.`_swiftTLAState_cursors` = _swiftTLAState.`cursors`
+        self.`_swiftTLAState_admitted` = _swiftTLAState.`admitted`
+        self.`_swiftTLAState_classes` = _swiftTLAState.`classes`
+        self.`_swiftTLAState_counts` = _swiftTLAState.`counts`
+        self.`_swiftTLAState_costs` = _swiftTLAState.`costs`
+        self.`_swiftTLAState_order` = _swiftTLAState.`order`
+        self.`_swiftTLAState_node` = _swiftTLAState.`node`
+        self.`_swiftTLAState_number` = _swiftTLAState.`number`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
         self.`count` = _swiftTLAConfiguration.`count`
         self.`code` = _swiftTLAConfiguration.`code`
         self.`offsets` = _swiftTLAConfiguration.`offsets`

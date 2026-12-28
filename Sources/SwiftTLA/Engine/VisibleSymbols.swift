@@ -50,32 +50,164 @@ package struct VisibleSymbols {
 
     /// Where each module's visible symbols start in `members`: `start[m] + 1` is the first.
     private(set) package var start: [Int]
-    private(set) package var members: [Int] = []
+    private(set) package var members: [Int] {
+        get {
+            _swiftTLAState_members
+        }
+        set {
+            _swiftTLAState_members = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_members
+        }
+    }
     /// The intern table: entry `k` is the symbol `atomCount + k`, the atom `pairAtoms[k]` joined to the
     /// symbol `pairSymbols[k]`.
-    private(set) package var pairAtoms: [Int] = []
-    private(set) package var pairSymbols: [Int] = []
+    private(set) package var pairAtoms: [Int] {
+        get {
+            _swiftTLAState_pairAtoms
+        }
+        set {
+            _swiftTLAState_pairAtoms = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_pairAtoms
+        }
+    }
+    private(set) package var pairSymbols: [Int] {
+        get {
+            _swiftTLAState_pairSymbols
+        }
+        set {
+            _swiftTLAState_pairSymbols = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_pairSymbols
+        }
+    }
     /// The module being folded.
-    private(set) package var module: Int = 0
+    private(set) package var module: Int {
+        get {
+            _swiftTLAState_module
+        }
+        set {
+            _swiftTLAState_module = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_module
+        }
+    }
     /// The position in `locals` of the local symbol read last.
-    private(set) package var local: Int = 0
+    private(set) package var local: Int {
+        get {
+            _swiftTLAState_local
+        }
+        set {
+            _swiftTLAState_local = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_local
+        }
+    }
     /// The position in `edgeTargets` of the relationship read last.
-    private(set) package var edge: Int = 0
+    private(set) package var edge: Int {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
     /// The position in `members` of the related module's symbol read last.
-    private(set) package var member: Int = 0
+    private(set) package var member: Int {
+        get {
+            _swiftTLAState_member
+        }
+        set {
+            _swiftTLAState_member = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_member
+        }
+    }
     /// Whether the symbol being added came from a relationship: the module has read all its local symbols and
     /// turned to its relationships. No step reads it; the linker reports where a clash came from with it.
-    private(set) package var fromEdge: Bool = false
+    private(set) package var fromEdge: Bool {
+        get {
+            _swiftTLAState_fromEdge
+        }
+        set {
+            _swiftTLAState_fromEdge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_fromEdge
+        }
+    }
     /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
     /// `high`, from the last to the first.
-    private(set) package var value: Int = 0
-    private(set) package var high: Int = 0
-    private(set) package var low: Int = 0
+    private(set) package var value: Int {
+        get {
+            _swiftTLAState_value
+        }
+        set {
+            _swiftTLAState_value = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_value
+        }
+    }
+    private(set) package var high: Int {
+        get {
+            _swiftTLAState_high
+        }
+        set {
+            _swiftTLAState_high = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_high
+        }
+    }
+    private(set) package var low: Int {
+        get {
+            _swiftTLAState_low
+        }
+        set {
+            _swiftTLAState_low = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_low
+        }
+    }
     /// The first symbol the module showed twice, or zero.
-    private(set) package var clash: Int = 0
+    private(set) package var clash: Int {
+        get {
+            _swiftTLAState_clash
+        }
+        set {
+            _swiftTLAState_clash = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_clash
+        }
+    }
 
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int],
          edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int]) {
+        self._swiftTLAState_members = Self._swiftTLAStart_members
+        self._swiftTLAState_pairAtoms = Self._swiftTLAStart_pairAtoms
+        self._swiftTLAState_pairSymbols = Self._swiftTLAStart_pairSymbols
+        self._swiftTLAState_module = Self._swiftTLAStart_module
+        self._swiftTLAState_local = Self._swiftTLAStart_local
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
+        self._swiftTLAState_member = Self._swiftTLAStart_member
+        self._swiftTLAState_fromEdge = Self._swiftTLAStart_fromEdge
+        self._swiftTLAState_value = Self._swiftTLAStart_value
+        self._swiftTLAState_high = Self._swiftTLAStart_high
+        self._swiftTLAState_low = Self._swiftTLAStart_low
+        self._swiftTLAState_clash = Self._swiftTLAStart_clash
         self.atomCount = atomCount
         self.chainOffsets = chainOffsets
         self.chainAtoms = chainAtoms
@@ -345,25 +477,20 @@ package struct VisibleSymbols {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State {
+    package struct State : SwiftTLA._AuthoredModelState {
         package var start: [Int]
-        package var members: [Int] = []
-        package var pairAtoms: [Int] = []
-        package var pairSymbols: [Int] = []
-        package var module: Int = 0
-        package var local: Int = 0
-        package var edge: Int = 0
-        package var member: Int = 0
-        package var fromEdge: Bool = false
-        package var value: Int = 0
-        package var high: Int = 0
-        package var low: Int = 0
-        package var clash: Int = 0
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = VisibleSymbols(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
+        package var members: [Int]
+        package var pairAtoms: [Int]
+        package var pairSymbols: [Int]
+        package var module: Int
+        package var local: Int
+        package var edge: Int
+        package var member: Int
+        package var fromEdge: Bool
+        package var value: Int
+        package var high: Int
+        package var low: Int
+        package var clash: Int
         public init(start: [Int], members: [Int] = [], pairAtoms: [Int] = [], pairSymbols: [Int] = [], module: Int = 0, local: Int = 0, edge: Int = 0, member: Int = 0, fromEdge: Bool = false, value: Int = 0, high: Int = 0, low: Int = 0, clash: Int = 0) {
             self.start = start
             self.members = members
@@ -379,15 +506,16 @@ package struct VisibleSymbols {
             self.low = low
             self.clash = clash
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.start: .init(swiftName: "start", formalName: "start"), \State.members: .init(swiftName: "members", formalName: "members"), \State.pairAtoms: .init(swiftName: "pairAtoms", formalName: "pairAtoms"), \State.pairSymbols: .init(swiftName: "pairSymbols", formalName: "pairSymbols"), \State.module: .init(swiftName: "module", formalName: "module"), \State.local: .init(swiftName: "local", formalName: "local"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.member: .init(swiftName: "member", formalName: "member"), \State.fromEdge: .init(swiftName: "fromEdge", formalName: "fromEdge"), \State.value: .init(swiftName: "value", formalName: "value"), \State.high: .init(swiftName: "high", formalName: "high"), \State.low: .init(swiftName: "low", formalName: "low"), \State.clash: .init(swiftName: "clash", formalName: "clash")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.start: "start", \State.members: "members", \State.pairAtoms: "pairAtoms", \State.pairSymbols: "pairSymbols", \State.module: "module", \State.local: "local", \State.edge: "edge", \State.member: "member", \State.fromEdge: "fromEdge", \State.value: "value", \State.high: "high", \State.low: "low", \State.clash: "clash"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = VisibleSymbols(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -2044,18 +2172,90 @@ package struct VisibleSymbols {
         self.edgeTargets = edgeTargets
         self.edgeChains = edgeChains
         self.start = start
-        self.members = members
-        self.pairAtoms = pairAtoms
-        self.pairSymbols = pairSymbols
-        self.module = module
-        self.local = local
-        self.edge = edge
-        self.member = member
-        self.fromEdge = fromEdge
-        self.value = value
-        self.high = high
-        self.low = low
-        self.clash = clash
+        self._swiftTLAState_members = members
+        self._swiftTLAState_pairAtoms = pairAtoms
+        self._swiftTLAState_pairSymbols = pairSymbols
+        self._swiftTLAState_module = module
+        self._swiftTLAState_local = local
+        self._swiftTLAState_edge = edge
+        self._swiftTLAState_member = member
+        self._swiftTLAState_fromEdge = fromEdge
+        self._swiftTLAState_value = value
+        self._swiftTLAState_high = high
+        self._swiftTLAState_low = low
+        self._swiftTLAState_clash = clash
+    }
+
+    private var _swiftTLAState_members: [Int]
+
+    private static var _swiftTLAStart_members: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_pairAtoms: [Int]
+
+    private static var _swiftTLAStart_pairAtoms: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_pairSymbols: [Int]
+
+    private static var _swiftTLAStart_pairSymbols: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_module: Int
+
+    private static var _swiftTLAStart_module: Int {
+        0
+    }
+
+    private var _swiftTLAState_local: Int
+
+    private static var _swiftTLAStart_local: Int {
+        0
+    }
+
+    private var _swiftTLAState_edge: Int
+
+    private static var _swiftTLAStart_edge: Int {
+        0
+    }
+
+    private var _swiftTLAState_member: Int
+
+    private static var _swiftTLAStart_member: Int {
+        0
+    }
+
+    private var _swiftTLAState_fromEdge: Bool
+
+    private static var _swiftTLAStart_fromEdge: Bool {
+        false
+    }
+
+    private var _swiftTLAState_value: Int
+
+    private static var _swiftTLAStart_value: Int {
+        0
+    }
+
+    private var _swiftTLAState_high: Int
+
+    private static var _swiftTLAStart_high: Int {
+        0
+    }
+
+    private var _swiftTLAState_low: Int
+
+    private static var _swiftTLAStart_low: Int {
+        0
+    }
+
+    private var _swiftTLAState_clash: Int
+
+    private static var _swiftTLAStart_clash: Int {
+        0
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -2077,7 +2277,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2d02d40248cdf56fcc13b74b296e8d1a06d33795e21e5e322cafdca066e25175", _build, [])
+        return ("50280e4c4da8faa6807d31d08805ec779c98f9b5fb5e16ade8acc5260b02d734", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2151,9 +2351,6 @@ extension VisibleSymbols.Configuration {
     }
 }
 
-extension VisibleSymbols.State: SwiftTLA._AuthoredModelState {
-}
-
 extension VisibleSymbols.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2163,18 +2360,18 @@ extension VisibleSymbols: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 extension VisibleSymbols {
     private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`start` = _swiftTLAState.`start`
-        self.`members` = _swiftTLAState.`members`
-        self.`pairAtoms` = _swiftTLAState.`pairAtoms`
-        self.`pairSymbols` = _swiftTLAState.`pairSymbols`
-        self.`module` = _swiftTLAState.`module`
-        self.`local` = _swiftTLAState.`local`
-        self.`edge` = _swiftTLAState.`edge`
-        self.`member` = _swiftTLAState.`member`
-        self.`fromEdge` = _swiftTLAState.`fromEdge`
-        self.`value` = _swiftTLAState.`value`
-        self.`high` = _swiftTLAState.`high`
-        self.`low` = _swiftTLAState.`low`
-        self.`clash` = _swiftTLAState.`clash`
+        self.`_swiftTLAState_members` = _swiftTLAState.`members`
+        self.`_swiftTLAState_pairAtoms` = _swiftTLAState.`pairAtoms`
+        self.`_swiftTLAState_pairSymbols` = _swiftTLAState.`pairSymbols`
+        self.`_swiftTLAState_module` = _swiftTLAState.`module`
+        self.`_swiftTLAState_local` = _swiftTLAState.`local`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_member` = _swiftTLAState.`member`
+        self.`_swiftTLAState_fromEdge` = _swiftTLAState.`fromEdge`
+        self.`_swiftTLAState_value` = _swiftTLAState.`value`
+        self.`_swiftTLAState_high` = _swiftTLAState.`high`
+        self.`_swiftTLAState_low` = _swiftTLAState.`low`
+        self.`_swiftTLAState_clash` = _swiftTLAState.`clash`
         self.`atomCount` = _swiftTLAConfiguration.`atomCount`
         self.`chainOffsets` = _swiftTLAConfiguration.`chainOffsets`
         self.`chainAtoms` = _swiftTLAConfiguration.`chainAtoms`

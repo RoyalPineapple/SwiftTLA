@@ -3,7 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLACheckedModel.ModelType
 
-/// The shared-state declarations read by the attached State macro and the source compiler.
+/// The shared-state declarations read by the state record emitter and the source compiler.
 package struct AuthoredStateField {
     package let name: String
     package let tlaName: String?
