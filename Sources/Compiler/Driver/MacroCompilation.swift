@@ -605,8 +605,9 @@ package final class MacroCompilation: Sendable {
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
+    var directOwner: Bool { surface.isOwnPart && surface.emitsValueStep }
     var machineTypeName: String {
-        namespace && hasMachine ? typeName + "." + machineName : typeName
+        namespace && !directOwner && hasMachine ? typeName + "." + machineName : typeName
     }
     /// Whether the model has a machine: state, steps or outputs. A model with none is a stateless assumption module.
     /// Only actual snapshot storage travels through a refinement. A single
@@ -631,7 +632,7 @@ package final class MacroCompilation: Sendable {
     /// also carries deliveries and member turns.
     var inputActionType: String {
         if surface.isOwnPart, let actions = authoredHeader?.actions { return actions }
-        return "\(machineName).Action"
+        return directOwner ? "Action" : "\(machineName).Action"
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).

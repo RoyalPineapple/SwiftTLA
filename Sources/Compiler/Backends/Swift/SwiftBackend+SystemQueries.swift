@@ -138,6 +138,9 @@ extension SwiftBackend {
                     Model(_swiftTLAOwned: state)
                 }
                 """ : ""
+            let network = system.holdsOnlyOwned && system.own != nil
+                ? "throw SwiftTLA.SystemMachineError.memberMismatch"
+                : "_OwnedState(\(projected.joined(separator: ", ")))"
             return ("""
                 public struct OwnedState {
                     \(properties)
@@ -153,7 +156,7 @@ extension SwiftBackend {
                     _OwnedState(\(values))
                 }
                 public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
-                    _OwnedState(\(projected.joined(separator: ", ")))
+                    \(network)
                 }
                 \(build)
                 """)

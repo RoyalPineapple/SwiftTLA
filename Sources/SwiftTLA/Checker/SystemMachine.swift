@@ -667,7 +667,7 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {
-    static var declaresInput: Bool { Spec.passthroughs.contains { $0.input != nil } }
+    static var declaresInput: Bool { !Spec._ownerInputs.isEmpty || Spec.passthroughs.contains { $0.input != nil } }
 }
 
 /// Whether a step that waits for room on its links counts as taking a message: while `ignored`, the system machine

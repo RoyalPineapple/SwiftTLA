@@ -31,6 +31,11 @@ extension SwiftEmitter {
         """ : """
         private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
         """)
+        if model.directOwner {
+            domains.append(table)
+            domains += try heldFieldsDeclaration(fields)
+            return []
+        }
         let visits = try formalVisits(fields) { try stateValue($0, prefix: "snapshot.") }
         var sinkType = "__SwiftTLAProjectionSink"
         while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }

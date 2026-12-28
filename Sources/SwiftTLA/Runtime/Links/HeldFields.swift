@@ -146,9 +146,9 @@ public func _ownedIdentity<Member: SystemMemberModel>(
 
 /// The export of the author's struct `model`, read from the struct itself.
 @_documentation(visibility: internal)
-@inlinable
-public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields.HeldModel) throws -> TLAStateProjection {
-    var export = _HeldExport(_NativeProjectionCollector())
+public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields.HeldModel,
+                                             omittingHolderOutputs: Bool = false) throws -> TLAStateProjection {
+    var export = _HeldExport(_NativeProjectionCollector(omittingHolderOutputs: omittingHolderOutputs))
     try Fields._heldFields(model, model, into: &export)
     return try export.sink.projection()
 }

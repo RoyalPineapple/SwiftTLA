@@ -354,7 +354,7 @@ extension SwiftEmitter {
 
     /// The gate proves whether this machine may elide its sole position. If the
     /// counter is stored, always export its current value, including at a self-loop.
-    private func embeddedPositionDeclaration() -> String {
+    func embeddedPositionDeclaration(named name: String = "_embeddedPosition") -> String {
         guard authoredProcesses.count == 1, let process = authoredProcesses.first else { return "" }
         let constant: String
         if counter(of: 0) != nil {
@@ -366,7 +366,7 @@ extension SwiftEmitter {
         }
         return """
         @_documentation(visibility: internal)
-        public static var _embeddedPosition: (field: \(nativeStringType), constant: \(nativeStringType)?)? {
+        public static var \(name): (field: \(nativeStringType), constant: \(nativeStringType)?)? {
             ("position", \(constant))
         }
         """
@@ -382,11 +382,11 @@ extension SwiftEmitter {
         return "[\(entries.joined(separator: ", "))]"
     }
 
-    private func embeddedLocalDeclaration() -> String {
+    func embeddedLocalDeclaration(named name: String = "_embeddedLocals") -> String {
         guard authoredProcesses.count == 1, let locals = Self.embeddedLocals(authoredProcesses.first) else { return "" }
         return """
         @_documentation(visibility: internal)
-        public static var _embeddedLocals: [\(nativeStringType): \(nativeBoolType)] {
+        public static var \(name): [\(nativeStringType): \(nativeBoolType)] {
             \(locals)
         }
         """
@@ -459,7 +459,7 @@ extension SwiftEmitter {
             let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
             let action = ".\(api.swiftIdentifier)" + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
             let request = model.surface.isOwnPart
-                ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(SwiftBackend.ownMachineName).Action\(action))" : action
+                ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(model.inputActionType)\(action))" : action
             return """
                 public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Machine.Action {
                     \(request)
@@ -492,15 +492,8 @@ extension SwiftEmitter {
         """ + "\n"
     }
 
-    private mutating func machineBody(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
-        let configurationParameters = machineParameters
-        let configurationArguments = machineArguments
-        let appendedParameters = configurationParameters.isEmpty ? "" : ", \(configurationParameters)"
-        let appendedArguments = configurationArguments.isEmpty ? "" : ", \(configurationArguments)"
-        var declarations = try machineStateDeclarations(configurationParameters: configurationParameters,
-            configurationArguments: configurationArguments)
-        declarations += try formalProjectionDeclarations(domains: &domains)
-        declarations += try actionDeclarations()
+    private func actionLocations() throws -> [DeclSyntax] {
+        var declarations: [DeclSyntax] = []
         let sites = model.surface.actionLocations.sorted { $0.key < $1.key }
         if !sites.isEmpty {
             let entries = sites.map { "\(String(reflecting: $0.key)): \($0.value)" }.joined(separator: ",\n")
@@ -510,6 +503,37 @@ extension SwiftEmitter {
             }
             """)
         }
+        return declarations
+    }
+
+    mutating func ownerDeclarations() throws -> [DeclSyntax] {
+        var declarations = try valueStepMembers()
+        if model.authoredHeader?.actions == nil { declarations += try actionDeclarations() }
+        if let effects = model.effectsType {
+            declarations += try nativeDeclarations("public typealias Effects = \(effects).Declaration")
+        }
+        declarations += try nativeDeclarations("""
+        public typealias SystemEffects = \(model.effectsType ?? "SwiftTLA.NoWiredEffects")
+        \(try systemActionsSource())
+        """)
+        declarations += try actionLocations()
+        _ = try formalProjectionDeclarations(domains: &declarations)
+        if !model.api.actions.isEmpty {
+            _ = try dispatchDeclarations(configurationArguments: "", domains: &declarations)
+        }
+        return declarations
+    }
+
+    private mutating func machineBody(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
+        let configurationParameters = machineParameters
+        let configurationArguments = machineArguments
+        let appendedParameters = configurationParameters.isEmpty ? "" : ", \(configurationParameters)"
+        let appendedArguments = configurationArguments.isEmpty ? "" : ", \(configurationArguments)"
+        var declarations = try machineStateDeclarations(configurationParameters: configurationParameters,
+            configurationArguments: configurationArguments)
+        declarations += try formalProjectionDeclarations(domains: &domains)
+        declarations += try actionDeclarations()
+        declarations += try actionLocations()
         declarations += try branchLocationDeclarations()
         declarations += try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
         let emitted = emittedActions
@@ -1067,14 +1091,6 @@ extension SwiftEmitter {
             "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values($0.id)))"
         }.joined(separator: ", ")
         return "State(\(fields))"
-    }
-
-    func executionState(values: (VariableID) throws -> String) rethrows -> String {
-        let publicState = try executionPublicState(values: values)
-        let privateFields = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
-            ", \(variable($0.id)): \(try values($0.id))"
-        }.joined()
-        return "Snapshot(state: \(publicState)\(privateFields))"
     }
 
     private func branchLocationDeclarations() throws -> [DeclSyntax] {
@@ -2247,6 +2263,22 @@ extension SwiftEmitter {
             \(candidateEnumeration.joined(separator: "\n"))
         }
         """)
+        if model.directOwner {
+            domains += try fragments.declarations("""
+            fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+                switch action {
+                \(formalCases.joined(separator: "\n"))
+                }
+            }
+            fileprivate static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+                switch action {
+                \(labelCases.joined(separator: "\n"))
+                }
+            }
+            \(replyTransport)
+            """)
+            return []
+        }
         let declarations = try fragments.declarations("""
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
