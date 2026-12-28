@@ -566,7 +566,7 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1414,7 +1414,7 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .takeRequest, for: selected, visit)
@@ -2007,7 +2007,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("1c3492584b7a906e400e52e1643aef5553df1d438928bfacaa872b52f67e2aa9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bbe466d2a916cf2a0b034a41d1abd04f95aaff554e2cfd9d06084a8e9be9bd65", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

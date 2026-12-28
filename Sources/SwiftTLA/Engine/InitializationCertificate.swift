@@ -1404,7 +1404,7 @@ package struct InitializationCertificate {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .nextToAdmit, for: selected, visit)
@@ -1961,7 +1961,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("420c4d5e0c0afcb9742c2d18449c390cc788221250687ccbf2c1a5215d510374", _build, [])
+        return ("3a6bb942a8f461d853ec972891c2785472432917a70f6726b27318158f493b83", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

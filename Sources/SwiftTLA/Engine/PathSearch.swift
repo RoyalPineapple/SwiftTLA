@@ -677,7 +677,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -2006,7 +2006,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .start, for: selected, visit)
@@ -2694,7 +2694,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("bea9db444bd7bc0476bdd018088049a33fbdc516db92296ef4dfb9e569dfba68", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("85d8c74cc0a260ac24ad1d62c4bc56238c6b131bb6ba759ab34a494c229c62a2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

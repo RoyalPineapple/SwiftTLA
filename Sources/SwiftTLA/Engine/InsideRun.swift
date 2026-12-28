@@ -1065,7 +1065,7 @@ package struct InsideRun {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .advance, for: selected, visit)
@@ -1495,7 +1495,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("5463456f7a2f43219a26bbefbd87f70e5e413af7078d0f983a98c649de88fa7c", _build, [])
+        return ("00e2b14b9af89393efc2a50bb9ebf87d6997488860f0c54ad342ad13f268c0e2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

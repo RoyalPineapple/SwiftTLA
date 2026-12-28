@@ -1824,7 +1824,7 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
@@ -2528,7 +2528,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("02b326afc3258c241edf388cc2b0887e7a43d36d06ca6504ed555ceab3cd435b", _build, [])
+        return ("0ca52d1ee539a61a2ff761114a622374136f6ddd1744f3a6e4dd225a7e9834df", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

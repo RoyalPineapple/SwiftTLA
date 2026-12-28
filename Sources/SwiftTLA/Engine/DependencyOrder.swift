@@ -1462,7 +1462,7 @@ package struct DependencyOrder {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .placeFirstReady, for: selected, visit)
@@ -2037,7 +2037,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("33a51dc0f16e62b43bf67bf4e89782b4a135e30ebe75913002e7080450b685d5", _build, [])
+        return ("5cf45e91dfb05f8da40fce78b68143943f8bac1987b4bd4903681dfad11b6cd3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

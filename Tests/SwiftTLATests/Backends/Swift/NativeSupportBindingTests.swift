@@ -8,6 +8,8 @@ import SwiftTLA
         var machine = try NativeSupportBindingModel.Machine.makeMachine()
         #expect(machine.state.seed == 0 && machine.state.count == 1)
         #expect(machine.state.minimum == Int.min)
+        let recorded = try #require(try machine._recordedConfiguration())
+        #expect(recorded.entries.isEmpty)
         let count = try #require(TLAStateProjection.Token(validating: "count"))
         let projection = try machine.formalProjection(of: machine.snapshot)
         #expect(projection.value(for: count) == .int(1))

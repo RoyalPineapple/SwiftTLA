@@ -412,7 +412,7 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
+            return try SwiftTLA._nativeFormalProjection([])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1581,7 +1581,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("5b4780661c7f49ccbe8a86cc3e9cb027a01889ef23069846cc59bb1a90f39b8a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("babf16129a023124d30290c498a216b75965913969b52c54e93061dbfd81d9e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

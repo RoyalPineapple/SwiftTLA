@@ -1515,7 +1515,7 @@ package struct StronglyConnectedComponents {
         }
         @_documentation(visibility: internal)
         public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             switch number {
             case 1:
                 return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
@@ -2082,7 +2082,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("468b29ba304a3de5a43eefd52f18bc3644e11802112cc337da74317c2817ae9f", _build, [])
+        return ("54fd7c597c0eed7761baf3697650a790c3028e0695109f33852eeab10519f9ff", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
