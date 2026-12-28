@@ -177,7 +177,7 @@ package struct TLCTraceParser: Sendable {
               let rawActions = counterexample["action"] as? [Any]
         else { throw TLCTraceError.missingStates }
         let replies = ReplyWitnesses(renderedActions)
-        var bits: [[String: Bool]] = []
+        var bits: [ReplyWitnesses.Bits] = []
         let path = try rawStates.enumerated().map { index, state in
             var bindings = try parseBindings(state, variables: variables, index: index)
             if !replies.fields.isEmpty {
@@ -215,20 +215,25 @@ package struct TLCTraceParser: Sendable {
         return try position?.traceBindings(bindings, at: index) ?? bindings
     }
 
-    private func replyBits(_ bindings: [String: Any], replies: ReplyWitnesses, index: Int) throws -> [String: Bool] {
-        var bits: [String: Bool] = [:]
-        for name in replies.fields {
-            guard let raw = bindings[name] as? NSNumber, CFGetTypeID(raw) == CFBooleanGetTypeID() else {
+    private func replyBits(_ bindings: [String: Any], replies: ReplyWitnesses, index: Int) throws -> ReplyWitnesses.Bits {
+        var bits: ReplyWitnesses.Bits = [:]
+        func read(_ value: Any?, field: String, copies: [String]) throws {
+            if let raw = value as? NSNumber, CFGetTypeID(raw) == CFBooleanGetTypeID() {
+                bits[.init(field: field, copies: copies)] = raw.boolValue
+            } else if let entries = value as? [String: Any], !entries.isEmpty {
+                for (id, flag) in entries { try read(flag, field: field, copies: copies + [id]) }
+            } else {
                 throw TLCTraceError.invalidState(index)
             }
-            bits[name] = raw.boolValue
         }
+        for name in replies.fields { try read(bindings[name], field: name, copies: []) }
+        guard replies.complete(bits) else { throw TLCTraceError.invalidState(index) }
         return bits
     }
 
     private func parseAction(
         _ raw: Any, variables: [String], index: Int, states: [CanonicalState], renderedActions: [RenderedAction],
-        replies: ReplyWitnesses, bits: [[String: Bool]]
+        replies: ReplyWitnesses, bits: [ReplyWitnesses.Bits]
     ) throws -> (targetIndex: Int, step: GraphTraceStep) {
         guard let triple = raw as? [Any], triple.count == 3,
               let metadata = triple[1] as? [String: Any], let name = metadata["name"] as? String, !name.isEmpty

@@ -29,21 +29,36 @@ package struct RenderedAction: Sendable, Equatable {
 /// TLC needs an observable change for a silent response. Validate the
 /// exported bit on the physical occurrence before projecting to Swift.
 struct ReplyWitnesses: Sendable {
-    private let byAction: [String: String]
+    struct Cell: Hashable, Sendable {
+        let field: String
+        let copies: [String]
+    }
+
+    typealias Bits = [Cell: Bool]
+    private let byAction: [String: Cell]
+    private let cells: Set<Cell>
     let fields: Set<String>
 
     init(_ actions: [RenderedAction]) {
-        byAction = Dictionary(uniqueKeysWithValues: actions.compactMap { action in
-            action.replyWitness.map { (action.renderedName, $0) }
-        })
-        fields = Set(byAction.values)
+        var mapped: [String: Cell] = [:]
+        for action in actions {
+            guard let name = action.replyWitness else { continue }
+            mapped[action.renderedName] = Cell(field: name, copies: action.arguments.map(\.description))
+        }
+        byAction = mapped
+        cells = Set(mapped.values)
+        fields = Set(mapped.values.map(\.field))
     }
 
-    func agrees(action: String?, before: [String: Bool], after: [String: Bool]) -> Bool {
+    // Only the recorded instance may change. The witness function ranges
+    // over the fixed copy pool, including IDs currently absent from the model.
+    func complete(_ bits: Bits) -> Bool { cells == Set(bits.keys) }
+
+    func agrees(action: String?, before: Bits, after: Bits) -> Bool {
         let changed = action.flatMap { byAction[$0] }
-        return fields.allSatisfy { name in
-            guard let source = before[name], let target = after[name] else { return false }
-            return (source != target) == (name == changed)
+        return cells.allSatisfy { cell in
+            guard let source = before[cell], let target = after[cell] else { return false }
+            return (source != target) == (cell == changed)
         }
     }
 }

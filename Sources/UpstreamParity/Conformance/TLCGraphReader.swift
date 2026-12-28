@@ -371,17 +371,25 @@ package struct TLCGraphReader: Sendable {
         return representative.fingerprint
     }
 
-    private func replyBits(_ state: TLCGraphState, line: Int) throws -> [String: Bool] {
-        var bits: [String: Bool] = [:]
-        for binding in state.bindings where replies.fields.contains(binding.name) {
-            guard binding.tla == "TRUE" || binding.tla == "FALSE" else {
-                throw TLCGraphEventError.invalidRecord(line: line, reason: "invalid reply witness")
+    private func replyBits(_ state: TLCGraphState, line: Int) throws -> ReplyWitnesses.Bits {
+        let invalid = TLCGraphEventError.invalidRecord(line: line, reason: "invalid reply witness")
+        var bits: ReplyWitnesses.Bits = [:]
+        func read(_ value: CanonicalValue, field: String, copies: [String]) throws {
+            switch value {
+            case .boolean(let flag):
+                guard bits.updateValue(flag, forKey: .init(field: field, copies: copies)) == nil else { throw invalid }
+            case .orderedFunction(let entries) where !entries.isEmpty:
+                for entry in entries {
+                    guard case .constant(let id) = entry.key else { throw invalid }
+                    try read(entry.value, field: field, copies: copies + [id])
+                }
+            default: throw invalid
             }
-            bits[binding.name] = binding.tla == "TRUE"
         }
-        guard bits.count == replies.fields.count else {
-            throw TLCGraphEventError.invalidRecord(line: line, reason: "missing reply witness")
+        for binding in state.bindings where replies.fields.contains(binding.name) {
+            try read(TLCValueParser.parse(binding.tla), field: binding.name, copies: [])
         }
+        guard replies.complete(bits) else { throw invalid }
         return bits
     }
 

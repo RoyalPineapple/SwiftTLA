@@ -483,6 +483,31 @@ struct TLCGraphReaderTests {
     #expect(throws: TLCTraceError.invalidAction(0)) { try parse(other: true) }
   }
 
+  @Test("A response only fulfills its own copy's request")
+  func copiedReplies() throws {
+    let calls = ["Lamp1", "Lamp2"].map {
+      RenderedAction(sourceName: "ask", arguments: [.constant($0)], renderedName: "ask(\($0))", replyWitness: "bits")
+    }
+    let waiting = CanonicalState(bindings: ["x": .integer(0)])
+    func parse(changed: [String: Bool]) throws -> GraphTrace {
+      func state(_ id: Int, _ flags: [String: Bool]) -> [Any] {
+        [id, ["x": 0, "bits": flags] as [String: Any]]
+      }
+      let start = state(1, ["Lamp1": false, "Lamp2": false])
+      let after = state(2, changed)
+      let reply: [String: Any] = ["name": "ask", "parameters": ["id"], "context": ["id": "Lamp2"]]
+      let steps: [[Any]] = [[start, reply, after], [after, reply, start]]
+      let raw: [String: Any] = ["vars": ["x", "bits"], "counterexample": ["state": [start, after], "action": steps]]
+      return try TLCTraceParser().parseCounterexample(JSONSerialization.data(withJSONObject: raw),
+                                                      states: [waiting], renderedActions: calls)
+    }
+    let trace = try parse(changed: ["Lamp1": false, "Lamp2": true])
+    #expect(trace.steps.map(\.action) == [nil, "ask(Lamp2)", "ask(Lamp2)"])
+    #expect(throws: TLCTraceError.invalidAction(0)) { try parse(changed: ["Lamp1": true, "Lamp2": false]) }
+    #expect(throws: TLCTraceError.invalidAction(0)) { try parse(changed: ["Lamp1": true, "Lamp2": true]) }
+    #expect(throws: TLCTraceError.invalidState(1)) { try parse(changed: ["Lamp2": true]) }
+  }
+
   @Test("TLC v1.8.0 counterexample parses as trace-only evidence")
   func parsesCounterexampleFixture() throws {
     let testFile = URL(fileURLWithPath: #filePath)
