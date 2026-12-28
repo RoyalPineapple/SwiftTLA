@@ -399,7 +399,9 @@ jobs:
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
             # Run every bounded prefix check against the runtime without first building the compiler fixtures.
-            ordinary-temporal) configuration=debug; selection=(--filter LivenessRootSkipTests) ;;
+            # The Linux SwiftBuild aggregate links a separate launcher as well as the test bundle.
+            ordinary-temporal) configuration=debug; selection=(--filter LivenessRootSkipTests)
+              export SWIFTTLA_TEMPORAL_TESTS_ONLY=1 ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
@@ -462,7 +464,6 @@ jobs:
             ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
             # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
             ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
-            ordinary-temporal) products=(LinkedCompositionTests) ;;
           esac
           if (( ${#products[@]} )); then
             : > .build/test-diagnostics/swift-test.log

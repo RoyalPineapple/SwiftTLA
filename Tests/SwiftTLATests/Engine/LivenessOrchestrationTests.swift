@@ -50,7 +50,7 @@ func compareTemporalJudgeWithTLC(
 ) throws {
     typealias Search = SwiftTLAEngineModels.TemporalJudgeSelfCheck.Machine
     let scenario = CheckRequest<Search>("temporalJudge", configuration: configuration,
-        checking: Set(Search.Property.allCases), deadlock: nil)
+        checking: Set(Search.claimSwiftNames.keys), deadlock: nil)
     try compareEngineWithTLC(scenario, declaration: "SelfChecks/TemporalJudgeSelfCheck", id: id,
         maximumStates: 5_000, importing: ["EngineGraphs", "TemporalClaims", "PathSearch", "TarjanSplitter",
             "GroupJudge", "FairLoopSearch", "FairCycleSearch", "LassoSearch", "TemporalJudge"], captureFailures: false)
