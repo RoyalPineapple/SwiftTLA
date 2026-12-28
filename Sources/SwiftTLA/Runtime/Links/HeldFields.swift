@@ -2,7 +2,7 @@
 /// writes it, and each setting. The library builds the state's identity, its hash and its export from this one walk,
 /// so a model lists its fields once (`_heldFields`), and the struct is the state.
 @_documentation(visibility: internal)
-public protocol _HeldFields {
+public protocol _HeldFields: Sendable {
     /// The author's struct.
     associatedtype HeldModel
     /// Visits each field of `left`, with the same field of `right` for a visitor that compares two states.

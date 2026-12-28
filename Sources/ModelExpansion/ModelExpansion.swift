@@ -726,7 +726,7 @@ extension ModelExpansion {
                     "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._HeldFields {}"))
             }
             if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields, Swift.Sendable {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
             }
             return extensions
         }
