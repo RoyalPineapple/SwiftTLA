@@ -332,7 +332,8 @@ package enum Sampling {
                 offsets.append(targets.count)
             }
             return ClaimRows(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
-                snapshots: states, actions: actions, redirects: [], fairness: fairness, enabledness: enabledness)
+                snapshots: states, actions: actions, redirects: [], fairness: fairness,
+                firstFairVisit: nil, visits: [:], sampledEnabledness: enabledness)
         }
     }
 

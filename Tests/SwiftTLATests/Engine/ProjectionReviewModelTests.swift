@@ -155,7 +155,7 @@ struct ProjectionReviewModelTests {
             identity.omittedInitial = omitted
             var graph = try ReachabilityGraph(machine: machine, starts: [machine], rows: rows,
                 checking: .init(properties: [], checkDeadlock: false), behavior: .initialAndNext,
-                fairness: [], enabledness: nil, identityEvidence: identity, stateComparison: .exact, searchIdentity: .symmetry)
+                fairness: [], firstFairVisit: nil, identityEvidence: identity, stateComparison: .exact, searchIdentity: .symmetry)
             func query() throws -> RefinementFailure<Search.Machine.Snapshot, Search.Machine.Action>? {
                 try graph.refinementFailure(initialMachines: [machine], abstractBehavior: .initialAndNext) { _ in machine }
             }

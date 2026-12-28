@@ -323,7 +323,12 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     public let reachedProperties: Set<Property>
     public let deadlockFound: Bool
     /// Exhausted traversal only: selected fairness scope, then emitted state ID.
-    public let fairnessEnabledness: [[Bool]]?
+    public var fairnessEnabledness: [[Bool]]? {
+        firstFairVisit?.map { $0.map { $0 > 0 } }
+    }
+    // Zero means exhaustion with no witness. Otherwise the source-local, one-based
+    // raw visit proves the whole prefix, even if its enabling move was excluded.
+    let firstFairVisit: [[Int]]?
     public let timing: MachineValidationTiming
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
@@ -964,7 +969,7 @@ extension CheckerRun {
         var configurationTime = SampledDuration()
         var eventTime = SampledDuration()
         var successorCalls = 0
-        var fairnessEnabledness = fairness.map { _ in [Bool]() }
+        var firstFairVisit = fairness.map { _ in [Int]() }
         // Completed fairness queries must not preempt a decisive safety result.
         var fairnessFailure: (any Error)? = unresolved
         let reachability = Set(Machine.reachabilityProperties).intersection(checking.properties)
@@ -993,7 +998,7 @@ extension CheckerRun {
                   initialStates: initialCount, states: seen.count,
                   edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
                   reachedProperties: reached, deadlockFound: deadlockFound,
-                  fairnessEnabledness: completion == .exhausted ? fairnessEnabledness : nil,
+                  firstFairVisit: completion == .exhausted ? firstFairVisit : nil,
                   timing: .init(
                     elapsedNanoseconds: DispatchTime.now().uptimeNanoseconds - startedAt,
                     successorNanoseconds: successorNanoseconds,
@@ -1271,9 +1276,10 @@ extension CheckerRun {
             }, account: {
                 if let parent, let predecessor, let action, fairnessFailure == nil {
                     do {
-                        for scope in fairness.indices where !fairnessEnabledness[scope][predecessor] && fairness[scope].matches(action) {
-                            fairnessEnabledness[scope][predecessor] = try fairness[scope].changes?(parent.snapshot, snapshot)
-                                ?? Machine._moves(from: parent.snapshot, to: snapshot)
+                        for scope in fairness.indices where firstFairVisit[scope][predecessor] == 0 {
+                            if try Machine.takesFairMove(fairness[scope], action: action, from: parent.snapshot, to: snapshot) {
+                                firstFairVisit[scope][predecessor] = visit
+                            }
                         }
                     } catch { fairnessFailure = error }
                 }
@@ -1351,7 +1357,7 @@ extension CheckerRun {
                 waiting.append(pending)
                 identityRepresentatives?.append(snapshot)
                 representativeIdentities?.append(value)
-                for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
+                for scope in fairness.indices { firstFairVisit[scope].append(0) }
                 maximumLevel = max(maximumLevel, level)
                 if initial {
                     try evidence?.discovered(id, recording: &discovery, from: nil, on: candidate, action: nil)

@@ -124,10 +124,11 @@ struct SettlingGraph<Machine: LiveMachine> {
         }
         // The adapter masks outside inputs from this claim. Trace.edges still addresses
         // physical slots of the complete row, including parallel equal turns.
+        let turns = columns.moves.map { $0.turn ?? -1 }
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
-            graph: graph, actions: columns.moves.map { $0.turn ?? -1 }, redirects: inputs,
+            graph: graph, actions: turns, redirects: inputs,
             fairness: steady ? (0..<turnCount).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
-            matches: { turn, scope in scope == -1 || turn == scope }, changes: { _, _, _ in true },
+            takes: { slot, _, scope in scope == -1 || turns[slot] == scope },
             actionOrder: { $0 < $1 })
         let idle = states.map { state in
             (graph.offsets[state]..<graph.offsets[state + 1]).allSatisfy(inputs.contains)

@@ -6,8 +6,8 @@ struct PhysicalTemporalSlotTests {
     /// second occurrence is real even when the first is a VIEW redirect.
     private func retained(_ redirects: Set<Int>) -> TemporalGraphAdapter<Int, Int, Int> {
         .init(graph: .init(count: 2, offsets: [0, 4, 5], targets: [2, 2, 2, 2, 2], initial: [1]),
-              actions: [9, 3, 3, 7, 5], redirects: redirects, fairness: [], matches: { $0 == $1 },
-              changes: { before, after, _ in before != after }, actionOrder: { $0 < $1 })
+              actions: [9, 3, 3, 7, 5], redirects: redirects, fairness: [],
+              takes: { _, _, _ in false }, actionOrder: { $0 < $1 })
     }
 
     @Test("The shortest physical prefix ignores redirects, ranks equal slots stably, and never renumbers",
@@ -36,9 +36,11 @@ struct PhysicalTemporalSlotTests {
     @Test("A fair cycle retains its physical loop slot; only the implicit alternative has ordinal zero")
     func cycle() throws {
         let graph = SwiftTLA.StateGraph(count: 1, offsets: [0, 3], targets: [1, 1, 1], initial: [1])
+        let labels = [8, 2, 2]
         let adapter = TemporalGraphAdapter<Int, Int, Int>(
-            graph: graph, actions: [8, 2, 2], redirects: [1], fairness: [(2, false)], matches: { $0 == $1 },
-            changes: { _, _, _ in true }, actionOrder: { $0 < $1 }, enabledness: [2: [0: true]])
+            graph: graph, actions: labels, redirects: [1], fairness: [(2, false)],
+            takes: { slot, _, scope in labels[slot] == scope }, actionOrder: { $0 < $1 },
+            enabledness: { scope, state in scope == 2 && state == 0 })
         let answer = try adapter.evaluate(.eventually { _, _ in false }, initialStates: [0], renderScope: { String($0) })
         #expect(answer.report.status == .violated)
         #expect(answer.report.witness?.cycleActions == [2])
