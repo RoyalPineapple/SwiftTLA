@@ -27,7 +27,7 @@ Then discover that it really is.
 6. **Delete before abstracting.**
    The best implementation is often the one we no longer need. Every replacement should retire the machinery it supersedes.
 7. **Trust through independent evidence.**
-   Challenge the compiler with independent formal execution, hand-derived expectations, adversarial examples and deliberate mutations. Two implementations agreeing can still mean both are wrong.
+   Challenge the compiler with independent formal execution, hand-derived expectations, adversarial examples and failing models. Two implementations agreeing can still mean both are wrong.
 8. **Be precise about what we know.**
    Distinguish exhaustive, bounded, projected and probabilistic results. Preserve the difference between what happened and what the developer expected.
 9. **Make correctness part of ordinary development.**
@@ -59,7 +59,7 @@ Then discover that it really is.
 - Never hand-edit the generated engines in `Sources/SwiftTLA/Engine`. Change the engine model in `Sources/EngineModels` and regenerate with `scripts/generate-engine-machines.sh`; CI checks the result with `--check`.
 - When a problem appears, stop and question it before you plan a fix. A failing test, a timeout or a slow run is first a question: why does this happen, and should it happen at all? Compare against what the design says must be true. For example, a native check that is slower than TLC is a bug, not a slow case. Name the assumption behind the symptom and check it in the code or with a measurement. Prefer the systemic fix: treat the sickness, not the symptom. Fix the cause once, where every case benefits, rather than patching each case that shows it. Propose exemptions, longer limits, skips or workarounds only after the cause is known and cannot be fixed.
 - A background run with a time limit must stop its whole process tree, not only the parent.
-- A deletion must not lose a row of the seed table (`scripts/seeds.py`) silently. A seed that mutates deleted code goes in the same change, and the pull request names it.
+- Test behavior with real inputs, invalid source, failing models, replay fixtures and independent TLC comparisons. Do not patch product code to inject defects, even in a disposable build. When deleting an implementation, preserve its behavioral coverage at the remaining public boundary.
 
 ## One Way
 

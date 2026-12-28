@@ -7,7 +7,6 @@
 /Package.swift                                         @RoyalPineapple
 /Package.resolved                                      @RoyalPineapple
 /scripts/                                              @RoyalPineapple
-/Verification/Seeds/                                   @RoyalPineapple
 /Verification/Ledger/                                  @RoyalPineapple
 /Verification/TemporalSymmetryConformance/             @RoyalPineapple
 /Examples/Verification/FiniteGraph/*.json                 @RoyalPineapple

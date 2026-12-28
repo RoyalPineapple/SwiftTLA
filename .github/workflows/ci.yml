@@ -124,8 +124,6 @@ jobs:
       - run: python3 scripts/check-documentation.py
       - name: Check ledger schema, named tests and generated status page
         run: python3 scripts/check-construct-ledger.py --check-status
-      - name: Check every seeded bug still matches its code once
-        run: python3 scripts/seeds.py check
 
   swiftlint:
     needs: changes
@@ -432,7 +430,6 @@ jobs:
           serial=()
           serial_product=()
           case '${{ matrix.suite }}' in
-            # seeds.py reads the ordinary filter from this line.
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests')
               # Keep the cancellation test's deadline independent of the parallel test queue.
               probes=$(python3 scripts/check-semantic-probes.py --filter)
