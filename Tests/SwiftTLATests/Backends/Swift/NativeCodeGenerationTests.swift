@@ -37,6 +37,28 @@ struct NativeCodeGenerationTests {
         #expect(client.output.trimmingCharacters(in: .whitespacesAndNewlines) == "1")
     }
 
+    @Test("The emitted arithmetic computes distinct sums, differences and products")
+    func checkedArithmeticResults() throws {
+        let compiled = try TLASpec(name: "Arithmetic", variables: [], actions: [], invariants: []).compile()
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Arithmetic"))
+        var emitter = SwiftEmitter(model: model)
+        let operands = [7, 3].map { IRExpr(operation: .value(.integer($0)), resultType: .int, children: []) }
+        let expressions = try [CompiledOperation.add, .subtract, .multiply].map { operation in
+            try emitter.expression(IRExpr(operation: operation, resultType: .int, children: operands))
+        }
+        let client = try runExternalGeneratedConsumer("""
+        import SwiftTLA
+        @main struct Arithmetic {
+            static func main() throws {
+                print([\(expressions.joined(separator: ", "))])
+            }
+        }
+        """)
+        try #require(client.status == 0, "\(client.output)")
+        #expect(client.output == "[10, 4, 21]\n")
+    }
+
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")
     func boundsFiniteUnionOrderingSize() throws {
         // Ordering needs no state; a model with no state and no steps needs no authored struct.
