@@ -76,7 +76,7 @@ struct ServiceReplyFairnessTests {
     @Test("Raw reply enabledness survives a constraint that removes every reply")
     func actionBoundary() async throws {
         var report: SwiftTLATesting.CheckReport?
-        await withKnownIssue {
+        try await withKnownIssue {
             report = try await #check(ReplyActionBoundary.self, claims: \.eventuallyDone)
         } matching: { issue in
             issue.comments.contains { $0.rawValue.contains("eventuallyDone") }
