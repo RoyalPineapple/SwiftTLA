@@ -401,9 +401,7 @@ extension SystemMachine {
             case .move(_, let holds):
                 result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1)) }
             case .temporal(let shape, let selected, let formula):
-                // BOOTSTRAP: remove the nil case with the old generated declarations.
-                let checked = try shape ?? formula(Self.model(at: snapshot, observing: claim.observesSystem)).map { _ in .state }
-                result[claim.property] = Self.condition(checked, formula, selections: selected, observing: claim.observesSystem)
+                result[claim.property] = Self.condition(shape, formula, selections: selected, observing: claim.observesSystem)
             case .temporalPerId(let shape, let ids):
                 let model = try Self.model(at: snapshot, observing: claim.observesSystem)
                 result[claim.property] = .all(try ids(model).map {
