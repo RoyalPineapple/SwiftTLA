@@ -2012,6 +2012,9 @@ extension SwiftEmitter {
 
     /// Whether the method of `action` can ask `isEnabled(.action(...))`. A sibling can keep a turn's body unresolved.
     func asksEnabledness(_ action: ActionID) -> Bool {
+        // A suspended call can have no local body. Only a query bound on the
+        // complete holder can require the owner's entry observation.
+        if model.directOwner && !ownerQueries { return false }
         let turn = authoredMethod(of: action)?.turn.map { authoredProcesses[$0.process].turns[$0.index] }
         return turn?.asksEnabledness == true || program.behavior.enabledActionDependencies[action]?.isEmpty == false
     }

@@ -35,7 +35,8 @@ extension SwiftBackend {
         if (!system.enabledMembers.isEmpty || system.needsEnabledReceipt) && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "A selected member turn needs an entirely owned holder.", source: host.name)
         }
-        if let own, system.queriesOwner || !own.nativeEnabledActionIDs.isEmpty, !system.holdsOnlyOwned {
+        let ownerQueries = own.map { system.queriesOwner || !$0.nativeEnabledActionIDs.isEmpty } ?? false
+        if ownerQueries && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
         }
         let queries = SystemQueries(system, host: host, model: model, own: own)
@@ -46,7 +47,7 @@ extension SwiftBackend {
         let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
         let steps = system.own?.memberSteps ?? []
         let part = try own?.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching)
-        let source = try ownerEnabledness(system, own: own)
+        let source = try (ownerQueries ? ownerEnabledness(own) : "")
             + heldSteps(system, receipt: receipt, host: host)
             + systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
                                 compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
@@ -61,7 +62,7 @@ extension SwiftBackend {
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
         }
-        var emitter = SwiftEmitter(model: part)
+        var emitter = SwiftEmitter(model: part, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
         declarations += try emitter.ownedInitialDeclarations(for: system)
         declarations += try emitter.ownerTurnDeclarations()
@@ -92,9 +93,8 @@ extension SwiftBackend {
 
     /// Reuse the same action lift as the scheduler. A process case never enters
     /// the request surface; the generated switch binds the owner's typed case.
-    private static func ownerEnabledness(_ system: WiredSystemSyntax.System, own: MacroCompilation?) -> String {
-        guard system.holdsOnlyOwned, let own else { return "" }
-        guard system.queriesOwner || !own.nativeEnabledActionIDs.isEmpty else { return "" }
+    private static func ownerEnabledness(_ own: MacroCompilation?) -> String {
+        guard let own else { return "" }
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
         var cases = own.inputActions.map { operation in
             let role = WiredSystemSyntax.inputCaseName(operation.method.name)
