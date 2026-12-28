@@ -1677,19 +1677,7 @@ package struct FiniteDomainOperations {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool) {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_rank = Self._swiftTLAStart_rank
-        self._swiftTLAState_points = Self._swiftTLAStart_points
-        self._swiftTLAState_picked = Self._swiftTLAStart_picked
-        self.dimensions = dimensions
-        self.radix = radix
-        self.bound = bound
-        self.requested = requested
-        self.sample = sample
-    }
-
-    init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool, phase: Phase, rank: Int, points: Set<[Int]>, picked: Set<Int>) {
+    init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool, phase: Phase = FiniteDomainOperations._swiftTLAStart_phase, rank: Int = FiniteDomainOperations._swiftTLAStart_rank, points: Set<[Int]> = FiniteDomainOperations._swiftTLAStart_points, picked: Set<Int> = FiniteDomainOperations._swiftTLAStart_picked) {
         self.dimensions = dimensions
         self.radix = radix
         self.bound = bound
@@ -1752,7 +1740,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("213908d810046c058c0987fab4f8c44f5a9b0d4c34ac51e5b9012206f47a02e3", _build, [])
+        return ("bdc35ee86c20af8386324129b871da143ecb5e2b86ecca7a48a3f20f03241b4d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1123,12 +1123,7 @@ struct GroupJudge {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
-    init() {
-        self._swiftTLAState_graph = Self._swiftTLAStart_graph
-        self._swiftTLAState_fairness = Self._swiftTLAStart_fairness
-    }
-
-    init(graph: StateGraph, fairness: Fairness) {
+    init(graph: StateGraph = GroupJudge._swiftTLAStart_graph, fairness: Fairness = GroupJudge._swiftTLAStart_fairness) {
         self._swiftTLAState_graph = graph
         self._swiftTLAState_fairness = fairness
     }
@@ -1169,7 +1164,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("2fe0396d4800c648633dd73086ee08f4b48780fcc9bede7971b934f65b51d556", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("70b8b4aca24453d55743e2ef999b8d2245d5740d2604dd44061514f67ce25f0e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

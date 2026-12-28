@@ -1420,15 +1420,7 @@ package struct OutcomeDispatch {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(alternatives: Int) {
-        self._swiftTLAState_observations = Self._swiftTLAStart_observations
-        self._swiftTLAState_successes = Self._swiftTLAStart_successes
-        self._swiftTLAState_outcome = Self._swiftTLAStart_outcome
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self.alternatives = alternatives
-    }
-
-    init(alternatives: Int, observations: [Bool], successes: SwiftTLA.TLAValue.IntegerLiteralType, outcome: Verdict, phase: Phase) {
+    init(alternatives: Int, observations: [Bool] = OutcomeDispatch._swiftTLAStart_observations, successes: SwiftTLA.TLAValue.IntegerLiteralType = OutcomeDispatch._swiftTLAStart_successes, outcome: Verdict = OutcomeDispatch._swiftTLAStart_outcome, phase: Phase = OutcomeDispatch._swiftTLAStart_phase) {
         self.alternatives = alternatives
         self._swiftTLAState_observations = observations
         self._swiftTLAState_successes = successes
@@ -1487,7 +1479,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("df50c05a5cb66eec85faf1294170e1944da0992569d4df6a490c5341008e85be", _build, [])
+        return ("bb24ff69df7568cb48563a6ea023d05bdd436966f613dfb12e772f2bb1ca176d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
