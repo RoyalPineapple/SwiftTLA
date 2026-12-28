@@ -45,9 +45,9 @@ struct AuthoredStateLoadingTests {
     func suppliedValueSkipsDefault() async {
         await #expect(processExitsWith: .success) {
             for value in [17, -4] {
-                let state = MissingStartElement.State(value: value)
+                let state = MissingStartPair.MissingStartElement.State(value: value)
                 precondition(state.satisfies(.nonnegative) == (value >= 0))
-                var restored = MissingStartElement.Machine._ownedModel(state)
+                var restored = MissingStartPair.MissingStartElement.Machine._ownedModel(state)
                 precondition(restored.value == value && restored.nonnegative == (value >= 0))
                 restored.clear()
                 precondition(restored.value == 0 && restored.nonnegative)
@@ -78,7 +78,7 @@ struct AuthoredStateLoadingTests {
     @Test("Actual construction still evaluates the invalid default")
     func initialDefaultFault() async throws {
         let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            _ = MissingStartElement()
+            _ = MissingStartPair.MissingStartElement()
         }
         let output = String(decoding: child.standardErrorContent, as: UTF8.self)
         #expect(output.contains("Index out of range"))
