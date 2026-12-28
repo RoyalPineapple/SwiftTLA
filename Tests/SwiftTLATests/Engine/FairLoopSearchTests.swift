@@ -257,7 +257,7 @@ struct FairLoopSearchTests {
     @Test("Giving the judge the whole rejected group again violates the production retry claim")
     func catchesRetryWithTheWholeGroup() throws {
         let rejected: Set<Int> = [1, 2]
-        let initial = try SwiftTLAEngineModels.FairLoopSearch.OwnMachine.makeMachine()._systemModel()
+        let initial = try SwiftTLAEngineModels.FairLoopSearch.Machine.makeMachine()._systemModel()
         let forged = initial.withRetry(rejected, of: rejected)
         #expect(!forged.retriesShrink)
     }
