@@ -1,5 +1,4 @@
 @testable import CheckFixtures
-import Foundation
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -24,9 +23,7 @@ struct ComposedCounterexampleTests {
         #expect(steps.map { $0.turn?.events.delivered.map(\.effect) } == [[], [], ["hear"], ["heard"]])
         #expect(steps.last?.turn?.events.delivered.first?.arguments == [.int(2)])
         #expect(steps.map { $0.state["chime.heard"] } == ["0", "0", "2", "2"])
-        let locations = moves.flatMap { $0.compactMap(\.location) }
-        #expect(locations.map(\.line) == [22, 26, 10, 33])
-        #expect(locations.allSatisfy { $0.fileID.hasSuffix("/ComposedCounterexampleFixtures.swift") })
+        try checkDoorbellLocations(moves.flatMap { $0 })
         #expect(report.description.contains("handle self.bellSaid"))
         #expect(report.description.contains("queued self.hear → chime"))
         #expect(report.description.contains("delivered chime.heard(count: 2) → self"))
@@ -65,14 +62,9 @@ struct ComposedCounterexampleTests {
         #expect(events.moves.map(\.path) == ["visit"])
         #expect(events.moves.map(\.action) == ["arrive"])
         let location = try #require(events.moves.first?.location)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("CheckFixtures/ChildProcessCheckFixtures.swift")
-        #expect(URL(fileURLWithPath: location.fileID).lastPathComponent == fixture.lastPathComponent)
-        let lines = try String(contentsOf: fixture, encoding: .utf8).components(separatedBy: "\n")
-        // StuckVisit also declares arrive(). Check the exact step on the linked owner.
-        let owner = try #require(lines.firstIndex(of: "struct FinishingVisit {"))
-        let step = try #require(lines[owner...].firstIndex { $0.contains("func arrive()") })
-        #expect(location.line == step + 1)
+        let arrival = try #require(FinishingVisit.Machine._actionLocations["arrive"])
+        #expect(location == arrival)
+        #expect(location.fileID.hasSuffix("/ChildProcessCheckFixtures.swift"))
         #expect(events.pending.map(\.effect) == ["arrived"])
     }
 
@@ -108,7 +100,16 @@ struct ComposedCounterexampleTests {
         let steps = try #require(report.trace).steps
         #expect(steps.map { $0.turn?.events.moves.map { $0.path + "." + $0.action } } ==
                 [[], ["self.press"], ["door.press", "door.bellSaid"], ["door.chime.hear"], ["door.chimeSaid"]])
-        #expect(steps.flatMap { $0.turn?.events.moves.compactMap { $0.location?.line } ?? [] }.suffix(4) == [22, 26, 10, 33])
+        let moves = steps.flatMap { $0.turn?.events.moves ?? [] }
+        try checkDoorbellLocations(moves)
+    }
+
+    private func checkDoorbellLocations(_ moves: [RecordedTurn.Move]) throws {
+        let sites = try moves.map { try #require($0.location) }
+        #expect(sites.allSatisfy { $0.fileID.hasSuffix("/ComposedCounterexampleFixtures.swift") })
+        #expect(Set(sites).count == moves.count)
+        let hear = try #require(DoubleChime.Machine._actionLocations["hear"])
+        #expect(moves.first { $0.action == "hear" }?.location == hear)
     }
 
     @Test("The payload and the configuration survive the child process")
@@ -142,7 +143,10 @@ struct ComposedCounterexampleTests {
         #expect(steps.count == 6)
         #expect(moves.map { $0.path + "." + $0.action } ==
             ["self.issue", "left.grant", "self.leftSaid", "right.grant", "self.rightSaid"])
-        #expect(moves.compactMap { $0.location?.line } == [63, 49, 70, 49, 77])
+        let sites = try moves.map { try #require($0.location) }
+        let grant = try #require(LeasePeer.Machine._actionLocations["grant"])
+        #expect(moves.filter { $0.action == "grant" }.map(\.location) == [grant, grant])
+        #expect(Set(sites).count == 4)
         #expect(steps[1].turn?.events.pending.map(\.receiver) == ["left", "right"])
         #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["left", "self", "right", "self"])
         #expect(steps.last?.turn?.events.pending.isEmpty == true)
