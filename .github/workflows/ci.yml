@@ -424,7 +424,8 @@ jobs:
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
               selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
-              serial=(LinkedRunTests ConcurrentNativeCheckTests SystemSchedulingModelTests/tlcChecksTheClaims) ;;
+              serial=(LinkedRunTests ConcurrentNativeCheckTests SystemSchedulingModelTests/tlcChecksTheClaims)
+              serial_product=(--test-product SwiftTLATests) ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios-[0-9])
@@ -481,6 +482,8 @@ jobs:
             ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
             # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
             ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
+            # A runtime filter still builds unrelated test products. Only these two contain TLC-gated tests.
+            tlc-backed) products=(SwiftTLATests SwiftTLAGateTests) ;;
           esac
           if (( ${#products[@]} )); then
             : > .build/test-diagnostics/swift-test.log
