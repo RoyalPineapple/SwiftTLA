@@ -121,7 +121,7 @@ extension SwiftEmitter {
             }
             if !allInputs {
                 let fields = try bindings.map { binding in
-                    "\(binding.argumentPrefix)\(try swiftType(bindingType(binding.binder)))"
+                    "\(binding.declarationPrefix)\(try swiftType(bindingType(binding.binder)))"
                 }
                 let carried = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
                 steps.requests.append("case \(name)\(ValueStep.payload(fields))")
