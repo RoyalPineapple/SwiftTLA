@@ -7,10 +7,7 @@ struct InjectedOneWayTests {
     private typealias Machine = Owner.Machine
 
     private func take(_ action: Machine.Action, on machine: inout Machine) throws -> RecordedTurn {
-        let before = machine.snapshot
-        try machine.step(action)
-        let recorded = try machine._recordedTurn(action, from: before, to: machine.snapshot)
-        return try #require(recorded)
+        try machine.takeObserved(action)
     }
 
     private func service(_ machine: Machine) throws -> MixedService.Machine {

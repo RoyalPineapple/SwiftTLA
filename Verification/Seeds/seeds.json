@@ -1225,8 +1225,8 @@
     "id": "native-report-discards-reached-goals-on-interruption",
     "construct": "reached goal evidence in the native graph capture before state-limit and safety stops",
     "file": "Sources/SwiftTLA/Checker/ReachabilityGraph.swift",
-    "find": "return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))",
-    "replace": "return try (goals: [:], temporalSafety: paths(temporalProbeWitnesses))",
+    "find": "let goals = try paths(goalWitnesses)",
+    "replace": "let goals = try paths([:])",
     "expect_layer": "tests",
     "expect_test": "CheckReportTests/reachedGoalSurvivesEarlyStop",
     "why": "The traversal emits a match before the interruption. When reachability was required to fail, this observed match must fail the selection even with other results undetermined."
@@ -1465,8 +1465,8 @@
     "id": "interrupted-goal-claims-admitted",
     "construct": "Goal arrivals before the state limit",
     "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
-    "find": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: nil)",
-    "replace": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: false)",
+    "find": "try appendReachedGoal(property, path: path, boundary: nil)",
+    "replace": "try appendReachedGoal(property, path: path, boundary: false)",
     "expect_layer": "tests",
     "expect_test": "CheckReportTests/interruptedGoalDiscoveryPath",
     "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."

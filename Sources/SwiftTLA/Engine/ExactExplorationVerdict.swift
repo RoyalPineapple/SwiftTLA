@@ -797,6 +797,10 @@ package struct ExactExplorationVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(limit: _model.limit, applies: _model.applies, finished: _model.finished)
         }
@@ -920,10 +924,6 @@ package struct ExactExplorationVerdict {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ExactExplorationVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExactExplorationVerdict {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Limit) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1276,7 +1276,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("051718fe1826319760f958a135d6caaa894f9b7ce32201493cf659fc06e8602d", _build, [])
+        return ("cc041d43f5ba182d33554300f1246bc48774696a014ff4ebc09b07f891346c53", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

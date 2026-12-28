@@ -520,6 +520,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let effectiveFairness: [FairnessScope]?
     public let publicActions: [PublicActionResult]
     public let description: String
+    package let goalReceipts: [Machine.Property: [Int: TurnReceipt]]
     private let describeStartingSnapshot: @Sendable (Machine.Snapshot) throws -> String
     private let exhaustedStartsMatch: Bool
 
@@ -587,7 +588,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
         var fairnessResolution = NativeFairnessResolution.notRequested
-        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:])
+        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:], receipts: [:])
         let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
             fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
             partialFindings: { partialFindings = $0 })
@@ -655,6 +656,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         let traceStart = dependsOnLevel ? "Observed traversal path from" : "From"
         if dependsOnLevel { lines.append("Checked transitions read the checking level") }
         var goals: [Machine.Property: Goal] = [:]
+        var goalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         var summary = SelectionSummary.noRequirements
@@ -692,6 +694,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
             if let path = partialFindings.goals[property] {
+                if let receipts = partialFindings.receipts[property] { goalReceipts[property] = receipts }
                 try appendReachedGoal(property, path: path, boundary: nil)
             } else if let path = partialFindings.temporalSafety[property], let first = path.first {
                 appendResult(property, observed: .violated, verdict: "VIOLATED · outside the retained graph",
@@ -752,7 +755,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 if selectedGoals.contains(property) {
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
-                        try appendReachedGoal(property, path: graph.trace(to: state), boundary: !graph.contains(state))
+                        let path = try graph.reportPath(to: state)
+                        if !path.receipts.isEmpty { goalReceipts[property] = path.receipts }
+                        try appendReachedGoal(property, path: path.steps, boundary: !graph.contains(state))
                     case .unreachable:
                         goals[property] = .unreachable
                         appendResult(property, observed: .violated, verdict: "UNREACHABLE")
@@ -913,6 +918,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         lines.append("Selected requirements · \(summary.label)")
         self.propertyResults = propertyResults
         self.goals = goals
+        self.goalReceipts = goalReceipts
         description = lines.joined(separator: "\n")
     }
 }

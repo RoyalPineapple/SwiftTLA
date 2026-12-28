@@ -8,19 +8,26 @@ struct OwnedTurnAmbiguityTests {
     /// The empty handler leaves no state field from which a recorder could recover its input.
     private func record(_ action: Machine.Action, consumed: [String], escaped: [[String]] = [[], []]) throws -> RecordedTurn? {
         let source = try Machine.makeMachine()
-        let effects = Locked<[String]>([])
-        let outcomes = try _TakenOutputs.watching({ output, _ in
-            effects.withLock { $0.append(output.baseName) }
-        }) {
-            try source._liveInputOutcomes(action)
+        var alternatives: [MachineStep<Machine>] = []
+        try TurnReceipt.recording(for: Machine.self) {
+            try source.visitOutcomes(for: action) { event in
+                if case .step(let step) = event { alternatives.append(step) }
+                return true
+            }
         }
-        try #require(outcomes.count == 2)
-        let arrival = outcomes[0].machine.snapshot
+        try #require(alternatives.count == 2)
+        let arrival = alternatives[0].successor.snapshot
         #expect(arrival != source.snapshot)
-        #expect(outcomes[1].machine.snapshot == arrival)
-        #expect(effects.withLock { $0 } == consumed)
-        #expect(outcomes.map { $0.requests.map(\.baseName) } == escaped)
-        return try source._recordedTurn(action, from: source.snapshot, to: arrival)
+        #expect(alternatives[1].successor.snapshot == arrival)
+        #expect(try source._recordedTurn(action, from: source.snapshot, to: arrival) == nil)
+        let turns = try alternatives.map { step in
+            try #require(try source._recordedTurn(action, from: source.snapshot, to: arrival, receipt: step.receipt))
+        }
+        #expect(turns.flatMap { $0.events.moves.compactMap { $0.output?.effect } } == consumed)
+        #expect(alternatives.map { $0.outputs.map(\.baseName) } == escaped)
+        #expect(turns.map { ($0.emitted ?? []).map(\.effect) } == escaped)
+        let equivalent = turns[0].events == turns[1].events && turns[0].emitted == turns[1].emitted
+        return equivalent ? turns[0] : nil
     }
 
     @Test func aDifferentHandledOutputCannotBeChosenByEnumerationOrder() throws {

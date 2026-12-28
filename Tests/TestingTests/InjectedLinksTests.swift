@@ -1,9 +1,31 @@
 @testable import CheckFixtures
-import SwiftTLA
+@testable import SwiftTLA
 import SwiftTLATesting
 import Testing
 
 struct InjectedLinksTests {
+    @Test("An owned client's door stays bound to its id after an earlier key appears")
+    func ownedCopyCaller() async throws {
+        let late = MemberID<ChimeShop>(number: 42)
+        let early = MemberID<ChimeShop>(number: 2)
+        var machine = try ChimeCopies.Machine.makeMachine()
+        try machine.step(.add(id: late))
+        try machine.step(.add(id: early))
+        try machine.step(.ring(id: late))
+        try machine.step(.ring(id: early))
+        let pending = try machine._systemModel()
+        #expect(pending.callers[late]?.client.rang == true)
+        #expect(pending.callers[early]?.client.rang == true)
+
+        let report = try await #check(ChimeCopies.self, copies: [\.callers: 2])
+        #expect(report.claims["both"] == .reached)
+        let witness = try #require(report.witnesses["both"])
+        let requests = witness.steps.compactMap(\.turn).flatMap(\.events.queued).filter { $0.receiver == "chime" }
+        #expect(requests.map(\.effect) == ["ring", "ring"])
+        #expect(requests.allSatisfy { $0.address == nil })
+        #expect(report.replayedLinkedWitnesses == true)
+    }
+
     @Test("Direct and forwarded references send to one instance without a forwarding delivery")
     func forwarded() async throws {
         let report = try await #check(ChimeOwner.self)

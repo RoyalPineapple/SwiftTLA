@@ -2150,6 +2150,10 @@ struct SimulationControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen, observedRawSinceLastStep: _model.observedRawSinceLastStep)
         }
@@ -2342,10 +2346,6 @@ struct SimulationControl {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -3110,7 +3110,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("5bc9f2614959df7426405b4bb9b01955baa34029481762cdd205f3e44b33127e", _build, [])
+        return ("ed91771e3dc6e148034e5fbd8d05b4b05fea1e26582eb195043e70eee54662d5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

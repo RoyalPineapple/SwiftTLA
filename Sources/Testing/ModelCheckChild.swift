@@ -143,7 +143,9 @@ private func linkedReport<Machine: StateMachine>(
     var exhausted = false
     func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
-        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
+        let search = try TurnReceipt.recording(for: Machine.self) {
+            try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
+        }
         runs = search.runs
         CheckBreadcrumbs.current?.site("building the check report")
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
@@ -357,7 +359,9 @@ extension CheckReport {
         }
         var witnesses: [String: Trace] = [:]
         for (property, goal) in search.goals {
-            if case .reached(let path, _) = goal { witnesses[name(property)] = try traces.trace(path) }
+            if case .reached(let path, _) = goal {
+                witnesses[name(property)] = try traces.trace(path, receipts: search.goalReceipts[property] ?? [:])
+            }
         }
         let traversal = coverage.context.traversal
         self.init(model: model, outcome: outcome, claims: claims, claimsLeftOut: selection.leftOut,
@@ -388,7 +392,7 @@ struct SearchTraces<Machine: StateMachine> {
     func violation(_ property: Machine.Property) throws -> CheckReport.Trace? {
         switch search.outcome {
         case .counterexample(let witness) where witness.violations.contains(.invariant(property)):
-            return try trace(witness.trace)
+            return try trace(witness.trace, receipts: witness.turnReceipts)
         case .exhausted(let graph):
             if let analysis = graph.temporalResults[property] {
                 if let lasso = analysis.witness, let start = lasso.prefix.first {
@@ -399,12 +403,13 @@ struct SearchTraces<Machine: StateMachine> {
                     let untaken = UntakenCycleActions(possible: lasso.cycle.map { Array(graph.actions(leaving: $0)) },
                         taken: lasso.cycleActions, isFair: { action in fairness.contains { $0.matches(action) } },
                         name: { UntakenCycleActions.name(of: $0) })
-                    return try trace(path, cycleStart: lasso.prefix.count - 1, untaken: untaken)
+                    return try trace(path, receipts: graph.temporalReceipts[property] ?? [:],
+                                     cycleStart: lasso.prefix.count - 1, untaken: untaken)
                 }
                 if let prefix = analysis.safetyPrefix, let start = prefix.states.first {
                     let path: Path = [(action: nil, state: start)]
                         + zip(prefix.actions, prefix.states.dropFirst()).map { (action: $0.0, state: $0.1) }
-                    return try trace(path)
+                    return try trace(path, receipts: graph.temporalReceipts[property] ?? [:])
                 }
                 return nil
             }
@@ -426,7 +431,7 @@ struct SearchTraces<Machine: StateMachine> {
     func stop() throws -> CheckReport.Trace? {
         switch search.outcome {
         case .counterexample(let witness) where witness.violations.contains(.deadlock):
-            return try trace(witness.trace)
+            return try trace(witness.trace, receipts: witness.turnReceipts)
         case .exhausted(let graph):
             return try finding(.deadlock, in: graph)
         case .counterexample, .incomplete:
@@ -435,22 +440,22 @@ struct SearchTraces<Machine: StateMachine> {
     }
 
     private func finding(_ violation: SafetyViolation<Machine.Property>, in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
-        try graph.reportedViolation(of: violation, render: { try trace($0) }, precedes: {
+        try graph.reportedViolation(of: violation, render: { try trace($0, receipts: $1) }, precedes: {
             CheckReportText.steps($0, verbose: true).joined() < CheckReportText.steps($1, verbose: true).joined()
         })
     }
 
-    func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil) throws -> CheckReport.Trace {
-        try Self.trace(path, cycleStart: cycleStart, untaken: untaken, describedBy: machine)
+    func trace(_ path: Path, receipts: [Int: TurnReceipt] = [:], cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil) throws -> CheckReport.Trace {
+        try Self.trace(path, receipts: receipts, cycleStart: cycleStart, untaken: untaken, describedBy: machine)
     }
 
     /// The steps of `path`, each state described by `machine`.
-    static func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil,
+    static func trace(_ path: Path, receipts: [Int: TurnReceipt] = [:], cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil,
                       describedBy machine: Machine) throws -> CheckReport.Trace {
         var previous: Machine.Snapshot?
-        let steps = try path.map { entry in
+        let steps = try path.enumerated().map { index, entry in
             defer { previous = entry.state }
-            let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state)
+            let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state, receipt: receipts[index])
             return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)
         }
         return CheckReport.Trace(steps: steps, cycleStart: cycleStart, alwaysPossible: untaken?.alwaysPossible ?? [],

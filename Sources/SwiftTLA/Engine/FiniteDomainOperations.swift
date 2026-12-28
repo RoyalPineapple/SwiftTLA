@@ -1126,6 +1126,10 @@ package struct FiniteDomainOperations {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)
         }
@@ -1268,10 +1272,6 @@ package struct FiniteDomainOperations {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: FiniteDomainOperations, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FiniteDomainOperations {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1668,7 +1668,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("180c4a3fc81d6099f331f7428917920406157feab9d3f0c612f4478672dbb3fe", _build, [])
+        return ("bc4c91c4dd53aafd4a61546308619449ba02af0fa687a96c603c6ab9ca93b032", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

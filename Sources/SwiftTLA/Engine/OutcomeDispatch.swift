@@ -913,6 +913,10 @@ package struct OutcomeDispatch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(observations: _model.observations, successes: _model.successes, outcome: _model.outcome, phase: _model.phase)
         }
@@ -1045,10 +1049,6 @@ package struct OutcomeDispatch {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: OutcomeDispatch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OutcomeDispatch {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1411,7 +1411,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("bb70e0ac8f82a8e0b8f0026174a9869d10c9ef41fc54c018cca677c524d2adab", _build, [])
+        return ("f21bef2e34327b7cff22db0c12432565daf7324c36d32e2ffab322be89c6c30b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1016,6 +1016,10 @@ package struct InsideRun {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(decision: _model.decision, steps: _model.steps, origin: _model.origin, root: _model.root, current: _model.current, cursor: _model.cursor, parent: _model.parent, finished: _model.finished, length: _model.length)
         }
@@ -1155,10 +1159,6 @@ package struct InsideRun {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout InsideRun, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: InsideRun, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InsideRun {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1469,7 +1469,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("f1b144ffc36b152c5305f54f7e269e1300714a1831633e30b8ebc88aac006711", _build, [])
+        return ("d3da6ad9bca637e69f2bb68a6f803a622efd1d7298a035819adce9de26bd1687", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

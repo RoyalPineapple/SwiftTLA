@@ -6,8 +6,8 @@ memory pressure. Hosted CI remains the admission authority; local runs are
 diagnostic.
 
 `LinkedCompositionTests` depends only on the SwiftTLA runtime. Its
-`LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in both
-regular and TLC-backed CI. This keeps all 122,880 three-state judgments and
+`LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in full CI.
+The TLC supplement does not repeat it. This keeps all 122,880 three-state judgments and
 the four-state sample separate from building the compiler fixtures.
 
 `SwiftTLATests` is the fast semantic-core target. Use it for parser, scope, operator, simultaneous-update,
@@ -196,7 +196,9 @@ to find the broken result and refused message in the mutated services.
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
   ci.yml with `tlc_backed_tests` builds only SwiftTLATests and SwiftTLAGateTests
-  and runs both products with pinned TLC. It runs LinkedRunTests,
+  and runs both products with pinned TLC. The 4,096 native-only liveness
+  cases run once in ordinary CI. The whole Checker comparison runs with
+  tools because it also checks TLC batch totals. The supplement runs LinkedRunTests,
   ConcurrentNativeCheckTests and the scheduling model comparisons serially
   from that same build. The TLC supplement has its own status. Pair it with
   full CI on the same revision. For a stacked draft, dispatch CI once with

@@ -10,6 +10,7 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
         let attempt: Int
         let value: any _LinkedComposable
         let run: ChoiceScript.Run
+        let taken: [HandlerInvocation]?
     }
 
     fileprivate struct Prefix: Sendable {
@@ -76,8 +77,6 @@ extension SystemMachine {
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil,
-        recording arrival: Snapshot? = nil,
-        recorded: ([_AuthoredRequest], [TransitionEffectObservation]) -> Void = { _, _ in },
         _ visit: (MachineOutcome<Self>) throws -> Bool
     ) throws {
         let inputOnly = inputsOnly || (selected.map(Self._isInput) == true)
@@ -85,7 +84,7 @@ extension SystemMachine {
         typealias Reuse = OwnedReadinessReuse<Spec>
         let replay = enabled == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
         let shared: Reuse? = reuse.flatMap { source in
-            guard ChoiceScript.selected == nil, arrival == nil, !supplied,
+            guard ChoiceScript.selected == nil, !supplied,
                   ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil else { return nil }
             return source
         }
@@ -94,6 +93,7 @@ extension SystemMachine {
                 shared?.discard()
             }
         }
+        let reporting = _TakenOutputs.recording
         var busy = false
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfRow.stop }
@@ -117,7 +117,7 @@ extension SystemMachine {
                 if requested, enabled == nil, let action { try yield(.attempt(action)) }
             }
 
-            func deliver(_ next: Root, taken: Locked<[_AuthoredRequest]>?) throws {
+            func deliver(_ next: Root, taken: [HandlerInvocation]?) throws {
                 guard let action else { throw SystemMachineError.memberMismatch }
                 let observations = next._said.compactMap(Root._ownedObservation)
                 precondition(observations.count == next._said.count, "Missing public output observation")
@@ -129,9 +129,12 @@ extension SystemMachine {
                     if inputOnly { throw EndOfRow.stop }
                 }
                 guard requested else { return }
-                if let taken, after.snapshot == arrival { recorded(taken.withLock { $0 }, observations) }
                 try selectedScript?.verifyRecordedAttempt()
-                try yield(.step(.init(action: action, successor: after, inside: number, outputs: observations, visible: moves)))
+                var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, visible: moves)
+                if let taken {
+                    step.receipt = TurnReceipt(taken: taken, inside: number, outputs: observations)
+                }
+                try yield(.step(step))
             }
 
             try ChoiceScript.$current.withValue(script) {
@@ -177,7 +180,7 @@ extension SystemMachine {
                             script.run.withLock { $0 = hit.run }
                             if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(true) } }
                             ready = true
-                            try deliver(next, taken: nil)
+                            try deliver(next, taken: hit.taken)
                         }
                         while attempts < prefix.attempts {
                             try attempt()
@@ -197,14 +200,11 @@ extension SystemMachine {
                             try attempt()
                             if collecting { prefix.attempts += 1 }
                             var next = root
-                            let taken = arrival == nil ? nil : Locked<[_AuthoredRequest]>([])
+                            let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
                             let took: Bool
                             do {
                                 let (accepted, failure) = try _firstFailedAssert {
-                                    guard let taken else { return try operation(&next) }
-                                    return try _TakenOutputs.watching({ output, requester in
-                                        taken.withLock { $0.append(_AuthoredRequest(requester: requester, output: output)) }
-                                    }) { try operation(&next) }
+                                    try _TakenOutputs.capture(in: taken) { try operation(&next) }
                                 }
                                 if let failure { throw failure }
                                 took = accepted
@@ -216,7 +216,8 @@ extension SystemMachine {
                             if enabled != nil {
                                 if collecting {
                                     let run = script.run.withLock { $0 }
-                                    prefix.successes.append(.init(attempt: prefix.attempts, value: next, run: run))
+                                    let handlers = taken?.withLock { $0.taken }
+                                    prefix.successes.append(.init(attempt: prefix.attempts, value: next, run: run, taken: handlers))
                                 }
                                 if !exhaustive {
                                     if let shared, let key { shared.save(prefix, at: key) }
@@ -228,7 +229,7 @@ extension SystemMachine {
                             }
                             if !ready, let shared, let key { shared.sites.withLock { $0[key] = .consumed(true) } }
                             ready = true
-                            try deliver(next, taken: taken)
+                            try deliver(next, taken: taken?.withLock { $0.taken })
                         } while script.advance()
                     }
                     if let shared, let key {

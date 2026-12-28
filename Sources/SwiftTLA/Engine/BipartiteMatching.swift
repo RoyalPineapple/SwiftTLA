@@ -1439,6 +1439,10 @@ struct BipartiteMatching {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed)
         }
@@ -1676,10 +1680,6 @@ struct BipartiteMatching {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: BipartiteMatching, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> BipartiteMatching {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2026,7 +2026,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("b885b7f2d3e2c1b5bbaf97b406e2ee0473983382703179b70324f9ab2df262c0", _build, [])
+        return ("e446af432783d3d0aab8816d644b7bf00f034776ea9c35331260dbca29954d63", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

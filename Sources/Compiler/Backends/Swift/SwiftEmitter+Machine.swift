@@ -199,6 +199,8 @@ extension SwiftEmitter {
             @_documentation(visibility: internal)
             public typealias _OwnedState = State
             @_documentation(visibility: internal)
+            public static func _ownedState(_ machine: Self) -> State { machine.state }
+            @_documentation(visibility: internal)
             public static func _ownedState(_ _model: SystemModel) -> State { State(\(fields)) }
             \(load)
             """
@@ -233,10 +235,7 @@ extension SwiftEmitter {
             let value = field.id == slot?.id ? "[]" : (heldControl(field, on: "_model") ?? unchanged)
             return ", \(variable(field.id)): \(value)"
         }.joined()
-        // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
-        // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
         let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
-        let marking = model.effectsType == nil ? "" : "var _model = _model\n_model._swiftTLARequester = _requester\n"
         // One inside step for each turn of the process, in the order of its turns: each candidate of the turn's action.
         let turns = model.insideTurnActions
         if turns.count != authoredProcesses.reduce(0, { $0 + $1.turns.count }) {
@@ -313,10 +312,6 @@ extension SwiftEmitter {
             Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
         \(held)
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
-            \(marking)return _model
-        }
         """)
     }
 

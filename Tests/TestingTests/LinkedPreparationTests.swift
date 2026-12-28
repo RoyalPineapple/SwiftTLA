@@ -115,7 +115,9 @@ struct LinkedPreparationTests {
     ) throws -> Evidence<Spec.Action> {
         typealias Machine = SystemMachine<Spec>
         let root = try #require(starts.first)
-        let search = try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
+        let search = try TurnReceipt.recording(for: Machine.self) {
+            try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
+        }
         guard case .exhausted(let graph) = search.outcome else {
             Issue.record("The preparation comparison's root search did not exhaust")
             throw LinkedPlanError.incomplete
@@ -130,9 +132,10 @@ struct LinkedPreparationTests {
                 recorded.insert(.init(source: from, action: edge.action, target: try plan.key(edge.target)))
             }
             let machine = Machine(members: source.members, queues: source.queues, configuration: source.configuration)
-            for step in try machine.steps() {
+            for step in try machine.observedTurns() {
                 let target = try plan.key(step.machine.snapshot)
-                let turn = try step.machine._recordedTurn(step.action, from: source, to: step.machine.snapshot)
+                let turn = try step.machine._recordedTurn(step.action, from: source, to: step.machine.snapshot,
+                    receipt: step.receipt)
                 let observed = try #require(turn)
                 arcs.insert(.init(arc: .init(source: from, action: step.action, target: target),
                                   events: observed.events, outputs: step.outputs))

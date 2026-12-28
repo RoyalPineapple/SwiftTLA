@@ -723,6 +723,10 @@ package struct GlobalFreezePolicy {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(admitted: _model.admitted, result: _model.result, finished: _model.finished)
         }
@@ -828,10 +832,6 @@ package struct GlobalFreezePolicy {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: GlobalFreezePolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GlobalFreezePolicy {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1124,7 +1124,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("732cff3af531a42db6beb592c1e6ad89519693e74b8da53f8846ade436919b91", _build, [])
+        return ("c12841a7ed23cf6114d7631c8b33597df7645563f51ab28aa7a3b794ed92b155", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

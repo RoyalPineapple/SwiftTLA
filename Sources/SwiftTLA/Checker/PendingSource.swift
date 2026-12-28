@@ -63,7 +63,7 @@ extension SystemMachine: CollectingOwner {
         guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
         do {
             return try ChoiceScript.$selected.withValue(nil) {
-                try _TakenOutputs.$observer.withValue(nil) {
+                try _TakenOutputs.isolating {
                     try hasOwnedBinding(root.value, selected: action, reuse: collectedTurns)
                 }
             }
