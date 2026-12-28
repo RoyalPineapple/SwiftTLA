@@ -5,7 +5,7 @@ import SwiftTLAMacros
 /// keyed by the downstream endpoint and ticket, never by the latest caller.
 @TLAModel
 public struct Continuations<Value: Sendable> {
-    public struct Frame: Sendable {
+    public struct Frame: Hashable, Sendable {
         public let upstream: LeasePool.Call
         public let downstream: LeasePool.Call
     }
