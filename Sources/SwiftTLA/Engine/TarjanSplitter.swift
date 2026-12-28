@@ -360,10 +360,6 @@ struct TarjanSplitter {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     private static func takeRequest() async throws {
         SwiftTLA._unavailableProcessCall()
     }
@@ -1356,6 +1352,10 @@ struct TarjanSplitter {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
         }
@@ -1611,12 +1611,6 @@ struct TarjanSplitter {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: TarjanSplitter, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TarjanSplitter {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
         }
         static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
         static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
@@ -2005,7 +1999,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("4fca8ab5540b5b19ad9ff71537238f38190478894bedc7500391ac070bef5515", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b38ae4251424c9d98db10726bf44b469f5b2a806679a70a1a3213ebc1129a64a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

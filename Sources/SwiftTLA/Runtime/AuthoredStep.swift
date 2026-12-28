@@ -43,47 +43,49 @@ public func _authoredStep(_ step: Void) throws {}
 @inline(__always)
 public func _authoredStep<Answer>(_ step: Answer) throws {}
 
-/// One request the author's code made through `effects`, with the model that made it: the `requester` mark of the
-/// struct whose `effects` it called. A model's own machine leaves every mark at 0. A step of a model's own action marks
-/// the model's own part and each member with its box (`SystemMemberMachine._systemRequesting`), so that a request a
-/// member makes inside the own action is the member's.
-struct _AuthoredRequest: Sendable {
-    let requester: Int
+/// One send, bound to its enclosing member roles when it occurs. A dictionary
+/// caller's real id is separate from the destination in the outgoing message.
+@_documentation(visibility: internal)
+public struct _AuthoredRequest: Sendable {
+    let owner: ArraySlice<String>
+    let callerCopy: Int?
     let output: TransitionEffectObservation
+
+    init(owner: ArraySlice<String> = [], callerCopy: Int? = nil, output: TransitionEffectObservation) {
+        self.owner = owner
+        self.callerCopy = callerCopy
+        self.output = output
+    }
 }
 
 /// The requests the author's method made through `effects` during one run, in order.
 final class _AuthoredEffectLog: Sendable {
     @TaskLocal static var current: _AuthoredEffectLog?
-    private let pending = Locked<[_AuthoredRequest]>([])
+    private struct Outgoing {
+        var path: [String] = []
+        var requests: [_AuthoredRequest] = []
+    }
+    private let pending = Locked(Outgoing())
 
     init() {}
 
+    func enter(_ role: String) { pending.withLock { $0.path.append(role) } }
+    func leave() { pending.withLock { _ = $0.path.removeLast() } }
+
     func takeRequests() -> [_AuthoredRequest] {
-        pending.withLock { requests in
-            defer { requests.removeAll(keepingCapacity: true) }
-            return requests
+        pending.withLock { log in
+            defer { log.requests.removeAll(keepingCapacity: true) }
+            return log.requests
         }
     }
 
-    func append(_ request: _AuthoredRequest) { pending.withLock { $0.append(request) } }
-
-    var count: Int { pending.withLock { $0.count } }
-
-    /// Removes and returns the requests of `requester` made since the log held `start` requests.
-    func take(since start: Int, requester: Int) -> [TransitionEffectObservation] {
-        pending.withLock { requests in
-            guard start < requests.count else { return [] }
-            // A message the member sends through a door of its own stays with the member's own wires.
-            func isOutput(_ request: _AuthoredRequest) -> Bool {
-                request.requester == requester && !LinkedDoorSend.isDoorMessage(request.output)
-            }
-            let tail = requests[start...]
-            let taken = tail.filter(isOutput).map(\.output)
-            requests.replaceSubrange(start..., with: tail.filter { !isOutput($0) })
-            return taken
+    func append(_ output: TransitionEffectObservation, callerCopy: Int? = nil) {
+        pending.withLock { log in
+            log.requests.append(.init(owner: log.path[...], callerCopy: callerCopy, output: output))
         }
     }
+
+    var count: Int { pending.withLock { $0.requests.count } }
 
     /// The first error of an `@Outputs` method of an owned member during the run: the step fails with it.
     private let failure = Locked<(any Error)?>(nil)
@@ -103,8 +105,7 @@ final class _AuthoredEffectLog: Sendable {
 @_documentation(visibility: internal)
 public func _failOwnedOutputs(_ error: any Error) {
     if let log = _AuthoredEffectLog.current { return log.fail(error) }
-    guard let log = ObservedOutputs.current?.log else { preconditionFailure("Send the action to the machine: \(error)") }
-    log.fail(error)
+    preconditionFailure("Send the action to the machine: \(error)")
 }
 
 /// Passes a message the step sent through a door, or a request it awaits an answer to, to whoever runs the step
@@ -112,20 +113,16 @@ public func _failOwnedOutputs(_ error: any Error) {
 @_documentation(visibility: internal)
 public func _recordDoorMessage(_ request: TransitionEffectObservation) -> Bool {
     guard LinkedDoorSend.isDoorMessage(request), let log = _AuthoredEffectLog.current else { return false }
-    log.append(_AuthoredRequest(requester: 0, output: request))
+    log.append(request)
     return true
 }
 
-/// Records one request of the model marked `requester`. The `effects` member of a model calls it from inside an action.
+/// Records one send on the checked door in the current member access.
 @_documentation(visibility: internal)
-public func _recordAuthoredEffect(_ request: TransitionEffectObservation, requester: Int,
+public func _recordAuthoredEffect(_ request: TransitionEffectObservation, callerCopy: Int? = nil,
                                   arriving: [TransitionEffectObservation]?) -> Bool {
     if let log = _AuthoredEffectLog.current {
-        log.append(_AuthoredRequest(requester: requester, output: request))
-        return false
-    }
-    if let log = ObservedOutputs.current?.log {
-        log.append(_AuthoredRequest(requester: requester, output: request))
+        log.append(request, callerCopy: callerCopy)
         return false
     }
     guard let arriving else { preconditionFailure("Send the action to the machine.") }
@@ -155,7 +152,7 @@ public func _forEachAuthoredSuccessor<Model>(
 }
 
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
-/// itself said (`said`) is the model's own, requester 0.
+/// itself said belongs to its own role.
 func _forEachAuthoredSuccessor<Model>(
     of model: Model, continuingOutput: Bool = false,
     _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
@@ -170,7 +167,7 @@ func _forEachAuthoredSuccessor<Model>(
         if let failure = log.takeFailure() { throw failure }
     }, { model in
         var model = model
-        let own = said(&model).map { _AuthoredRequest(requester: 0, output: $0) }
+        let own = said(&model).map { _AuthoredRequest(output: $0) }
         try visit(model, log.takeRequests() + own)
     })
 }
@@ -468,33 +465,78 @@ public protocol _OutputBinding {
 }
 
 /// Who watches the outputs that `@Owned` accessors hand to `@Outputs(of:)` methods: nobody while an app runs. The
-/// checker installs a watcher while it explains a trace, so that the trace names the method that took each output.
+/// checker watches the original attempt only when its report requests handler details.
 enum _TakenOutputs {
-    @TaskLocal static var observer: (@Sendable (TransitionEffectObservation, Int) -> Void)?
-    /// How many watchers are installed now, in any task. While none is, an accessor reads no task-local value, which
-    /// costs about 200 instructions. On Apple platforms the count is behind an unfair lock (`LinkCounter`: `Atomic`
-    /// needs macOS 15). It goes with the system machine's trace explanation, its only watcher.
-    static let watchers = LinkCounter(0)
+    struct Capture: Sendable {
+        var path: [String] = []
+        var taken: [HandlerInvocation] = []
+    }
+    private enum Scope: Sendable { case report, attempt(Locked<Capture>) }
+    @TaskLocal private static var scope: Scope?
 
-    /// Runs `body` with `watch` installed.
-    static func watching<R>(_ watch: @escaping @Sendable (TransitionEffectObservation, Int) -> Void,
-                            _ body: () throws -> R) rethrows -> R {
+    static var recording: Bool {
+        if case .report = scope { return true }
+        return false
+    }
+
+    /// Nested readiness may collect a separate prefix. It must not
+    /// append that prefix's requests to the surrounding attempt.
+    static func isolating<R>(_ body: () throws -> R) rethrows -> R {
+        let local: Scope? = recording ? .report : nil
+        return try $scope.withValue(local, operation: body)
+    }
+
+    static var observer: Locked<Capture>? {
+        guard case .attempt(let watch) = scope else { return nil }
+        return watch
+    }
+
+    static func reporting<R>(_ body: () throws -> R) rethrows -> R {
+        try $scope.withValue(.report, operation: body)
+    }
+
+    /// One attempt owns the observations, including any requests from nested accessors.
+    static func capture<R>(in log: Locked<Capture>?, _ body: () throws -> R) rethrows -> R {
+        guard let log else { return try body() }
         _ = watchers.add(1)
         defer { _ = watchers.add(-1) }
-        return try $observer.withValue(watch, operation: body)
+        return try $scope.withValue(.attempt(log), operation: body)
+    }
+
+    // Avoid reading task-local storage when there is no report in progress.
+    private static let watchers = LinkCounter(0)
+    static var active: Locked<Capture>? { watchers.load() == 0 ? nil : observer }
+
+    static func record(_ output: @autoclosure () -> TransitionEffectObservation, from role: @autoclosure () -> String,
+                       handler: String, location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil) {
+        guard let log = active else { return }
+        let sender = role() + (copy().map { "[" + $0 + "]" } ?? "")
+        let message = output()
+        log.withLock {
+            $0.taken.append(.init(owner: $0.path.joined(separator: "."), sender: sender,
+                                  method: handler, location: location, output: message))
+        }
     }
 }
 
-/// An `@Owned` member's accessor hands `output`, said by the member marked `requester`, to the model's method.
+/// A member's own handlers run under its role. Its parent consumes
+/// the member's output after the access has ended.
 @_documentation(visibility: internal)
-@inlinable
-public func _observeTakenOutput<Binding: _OutputBinding>(_ output: Binding.Output, of _: Binding, requester: Int) {
-    if let observer = _takenOutputObserver() { observer(Binding._observation(output), requester) }
+public func _enterOwned(_ role: String) {
+    _AuthoredEffectLog.current?.enter(role)
+    _TakenOutputs.active?.withLock { $0.path.append(role) }
 }
 
-@usableFromInline
-func _takenOutputObserver() -> (@Sendable (TransitionEffectObservation, Int) -> Void)? {
-    // The same task counts its watcher before it reads, so a count of 0 means no watcher in this task.
-    guard _TakenOutputs.watchers.load() > 0 else { return nil }
-    return _TakenOutputs.observer
+@_documentation(visibility: internal)
+public func _leaveOwned() {
+    _AuthoredEffectLog.current?.leave()
+    _TakenOutputs.active?.withLock { _ = $0.path.removeLast() }
+}
+
+@_documentation(visibility: internal)
+public func _observeTakenOutput<Binding: _OutputBinding>(
+    _ output: Binding.Output, of _: Binding, from role: String, handler: String,
+    location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil
+) {
+    _TakenOutputs.record(Binding._observation(output), from: role, handler: handler, location: location, copy: copy())
 }

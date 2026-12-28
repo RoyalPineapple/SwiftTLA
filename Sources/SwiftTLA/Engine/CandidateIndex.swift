@@ -1176,6 +1176,10 @@ package struct CandidateIndex {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)
         }
@@ -1309,10 +1313,6 @@ package struct CandidateIndex {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: CandidateIndex, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CandidateIndex {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1750,7 +1750,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b89f1ff65b75a36fc646a0c6edc329f64d0cb11b7f088fa6e15a59927fac7037", _build, [])
+        return ("608e0d9ea50c2a0c92825396750c2e90dd1ec92bcaba5f1bc43d4eade94120b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

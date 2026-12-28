@@ -1428,6 +1428,10 @@ package struct DependencyOrder {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle)
         }
@@ -1664,10 +1668,6 @@ package struct DependencyOrder {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout DependencyOrder, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: DependencyOrder, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> DependencyOrder {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2037,7 +2037,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("712f75376663d5e0377bdc550c8b26a7907dce472e3051eaaee62b89b44cf866", _build, [])
+        return ("ca87ba9e5c4f55a744554d2438d1c522ec9841d400a6dcd939ff2beb4c208156", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

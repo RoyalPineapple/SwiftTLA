@@ -43,19 +43,32 @@ import Testing
         #expect(LinkedDoorbell().bell.rings == 0)
     }
 
-    @Test func aMappedDoorKeepsItsSender() {
-        let door = LinkedDoor(LinkedChime(heard: 1, accepted: 1), role: "chime", sender: 3)._assigned(to: "bell")
+    @Test func aMappedDoorKeepsItsSender() throws {
+        let door = LinkedDoor(LinkedChime(heard: 1, accepted: 1), role: "chime")._assigned(to: "bell")
         #expect(door.role == "bell")
-        #expect(door.sender == 3)
         #expect(door.member.heard == 1)
+        var supplied = LinkedDoor<LinkedChime>(_requiring: "chime")
+        supplied._bindCaller(MemberID<LinkedBell>(number: 3))
+        let log = _AuthoredEffectLog()
+        try _AuthoredEffectLog.$current.withValue(log) {
+            try supplied._assigned(to: "bell").send(.hear)
+        }
+        let requests = log.takeRequests()
+        #expect(requests.map(\.callerCopy) == [3])
+        #expect(requests.map(\.output.baseName) == ["_send_bell"])
     }
 
     #if os(macOS) || os(Linux)
     /// A door to a required link holds no member. Mapping it must not read one.
     @Test func aRequiredDoorCanBeMapped() async {
         await #expect(processExitsWith: .success) {
-            let door = LinkedDoor<LinkedChime>(_requiring: "chime", sender: 2)._assigned(to: "bell")
-            precondition(door.role == "bell" && door.sender == 2)
+            var supplied = LinkedDoor<LinkedChime>(_requiring: "chime")
+            supplied._bindCaller(MemberID<LinkedBell>(number: 2))
+            let door = supplied._assigned(to: "bell")
+            precondition(door.role == "bell")
+            let log = _AuthoredEffectLog()
+            try _AuthoredEffectLog.$current.withValue(log) { try door.send(.hear) }
+            precondition(log.takeRequests().map(\.callerCopy) == [2])
         }
     }
     #endif

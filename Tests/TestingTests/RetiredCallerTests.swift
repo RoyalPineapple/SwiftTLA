@@ -25,10 +25,7 @@ struct RetiredCallerTests {
     }
 
     private func take(_ action: Machine.Action, on machine: inout Machine, recording turns: inout [RecordedTurn]) throws {
-        let before = machine.snapshot
-        try machine.step(action)
-        let recorded = try machine._recordedTurn(action, from: before, to: machine.snapshot)
-        turns.append(try #require(recorded))
+        turns.append(try machine.takeObserved(action))
     }
 
     private func takeInside(_ machine: inout Machine, recording turns: inout [RecordedTurn],

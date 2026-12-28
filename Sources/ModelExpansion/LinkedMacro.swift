@@ -109,9 +109,7 @@ extension OwnedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         let (name, _, binding) = try ownedProperty(declaration)
-        // A dictionary of copies marks each copy before the access, so a copy the access adds is marked too.
         let copy = Gate.copyModel(in: binding)
-        let marking = copy != nil ? "_swiftTLAMarkCopies_\(name)()\n" : ""
         let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
         return [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
@@ -120,7 +118,11 @@ extension OwnedExpansion {
             "set { _\(raw: name) = newValue\(raw: start) }",
             """
             _modify {
-                \(raw: marking)yield &_\(raw: name)
+                do {
+                    SwiftTLA._enterOwned(\(literal: name))
+                    defer { SwiftTLA._leaveOwned() }
+                    yield &_\(raw: name)
+                }
                 _swiftTLATakeOutputs_\(raw: name)()
             }
             """
@@ -129,15 +131,8 @@ extension OwnedExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        let (name, type, binding) = try ownedProperty(declaration)
-        guard Gate.copyModel(in: binding) != nil else { return ["private var _\(raw: name): \(raw: type)"] }
-        return [
-            "private var _\(raw: name): \(raw: type)",
-            """
-            /// The mark of the copies in `\(raw: name)`: set by a step of the model's own, so each copy's requests find it.
-            private var _swiftTLAMark_\(raw: name): SwiftTLA.TLAValue.IntegerLiteralType = 0
-            """
-        ]
+        let (name, type, _) = try ownedProperty(declaration)
+        return ["private var _\(raw: name): \(raw: type)"]
     }
 
     /// The property's name and the member's type: its annotation, or the type its initial value builds, `Bell(...)`.

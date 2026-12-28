@@ -1098,6 +1098,10 @@ package struct NumericFold {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow)
         }
@@ -1279,10 +1283,6 @@ package struct NumericFold {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout NumericFold, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1602,7 +1602,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("ee5234ee3e67266b025fabff1bc20bb39aa53a115eec4bd8cb4c421c0dc107f0", _build, [])
+        return ("ef166887fe3265544367b11f3aa1b8027de8cde667a277eaa7c7b1e81c882458", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

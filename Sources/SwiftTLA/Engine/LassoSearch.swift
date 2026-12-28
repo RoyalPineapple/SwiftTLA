@@ -142,7 +142,13 @@ struct LassoSearch {
             _cycles = newValue
         }
         _modify {
-            yield &_cycles
+            do {
+                SwiftTLA._enterOwned("cycles")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_cycles
+            }
             _swiftTLATakeOutputs_cycles()
         }
     }
@@ -159,7 +165,13 @@ struct LassoSearch {
             _paths = newValue
         }
         _modify {
-            yield &_paths
+            do {
+                SwiftTLA._enterOwned("paths")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_paths
+            }
             _swiftTLATakeOutputs_paths()
         }
     }
@@ -526,10 +538,6 @@ struct LassoSearch {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
-
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func advance() async throws {
         SwiftTLA._unavailableProcessCall()
@@ -1405,12 +1413,6 @@ struct LassoSearch {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: LassoSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LassoSearch {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         static let _domain_find_0: [TemporalGraph] = SwiftTLA._authoredDomain([] as [TemporalGraph])
         static let _domain_find_1: [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]] = SwiftTLA._authoredDomain([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]])
         static let _domain_find_2: [LassoRegion] = SwiftTLA._authoredDomain([] as [LassoRegion])
@@ -1668,7 +1670,8 @@ struct LassoSearch {
         }
         if _cycles._swiftTLAOutputs._said.count == 1 {
             let _output = _cycles._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _cycles._swiftTLAOutputs, requester: _cycles._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _cycles._swiftTLAOutputs, from: "cycles",
+        handler: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`answered`(_output))
             } catch {
@@ -1679,7 +1682,8 @@ struct LassoSearch {
         var _said = _cycles._swiftTLAOutputs._said
         _cycles._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _cycles._swiftTLAOutputs, requester: _cycles._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _cycles._swiftTLAOutputs, from: "cycles",
+        handler: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`answered`(_output))
             } catch {
@@ -1701,7 +1705,8 @@ struct LassoSearch {
         }
         if _paths._swiftTLAOutputs._said.count == 1 {
             let _output = _paths._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, requester: _paths._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        handler: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`received`(_output))
             } catch {
@@ -1712,7 +1717,8 @@ struct LassoSearch {
         var _said = _paths._swiftTLAOutputs._said
         _paths._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, requester: _paths._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        handler: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`received`(_output))
             } catch {
@@ -1783,6 +1789,9 @@ struct LassoSearch {
         public typealias _OwnedState = LassoSearch.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: LassoSearch.State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), cycles: FairCycleSearch.Machine._ownedState(_model._cycles), paths: PathSearch.Machine._ownedState(_model._paths))
+        }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: LassoSearch.OwnMachine.self).state, cycles: try parts._project(1, as: FairCycleSearch.Machine.self, FairCycleSearch.Machine._ownedState), paths: try parts._project(2, as: PathSearch.Machine.self, PathSearch.Machine._ownedState))
         }
 
         public typealias _Invariant = LassoSearch.MachineInvariant
@@ -2001,16 +2010,10 @@ struct LassoSearch {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
-                SwiftTLA.SystemOutputSite(from: 1, FairCycleSearch.Machine.self,
-                    method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`answered`(_output))
-                    }),
-                SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`received`(_output))
-                    })
+                SwiftTLA.SystemOutputSite(from: 1,
+                    method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")),
+                SwiftTLA.SystemOutputSite(from: 2,
+                    method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"))
             ]
         }
 
@@ -2030,11 +2033,13 @@ struct LassoSearch {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 1, FairCycleSearch.Machine.self,
+                method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`answered`(_output))
                 },
                 dropping: []),
             SwiftTLA.SystemHandler(from: 2, PathSearch.Machine.self,
+                method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`received`(_output))
                 },
@@ -2112,20 +2117,12 @@ struct LassoSearch {
             }
         }
 
-        public static func requesting(_ _model: LassoSearch, base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> LassoSearch {
-            var _system = _model
-            _system = LassoSearch.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
-            _system.`_cycles` = FairCycleSearch.Machine._systemRequesting(_system.`_cycles`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
-            _system.`_paths` = PathSearch.Machine._systemRequesting(_system.`_paths`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
-            return _system
-        }
 
-        public static func _said(_ _model: inout LassoSearch) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        public static func _said(_ _model: inout LassoSearch) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
             _model._swiftTLAOutputs._said.removeAll()
         }
-        return (_model._swiftTLARequester,
-                SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
+        return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout LassoSearch) throws {
@@ -2522,7 +2519,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("d151a22f7d1f6f2afdad7c69593453a1af67840420b1e81f33c9c704192a163b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("76be23994b24deb64be221b8b75bbe591a62afc3de040a6844ee014e077f8436", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

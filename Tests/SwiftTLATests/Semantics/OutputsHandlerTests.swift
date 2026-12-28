@@ -106,8 +106,9 @@ extension OutputsHandlerTests {
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
         #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<([SystemBoxState], [SystemBoxRequest])>.size)
 
-        let observer = ObservedOutputs()
-        try await ObservedOutputs.$current.withValue(observer) {
+        let observer = _AuthoredEffectLog()
+        try await _AuthoredEffectLog.$current.withValue(observer) {
+            #expect(_TakenOutputs.active == nil)
             var machine = try Machine.makeMachine()
             _ = try machine.send(.press)
             #expect(try machine._liveState.chimes == 1)
@@ -117,7 +118,7 @@ extension OutputsHandlerTests {
             try await actor.settle()
             #expect(try await actor.model.chimes == 1)
         }
-        #expect(observer.log.count == 0)
-        #expect(observer.taken.withLock { $0.isEmpty })
+        #expect(observer.count == 0)
+        #expect(_TakenOutputs.active == nil)
     }
 }

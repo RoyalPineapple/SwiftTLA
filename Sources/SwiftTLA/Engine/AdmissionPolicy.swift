@@ -1238,6 +1238,10 @@ package struct AdmissionPolicy {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)
         }
@@ -1361,10 +1365,6 @@ package struct AdmissionPolicy {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: AdmissionPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> AdmissionPolicy {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: BeforeIdentity) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1847,7 +1847,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("992a50bcdd4176981d735792a7a3733f55f62f84817efdca9e93a74e174bf804", _build, [])
+        return ("eca9f3dd9cd1ad96d77687fa9b9980beffbe9f7abf1a8b869cbb8187aa586ca6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

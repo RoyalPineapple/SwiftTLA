@@ -1425,6 +1425,10 @@ package struct PostOrderClosure {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle)
         }
@@ -1633,10 +1637,6 @@ package struct PostOrderClosure {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PostOrderClosure, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: PostOrderClosure, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PostOrderClosure {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2002,7 +2002,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("7be0ae3ae1de9c39daa32b7c382a65645cf9da3f7389ae6b1f9fb7cdd814b8a3", _build, [])
+        return ("b2183310f646f91bc0e76bbd5279414185f3913938c8ed74e11fc278256d0564", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

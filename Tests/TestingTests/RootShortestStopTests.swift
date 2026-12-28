@@ -18,7 +18,9 @@ struct RootShortestStopTests {
 
         let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
         let request = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: .satisfied)
-        let search = try request.checkReport(initial: starts, maximumStates: 100)
+        let search = try TurnReceipt.recording(for: Machine.self) {
+            try request.checkReport(initial: starts, maximumStates: 100)
+        }
         guard case .counterexample(let witness) = search.outcome else {
             Issue.record("Expected a stopped process")
             return
@@ -27,7 +29,18 @@ struct RootShortestStopTests {
         try #require(witness.trace.count == 2)
         #expect(witness.trace[1].state == choices[1].machine.snapshot)
         #expect(search.deadlockResult?.observed == .violated)
-        let report = try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
+        // This job begins with exactly one #oneOf. If rendering executes even
+        // the first attempt again, the selected script will no longer be waiting.
+        let receipt = try #require(witness.turnReceipts[1])
+        let script = try #require(receipt.choice)
+        #expect(script.taken == [1])
+        let probe = ChoiceScript(expectedSizes: script.sizes, expectedValues: script.values, expectedSite: script.inside)
+        probe.start(script.taken)
+        let report = try ChoiceScript.$selected.withValue(probe) {
+            try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
+        }
+        let untouched = probe.run.withLock { $0.attempt == .waiting && $0.taken.isEmpty }
+        #expect(untouched)
         #expect(report.outcome == .stopped)
         let steps = try #require(report.trace).steps
         try #require(steps.count == 2)
@@ -35,7 +48,11 @@ struct RootShortestStopTests {
 
         // The recorded turn is the second choice's turn, and that choice leaves the process stopped.
         let stopped = choices[1].machine
-        #expect(try stopped._recordedTurn(choices[1].action, from: root.snapshot, to: stopped.snapshot) == turn)
+        let observed = try stopped._recordedTurn(choices[1].action, from: root.snapshot,
+                                                  to: stopped.snapshot, receipt: receipt)
+        #expect(observed == turn)
+        #expect(turn.choice == script)
+        #expect(try stopped._recordedTurn(choices[1].action, from: root.snapshot, to: stopped.snapshot) == nil)
         let unfinished = try stopped._hasUnfinishedProcess
         let moves = try stopped.successors()
         let isStopped = try stopped._isStopped(hasSuccessor: !moves.isEmpty)
@@ -43,7 +60,9 @@ struct RootShortestStopTests {
 
         // With stopping unselected, the first source's next turn really does fail.
         let safety = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: nil)
-        let longer = try safety.checkReport(initial: starts, maximumStates: 100)
+        let longer = try TurnReceipt.recording(for: Machine.self) {
+            try safety.checkReport(initial: starts, maximumStates: 100)
+        }
         let violation = try SwiftTLATesting.CheckReport(model: safety.name, search: longer, describedBy: root, claims: selection)
         #expect(violation.outcome == .violated("neverFinished"))
         #expect(violation.trace?.steps.count == 3)

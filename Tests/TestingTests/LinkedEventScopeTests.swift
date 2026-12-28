@@ -72,9 +72,13 @@ struct LinkedEventScopeTests {
         var queued: Set<TLAValue> = []
         var delivered: Set<TLAValue> = []
         for (source, edges) in full.transitions {
-            for edge in edges {
-                let machine = Machine(members: edge.target.members, queues: edge.target.queues, configuration: edge.target.configuration)
-                let recorded = try machine._recordedTurn(edge.action, from: source, to: edge.target)
+            let machine = Machine(members: source.members, queues: source.queues, configuration: source.configuration)
+            let bindings = try machine.observedTurns()
+            try #require(bindings.count == edges.count)
+            for (step, edge) in zip(bindings, edges) {
+                try #require(step.action == edge.action && step.machine.snapshot == edge.target)
+                let recorded = try machine._recordedTurn(step.action, from: source, to: step.machine.snapshot,
+                                                        receipt: step.receipt)
                 let turn = try #require(recorded)
                 for message in turn.events.queued + turn.events.delivered where message.effect == "announced" {
                     #expect(message.sender == "retained" && message.receiver == "self")
