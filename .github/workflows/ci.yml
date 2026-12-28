@@ -410,7 +410,8 @@ jobs:
           case '${{ matrix.suite }}' in
             # seeds.py reads the ordinary filter from this line.
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests')
-              serial=(LinkedRunTests)
+              # Keep the cancellation test's deadline independent of the parallel test queue.
+              serial=(LinkedRunTests ConcurrentNativeCheckTests)
               serial_product=(--test-product SwiftTLATests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
@@ -423,7 +424,7 @@ jobs:
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
               selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
-              serial=(LinkedRunTests SystemSchedulingModelTests/tlcChecksTheClaims) ;;
+              serial=(LinkedRunTests ConcurrentNativeCheckTests SystemSchedulingModelTests/tlcChecksTheClaims) ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios-[0-9])
