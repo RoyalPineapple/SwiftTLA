@@ -46,12 +46,15 @@ package func expectTrap(
 
     // Checked integer overflow can be a bare trap instruction. Optimized
     // Swift also strips precondition messages. Reject a conflicting diagnostic.
-    let diagnostic = output[start.upperBound...].lowercased()
-    let reported = diagnostic.contains("fatal error") || diagnostic.contains("precondition failed")
+    let diagnostic = output[start.upperBound...].lowercased().split(separator: "\n").first {
+        $0.contains("fatal error") || $0.contains("precondition failed") || $0.contains("swift runtime failure:")
+    }
     if cause == .overflow {
-        #expect(!reported || diagnostic.contains("arithmetic overflow"), "\(output)", sourceLocation: sourceLocation)
-    } else if _isDebugAssertConfiguration() || reported {
-        #expect(diagnostic.contains(cause.rawValue), "Expected \(cause), got \(output)", sourceLocation: sourceLocation)
+        #expect(diagnostic?.contains("arithmetic overflow") != false, "\(output)", sourceLocation: sourceLocation)
+    } else if _isDebugAssertConfiguration() || diagnostic != nil {
+        let matches = diagnostic?.contains(cause.rawValue) == true
+            && !(cause == .division && diagnostic?.contains(SwiftTrap.remainder.rawValue) == true)
+        #expect(matches, "Expected \(cause), got \(output)", sourceLocation: sourceLocation)
     }
 }
 #endif
