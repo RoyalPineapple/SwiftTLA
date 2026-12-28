@@ -462,6 +462,26 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // A binding contributes one physical destination and as many
+        // continuations as the caller actually waits at. Keep source order
+        // within one requirement, even when two requirements alias.
+        var transfers: [LinkedWire.Binding] = []
+        var recipients: [String: [LinkedCalls.Route]] = [:]
+        for member in owned {
+            let role = String(member.name.drop(while: { $0 == "$" }))
+            guard let arguments = bindings[role], !arguments.isEmpty else { continue }
+            let demands = Set(member.member.pendingCalls.map(\.service))
+            for (label, target) in arguments.sorted(by: { $0.key < $1.key }) {
+                transfers.append(.init(caller: member.name, requirement: label, target: target,
+                    use: demands.contains(label) ? .awaited : .oneWay))
+            }
+            for invocation in member.member.pendingCalls {
+                guard let target = arguments[invocation.service] else { continue }
+                let copy = member.copies ? ModelType.identifier(member.member.model.name.swift) : invocation.copyType
+                recipients[target, default: []].append(.init(path: [role] + invocation.path, process: invocation.process,
+                    site: invocation.site, copy: copy, family: invocation.family?.type))
+            }
+        }
         // A service's directed addresses come from the already checked processes
         // that bind one of its requirements here. The holder's own process has
         // one address shape; its exact site is recorded when the plan is read.
@@ -474,16 +494,7 @@ struct ModelReader {
             }
             for index in owned.indices {
                 guard let capacity = owned[index].capacity else { continue }
-                let target = owned[index].name
-                var routes = ownRoutes
-                for member in owned {
-                    let role = String(member.name.drop(while: { $0 == "$" }))
-                    for invocation in member.member.pendingCalls where bindings[role]?[invocation.service] == target {
-                        let copy = member.copies ? ModelType.identifier(member.member.model.name.swift) : invocation.copyType
-                        routes.append(.init(path: [role] + invocation.path, process: invocation.process, site: invocation.site,
-                            copy: copy, family: invocation.family?.type))
-                    }
-                }
+                let routes = ownRoutes + (recipients[owned[index].name] ?? [])
                 let delivery = LinkedDelivery(member: owned[index].member, address: LinkedCalls.address(routes))
                 owned[index].queues = Held.Queues(capacity: capacity, delivery: delivery)
             }
@@ -1150,7 +1161,7 @@ struct ModelReader {
         let localWires: [Holding.Wire]
         do {
             let calls = Set(linkedCalls.values.compactMap { $0.invocation.receiver.map { "$" + $0.text } })
-            localWires = try holding.allocateWires(hasOwnSteps: !steps.isEmpty || !checkedShapes.isEmpty, calls: calls,
+            localWires = try holding.allocateWires(routes: .init(transfers), hasOwnSteps: !steps.isEmpty || !checkedShapes.isEmpty, calls: calls,
                 fields: &fields, scope: &scope)
         } catch {
             refusals.append(error)

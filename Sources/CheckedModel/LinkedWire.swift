@@ -23,8 +23,8 @@ package enum LinkedWire: Equatable, Sendable {
 
     /// One resolved initializer argument. A declaration macro can bind a
     /// sibling by name but only Swift can read its generated requirement usage.
-    package struct Binding {
-        package enum Use { case oneWay, awaited, sibling }
+    package struct Binding: Sendable {
+        package enum Use: Sendable { case oneWay, awaited, sibling }
         package let caller: String
         package let requirement: String
         package let target: String
@@ -38,24 +38,51 @@ package enum LinkedWire: Equatable, Sendable {
         }
     }
 
-    package struct Layout {
-        package let wires: [LinkedWire]
+    /// One physical receiver for each linked declaration, before expanding a
+    /// family by copy ID. Aliases contribute callers, not another queue pair.
+    package struct Endpoint: Sendable {
+        package let role: String
+        package let receives: Bool
+        package let publishes: Bool
+        package let answers: Bool
+    }
+
+    /// The binding target is the declaration, never the receiver type, its
+    /// initial value or its place in a list of clients. Keep forwarded
+    /// requirements too: their storage belongs to an enclosing holder.
+    package struct Routes: Sendable {
         package let bindings: [Binding]
         package let sources: [String: [Binding]]
+
+        package init(_ bindings: [Binding]) {
+            self.bindings = bindings
+            sources = Dictionary(grouping: bindings, by: \.target)
+        }
+    }
+
+    package struct Layout {
+        package let routes: Routes
         package let calls: Set<String>
-        package let callers: Set<String>
+        package let endpoints: [Endpoint]
+        package let wires: [LinkedWire]
 
         package init(members: [String], handlers: [String], hasOwnSteps: Bool,
-                     bindings: [Binding], calls: Set<String>) {
-            self.bindings = bindings
+                     routes: Routes, calls: Set<String>) {
+            self.routes = routes
             self.calls = calls
-            let byTarget = Dictionary(grouping: bindings, by: \.target)
-            sources = byTarget
-            let inputs = members.filter { hasOwnSteps || byTarget[$0] != nil }
-            let returning = bindings.lazy.filter { $0.use != .oneWay }.map(\.target)
-            callers = calls.union(returning).intersection(inputs)
-            let dedicated = callers.subtracting(handlers)
-            wires = handlers.map(LinkedWire.output) + inputs.map(LinkedWire.input) + inputs.filter(dedicated.contains).map(LinkedWire.reply)
+            let handled = Set(handlers)
+            endpoints = members.map { role in
+                let incoming = routes.sources[role] ?? []
+                let receives = hasOwnSteps || !incoming.isEmpty
+                let addressed = calls.contains(role) || incoming.contains { $0.use != .oneWay }
+                return Endpoint(role: role, receives: receives, publishes: handled.contains(role),
+                                answers: receives && addressed)
+            }
+            // Preserve declaration order within each kind of scheduling site.
+            // Events and directed replies share the publication FIFO.
+            wires = handlers.map(LinkedWire.output)
+                + endpoints.filter(\.receives).map { .input($0.role) }
+                + endpoints.filter { $0.answers && !$0.publishes }.map { .reply($0.role) }
         }
     }
 }

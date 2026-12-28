@@ -474,20 +474,20 @@ extension SwiftBackend {
 
     /// The macro sees checked process calls and injected requirements on the parent.
     /// An external caller supplies its own checked requirement usage.
-    private static func linkedDeclarations(_ system: WiredSystemSyntax.System, wires: [WireSource],
+    private static func linkedDeclarations(_ system: WiredSystemSyntax.System,
+                                           links: [WiredSystemSyntax.System.Member],
                                            layout: LinkedWire.Layout) -> [String] {
-        system.members.filter(\.isLinked).map { member in
+        zip(links, layout.endpoints).map { member, endpoint in
             let handler = system.handlers.first { $0.memberHandle == member.handle }
-            let injected = (layout.sources[member.handle] ?? []).map { $0.caller + "." + $0.requirement }
-            let takes = wires.contains { $0.handle == member.handle && !$0.output }
+            let injected = (layout.routes.sources[endpoint.role] ?? []).map { $0.caller + "." + $0.requirement }
             let reply = handler.map { String(reflecting: $0.method) } ?? "nil"
-            let returns = layout.callers.contains(member.handle) ? "_awaits_\(member.handle)" : "false"
+            let returns = endpoint.answers ? "_awaits_\(member.handle)" : "false"
             let dropped = (handler?.dropped ?? []).map { String(reflecting: $0) }.joined(separator: ", ")
             var producers = system.sendSites[member.handle] ?? []
             if layout.calls.contains(member.handle) { producers.append("self") }
             let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
-            SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(takes),
+            SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(endpoint.receives),
                 handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity), returns: \(returns),
                 operations: _operations_\(member.handle))
             """
@@ -572,20 +572,21 @@ extension SwiftBackend {
             }
         }
         let layout = LinkedWire.Layout(members: links.map(\.handle), handlers: outputs.map(\.memberHandle),
-            hasOwnSteps: system.own != nil || !system.handlers.isEmpty, bindings: transfers, calls: Set(calls.keys))
+            hasOwnSteps: system.own != nil || !system.handlers.isEmpty, routes: .init(transfers), calls: Set(calls.keys))
         let roles = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0) })
         // A service may offer both returning and one-way operations. Its
         // capability alone says nothing about which a bound client uses.
         // Follow each actual requirement through forwarded bindings.
         var returnSites: [String] = []
+        let recipients = Set(layout.endpoints.filter(\.answers).map(\.role))
         for role in links + system.requirements {
-            let forwarded = try (layout.sources[role.handle] ?? []).map { binding in
+            let forwarded = try (layout.routes.sources[role.handle] ?? []).map { binding in
                 guard let caller = roles[binding.caller] else {
                     throw SourceParseDiagnostic(message: "No caller for this requirement.", source: role.site)
                 }
                 return (caller.typeName + "." + specification, binding.requirement)
             }
-            if role.requiresLink || layout.callers.contains(role.handle) {
+            if role.requiresLink || recipients.contains(role.handle) {
                 let waits = forwarded.map { "\($0.0)._awaits_\($0.1)" }
                 let uses = calls[role.handle] != nil ? "true" : waits.isEmpty ? "false" : waits.joined(separator: " || ")
                 returnSites.append("public static var _awaits_\(role.handle): \(nativeBoolType) { \(uses) }")
@@ -908,7 +909,7 @@ extension SwiftBackend {
             return "\(member.typeName).Machine._bindCaller(&_model.\(name(storage(member.handle))), id: _id)"
         }
         let requirements = system.requirements.map { String(reflecting: $0.handle) }
-        let bindings = try layout.bindings.map { link in
+        let bindings = try layout.routes.bindings.map { link in
             let box = try position(link.caller)
             return "SwiftTLA.SystemLinkReference(box: \(box), requirement: \(String(reflecting: link.requirement)), "
                 + "target: \(String(reflecting: link.target)))"
@@ -1015,7 +1016,7 @@ extension SwiftBackend {
             \(wholeTurns(system, turns: turns, hasTurnBindings: hasTurnBindings))
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
-                [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
+                [\(list(linkedDeclarations(system, links: links, layout: layout)))]
             }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 

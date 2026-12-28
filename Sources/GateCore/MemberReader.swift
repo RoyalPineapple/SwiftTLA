@@ -357,22 +357,15 @@ struct Holding {
     /// A declaration can offer result-bearing inputs without any process calling
     /// them. Only allocate queues after resolving the actual calls and bindings.
     mutating func allocateWires(
-        hasOwnSteps: Bool, calls: Set<String>, fields: inout [Model.Field], scope: inout Scope
+        routes: LinkedWire.Routes, hasOwnSteps: Bool, calls: Set<String>, fields: inout [Model.Field], scope: inout Scope
     ) throws(Refusal) -> [Wire] {
         let linked = owned.values.filter { $0.queues != nil }.sorted { $0.field.index < $1.field.index }
         for held in linked where held.member.outputs != nil && handlers[held.name] == nil {
             throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.",
                           span: fields[held.field.index].span)
         }
-        let bindings = owned.values.flatMap { caller in
-            let requested = Set(caller.member.pendingCalls.map(\.service))
-            return caller.bindings.map { label, target in
-                LinkedWire.Binding(caller: caller.name, requirement: label, target: target,
-                    use: requested.contains(label) ? .awaited : .oneWay)
-            }
-        }
         let layout = LinkedWire.Layout(members: linked.map(\.name), handlers: linkedHandlers,
-            hasOwnSteps: hasOwnSteps || !handlers.isEmpty, bindings: bindings, calls: calls)
+            hasOwnSteps: hasOwnSteps || !handlers.isEmpty, routes: routes, calls: calls)
         var result: [Wire] = []
         for wire in layout.wires {
             guard let held = owned[wire.role], var queues = held.queues else { continue }
