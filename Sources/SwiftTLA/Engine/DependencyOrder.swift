@@ -41,19 +41,96 @@ package struct DependencyOrder {
     private(set) package var rank: [Int]
     /// Each declaration on the cycle walk: its position in `path`, or zero.
     private(set) package var onPath: [Int]
-    private(set) package var order: [Int] = []
+    private(set) package var order: [Int] {
+        get {
+            _swiftTLAState_order
+        }
+        set {
+            _swiftTLAState_order = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_order
+        }
+    }
     /// The first declaration that is not placed, or `count + 1` once every one is.
-    private(set) package var lowest: Int = 1
+    private(set) package var lowest: Int {
+        get {
+            _swiftTLAState_lowest
+        }
+        set {
+            _swiftTLAState_lowest = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lowest
+        }
+    }
     /// The declaration the cycle walk enters next; zero before the walk.
-    private(set) package var candidate: Int = 0
+    private(set) package var candidate: Int {
+        get {
+            _swiftTLAState_candidate
+        }
+        set {
+            _swiftTLAState_candidate = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_candidate
+        }
+    }
     /// The position in `targets` of the dependency the walk followed last.
-    private(set) package var edge: Int = 0
-    private(set) package var path: [Int] = []
+    private(set) package var edge: Int {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
+    private(set) package var path: [Int] {
+        get {
+            _swiftTLAState_path
+        }
+        set {
+            _swiftTLAState_path = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_path
+        }
+    }
     /// The position in `path` copied next into `cycle`.
-    private(set) package var cursor: Int = 0
-    private(set) package var cycle: [Int] = []
+    private(set) package var cursor: Int {
+        get {
+            _swiftTLAState_cursor
+        }
+        set {
+            _swiftTLAState_cursor = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cursor
+        }
+    }
+    private(set) package var cycle: [Int] {
+        get {
+            _swiftTLAState_cycle
+        }
+        set {
+            _swiftTLAState_cycle = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cycle
+        }
+    }
 
     init(count: Int, offsets: [Int], targets: [Int]) {
+        self._swiftTLAState_order = Self._swiftTLAStart_order
+        self._swiftTLAState_lowest = Self._swiftTLAStart_lowest
+        self._swiftTLAState_candidate = Self._swiftTLAStart_candidate
+        self._swiftTLAState_edge = Self._swiftTLAStart_edge
+        self._swiftTLAState_path = Self._swiftTLAStart_path
+        self._swiftTLAState_cursor = Self._swiftTLAStart_cursor
+        self._swiftTLAState_cycle = Self._swiftTLAStart_cycle
         self.count = count
         self.offsets = offsets
         self.targets = targets
@@ -265,21 +342,16 @@ package struct DependencyOrder {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State {
+    package struct State : SwiftTLA._AuthoredModelState {
         package var rank: [Int]
         package var onPath: [Int]
-        package var order: [Int] = []
-        package var lowest: Int = 1
-        package var candidate: Int = 0
-        package var edge: Int = 0
-        package var path: [Int] = []
-        package var cursor: Int = 0
-        package var cycle: [Int] = []
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = DependencyOrder(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
+        package var order: [Int]
+        package var lowest: Int
+        package var candidate: Int
+        package var edge: Int
+        package var path: [Int]
+        package var cursor: Int
+        package var cycle: [Int]
         public init(rank: [Int], onPath: [Int], order: [Int] = [], lowest: Int = 1, candidate: Int = 0, edge: Int = 0, path: [Int] = [], cursor: Int = 0, cycle: [Int] = []) {
             self.rank = rank
             self.onPath = onPath
@@ -291,15 +363,16 @@ package struct DependencyOrder {
             self.cursor = cursor
             self.cycle = cycle
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.rank: .init(swiftName: "rank", formalName: "rank"), \State.onPath: .init(swiftName: "onPath", formalName: "onPath"), \State.order: .init(swiftName: "order", formalName: "order"), \State.lowest: .init(swiftName: "lowest", formalName: "lowest"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.path: .init(swiftName: "path", formalName: "path"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.rank: "rank", \State.onPath: "onPath", \State.order: "order", \State.lowest: "lowest", \State.candidate: "candidate", \State.edge: "edge", \State.path: "path", \State.cursor: "cursor", \State.cycle: "cycle"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = DependencyOrder(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -1959,13 +2032,55 @@ package struct DependencyOrder {
         self.targets = targets
         self.rank = rank
         self.onPath = onPath
-        self.order = order
-        self.lowest = lowest
-        self.candidate = candidate
-        self.edge = edge
-        self.path = path
-        self.cursor = cursor
-        self.cycle = cycle
+        self._swiftTLAState_order = order
+        self._swiftTLAState_lowest = lowest
+        self._swiftTLAState_candidate = candidate
+        self._swiftTLAState_edge = edge
+        self._swiftTLAState_path = path
+        self._swiftTLAState_cursor = cursor
+        self._swiftTLAState_cycle = cycle
+    }
+
+    private var _swiftTLAState_order: [Int]
+
+    private static var _swiftTLAStart_order: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_lowest: Int
+
+    private static var _swiftTLAStart_lowest: Int {
+        1
+    }
+
+    private var _swiftTLAState_candidate: Int
+
+    private static var _swiftTLAStart_candidate: Int {
+        0
+    }
+
+    private var _swiftTLAState_edge: Int
+
+    private static var _swiftTLAStart_edge: Int {
+        0
+    }
+
+    private var _swiftTLAState_path: [Int]
+
+    private static var _swiftTLAStart_path: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_cursor: Int
+
+    private static var _swiftTLAStart_cursor: Int {
+        0
+    }
+
+    private var _swiftTLAState_cycle: [Int]
+
+    private static var _swiftTLAStart_cycle: [Int] {
+        []
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -1987,7 +2102,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("a81423e56f3642f958970a2ae7ec7df44a0878a30d488e3c100a6ddad32bb4ef", _build, [])
+        return ("42930384cbb194ee334fdeeb01248a6225f126087e9b54c16bc766bb7b6fdcb6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2034,9 +2149,6 @@ extension DependencyOrder.Configuration {
     package var stepBound: Int { 3 * count + 5 }
 }
 
-extension DependencyOrder.State: SwiftTLA._AuthoredModelState {
-}
-
 extension DependencyOrder.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2047,13 +2159,13 @@ extension DependencyOrder {
     private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`rank` = _swiftTLAState.`rank`
         self.`onPath` = _swiftTLAState.`onPath`
-        self.`order` = _swiftTLAState.`order`
-        self.`lowest` = _swiftTLAState.`lowest`
-        self.`candidate` = _swiftTLAState.`candidate`
-        self.`edge` = _swiftTLAState.`edge`
-        self.`path` = _swiftTLAState.`path`
-        self.`cursor` = _swiftTLAState.`cursor`
-        self.`cycle` = _swiftTLAState.`cycle`
+        self.`_swiftTLAState_order` = _swiftTLAState.`order`
+        self.`_swiftTLAState_lowest` = _swiftTLAState.`lowest`
+        self.`_swiftTLAState_candidate` = _swiftTLAState.`candidate`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_path` = _swiftTLAState.`path`
+        self.`_swiftTLAState_cursor` = _swiftTLAState.`cursor`
+        self.`_swiftTLAState_cycle` = _swiftTLAState.`cycle`
         self.`count` = _swiftTLAConfiguration.`count`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`targets` = _swiftTLAConfiguration.`targets`

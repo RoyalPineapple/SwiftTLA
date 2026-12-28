@@ -429,10 +429,7 @@ struct Checker {
     }
 
     private var _explore: Explore
-    private(set) var paths: PathSearch = PathSearch() {
-        @storageRestrictions(initializes: _paths) init(initialValue) {
-            _paths = initialValue
-        }
+    private(set) var paths: PathSearch {
         get {
             _paths
         }
@@ -452,10 +449,7 @@ struct Checker {
     }
 
     private var _paths: PathSearch
-    private(set) var replay: Replay = Replay() {
-        @storageRestrictions(initializes: _replay) init(initialValue) {
-            _replay = initialValue
-        }
+    private(set) var replay: Replay {
         get {
             _replay
         }
@@ -476,30 +470,164 @@ struct Checker {
 
     private var _replay: Replay
     /// Zero is idle. A positive claim awaits judgment and a negative one awaits confirmation.
-    private(set) var claim = 0
+    private(set) var claim: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_claim
+        }
+        set {
+            _swiftTLAState_claim = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_claim
+        }
+    }
     /// Direct @Always members at the claim root can break on an observed finite arrival.
     /// A fair-only body and every unclassified claim require a closed behavior.
-    private(set) var acceptsFinite: [Bool] = []
+    private(set) var acceptsFinite: [Bool] {
+        get {
+            _swiftTLAState_acceptsFinite
+        }
+        set {
+            _swiftTLAState_acceptsFinite = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_acceptsFinite
+        }
+    }
     /// A stopping check can reserve the last safety answer for unconditional finite failures.
-    private(set) var checksMoves = false
+    private(set) var checksMoves: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_checksMoves
+        }
+        set {
+            _swiftTLAState_checksMoves = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_checksMoves
+        }
+    }
     /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
-    private(set) var boundaryVisit: [Int] = []
-    private(set) var boundarySource: [Int] = []
-    private(set) var visits = 0
+    private(set) var boundaryVisit: [Int] {
+        get {
+            _swiftTLAState_boundaryVisit
+        }
+        set {
+            _swiftTLAState_boundaryVisit = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_boundaryVisit
+        }
+    }
+    private(set) var boundarySource: [Int] {
+        get {
+            _swiftTLAState_boundarySource
+        }
+        set {
+            _swiftTLAState_boundarySource = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_boundarySource
+        }
+    }
+    private(set) var visits: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_visits
+        }
+        set {
+            _swiftTLAState_visits = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_visits
+        }
+    }
     /// A projected graph retains these slots for reporting, never as physical prefix or loop moves.
-    private(set) var projected: [Int] = []
+    private(set) var projected: [Int] {
+        get {
+            _swiftTLAState_projected
+        }
+        set {
+            _swiftTLAState_projected = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_projected
+        }
+    }
 
     /// Only the sealed topology enters the search models. A graph with no roots is never requested.
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var graph: StateGraph {
+        get {
+            _swiftTLAState_graph
+        }
+        set {
+            _swiftTLAState_graph = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_graph
+        }
+    }
     /// Positive findings precede negative stop IDs. Zero ends the sequence.
-    private(set) var tracing = 0
-    private(set) var leadTrace = Trace(path: [], loop: [], edges: [])
+    private(set) var tracing: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_tracing
+        }
+        set {
+            _swiftTLAState_tracing = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_tracing
+        }
+    }
+    private(set) var leadTrace: Trace {
+        get {
+            _swiftTLAState_leadTrace
+        }
+        set {
+            _swiftTLAState_leadTrace = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_leadTrace
+        }
+    }
     /// A failed raw start has a real receipt but no retained path.
-    private(set) var temporalStatus = TemporalStatus.satisfied
-    private(set) var temporalTrace = Trace(path: [], loop: [], edges: [])
+    private(set) var temporalStatus: TemporalStatus {
+        get {
+            _swiftTLAState_temporalStatus
+        }
+        set {
+            _swiftTLAState_temporalStatus = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_temporalStatus
+        }
+    }
+    private(set) var temporalTrace: Trace {
+        get {
+            _swiftTLAState_temporalTrace
+        }
+        set {
+            _swiftTLAState_temporalTrace = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_temporalTrace
+        }
+    }
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
          stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int) {
+        self._paths = Self._swiftTLAStart_paths
+        self._replay = Self._swiftTLAStart_replay
+        self._swiftTLAState_claim = Self._swiftTLAStart_claim
+        self._swiftTLAState_acceptsFinite = Self._swiftTLAStart_acceptsFinite
+        self._swiftTLAState_checksMoves = Self._swiftTLAStart_checksMoves
+        self._swiftTLAState_boundaryVisit = Self._swiftTLAStart_boundaryVisit
+        self._swiftTLAState_boundarySource = Self._swiftTLAStart_boundarySource
+        self._swiftTLAState_visits = Self._swiftTLAStart_visits
+        self._swiftTLAState_projected = Self._swiftTLAStart_projected
+        self._swiftTLAState_graph = Self._swiftTLAStart_graph
+        self._swiftTLAState_tracing = Self._swiftTLAStart_tracing
+        self._swiftTLAState_leadTrace = Self._swiftTLAStart_leadTrace
+        self._swiftTLAState_temporalStatus = Self._swiftTLAStart_temporalStatus
+        self._swiftTLAState_temporalTrace = Self._swiftTLAStart_temporalTrace
         self.budget = budget
         self.goals = goals
         self.invariants = invariants
@@ -511,8 +639,8 @@ struct Checker {
         self.retainGraph = retainGraph
         self.temporalClaims = temporalClaims
         explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
-                          frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
-                          stopOnReachability: stopOnReachability, retainGraph: retainGraph)
+                                  frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
+                                  stopOnReachability: stopOnReachability, retainGraph: retainGraph)
     }
 
     /// Temporal judgment reads the complete retained graph.
@@ -858,20 +986,19 @@ struct Checker {
             || (searchedAll && tracing == 0 && claim >= -temporalClaims && claim <= temporalClaims)
     }
 
-    struct State {
-        var claim = 0
-        var acceptsFinite: [Bool] = []
-        var checksMoves = false
-        var boundaryVisit: [Int] = []
-        var boundarySource: [Int] = []
-        var visits = 0
-        var projected: [Int] = []
-        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var tracing = 0
-        var leadTrace = Trace(path: [], loop: [], edges: [])
-        var temporalStatus = TemporalStatus.satisfied
-        var temporalTrace = Trace(path: [], loop: [], edges: [])
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var claim : SwiftTLA.TLAValue.IntegerLiteralType
+        var acceptsFinite: [Bool]
+        var checksMoves : SwiftTLA.TLAValue.BooleanLiteralType
+        var boundaryVisit: [Int]
+        var boundarySource: [Int]
+        var visits : SwiftTLA.TLAValue.IntegerLiteralType
+        var projected: [Int]
+        var graph : StateGraph
+        var tracing : SwiftTLA.TLAValue.IntegerLiteralType
+        var leadTrace : Trace
+        var temporalStatus : TemporalStatus
+        var temporalTrace : Trace
         public init(claim: SwiftTLA.TLAValue.IntegerLiteralType = 0, acceptsFinite: [Bool] = [], checksMoves: SwiftTLA.TLAValue.BooleanLiteralType = false, boundaryVisit: [Int] = [], boundarySource: [Int] = [], visits: SwiftTLA.TLAValue.IntegerLiteralType = 0, projected: [Int] = [], graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), tracing: SwiftTLA.TLAValue.IntegerLiteralType = 0, leadTrace: Trace = Trace(path: [], loop: [], edges: []), temporalStatus: TemporalStatus = TemporalStatus.satisfied, temporalTrace: Trace = Trace(path: [], loop: [], edges: [])) {
             self.claim = claim
             self.acceptsFinite = acceptsFinite
@@ -886,13 +1013,10 @@ struct Checker {
             self.temporalStatus = temporalStatus
             self.temporalTrace = temporalTrace
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.claim: .init(swiftName: "claim", formalName: "claim"), \State.acceptsFinite: .init(swiftName: "acceptsFinite", formalName: "acceptsFinite"), \State.checksMoves: .init(swiftName: "checksMoves", formalName: "checksMoves"), \State.boundaryVisit: .init(swiftName: "boundaryVisit", formalName: "boundaryVisit"), \State.boundarySource: .init(swiftName: "boundarySource", formalName: "boundarySource"), \State.visits: .init(swiftName: "visits", formalName: "visits"), \State.projected: .init(swiftName: "projected", formalName: "projected"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.tracing: .init(swiftName: "tracing", formalName: "tracing"), \State.leadTrace: .init(swiftName: "leadTrace", formalName: "leadTrace"), \State.temporalStatus: .init(swiftName: "temporalStatus", formalName: "temporalStatus"), \State.temporalTrace: .init(swiftName: "temporalTrace", formalName: "temporalTrace")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.claim: "claim", \State.acceptsFinite: "acceptsFinite", \State.checksMoves: "checksMoves", \State.boundaryVisit: "boundaryVisit", \State.boundarySource: "boundarySource", \State.visits: "visits", \State.projected: "projected", \State.graph: "graph", \State.tracing: "tracing", \State.leadTrace: "leadTrace", \State.temporalStatus: "temporalStatus", \State.temporalTrace: "temporalTrace"]
         }
@@ -966,6 +1090,14 @@ struct Checker {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    private static var _swiftTLAStart_paths: PathSearch {
+        PathSearch()
+    }
+
+    private static var _swiftTLAStart_replay: Replay {
+        Replay()
+    }
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = Explore._SwiftTLAHoldable.self
@@ -1144,7 +1276,7 @@ struct Checker {
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _model = SwiftTLA._buildAuthoredModel {
+                let _model = SwiftTLA._withInitialBindings([]) {
                     Checker(budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`, temporalClaims: configuration.`temporalClaims`)
                 }
                 let _start = State(claim: _model.claim, acceptsFinite: _model.acceptsFinite, checksMoves: _model.checksMoves, boundaryVisit: _model.boundaryVisit, boundarySource: _model.boundarySource, visits: _model.visits, projected: _model.projected, graph: _model.graph, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalStatus: _model.temporalStatus, temporalTrace: _model.temporalTrace)
@@ -1458,11 +1590,12 @@ struct Checker {
                 })
 
         }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Checker {
-            var model = SwiftTLA._buildAuthoredModel {
-                Checker(_swiftTLALoading: state.state, configuration: configuration)
-            }
+        fileprivate static func _restoreControl(_ state: Snapshot, into model: inout Checker) {
             model._swiftTLAArriving = state._value__swiftTLA_effects_12
+        }
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Checker {
+            var model = Checker(_swiftTLALoading: state.state, configuration: configuration)
+            Self._restoreControl(state, into: &model)
             return model
         }
         @_documentation(visibility: internal)
@@ -2982,12 +3115,14 @@ struct Checker {
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-        let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
+        let _own = try OwnMachine.initialMachines(configuration: _configuration)
         let _part0 = try Explore._initialValues(configuration: .init(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`), checking: &_checking)
         let _part1 = try PathSearch._initialValues(configuration: .init(), checking: &_checking)
         let _part2 = try Replay._initialValues(configuration: .init(), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
-            Checker(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], explore: _part0[_indices[1]], paths: _part1[_indices[2]], replay: _part2[_indices[3]])
+            var _root = Checker(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]].state, explore: _part0[_indices[1]], paths: _part1[_indices[2]], replay: _part2[_indices[3]])
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
+            return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
             $0
@@ -4610,14 +4745,17 @@ struct Checker {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Checker {
-            try SwiftTLA._buildAuthoredModel { () throws -> Checker in
-                var _system = Checker(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self), _state: try _models._ownMachine(as: Checker.OwnMachine.self).state, explore: try _models.model(1, as: Explore.Machine.self), paths: try _models.model(2, as: PathSearch.Machine.self), replay: try _models.model(3, as: Replay.Machine.self))
-
-                if let _idle = _models._isIdle {
-                    _system._swiftTLAIsIdle = _idle
-                }
-                return _system
+            let _owner = try _models._ownMachine(as: Checker.OwnMachine.self)
+            let _configuration = try _models._configuration(as: Configuration.self)
+            let _saved1 = try _models.model(1, as: Explore.Machine.self)
+            let _saved2 = try _models.model(2, as: PathSearch.Machine.self)
+            let _saved3 = try _models.model(3, as: Replay.Machine.self)
+            var _system = Checker(_swiftTLASystemLoading: _configuration, _state: _owner.state, explore: _saved1, paths: _saved2, replay: _saved3)
+            Checker.OwnMachine._restoreControl(_owner.snapshot, into: &_system)
+            if let _idle = _models._isIdle {
+                _system._swiftTLAIsIdle = _idle
             }
+            return _system
         }
 
 
@@ -5030,18 +5168,90 @@ struct Checker {
         self._explore = explore
         self._paths = paths
         self._replay = replay
-        self.claim = claim
-        self.acceptsFinite = acceptsFinite
-        self.checksMoves = checksMoves
-        self.boundaryVisit = boundaryVisit
-        self.boundarySource = boundarySource
-        self.visits = visits
-        self.projected = projected
-        self.graph = graph
-        self.tracing = tracing
-        self.leadTrace = leadTrace
-        self.temporalStatus = temporalStatus
-        self.temporalTrace = temporalTrace
+        self._swiftTLAState_claim = claim
+        self._swiftTLAState_acceptsFinite = acceptsFinite
+        self._swiftTLAState_checksMoves = checksMoves
+        self._swiftTLAState_boundaryVisit = boundaryVisit
+        self._swiftTLAState_boundarySource = boundarySource
+        self._swiftTLAState_visits = visits
+        self._swiftTLAState_projected = projected
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_tracing = tracing
+        self._swiftTLAState_leadTrace = leadTrace
+        self._swiftTLAState_temporalStatus = temporalStatus
+        self._swiftTLAState_temporalTrace = temporalTrace
+    }
+
+    private var _swiftTLAState_claim: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_claim: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_acceptsFinite: [Bool]
+
+    private static var _swiftTLAStart_acceptsFinite: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_checksMoves: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_checksMoves: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_boundaryVisit: [Int]
+
+    private static var _swiftTLAStart_boundaryVisit: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_boundarySource: [Int]
+
+    private static var _swiftTLAStart_boundarySource: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_visits: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_visits: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_projected: [Int]
+
+    private static var _swiftTLAStart_projected: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_graph: StateGraph
+
+    private static var _swiftTLAStart_graph: StateGraph {
+        StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    }
+
+    private var _swiftTLAState_tracing: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_tracing: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_leadTrace: Trace
+
+    private static var _swiftTLAStart_leadTrace: Trace {
+        Trace(path: [], loop: [], edges: [])
+    }
+
+    private var _swiftTLAState_temporalStatus: TemporalStatus
+
+    private static var _swiftTLAStart_temporalStatus: TemporalStatus {
+        TemporalStatus.satisfied
+    }
+
+    private var _swiftTLAState_temporalTrace: Trace
+
+    private static var _swiftTLAStart_temporalTrace: Trace {
+        Trace(path: [], loop: [], edges: [])
     }
 
     private func _swiftTLADomain_scopes_0() -> [GoalSet] {
@@ -5226,7 +5436,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("35370518a14ea2b6de8d5aa25d5d4a145f596d95408488d86122d4061a272cc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("36a8ccc711a2b0da91132d8c046bec7a00e9807a805021779def919023485d68", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -5264,9 +5474,6 @@ struct Checker {
     }
 }
 
-extension Checker.State: SwiftTLA._AuthoredModelState {
-}
-
 extension Checker: SwiftTLA.SystemMemberModel {
 }
 
@@ -5278,18 +5485,18 @@ extension Checker: SwiftTLA.Model, SwiftTLA._HeldFields {
 
 extension Checker {
     fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, explore _swiftTLAMember0: Explore, paths _swiftTLAMember1: PathSearch, replay _swiftTLAMember2: Replay) {
-        self.`claim` = _swiftTLAState.`claim`
-        self.`acceptsFinite` = _swiftTLAState.`acceptsFinite`
-        self.`checksMoves` = _swiftTLAState.`checksMoves`
-        self.`boundaryVisit` = _swiftTLAState.`boundaryVisit`
-        self.`boundarySource` = _swiftTLAState.`boundarySource`
-        self.`visits` = _swiftTLAState.`visits`
-        self.`projected` = _swiftTLAState.`projected`
-        self.`graph` = _swiftTLAState.`graph`
-        self.`tracing` = _swiftTLAState.`tracing`
-        self.`leadTrace` = _swiftTLAState.`leadTrace`
-        self.`temporalStatus` = _swiftTLAState.`temporalStatus`
-        self.`temporalTrace` = _swiftTLAState.`temporalTrace`
+        self.`_swiftTLAState_claim` = _swiftTLAState.`claim`
+        self.`_swiftTLAState_acceptsFinite` = _swiftTLAState.`acceptsFinite`
+        self.`_swiftTLAState_checksMoves` = _swiftTLAState.`checksMoves`
+        self.`_swiftTLAState_boundaryVisit` = _swiftTLAState.`boundaryVisit`
+        self.`_swiftTLAState_boundarySource` = _swiftTLAState.`boundarySource`
+        self.`_swiftTLAState_visits` = _swiftTLAState.`visits`
+        self.`_swiftTLAState_projected` = _swiftTLAState.`projected`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_tracing` = _swiftTLAState.`tracing`
+        self.`_swiftTLAState_leadTrace` = _swiftTLAState.`leadTrace`
+        self.`_swiftTLAState_temporalStatus` = _swiftTLAState.`temporalStatus`
+        self.`_swiftTLAState_temporalTrace` = _swiftTLAState.`temporalTrace`
         self.`budget` = _swiftTLAConfiguration.`budget`
         self.`goals` = _swiftTLAConfiguration.`goals`
         self.`invariants` = _swiftTLAConfiguration.`invariants`
@@ -5308,18 +5515,18 @@ extension Checker {
 
 extension Checker {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`claim` = _swiftTLAState.`claim`
-        self.`acceptsFinite` = _swiftTLAState.`acceptsFinite`
-        self.`checksMoves` = _swiftTLAState.`checksMoves`
-        self.`boundaryVisit` = _swiftTLAState.`boundaryVisit`
-        self.`boundarySource` = _swiftTLAState.`boundarySource`
-        self.`visits` = _swiftTLAState.`visits`
-        self.`projected` = _swiftTLAState.`projected`
-        self.`graph` = _swiftTLAState.`graph`
-        self.`tracing` = _swiftTLAState.`tracing`
-        self.`leadTrace` = _swiftTLAState.`leadTrace`
-        self.`temporalStatus` = _swiftTLAState.`temporalStatus`
-        self.`temporalTrace` = _swiftTLAState.`temporalTrace`
+        self.`_swiftTLAState_claim` = _swiftTLAState.`claim`
+        self.`_swiftTLAState_acceptsFinite` = _swiftTLAState.`acceptsFinite`
+        self.`_swiftTLAState_checksMoves` = _swiftTLAState.`checksMoves`
+        self.`_swiftTLAState_boundaryVisit` = _swiftTLAState.`boundaryVisit`
+        self.`_swiftTLAState_boundarySource` = _swiftTLAState.`boundarySource`
+        self.`_swiftTLAState_visits` = _swiftTLAState.`visits`
+        self.`_swiftTLAState_projected` = _swiftTLAState.`projected`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_tracing` = _swiftTLAState.`tracing`
+        self.`_swiftTLAState_leadTrace` = _swiftTLAState.`leadTrace`
+        self.`_swiftTLAState_temporalStatus` = _swiftTLAState.`temporalStatus`
+        self.`_swiftTLAState_temporalTrace` = _swiftTLAState.`temporalTrace`
         self.`budget` = _swiftTLAConfiguration.`budget`
         self.`goals` = _swiftTLAConfiguration.`goals`
         self.`invariants` = _swiftTLAConfiguration.`invariants`
@@ -5330,6 +5537,8 @@ extension Checker {
         self.`stopOnReachability` = _swiftTLAConfiguration.`stopOnReachability`
         self.`retainGraph` = _swiftTLAConfiguration.`retainGraph`
         self.`temporalClaims` = _swiftTLAConfiguration.`temporalClaims`
+        self._paths = Self._swiftTLAStart_paths
+        self._replay = Self._swiftTLAStart_replay
         self.`_explore` = Explore(budget: _swiftTLAConfiguration.`budget`, goals: _swiftTLAConfiguration.`goals`, invariants: _swiftTLAConfiguration.`invariants`, usesView: _swiftTLAConfiguration.`usesView`, frozenFields: _swiftTLAConfiguration.`frozenFields`, shorterStops: _swiftTLAConfiguration.`shorterStops`, stopOnViolation: _swiftTLAConfiguration.`stopOnViolation`, stopOnReachability: _swiftTLAConfiguration.`stopOnReachability`, retainGraph: _swiftTLAConfiguration.`retainGraph`)
     }
 }

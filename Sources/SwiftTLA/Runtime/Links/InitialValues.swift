@@ -28,7 +28,7 @@ public extension SystemMemberModel where Machine: _ConfiguredStarts {
 public func _initialProduct<Value>(_ sizes: [Int], _ build: ([Int]) -> Value) -> [Value] {
     var values: [Value] = []
     ChoiceEnumeration.forEachCombination(sizes: sizes) { indices in
-        values.append(_buildAuthoredModel { build(indices) })
+        values.append(build(indices))
     }
     return values
 }

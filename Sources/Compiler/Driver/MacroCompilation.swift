@@ -117,10 +117,6 @@ package struct GeneratedSurface: Sendable {
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
         /// the collection, so that the struct is the buffer's only holder.
         package var emptyValues: [String: String] = [:]
-        /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
-        /// the struct, the loading one too, so the machine gives it a value to choose.
-        package var defaultsChoose: Bool { defaultOfferCount > 0 }
-        package var defaultOfferCount = 0
         /// Parameter labels of the checked author initializer, and the order Swift consumes its choices.
         package var startParameters: [String] = []
         package var startChoices: [String] = []
@@ -669,7 +665,7 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The TLA+ name the compiler gave each State field whose name differs from its Swift name, such as `Init__2` for
-    /// a field `Init`. The State macro writes these into `fieldIdentities`, so the export and the State agree.
+    /// a field `Init`. The state record writes these into `fieldIdentities`, so the export and the State agree.
     package var authoredStateFormalNames: [(field: String, formal: String)] {
         api.variables.compactMap { field in
             let formal = program.layout.variables[field.id.ordinal].formalName

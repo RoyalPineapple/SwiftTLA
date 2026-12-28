@@ -128,10 +128,7 @@ struct ClaimReview {
         }
     }
 
-    private(set) var inspection: ClaimInspection = ClaimInspection() {
-        @storageRestrictions(initializes: _inspection) init(initialValue) {
-            _inspection = initialValue
-        }
+    private(set) var inspection: ClaimInspection {
         get {
             _inspection
         }
@@ -151,8 +148,28 @@ struct ClaimReview {
     }
 
     private var _inspection: ClaimInspection
-    private(set) var stopOnViolation = false
-    private(set) var stopOnReachability = false
+    private(set) var stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_stopOnViolation
+        }
+        set {
+            _swiftTLAState_stopOnViolation = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_stopOnViolation
+        }
+    }
+    private(set) var stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_stopOnReachability
+        }
+        set {
+            _swiftTLAState_stopOnReachability = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_stopOnReachability
+        }
+    }
 
     mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool,
                                 @In([false, true]) violations: Bool, @In([false, true]) goals: Bool) throws {
@@ -193,21 +210,17 @@ struct ClaimReview {
         inspection.phase != .reachability || (!inspection.reached && !inspection.failed && !inspection.probeRan)
     }
 
-    struct State {
-        var stopOnViolation = false
-        var stopOnReachability = false
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var stopOnViolation : SwiftTLA.TLAValue.BooleanLiteralType
+        var stopOnReachability : SwiftTLA.TLAValue.BooleanLiteralType
         public init(stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType = false, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType = false) {
             self.stopOnViolation = stopOnViolation
             self.stopOnReachability = stopOnReachability
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.stopOnViolation: .init(swiftName: "stopOnViolation", formalName: "stopOnViolation"), \State.stopOnReachability: .init(swiftName: "stopOnReachability", formalName: "stopOnReachability")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.stopOnViolation: "stopOnViolation", \State.stopOnReachability: "stopOnReachability"]
         }
@@ -255,6 +268,10 @@ struct ClaimReview {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+
+    private static var _swiftTLAStart_inspection: ClaimInspection {
+        ClaimInspection()
+    }
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = ClaimInspection._SwiftTLAHoldable.self
@@ -366,7 +383,7 @@ struct ClaimReview {
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _model = SwiftTLA._buildAuthoredModel {
+                let _model = SwiftTLA._withInitialBindings([]) {
                     ClaimReview()
                 }
                 let _start = State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability)
@@ -472,11 +489,12 @@ struct ClaimReview {
                 })
 
         }
-        private static func _authoredModel(_ state: Snapshot) throws -> ClaimReview {
-            var model = SwiftTLA._buildAuthoredModel {
-                ClaimReview(_swiftTLALoading: state.state)
-            }
+        fileprivate static func _restoreControl(_ state: Snapshot, into model: inout ClaimReview) {
             model._swiftTLAArriving = state._value__swiftTLA_effects_2
+        }
+        private static func _authoredModel(_ state: Snapshot) throws -> ClaimReview {
+            var model = ClaimReview(_swiftTLALoading: state.state)
+            Self._restoreControl(state, into: &model)
             return model
         }
         @_documentation(visibility: internal)
@@ -1089,8 +1107,8 @@ struct ClaimReview {
     }
 
     private init(_swiftTLAOwned _state: OwnedState) {
-        self.stopOnViolation = _state.own.stopOnViolation
-        self.stopOnReachability = _state.own.stopOnReachability
+        self.`_swiftTLAState_stopOnViolation` = _state.own.stopOnViolation
+        self.`_swiftTLAState_stopOnReachability` = _state.own.stopOnReachability
         self._inspection = ClaimInspection.Machine._ownedModel(_state.`inspection`)
     }
 
@@ -1126,13 +1144,11 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-        let _own = try OwnMachine.initialMachines().map {
-            try $0._systemStep().member._systemModel()
-        }
+        let _own = try OwnMachine.initialMachines()
         let _part0 = try ClaimInspection._initialValues(configuration: .init(), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
-            var _root = _own[_indices[0]]
-            _root.`_inspection` = _part0[_indices[1]]
+            var _root = ClaimReview(_swiftTLASystemLoading: (), _state: _own[_indices[0]].state, inspection: _part0[_indices[1]])
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
             return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
@@ -1153,9 +1169,7 @@ struct ClaimReview {
             _OwnedState(own: try parts._ownMachine(as: ClaimReview.OwnMachine.self).state, inspection: try parts._project(1, as: ClaimInspection.Machine.self, ClaimInspection.Machine._ownedState))
         }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
-            SwiftTLA._buildAuthoredModel {
             Model(_swiftTLAOwned: state)
-        }
         }
         public typealias _Invariant = ClaimReview.Invariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -1662,14 +1676,14 @@ struct ClaimReview {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> ClaimReview {
-            try SwiftTLA._buildAuthoredModel { () throws -> ClaimReview in
-                var _system = try _models.model(0, as: ClaimReview.OwnMachine.self)
-                _system.`_inspection` = try _models.model(1, as: ClaimInspection.Machine.self)
-                if let _idle = _models._isIdle {
-                    _system._swiftTLAIsIdle = _idle
-                }
-                return _system
+            let _owner = try _models._ownMachine(as: ClaimReview.OwnMachine.self)
+            let _saved1 = try _models.model(1, as: ClaimInspection.Machine.self)
+            var _system = ClaimReview(_swiftTLASystemLoading: (), _state: _owner.state, inspection: _saved1)
+            ClaimReview.OwnMachine._restoreControl(_owner.snapshot, into: &_system)
+            if let _idle = _models._isIdle {
+                _system._swiftTLAIsIdle = _idle
             }
+            return _system
         }
 
 
@@ -1937,12 +1951,27 @@ struct ClaimReview {
     }
 
     init() {
+        self._inspection = Self._swiftTLAStart_inspection
+        self._swiftTLAState_stopOnViolation = Self._swiftTLAStart_stopOnViolation
+        self._swiftTLAState_stopOnReachability = Self._swiftTLAStart_stopOnReachability
     }
 
     init(inspection: ClaimInspection, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType) {
         self._inspection = inspection
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
+        self._swiftTLAState_stopOnViolation = stopOnViolation
+        self._swiftTLAState_stopOnReachability = stopOnReachability
+    }
+
+    private var _swiftTLAState_stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     private func _swiftTLADomain_begin_0() -> [Bool] {
@@ -2001,7 +2030,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("b254d1d51267a54008d11fedd659f63706298caa33d7576350aec7a5f2d88edf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("1a468003a59d74267c39321247d4ce67aa5c09d86cdbf7fe2e6200a24b6fc879", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2035,9 +2064,6 @@ struct ClaimReview {
     }
 }
 
-extension ClaimReview.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ClaimReview: SwiftTLA.SystemMemberModel {
 }
 
@@ -2048,9 +2074,18 @@ extension ClaimReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension ClaimReview {
+    fileprivate init(_swiftTLASystemLoading _: Swift.Void, _state _swiftTLAState: State, inspection _swiftTLAMember0: ClaimInspection) {
+        self.`_swiftTLAState_stopOnViolation` = _swiftTLAState.`stopOnViolation`
+        self.`_swiftTLAState_stopOnReachability` = _swiftTLAState.`stopOnReachability`
+        self.`_inspection` = _swiftTLAMember0
+    }
+}
+
+extension ClaimReview {
     init(_swiftTLALoading _swiftTLAState: State) {
-        self.`stopOnViolation` = _swiftTLAState.`stopOnViolation`
-        self.`stopOnReachability` = _swiftTLAState.`stopOnReachability`
+        self.`_swiftTLAState_stopOnViolation` = _swiftTLAState.`stopOnViolation`
+        self.`_swiftTLAState_stopOnReachability` = _swiftTLAState.`stopOnReachability`
+        self._inspection = Self._swiftTLAStart_inspection
     }
 }
 

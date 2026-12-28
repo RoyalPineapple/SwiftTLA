@@ -96,10 +96,40 @@ struct Replay {
         }
     }
 
-    private(set) var trace = Trace(path: [], loop: [], edges: [])
+    private(set) var trace: Trace {
+        get {
+            _swiftTLAState_trace
+        }
+        set {
+            _swiftTLAState_trace = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_trace
+        }
+    }
     /// Number of confirmed moves across the prefix and loop.
-    private(set) var step: Int = 0
-    private(set) var replaying = false
+    private(set) var step: Int {
+        get {
+            _swiftTLAState_step
+        }
+        set {
+            _swiftTLAState_step = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_step
+        }
+    }
+    private(set) var replaying: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_replaying
+        }
+        set {
+            _swiftTLAState_replaying = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_replaying
+        }
+    }
 
     /// Only the holder asks, so the trace is whatever the holder sends; Replay is checked inside its holder.
     /// Never refuses, for the same reason as `PathSearch.find`. A new trace starts over.
@@ -161,10 +191,22 @@ struct Replay {
             && step >= 0 && step < trace.edges.count && trace.edges[step] > 0)
     }
 
-    struct State {
-        var trace = Trace(path: [], loop: [], edges: [])
-        var step: Int = 0
-        var replaying = false
+    struct State : SwiftTLA._AuthoredModelState {
+        var trace : Trace
+        var step: Int
+        var replaying : SwiftTLA.TLAValue.BooleanLiteralType
+        public init(trace: Trace = Trace(path: [], loop: [], edges: []), step: Int = 0, replaying: SwiftTLA.TLAValue.BooleanLiteralType = false) {
+            self.trace = trace
+            self.step = step
+            self.replaying = replaying
+        }
+        public typealias Effects = OutputRequests
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.trace: .init(swiftName: "trace", formalName: "trace"), \State.step: .init(swiftName: "step", formalName: "step"), \State.replaying: .init(swiftName: "replaying", formalName: "replaying")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.trace: "trace", \State.step: "step", \State.replaying: "replaying"]
+        }
         public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = Replay(_swiftTLALoading: self)
             return invariant._read(_value)
@@ -176,22 +218,6 @@ struct Replay {
                 _all = false
             }
             return _all
-        }
-
-        public init(trace: Trace = Trace(path: [], loop: [], edges: []), step: Int = 0, replaying: SwiftTLA.TLAValue.BooleanLiteralType = false) {
-            self.trace = trace
-            self.step = step
-            self.replaying = replaying
-        }
-
-        public typealias Effects = OutputRequests
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.trace: .init(swiftName: "trace", formalName: "trace"), \State.step: .init(swiftName: "step", formalName: "step"), \State.replaying: .init(swiftName: "replaying", formalName: "replaying")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.trace: "trace", \State.step: "step", \State.replaying: "replaying"]
         }
     }
 
@@ -1276,6 +1302,36 @@ struct Replay {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init() {
+        self._swiftTLAState_trace = Self._swiftTLAStart_trace
+        self._swiftTLAState_step = Self._swiftTLAStart_step
+        self._swiftTLAState_replaying = Self._swiftTLAStart_replaying
+    }
+
+    init(trace: Trace, step: Int, replaying: SwiftTLA.TLAValue.BooleanLiteralType) {
+        self._swiftTLAState_trace = trace
+        self._swiftTLAState_step = step
+        self._swiftTLAState_replaying = replaying
+    }
+
+    private var _swiftTLAState_trace: Trace
+
+    private static var _swiftTLAStart_trace: Trace {
+        Trace(path: [], loop: [], edges: [])
+    }
+
+    private var _swiftTLAState_step: Int
+
+    private static var _swiftTLAStart_step: Int {
+        0
+    }
+
+    private var _swiftTLAState_replaying: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_replaying: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, trace _field0: @escaping (_Source) throws -> Trace, step _field1: @escaping (_Source) throws -> Int, replaying _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1308,7 +1364,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("05b7719355b0b63048ed5d3c75720161f4f8173e5bbcc51c4f54f2ff1b9bfb1d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9385ba43745406f7f37b0055818cbc6baec795047e11bf9d4e820e77ffbf8655", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1340,17 +1396,14 @@ struct Replay {
     }
 }
 
-extension Replay.State: SwiftTLA._AuthoredModelState {
-}
-
 extension Replay: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension Replay {
     init(_swiftTLALoading _swiftTLAState: State) {
-        self.`trace` = _swiftTLAState.`trace`
-        self.`step` = _swiftTLAState.`step`
-        self.`replaying` = _swiftTLAState.`replaying`
+        self.`_swiftTLAState_trace` = _swiftTLAState.`trace`
+        self.`_swiftTLAState_step` = _swiftTLAState.`step`
+        self.`_swiftTLAState_replaying` = _swiftTLAState.`replaying`
     }
 }
 

@@ -37,9 +37,14 @@ extension ModelExpansion {
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
-        // A member-attribute callback runs once per declaration. Only nested
-        // types and asynchronous procedures can receive an attribute here.
-        guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self)
+        if member.is(VariableDeclSyntax.self) {
+            guard SourceDeclarationTypes.attributeName(node) != "_TLAActionPayloads",
+                  let field = Gate.StoredProperty(MemberBlockItemSyntax(decl: member)),
+                  field.binding.initializer != nil,
+                  !field.isMember else { return [] }
+            return ["@_TLAStateField"]
+        }
+        guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self) || member.is(InitializerDeclSyntax.self)
             || member.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil else { return [] }
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
@@ -67,6 +72,13 @@ extension ModelExpansion {
                 if inherited.contains("TLAValueType") { return ["@_TLAValueEnum"] }
             }
             return []
+        }
+        if member.is(InitializerDeclSyntax.self) {
+            let names = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field -> String? in
+                guard field.binding.initializer != nil else { return nil }
+                return String(reflecting: field.name) + ": " + String(reflecting: field.backingName)
+            }
+            if !names.isEmpty { return ["@_TLAStartMembers([\(raw: names.joined(separator: ", "))])"] }
         }
         if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
            !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
@@ -460,15 +472,11 @@ extension ModelExpansion {
             if generated.is(FunctionDeclSyntax.self) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
-            guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
-            var declaration = generated
-            if !ownPart, var state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
-                for query in try model.stateQueries() {
-                    state.memberBlock.members.append(MemberBlockItemSyntax(decl: query.with(\.leadingTrivia, .newline)))
-                }
-                declaration = DeclSyntax(state)
+            if let state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
+                return try stateRecord(state, model: model, ownPart: ownPart)
             }
-            return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + declaration.trimmedDescription)
+            guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
+            return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + generated.trimmedDescription)
         }
     }
 
@@ -503,23 +511,6 @@ extension ModelExpansion {
                 let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                 let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
                 return AttributeSyntax(stringLiteral: "@_TLAConfiguration(\(owner).self\(identity))")
-            }
-            if record.name.text == header.state {
-                // Swift checks nested macro arguments before expanding the peer that supplies the effect family.
-                // The State macro emits the family name as a typealias so Swift checks it with the other declarations.
-                var arguments = header.effects.map { ["effectsType: " + String(reflecting: $0 + "Requests")] } ?? []
-                let fields = model.authoredStateIdentityFields
-                if !fields.isEmpty {
-                    let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
-                    arguments.append("formalIdentityFields: [\(names)]")
-                }
-                let names = model.authoredStateFormalNames
-                if !names.isEmpty {
-                    let entries = names.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.formal))" }
-                    arguments.append("formalNames: [\(entries.joined(separator: ", "))]")
-                }
-                let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
-                return AttributeSyntax(stringLiteral: "@_TLAState" + suffix)
             }
         }
         return nil
@@ -734,11 +725,13 @@ extension ModelExpansion {
             if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
             }
-            // A system with a configuration is built at each state with its configuration and its members, without
-            // running the author's init, which builds the members from the start.
-            if let system, system.loadsWholeSystem {
+            // Bind the entire saved state together, without constructing temporary children.
+            if let system {
                 func name(_ identifier: String) -> String { "`" + identifier + "`" }
-                let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
+                let configuration = system.configuration.isEmpty
+                    ? "_swiftTLASystemLoading _: Swift.Void"
+                    : "_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"
+                let parameters = [configuration]
                     + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
                     + system.members.enumerated().map { index, member in
                         let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
@@ -746,10 +739,10 @@ extension ModelExpansion {
                         let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : owned
                         return "\(member.handle) _swiftTLAMember\(index): \(stored)"
                     }
-                let state = system.own.map {
-                    Gate.NativeStorage($0.view, checked: $0.storage).state
-                } ?? []
-                let assignments = state.map { "self.\(name($0)) = _swiftTLAState.\(name($0))" }
+                let state = system.own.map { Gate.NativeStorage($0.view, checked: $0.storage) }
+                let assignments = (state.map { storage in
+                    storage.state.map { "self.\(name(storage.storedName($0))) = _swiftTLAState.\(name($0))" }
+                } ?? [])
                     + system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
                     // A member's property stores the member in `_name`, which an initializer in an extension sets.
                     + system.members.enumerated().map { "self.\(name("_" + $1.handle)) = _swiftTLAMember\($0)" }

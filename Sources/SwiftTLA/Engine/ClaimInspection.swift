@@ -153,12 +153,62 @@ struct ClaimInspection {
         }
     }
 
-    private(set) var phase: Phase = .idle
-    private(set) var probe = false
-    private(set) var reached = false
-    private(set) var failed = false
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) var probe: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_probe
+        }
+        set {
+            _swiftTLAState_probe = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_probe
+        }
+    }
+    private(set) var reached: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_reached
+        }
+        set {
+            _swiftTLAState_reached = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_reached
+        }
+    }
+    private(set) var failed: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_failed
+        }
+        set {
+            _swiftTLAState_failed = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_failed
+        }
+    }
     /// The temporal safety probe ran for this arrival.
-    private(set) var probeRan = false
+    private(set) var probeRan: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_probeRan
+        }
+        set {
+            _swiftTLAState_probeRan = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_probeRan
+        }
+    }
 
     mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool) throws {
         try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
@@ -201,12 +251,26 @@ struct ClaimInspection {
     var requiredProbeRan: Bool { phase != .idle || !probe || probeRan }
     var noEarlyFailure: Bool { phase == .idle || phase == .temporal || !failed }
 
-    struct State {
-        var phase: Phase = .idle
-        var probe = false
-        var reached = false
-        var failed = false
-        var probeRan = false
+    struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var probe : SwiftTLA.TLAValue.BooleanLiteralType
+        var reached : SwiftTLA.TLAValue.BooleanLiteralType
+        var failed : SwiftTLA.TLAValue.BooleanLiteralType
+        var probeRan : SwiftTLA.TLAValue.BooleanLiteralType
+        public init(phase: Phase = .idle, probe: SwiftTLA.TLAValue.BooleanLiteralType = false, reached: SwiftTLA.TLAValue.BooleanLiteralType = false, failed: SwiftTLA.TLAValue.BooleanLiteralType = false, probeRan: SwiftTLA.TLAValue.BooleanLiteralType = false) {
+            self.phase = phase
+            self.probe = probe
+            self.reached = reached
+            self.failed = failed
+            self.probeRan = probeRan
+        }
+        public typealias Effects = OutputRequests
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.probe: .init(swiftName: "probe", formalName: "probe"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.failed: .init(swiftName: "failed", formalName: "failed"), \State.probeRan: .init(swiftName: "probeRan", formalName: "probeRan")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.phase: "phase", \State.probe: "probe", \State.reached: "reached", \State.failed: "failed", \State.probeRan: "probeRan"]
+        }
         public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ClaimInspection(_swiftTLALoading: self)
             return invariant._read(_value)
@@ -224,24 +288,6 @@ struct ClaimInspection {
                 _all = false
             }
             return _all
-        }
-
-        public init(phase: Phase = .idle, probe: SwiftTLA.TLAValue.BooleanLiteralType = false, reached: SwiftTLA.TLAValue.BooleanLiteralType = false, failed: SwiftTLA.TLAValue.BooleanLiteralType = false, probeRan: SwiftTLA.TLAValue.BooleanLiteralType = false) {
-            self.phase = phase
-            self.probe = probe
-            self.reached = reached
-            self.failed = failed
-            self.probeRan = probeRan
-        }
-
-        public typealias Effects = OutputRequests
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.probe: .init(swiftName: "probe", formalName: "probe"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.failed: .init(swiftName: "failed", formalName: "failed"), \State.probeRan: .init(swiftName: "probeRan", formalName: "probeRan")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.probe: "probe", \State.reached: "reached", \State.failed: "failed", \State.probeRan: "probeRan"]
         }
     }
 
@@ -1472,6 +1518,52 @@ struct ClaimInspection {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init() {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_probe = Self._swiftTLAStart_probe
+        self._swiftTLAState_reached = Self._swiftTLAStart_reached
+        self._swiftTLAState_failed = Self._swiftTLAStart_failed
+        self._swiftTLAState_probeRan = Self._swiftTLAStart_probeRan
+    }
+
+    init(phase: Phase, probe: SwiftTLA.TLAValue.BooleanLiteralType, reached: SwiftTLA.TLAValue.BooleanLiteralType, failed: SwiftTLA.TLAValue.BooleanLiteralType, probeRan: SwiftTLA.TLAValue.BooleanLiteralType) {
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_probe = probe
+        self._swiftTLAState_reached = reached
+        self._swiftTLAState_failed = failed
+        self._swiftTLAState_probeRan = probeRan
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .idle
+    }
+
+    private var _swiftTLAState_probe: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_probe: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_reached: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_reached: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_failed: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_failed: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_probeRan: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_probeRan: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, phase _field0: @escaping (_Source) throws -> Phase, probe _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, reached _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, failed _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, probeRan _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1523,7 +1615,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("124d2789bc77c8aa609e4d071e7010c954f4e67f458dfe27fbe32e85c3e4afb3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5acdc170e0dd5bf268cad95f2c5e762d186ed43292b4156d1b2953d82a8b7fdf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1558,19 +1650,16 @@ struct ClaimInspection {
 extension ClaimInspection.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ClaimInspection.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ClaimInspection: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension ClaimInspection {
     init(_swiftTLALoading _swiftTLAState: State) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`probe` = _swiftTLAState.`probe`
-        self.`reached` = _swiftTLAState.`reached`
-        self.`failed` = _swiftTLAState.`failed`
-        self.`probeRan` = _swiftTLAState.`probeRan`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_probe` = _swiftTLAState.`probe`
+        self.`_swiftTLAState_reached` = _swiftTLAState.`reached`
+        self.`_swiftTLAState_failed` = _swiftTLAState.`failed`
+        self.`_swiftTLAState_probeRan` = _swiftTLAState.`probeRan`
     }
 }
 

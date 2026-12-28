@@ -500,7 +500,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 if ready { enabled.append(number) }
             }
             let members = Spec.members
-            let membersIdle = try members.indices.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
+            // The own box contributes process positions only. Its complete turns were
+            // just visited on the holder, with the original children and queued inputs.
+            let children = members.indices.dropFirst(Spec._wholeTurns == nil ? 0 : 1)
+            let membersIdle = try children.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
             return SystemScheduling.isIdle(length: snapshot.queues.map(\.count), enabled: enabled,
                                            membersIdle: membersIdle)
         }

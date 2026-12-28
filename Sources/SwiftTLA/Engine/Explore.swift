@@ -397,38 +397,225 @@ struct Explore {
 
     private var _arrival: ArrivalReview
 
-    private(set) var phase: Phase = .idle
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
     /// The budget is full and the arrival that found it so is not yet reported.
-    private(set) var limited = false
+    private(set) var limited: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_limited
+        }
+        set {
+            _swiftTLAState_limited = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_limited
+        }
+    }
     /// The receipt checks the sizes of the published topology. Only the caller assigns physical slots.
-    private(set) var roots = 0
-    private(set) var occurrences = 0
-    private(set) var redirects = 0
+    private(set) var roots: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_roots
+        }
+        set {
+            _swiftTLAState_roots = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_roots
+        }
+    }
+    private(set) var occurrences: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_occurrences
+        }
+        set {
+            _swiftTLAState_occurrences = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_occurrences
+        }
+    }
+    private(set) var redirects: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_redirects
+        }
+        set {
+            _swiftTLAState_redirects = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_redirects
+        }
+    }
     /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
-    private(set) var reached = GoalSet(members: [])
+    private(set) var reached: GoalSet {
+        get {
+            _swiftTLAState_reached
+        }
+        set {
+            _swiftTLAState_reached = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_reached
+        }
+    }
     /// For each watched field, the level where it first held the freeze's goal, or zero. A field past the end has none.
-    private(set) var firstHits: [Int] = []
+    private(set) var firstHits: [Int] {
+        get {
+            _swiftTLAState_firstHits
+        }
+        set {
+            _swiftTLAState_firstHits = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_firstHits
+        }
+    }
     /// Some move from the source being expanded was not frozen.
-    private(set) var unfrozenMove = false
+    private(set) var unfrozenMove: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_unfrozenMove
+        }
+        set {
+            _swiftTLAState_unfrozenMove = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_unfrozenMove
+        }
+    }
     /// The source being expanded has had an arrival.
-    private(set) var moved = false
+    private(set) var moved: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_moved
+        }
+        set {
+            _swiftTLAState_moved = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_moved
+        }
+    }
     /// What was found so far, as `Findings` says. `window`: the last source of the first finding's level, while a
     /// stop there could lead instead of it; zero otherwise. `stopLeads`: the first stop came before any finding.
-    private(set) var sources: [Int] = []
-    private(set) var firstBreaks: [Int] = []
-    private(set) var stop = 0
-    private(set) var stopLeads = false
-    private(set) var shorterStop = 0
-    private(set) var window = 0
+    private(set) var sources: [Int] {
+        get {
+            _swiftTLAState_sources
+        }
+        set {
+            _swiftTLAState_sources = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_sources
+        }
+    }
+    private(set) var firstBreaks: [Int] {
+        get {
+            _swiftTLAState_firstBreaks
+        }
+        set {
+            _swiftTLAState_firstBreaks = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_firstBreaks
+        }
+    }
+    private(set) var stop: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_stop
+        }
+        set {
+            _swiftTLAState_stop = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_stop
+        }
+    }
+    private(set) var stopLeads: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_stopLeads
+        }
+        set {
+            _swiftTLAState_stopLeads = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_stopLeads
+        }
+    }
+    private(set) var shorterStop: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_shorterStop
+        }
+        set {
+            _swiftTLAState_shorterStop = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_shorterStop
+        }
+    }
+    private(set) var window: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_window
+        }
+        set {
+            _swiftTLAState_window = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_window
+        }
+    }
     /// The budget ran out inside the first finding's level: nothing more is admitted, and the rest of the level is
     /// still asked whether it stops.
-    private(set) var full = false
+    private(set) var full: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_full
+        }
+        set {
+            _swiftTLAState_full = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_full
+        }
+    }
     /// An arrival past the budget, not yet decided: the step that brought it may still record it as the first finding,
     /// which opens its level's window (`reportLimit` decides once it has).
-    private(set) var overBudget = false
+    private(set) var overBudget: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_overBudget
+        }
+        set {
+            _swiftTLAState_overBudget = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_overBudget
+        }
+    }
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
          stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_limited = Self._swiftTLAStart_limited
+        self._swiftTLAState_roots = Self._swiftTLAStart_roots
+        self._swiftTLAState_occurrences = Self._swiftTLAStart_occurrences
+        self._swiftTLAState_redirects = Self._swiftTLAStart_redirects
+        self._swiftTLAState_reached = Self._swiftTLAStart_reached
+        self._swiftTLAState_firstHits = Self._swiftTLAStart_firstHits
+        self._swiftTLAState_unfrozenMove = Self._swiftTLAStart_unfrozenMove
+        self._swiftTLAState_moved = Self._swiftTLAStart_moved
+        self._swiftTLAState_sources = Self._swiftTLAStart_sources
+        self._swiftTLAState_firstBreaks = Self._swiftTLAStart_firstBreaks
+        self._swiftTLAState_stop = Self._swiftTLAStart_stop
+        self._swiftTLAState_stopLeads = Self._swiftTLAStart_stopLeads
+        self._swiftTLAState_shorterStop = Self._swiftTLAStart_shorterStop
+        self._swiftTLAState_window = Self._swiftTLAStart_window
+        self._swiftTLAState_full = Self._swiftTLAStart_full
+        self._swiftTLAState_overBudget = Self._swiftTLAStart_overBudget
         self.budget = budget
         self.goals = goals
         self.invariants = invariants
@@ -731,25 +918,24 @@ struct Explore {
         arrival.phase == .idle || phase == .admitting || (phase == .expanding && exploration.visiting)
     }
 
-    struct State {
-        var phase: Phase = .idle
-        var limited = false
-        var roots = 0
-        var occurrences = 0
-        var redirects = 0
-        var reached = GoalSet(members: [])
-        var firstHits: [Int] = []
-        var unfrozenMove = false
-        var moved = false
-        var sources: [Int] = []
-        var firstBreaks: [Int] = []
-        var stop = 0
-        var stopLeads = false
-        var shorterStop = 0
-        var window = 0
-        var full = false
-        var overBudget = false
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var limited : SwiftTLA.TLAValue.BooleanLiteralType
+        var roots : SwiftTLA.TLAValue.IntegerLiteralType
+        var occurrences : SwiftTLA.TLAValue.IntegerLiteralType
+        var redirects : SwiftTLA.TLAValue.IntegerLiteralType
+        var reached : GoalSet
+        var firstHits: [Int]
+        var unfrozenMove : SwiftTLA.TLAValue.BooleanLiteralType
+        var moved : SwiftTLA.TLAValue.BooleanLiteralType
+        var sources: [Int]
+        var firstBreaks: [Int]
+        var stop : SwiftTLA.TLAValue.IntegerLiteralType
+        var stopLeads : SwiftTLA.TLAValue.BooleanLiteralType
+        var shorterStop : SwiftTLA.TLAValue.IntegerLiteralType
+        var window : SwiftTLA.TLAValue.IntegerLiteralType
+        var full : SwiftTLA.TLAValue.BooleanLiteralType
+        var overBudget : SwiftTLA.TLAValue.BooleanLiteralType
         public init(phase: Phase = .idle, limited: SwiftTLA.TLAValue.BooleanLiteralType = false, roots: SwiftTLA.TLAValue.IntegerLiteralType = 0, occurrences: SwiftTLA.TLAValue.IntegerLiteralType = 0, redirects: SwiftTLA.TLAValue.IntegerLiteralType = 0, reached: GoalSet = GoalSet(members: []), firstHits: [Int] = [], unfrozenMove: SwiftTLA.TLAValue.BooleanLiteralType = false, moved: SwiftTLA.TLAValue.BooleanLiteralType = false, sources: [Int] = [], firstBreaks: [Int] = [], stop: SwiftTLA.TLAValue.IntegerLiteralType = 0, stopLeads: SwiftTLA.TLAValue.BooleanLiteralType = false, shorterStop: SwiftTLA.TLAValue.IntegerLiteralType = 0, window: SwiftTLA.TLAValue.IntegerLiteralType = 0, full: SwiftTLA.TLAValue.BooleanLiteralType = false, overBudget: SwiftTLA.TLAValue.BooleanLiteralType = false) {
             self.phase = phase
             self.limited = limited
@@ -769,13 +955,10 @@ struct Explore {
             self.full = full
             self.overBudget = overBudget
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.limited: .init(swiftName: "limited", formalName: "limited"), \State.roots: .init(swiftName: "roots", formalName: "roots"), \State.occurrences: .init(swiftName: "occurrences", formalName: "occurrences"), \State.redirects: .init(swiftName: "redirects", formalName: "redirects"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.firstHits: .init(swiftName: "firstHits", formalName: "firstHits"), \State.unfrozenMove: .init(swiftName: "unfrozenMove", formalName: "unfrozenMove"), \State.moved: .init(swiftName: "moved", formalName: "moved"), \State.sources: .init(swiftName: "sources", formalName: "sources"), \State.firstBreaks: .init(swiftName: "firstBreaks", formalName: "firstBreaks"), \State.stop: .init(swiftName: "stop", formalName: "stop"), \State.stopLeads: .init(swiftName: "stopLeads", formalName: "stopLeads"), \State.shorterStop: .init(swiftName: "shorterStop", formalName: "shorterStop"), \State.window: .init(swiftName: "window", formalName: "window"), \State.full: .init(swiftName: "full", formalName: "full"), \State.overBudget: .init(swiftName: "overBudget", formalName: "overBudget")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.limited: "limited", \State.roots: "roots", \State.occurrences: "occurrences", \State.redirects: "redirects", \State.reached: "reached", \State.firstHits: "firstHits", \State.unfrozenMove: "unfrozenMove", \State.moved: "moved", \State.sources: "sources", \State.firstBreaks: "firstBreaks", \State.stop: "stop", \State.stopLeads: "stopLeads", \State.shorterStop: "shorterStop", \State.window: "window", \State.full: "full", \State.overBudget: "overBudget"]
         }
@@ -1019,7 +1202,7 @@ struct Explore {
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _model = SwiftTLA._buildAuthoredModel {
+                let _model = SwiftTLA._withInitialBindings([]) {
                     Explore(budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`)
                 }
                 let _start = State(phase: _model.phase, limited: _model.limited, roots: _model.roots, occurrences: _model.occurrences, redirects: _model.redirects, reached: _model.reached, firstHits: _model.firstHits, unfrozenMove: _model.unfrozenMove, moved: _model.moved, sources: _model.sources, firstBreaks: _model.firstBreaks, stop: _model.stop, stopLeads: _model.stopLeads, shorterStop: _model.shorterStop, window: _model.window, full: _model.full, overBudget: _model.overBudget)
@@ -1253,11 +1436,12 @@ struct Explore {
                 })
 
         }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Explore {
-            var model = SwiftTLA._buildAuthoredModel {
-                Explore(_swiftTLALoading: state.state, configuration: configuration)
-            }
+        fileprivate static func _restoreControl(_ state: Snapshot, into model: inout Explore) {
             model._swiftTLAArriving = state._value__swiftTLA_effects_17
+        }
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Explore {
+            var model = Explore(_swiftTLALoading: state.state, configuration: configuration)
+            Self._restoreControl(state, into: &model)
             return model
         }
         @_documentation(visibility: internal)
@@ -2402,11 +2586,13 @@ struct Explore {
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-        let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
+        let _own = try OwnMachine.initialMachines(configuration: _configuration)
         let _part0 = try ExplorationControl._initialValues(configuration: .init(budget: _configuration.`budget`), checking: &_checking)
         let _part1 = try ArrivalReview._initialValues(configuration: .init(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
-            Explore(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], exploration: _part0[_indices[1]], arrival: _part1[_indices[2]])
+            var _root = Explore(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]].state, exploration: _part0[_indices[1]], arrival: _part1[_indices[2]])
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
+            return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
             $0
@@ -3583,14 +3769,16 @@ struct Explore {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Explore {
-            try SwiftTLA._buildAuthoredModel { () throws -> Explore in
-                var _system = Explore(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self), _state: try _models._ownMachine(as: Explore.OwnMachine.self).state, exploration: try _models.model(1, as: ExplorationControl.Machine.self), arrival: try _models.model(2, as: ArrivalReview.Machine.self))
-
-                if let _idle = _models._isIdle {
-                    _system._swiftTLAIsIdle = _idle
-                }
-                return _system
+            let _owner = try _models._ownMachine(as: Explore.OwnMachine.self)
+            let _configuration = try _models._configuration(as: Configuration.self)
+            let _saved1 = try _models.model(1, as: ExplorationControl.Machine.self)
+            let _saved2 = try _models.model(2, as: ArrivalReview.Machine.self)
+            var _system = Explore(_swiftTLASystemLoading: _configuration, _state: _owner.state, exploration: _saved1, arrival: _saved2)
+            Explore.OwnMachine._restoreControl(_owner.snapshot, into: &_system)
+            if let _idle = _models._isIdle {
+                _system._swiftTLAIsIdle = _idle
             }
+            return _system
         }
 
 
@@ -3938,23 +4126,125 @@ struct Explore {
         self.retainGraph = retainGraph
         self._exploration = exploration
         self._arrival = arrival
-        self.phase = phase
-        self.limited = limited
-        self.roots = roots
-        self.occurrences = occurrences
-        self.redirects = redirects
-        self.reached = reached
-        self.firstHits = firstHits
-        self.unfrozenMove = unfrozenMove
-        self.moved = moved
-        self.sources = sources
-        self.firstBreaks = firstBreaks
-        self.stop = stop
-        self.stopLeads = stopLeads
-        self.shorterStop = shorterStop
-        self.window = window
-        self.full = full
-        self.overBudget = overBudget
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_limited = limited
+        self._swiftTLAState_roots = roots
+        self._swiftTLAState_occurrences = occurrences
+        self._swiftTLAState_redirects = redirects
+        self._swiftTLAState_reached = reached
+        self._swiftTLAState_firstHits = firstHits
+        self._swiftTLAState_unfrozenMove = unfrozenMove
+        self._swiftTLAState_moved = moved
+        self._swiftTLAState_sources = sources
+        self._swiftTLAState_firstBreaks = firstBreaks
+        self._swiftTLAState_stop = stop
+        self._swiftTLAState_stopLeads = stopLeads
+        self._swiftTLAState_shorterStop = shorterStop
+        self._swiftTLAState_window = window
+        self._swiftTLAState_full = full
+        self._swiftTLAState_overBudget = overBudget
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .idle
+    }
+
+    private var _swiftTLAState_limited: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_limited: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_roots: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_roots: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_occurrences: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_occurrences: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_redirects: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_redirects: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_reached: GoalSet
+
+    private static var _swiftTLAStart_reached: GoalSet {
+        GoalSet(members: [])
+    }
+
+    private var _swiftTLAState_firstHits: [Int]
+
+    private static var _swiftTLAStart_firstHits: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_unfrozenMove: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_unfrozenMove: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_moved: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_moved: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_sources: [Int]
+
+    private static var _swiftTLAStart_sources: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_firstBreaks: [Int]
+
+    private static var _swiftTLAStart_firstBreaks: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_stop: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_stop: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_stopLeads: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_stopLeads: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_shorterStop: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_shorterStop: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_window: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_window: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_full: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_full: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_overBudget: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_overBudget: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     private func _swiftTLADomain_arrive_0() -> [FieldSet] {
@@ -4061,7 +4351,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("0c7efa2896b09e1d0f3f6b77f825991f809664c191620718d54c8cf765417c15", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("e0f2c909112469b6fea3b3970664f95e88d42d7e9bbff658097a4f6d79c0c87e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4100,9 +4390,6 @@ struct Explore {
 extension Explore.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension Explore.State: SwiftTLA._AuthoredModelState {
-}
-
 extension Explore: SwiftTLA.SystemMemberModel {
 }
 
@@ -4114,23 +4401,23 @@ extension Explore: SwiftTLA.Model, SwiftTLA._HeldFields {
 
 extension Explore {
     fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, exploration _swiftTLAMember0: ExplorationControl, arrival _swiftTLAMember1: ArrivalReview) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`limited` = _swiftTLAState.`limited`
-        self.`roots` = _swiftTLAState.`roots`
-        self.`occurrences` = _swiftTLAState.`occurrences`
-        self.`redirects` = _swiftTLAState.`redirects`
-        self.`reached` = _swiftTLAState.`reached`
-        self.`firstHits` = _swiftTLAState.`firstHits`
-        self.`unfrozenMove` = _swiftTLAState.`unfrozenMove`
-        self.`moved` = _swiftTLAState.`moved`
-        self.`sources` = _swiftTLAState.`sources`
-        self.`firstBreaks` = _swiftTLAState.`firstBreaks`
-        self.`stop` = _swiftTLAState.`stop`
-        self.`stopLeads` = _swiftTLAState.`stopLeads`
-        self.`shorterStop` = _swiftTLAState.`shorterStop`
-        self.`window` = _swiftTLAState.`window`
-        self.`full` = _swiftTLAState.`full`
-        self.`overBudget` = _swiftTLAState.`overBudget`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_limited` = _swiftTLAState.`limited`
+        self.`_swiftTLAState_roots` = _swiftTLAState.`roots`
+        self.`_swiftTLAState_occurrences` = _swiftTLAState.`occurrences`
+        self.`_swiftTLAState_redirects` = _swiftTLAState.`redirects`
+        self.`_swiftTLAState_reached` = _swiftTLAState.`reached`
+        self.`_swiftTLAState_firstHits` = _swiftTLAState.`firstHits`
+        self.`_swiftTLAState_unfrozenMove` = _swiftTLAState.`unfrozenMove`
+        self.`_swiftTLAState_moved` = _swiftTLAState.`moved`
+        self.`_swiftTLAState_sources` = _swiftTLAState.`sources`
+        self.`_swiftTLAState_firstBreaks` = _swiftTLAState.`firstBreaks`
+        self.`_swiftTLAState_stop` = _swiftTLAState.`stop`
+        self.`_swiftTLAState_stopLeads` = _swiftTLAState.`stopLeads`
+        self.`_swiftTLAState_shorterStop` = _swiftTLAState.`shorterStop`
+        self.`_swiftTLAState_window` = _swiftTLAState.`window`
+        self.`_swiftTLAState_full` = _swiftTLAState.`full`
+        self.`_swiftTLAState_overBudget` = _swiftTLAState.`overBudget`
         self.`budget` = _swiftTLAConfiguration.`budget`
         self.`goals` = _swiftTLAConfiguration.`goals`
         self.`invariants` = _swiftTLAConfiguration.`invariants`
@@ -4147,23 +4434,23 @@ extension Explore {
 
 extension Explore {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`limited` = _swiftTLAState.`limited`
-        self.`roots` = _swiftTLAState.`roots`
-        self.`occurrences` = _swiftTLAState.`occurrences`
-        self.`redirects` = _swiftTLAState.`redirects`
-        self.`reached` = _swiftTLAState.`reached`
-        self.`firstHits` = _swiftTLAState.`firstHits`
-        self.`unfrozenMove` = _swiftTLAState.`unfrozenMove`
-        self.`moved` = _swiftTLAState.`moved`
-        self.`sources` = _swiftTLAState.`sources`
-        self.`firstBreaks` = _swiftTLAState.`firstBreaks`
-        self.`stop` = _swiftTLAState.`stop`
-        self.`stopLeads` = _swiftTLAState.`stopLeads`
-        self.`shorterStop` = _swiftTLAState.`shorterStop`
-        self.`window` = _swiftTLAState.`window`
-        self.`full` = _swiftTLAState.`full`
-        self.`overBudget` = _swiftTLAState.`overBudget`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_limited` = _swiftTLAState.`limited`
+        self.`_swiftTLAState_roots` = _swiftTLAState.`roots`
+        self.`_swiftTLAState_occurrences` = _swiftTLAState.`occurrences`
+        self.`_swiftTLAState_redirects` = _swiftTLAState.`redirects`
+        self.`_swiftTLAState_reached` = _swiftTLAState.`reached`
+        self.`_swiftTLAState_firstHits` = _swiftTLAState.`firstHits`
+        self.`_swiftTLAState_unfrozenMove` = _swiftTLAState.`unfrozenMove`
+        self.`_swiftTLAState_moved` = _swiftTLAState.`moved`
+        self.`_swiftTLAState_sources` = _swiftTLAState.`sources`
+        self.`_swiftTLAState_firstBreaks` = _swiftTLAState.`firstBreaks`
+        self.`_swiftTLAState_stop` = _swiftTLAState.`stop`
+        self.`_swiftTLAState_stopLeads` = _swiftTLAState.`stopLeads`
+        self.`_swiftTLAState_shorterStop` = _swiftTLAState.`shorterStop`
+        self.`_swiftTLAState_window` = _swiftTLAState.`window`
+        self.`_swiftTLAState_full` = _swiftTLAState.`full`
+        self.`_swiftTLAState_overBudget` = _swiftTLAState.`overBudget`
         self.`budget` = _swiftTLAConfiguration.`budget`
         self.`goals` = _swiftTLAConfiguration.`goals`
         self.`invariants` = _swiftTLAConfiguration.`invariants`

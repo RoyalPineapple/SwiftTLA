@@ -216,10 +216,50 @@ package struct LiveExecution {
     }
 
     let stepLimit: Int
-    private(set) var phase: Phase = .idle
-    private(set) var committed: Int = 0
-    private(set) var failed: Bool = false
-    private(set) var everStopped: Bool = false
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) var committed: Int {
+        get {
+            _swiftTLAState_committed
+        }
+        set {
+            _swiftTLAState_committed = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_committed
+        }
+    }
+    private(set) var failed: Bool {
+        get {
+            _swiftTLAState_failed
+        }
+        set {
+            _swiftTLAState_failed = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_failed
+        }
+    }
+    private(set) var everStopped: Bool {
+        get {
+            _swiftTLAState_everStopped
+        }
+        set {
+            _swiftTLAState_everStopped = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_everStopped
+        }
+    }
 
     var validLimit: Bool { stepLimit > 0 }
 
@@ -296,11 +336,24 @@ package struct LiveExecution {
     }
     var admittedRunEventuallyEnds: TemporalProperty { .leadsTo(phase == .running, phase != .running) }
 
-    package struct State {
-        var phase: Phase = .idle
-        var committed: Int = 0
-        var failed: Bool = false
-        var everStopped: Bool = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var committed: Int
+        var failed: Bool
+        var everStopped: Bool
+        public init(phase: Phase = .idle, committed: Int = 0, failed: Bool = false, everStopped: Bool = false) {
+            self.phase = phase
+            self.committed = committed
+            self.failed = failed
+            self.everStopped = everStopped
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.committed: .init(swiftName: "committed", formalName: "committed"), \State.failed: .init(swiftName: "failed", formalName: "failed"), \State.everStopped: .init(swiftName: "everStopped", formalName: "everStopped")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.phase: "phase", \State.committed: "committed", \State.failed: "failed", \State.everStopped: "everStopped"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = LiveExecution(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -330,23 +383,6 @@ package struct LiveExecution {
                 _all = false
             }
             return _all
-        }
-
-        public init(phase: Phase = .idle, committed: Int = 0, failed: Bool = false, everStopped: Bool = false) {
-            self.phase = phase
-            self.committed = committed
-            self.failed = failed
-            self.everStopped = everStopped
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.committed: .init(swiftName: "committed", formalName: "committed"), \State.failed: .init(swiftName: "failed", formalName: "failed"), \State.everStopped: .init(swiftName: "everStopped", formalName: "everStopped")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.committed: "committed", \State.failed: "failed", \State.everStopped: "everStopped"]
         }
     }
 
@@ -1536,6 +1572,46 @@ package struct LiveExecution {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
+    init(stepLimit: Int) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_committed = Self._swiftTLAStart_committed
+        self._swiftTLAState_failed = Self._swiftTLAStart_failed
+        self._swiftTLAState_everStopped = Self._swiftTLAStart_everStopped
+        self.stepLimit = stepLimit
+    }
+
+    init(stepLimit: Int, phase: Phase, committed: Int, failed: Bool, everStopped: Bool) {
+        self.stepLimit = stepLimit
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_committed = committed
+        self._swiftTLAState_failed = failed
+        self._swiftTLAState_everStopped = everStopped
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .idle
+    }
+
+    private var _swiftTLAState_committed: Int
+
+    private static var _swiftTLAStart_committed: Int {
+        0
+    }
+
+    private var _swiftTLAState_failed: Bool
+
+    private static var _swiftTLAStart_failed: Bool {
+        false
+    }
+
+    private var _swiftTLAState_everStopped: Bool
+
+    private static var _swiftTLAStart_everStopped: Bool {
+        false
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, stepLimit _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, committed _field2: @escaping (_Source) throws -> Int, failed _field3: @escaping (_Source) throws -> Bool, everStopped _field4: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1563,7 +1639,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f7e7d4550030f5e7755eb18d828ca859b83e46d5e2eb7eb97de8ba22fa483ac7", _build, [])
+        return ("65ebf28ff5221747733711e755db6930bf5471a3999f5308458fbad630af8520", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1607,9 +1683,6 @@ extension LiveExecution.StepAdmission: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.F
 extension LiveExecution.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension LiveExecution.State: SwiftTLA._AuthoredModelState {
-}
-
 extension LiveExecution.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1618,10 +1691,10 @@ extension LiveExecution: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension LiveExecution {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`committed` = _swiftTLAState.`committed`
-        self.`failed` = _swiftTLAState.`failed`
-        self.`everStopped` = _swiftTLAState.`everStopped`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_committed` = _swiftTLAState.`committed`
+        self.`_swiftTLAState_failed` = _swiftTLAState.`failed`
+        self.`_swiftTLAState_everStopped` = _swiftTLAState.`everStopped`
         self.`stepLimit` = _swiftTLAConfiguration.`stepLimit`
     }
 }

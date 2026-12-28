@@ -200,7 +200,6 @@ package struct StructModelSyntax {
         facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
             ?? settings.map(\.name)
         let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
-        facts.defaultOfferCount = defaults.count
         // Default property values run in declaration order before Swift enters the initializer body.
         facts.startChoices = defaults.map(\.name) + initialValues.filter { initialDomains[$0.key] != nil }
             .sorted { $0.value.position < $1.value.position }.map(\.key)
@@ -551,7 +550,7 @@ package struct StructModelSyntax {
             variable = variable.with(\.modifiers, kept).with(\.leadingTrivia, variable.leadingTrivia)
         }
         var binding = field.binding
-        // The nested State macro sees only this declaration. Carry the checked
+        // Carry the checked
         // type when its initializer is not an integer or Boolean literal.
         if !field.setting, binding.typeAnnotation == nil,
            let checked = checkedModel?.fields.first(where: { $0.name.swift == field.identifier.text }),

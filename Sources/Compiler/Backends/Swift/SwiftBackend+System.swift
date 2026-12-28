@@ -49,13 +49,19 @@ extension SwiftBackend {
         let reaching = system.own?.memberActions ?? []
         // Use the same authored processes as the held turn's parameter type.
         let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
+        let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
+        let steps = system.own?.memberSteps ?? []
+        let part = try own?.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching,
+                                   hasKey: system.holdsOnlyOwned || system.holdsOnlyLinked, valueStep: system.holdsOnlyOwned)
+        let whole = !steps.isEmpty || (!system.holdsOnlyOwned && system.own?.hasProcess == true
+            && part.map { SwiftEmitter(model: $0).turnsNotInPlace().isEmpty } == true)
         let source = try ownerEnabledness(system, own: own)
             + heldSteps(system, receipt: receipt, host: host)
             + systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
-                                compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
+                                compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity, whole: whole)
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedHolderSource(system, host: host, own: own, capacity: capacity)
-        guard let own else {
+        guard let own, let part else {
             let surface = system.holdsOnlyOwned ? SwiftEmitter.noInputStep + "\n" : ""
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
@@ -66,10 +72,6 @@ extension SwiftBackend {
         }
         // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
         // run would stop where a turn cannot be taken.
-        let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
-        let steps = system.own?.memberSteps ?? []
-        let part = try own.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching,
-                                   hasKey: system.holdsOnlyOwned || system.holdsOnlyLinked, valueStep: system.holdsOnlyOwned)
         if !steps.isEmpty, let stuck = SwiftEmitter(model: part).turnsNotInPlace().first {
             throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
                 + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
@@ -143,7 +145,7 @@ extension SwiftBackend {
 
     /// Enumerate the owner's own choices and then each child's typed alternatives.
     /// No choice is made while the loading initializer installs the selected values.
-    private static func initialValuesSource(_ system: WiredSystemSyntax.System, owner: String) -> String {
+    private static func initialValuesSource(_ system: WiredSystemSyntax.System, owner: String, restoresControl: Bool) -> String {
         guard system.holdsOnlyOwned else {
             return "public static var _hasLinkedMembers: \(nativeBoolType) { true }"
         }
@@ -152,8 +154,7 @@ extension SwiftBackend {
         var sizes: [String] = []
         if let own = system.own {
             let arguments = own.carriesConfiguration ? "configuration: _configuration" : ""
-            let load = system.loadsWholeSystem ? ".map(\\.state)" : ".map { try $0._systemStep().member._systemModel() }"
-            choices.append("let _own = try OwnMachine.initialMachines(\(arguments))\(load)")
+            choices.append("let _own = try OwnMachine.initialMachines(\(arguments))")
             sizes.append("_own.count")
         }
         var members: [String] = []
@@ -169,16 +170,15 @@ extension SwiftBackend {
             members.append("_part\(index)[_indices[\(sizes.count)]]")
             sizes.append("_part\(index).count")
         }
-        let start: String
-        if system.loadsWholeSystem {
-            let fields = zip(system.members, members).map { ", \($0.handle): \($1)" }.joined()
-            let state = system.own == nil ? "" : ", _state: _own[_indices[0]]"
-            start = "\(owner)(_swiftTLASystemLoading: _configuration\(state)\(fields))"
-        } else {
-            let root = system.own == nil ? "\(owner)()" : "_own[_indices[0]]"
-            let settings = zip(system.members, members).map { "_root.`_\($0.handle)` = \($1)" }
-            start = (["var _root = " + root] + settings + ["return _root"]).joined(separator: "\n")
-        }
+        let fields = zip(system.members, members).map { ", \($0.handle): \($1)" }.joined()
+        let state = system.own == nil ? "" : ", _state: _own[_indices[0]].state"
+        let setting = system.configuration.isEmpty ? "()" : "_configuration"
+        let value = "\(owner)(_swiftTLASystemLoading: \(setting)\(state)\(fields))"
+        let start = restoresControl ? """
+            var _root = \(value)
+            OwnMachine._restoreControl(_own[_indices[0]].snapshot, into: &_root)
+            return _root
+            """ : value
         let links = system.members.map { "\($0.typeName)._hasLinkedMembers" }.joined(separator: " || ")
         return """
             @_documentation(visibility: internal)
@@ -277,7 +277,7 @@ extension SwiftBackend {
     private static func systemSource(_ system: WiredSystemSyntax.System, declaration: StructDeclSyntax,
                                      sites: [String: String], queries: SystemQueries, calls: [String: Set<String>],
                                      compiled: MacroCompilation?,
-                                     hasTurnBindings: Bool, capacity: Capacity) throws -> String {
+                                     hasTurnBindings: Bool, capacity: Capacity, whole: Bool) throws -> String {
         let host = declaration.name
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
@@ -642,25 +642,37 @@ extension SwiftBackend {
             }
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
-        // The author's struct: the own part's, with its own state, or a new one; then each member at its state.
-        // A system with a configuration is built with the loading init, which sets its fields and its members.
+        // A network already owns the complete state. Read each box in slot order.
+        // Never construct a partial owner and overwrite the children it initialized.
         let configured = !system.configuration.isEmpty
-        let memberLoads = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            var value = copies.contains(member.handle)
-                ? "try _models.copies(\(position), as: \(member.machine).self)"
-                : "try _models.model(\(position), as: \(member.machine).self)"
-            if linkedHandles.contains(member.handle) {
-                let storage = copies.contains(member.handle) ? "LinkedCopies" : "LinkedDoor"
-                value = "SwiftTLA.\(storage)(\(value), role: \(String(reflecting: member.handle)))"
-            }
-            return (handle: member.handle, value: value)
+        let restoresControl = system.own?.hasProcess == true || compiled?.effectsType != nil
+        var reads: [String] = []
+        if system.own != nil {
+            reads.append("let _owner = try _models._ownMachine(as: \(typeName).\(ownMachineName).self)")
         }
-        let start = system.loadsWholeSystem
-            ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
-                + (system.own == nil ? "" : ", _state: try _models._ownMachine(as: \(typeName).\(ownMachineName).self).state")
-                + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
-            : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
-        let loads = system.loadsWholeSystem ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
+        if configured {
+            reads.append("let _configuration = try _models._configuration(as: Configuration.self)")
+        }
+        var values: [String: String] = [:]
+        for (slot, member) in boxes.enumerated() where member.handle != ownRole {
+            let many = copies.contains(member.handle)
+            let read = many ? "copies" : "model"
+            let value = "_saved\(slot)"
+            reads.append("let \(value) = try _models.\(read)(\(slot), as: \(member.machine).self)")
+            if linkedHandles.contains(member.handle) {
+                let storage = many ? "LinkedCopies" : "LinkedDoor"
+                values[member.handle] = "SwiftTLA.\(storage)(\(value), role: \(String(reflecting: member.handle)))"
+            } else {
+                values[member.handle] = value
+            }
+        }
+        let restored: String
+        var arguments = ["_swiftTLASystemLoading: " + (configured ? "_configuration" : "()")]
+        if system.own != nil { arguments.append("_state: _owner.state") }
+        arguments += system.members.map { "\($0.handle): \(values[$0.handle]!)" }
+        restored = "\(typeName)(\(arguments.joined(separator: ", ")))"
+        let control = restoresControl
+            ? "\(typeName).\(ownMachineName)._restoreControl(_owner.snapshot, into: &_system)" : ""
         let parameters = system.configuration.map { field in
             "SwiftTLA._systemParameter(\(String(reflecting: field.name)), self.\(name(field.name)))"
         }
@@ -801,7 +813,7 @@ extension SwiftBackend {
         public typealias Machine = \(checked)
 
         \(queries.owner)
-        \(initialValuesSource(system, owner: typeName))
+        \(initialValuesSource(system, owner: typeName, restoresControl: restoresControl))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)
@@ -885,7 +897,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
-            \(wholeTurns(system, turns: turns, hasTurnBindings: hasTurnBindings))
+            \(whole ? wholeTurns(turns: turns, hasTurnBindings: hasTurnBindings) : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
@@ -915,12 +927,11 @@ extension SwiftBackend {
             public static var unacceptedMessage: Property? { \(queued ? "." + name(SystemFormalNames.unacceptedCheckName) : "nil") }
 
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
-                try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in
-                    var _system = \(start)
-                    \(loads.joined(separator: "\n"))
-                    \(observed.loads)
-                    return _system
-                }
+                \(reads.joined(separator: "\n"))
+                var _system = \(restored)
+                \(control)
+                \(observed.loads)
+                return _system
             }
 
             \(callers.isEmpty ? "" : """
@@ -1124,9 +1135,8 @@ extension SwiftBackend {
 
     /// One scheduling site can have several bindings. Keep the concrete action
     /// that selected the process instance with its in-place call for replay.
-    private static func wholeTurns(_ system: WiredSystemSyntax.System, turns: [GeneratedMachineAPI.Action],
+    private static func wholeTurns(turns: [GeneratedMachineAPI.Action],
                                    hasTurnBindings: Bool) -> String {
-        guard system.own?.memberSteps.isEmpty == false else { return "" }
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
         let type = "(@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<\(systemSpecificationName)>])?"
         if hasTurnBindings {

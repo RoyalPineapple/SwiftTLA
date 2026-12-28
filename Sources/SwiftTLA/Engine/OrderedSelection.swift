@@ -72,9 +72,39 @@ package struct OrderedSelection {
         }
     }
     let matches: [Bool]
-    private(set) var position = 0
-    private(set) var selected = 0
-    private(set) var finished = false
+    private(set) var position: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_position
+        }
+        set {
+            _swiftTLAState_position = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_position
+        }
+    }
+    private(set) var selected: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_selected
+        }
+        set {
+            _swiftTLAState_selected = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_selected
+        }
+    }
+    private(set) var finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_finished
+        }
+        set {
+            _swiftTLAState_finished = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_finished
+        }
+    }
 
     static func decision(position: Int, count: Int, matches: Bool) -> Decision {
         position == count ? Decision.exhausted : (matches ? Decision.selected : Decision.advance)
@@ -104,10 +134,22 @@ package struct OrderedSelection {
     }
     var terminates: TemporalProperty { .eventually(finished) }
 
-    package struct State {
-        var position = 0
-        var selected = 0
-        var finished = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        var position : SwiftTLA.TLAValue.IntegerLiteralType
+        var selected : SwiftTLA.TLAValue.IntegerLiteralType
+        var finished : SwiftTLA.TLAValue.BooleanLiteralType
+        public init(position: SwiftTLA.TLAValue.IntegerLiteralType = 0, selected: SwiftTLA.TLAValue.IntegerLiteralType = 0, finished: SwiftTLA.TLAValue.BooleanLiteralType = false) {
+            self.position = position
+            self.selected = selected
+            self.finished = finished
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.position: .init(swiftName: "position", formalName: "position"), \State.selected: .init(swiftName: "selected", formalName: "selected"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.position: "position", \State.selected: "selected", \State.finished: "finished"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = OrderedSelection(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -122,22 +164,6 @@ package struct OrderedSelection {
                 _all = false
             }
             return _all
-        }
-
-        public init(position: SwiftTLA.TLAValue.IntegerLiteralType = 0, selected: SwiftTLA.TLAValue.IntegerLiteralType = 0, finished: SwiftTLA.TLAValue.BooleanLiteralType = false) {
-            self.position = position
-            self.selected = selected
-            self.finished = finished
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.position: .init(swiftName: "position", formalName: "position"), \State.selected: .init(swiftName: "selected", formalName: "selected"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.position: "position", \State.selected: "selected", \State.finished: "finished"]
         }
     }
 
@@ -1035,6 +1061,38 @@ package struct OrderedSelection {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
+    init(matches: [Bool]) {
+        self._swiftTLAState_position = Self._swiftTLAStart_position
+        self._swiftTLAState_selected = Self._swiftTLAStart_selected
+        self._swiftTLAState_finished = Self._swiftTLAStart_finished
+        self.matches = matches
+    }
+
+    init(matches: [Bool], position: SwiftTLA.TLAValue.IntegerLiteralType, selected: SwiftTLA.TLAValue.IntegerLiteralType, finished: SwiftTLA.TLAValue.BooleanLiteralType) {
+        self.matches = matches
+        self._swiftTLAState_position = position
+        self._swiftTLAState_selected = selected
+        self._swiftTLAState_finished = finished
+    }
+
+    private var _swiftTLAState_position: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_position: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_selected: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_selected: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_finished: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1054,7 +1112,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("eeb8cde3267783b5cc0afe0d8b450ebacd76b4fbef0aad87e1d8d57539f90bb2", _build, [])
+        return ("dc8801ead3998ba13b564f7a077d97d948d47bfeb3b77c163fe3fe36cffd1ad8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1089,9 +1147,6 @@ package struct OrderedSelection {
 extension OrderedSelection.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension OrderedSelection.State: SwiftTLA._AuthoredModelState {
-}
-
 extension OrderedSelection.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1100,9 +1155,9 @@ extension OrderedSelection: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel
 
 extension OrderedSelection {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`position` = _swiftTLAState.`position`
-        self.`selected` = _swiftTLAState.`selected`
-        self.`finished` = _swiftTLAState.`finished`
+        self.`_swiftTLAState_position` = _swiftTLAState.`position`
+        self.`_swiftTLAState_selected` = _swiftTLAState.`selected`
+        self.`_swiftTLAState_finished` = _swiftTLAState.`finished`
         self.`matches` = _swiftTLAConfiguration.`matches`
     }
 }

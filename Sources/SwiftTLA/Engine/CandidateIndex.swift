@@ -99,15 +99,75 @@ package struct CandidateIndex {
     let hashes: [Int]
     let identities: [Int]
     let linearLimit: Int
-    private(set) var phase: Phase = .start
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
     /// Number of source candidates already considered.
-    private(set) var consumed: Int = 0
+    private(set) var consumed: Int {
+        get {
+            _swiftTLAState_consumed
+        }
+        set {
+            _swiftTLAState_consumed = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_consumed
+        }
+    }
     /// The source position of each first representative, in insertion order, starting at one.
-    private(set) var kept: [Int] = []
+    private(set) var kept: [Int] {
+        get {
+            _swiftTLAState_kept
+        }
+        set {
+            _swiftTLAState_kept = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_kept
+        }
+    }
     /// A slot holds the position in kept plus one, or zero when free.
-    private(set) var slots: [Int] = []
-    private(set) var position: Int = 0
-    private(set) var rebuilding: Int = 0
+    private(set) var slots: [Int] {
+        get {
+            _swiftTLAState_slots
+        }
+        set {
+            _swiftTLAState_slots = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_slots
+        }
+    }
+    private(set) var position: Int {
+        get {
+            _swiftTLAState_position
+        }
+        set {
+            _swiftTLAState_position = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_position
+        }
+    }
+    private(set) var rebuilding: Int {
+        get {
+            _swiftTLAState_rebuilding
+        }
+        set {
+            _swiftTLAState_rebuilding = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_rebuilding
+        }
+    }
 
     var validConfiguration: Bool {
         hashes.count == identities.count && linearLimit > 0
@@ -278,13 +338,28 @@ package struct CandidateIndex {
     }
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    package struct State {
-        var phase: Phase = .start
-        var consumed: Int = 0
-        var kept: [Int] = []
-        var slots: [Int] = []
-        var position: Int = 0
-        var rebuilding: Int = 0
+    package struct State : SwiftTLA._AuthoredModelState {
+        var phase: Phase
+        var consumed: Int
+        var kept: [Int]
+        var slots: [Int]
+        var position: Int
+        var rebuilding: Int
+        public init(phase: Phase = .start, consumed: Int = 0, kept: [Int] = [], slots: [Int] = [], position: Int = 0, rebuilding: Int = 0) {
+            self.phase = phase
+            self.consumed = consumed
+            self.kept = kept
+            self.slots = slots
+            self.position = position
+            self.rebuilding = rebuilding
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.consumed: .init(swiftName: "consumed", formalName: "consumed"), \State.kept: .init(swiftName: "kept", formalName: "kept"), \State.slots: .init(swiftName: "slots", formalName: "slots"), \State.position: .init(swiftName: "position", formalName: "position"), \State.rebuilding: .init(swiftName: "rebuilding", formalName: "rebuilding")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.phase: "phase", \State.consumed: "consumed", \State.kept: "kept", \State.slots: "slots", \State.position: "position", \State.rebuilding: "rebuilding"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = CandidateIndex(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -314,25 +389,6 @@ package struct CandidateIndex {
                 _all = false
             }
             return _all
-        }
-
-        public init(phase: Phase = .start, consumed: Int = 0, kept: [Int] = [], slots: [Int] = [], position: Int = 0, rebuilding: Int = 0) {
-            self.phase = phase
-            self.consumed = consumed
-            self.kept = kept
-            self.slots = slots
-            self.position = position
-            self.rebuilding = rebuilding
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.consumed: .init(swiftName: "consumed", formalName: "consumed"), \State.kept: .init(swiftName: "kept", formalName: "kept"), \State.slots: .init(swiftName: "slots", formalName: "slots"), \State.position: .init(swiftName: "position", formalName: "position"), \State.rebuilding: .init(swiftName: "rebuilding", formalName: "rebuilding")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.consumed: "consumed", \State.kept: "kept", \State.slots: "slots", \State.position: "position", \State.rebuilding: "rebuilding"]
         }
     }
 
@@ -1648,6 +1704,66 @@ package struct CandidateIndex {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
+    init(hashes: [Int], identities: [Int], linearLimit: Int) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_consumed = Self._swiftTLAStart_consumed
+        self._swiftTLAState_kept = Self._swiftTLAStart_kept
+        self._swiftTLAState_slots = Self._swiftTLAStart_slots
+        self._swiftTLAState_position = Self._swiftTLAStart_position
+        self._swiftTLAState_rebuilding = Self._swiftTLAStart_rebuilding
+        self.hashes = hashes
+        self.identities = identities
+        self.linearLimit = linearLimit
+    }
+
+    init(hashes: [Int], identities: [Int], linearLimit: Int, phase: Phase, consumed: Int, kept: [Int], slots: [Int], position: Int, rebuilding: Int) {
+        self.hashes = hashes
+        self.identities = identities
+        self.linearLimit = linearLimit
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_consumed = consumed
+        self._swiftTLAState_kept = kept
+        self._swiftTLAState_slots = slots
+        self._swiftTLAState_position = position
+        self._swiftTLAState_rebuilding = rebuilding
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .start
+    }
+
+    private var _swiftTLAState_consumed: Int
+
+    private static var _swiftTLAStart_consumed: Int {
+        0
+    }
+
+    private var _swiftTLAState_kept: [Int]
+
+    private static var _swiftTLAStart_kept: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_slots: [Int]
+
+    private static var _swiftTLAStart_slots: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_position: Int
+
+    private static var _swiftTLAStart_position: Int {
+        0
+    }
+
+    private var _swiftTLAState_rebuilding: Int
+
+    private static var _swiftTLAStart_rebuilding: Int {
+        0
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, hashes _field0: (()) throws -> [Int], identities _field1: (()) throws -> [Int], linearLimit _field2: (()) throws -> Int, phase _field3: @escaping (_Source) throws -> Phase, consumed _field4: @escaping (_Source) throws -> Int, kept _field5: @escaping (_Source) throws -> [Int], slots _field6: @escaping (_Source) throws -> [Int], position _field7: @escaping (_Source) throws -> Int, rebuilding _field8: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1667,7 +1783,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("f053d8ca315f1a073c772b835e9e59a3c3c86580a4a65db7ffe7c5e4bd4c7a5a", _build, [])
+        return ("f4860617a0602edabba0e81517cb0a27daa9553b84b89c8de882f374c26f1af9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1702,9 +1818,6 @@ package struct CandidateIndex {
 extension CandidateIndex.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension CandidateIndex.State: SwiftTLA._AuthoredModelState {
-}
-
 extension CandidateIndex.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1713,12 +1826,12 @@ extension CandidateIndex: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension CandidateIndex {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`consumed` = _swiftTLAState.`consumed`
-        self.`kept` = _swiftTLAState.`kept`
-        self.`slots` = _swiftTLAState.`slots`
-        self.`position` = _swiftTLAState.`position`
-        self.`rebuilding` = _swiftTLAState.`rebuilding`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_consumed` = _swiftTLAState.`consumed`
+        self.`_swiftTLAState_kept` = _swiftTLAState.`kept`
+        self.`_swiftTLAState_slots` = _swiftTLAState.`slots`
+        self.`_swiftTLAState_position` = _swiftTLAState.`position`
+        self.`_swiftTLAState_rebuilding` = _swiftTLAState.`rebuilding`
         self.`hashes` = _swiftTLAConfiguration.`hashes`
         self.`identities` = _swiftTLAConfiguration.`identities`
         self.`linearLimit` = _swiftTLAConfiguration.`linearLimit`
