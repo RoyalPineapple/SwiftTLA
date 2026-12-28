@@ -180,7 +180,20 @@ extension Model {
                 starts.append(.infix(.isIn, .name(names.fields[index]), members))
             }
         }
-        for reply in replies { starts.append(.infix(.equal, .name(reply), .bool(false))) }
+        // Lifted turns already carry the address and a weak obligation for each
+        // possible id. An absent copy's presence guard disables its promise.
+        for (index, action) in actions.enumerated() {
+            guard let reply = names.replyWitnesses[names.actions[index]] else { continue }
+            var initial = TLA.bool(false)
+            for position in action.parameters.indices.reversed() {
+                let parameter = action.parameters[position]
+                guard case .wholeType = parameter.domain else {
+                    throw ExportDefect("A fair reply requires a fixed process identity domain")
+                }
+                initial = .function(names.parameters[index][position], in: try translate.values(of: parameter.type), initial)
+            }
+            starts.append(.infix(.equal, .name(reply), initial))
+        }
         for condition in assumed { declarations.append(.assume(condition)) }
         let freeze = try translate.freezeClauses(selection, declarations: &declarations)
         if !checks.assumptionsOnly { declarations.append(.define(names.initial, as: .conjunction(starts))) }
@@ -200,7 +213,12 @@ extension Model {
             let reply = names.replyWitnesses[actionName]
             var filters = freeze
             if let reply {
-                filters.append(.infix(.equal, .prime(.name(reply)), .prefix(.not, .name(reply))))
+                func toggle(_ current: TLA, at path: ArraySlice<TLAName>) -> TLA {
+                    guard let key = path.first else { return .prefix(.not, current) }
+                    let field = TLA.apply(current, [.name(key)])
+                    return .except(current, index: .name(key), toggle(field, at: path.dropFirst()))
+                }
+                filters.append(.infix(.equal, .prime(.name(reply)), toggle(.name(reply), at: parameters[...])))
             }
             let other = replies.filter { $0 != reply }
             if !other.isEmpty {

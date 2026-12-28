@@ -297,10 +297,6 @@ struct Names {
         unreached = probes
         var witnesses: [TLAName: TLAName] = [:]
         for (index, action) in model.actions.enumerated() where action.isServiceReply && action.fairness != .none {
-            // Gate currently permits exactly one process instance per service site.
-            guard action.parameters.isEmpty else {
-                throw ExportDefect("A fair service needs a separate reply witness for each process instance")
-            }
             witnesses[actions[index]] = own(actions[index].text + "_reply")
         }
         replyWitnesses = witnesses
