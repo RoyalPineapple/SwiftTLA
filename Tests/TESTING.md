@@ -208,6 +208,10 @@ to find the broken result and refused message in the mutated services.
   - `LiveClaimsSelfCheckTests` sends two real temporal claims through the Checker
     and TemporalJudge. It compares the responsive run with pinned TLC and checks
     that withholding a replay confirmation prevents the answer after exploration ends.
+  - `PublishedRowsSelfCheckTests` checks all four combinations of a forged
+    stored destination and a dishonest confirmation in Swift and pinned TLC.
+    Storage corruption fails at handoff. Publishing the false trace requires
+    both faults. The terminal state must refuse further replies.
   - `ClaimOrderSelfCheckTests` checks two supplied judgments through the Checker.
     It withholds a judgment on a terminal graph and an explicit confirmation
     on parallel self-loops. Replay must preserve each slot and the first verdict's witness.
