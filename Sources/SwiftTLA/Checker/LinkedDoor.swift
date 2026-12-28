@@ -14,7 +14,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         instance = nil
         self.role = role
     }
-    let role: String
+    private(set) var role: String
     /// The address of a dictionary client on its supplied link. Independent
     /// of the destination of a message sent to a linked dictionary.
     private var callerCopy: Int?
@@ -58,7 +58,9 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     @_documentation(visibility: internal)
     public func _assigned(to role: String) -> Self {
         precondition(copyNumber == nil, "A door of a linked copy is not stored")
-        return instance.map { Self($0, role: role) } ?? Self(_requiring: role)
+        var door = self
+        door.role = role
+        return door
     }
 
     @_documentation(visibility: internal)

@@ -127,10 +127,10 @@ extension CheckedOutputTLCTests {
                 // reply instead permits real progress through finish.
                 let unfair = module.configuration.replacingOccurrences(of: "SPECIFICATION Spec", with: "INIT Init\nNEXT Next")
                 let (code, failure, _) = try runTLC(model, in: directory, configurationOverride: unfair)
-                #expect(code == 13 && failure.contains("Temporal property \\(claim) was violated."), "\\(failure)")
+                #expect(code == 13 && failure.contains("Temporal property \(claim) was violated."), "\(failure)")
                 let open = module.configuration.replacingOccurrences(of: "ACTION_CONSTRAINT onlyFinish\n", with: "")
                 let (complete, progress, _) = try runTLC(model, in: directory, configurationOverride: open)
-                #expect(complete == 0 && progress.contains(" 3 distinct states found"), "\\(progress)")
+                #expect(complete == 0 && progress.contains(" 3 distinct states found"), "\(progress)")
             }
         }
     }

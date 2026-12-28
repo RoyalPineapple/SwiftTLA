@@ -66,8 +66,11 @@ struct OwnedTurnReplayTests {
                     return true
                 }
             }
-            try #require(steps.count == 1)
-            return steps[0]
+            guard steps.count == 1, let step = steps.first else {
+                struct UnexpectedCount: Error { let actual: Int }
+                throw UnexpectedCount(actual: steps.count)
+            }
+            return step
         }
         let finish = try observed(ready)
         #expect(try replay.start._recordedTurn(finish.action, from: ready.snapshot, to: finish.successor.snapshot) == nil)

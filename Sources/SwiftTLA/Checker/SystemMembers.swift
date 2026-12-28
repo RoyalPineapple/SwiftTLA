@@ -465,9 +465,8 @@ extension SystemSpecification {
             try _TakenOutputs.capture(in: taken) { try body(&model) }
         }, said: _said, requests: { next, made in
             try visitStored(next, made, models) { event in
-                guard let taken, case .step(var step, let branch) = event else { return try visit(event) }
-                step.taken = taken.withLock { $0.taken }
-                try visit(.step(step, branch: branch))
+                guard let taken, case .step(let step, let branch, _, let nested) = event else { return try visit(event) }
+                try visit(.step(step, branch: branch, taken: taken.withLock { $0.taken }, nested: nested))
             }
         })
     }
@@ -529,39 +528,36 @@ extension SystemSpecification {
                        _ visit: SystemBoxVisitor) throws {
         let handlers = Self.handlers
         guard !handlers.isEmpty else { return try visit(.step(step)) }
-        try settle(step, from: states, configuration, handlers, visit)
+        try settle(step, from: states, configuration, handlers, [], visit)
     }
 
     private static func settle(_ step: SystemBoxStep, from states: [SystemMemberState],
-                               _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>], _ visit: SystemBoxVisitor) throws {
+                               _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>],
+                               _ taken: [HandlerInvocation], _ visit: SystemBoxVisitor) throws {
         var requests = step.requests
         guard let index = requests.firstIndex(where: { request in
             !LinkedDoorSend.isDoorMessage(request.request) && handlers.contains { $0.sender == request.box }
         }),
-              let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return try visit(.step(step)) }
+              let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return try visit(.step(step, taken: taken)) }
         let request = requests.remove(at: index).request
         guard !handler.dropped.contains(String(request.baseName)) else {
             var remaining = step
             remaining.requests = requests
-            return try settle(remaining, from: states, configuration, handlers, visit)
+            return try settle(remaining, from: states, configuration, handlers, taken, visit)
         }
         var current = states
         for box in step.members { current[box.box] = box.member }
         try handler.run(current, configuration, request) { event in
-            guard case .step(let handled, _) = event else {
+            guard case .step(let handled, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
                 return
             }
             var changed = Dictionary(step.members.map { ($0.box, $0.member) }, uniquingKeysWith: { $1 })
             for box in handled.members { changed[box.box] = box.member }
-            var next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
+            let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
                 requests: requests + handled.requests)
-            if _TakenOutputs.recording {
-                next.nested = step.nested
-                next.taken = step.taken
-                next.taken += handled.taken
-            }
-            try settle(next, from: states, configuration, handlers, visit)
+            let observed = consumed.isEmpty ? taken : taken + consumed
+            try settle(next, from: states, configuration, handlers, observed, visit)
         }
     }
 }
@@ -915,8 +911,6 @@ struct SystemBoxRequest: Sendable {
 struct SystemBoxStep: Sendable {
     let members: [SystemBoxState]
     var requests: [SystemBoxRequest]
-    var taken: [HandlerInvocation] = []
-    var nested: [Int: TurnReceipt] = [:]
 
     init(members: [SystemBoxState], requests: [SystemBoxRequest]) {
         self.members = members
@@ -933,7 +927,8 @@ struct SystemBoxStep: Sendable {
 enum SystemBoxEvent {
     case attempt, capacityRejected
     /// Provenance belongs to this occurrence, not the boxes that settlement routes.
-    case step(SystemBoxStep, branch: NativeBranchYield? = nil)
+    case step(SystemBoxStep, branch: NativeBranchYield? = nil,
+              taken: [HandlerInvocation] = [], nested: [Int: TurnReceipt] = [:])
 }
 
 typealias SystemBoxVisitor = (SystemBoxEvent) throws -> Void
@@ -942,9 +937,8 @@ typealias SystemBoxVisitor = (SystemBoxEvent) throws -> Void
 extension MachineStep where M: SystemMemberMachine {
     func boxResult(_ box: Int, replacing: (M, [TransitionEffectObservation]) -> SystemMemberStep) throws -> SystemBoxEvent {
         let stripped = try memberResult()
-        var step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
-        if let receipt { step.nested[box] = receipt }
-        return .step(step, branch: branch)
+        let step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
+        return .step(step, branch: branch, nested: receipt.map { [box: $0] } ?? [:])
     }
 
     func memberResult() throws -> (member: M, requests: [TransitionEffectObservation]) {
@@ -1562,7 +1556,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             }
         }
         try deliver(members, configuration, front) { event in
-            guard let address = front.address, case .step(let result, let branch) = event else { return try visit(event) }
+            guard let address = front.address, case .step(let result, let branch, let taken, let nested) = event else { return try visit(event) }
             var requests = result.requests
             guard let last = requests.popLast(), last.request.baseName == "_return_" + address.operation else {
                 throw SystemMachineError.memberMismatch
@@ -1572,7 +1566,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             requests.append(SystemBoxRequest(box: last.box, request: answer))
             var bound = result
             bound.requests = requests
-            try visit(.step(bound, branch: branch))
+            try visit(.step(bound, branch: branch, taken: taken, nested: nested))
         }
     }
 

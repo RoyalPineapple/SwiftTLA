@@ -369,16 +369,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         switch event {
         case .attempt: try yield(.attempt(action))
         case .capacityRejected: try yield(.capacityRejected(action))
-        case .step(let step, let branch):
+        case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
-                try sending(step, onto: queues, as: action) { routed, settled in
+                try sending(step, onto: queues, as: action) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
                                                    outputs: routed.outputs, branch: branch)
                     if _TakenOutputs.recording {
-                        result.receipt = TurnReceipt(taken: settled.taken, nested: settled.nested,
+                        result.receipt = TurnReceipt(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
                                                      inside: site, outputs: routed.outputs)
                     }
                     try yield(.step(result))
@@ -389,13 +389,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Settle each handler binding and admit its complete batch before asking for the next binding.
     func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
-                 _ visit: (((member: Self, outputs: [TransitionEffectObservation])?, SystemBoxStep) throws -> Void)) throws {
+                 _ visit: (((member: Self, outputs: [TransitionEffectObservation])?, [HandlerInvocation]) throws -> Void)) throws {
         let most = Spec._mostSends(action)
         try Spec.settle(step, from: snapshot.members, configuration: snapshot.configuration) { event in
             switch event {
             case .attempt: break
-            case .capacityRejected: try visit(nil, step)
-            case .step(let settled, _): try visit(routing(settled, onto: queues, reserving: most), settled)
+            case .capacityRejected: try visit(nil, [])
+            case .step(let settled, _, let taken, _): try visit(routing(settled, onto: queues, reserving: most), taken)
             }
         }
     }
