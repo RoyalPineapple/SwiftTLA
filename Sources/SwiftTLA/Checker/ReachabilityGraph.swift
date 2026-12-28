@@ -146,7 +146,12 @@ extension StateMachine {
     static func takesFairMove(_ condition: MachineFairnessCondition<Snapshot, Action>,
                               action: Action, from source: Snapshot, to target: Snapshot) throws -> Bool {
         guard condition.matches(action) else { return false }
-        return try condition.changes?(source, target) ?? _moves(from: source, to: target)
+        return try projectedFairMove(condition, from: source, to: target)
+    }
+
+    static func projectedFairMove(_ condition: MachineFairnessCondition<Snapshot, Action>,
+                                  from source: Snapshot, to target: Snapshot) throws -> Bool {
+        try condition.changes?(source, target) ?? _moves(from: source, to: target)
     }
 
     @_documentation(visibility: internal)
@@ -1508,6 +1513,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     let firstFairVisit: [[Int]]?
     let visits: [Int: Int]
     var sampledEnabledness: [[Bool]]?
+    var sampledMoves: [[Sampling.FairnessFacts.Progress]] = []
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
     typealias Report = TemporalAnalysis<Machine.Snapshot, Machine.Action?>
@@ -1586,6 +1592,14 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
                     if visit <= first { return visit == first }
                 }
                 let target = topology.targets[slot] - 1
+                if sampledEnabledness != nil {
+                    switch sampledMoves[slot][scope] {
+                    case .observed(let taking): return taking
+                    case .matched:
+                        return try Machine.projectedFairMove(fairness[scope], from: snapshots[source], to: snapshots[target])
+                    case .pending: break
+                    }
+                }
                 return try Machine.takesFairMove(fairness[scope], action: actions[slot],
                                                  from: snapshots[source], to: snapshots[target])
             },

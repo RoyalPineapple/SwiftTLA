@@ -6,6 +6,7 @@ private struct FairVisit: StateMachine {
     typealias Action = Int
     enum Property: String, CaseIterable, Sendable { case reachesOne }
     let snapshot: Int
+    var produced: Locked<[Int]>?
     private static let attempts = [(4, 2), (9, 3), (2, 1), (2, 1), (1, 1)]
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
@@ -27,11 +28,20 @@ private struct FairVisit: StateMachine {
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
-    func actionCandidates() throws -> [Action] { [4, 9, 2, 1] }
+    func actionCandidates() throws -> [Action] { produced == nil ? [4, 9, 2, 1] : [4, 1] }
     func successors() throws -> [(action: Action, machine: Self)] { throw VisitFault.replayed }
 
     func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard snapshot == 0 else { return }
+        if let produced, let selected {
+            produced.withLock { $0.append(selected) }
+            guard try visit(.attempt(selected)) else { return }
+            for value in (selected == 4 ? [2] : [2, 0, 0, 1]) {
+                let next = Self(snapshot: value, produced: produced)
+                guard try visit(.step(.init(action: selected, successor: next))) else { break }
+            }
+            return
+        }
         for (action, target) in Self.attempts where selected == nil || selected == action {
             guard try visit(.attempt(action)),
                   try visit(.step(.init(action: action, successor: .init(snapshot: target)))) else { return }
@@ -148,5 +158,76 @@ struct FairnessVisitTests {
         #expect(seen.withLock { $0 } == [4, 14])
         #expect(throws: VisitFault.first) { _ = try rows.temporalChecker() }
         #expect(seen.withLock { $0 } == [4, 14, 2, 2])
+    }
+
+    private struct Draws: RandomNumberGenerator {
+        var count = 0
+        mutating func next() -> UInt64 {
+            defer { count += 1 }
+            // Initial, first shuffle and draw, second shuffle and draw.
+            // 5/8 picks the second distinct target but the repeated first
+            // target if sampled with multiplicity.
+            let tape: [UInt64] = [.max, .max, 0, 0, 0xa000_0000_0000_0000]
+            guard tape.indices.contains(count) else {
+                Issue.record("Extra draw")
+                return .max
+            }
+            return tape[count]
+        }
+    }
+
+    @Test("Shuffles and adjacent draws keep raw action and binding positions through revisits")
+    func selectedVisit() throws {
+        let producers = Locked<[Int]>([])
+        let labels = Locked<[Int]>([])
+        let changes = Locked<[Int]>([])
+        let condition: Scope = ("poll", false, { action in
+            labels.withLock { $0.append(action) }
+            return action == 1
+        }, { _, target in
+            changes.withLock { $0.append(target) }
+            return target == 1
+        })
+        var generator = Draws()
+        let outcome = try Sampling.run(initialMachines: [FairVisit(snapshot: 0, produced: producers)],
+            maximumDepth: 2, checking: .init(properties: [.reachesOne], checkDeadlock: false),
+            behavior: .specification, fairness: [condition], using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = outcome else {
+            Issue.record("A finite path to one cannot refute reachesOne")
+            return
+        }
+        #expect(trace.map { $0.state } == [0, 0, 1])
+        #expect(generator.count == 5)
+        #expect(producers.withLock { $0 } == [1, 4, 1])
+        #expect(labels.withLock { $0 } == [4, 1, 4, 1, 4, 1])
+        #expect(changes.withLock { $0 } == [2, 0, 0, 1, 2, 0, 0, 1])
+    }
+
+    @Test("Raw prefix errors precede the selected suffix, in declaration order")
+    func sampledFaults() throws {
+        for raw in [true, false] {
+            let producers = Locked<[Int]>([])
+            let labels = Locked<[Int]>([])
+            let changes = Locked<[Int]>([])
+            let condition: Scope = ("poll", false, { action in
+                labels.withLock { $0.append(action) }
+                return true
+            }, { _, target in
+                changes.withLock { $0.append(target) }
+                if raw { throw VisitFault.first }
+                guard target == 2 else { throw VisitFault.later }
+                return true
+            })
+            var generator = Draws()
+            #expect(throws: raw ? VisitFault.first : VisitFault.later) {
+                _ = try Sampling.run(initialMachines: [FairVisit(snapshot: 0, produced: producers)],
+                    maximumDepth: 1, checking: .init(properties: [.reachesOne], checkDeadlock: false),
+                    behavior: .specification, fairness: [condition], using: &generator)
+            }
+            #expect(generator.count == 3)
+            #expect(producers.withLock { $0 } == (raw ? [1, 4] : [1, 4, 4]))
+            #expect(labels.withLock { $0 } == (raw ? [4] : [4, 4, 1]))
+            #expect(changes.withLock { $0 } == (raw ? [2] : [2, 2, 0]))
+        }
     }
 }
