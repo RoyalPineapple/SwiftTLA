@@ -314,7 +314,7 @@ extension SwiftEmitter {
     /// The gate requires every query before the first write. The existing enabledness
     /// operation sees the turn's entry state, including the saved process position.
     func enablednessAtEntry(_ body: String, onHeldMachine: Bool) -> String {
-        let type = onHeldMachine ? "Action" : "\(model.machineName).Action"
+        let type = onHeldMachine || model.directOwner ? "Action" : "\(model.machineName).Action"
         let receiver = onHeldMachine ? model.typeName : "Self"
         let target = onHeldMachine ? "" : model.machineName + "."
         let probe = model.directOwner

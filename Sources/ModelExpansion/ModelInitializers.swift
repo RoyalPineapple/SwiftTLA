@@ -67,7 +67,7 @@ extension ModelExpansion {
                     start = ModelWord.anyOf.expression(of: macro)
                 }
                 projection.append("private var \(raw: property.backingName): \(raw: type)")
-                projection.append("private static var _swiftTLAStart_\(raw: property.name): \(raw: type) { \(start) }")
+                projection.append("private static var _swiftTLAStart_\(raw: property.name): \(raw: type) { \(start.trimmed) }")
             }
             let storage = property.backingName == property.name ? name.text : property.backingName
             fields.append(InitializerField(name: name, type: input, setting: property.setting,
