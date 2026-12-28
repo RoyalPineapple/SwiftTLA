@@ -39,16 +39,23 @@ extension Gate {
     package static func processReceivers(in model: StructDeclSyntax) -> Set<SyntaxIdentifier> {
         var pass = Pass(model: model, nestedInModel: false, modelNames: builtInModels)
         _ = pass.processMethods()
-        return Set(pass.receivers.keys)
+        return Set(pass.receivers.map(\.id))
     }
 
     static func authoring(
         in model: StructDeclSyntax, nestedInModel: Bool, modelNames: Set<String> = Gate.builtInModels,
         parameters: TypeParameters? = nil
-    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], receivers: [SyntaxIdentifier: String]) {
+    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], receivers: [Int: String]) {
         var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run(parameters: parameters)
-        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, pass.receivers)
+        // The engine expands a detached declaration. Receiver identifiers belong to the
+        // gate's folded tree, but their byte offsets within the model survive both operations.
+        let start = model.positionAfterSkippingLeadingTrivia.utf8Offset
+        var sites: [Int: String] = [:]
+        for token in pass.receivers {
+            sites[token.positionAfterSkippingLeadingTrivia.utf8Offset - start] = token.spelling
+        }
+        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, sites)
     }
 
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
@@ -81,7 +88,6 @@ extension Gate {
         case actionCallsAction = "action-calls-action"
         case unsafeConstruct = "unsafe-construct"
         case hiddenInput = "hidden-input"
-        case openDeclaration = "open-declaration"
         case unorderedIteration = "unordered-iteration"
         case unmarkedStep = "unmarked-step"
         case stepPlacement = "step-placement"
@@ -112,7 +118,7 @@ private struct Pass {
     let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
     var awaited: [String: Set<String>] = [:]
-    var receivers: [SyntaxIdentifier: String] = [:]
+    var receivers: [TokenSyntax] = []
     private(set) var allowed: Set<SyntaxIdentifier> = []
     private var withoutAwaits: Set<SyntaxIdentifier> = []
 
@@ -124,7 +130,7 @@ private struct Pass {
         Set(functions.filter { marked($0.attributes, "Action") }.map { $0.name.spelling })
     }
 
-    mutating func run(parameters: Gate.TypeParameters? = nil) {
+    mutating func run() {
         if let old = Gate.oldWord(in: model) { report(.oldWord, at: old.call.calledExpression, old.message) }
         let awaited = processMethods()
         // A well-placed `@Step` keeps the rules of a step even when nothing awaits it.
@@ -137,7 +143,7 @@ private struct Pass {
         checkProcess(steps)
         checkActionCalls(steps)
         checkUnsafe()
-        checkNames(parameters)
+        checkHiddenInputs()
         checkUnorderedIteration(steps)
         checkStepMarks(awaited)
         checkStepCalls()
@@ -298,7 +304,7 @@ private struct Pass {
             }
             // Swift type-checks every lexical await. Only reachable turns require a return wire.
             for call in calls.linked {
-                if let token = call.receiver { receivers[token.id] = token.spelling }
+                if let token = call.receiver { receivers.append(token) }
             }
             // The local call graph omits linked receivers. Both kinds suspend a procedure.
             if calls.calls.isEmpty { withoutAwaits.insert(next.id) }
@@ -463,21 +469,9 @@ private struct Pass {
 
     // MARK: Rule 7: no hidden inputs, and no walks over a Set or Dictionary in hash order.
 
-    private mutating func checkNames(_ parameters: Gate.TypeParameters?) {
+    private mutating func checkHiddenInputs() {
         let names = DeclaredNames(viewMode: .sourceAccurate)
         names.walk(model)
-        if let parameters, parameters.isTemplate {
-            let uses = PayloadUses(payloads: Set(parameters.values), declared: names.names)
-            for field in model.memberBlock.members.compactMap({ $0.decl.as(VariableDeclSyntax.self) }) {
-                uses.walk(field.bindings)
-            }
-            let fields = uses.opaque
-            for function in functions {
-                uses.opaque = fields
-                uses.walk(function)
-            }
-            for (site, issue) in uses.issues { report(.openDeclaration, at: site, issue) }
-        }
         let references = HiddenInputReferences(root: model, declared: names.names, modelNames: modelNames)
         references.walk(model)
         for reference in references.found {
@@ -843,63 +837,6 @@ private final class DeclaredNames: SyntaxVisitor {
 
     private func insert(_ name: TokenSyntax) -> SyntaxVisitorContinueKind {
         names.insert(name.spelling)
-        return .visitChildren
-    }
-}
-
-/// Declaration diagnostics only. A concrete substitution cannot grant
-/// Equatable to an unconstrained payload or introduce a missing local name.
-private final class PayloadUses: SyntaxVisitor {
-    let payloads: Set<String>
-    let declared: Set<String>
-    var opaque = Set<String>()
-    var issues: [(Syntax, String)] = []
-
-    init(payloads: Set<String>, declared: Set<String>) {
-        self.payloads = payloads
-        self.declared = declared
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func carriesPayload(_ type: TypeSyntax) -> Bool {
-        type.tokens(viewMode: .sourceAccurate).contains { payloads.contains($0.spelling) }
-    }
-
-    private func carriesPayload(_ value: ExprSyntax) -> Bool {
-        if let reference = value.as(DeclReferenceExprSyntax.self) { return opaque.contains(reference.baseName.spelling) }
-        if let array = value.as(ArrayExprSyntax.self) { return array.elements.contains { carriesPayload($0.expression) } }
-        if let element = value.as(SubscriptCallExprSyntax.self) { return carriesPayload(element.calledExpression) }
-        if let member = value.as(MemberAccessExprSyntax.self),
-           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-            return opaque.contains(member.declName.baseName.spelling)
-        }
-        return false
-    }
-
-    override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
-        let name = (node.secondName ?? node.firstName).spelling
-        if carriesPayload(node.type) { opaque.insert(name) } else { opaque.remove(name) }
-        return .skipChildren
-    }
-
-    override func visitPost(_ node: PatternBindingSyntax) {
-        guard let id = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.spelling else { return }
-        if node.typeAnnotation.map({ carriesPayload($0.type) }) == true ||
-            node.initializer.map({ carriesPayload($0.value) }) == true {
-            opaque.insert(id)
-        } else { opaque.remove(id) }
-    }
-
-    override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.operator.is(AssignmentExprSyntax.self), let read = node.rightOperand.as(DeclReferenceExprSyntax.self),
-           read.baseName.text != "self", !declared.contains(read.baseName.spelling) {
-            issues.append((Syntax(read), "`\(read.baseName.spelling)` is not a property, parameter or `let` of this model."))
-        }
-        if let operation = node.operator.as(BinaryOperatorExprSyntax.self),
-           ["==", "!="].contains(operation.operator.text), !node.leftOperand.is(NilLiteralExprSyntax.self),
-           !node.rightOperand.is(NilLiteralExprSyntax.self), carriesPayload(node.leftOperand) || carriesPayload(node.rightOperand) {
-            issues.append((Syntax(operation), "A Sendable payload does not promise equality. Compare a declared property instead."))
-        }
         return .visitChildren
     }
 }
