@@ -103,9 +103,9 @@ package enum WiredSystemSyntax {
             /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
             /// author's, so a diagnostic of the own part points at the authored code.
             package let view: StructDeclSyntax
-            /// The own machine reads the enclosing settings on every turn and in every input domain.
+            /// Owner turns and inputs read the enclosing settings.
             package let carriesConfiguration: Bool
-            /// The own part has a `@Process`: its machine's actions include the process turns.
+            /// The holder's authored process contributes internal turns.
             package let hasProcess: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
             package let actions: [String]
@@ -114,8 +114,7 @@ package enum WiredSystemSyntax {
             /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
             /// model under its own name.
             package let outputs: [String]
-            /// The owner's `@Step` methods that reach an `@Owned` member. The storage view
-            /// omits their bodies, and the checked operation runs on the holder.
+            /// Process steps of the holder that call or read an owned member.
             package var memberSteps: [String] = []
             /// Complete owner facts for dispatch and formal names, and the same facts
             /// indexed by the declarations retained for native storage.
@@ -185,7 +184,7 @@ package enum WiredSystemSyntax {
                 // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
                 && !holdsOnlyOwned
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
-                // Each linked turn must identify a single site on the authored struct.
+                // Each process turn runs directly on the holder.
                 && (own?.hasProcess != true || own.map {
                     $0.checked.processes.count == 1 && $0.checked.processes.first?.family == nil
                         && $0.checked.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
@@ -775,11 +774,9 @@ package enum WiredSystemSyntax {
         let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
         let carried = queries.pending.union(checked.heldQueryUsers)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers, checkedUsers: carried)
-        // A `@Step` of the own process may call and read the model's single `@Owned` members: it runs in place on the
-        // whole struct (`SwiftBackend.inPlaceStepSource`, box 0), so the own part's machine keeps the step with an empty
-        // body, for its place in the process only. A process body, or a step that uses a linked member, a door or
-        // copies, would run on the own part's machine, which holds none of them: refuse it here rather than generate
-        // a process without it.
+        // A held step may use a single owned value directly. The process plan
+        // tracks its position while the authored step runs on the whole holder.
+        // Reads of doors and copies here would bypass the network's dispatch.
         let outside = Set(members.filter { $0.isLinked || $0.isCopies }.map(\.handle)).union(observedNames).union(doors)
         let unseen = outside.isEmpty ? [] : try memberUsers(in: kept, handles: outside, receivers: receivers).helpers
         // Awaiting a step that uses a member is not a use of the member: read the process without the steps.

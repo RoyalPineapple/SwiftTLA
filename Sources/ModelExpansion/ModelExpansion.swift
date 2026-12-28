@@ -707,8 +707,8 @@ extension ModelExpansion {
         conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
         executable: Bool = false, assumptionModel: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
-        // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
-        // the author's struct like a model's of `@Action` steps.
+        // A holder's own fields and turns live on its authored value. Network
+        // queues and the state of linked roles live outside that value.
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration, checked: MacroExpansionHost.engineCheck,
@@ -726,7 +726,7 @@ extension ModelExpansion {
                     "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._HeldFields {}"))
             }
             if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields, Swift.Sendable {}"))
             }
             return extensions
         }

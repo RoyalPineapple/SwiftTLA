@@ -11,7 +11,7 @@ import SwiftTLA
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, Sendable, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
@@ -20,7 +20,7 @@ public macro TLAModel(refinementTarget: Bool = false) =
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, Sendable, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
@@ -29,7 +29,7 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, Sendable, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
