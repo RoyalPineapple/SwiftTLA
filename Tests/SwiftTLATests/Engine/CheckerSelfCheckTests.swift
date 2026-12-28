@@ -38,27 +38,38 @@ struct CheckerSelfCheckTests {
         try await withThrowingTaskGroup(of: Int.self, returning: Int.self) { group in
             for lane in 0..<4 {
                 group.addTask {
-                    var states = 0
+                    var completed: [(Int, Int)] = []
                     for i in stride(from: lane, to: inputs.count, by: 4) {
                         try Task.checkCancellation()
-                        states += try check(inputs[i])
+                        completed.append((i, try check(inputs[i])))
                     }
-                    return states
+                    return completed
                 }
             }
-            var total = 0
-            for try await states in group { total += states }
-            return total
+            var completed: [(Int, Int)] = []
+            for try await lane in group { completed += lane }
+            try #require(completed.map { $0.0 }.sorted() == Array(inputs.indices))
+            return completed.reduce(0) { $0 + $1.1 }
         }
     }
 
-    @Test("The Checker and exploration terminate for every one-state and two-state input")
-    func smallGraphs() async throws {
-        let comparison = try pinnedTLCIsInstalled ? CheckerTerminationBatch() : nil
+    private struct Batch {
+        let id: String
+        let inputs: [CheckerSelfCheck.Configuration]
+
+        // Preserve the actual instance order, even when two batches have the same state total.
+        func record(_ kind: String, states: Int) {
+            let rows = inputs.map { c in
+                "\(c.size).\(c.edges).\(c.initial).\(c.bad).\(c.goal).\(c.deadlock ? 1 : 0).\(c.budget).\(c.withholdConfirmation ? 1 : 0)"
+            }
+            print("Checker batch \(kind) \(id) \(states) \(rows.joined(separator: ","))")
+        }
+    }
+
+    private static func batches() -> [Batch] {
+        var result: [Batch] = []
         for size in 1...2 {
             let masks = 0..<(1 << size)
-            var count = 0
-            var total = 0
             // A batch fixes the edge mask and the low half or high half of the possible initial sets.
             for edges in 0..<(1 << (size * size)) {
                 for start in stride(from: 0, to: masks.count, by: 2) {
@@ -76,14 +87,38 @@ struct CheckerSelfCheckTests {
                             }
                         }
                     }
-                    let states = try await Self.checkBatch(inputs)
-                    try comparison?.compare(inputs, states: states, id: "checker-\(size)-\(edges)-\(start)")
-                    count += inputs.count
-                    total += states
+                    result.append(Batch(id: "checker-\(size)-\(edges)-\(start)", inputs: inputs))
                 }
+            }
+        }
+        return result
+    }
+
+    @Test("The Checker and exploration terminate for every one-state and two-state input")
+    func smallGraphs() async throws {
+        let batches = Self.batches()
+        for size in 1...2 {
+            var count = 0
+            var total = 0
+            for batch in batches where batch.inputs.first?.size == size {
+                let states = try await Self.checkBatch(batch.inputs)
+                batch.record("native", states: states)
+                count += batch.inputs.count
+                total += states
             }
             #expect(count == (size == 1 ? 32 : 4_096))
             print("Whole Checker size \(size): \(count) inputs, \(total) native states")
+        }
+    }
+
+    @Test("TLC checks both progress claims on the same 34 Checker batches", .enabled(if: pinnedTLCIsInstalled))
+    func comparesSmallGraphs() throws {
+        let comparison = try CheckerTerminationBatch()
+        let batches = Self.batches()
+        try #require(batches.count == 34)
+        for batch in batches {
+            let states = try comparison.compare(batch.inputs, id: batch.id)
+            batch.record("tlc", states: states)
         }
     }
 
