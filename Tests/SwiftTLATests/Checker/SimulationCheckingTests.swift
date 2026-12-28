@@ -80,6 +80,26 @@ struct SimulationCheckingTests {
         }
         #expect(witness.violations == [.invariant(.OnlyZero)])
         #expect(witness.trace.map { $0.state.state.value } == [1])
+
+        // The same simulation limits can describe walks from every start or from one sampled start.
+        typealias Machine = ConstrainedInitialSafetySimulationModel.Machine
+        let mode = ValidationCheckingMode.simulation(traces: 3, maximumDepth: 1)
+        let configured = CheckRequest<Machine>("configured", checking: [.OnlyZero], deadlock: nil, checkingMode: mode)
+        let sampled = CheckRequest<Machine>("sampled", checking: [.OnlyZero], deadlock: nil, checkingMode: mode,
+            samplesStarts: true) { sample in
+            guard sample else { return initial }
+            var first = FirstCandidateGenerator()
+            return [initial[Int.random(in: initial.indices, using: &first)]]
+        }
+        let all = try configured.checkReport(maximumStates: 2)
+        #expect(all.context.startingSelection == .configuredCandidates)
+        #expect(all.context.enumeratesAllInitialStates)
+        #expect(all.startingSnapshots.map { $0.state.value } == [0, 1])
+
+        let report = try sampled.checkReport(maximumStates: 2)
+        #expect(report.context.startingSelection == .sampledCandidates)
+        #expect(!report.context.enumeratesAllInitialStates)
+        #expect(report.startingSnapshots.map { $0.state.value } == [0])
     }
 
     @Test("Simulation checks later traces before reporting inconclusive")
