@@ -7,7 +7,7 @@ import SwiftTLACompilerStack
 extension ModelReader {
     /// Preserve the concrete declaration result for both engine expansion and bound receivers.
     func declarationResult(
-        header: Gate.ModelHeader, result: Read?, receivers: [SyntaxIdentifier: String],
+        header: Gate.ModelHeader, result: Read?, receivers: [Int: String],
         definite: [SwiftDiagnostics.Diagnostic] = [], unresolved: [SwiftDiagnostics.Diagnostic] = []
     ) -> Gate.DeclarationResult {
         var checked = Gate.DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],

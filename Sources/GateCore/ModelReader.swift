@@ -43,7 +43,7 @@ struct ModelReader {
     var members: [String: Member] = [:]
     var boundValues: [String: ModelType] = [:]
     private(set) var receiverValues: [String: [Gate.Result.StoredFamily]] = [:]
-    typealias Template = (declaration: StructDeclSyntax, header: Gate.ModelHeader, receivers: [SyntaxIdentifier: String])
+    typealias Template = (declaration: StructDeclSyntax, header: Gate.ModelHeader, receivers: [Int: String])
     /// Lookup uses the declaring module. Resolve payloads in the enclosing specialization.
     var templates: [String: Template] = [:]
     /// The models already read, by type name, as a refinement names them.
