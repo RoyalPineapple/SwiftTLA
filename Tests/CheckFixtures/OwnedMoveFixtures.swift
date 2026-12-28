@@ -22,6 +22,8 @@ struct MoveRoom {
     @TLAName("SingleItem")
     @Invariant var consumesOne: Bool { previous.stock.left == stock.left + 1 }
     @Invariant var consumesTwo: Bool { previous.stock.left == stock.left + 2 }
+    private func tookOne(from before: Int) -> Bool { before == stock.left + 1 }
+    @Invariant var boundPair: Bool { tookOne(from: previous.stock.left) }
     @Reachable var emptied: Bool { stock.left == 0 }
 }
 

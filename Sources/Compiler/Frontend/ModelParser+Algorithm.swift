@@ -395,7 +395,18 @@ extension ParserSession {
     }
 
     /// The members `#oneOf(s)` chooses among must have a resolved element type.
-    func choiceDomain(_ syntax: ExprSyntax, scope: TypedFacadeScope) -> (domain: StateExpr, element: CompiledValueType)? {
+    func choiceDomain(_ syntax: ExprSyntax, scope: TypedFacadeScope,
+                      element: CompiledValueType? = nil) -> (domain: StateExpr, element: CompiledValueType)? {
+        // A leading nil (or a domain containing nil only) needs the declared
+        // parameter type. Check each present element before adopting that type.
+        if let element, let wrapped = element.optionalScalar, let array = syntax.as(ArrayExprSyntax.self) {
+            for item in array.elements where !item.expression.is(NilLiteralExprSyntax.self) {
+                guard let actual = typedFacadeValueType(item.expression, scope: scope),
+                      actual == wrapped || actual == element else { return nil }
+            }
+            guard let domain = decodeSetLiteral(array, elementType: element, scope: scope) else { return nil }
+            return (domain, element)
+        }
         guard let members = collectionMembers(syntax, scope: scope), members.element.resolved else { return nil }
         return members
     }

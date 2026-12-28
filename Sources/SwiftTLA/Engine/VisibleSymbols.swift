@@ -2084,11 +2084,11 @@ package struct VisibleSymbols {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "VisibleSymbols",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "VisibleSymbols",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2194,4 +2194,10 @@ extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension VisibleSymbols: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension VisibleSymbols: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension VisibleSymbols: SwiftTLA._SaysOutputs {
 }

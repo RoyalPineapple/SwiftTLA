@@ -79,6 +79,28 @@ extension Gate {
         }
     }
 
+    /// The module gate resolves the generic child itself. Here we only
+    /// identify values which must be supplied at the owner's specialization.
+    private static func suppliedType(_ type: IdentifierTypeSyntax, receivers: [String], localTypes: Set<String>) -> Bool {
+        guard !receivers.isEmpty else { return false }
+        guard let arguments = type.genericArgumentClause else {
+            return receivers.contains(Name.unescaped(type.name.text))
+        }
+        func dependsOnReceiver(_ element: GenericArgumentSyntax) -> Bool {
+            guard let argument = element.argument.as(TypeSyntax.self) else { return false }
+            if let nested = argument.as(IdentifierTypeSyntax.self) {
+                let name = Name.unescaped(nested.name.text)
+                if localTypes.contains(name) || receivers.contains(name) { return true }
+                return nested.genericArgumentClause?.arguments.contains(where: dependsOnReceiver) == true
+            }
+            guard let projection = argument.as(MemberTypeSyntax.self), projection.genericArgumentClause == nil,
+                  ["Input", "Reply", "Output"].contains(projection.name.text),
+                  let base = projection.baseType.as(IdentifierTypeSyntax.self), base.genericArgumentClause == nil else { return false }
+            return receivers.contains(Name.unescaped(base.name.text))
+        }
+        return arguments.arguments.contains(where: dependsOnReceiver)
+    }
+
     /// The member ordinal survives both operator folding and removal of plain `try`.
     /// It is independent of offsets, trivia and the name used in a report.
     package struct CheckingDeclaration: Sendable {
@@ -92,10 +114,15 @@ extension Gate {
         package var source: DeclReferenceExprSyntax?
     }
 
-    static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
+    static func checks(in model: StructDeclSyntax, inputs: Inputs, receivers: [String]) throws(HeaderError) -> (
         checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration], members: MemberDeclarations, initializer: ModelInitializer?
     ) {
         var members = MemberDeclarations()
+        let localTypes = Set(model.memberBlock.members.compactMap { member in
+            (member.decl.as(StructDeclSyntax.self)?.name ?? member.decl.as(EnumDeclSyntax.self)?.name).map {
+                Name.unescaped($0.text)
+            }
+        })
         var pending: [(Int, FunctionDeclSyntax, AttributeSyntax)] = []
         var refinements: [Int: RefinementDeclaration] = [:]
         var result: [Int: CheckingDeclaration] = [:]
@@ -106,8 +133,16 @@ extension Gate {
             if let variable = member.decl.as(VariableDeclSyntax.self), let mark = try MemberRole(variable) {
                 members.roles[index] = mark
                 if let field = StoredProperty(member) {
+                    var receiver: String?
+                    if !mark.isLinked, field.binding.initializer == nil,
+                       let type = field.binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self),
+                       suppliedType(type, receivers: receivers, localTypes: localTypes) {
+                        members.supplied[index] = type
+                        if type.genericArgumentClause == nil { receiver = Name.unescaped(type.name.text) }
+                    }
                     members.targets[field.name] = HandlerTarget(role: mark, identifier: field.identifier,
-                        copies: try field.checkedCopies(), constructed: field.binding.initializer != nil)
+                        copies: try field.checkedCopies(), constructed: field.binding.initializer != nil,
+                        receiver: receiver)
                 }
                 if mark.isLinked, let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
                     members.linkedNames.insert(name)

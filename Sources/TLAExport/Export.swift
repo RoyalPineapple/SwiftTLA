@@ -361,7 +361,8 @@ extension Model {
         var moveProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {
             let next: [TLA] = claim.role.readsMove ? names.fields.indices.map { translate.current($0, primed: true) } : []
-            let condition = try translate.expression(claim.condition, .init(parameters: next))
+            let condition = try translate.expression(claim.condition,
+                .init(parameters: next, postStateReceiver: claim.role.postStateReceiver))
             if let defined = condition.defined {
                 let safety: TLA = claim.role.readsMove ? .prefix(.always, .stepOrStutter(defined, variables))
                     : translate.statePredicate(defined, for: claim)

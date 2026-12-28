@@ -81,7 +81,7 @@ extension SwiftBackend {
         }
 
         /// A nested link stays private even under another owned role.
-        private static func owned(_ storage: Model.Field.Storage) -> Bool {
+        static func owned(_ storage: Model.Field.Storage) -> Bool {
             switch storage {
             case .linked, .queue: false
             case .owned(let children): children.allSatisfy(owned)

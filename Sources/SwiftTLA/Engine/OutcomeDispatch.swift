@@ -1281,15 +1281,7 @@ package struct OutcomeDispatch {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`visit` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finish` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1411,18 +1403,18 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("f21bef2e34327b7cff22db0c12432565daf7324c36d32e2ffab322be89c6c30b", _build, [])
+        return ("44f4d896e6e0c9ee65927d7f221296d2de48fd3d9cec8c275489f22c60164685", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "OutcomeDispatch",
-            outputs: [],
-            actions: ["visit": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "OutcomeDispatch",
+        outputs: [],
+        actions: ["visit": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1475,4 +1467,10 @@ extension OutcomeDispatch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension OutcomeDispatch: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension OutcomeDispatch: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension OutcomeDispatch: SwiftTLA._SaysOutputs {
 }

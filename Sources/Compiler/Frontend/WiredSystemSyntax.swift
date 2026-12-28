@@ -36,6 +36,8 @@ package enum WiredSystemSyntax {
             package var isCopies = false
             package var requiresLink = false
             package var initializedInInit = false
+            /// The holder receives this value through its initializer.
+            package var supplied = false
             package var bindings: [Binding] = []
         }
 
@@ -51,10 +53,11 @@ package enum WiredSystemSyntax {
             package let value: ConfigurationValue
 
             /// The argument in Swift, `label: value`, reading a system field from `configuration`.
-            package func swift(reading configuration: String) -> String {
+            package func swift(reading configuration: String, fields: Set<String> = []) -> String {
                 let swiftValue = switch value {
                 case .field(let field): "\(configuration).`\(field)`"
                 case .literal(let literal): literal
+                case .projected(let expression): Gate.settingValue(expression, fields: fields, reading: configuration)
                 }
                 return "\(label): \(swiftValue)"
             }
@@ -65,6 +68,8 @@ package enum WiredSystemSyntax {
             case field(String)
             /// A literal, as written.
             case literal(String)
+            /// A supplied child constructor or one of its companion setting expressions.
+            case projected(ExprSyntax)
         }
 
         /// One of the system's own configuration fields: a stored `let` without a value.
@@ -425,6 +430,14 @@ package enum WiredSystemSyntax {
         + "and takes its outputs in an @Outputs(of: \\Self.name) method. Its other stored properties and its @Action methods "
         + "are its own."
 
+    private struct MemberSite {
+        let variable: VariableDeclSyntax
+        let binding: PatternBindingSyntax
+        let name: String
+        let role: Gate.MemberRole
+        let supplied: IdentifierTypeSyntax?
+    }
+
     /// The model with members written in `declaration`, or nil when it has none.
     package static func read(_ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult? = nil,
                              storage: Gate.DeclarationResult? = nil) throws -> System? {
@@ -434,7 +447,7 @@ package enum WiredSystemSyntax {
         }
         // The stored properties and the claims. Everything else is the own part's.
         var stored: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String)] = []
-        var marked: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String, role: Gate.MemberRole)] = []
+        var marked: [MemberSite] = []
         let queried = checked?.queriedSites ?? []
         let dependencies = (checked?.resolvedOwner ?? checked?.model)?.claimDependencies
         var claims: [System.Claim] = []
@@ -480,7 +493,7 @@ package enum WiredSystemSyntax {
                   variable.bindings.count == 1, let binding = variable.bindings.first, binding.accessorBlock == nil,
                   let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { continue }
             if let role = header.memberRoles[index] {
-                marked.append((variable, binding, name, role))
+                marked.append(.init(variable: variable, binding: binding, name: name, role: role, supplied: header.suppliedType(at: index)))
             } else {
                 stored.append((variable, binding, name))
             }
@@ -507,7 +520,17 @@ package enum WiredSystemSyntax {
         }
         let members = try marked.map {
             try member($0.variable, binding: $0.binding, name: $0.name, role: $0.role,
-                copiesOf: header.copyType(of: $0.name), in: system, built: built.members[$0.name])
+                copiesOf: header.copyType(of: $0.name), in: system, built: built.members[$0.name], supplied: $0.supplied)
+        }
+        // A template has Swift storage and typed accessors. No member call,
+        // service route, claim dependency or continuation is resolved here.
+        if header.parameters.isTemplate, checked?.model == nil {
+            guard members.allSatisfy({ !$0.isLinked && !$0.isCopies }) else {
+                throw SourceParseDiagnostic(message: "Supply single @Owned members to a generic holder.", source: system.name)
+            }
+            return System(members: members, requirements: [], handlers: handlers, sendSites: [:],
+                sentOperations: [:], passthroughs: [], header: header, claims: claims, actionConstraints: actionConstraints,
+                own: nil, configuration: configuration.map(\.field))
         }
         let requirements = members.filter(\.requiresLink)
         let instances = members.filter { !$0.requiresLink }
@@ -590,7 +613,8 @@ package enum WiredSystemSyntax {
 
     /// A stored property that holds one member model: `private(set) var phone = Phone()`.
     private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String, role: Gate.MemberRole,
-                               copiesOf: TypeSyntax?, in system: StructDeclSyntax, built: FunctionCallExprSyntax?) throws -> System.Member {
+                               copiesOf: TypeSyntax?, in system: StructDeclSyntax, built: FunctionCallExprSyntax?,
+                               supplied: IdentifierTypeSyntax?) throws -> System.Member {
         let notState = "'\(name)' is marked as a member, but it does not hold a model."
         guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
               binding.accessorBlock == nil else {
@@ -620,6 +644,15 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: Gate.inPlaceCopies(name, of: model), source: indirect)
             }
             return result
+        }
+        if let supplied, built == nil, binding.initializer == nil {
+            guard variable.bindingSpecifier.tokenKind == .keyword(.var), variable.modifiers.contains(where: {
+                ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
+            }) else {
+                throw SourceParseDiagnostic(message: "Use @Owned private(set) var \(name): \(supplied.trimmedDescription).", source: variable)
+            }
+            return .init(handle: name, typeName: supplied.trimmedDescription, site: Syntax(variable), configuration: nil,
+                         isLinked: false, capacity: 1, supplied: true)
         }
         // The member's type is the type its initial value is built with. Swift checks that the type is a model.
         if built != nil, binding.initializer != nil {
@@ -653,7 +686,7 @@ package enum WiredSystemSyntax {
                 links.append(.init(label: label, target: link.target, site: Syntax(path)))
                 return nil
             }
-            return .init(label: label, value: try configurationValue(argument.expression, member: name))
+            return .init(label: label, value: configurationValue(argument.expression))
         }
         let configuration = settings.isEmpty ? nil : settings
         if let root = typeName.split(separator: ".").first, generatedNames.contains(String(root)) {
@@ -712,7 +745,7 @@ package enum WiredSystemSyntax {
 
     /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,
     /// or the init's parameter of that name), or a literal.
-    private static func configurationValue(_ expression: ExprSyntax, member: String) throws -> System.ConfigurationValue {
+    private static func configurationValue(_ expression: ExprSyntax) -> System.ConfigurationValue {
         if let name = expression.as(DeclReferenceExprSyntax.self), name.argumentNames == nil {
             return .field(name.baseName.sourceIdentifierName)
         }
@@ -721,8 +754,7 @@ package enum WiredSystemSyntax {
             return .field(access.declName.baseName.sourceIdentifierName)
         }
         if isLiteral(expression) { return .literal(expression.trimmedDescription) }
-        throw SourceParseDiagnostic(message: "Build the member '\(member)' from the model's configuration fields and "
-            + "literals: this argument is neither.", source: expression)
+        return .projected(expression)
     }
 
     private static func isLiteral(_ expression: ExprSyntax) -> Bool {

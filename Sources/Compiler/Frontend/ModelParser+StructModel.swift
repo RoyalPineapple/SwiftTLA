@@ -456,7 +456,7 @@ extension ParserSession {
             let syntax = Gate.modelPropertyName(in: written, model: model).map {
                 ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
             } ?? written
-            guard let choice = choiceDomain(syntax, scope: sourceScope), choice.element == type else {
+            guard let choice = choiceDomain(syntax, scope: sourceScope, element: type), choice.element == type else {
                 throw SourceParseDiagnostic(
                     message: "The domain of '\(parameter.name)' is a finite collection of the parameter's type.", source: written)
             }

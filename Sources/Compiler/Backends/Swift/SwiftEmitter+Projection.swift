@@ -114,6 +114,7 @@ extension SwiftEmitter {
     }
 
     func formalValueExpression(_ value: String, type: CompiledValueType) throws -> String {
+        if type.optionalScalar != nil { return "(\(value)).tlaValue" }
         func switching(_ cases: [String]) -> String {
             "try { () throws -> SwiftTLA.TLAValue in\nswitch \(value) {\n\(cases.joined(separator: "\n"))\n} }()"
         }
@@ -370,6 +371,7 @@ extension SwiftEmitter {
     /// It writes the same formal value as `formalValue`, without building it.
     func formalVisit(_ type: CompiledValueType) throws -> String {
         try sharedFormalVisit(type) {
+            if type.optionalScalar != nil { return "try out.projected(value.tlaValue)" }
             switch type {
             case .parameter: return "try out.projected(value.tlaValue)"
             case .int: return "try out.integer(value)"

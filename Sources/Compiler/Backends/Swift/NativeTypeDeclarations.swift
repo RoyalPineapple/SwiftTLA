@@ -79,6 +79,7 @@ package struct NativeTypeDeclarations: Sendable {
                 pending.append(contentsOf: field.components)
             }
             return fields.allSatisfy { supportsPublicValueType($0.type, authoredRecords: authoredRecords) }
+        case .oneOf where type.optionalScalar != nil: return true
         case .oneOf(let first, let second):
             return supportsPublicValueType(first, authoredRecords: authoredRecords) && supportsPublicValueType(second, authoredRecords: authoredRecords)
         case .dictionary(let key, let value):

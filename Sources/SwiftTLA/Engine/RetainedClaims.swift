@@ -1259,6 +1259,7 @@ struct RetainedClaims {
 
     /// The model's own configuration: its `let` fields without a value, from which it builds its members.
     public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
+
         public let `initialAllowed`: [Bool]
         public let `offsets`: [Int]
         public let `targets`: [Int]
@@ -1351,11 +1352,11 @@ struct RetainedClaims {
         let _own = try OwnMachine.initialMachines(configuration: _configuration).map {
             try $0._systemStep().member._systemModel()
         }
-        let _part0 = try ProjectionReview._initialValues(configuration: .init(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`), checking: &_checking)
+        let _part0 = try ProjectionReview._initialValues(configuration: ProjectionReview.Configuration(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
-            var _root = _own[_indices[0]]
-            _root.`_review` = _part0[_indices[1]]
-            return _root
+        var _root = _own[_indices[0]]
+        _root.`_review` = _part0[_indices[1]]
+        return _root
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
             $0
@@ -1502,47 +1503,47 @@ struct RetainedClaims {
             try RetainedClaims.OwnMachine._liveOutput(_request)
         }
 
-        /// One action for each passed-through action, by its public name, the deliveries of the wires,
+            /// One action for each passed-through action, by its public name, the deliveries of the wires,
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(RetainedClaims.OwnMachine.Action)
-            case `_inside_review`(ProjectionReview.Machine.Action)
-            case `_input_answerTransition`(RetainedClaims.OwnMachine.Action)
-            public static let `answerTransition` = SystemActions().`answerTransition`._value
-            case `_input_answerCondition`(RetainedClaims.OwnMachine.Action)
-            public static let `answerCondition` = SystemActions().`answerCondition`._value
-            case `_input_answerBehavior`(RetainedClaims.OwnMachine.Action)
-            public static let `answerBehavior` = SystemActions().`answerBehavior`._value
-            case `_input_transition`(RetainedClaims.OwnMachine.Action)
-            public static let `transition` = SystemActions().`transition`._value
-            case `_input_condition`(RetainedClaims.OwnMachine.Action)
-            public static let `condition` = SystemActions().`condition`._value
-            case `_input_behavior`(RetainedClaims.OwnMachine.Action)
-            public static let `behavior` = SystemActions().`behavior`._value
-            case `_input_finished`(RetainedClaims.OwnMachine.Action)
-            public static let `finished` = SystemActions().`finished`._value
+        case `_inside_review`(ProjectionReview.Machine.Action)
+        case `_input_answerTransition`(RetainedClaims.OwnMachine.Action)
+        public static let `answerTransition` = SystemActions().`answerTransition`._value
+        case `_input_answerCondition`(RetainedClaims.OwnMachine.Action)
+        public static let `answerCondition` = SystemActions().`answerCondition`._value
+        case `_input_answerBehavior`(RetainedClaims.OwnMachine.Action)
+        public static let `answerBehavior` = SystemActions().`answerBehavior`._value
+        case `_input_transition`(RetainedClaims.OwnMachine.Action)
+        public static let `transition` = SystemActions().`transition`._value
+        case `_input_condition`(RetainedClaims.OwnMachine.Action)
+        public static let `condition` = SystemActions().`condition`._value
+        case `_input_behavior`(RetainedClaims.OwnMachine.Action)
+        public static let `behavior` = SystemActions().`behavior`._value
+        case `_input_finished`(RetainedClaims.OwnMachine.Action)
+        public static let `finished` = SystemActions().`finished`._value
 
             /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
             public var description: SwiftTLA.TLAValue.StringLiteralType {
                 switch self {
                 case .`_inside_self`(let action):
-                    "_inside_self(\(action))"
-                case .`_inside_review`(let action):
-                    "_inside_review(\(action))"
-                case .`_input_answerTransition`(let action):
-                    SwiftTLA._systemPassthroughDescription("answerTransition", action)
-                case .`_input_answerCondition`(let action):
-                    SwiftTLA._systemPassthroughDescription("answerCondition", action)
-                case .`_input_answerBehavior`(let action):
-                    SwiftTLA._systemPassthroughDescription("answerBehavior", action)
-                case .`_input_transition`(let action):
-                    SwiftTLA._systemPassthroughDescription("transition", action)
-                case .`_input_condition`(let action):
-                    SwiftTLA._systemPassthroughDescription("condition", action)
-                case .`_input_behavior`(let action):
-                    SwiftTLA._systemPassthroughDescription("behavior", action)
-                case .`_input_finished`(let action):
-                    SwiftTLA._systemPassthroughDescription("finished", action)
+                "_inside_self(\(action))"
+            case .`_inside_review`(let action):
+                "_inside_review(\(action))"
+            case .`_input_answerTransition`(let action):
+                SwiftTLA._systemPassthroughDescription("answerTransition", action)
+            case .`_input_answerCondition`(let action):
+                SwiftTLA._systemPassthroughDescription("answerCondition", action)
+            case .`_input_answerBehavior`(let action):
+                SwiftTLA._systemPassthroughDescription("answerBehavior", action)
+            case .`_input_transition`(let action):
+                SwiftTLA._systemPassthroughDescription("transition", action)
+            case .`_input_condition`(let action):
+                SwiftTLA._systemPassthroughDescription("condition", action)
+            case .`_input_behavior`(let action):
+                SwiftTLA._systemPassthroughDescription("behavior", action)
+            case .`_input_finished`(let action):
+                SwiftTLA._systemPassthroughDescription("finished", action)
                 }
             }
         }
@@ -1551,79 +1552,88 @@ struct RetainedClaims {
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
-            }
+        }
             public let `answerTransition` = RetainedClaims.OwnMachine.SystemActions().`answerTransition`._lifted(Action.`_input_answerTransition`, {
-                    if case .`_input_answerTransition`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `answerTransition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`answerTransition`)
-            public let `answerCondition` = RetainedClaims.OwnMachine.SystemActions().`answerCondition`._lifted(Action.`_input_answerCondition`, {
-                    if case .`_input_answerCondition`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `answerCondition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`answerCondition`)
-            public let `answerBehavior` = RetainedClaims.OwnMachine.SystemActions().`answerBehavior`._lifted(Action.`_input_answerBehavior`, {
-                    if case .`_input_answerBehavior`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `answerBehavior` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`answerBehavior`)
-            public let `transition` = RetainedClaims.OwnMachine.SystemActions().`transition`._lifted(Action.`_input_transition`, {
-                    if case .`_input_transition`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `transition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`transition`)
-            public let `condition` = RetainedClaims.OwnMachine.SystemActions().`condition`._lifted(Action.`_input_condition`, {
-                    if case .`_input_condition`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `condition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`condition`)
-            public let `behavior` = RetainedClaims.OwnMachine.SystemActions().`behavior`._lifted(Action.`_input_behavior`, {
-                    if case .`_input_behavior`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `behavior` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`behavior`)
-            public let `finished` = RetainedClaims.OwnMachine.SystemActions().`finished`._lifted(Action.`_input_finished`, {
-                    if case .`_input_finished`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `finished` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`finished`)
+                if case .`_input_answerTransition`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `answerTransition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`answerTransition`)
+        public let `answerCondition` = RetainedClaims.OwnMachine.SystemActions().`answerCondition`._lifted(Action.`_input_answerCondition`, {
+                if case .`_input_answerCondition`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `answerCondition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`answerCondition`)
+        public let `answerBehavior` = RetainedClaims.OwnMachine.SystemActions().`answerBehavior`._lifted(Action.`_input_answerBehavior`, {
+                if case .`_input_answerBehavior`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `answerBehavior` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`answerBehavior`)
+        public let `transition` = RetainedClaims.OwnMachine.SystemActions().`transition`._lifted(Action.`_input_transition`, {
+                if case .`_input_transition`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `transition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`transition`)
+        public let `condition` = RetainedClaims.OwnMachine.SystemActions().`condition`._lifted(Action.`_input_condition`, {
+                if case .`_input_condition`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `condition` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`condition`)
+        public let `behavior` = RetainedClaims.OwnMachine.SystemActions().`behavior`._lifted(Action.`_input_behavior`, {
+                if case .`_input_behavior`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `behavior` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`behavior`)
+        public let `finished` = RetainedClaims.OwnMachine.SystemActions().`finished`._lifted(Action.`_input_finished`, {
+                if case .`_input_finished`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `finished` = SwiftTLA._systemActionName(Self(), RetainedClaims.OwnMachine.SystemActions().`finished`)
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+            SwiftTLA.SystemNoAction()
+        }
         }
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `publishedOnlyAtAQuestionOrVerdict`
-            case `answers`
-            case `self`(RetainedClaims.OwnMachine.Property)
-            case `review`(ProjectionReview.Machine.Property)
+        case `answers`
+        case `self`(RetainedClaims.OwnMachine.Property)
+        case `review`(ProjectionReview.Machine.Property)
 
             public static var allCases: [Property] {
                 [.`publishedOnlyAtAQuestionOrVerdict`, .`answers`] + _SwiftTLASystem.memberProperties
             }
         }
 
+        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
+            if case ._inside_self(let value) = action {
+            return (0, value)
+        }
+        if case ._inside_review(let value) = action {
+            return (1, value)
+        }
+            return nil
+        }
         public static let name = "RetainedClaims"
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
@@ -1672,16 +1682,6 @@ struct RetainedClaims {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             []
-        }
-
-        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
-            if case .`_inside_self`(let value) = action {
-                return (0, value)
-            }
-            if case .`_inside_review`(let value) = action {
-                return (1, value)
-            }
-            return nil
         }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
@@ -1902,16 +1902,27 @@ struct RetainedClaims {
                 }()])
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`answerTransition`:
+            return .init(toHolder: 0)
+        case .`answerCondition`:
+            return .init(toHolder: 0)
+        case .`answerBehavior`:
+            return .init(toHolder: 0)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_answerTransition` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_answerTransition`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_answerCondition` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_answerCondition`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_answerBehavior` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_answerBehavior`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -2118,20 +2129,20 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("b73504728beba12521d99d46f1dcc2fd8a95dcb936e2f5ca5cc83c1a6b84053d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("ca3e53c4364cab966bfec90f8b65630a8051c8fc70df7b974669b83cf82d327a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "RetainedClaims",
-            outputs: ["behavior", "condition", "finished", "transition"],
-            actions: ["answerTransition": .init(emits: [], calls: [.init(member: "review", action: "answerTransition")]), "answerCondition": .init(emits: [], calls: [.init(member: "review", action: "answerFairness")]), "answerBehavior": .init(emits: [], calls: [.init(member: "review", action: "answerFairBehavior")])],
-            handlers: [],
-            members: ["review": {
-                        ProjectionReview._swiftTLAOutputGraph
-                    }]
+        model: "RetainedClaims",
+        outputs: ["behavior", "condition", "finished", "transition"],
+        actions: ["answerTransition": .init(emits: [], calls: [.init(member: "review", action: "answerTransition")]), "answerCondition": .init(emits: [], calls: [.init(member: "review", action: "answerFairness")]), "answerBehavior": .init(emits: [], calls: [.init(member: "review", action: "answerFairBehavior")])],
+        handlers: [],
+        members: ["review": {
+                    ProjectionReview._swiftTLAOutputGraph
+                }]
         )
     }
 
@@ -2180,6 +2191,9 @@ extension RetainedClaims {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
+}
+
+extension RetainedClaims: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension RetainedClaims: SwiftTLA._SaysOutputs {

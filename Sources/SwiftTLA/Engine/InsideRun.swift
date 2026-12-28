@@ -1476,11 +1476,11 @@ package struct InsideRun {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "InsideRun",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "InsideRun",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1544,4 +1544,10 @@ extension InsideRun: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension InsideRun: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension InsideRun: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension InsideRun: SwiftTLA._SaysOutputs {
 }

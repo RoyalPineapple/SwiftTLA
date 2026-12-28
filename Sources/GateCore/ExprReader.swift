@@ -35,6 +35,8 @@ struct ExprReader {
     var records: [String: ModelType.Record] = [:]
     /// `typealias Name = Type` inside the model: another name for a type the subset has.
     var aliases: [String: ModelType] = [:]
+    /// Closed Model arguments, keyed by their formal name in the holder.
+    var receivers: [String: Member] = [:]
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
@@ -593,18 +595,37 @@ struct ExprReader {
     /// holder already declared as one constant. A local or parameter of the same name keeps its own meaning.
     private func memberSetting(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
         var handle = base
-        if let access = base.as(MemberAccessExprSyntax.self),
-            access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
-            handle = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
+        var route = [name]
+        while let access = handle.as(MemberAccessExprSyntax.self), let parent = access.base,
+              access.declName.argumentNames == nil {
+            if parent.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                handle = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
+                break
+            }
+            route.append(access.declName.baseName.text)
+            handle = parent
         }
         guard let reference = handle.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
-            case .field? = scope.reference(reference.baseName.text, at: at)?.kind else { return nil }
-        guard let value = scope.member("\(reference.baseName.text).\(name)", at: at), case .constant = value.kind else { return nil }
-        return value
+              let root = scope.reference(reference.baseName.text, at: at), case .field = root.kind else { return nil }
+        // Only traverse stored records visible on this value. A linked member's
+        // hidden door and a same-named local must never become setting paths.
+        var type = root.type
+        for property in route.reversed().dropLast() {
+            guard case .record(let record) = type,
+                  let field = record.fields.first(where: { $0.name == property }) else { return nil }
+            type = field.type
+        }
+        let path = ([reference.baseName.text] + route.reversed()).joined(separator: ".")
+        guard let value = scope.member(path, at: at) else { return nil }
+        switch value.kind {
+        case .constant, .setting: return value
+        default: return nil
+        }
     }
 
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
+        if name == "toHolder", let bound = try outputPlan(access, scope: &scope) { return bound }
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
             guard let (field, type) = scope.field(name) else {
                 throw refuse(access, "Read a stored state property through `next`.")
@@ -770,13 +791,20 @@ struct ExprReader {
         }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
         // Each side may need the other to say its type (`.red == light`, `x == []`).
-        let left: Expr, right: Expr
+        var left: Expr
+        let right: Expr
         if Self.needsContext(node.leftOperand) {
             right = try read(node.rightOperand, &scope)
             left = try read(node.leftOperand, &scope, expecting: right.type)
         } else {
             left = try read(node.leftOperand, &scope)
             right = try read(node.rightOperand, &scope, expecting: left.type)
+        }
+        // A right-hand optional can supply context after the left operand
+        // has already been checked. Promote its value once, as read(_:_:expecting:) does.
+        if ["==", "!="].contains(token.text), case .optional(let payload) = right.type,
+           payload == left.type {
+            left = try apply(.optionalSome, [left], node.leftOperand, span(node.leftOperand))
         }
         for op in candidates where op.resultType(for: [left.type, right.type]) != nil {
             return try apply(op, [left, right], node, at)

@@ -4,6 +4,27 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 import SwiftTLACompilerStack
 
+extension ModelReader {
+    /// Preserve the concrete declaration result for both engine expansion and bound receivers.
+    func declarationResult(
+        header: Gate.ModelHeader, result: Read?, receivers: [SyntaxIdentifier: String],
+        definite: [SwiftDiagnostics.Diagnostic] = [], unresolved: [SwiftDiagnostics.Diagnostic] = []
+    ) -> Gate.DeclarationResult {
+        var checked = Gate.DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
+            processes: resolvedProcesses, receivers: receivers, procedureNames: procedureNames,
+            stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
+            diagnostics: definite, unresolved: unresolved, bodyErrors: definite)
+        if let result {
+            checked.bindSites(of: result.member, local: resolvedSites)
+            checked.effects = result.effects
+            checked.inputCommitments = Gate.inputCommitments(result.model)
+        }
+        checked.libraryBodies = libraryBodies
+        checked.serviceSteps = serviceSteps
+        return checked
+    }
+}
+
 extension Gate {
     /// The closed owner includes synchronous calls and the handlers they trigger.
     /// A stored assertion can fail after Swift has returned. Keep the whole attempt
@@ -278,7 +299,7 @@ extension Gate {
             }
             let signature = ModelHeader(name: header.name, output: header.output, processes: header.processes,
                 initializer: nil, checks: checks, refinements: refinements, members: .init(), inputs: inputs,
-                nextFairness: header.nextFairness, keyParameters: header.keyParameters)
+                nextFairness: header.nextFairness, parameters: header.parameters)
             var result = Self(header: signature, model: nil, claimIndices: indices, processes: processes, receivers: receivers,
                 procedureNames: procedureNames, stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
@@ -363,11 +384,18 @@ extension Gate {
                 receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: [issue], unresolved: [])
         }
-        let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel)
+        let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel, parameters: header.parameters)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], processes: [],
                 receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: issues, unresolved: [])
+        }
+        // Swift type-checks open declarations in the defining module. Only the
+        // consuming alias can supply a checked field layout and operation bodies.
+        if header.parameters.isTemplate {
+            return .init(header: header, model: nil, claimIndices: [:], processes: [],
+                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
+                diagnostics: [], unresolved: [])
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
@@ -390,18 +418,8 @@ extension Gate {
             case .writeOrder: true
             }
         }.map(\.1)
-        // The stripped view can describe a continuation, never an executable owner.
-        var checked = DeclarationResult(header: header, model: attachedLinks.isEmpty ? result?.model : nil, claimIndices: result?.claimIndices ?? [:],
-            processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
-            stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
-            linkedCalls: reader.linkedCalls,
-            diagnostics: definite, unresolved: unresolved, bodyErrors: definite)
-        if let result, checked.model != nil {
-            checked.effects = result.effects
-            checked.bindSites(of: result.member, local: reader.resolvedSites)
-        }
-        checked.libraryBodies = reader.libraryBodies
-        checked.serviceSteps = reader.serviceSteps
+        var checked = reader.declarationResult(header: header, result: attachedLinks.isEmpty ? result : nil,
+            receivers: receivers, definite: definite, unresolved: unresolved)
         if !attachedLinks.isEmpty, let result {
             checked.attachedStorageFits = checked.canStoreFields(of: result.model)
         }

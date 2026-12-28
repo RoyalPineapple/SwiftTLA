@@ -283,6 +283,12 @@ public protocol SystemSpecification: Sendable {
     associatedtype OwnAction: Hashable & Sendable = Never
     /// The effects of the model's own part, which a `Wire` from the model's own effect names.
     associatedtype OwnEffect = Never
+    /// The bound owner's own calls and fields. Roles retain their own names.
+    static func _inputCall(_ action: Action) throws -> (FormalActionCall, [String])?
+    static func _ownerCall(_ action: Action) -> FormalActionCall?
+    static var _ownerHasProcess: Bool { get }
+    static var _ownerFairness: [MachineFairnessCondition<SystemSnapshot, Action>] { get }
+    static var _ownerRecord: (@Sendable (Model) throws -> TLAValue)? { get }
     /// The model's own Configuration: its `let` fields without a value. Its members' Configurations are built from it.
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     /// What the app passes to start the system: `any Model.Services`, the services its own part and its members ask.
@@ -351,6 +357,17 @@ public protocol SystemSpecification: Sendable {
 
 extension SystemSpecification {
     public static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>) {}
+    public static func _inputCall(_ action: Action) throws -> (FormalActionCall, [String])? {
+        for entry in passthroughs {
+            guard let input = entry.input, let arguments = try input.sentArguments(action) else { continue }
+            return (.init(name: entry.name, arguments: arguments), input.sentLabels(action) ?? [])
+        }
+        return nil
+    }
+    public static func _ownerCall(_: Action) -> FormalActionCall? { nil }
+    public static var _ownerHasProcess: Bool { false }
+    public static var _ownerFairness: [MachineFairnessCondition<SystemSnapshot, Action>] { [] }
+    public static var _ownerRecord: (@Sendable (Model) throws -> TLAValue)? { nil }
     public static var _hasLinkedMembers: Bool { false }
     public static func _ownedInitialValues(configuration _: Configuration, checking _: inout _FixedConfiguration?) throws -> [Model] {
         throw SystemMachineError.memberMismatch

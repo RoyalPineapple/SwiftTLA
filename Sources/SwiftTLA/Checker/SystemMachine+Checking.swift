@@ -184,20 +184,17 @@ extension SystemMachine {
 
     /// The model's input `action` as a message through a `@Linked` door names it: its public name and its values.
     public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
-        for passthrough in Spec.passthroughs {
-            if let arguments = try passthrough.input?.sentArguments(action) {
-                return FormalActionCall(name: passthrough.name, arguments: arguments)
-            }
-        }
+        if let (call, _) = try Spec._inputCall(action) { return call }
         throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self))
     }
 
     /// The names of the arguments of the input `action`, as its member names them.
     public static func _systemFormalLabels(for action: Action) -> [String] {
-        Spec.passthroughs.lazy.compactMap { $0.input?.sentLabels(action) }.first ?? []
+        (try? Spec._inputCall(action)?.1) ?? []
     }
 
     public func formalCall(for action: Action) throws -> FormalActionCall {
+        if let call = Spec._ownerCall(action) { return call }
         let members = Spec.members
         for wire in wires {
             let sender = wire.carried == nil ? members[wire.linkedMember].role : "self"
@@ -262,7 +259,7 @@ extension SystemMachine {
     }
 
     public static var checksDeadlock: Bool { Spec.members.allSatisfy(\.checksDeadlock) }
-    public static var hasProcess: Bool { Spec.members.contains(where: \.hasProcess) }
+    public static var hasProcess: Bool { Spec._ownerHasProcess || Spec.members.contains(where: \.hasProcess) }
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
         get throws {
@@ -421,6 +418,7 @@ extension SystemMachine {
                 + (wire.carried != nil ? wire.copyValue.map { "[\($0)]" } ?? "" : "")
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
+        conditions += Spec._ownerFairness
         for (index, member) in members.enumerated() {
             conditions += try withIDPools { try member.fairness(snapshot.members[index], index) }
         }
@@ -520,7 +518,17 @@ extension SystemMachine {
         try projection(of: snapshot, layout: .flat)
     }
 
+    private static func ownerRecord(at snapshot: SystemSnapshot) throws -> TLARecord? {
+        guard let project = Spec._ownerRecord else { return nil }
+        let model = try modelForStep(at: snapshot)
+        guard case .record(let record) = try project(model) else { throw SystemMachineError.memberMismatch }
+        return record
+    }
+
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
+        if let record = try Self.ownerRecord(at: snapshot) {
+            return try TLAStateProjection(validating: record.fields.map { try layout.entry($0.name, value: $0.value) })
+        }
         let members = Spec.members
         var entries: [TLAStateProjection.Entry] = []
         for (index, member) in members.enumerated() {
@@ -547,9 +555,28 @@ extension SystemMachine {
         try Self.describe(snapshot, prefix: "").joined(separator: " · ")
     }
 
+    /// A bound holder's record includes its position and payload-only roles that have no member machine.
+    private static func ownerFields(at snapshot: SystemSnapshot) throws -> [(name: String, value: String)]? {
+        guard let record = try ownerRecord(at: snapshot) else { return nil }
+        var result: [(name: String, value: String)] = []
+        func visit(_ record: TLARecord, prefix: String) {
+            for field in record.fields {
+                let name = prefix + field.name
+                if case .record(let child) = field.value, !child.fields.isEmpty {
+                    visit(child, prefix: name + ".")
+                } else {
+                    result.append((name, field.value.description))
+                }
+            }
+        }
+        visit(record, prefix: "")
+        return result
+    }
+
     /// Each box's fields under its role (`phone.state`), then the messages waiting on each wire, oldest first
     /// (`phone.pairRequest waiting`), as an empty list when none waits.
     public func describeFieldsForReport(_ snapshot: SystemSnapshot) throws -> [(name: String, value: String)] {
+        if let fields = try Self.ownerFields(at: snapshot) { return fields }
         let members = Spec.members
         var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
         for (position, wire) in Self.wires(for: snapshot.members).enumerated() {
@@ -563,6 +590,9 @@ extension SystemMachine {
     /// Each box's state and each waiting queue, under its path from the top model: `prefix` is the path of this
     /// system, with its dot.
     static func describe(_ snapshot: SystemSnapshot, prefix: String) throws -> [String] {
+        if let fields = try ownerFields(at: snapshot) {
+            return fields.map { "\(prefix)\($0.name): \($0.value)" }
+        }
         let members = Spec.members
         var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
         for (position, wire) in wires(for: snapshot.members).enumerated() where !snapshot.queues[position].isEmpty {

@@ -1,6 +1,8 @@
 import Crypto
 import Foundation
 import SwiftTLACheckedModel
+import enum SwiftTLACompiler.SwiftBackend
+import SwiftTLACompilerSupport
 import SwiftTLAExport
 import SwiftTLAGateCore
 
@@ -183,12 +185,37 @@ if let record, let module {
     let judged = Set(result.declarations.map(\.record.name) + result.memberRecords.map(\.name)).sorted().map {
         "nonisolated static var \(Gate.Record.judgedName(module: module, model: $0)): Swift.Bool { true }"
     }.joined(separator: "\n    ")
+    let templates = Set(result.templateRecords.map(\.name)).sorted().map {
+        "nonisolated static var \(Gate.Record.templateName(module: module, model: $0)): Swift.Bool { true }"
+    }.joined(separator: "\n    ")
+    // A concrete payload or owned receiver is judged by the client target.
+    let machines: String
+    do {
+        machines = try SwiftBackend.machineBindings(result)
+    } catch {
+        fail("cannot bind the checked model in \(module): \(error)")
+    }
+    let bindings = result.bindings.sorted { $0.alias.key < $1.alias.key }
+        .map { $0.source(in: module) }.joined(separator: "\n")
+    let values = result.storedFamilies.map { type, family, access in
+        let shape = family.shape
+        let cases = shape.cases.map { item in
+            VariantValueMembers.Element(name: item.name, tag: item.text,
+                labels: item.tuplePayload ? [] : item.fields.map(\.name), count: item.fields.count)
+        }
+        // The output queue uses a private envelope. A stored .Output
+        // inside a publication uses the same case layout as a value enum.
+        let tag = shape.tagged ? shape.tagField ?? VariantValueMembers.defaultTag : nil
+        return VariantValueMembers.storedValue(type: type, elements: cases, tagField: tag,
+            needsHash: family.needsHash, access: access)
+    }
     let text = """
         \(recordHeader)
         import SwiftTLA
         extension SwiftTLAGateRecord {
-            \(judged)
+            \([judged, templates].filter { !$0.isEmpty }.joined(separator: "\n    "))
             \(result.demandDeclarations(module: module))
+            \(result.settingDeclarations(module: module))
             \(result.enabledDeclarations(module: module))
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
             nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
@@ -197,7 +224,7 @@ if let record, let module {
             package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }
 
-        """
+        """ + (bindings.isEmpty ? "" : bindings + "\n") + values.joined() + (machines.isEmpty ? "" : "\n" + machines + "\n")
     if checkOnly {
         if (try? String(contentsOf: record, encoding: .utf8)) != text { stale.append(record.path) }
     } else {

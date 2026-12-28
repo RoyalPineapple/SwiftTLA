@@ -58,6 +58,9 @@ extension Gate {
 
     struct MemberDeclarations: Sendable {
         var roles: [Int: MemberRole] = [:]
+        /// Actual owned types passed to the holder at initialization. Keep the
+        /// argument syntax and owner scope until concrete binding.
+        var supplied: [Int: IdentifierTypeSyntax] = [:]
         var targets: [String: HandlerTarget] = [:]
         var linkedNames: Set<String> = []
         var handlers: [Int: OutputHandler] = [:]

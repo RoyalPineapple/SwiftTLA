@@ -1430,18 +1430,7 @@ package struct LiveExecution {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`begin` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`commit` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finish` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`fail` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1563,18 +1552,18 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f7e7d4550030f5e7755eb18d828ca859b83e46d5e2eb7eb97de8ba22fa483ac7", _build, [])
+        return ("1fae3dbaff8ac2f2130c756261b2f7011ab92a0043915cbe68de3a8a32fc7a01", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "LiveExecution",
-            outputs: [],
-            actions: ["begin": .init(emits: [], calls: []), "commit": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "fail": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "LiveExecution",
+        outputs: [],
+        actions: ["begin": .init(emits: [], calls: []), "commit": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "fail": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1630,4 +1619,10 @@ extension LiveExecution: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LiveExecution: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension LiveExecution: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension LiveExecution: SwiftTLA._SaysOutputs {
 }

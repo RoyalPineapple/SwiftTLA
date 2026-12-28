@@ -255,6 +255,9 @@ public struct Model: Hashable, Sendable {
             case invariant, constraint, assumption, actionConstraint, reachable, step
 
             /// Whether the condition reads the state after a move as its parameters.
+            /// A move invariant is called on the arrival. Its arguments may read either endpoint.
+            /// An action constraint is called on the source with the arrival as its argument.
+            package var postStateReceiver: Bool { self == .step }
             public var readsMove: Bool { self == .actionConstraint || self == .step }
         }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan

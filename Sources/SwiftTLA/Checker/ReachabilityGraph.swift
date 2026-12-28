@@ -232,7 +232,7 @@ extension StateMachine {
 
 /// A model `#check` can check: a model of its own (`ModelDefinition`) or a model with members (`SystemMemberModel`).
 /// Its machine is the one the checker explores.
-public protocol CheckableModel {
+public protocol CheckableModel: _AuthoredStepAssertions {
     associatedtype Machine: StateMachine
     @_documentation(visibility: internal)
     static var _swiftTLAGateRecorded: Bool { get }

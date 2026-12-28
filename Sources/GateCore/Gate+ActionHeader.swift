@@ -3,6 +3,28 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension Gate {
+    /// Storing either dispatch enum requires value witnesses on both. Ordinary
+    /// dispatch still accepts Sendable payloads without projecting them.
+    package static func stepValueIssue(
+        action: String, result: String?, tag: String?, fields: [(label: String, scalar: Bool)]
+    ) -> String? {
+        if action == "defaultValue" || action == "tlaValue" {
+            return "The action '\(action)' conflicts with a generated dispatch value witness."
+        }
+        for field in fields {
+            if field.label == tag {
+                return "The request label '\(field.label)' is reserved for the action case."
+            }
+            if !field.scalar {
+                return "The request field '\(field.label)' of '\(action)' must be Bool, Int or String for checked storage."
+            }
+        }
+        switch result {
+        case nil, "Bool", "Int", "String", "Swift.Bool", "Swift.Int", "Swift.String": return nil
+        default: return "The reply of '\(action)' must be void, Bool, Int or String for checked storage."
+        }
+    }
+
     /// These facts are independent of sibling declarations. A macro can use
     /// the same header as the module reader even before a service is visible.
     package struct ActionHeader: Sendable {

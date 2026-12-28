@@ -200,6 +200,7 @@ final class Translator {
         /// A `let` holds its value; a bound variable is absent here and is written by name.
         var locals: [Int: TLA] = [:]
         var caller: Int?
+        var postStateReceiver = false
     }
 
     /// An expression as TLA+, and the condition under which Swift evaluates it without a trap.
@@ -444,6 +445,13 @@ final class Translator {
     private func helperCall(_ id: HelperID, _ arguments: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
         var parts: [Translated] = []
         for argument in arguments { parts.append(try self.expression(argument, scope)) }
+        // Arguments above retain their individual endpoint bindings. Only implicit self
+        // changes here. Nested calls inherit the ordinary assigned-field environment.
+        var scope = scope
+        if scope.postStateReceiver {
+            for index in reads[id.index] { scope.assigned[index] = scope.parameters[index] }
+            scope.postStateReceiver = false
+        }
         if let helper = recursive[id.index] { return try recursiveCall(id.index, helper, parts, scope) }
         let values = parts.map(\.tla)
         // A helper's definition reads the state before the step. After an assignment to a

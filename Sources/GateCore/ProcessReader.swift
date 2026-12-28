@@ -939,8 +939,8 @@ struct ProcessReader {
                 do throws(Refusal) {
                     result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
                         if let linked = site.linked {
+                            let read = try statements.statements(block.statements, &stepScope)
                             var body: [Stmt] = []
-                            for item in block.statements { body += try statements.statement(item, &stepScope) }
                             for (index, argument) in linked.source.invocation.call.arguments.enumerated() {
                                 let expected = linked.parameterTypes?[index]
                                 let actual = try expressions.read(argument.expression, &stepScope, expecting: expected)
@@ -960,7 +960,7 @@ struct ProcessReader {
                                 let active = Expr.bool(true, at: at)
                                 return shape.family == nil ? active : try .apply(.dictSetting, [flag, here, active], at: at)
                             }
-                            return body + [.assign(waitingField, pending, at)]
+                            return read.followed(by: body + [.assign(waitingField, pending, at)])
                         }
                         if let answer = site.answer {
                             var answering = statements
@@ -1261,19 +1261,18 @@ struct ProcessReader {
         _ block: Gate.StepBody.Block, result: Result, _ statements: StmtReader, _ scope: inout Scope,
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
-        var read: [Stmt] = []
-        for item in block.statements { read += try statements.statement(item, &scope) }
+        let read = try statements.statements(block.statements, &scope)
         switch block.exit {
         case .continuation:
             guard let continuation else { throw expressions.refuse(declaration, "Missing a checked step continuation.") }
-            return read + continuation
-        case .pending(let syntax): return read + (try leave(.stay(expressions.span(syntax))))
-        case .advance(nil): return read + (try leave(.advance(nil)))
+            return read.followed(by: continuation)
+        case .pending(let syntax): return read.followed(by: try leave(.stay(expressions.span(syntax))))
+        case .advance(nil): return read.followed(by: try leave(.advance(nil)))
         case .advance(let syntax?):
             guard let type = result.given else { throw expressions.refuse(syntax, "This step returns nothing.") }
             let value = try expressions.read(syntax, &scope, expecting: type)
             guard value.type == type else { throw expressions.refuse(syntax, "This is \(value.type), not \(type).") }
-            return read + (try leave(.advance(value)))
+            return read.followed(by: try leave(.advance(value)))
         case .branch(let tests, let yes, let no, let after, let source):
             guard case .expression(let test)? = tests.first?.condition else {
                 throw expressions.refuse(tests, "Missing a checked step condition.")
@@ -1287,8 +1286,8 @@ struct ProcessReader {
             }
             let next: [Stmt]?
             if let after { next = try arm(after, continuing: continuation) } else { next = continuation }
-            return try read + [.branch(condition, then: arm(yes, continuing: next), else: arm(no, continuing: next),
-                expressions.span(source))]
+            return try read.followed(by: [.branch(condition, then: arm(yes, continuing: next), else: arm(no, continuing: next),
+                expressions.span(source))])
         }
     }
 

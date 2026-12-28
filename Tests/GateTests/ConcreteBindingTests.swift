@@ -1,0 +1,123 @@
+import Foundation
+import SwiftTLAGateCore
+import Testing
+
+struct ConcreteBindingTests {
+    private let exchange = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel
+        public struct ExchangeOnce<M: Model> {
+            @Owned public private(set) var receiver: M
+            public let request: M.Input
+            public private(set) var observedResults: [M.Reply] = []
+
+            @Process private mutating func relay() async throws {
+                try await deliver()
+            }
+
+            @Step private mutating func deliver() throws(Refusal) {
+                let reply = try receiver.step(request)
+                observedResults.append(reply)
+            }
+        }
+        """
+
+    private let chime = """
+        import SwiftTLA
+        import SwiftTLAMacros
+        import RelayKit
+
+        @TLAModel
+        struct Chime {
+            private(set) var calls = 0
+
+            @Action mutating func ring(loud: Bool) throws(Refusal) -> Bool {
+                try #when(calls == 0, "busy")
+                calls += 1
+                return loud
+            }
+
+            @Action mutating func mute() throws(Refusal) -> Bool {
+                try #when(calls == 0, "busy")
+                calls += 1
+                return false
+            }
+        }
+        typealias Exchange = ExchangeOnce<Chime>
+        """
+
+    @Test func onlyTheClientResolvesThePrivateTurn() throws {
+        let open = Gate.check(source: exchange, file: "ExchangeOnce.swift")
+        try #require(open.diagnostics.isEmpty, "\(open.diagnostics)")
+        #expect(open.templateRecords.map(\.name) == ["ExchangeOnce"])
+        #expect(open.models.isEmpty)
+        #expect(open.bindings.isEmpty)
+        #expect(open.effects.isEmpty)
+
+        let checked = Gate.check(sources: [("Client.swift", chime)], libraries: ["RelayKit": [("ExchangeOnce.swift", exchange)]])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let binding = try #require(checked.bindings.first)
+        #expect(binding.receivers.map(\.name) == ["Chime"])
+        #expect(binding.alias.name == "Exchange")
+        let owner = try #require(binding.owner.model)
+        #expect(owner.name.swift == binding.alias.name)
+        let plan = try #require(binding.owner.processes.first?.plan)
+        #expect(plan.turns.map { $0.method.swift } == ["deliver"])
+        let source = binding.source(in: "DoorClient")
+        #expect(source.contains("@_spi(SwiftTLABinding) import RelayKit"))
+        #expect(!source.contains("receiver.step(request)"))
+        #expect(source.contains("static var _swiftTLAOutputGraph:"))
+        #expect(source.contains(#""receiver": { SwiftTLA.OwnedOutputGraph("#))
+        #expect(!source.contains("M._swiftTLAOutputGraph"))
+        #expect(binding.owner.effects != nil)
+        #expect(checked.effects[binding.alias.key] != nil)
+    }
+
+    @Test func twoTemplatesShareOneStoredDispatchFamilyPerReceiver() throws {
+        let renamed = exchange.replacingOccurrences(of: "ExchangeOnce<M: Model>", with: "Other<R: Model>")
+            .replacingOccurrences(of: "receiver: M", with: "receiver: R")
+            .replacingOccurrences(of: ": M.Input", with: ": R.Input")
+            .replacingOccurrences(of: "[M.", with: "[R.")
+        let checked = Gate.check(sources: [("Client.swift", chime + "\ntypealias Also = Other<Chime>")],
+            libraries: ["RelayKit": [("ExchangeOnce.swift", exchange), ("Other.swift", renamed)]])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.bindings.count == 2)
+        #expect(checked.storedFamilies.allSatisfy { $0.access.isEmpty })
+        #expect(checked.storedFamilies.map(\.type) == ["Chime.StepInput", "Chime.StepReply"])
+    }
+
+    @Test func storedWitnessesFollowTheConcreteReceiversAccess() throws {
+        for level in ["public", "package", "internal"] {
+            let client = chime.replacingOccurrences(of: "struct Chime", with: "\(level) struct Chime")
+            let checked = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("ExchangeOnce.swift", exchange)]])
+            try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+            let access = level == "internal" ? "" : level + " "
+            #expect(checked.storedFamilies.map(\.access) == [access, access])
+        }
+    }
+
+    @Test func wrongInputRefusesOnlyTheConcreteBinding() {
+        let bad = exchange.replacingOccurrences(of: "step(request)", with: "step(true)")
+        let result = Gate.check(sources: [("Client.swift", chime)], libraries: ["RelayKit": [("ExchangeOnce.swift", bad)]])
+        #expect(result.diagnostics.contains { $0.span.file == "ExchangeOnce.swift" && $0.message.contains("Input") },
+                "\(result.diagnostics)")
+        #expect(result.bindings.isEmpty)
+        #expect(!result.models.contains { $0.name.swift == "Exchange" })
+    }
+
+    @Test func unboundHolderOutputMustNotAcquireTheSilentWitness() {
+        let emitting = exchange.replacingOccurrences(of: "@Owned public", with: """
+            @Outputs public enum Output: Hashable, Sendable { case forwarded }
+                @Owned public
+            """)
+        let result = Gate.check(source: emitting, file: "ExchangeOnce.swift")
+        #expect(result.diagnostics.contains {
+            $0.span.file == "ExchangeOnce.swift"
+                && $0.message == "A generic holder cannot declare its own @Outputs enum until its output type is bound."
+        }, "\(result.diagnostics)")
+        #expect(result.templateRecords.isEmpty)
+        #expect(result.models.isEmpty)
+    }
+}

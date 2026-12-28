@@ -1134,6 +1134,17 @@ struct Replay {
         return _all
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`replay`:
+            return .init(toHolder: 1)
+        case .`retire`:
+            return .init(toHolder: 0)
+        case .`stepped`:
+            return .init(toHolder: 1)
+        }
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1170,14 +1181,8 @@ struct Replay {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`replay` = _input {
-            return SwiftTLA.LinkSlots([1])
-        }
-        if case .`retire` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`stepped` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -1308,18 +1313,18 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("05b7719355b0b63048ed5d3c75720161f4f8173e5bbcc51c4f54f2ff1b9bfb1d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("967bbf4ee994f755bfabde8745d859f76a167f40e05dab32b3460f7a6fee5bb3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "Replay",
-            outputs: ["confirm", "confirmed", "diverged"],
-            actions: ["replay": .init(emits: ["confirm", "confirmed", "diverged"], calls: []), "retire": .init(emits: [], calls: []), "stepped": .init(emits: ["confirm", "confirmed", "diverged"], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "Replay",
+        outputs: ["confirm", "confirmed", "diverged"],
+        actions: ["replay": .init(emits: ["confirm", "confirmed", "diverged"], calls: []), "retire": .init(emits: [], calls: []), "stepped": .init(emits: ["confirm", "confirmed", "diverged"], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1358,6 +1363,9 @@ extension Replay: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Replay: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension Replay: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension Replay: SwiftTLA._SaysOutputs {

@@ -21,7 +21,7 @@ import SwiftTLA
 package enum MacroExpansionHost {
     fileprivate static let modelConformances: [TypeSyntax] = [
         "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "AssumptionModel",
-        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields"
+        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions"
     ]
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
@@ -89,6 +89,13 @@ package enum MacroExpansionHost {
         "_TLAValueEnum": MacroSpec(type: ValueEnumMacro.self),
         "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue"]),
         "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType"]),
+        "_TLAReceiverRecordValue": MacroSpec(type: RecordValueMacro.self, conformances: [
+            "_GeneratedRecordValue", "FormalRecordValue", "TLAValueType", "TLAValueConvertible",
+            "TypedExpression", "StateExprConvertible", "Swift.Hashable", "Swift.Equatable"
+        ]),
+        "_TLAReceiverVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: [
+            "TLAValueType", "TLAValueConvertible", "TypedExpression", "StateExprConvertible", "Swift.Hashable", "Swift.Equatable"
+        ]),
         "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),

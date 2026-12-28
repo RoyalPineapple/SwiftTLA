@@ -256,6 +256,7 @@ struct SwiftEmitter {
     }
 
     func swiftType(_ type: CompiledValueType) throws -> String {
+        if let element = type.optionalScalar { return "Swift.Optional<\(try swiftType(element))>" }
         switch type {
         case .int: return nativeIntType
         case .bool: return nativeBoolType
@@ -360,6 +361,7 @@ struct SwiftEmitter {
     /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
     /// emitter declares itself, which no author can spell, is `nil`.
     func computedSwiftType(_ type: CompiledValueType) -> AuthoredSwiftType? {
+        if let element = type.optionalScalar { return computedSwiftType(element).map(AuthoredSwiftType.optional) }
         switch type {
         case .int: return .int
         case .bool: return .bool

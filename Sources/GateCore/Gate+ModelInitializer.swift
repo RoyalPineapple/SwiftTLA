@@ -23,7 +23,9 @@ extension Gate {
             let members = model.memberBlock.members
             let initializers = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
             guard let initializer = initializers.first else {
-                if wiring.isSystem, let missing = members.compactMap(StoredProperty.init).filter(\.setting).map(\.name).sorted().first {
+                // Injected holders get a generated initializer for their supplied members and settings.
+                if wiring.isSystem, wiring.supplied.count != wiring.roles.count,
+                   let missing = members.compactMap(StoredProperty.init).filter(\.setting).map(\.name).sorted().first {
                     throw HeaderError(message: "Set the configuration field '\(missing)' in an init of '\(model.name.text)'.", source: model.name)
                 }
                 return nil

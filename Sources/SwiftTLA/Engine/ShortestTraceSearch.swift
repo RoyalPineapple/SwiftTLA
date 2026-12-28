@@ -2481,11 +2481,11 @@ package struct ShortestTraceSearch {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ShortestTraceSearch",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "ShortestTraceSearch",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2552,4 +2552,10 @@ extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
 }
 
 extension ShortestTraceSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ShortestTraceSearch: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ShortestTraceSearch: SwiftTLA._SaysOutputs {
 }

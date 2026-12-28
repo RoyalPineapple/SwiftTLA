@@ -2130,57 +2130,7 @@ struct ExplorationControl {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`admitInitial` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`initialOverBudget` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`initialViolation` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`initialReachability` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishAdmission` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`noInitialStates` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`startLayer` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`takeSource` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`discoverSuccessor` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`successorOverBudget` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`successorViolation` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`arrivalViolation` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`noStop` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`successorReachability` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`evaluationFailed` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishSource` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`exhaust` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -2302,18 +2252,18 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("40827c89e75066c0b612098d51f8485183591870384b62c15567236a5bee1b96", _build, [])
+        return ("e2f675e36cbd0b0299a81268a341932cdfe3068ddbba6888e71b2aef948af406", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ExplorationControl",
-            outputs: [],
-            actions: ["admitInitial": .init(emits: [], calls: []), "initialOverBudget": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialReachability": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startLayer": .init(emits: [], calls: []), "takeSource": .init(emits: [], calls: []), "discoverSuccessor": .init(emits: [], calls: []), "successorOverBudget": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "arrivalViolation": .init(emits: [], calls: []), "noStop": .init(emits: [], calls: []), "successorReachability": .init(emits: [], calls: []), "evaluationFailed": .init(emits: [], calls: []), "finishSource": .init(emits: [], calls: []), "exhaust": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "ExplorationControl",
+        outputs: [],
+        actions: ["admitInitial": .init(emits: [], calls: []), "initialOverBudget": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialReachability": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startLayer": .init(emits: [], calls: []), "takeSource": .init(emits: [], calls: []), "discoverSuccessor": .init(emits: [], calls: []), "successorOverBudget": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "arrivalViolation": .init(emits: [], calls: []), "noStop": .init(emits: [], calls: []), "successorReachability": .init(emits: [], calls: []), "evaluationFailed": .init(emits: [], calls: []), "finishSource": .init(emits: [], calls: []), "exhaust": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2365,4 +2315,10 @@ extension ExplorationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable 
 }
 
 extension ExplorationControl: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ExplorationControl: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ExplorationControl: SwiftTLA._SaysOutputs {
 }

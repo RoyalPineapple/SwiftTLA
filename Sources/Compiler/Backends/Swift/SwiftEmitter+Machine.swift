@@ -359,21 +359,40 @@ extension SwiftEmitter {
     /// for each action without arguments, and for each action with arguments a call type with the action's own labels
     /// and types, which a model holding the model lifts into its own `Action`.
     private func systemActionsSource() throws -> String {
+        let actions = try model.inputActions.map { operation, _ in
+            let fields = try operation.bindings.filter(\.isPublic).map { binding in
+                (binding.swiftIdentifier, try swiftType(program.bindingTypes[binding.binder]!))
+            }
+            return PublicInput(name: operation.swiftIdentifier, fields: fields)
+        }
+        return Self.systemActionsSource(actions)
+    }
+
+    struct PublicInput {
+        let name: String
+        let fields: [(label: String, type: String)]
+
+        var declaration: String {
+            let payload = fields.map { "\($0.label): \($0.type)" }.joined(separator: ", ")
+            return "case " + name + (fields.isEmpty ? "" : "(\(payload))")
+        }
+    }
+
+    static func systemActionsSource(_ actions: [PublicInput]) -> String {
         var entries: [String] = [], names: [String] = [], calls: [String] = []
-        // A turn of the process is no input: only the system takes it, as an inside step of the member.
-        for (api, _) in model.inputActions {
-            let name = api.swiftIdentifier
-            let bindings = api.bindings.filter(\.isPublic)
-            guard !bindings.isEmpty else {
+        for action in actions {
+            let name = action.name
+            let fields = action.fields
+            guard !fields.isEmpty else {
                 entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
                 continue
             }
             let call = "_SystemCall_" + name.replacingOccurrences(of: "`", with: "")
             var parameters: [String] = [], arguments: [String] = []
-            for (position, binding) in bindings.enumerated() {
-                let type = try swiftType(program.bindingTypes[binding.binder]!)
-                parameters.append("\(binding.swiftIdentifier) _a\(position): \(type)")
-                arguments.append("\(binding.argumentPrefix)_a\(position)")
+            for (position, field) in fields.enumerated() {
+                parameters.append("\(field.label) _a\(position): \(field.type)")
+                let prefix = field.label == "_" ? "" : field.label + ": "
+                arguments.append("\(prefix)_a\(position)")
             }
             entries.append("""
             public var \(name): \(call)<Action> {

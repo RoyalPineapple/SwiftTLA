@@ -64,7 +64,7 @@ extension Gate {
     }
 
     /// The `async` methods of the model that are not processes: its procedures, by name.
-    static func procedures(in model: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
+    package static func procedures(in model: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
         Dictionary(model.memberBlock.members.compactMap { member -> (String, FunctionDeclSyntax)? in
             guard let method = member.decl.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
                   !method.attributes.has(Vocabulary.process) else { return nil }

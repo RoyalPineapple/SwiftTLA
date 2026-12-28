@@ -3,7 +3,7 @@ import Testing
 
 struct ModelIdentityTests {
     /// A generic caller can intern authored values, including models without an authored Hashable conformance.
-    private func distinct<M: Model>(_ values: [M]) -> Int {
+    private func distinct<M: Model & _HeldFields>(_ values: [M]) -> Int where M.HeldModel == M {
         Set(values.map(\.structuralIdentity)).count
     }
 

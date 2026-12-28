@@ -74,7 +74,8 @@ extension ModelExpansion {
         }
         guard needsInitializer else { return projection }
 
-        let settings = fields.filter(\.setting)
+        let roles = Set(held.filter(\.supplied).map(\.handle))
+        let settings = fields.filter { $0.setting || roles.contains($0.name.sourceIdentifierName) }
         func initializer(_ parameters: [InitializerField]) -> DeclSyntax {
             let inputs = parameters.map { "\($0.name.text): \($0.type)" }.joined(separator: ", ")
             let assignments = parameters.map(\.assignment).joined(separator: "\n")
@@ -182,7 +183,9 @@ extension ModelExpansion {
                 assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
                 continue
             }
-            let arguments = (member.configuration ?? []).map { $0.swift(reading: "_swiftTLAConfiguration") }
+            let arguments = (member.configuration ?? []).map {
+                $0.swift(reading: "_swiftTLAConfiguration", fields: Set(storage.settings))
+            }
                 + member.bindings.map { "\($0.label): \\Self.$\($0.target)" }
             assignments.append("self.`_\(member.handle)` = \(member.typeName)(\(arguments.joined(separator: ", ")))")
         }

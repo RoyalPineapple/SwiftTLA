@@ -1571,11 +1571,11 @@ package struct NumericFold {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "NumericFold",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "NumericFold",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1625,4 +1625,10 @@ extension NumericFold: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension NumericFold: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension NumericFold: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension NumericFold: SwiftTLA._SaysOutputs {
 }

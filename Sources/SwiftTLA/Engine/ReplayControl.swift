@@ -1813,21 +1813,7 @@ package struct ReplayControl {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`answerShape` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerBranch` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerDispatch` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerConfiguration` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerSnapshot` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1963,18 +1949,18 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("4c8c54ac95142d4cb1967ffb66f0d54f1414e1b53bcb9f498d032573ab40a6c9", _build, [])
+        return ("e224327e5a6df3947c069b1eaf0580c24bffd32d6f24e956727dbf9198752bf8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ReplayControl",
-            outputs: [],
-            actions: ["answerShape": .init(emits: [], calls: []), "answerBranch": .init(emits: [], calls: []), "answerDispatch": .init(emits: [], calls: []), "answerConfiguration": .init(emits: [], calls: []), "answerSnapshot": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "ReplayControl",
+        outputs: [],
+        actions: ["answerShape": .init(emits: [], calls: []), "answerBranch": .init(emits: [], calls: []), "answerDispatch": .init(emits: [], calls: []), "answerConfiguration": .init(emits: [], calls: []), "answerSnapshot": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2034,4 +2020,10 @@ extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ReplayControl: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ReplayControl: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ReplayControl: SwiftTLA._SaysOutputs {
 }

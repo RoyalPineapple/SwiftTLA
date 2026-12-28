@@ -2772,6 +2772,7 @@ struct Checker {
 
     /// The model's own configuration: its `let` fields without a value, from which it builds its members.
     public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
+
         public let `budget`: Int
         public let `goals`: Int
         public let `invariants`: Int
@@ -2983,11 +2984,11 @@ struct Checker {
     public static func _initialValues(configuration _configuration: Configuration,
                                       checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
-        let _part0 = try Explore._initialValues(configuration: .init(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`), checking: &_checking)
+        let _part0 = try Explore._initialValues(configuration: Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`), checking: &_checking)
         let _part1 = try PathSearch._initialValues(configuration: .init(), checking: &_checking)
         let _part2 = try Replay._initialValues(configuration: .init(), checking: &_checking)
         let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
-            Checker(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], explore: _part0[_indices[1]], paths: _part1[_indices[2]], replay: _part2[_indices[3]])
+        Checker(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], explore: _part0[_indices[1]], paths: _part1[_indices[2]], replay: _part2[_indices[3]])
         }
         try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
             $0
@@ -3490,193 +3491,193 @@ struct Checker {
             try Checker.OwnMachine._liveOutput(_request)
         }
 
-        /// One action for each passed-through action, by its public name, the deliveries of the wires,
+            /// One action for each passed-through action, by its public name, the deliveries of the wires,
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(Checker.OwnMachine.Action)
-            case `_inside_explore`(Explore.Machine.Action)
-            case `_inside_paths`(PathSearch.Machine.Action)
-            case `_inside_replay`(Replay.Machine.Action)
-            case `_input_scopes`(Checker.OwnMachine.Action)
-            public static let `scopes` = SystemActions().`scopes`._value
-            case `_input_start`(Checker.OwnMachine.Action)
-            public static let `start` = SystemActions().`start`._value
-            case `_input_arrive`(Checker.OwnMachine.Action)
-            public static let `arrive` = SystemActions().`arrive`._value
-            case `_input_constraint`(Checker.OwnMachine.Action)
-            public static let `constraint` = SystemActions().`constraint`._value
-            case `_input_identity`(Checker.OwnMachine.Action)
-            public static let `identity` = SystemActions().`identity`._value
-            case `_input_probed`(Checker.OwnMachine.Action)
-            public static let `probed` = SystemActions().`probed`._value
-            case `_input_observedBoundary`(Checker.OwnMachine.Action)
-            public static let `observedBoundary` = SystemActions().`observedBoundary`._value
-            case `_input_observedGoals`(Checker.OwnMachine.Action)
-            public static let `observedGoals` = SystemActions().`observedGoals`._value
-            case `_input_safety`(Checker.OwnMachine.Action)
-            public static let `safety` = SystemActions().`safety`._value
-            case `_input_evaluationFailed`(Checker.OwnMachine.Action)
-            public static let `evaluationFailed` = SystemActions().`evaluationFailed`._value
-            case `_input_checkedStop`(Checker.OwnMachine.Action)
-            public static let `checkedStop` = SystemActions().`checkedStop`._value
-            case `_input_initialsDone`(Checker.OwnMachine.Action)
-            public static let `initialsDone` = SystemActions().`initialsDone`._value
-            case `_input_expanded`(Checker.OwnMachine.Action)
-            public static let `expanded` = SystemActions().`expanded`._value
-            case `_input_stepped`(Checker.OwnMachine.Action)
-            public static let `stepped` = SystemActions().`stepped`._value
-            case `_input_checkedPrefix`(Checker.OwnMachine.Action)
-            public static let `checkedPrefix` = SystemActions().`checkedPrefix`._value
-            case `_input_judged`(Checker.OwnMachine.Action)
-            public static let `judged` = SystemActions().`judged`._value
-            case `_input_sealed`(Checker.OwnMachine.Action)
-            public static let `sealed` = SystemActions().`sealed`._value
-            case `_input_temporalClaim`(Checker.OwnMachine.Action)
-            public static let `temporalClaim` = SystemActions().`temporalClaim`._value
-            case `_input_finished`(Checker.OwnMachine.Action)
-            public static let `finished` = SystemActions().`finished`._value
-            case `_input_noInitialStates`(Checker.OwnMachine.Action)
-            public static let `noInitialStates` = SystemActions().`noInitialStates`._value
-            case `_input_findings`(Checker.OwnMachine.Action)
-            public static let `findings` = SystemActions().`findings`._value
-            case `_input_fairness`(Checker.OwnMachine.Action)
-            public static let `fairness` = SystemActions().`fairness`._value
-            case `_input_finding`(Checker.OwnMachine.Action)
-            public static let `finding` = SystemActions().`finding`._value
-            case `_input_stopped`(Checker.OwnMachine.Action)
-            public static let `stopped` = SystemActions().`stopped`._value
-            case `_input_verdict`(Checker.OwnMachine.Action)
-            public static let `verdict` = SystemActions().`verdict`._value
-            case `_input_temporalVerdict`(Checker.OwnMachine.Action)
-            public static let `temporalVerdict` = SystemActions().`temporalVerdict`._value
-            case `_input_initialStates`(Checker.OwnMachine.Action)
-            public static let `initialStates` = SystemActions().`initialStates`._value
-            case `_input_expand`(Checker.OwnMachine.Action)
-            public static let `expand` = SystemActions().`expand`._value
-            case `_input_probeStop`(Checker.OwnMachine.Action)
-            public static let `probeStop` = SystemActions().`probeStop`._value
-            case `_input_checkConstraint`(Checker.OwnMachine.Action)
-            public static let `checkConstraint` = SystemActions().`checkConstraint`._value
-            case `_input_lookUpIdentity`(Checker.OwnMachine.Action)
-            public static let `lookUpIdentity` = SystemActions().`lookUpIdentity`._value
-            case `_input_probeTemporal`(Checker.OwnMachine.Action)
-            public static let `probeTemporal` = SystemActions().`probeTemporal`._value
-            case `_input_reachability`(Checker.OwnMachine.Action)
-            public static let `reachability` = SystemActions().`reachability`._value
-            case `_input_invariants`(Checker.OwnMachine.Action)
-            public static let `invariants` = SystemActions().`invariants`._value
-            case `_input_temporal`(Checker.OwnMachine.Action)
-            public static let `temporal` = SystemActions().`temporal`._value
-            case `_input_admitted`(Checker.OwnMachine.Action)
-            public static let `admitted` = SystemActions().`admitted`._value
-            case `_input_retained`(Checker.OwnMachine.Action)
-            public static let `retained` = SystemActions().`retained`._value
-            case `_input_skipped`(Checker.OwnMachine.Action)
-            public static let `skipped` = SystemActions().`skipped`._value
-            case `_input_found`(Checker.OwnMachine.Action)
-            public static let `found` = SystemActions().`found`._value
-            case `_input_topology`(Checker.OwnMachine.Action)
-            public static let `topology` = SystemActions().`topology`._value
-            case `_input_checkerBug`(Checker.OwnMachine.Action)
-            public static let `checkerBug` = SystemActions().`checkerBug`._value
-            case `_input_confirm`(Checker.OwnMachine.Action)
-            public static let `confirm` = SystemActions().`confirm`._value
+        case `_inside_explore`(Explore.Machine.Action)
+        case `_inside_paths`(PathSearch.Machine.Action)
+        case `_inside_replay`(Replay.Machine.Action)
+        case `_input_scopes`(Checker.OwnMachine.Action)
+        public static let `scopes` = SystemActions().`scopes`._value
+        case `_input_start`(Checker.OwnMachine.Action)
+        public static let `start` = SystemActions().`start`._value
+        case `_input_arrive`(Checker.OwnMachine.Action)
+        public static let `arrive` = SystemActions().`arrive`._value
+        case `_input_constraint`(Checker.OwnMachine.Action)
+        public static let `constraint` = SystemActions().`constraint`._value
+        case `_input_identity`(Checker.OwnMachine.Action)
+        public static let `identity` = SystemActions().`identity`._value
+        case `_input_probed`(Checker.OwnMachine.Action)
+        public static let `probed` = SystemActions().`probed`._value
+        case `_input_observedBoundary`(Checker.OwnMachine.Action)
+        public static let `observedBoundary` = SystemActions().`observedBoundary`._value
+        case `_input_observedGoals`(Checker.OwnMachine.Action)
+        public static let `observedGoals` = SystemActions().`observedGoals`._value
+        case `_input_safety`(Checker.OwnMachine.Action)
+        public static let `safety` = SystemActions().`safety`._value
+        case `_input_evaluationFailed`(Checker.OwnMachine.Action)
+        public static let `evaluationFailed` = SystemActions().`evaluationFailed`._value
+        case `_input_checkedStop`(Checker.OwnMachine.Action)
+        public static let `checkedStop` = SystemActions().`checkedStop`._value
+        case `_input_initialsDone`(Checker.OwnMachine.Action)
+        public static let `initialsDone` = SystemActions().`initialsDone`._value
+        case `_input_expanded`(Checker.OwnMachine.Action)
+        public static let `expanded` = SystemActions().`expanded`._value
+        case `_input_stepped`(Checker.OwnMachine.Action)
+        public static let `stepped` = SystemActions().`stepped`._value
+        case `_input_checkedPrefix`(Checker.OwnMachine.Action)
+        public static let `checkedPrefix` = SystemActions().`checkedPrefix`._value
+        case `_input_judged`(Checker.OwnMachine.Action)
+        public static let `judged` = SystemActions().`judged`._value
+        case `_input_sealed`(Checker.OwnMachine.Action)
+        public static let `sealed` = SystemActions().`sealed`._value
+        case `_input_temporalClaim`(Checker.OwnMachine.Action)
+        public static let `temporalClaim` = SystemActions().`temporalClaim`._value
+        case `_input_finished`(Checker.OwnMachine.Action)
+        public static let `finished` = SystemActions().`finished`._value
+        case `_input_noInitialStates`(Checker.OwnMachine.Action)
+        public static let `noInitialStates` = SystemActions().`noInitialStates`._value
+        case `_input_findings`(Checker.OwnMachine.Action)
+        public static let `findings` = SystemActions().`findings`._value
+        case `_input_fairness`(Checker.OwnMachine.Action)
+        public static let `fairness` = SystemActions().`fairness`._value
+        case `_input_finding`(Checker.OwnMachine.Action)
+        public static let `finding` = SystemActions().`finding`._value
+        case `_input_stopped`(Checker.OwnMachine.Action)
+        public static let `stopped` = SystemActions().`stopped`._value
+        case `_input_verdict`(Checker.OwnMachine.Action)
+        public static let `verdict` = SystemActions().`verdict`._value
+        case `_input_temporalVerdict`(Checker.OwnMachine.Action)
+        public static let `temporalVerdict` = SystemActions().`temporalVerdict`._value
+        case `_input_initialStates`(Checker.OwnMachine.Action)
+        public static let `initialStates` = SystemActions().`initialStates`._value
+        case `_input_expand`(Checker.OwnMachine.Action)
+        public static let `expand` = SystemActions().`expand`._value
+        case `_input_probeStop`(Checker.OwnMachine.Action)
+        public static let `probeStop` = SystemActions().`probeStop`._value
+        case `_input_checkConstraint`(Checker.OwnMachine.Action)
+        public static let `checkConstraint` = SystemActions().`checkConstraint`._value
+        case `_input_lookUpIdentity`(Checker.OwnMachine.Action)
+        public static let `lookUpIdentity` = SystemActions().`lookUpIdentity`._value
+        case `_input_probeTemporal`(Checker.OwnMachine.Action)
+        public static let `probeTemporal` = SystemActions().`probeTemporal`._value
+        case `_input_reachability`(Checker.OwnMachine.Action)
+        public static let `reachability` = SystemActions().`reachability`._value
+        case `_input_invariants`(Checker.OwnMachine.Action)
+        public static let `invariants` = SystemActions().`invariants`._value
+        case `_input_temporal`(Checker.OwnMachine.Action)
+        public static let `temporal` = SystemActions().`temporal`._value
+        case `_input_admitted`(Checker.OwnMachine.Action)
+        public static let `admitted` = SystemActions().`admitted`._value
+        case `_input_retained`(Checker.OwnMachine.Action)
+        public static let `retained` = SystemActions().`retained`._value
+        case `_input_skipped`(Checker.OwnMachine.Action)
+        public static let `skipped` = SystemActions().`skipped`._value
+        case `_input_found`(Checker.OwnMachine.Action)
+        public static let `found` = SystemActions().`found`._value
+        case `_input_topology`(Checker.OwnMachine.Action)
+        public static let `topology` = SystemActions().`topology`._value
+        case `_input_checkerBug`(Checker.OwnMachine.Action)
+        public static let `checkerBug` = SystemActions().`checkerBug`._value
+        case `_input_confirm`(Checker.OwnMachine.Action)
+        public static let `confirm` = SystemActions().`confirm`._value
 
             /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
             public var description: SwiftTLA.TLAValue.StringLiteralType {
                 switch self {
                 case .`_inside_self`(let action):
-                    "_inside_self(\(action))"
-                case .`_inside_explore`(let action):
-                    "_inside_explore(\(action))"
-                case .`_inside_paths`(let action):
-                    "_inside_paths(\(action))"
-                case .`_inside_replay`(let action):
-                    "_inside_replay(\(action))"
-                case .`_input_scopes`(let action):
-                    SwiftTLA._systemPassthroughDescription("scopes", action)
-                case .`_input_start`(let action):
-                    SwiftTLA._systemPassthroughDescription("start", action)
-                case .`_input_arrive`(let action):
-                    SwiftTLA._systemPassthroughDescription("arrive", action)
-                case .`_input_constraint`(let action):
-                    SwiftTLA._systemPassthroughDescription("constraint", action)
-                case .`_input_identity`(let action):
-                    SwiftTLA._systemPassthroughDescription("identity", action)
-                case .`_input_probed`(let action):
-                    SwiftTLA._systemPassthroughDescription("probed", action)
-                case .`_input_observedBoundary`(let action):
-                    SwiftTLA._systemPassthroughDescription("observedBoundary", action)
-                case .`_input_observedGoals`(let action):
-                    SwiftTLA._systemPassthroughDescription("observedGoals", action)
-                case .`_input_safety`(let action):
-                    SwiftTLA._systemPassthroughDescription("safety", action)
-                case .`_input_evaluationFailed`(let action):
-                    SwiftTLA._systemPassthroughDescription("evaluationFailed", action)
-                case .`_input_checkedStop`(let action):
-                    SwiftTLA._systemPassthroughDescription("checkedStop", action)
-                case .`_input_initialsDone`(let action):
-                    SwiftTLA._systemPassthroughDescription("initialsDone", action)
-                case .`_input_expanded`(let action):
-                    SwiftTLA._systemPassthroughDescription("expanded", action)
-                case .`_input_stepped`(let action):
-                    SwiftTLA._systemPassthroughDescription("stepped", action)
-                case .`_input_checkedPrefix`(let action):
-                    SwiftTLA._systemPassthroughDescription("checkedPrefix", action)
-                case .`_input_judged`(let action):
-                    SwiftTLA._systemPassthroughDescription("judged", action)
-                case .`_input_sealed`(let action):
-                    SwiftTLA._systemPassthroughDescription("sealed", action)
-                case .`_input_temporalClaim`(let action):
-                    SwiftTLA._systemPassthroughDescription("temporalClaim", action)
-                case .`_input_finished`(let action):
-                    SwiftTLA._systemPassthroughDescription("finished", action)
-                case .`_input_noInitialStates`(let action):
-                    SwiftTLA._systemPassthroughDescription("noInitialStates", action)
-                case .`_input_findings`(let action):
-                    SwiftTLA._systemPassthroughDescription("findings", action)
-                case .`_input_fairness`(let action):
-                    SwiftTLA._systemPassthroughDescription("fairness", action)
-                case .`_input_finding`(let action):
-                    SwiftTLA._systemPassthroughDescription("finding", action)
-                case .`_input_stopped`(let action):
-                    SwiftTLA._systemPassthroughDescription("stopped", action)
-                case .`_input_verdict`(let action):
-                    SwiftTLA._systemPassthroughDescription("verdict", action)
-                case .`_input_temporalVerdict`(let action):
-                    SwiftTLA._systemPassthroughDescription("temporalVerdict", action)
-                case .`_input_initialStates`(let action):
-                    SwiftTLA._systemPassthroughDescription("initialStates", action)
-                case .`_input_expand`(let action):
-                    SwiftTLA._systemPassthroughDescription("expand", action)
-                case .`_input_probeStop`(let action):
-                    SwiftTLA._systemPassthroughDescription("probeStop", action)
-                case .`_input_checkConstraint`(let action):
-                    SwiftTLA._systemPassthroughDescription("checkConstraint", action)
-                case .`_input_lookUpIdentity`(let action):
-                    SwiftTLA._systemPassthroughDescription("lookUpIdentity", action)
-                case .`_input_probeTemporal`(let action):
-                    SwiftTLA._systemPassthroughDescription("probeTemporal", action)
-                case .`_input_reachability`(let action):
-                    SwiftTLA._systemPassthroughDescription("reachability", action)
-                case .`_input_invariants`(let action):
-                    SwiftTLA._systemPassthroughDescription("invariants", action)
-                case .`_input_temporal`(let action):
-                    SwiftTLA._systemPassthroughDescription("temporal", action)
-                case .`_input_admitted`(let action):
-                    SwiftTLA._systemPassthroughDescription("admitted", action)
-                case .`_input_retained`(let action):
-                    SwiftTLA._systemPassthroughDescription("retained", action)
-                case .`_input_skipped`(let action):
-                    SwiftTLA._systemPassthroughDescription("skipped", action)
-                case .`_input_found`(let action):
-                    SwiftTLA._systemPassthroughDescription("found", action)
-                case .`_input_topology`(let action):
-                    SwiftTLA._systemPassthroughDescription("topology", action)
-                case .`_input_checkerBug`(let action):
-                    SwiftTLA._systemPassthroughDescription("checkerBug", action)
-                case .`_input_confirm`(let action):
-                    SwiftTLA._systemPassthroughDescription("confirm", action)
+                "_inside_self(\(action))"
+            case .`_inside_explore`(let action):
+                "_inside_explore(\(action))"
+            case .`_inside_paths`(let action):
+                "_inside_paths(\(action))"
+            case .`_inside_replay`(let action):
+                "_inside_replay(\(action))"
+            case .`_input_scopes`(let action):
+                SwiftTLA._systemPassthroughDescription("scopes", action)
+            case .`_input_start`(let action):
+                SwiftTLA._systemPassthroughDescription("start", action)
+            case .`_input_arrive`(let action):
+                SwiftTLA._systemPassthroughDescription("arrive", action)
+            case .`_input_constraint`(let action):
+                SwiftTLA._systemPassthroughDescription("constraint", action)
+            case .`_input_identity`(let action):
+                SwiftTLA._systemPassthroughDescription("identity", action)
+            case .`_input_probed`(let action):
+                SwiftTLA._systemPassthroughDescription("probed", action)
+            case .`_input_observedBoundary`(let action):
+                SwiftTLA._systemPassthroughDescription("observedBoundary", action)
+            case .`_input_observedGoals`(let action):
+                SwiftTLA._systemPassthroughDescription("observedGoals", action)
+            case .`_input_safety`(let action):
+                SwiftTLA._systemPassthroughDescription("safety", action)
+            case .`_input_evaluationFailed`(let action):
+                SwiftTLA._systemPassthroughDescription("evaluationFailed", action)
+            case .`_input_checkedStop`(let action):
+                SwiftTLA._systemPassthroughDescription("checkedStop", action)
+            case .`_input_initialsDone`(let action):
+                SwiftTLA._systemPassthroughDescription("initialsDone", action)
+            case .`_input_expanded`(let action):
+                SwiftTLA._systemPassthroughDescription("expanded", action)
+            case .`_input_stepped`(let action):
+                SwiftTLA._systemPassthroughDescription("stepped", action)
+            case .`_input_checkedPrefix`(let action):
+                SwiftTLA._systemPassthroughDescription("checkedPrefix", action)
+            case .`_input_judged`(let action):
+                SwiftTLA._systemPassthroughDescription("judged", action)
+            case .`_input_sealed`(let action):
+                SwiftTLA._systemPassthroughDescription("sealed", action)
+            case .`_input_temporalClaim`(let action):
+                SwiftTLA._systemPassthroughDescription("temporalClaim", action)
+            case .`_input_finished`(let action):
+                SwiftTLA._systemPassthroughDescription("finished", action)
+            case .`_input_noInitialStates`(let action):
+                SwiftTLA._systemPassthroughDescription("noInitialStates", action)
+            case .`_input_findings`(let action):
+                SwiftTLA._systemPassthroughDescription("findings", action)
+            case .`_input_fairness`(let action):
+                SwiftTLA._systemPassthroughDescription("fairness", action)
+            case .`_input_finding`(let action):
+                SwiftTLA._systemPassthroughDescription("finding", action)
+            case .`_input_stopped`(let action):
+                SwiftTLA._systemPassthroughDescription("stopped", action)
+            case .`_input_verdict`(let action):
+                SwiftTLA._systemPassthroughDescription("verdict", action)
+            case .`_input_temporalVerdict`(let action):
+                SwiftTLA._systemPassthroughDescription("temporalVerdict", action)
+            case .`_input_initialStates`(let action):
+                SwiftTLA._systemPassthroughDescription("initialStates", action)
+            case .`_input_expand`(let action):
+                SwiftTLA._systemPassthroughDescription("expand", action)
+            case .`_input_probeStop`(let action):
+                SwiftTLA._systemPassthroughDescription("probeStop", action)
+            case .`_input_checkConstraint`(let action):
+                SwiftTLA._systemPassthroughDescription("checkConstraint", action)
+            case .`_input_lookUpIdentity`(let action):
+                SwiftTLA._systemPassthroughDescription("lookUpIdentity", action)
+            case .`_input_probeTemporal`(let action):
+                SwiftTLA._systemPassthroughDescription("probeTemporal", action)
+            case .`_input_reachability`(let action):
+                SwiftTLA._systemPassthroughDescription("reachability", action)
+            case .`_input_invariants`(let action):
+                SwiftTLA._systemPassthroughDescription("invariants", action)
+            case .`_input_temporal`(let action):
+                SwiftTLA._systemPassthroughDescription("temporal", action)
+            case .`_input_admitted`(let action):
+                SwiftTLA._systemPassthroughDescription("admitted", action)
+            case .`_input_retained`(let action):
+                SwiftTLA._systemPassthroughDescription("retained", action)
+            case .`_input_skipped`(let action):
+                SwiftTLA._systemPassthroughDescription("skipped", action)
+            case .`_input_found`(let action):
+                SwiftTLA._systemPassthroughDescription("found", action)
+            case .`_input_topology`(let action):
+                SwiftTLA._systemPassthroughDescription("topology", action)
+            case .`_input_checkerBug`(let action):
+                SwiftTLA._systemPassthroughDescription("checkerBug", action)
+            case .`_input_confirm`(let action):
+                SwiftTLA._systemPassthroughDescription("confirm", action)
                 }
             }
         }
@@ -3685,362 +3686,377 @@ struct Checker {
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
-            }
+        }
             public let `scopes` = Checker.OwnMachine.SystemActions().`scopes`._lifted(Action.`_input_scopes`, {
-                    if case .`_input_scopes`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `scopes` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`scopes`)
-            public let `start` = Checker.OwnMachine.SystemActions().`start`._lifted(Action.`_input_start`, {
-                    if case .`_input_start`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `start` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`start`)
-            public let `arrive` = Checker.OwnMachine.SystemActions().`arrive`._lifted(Action.`_input_arrive`, {
-                    if case .`_input_arrive`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `arrive` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`arrive`)
-            public let `constraint` = Checker.OwnMachine.SystemActions().`constraint`._lifted(Action.`_input_constraint`, {
-                    if case .`_input_constraint`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `constraint` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`constraint`)
-            public let `identity` = Checker.OwnMachine.SystemActions().`identity`._lifted(Action.`_input_identity`, {
-                    if case .`_input_identity`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `identity` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`identity`)
-            public let `probed` = Checker.OwnMachine.SystemActions().`probed`._lifted(Action.`_input_probed`, {
-                    if case .`_input_probed`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `probed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probed`)
-            public let `observedBoundary` = Checker.OwnMachine.SystemActions().`observedBoundary`._lifted(Action.`_input_observedBoundary`, {
-                    if case .`_input_observedBoundary`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `observedBoundary` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`observedBoundary`)
-            public let `observedGoals` = Checker.OwnMachine.SystemActions().`observedGoals`._lifted(Action.`_input_observedGoals`, {
-                    if case .`_input_observedGoals`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `observedGoals` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`observedGoals`)
-            public let `safety` = Checker.OwnMachine.SystemActions().`safety`._lifted(Action.`_input_safety`, {
-                    if case .`_input_safety`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `safety` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`safety`)
-            public let `evaluationFailed` = Checker.OwnMachine.SystemActions().`evaluationFailed`._lifted(Action.`_input_evaluationFailed`, {
-                    if case .`_input_evaluationFailed`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `evaluationFailed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`evaluationFailed`)
-            public let `checkedStop` = Checker.OwnMachine.SystemActions().`checkedStop`._lifted(Action.`_input_checkedStop`, {
-                    if case .`_input_checkedStop`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `checkedStop` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkedStop`)
-            public let `initialsDone` = Checker.OwnMachine.SystemActions().`initialsDone`._lifted(Action.`_input_initialsDone`, {
-                    if case .`_input_initialsDone`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `initialsDone` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`initialsDone`)
-            public let `expanded` = Checker.OwnMachine.SystemActions().`expanded`._lifted(Action.`_input_expanded`, {
-                    if case .`_input_expanded`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `expanded` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`expanded`)
-            public let `stepped` = Checker.OwnMachine.SystemActions().`stepped`._lifted(Action.`_input_stepped`, {
-                    if case .`_input_stepped`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `stepped` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`stepped`)
-            public let `checkedPrefix` = Checker.OwnMachine.SystemActions().`checkedPrefix`._lifted(Action.`_input_checkedPrefix`, {
-                    if case .`_input_checkedPrefix`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `checkedPrefix` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkedPrefix`)
-            public let `judged` = Checker.OwnMachine.SystemActions().`judged`._lifted(Action.`_input_judged`, {
-                    if case .`_input_judged`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `judged` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`judged`)
-            public let `sealed` = Checker.OwnMachine.SystemActions().`sealed`._lifted(Action.`_input_sealed`, {
-                    if case .`_input_sealed`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `sealed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`sealed`)
-            public let `temporalClaim` = Checker.OwnMachine.SystemActions().`temporalClaim`._lifted(Action.`_input_temporalClaim`, {
-                    if case .`_input_temporalClaim`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `temporalClaim` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`temporalClaim`)
-            public let `finished` = Checker.OwnMachine.SystemActions().`finished`._lifted(Action.`_input_finished`, {
-                    if case .`_input_finished`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `finished` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`finished`)
-            public let `noInitialStates` = Checker.OwnMachine.SystemActions().`noInitialStates`._lifted(Action.`_input_noInitialStates`, {
-                    if case .`_input_noInitialStates`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `noInitialStates` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`noInitialStates`)
-            public let `findings` = Checker.OwnMachine.SystemActions().`findings`._lifted(Action.`_input_findings`, {
-                    if case .`_input_findings`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `findings` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`findings`)
-            public let `fairness` = Checker.OwnMachine.SystemActions().`fairness`._lifted(Action.`_input_fairness`, {
-                    if case .`_input_fairness`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `fairness` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`fairness`)
-            public let `finding` = Checker.OwnMachine.SystemActions().`finding`._lifted(Action.`_input_finding`, {
-                    if case .`_input_finding`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `finding` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`finding`)
-            public let `stopped` = Checker.OwnMachine.SystemActions().`stopped`._lifted(Action.`_input_stopped`, {
-                    if case .`_input_stopped`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `stopped` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`stopped`)
-            public let `verdict` = Checker.OwnMachine.SystemActions().`verdict`._lifted(Action.`_input_verdict`, {
-                    if case .`_input_verdict`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `verdict` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`verdict`)
-            public let `temporalVerdict` = Checker.OwnMachine.SystemActions().`temporalVerdict`._lifted(Action.`_input_temporalVerdict`, {
-                    if case .`_input_temporalVerdict`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `temporalVerdict` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`temporalVerdict`)
-            public let `initialStates` = Checker.OwnMachine.SystemActions().`initialStates`._lifted(Action.`_input_initialStates`, {
-                    if case .`_input_initialStates`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `initialStates` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`initialStates`)
-            public let `expand` = Checker.OwnMachine.SystemActions().`expand`._lifted(Action.`_input_expand`, {
-                    if case .`_input_expand`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `expand` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`expand`)
-            public let `probeStop` = Checker.OwnMachine.SystemActions().`probeStop`._lifted(Action.`_input_probeStop`, {
-                    if case .`_input_probeStop`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `probeStop` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probeStop`)
-            public let `checkConstraint` = Checker.OwnMachine.SystemActions().`checkConstraint`._lifted(Action.`_input_checkConstraint`, {
-                    if case .`_input_checkConstraint`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `checkConstraint` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkConstraint`)
-            public let `lookUpIdentity` = Checker.OwnMachine.SystemActions().`lookUpIdentity`._lifted(Action.`_input_lookUpIdentity`, {
-                    if case .`_input_lookUpIdentity`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `lookUpIdentity` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`lookUpIdentity`)
-            public let `probeTemporal` = Checker.OwnMachine.SystemActions().`probeTemporal`._lifted(Action.`_input_probeTemporal`, {
-                    if case .`_input_probeTemporal`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `probeTemporal` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probeTemporal`)
-            public let `reachability` = Checker.OwnMachine.SystemActions().`reachability`._lifted(Action.`_input_reachability`, {
-                    if case .`_input_reachability`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `reachability` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`reachability`)
-            public let `invariants` = Checker.OwnMachine.SystemActions().`invariants`._lifted(Action.`_input_invariants`, {
-                    if case .`_input_invariants`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `invariants` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`invariants`)
-            public let `temporal` = Checker.OwnMachine.SystemActions().`temporal`._lifted(Action.`_input_temporal`, {
-                    if case .`_input_temporal`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `temporal` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`temporal`)
-            public let `admitted` = Checker.OwnMachine.SystemActions().`admitted`._lifted(Action.`_input_admitted`, {
-                    if case .`_input_admitted`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `admitted` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`admitted`)
-            public let `retained` = Checker.OwnMachine.SystemActions().`retained`._lifted(Action.`_input_retained`, {
-                    if case .`_input_retained`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `retained` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`retained`)
-            public let `skipped` = Checker.OwnMachine.SystemActions().`skipped`._lifted(Action.`_input_skipped`, {
-                    if case .`_input_skipped`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `skipped` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`skipped`)
-            public let `found` = Checker.OwnMachine.SystemActions().`found`._lifted(Action.`_input_found`, {
-                    if case .`_input_found`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `found` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`found`)
-            public let `topology` = Checker.OwnMachine.SystemActions().`topology`._lifted(Action.`_input_topology`, {
-                    if case .`_input_topology`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `topology` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`topology`)
-            public let `checkerBug` = Checker.OwnMachine.SystemActions().`checkerBug`._lifted(Action.`_input_checkerBug`, {
-                    if case .`_input_checkerBug`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `checkerBug` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkerBug`)
-            public let `confirm` = Checker.OwnMachine.SystemActions().`confirm`._lifted(Action.`_input_confirm`, {
-                    if case .`_input_confirm`(let action) = $0 {
-                        action
-                    } else {
-                        nil
-                    }
-                })
-            public static let `confirm` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`confirm`)
+                if case .`_input_scopes`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `scopes` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`scopes`)
+        public let `start` = Checker.OwnMachine.SystemActions().`start`._lifted(Action.`_input_start`, {
+                if case .`_input_start`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `start` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`start`)
+        public let `arrive` = Checker.OwnMachine.SystemActions().`arrive`._lifted(Action.`_input_arrive`, {
+                if case .`_input_arrive`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `arrive` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`arrive`)
+        public let `constraint` = Checker.OwnMachine.SystemActions().`constraint`._lifted(Action.`_input_constraint`, {
+                if case .`_input_constraint`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `constraint` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`constraint`)
+        public let `identity` = Checker.OwnMachine.SystemActions().`identity`._lifted(Action.`_input_identity`, {
+                if case .`_input_identity`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `identity` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`identity`)
+        public let `probed` = Checker.OwnMachine.SystemActions().`probed`._lifted(Action.`_input_probed`, {
+                if case .`_input_probed`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `probed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probed`)
+        public let `observedBoundary` = Checker.OwnMachine.SystemActions().`observedBoundary`._lifted(Action.`_input_observedBoundary`, {
+                if case .`_input_observedBoundary`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `observedBoundary` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`observedBoundary`)
+        public let `observedGoals` = Checker.OwnMachine.SystemActions().`observedGoals`._lifted(Action.`_input_observedGoals`, {
+                if case .`_input_observedGoals`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `observedGoals` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`observedGoals`)
+        public let `safety` = Checker.OwnMachine.SystemActions().`safety`._lifted(Action.`_input_safety`, {
+                if case .`_input_safety`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `safety` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`safety`)
+        public let `evaluationFailed` = Checker.OwnMachine.SystemActions().`evaluationFailed`._lifted(Action.`_input_evaluationFailed`, {
+                if case .`_input_evaluationFailed`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `evaluationFailed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`evaluationFailed`)
+        public let `checkedStop` = Checker.OwnMachine.SystemActions().`checkedStop`._lifted(Action.`_input_checkedStop`, {
+                if case .`_input_checkedStop`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `checkedStop` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkedStop`)
+        public let `initialsDone` = Checker.OwnMachine.SystemActions().`initialsDone`._lifted(Action.`_input_initialsDone`, {
+                if case .`_input_initialsDone`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `initialsDone` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`initialsDone`)
+        public let `expanded` = Checker.OwnMachine.SystemActions().`expanded`._lifted(Action.`_input_expanded`, {
+                if case .`_input_expanded`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `expanded` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`expanded`)
+        public let `stepped` = Checker.OwnMachine.SystemActions().`stepped`._lifted(Action.`_input_stepped`, {
+                if case .`_input_stepped`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `stepped` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`stepped`)
+        public let `checkedPrefix` = Checker.OwnMachine.SystemActions().`checkedPrefix`._lifted(Action.`_input_checkedPrefix`, {
+                if case .`_input_checkedPrefix`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `checkedPrefix` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkedPrefix`)
+        public let `judged` = Checker.OwnMachine.SystemActions().`judged`._lifted(Action.`_input_judged`, {
+                if case .`_input_judged`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `judged` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`judged`)
+        public let `sealed` = Checker.OwnMachine.SystemActions().`sealed`._lifted(Action.`_input_sealed`, {
+                if case .`_input_sealed`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `sealed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`sealed`)
+        public let `temporalClaim` = Checker.OwnMachine.SystemActions().`temporalClaim`._lifted(Action.`_input_temporalClaim`, {
+                if case .`_input_temporalClaim`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `temporalClaim` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`temporalClaim`)
+        public let `finished` = Checker.OwnMachine.SystemActions().`finished`._lifted(Action.`_input_finished`, {
+                if case .`_input_finished`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `finished` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`finished`)
+        public let `noInitialStates` = Checker.OwnMachine.SystemActions().`noInitialStates`._lifted(Action.`_input_noInitialStates`, {
+                if case .`_input_noInitialStates`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `noInitialStates` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`noInitialStates`)
+        public let `findings` = Checker.OwnMachine.SystemActions().`findings`._lifted(Action.`_input_findings`, {
+                if case .`_input_findings`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `findings` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`findings`)
+        public let `fairness` = Checker.OwnMachine.SystemActions().`fairness`._lifted(Action.`_input_fairness`, {
+                if case .`_input_fairness`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `fairness` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`fairness`)
+        public let `finding` = Checker.OwnMachine.SystemActions().`finding`._lifted(Action.`_input_finding`, {
+                if case .`_input_finding`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `finding` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`finding`)
+        public let `stopped` = Checker.OwnMachine.SystemActions().`stopped`._lifted(Action.`_input_stopped`, {
+                if case .`_input_stopped`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `stopped` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`stopped`)
+        public let `verdict` = Checker.OwnMachine.SystemActions().`verdict`._lifted(Action.`_input_verdict`, {
+                if case .`_input_verdict`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `verdict` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`verdict`)
+        public let `temporalVerdict` = Checker.OwnMachine.SystemActions().`temporalVerdict`._lifted(Action.`_input_temporalVerdict`, {
+                if case .`_input_temporalVerdict`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `temporalVerdict` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`temporalVerdict`)
+        public let `initialStates` = Checker.OwnMachine.SystemActions().`initialStates`._lifted(Action.`_input_initialStates`, {
+                if case .`_input_initialStates`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `initialStates` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`initialStates`)
+        public let `expand` = Checker.OwnMachine.SystemActions().`expand`._lifted(Action.`_input_expand`, {
+                if case .`_input_expand`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `expand` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`expand`)
+        public let `probeStop` = Checker.OwnMachine.SystemActions().`probeStop`._lifted(Action.`_input_probeStop`, {
+                if case .`_input_probeStop`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `probeStop` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probeStop`)
+        public let `checkConstraint` = Checker.OwnMachine.SystemActions().`checkConstraint`._lifted(Action.`_input_checkConstraint`, {
+                if case .`_input_checkConstraint`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `checkConstraint` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkConstraint`)
+        public let `lookUpIdentity` = Checker.OwnMachine.SystemActions().`lookUpIdentity`._lifted(Action.`_input_lookUpIdentity`, {
+                if case .`_input_lookUpIdentity`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `lookUpIdentity` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`lookUpIdentity`)
+        public let `probeTemporal` = Checker.OwnMachine.SystemActions().`probeTemporal`._lifted(Action.`_input_probeTemporal`, {
+                if case .`_input_probeTemporal`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `probeTemporal` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probeTemporal`)
+        public let `reachability` = Checker.OwnMachine.SystemActions().`reachability`._lifted(Action.`_input_reachability`, {
+                if case .`_input_reachability`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `reachability` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`reachability`)
+        public let `invariants` = Checker.OwnMachine.SystemActions().`invariants`._lifted(Action.`_input_invariants`, {
+                if case .`_input_invariants`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `invariants` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`invariants`)
+        public let `temporal` = Checker.OwnMachine.SystemActions().`temporal`._lifted(Action.`_input_temporal`, {
+                if case .`_input_temporal`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `temporal` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`temporal`)
+        public let `admitted` = Checker.OwnMachine.SystemActions().`admitted`._lifted(Action.`_input_admitted`, {
+                if case .`_input_admitted`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `admitted` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`admitted`)
+        public let `retained` = Checker.OwnMachine.SystemActions().`retained`._lifted(Action.`_input_retained`, {
+                if case .`_input_retained`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `retained` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`retained`)
+        public let `skipped` = Checker.OwnMachine.SystemActions().`skipped`._lifted(Action.`_input_skipped`, {
+                if case .`_input_skipped`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `skipped` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`skipped`)
+        public let `found` = Checker.OwnMachine.SystemActions().`found`._lifted(Action.`_input_found`, {
+                if case .`_input_found`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `found` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`found`)
+        public let `topology` = Checker.OwnMachine.SystemActions().`topology`._lifted(Action.`_input_topology`, {
+                if case .`_input_topology`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `topology` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`topology`)
+        public let `checkerBug` = Checker.OwnMachine.SystemActions().`checkerBug`._lifted(Action.`_input_checkerBug`, {
+                if case .`_input_checkerBug`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `checkerBug` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkerBug`)
+        public let `confirm` = Checker.OwnMachine.SystemActions().`confirm`._lifted(Action.`_input_confirm`, {
+                if case .`_input_confirm`(let action) = $0 {
+                    action
+                } else {
+                    nil
+                }
+            })
+        public static let `confirm` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`confirm`)
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+            SwiftTLA.SystemNoAction()
+        }
         }
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `confirmationMatchesGraph`
-            case `receiptBoundToAnArrival`
-            case `temporalOrder`
-            case `self`(Checker.OwnMachine.Property)
-            case `explore`(Explore.Machine.Property)
-            case `paths`(PathSearch.Machine.Property)
-            case `replay`(Replay.Machine.Property)
+        case `receiptBoundToAnArrival`
+        case `temporalOrder`
+        case `self`(Checker.OwnMachine.Property)
+        case `explore`(Explore.Machine.Property)
+        case `paths`(PathSearch.Machine.Property)
+        case `replay`(Replay.Machine.Property)
 
             public static var allCases: [Property] {
                 [.`confirmationMatchesGraph`, .`receiptBoundToAnArrival`, .`temporalOrder`] + _SwiftTLASystem.memberProperties
             }
         }
 
+        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
+            if case ._inside_self(let value) = action {
+            return (0, value)
+        }
+        if case ._inside_explore(let value) = action {
+            return (1, value)
+        }
+        if case ._inside_paths(let value) = action {
+            return (2, value)
+        }
+        if case ._inside_replay(let value) = action {
+            return (3, value)
+        }
+            return nil
+        }
         public static let name = "Checker"
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
@@ -4110,22 +4126,6 @@ struct Checker {
                 SwiftTLA.SystemOutputSite(from: 3,
                     method: "replayed", location: .init(file: "Checker.swift", line: 380, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             ]
-        }
-
-        public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
-            if case .`_inside_self`(let value) = action {
-                return (0, value)
-            }
-            if case .`_inside_explore`(let value) = action {
-                return (1, value)
-            }
-            if case .`_inside_paths`(let value) = action {
-                return (2, value)
-            }
-            if case .`_inside_replay`(let value) = action {
-                return (3, value)
-            }
-            return nil
         }
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
@@ -4724,58 +4724,97 @@ struct Checker {
                 }()])
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`scopes`:
+            return .init(toHolder: 0)
+        case .`start`:
+            return .init(toHolder: 1)
+        case .`arrive`:
+            return .init(toHolder: 3)
+        case .`constraint`:
+            return .init(toHolder: 3)
+        case .`identity`:
+            return .init(toHolder: 3)
+        case .`probed`:
+            return .init(toHolder: 3)
+        case .`observedBoundary`:
+            return .init(toHolder: 3)
+        case .`observedGoals`:
+            return .init(toHolder: 3)
+        case .`safety`:
+            return .init(toHolder: 4)
+        case .`evaluationFailed`:
+            return .init(toHolder: 1)
+        case .`checkedStop`:
+            return .init(toHolder: 1)
+        case .`initialsDone`:
+            return .init(toHolder: 1)
+        case .`expanded`:
+            return .init(toHolder: 1)
+        case .`stepped`:
+            return .init(toHolder: 3)
+        case .`checkedPrefix`:
+            return .init(toHolder: 3)
+        case .`judged`:
+            return .init(toHolder: 3)
+        case .`sealed`:
+            return .init(toHolder: 3)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_scopes` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if case .`_input_scopes`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_start` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_start`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_arrive` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_arrive`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_constraint` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_constraint`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_identity` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_identity`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_probed` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_probed`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_observedBoundary` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_observedBoundary`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_observedGoals` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_observedGoals`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_safety` = _input {
-            return SwiftTLA.LinkSlots([4])
+        if case .`_input_safety`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_evaluationFailed` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_evaluationFailed`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_checkedStop` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_checkedStop`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_initialsDone` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_initialsDone`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_expanded` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if case .`_input_expanded`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_stepped` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_stepped`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_checkedPrefix` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_checkedPrefix`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_judged` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_judged`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
-        if case .`_input_sealed` = _input {
-            return SwiftTLA.LinkSlots([3])
+        if case .`_input_sealed`(let _own) = _input, let _request = Self._stepInput(_own) {
+            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -5226,24 +5265,24 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("35370518a14ea2b6de8d5aa25d5d4a145f596d95408488d86122d4061a272cc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("e507acf024c7d5fd3094f49e9bdf5baaee7b7b1e1ebf0af3b36e27c54af2cb3d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "Checker",
-            outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "fairness", "finding", "findings", "finished", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeStop", "probeTemporal", "reachability", "retained", "skipped", "stopped", "temporal", "temporalClaim", "temporalVerdict", "topology", "verdict"],
-            actions: ["scopes": .init(emits: [], calls: []), "start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity"), .init(member: "explore", action: "reviewMove")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedBoundary": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "evaluationFailed": .init(emits: [], calls: [.init(member: "explore", action: "evaluationFailed")]), "checkedStop": .init(emits: [], calls: [.init(member: "explore", action: "checkedStop")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "checkedPrefix": .init(emits: ["finished", "noInitialStates", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "replay", action: "replay")]), "judged": .init(emits: ["finished", "noInitialStates", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "replay", action: "replay")]), "sealed": .init(emits: ["fairness", "findings", "temporalClaim", "verdict"], calls: [.init(member: "paths", action: "find")])],
-            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "", line: 0), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "", line: 0), .init(cases: ["probeStop"], reach: .init(emits: ["probeStop"], calls: []), file: "", line: 0), .init(cases: ["finished"], reach: .init(emits: ["finished"], calls: []), file: "", line: 0), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "", line: 0), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "", line: 0), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "", line: 0), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "", line: 0), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "", line: 0), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "", line: 0), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "", line: 0), .init(cases: ["explored", "stateLimit"], reach: .init(emits: ["topology"], calls: []), file: "", line: 0), .init(cases: ["noInitialStates"], reach: .init(emits: ["finished", "noInitialStates", "temporalClaim"], calls: []), file: "", line: 0)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0), .init(cases: ["reached"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["checkerBug", "confirm"], calls: [.init(member: "replay", action: "retire")]), file: "", line: 0), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0), .init(cases: ["confirmed"], reach: .init(emits: ["fairness", "finding", "finished", "noInitialStates", "stopped", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find")]), file: "", line: 0)])],
-            members: ["explore": {
-                        Explore._swiftTLAOutputGraph
-                    }, "paths": {
-                        PathSearch._swiftTLAOutputGraph
-                    }, "replay": {
-                        Replay._swiftTLAOutputGraph
-                    }]
+        model: "Checker",
+        outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "fairness", "finding", "findings", "finished", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeStop", "probeTemporal", "reachability", "retained", "skipped", "stopped", "temporal", "temporalClaim", "temporalVerdict", "topology", "verdict"],
+        actions: ["scopes": .init(emits: [], calls: []), "start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity"), .init(member: "explore", action: "reviewMove")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedBoundary": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "evaluationFailed": .init(emits: [], calls: [.init(member: "explore", action: "evaluationFailed")]), "checkedStop": .init(emits: [], calls: [.init(member: "explore", action: "checkedStop")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "checkedPrefix": .init(emits: ["finished", "noInitialStates", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "replay", action: "replay")]), "judged": .init(emits: ["finished", "noInitialStates", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "replay", action: "replay")]), "sealed": .init(emits: ["fairness", "findings", "temporalClaim", "verdict"], calls: [.init(member: "paths", action: "find")])],
+        handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "", line: 0), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "", line: 0), .init(cases: ["probeStop"], reach: .init(emits: ["probeStop"], calls: []), file: "", line: 0), .init(cases: ["finished"], reach: .init(emits: ["finished"], calls: []), file: "", line: 0), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "", line: 0), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "", line: 0), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "", line: 0), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "", line: 0), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "", line: 0), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "", line: 0), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "", line: 0), .init(cases: ["explored", "stateLimit"], reach: .init(emits: ["topology"], calls: []), file: "", line: 0), .init(cases: ["noInitialStates"], reach: .init(emits: ["finished", "noInitialStates", "temporalClaim"], calls: []), file: "", line: 0)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0), .init(cases: ["reached"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["checkerBug", "confirm"], calls: [.init(member: "replay", action: "retire")]), file: "", line: 0), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0), .init(cases: ["confirmed"], reach: .init(emits: ["fairness", "finding", "finished", "noInitialStates", "stopped", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find")]), file: "", line: 0)])],
+        members: ["explore": {
+                    Explore._swiftTLAOutputGraph
+                }, "paths": {
+                    PathSearch._swiftTLAOutputGraph
+                }, "replay": {
+                    Replay._swiftTLAOutputGraph
+                }]
         )
     }
 
@@ -5332,6 +5371,9 @@ extension Checker {
         self.`temporalClaims` = _swiftTLAConfiguration.`temporalClaims`
         self.`_explore` = Explore(budget: _swiftTLAConfiguration.`budget`, goals: _swiftTLAConfiguration.`goals`, invariants: _swiftTLAConfiguration.`invariants`, usesView: _swiftTLAConfiguration.`usesView`, frozenFields: _swiftTLAConfiguration.`frozenFields`, shorterStops: _swiftTLAConfiguration.`shorterStops`, stopOnViolation: _swiftTLAConfiguration.`stopOnViolation`, stopOnReachability: _swiftTLAConfiguration.`stopOnReachability`, retainGraph: _swiftTLAConfiguration.`retainGraph`)
     }
+}
+
+extension Checker: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension Checker: SwiftTLA._SaysOutputs {

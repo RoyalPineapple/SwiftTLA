@@ -4,6 +4,94 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLA
 
+/// Only checked representations of stored payloads need equality and formal
+/// conversion. A nested type captures its owner's model parameters without
+/// declaring generic parameters of its own.
+package struct ReceiverValueRequirements {
+    package let projections: [String]
+    let additionalProtocols: String
+
+    // Swift forbids a protocol extension alias in the inherited type of 'some'.
+    // Spell only the receiver projections already used for the conformance bounds.
+    private final class AssociatedTypes: SyntaxRewriter {
+        let parameters: [String]
+        var values: Set<String> = []
+
+        init(_ parameters: [String]) {
+            self.parameters = parameters
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
+            guard node.genericArgumentClause == nil,
+                  let root = node.baseType.as(IdentifierTypeSyntax.self), root.genericArgumentClause == nil,
+                  parameters.contains(root.name.trimmedDescription),
+                  ["Input", "Reply", "Output"].contains(node.name.text) else { return super.visit(node) }
+            let role = node.name.text == "Output" ? "Output" : "Step" + node.name.text
+            values.insert(root.name.trimmedDescription + "." + role)
+            var member = node
+            member.name = .identifier(role, leadingTrivia: node.name.leadingTrivia, trailingTrivia: node.name.trailingTrivia)
+            return TypeSyntax(member)
+        }
+    }
+
+    private let spellings: [String: String]
+
+    func expressionType(_ type: String) -> String { spellings[type] ?? type }
+    let clause: String
+
+    init(_ declaration: some DeclGroupSyntax, context: some MacroExpansionContext) {
+        self.init(declaration, owner: context.lexicalContext.first?.as(StructDeclSyntax.self))
+    }
+
+    package init(_ declaration: some DeclGroupSyntax, owner: StructDeclSyntax?) {
+        let parameters = owner?.genericParameterClause?.parameters.compactMap { parameter -> String? in
+            guard parameter.inheritedType?.trimmedDescription.split(separator: ".").last == "Model" else { return nil }
+            return parameter.name.trimmedDescription
+        } ?? []
+        guard !parameters.isEmpty else {
+            spellings = [:]
+            projections = []
+            additionalProtocols = ""
+            clause = ""
+            return
+        }
+        let associated = AssociatedTypes(parameters)
+        var types: [String: String] = [:]
+        func read(_ type: TypeSyntax) {
+            types[type.trimmedDescription] = associated.rewrite(type).trimmedDescription
+        }
+        for item in declaration.memberBlock.members {
+            if let property = item.decl.as(VariableDeclSyntax.self) {
+                for binding in property.bindings where binding.accessorBlock == nil {
+                    if let type = binding.typeAnnotation?.type { read(type) }
+                }
+            } else if let cases = item.decl.as(EnumCaseDeclSyntax.self) {
+                for element in cases.elements {
+                    for parameter in element.parameterClause?.parameters ?? [] { read(parameter.type) }
+                }
+            }
+        }
+        spellings = types
+        let values = associated.values
+        projections = values.sorted()
+        // Swift requires every inherited protocol on a conditional conformance.
+        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        var protocols: [String] = []
+        if !values.isEmpty {
+            if declaration.is(StructDeclSyntax.self) { protocols += ["SwiftTLA.FormalRecordValue", "SwiftTLA.TLAValueType"] }
+            protocols += ["SwiftTLA.TLAValueConvertible", "SwiftTLA.TypedExpression", "SwiftTLA.StateExprConvertible"]
+            if !inherited.contains("Hashable") {
+                protocols += ["Swift.Hashable", "Swift.Equatable"]
+            }
+        }
+        additionalProtocols = protocols.map { ", " + $0 }.joined()
+        clause = values.isEmpty ? "" : " where " + projections.map {
+            "\($0): Swift.Hashable & SwiftTLA.TLAValueType"
+        }.joined(separator: ", ")
+    }
+}
+
 public protocol RecordValueExpansion: ExtensionMacro, MemberMacro {}
 extension RecordValueExpansion {
     public static func expansion(
@@ -13,16 +101,17 @@ extension RecordValueExpansion {
         in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
+        let bounds = ReceiverValueRequirements(record, context: context)
         let access = accessPrefix(for: record, in: context)
         let declarations = try recordFields(record)
         let parameters = declarations.enumerated().map { index, field in
-            "`\(field.name)` _field\(index): some SwiftTLA.TypedExpression<\(field.type)>"
+            "`\(field.name)` _field\(index): some SwiftTLA.TypedExpression<\(bounds.expressionType(field.type))>"
         }.joined(separator: ", ")
         let fields = declarations.enumerated().map { index, field in
             ".init(name: \(String(reflecting: field.name)), value: _field\(index).stateExpr)"
         }.joined(separator: ", ")
         return [DeclSyntax("""
-        \(raw: access)static func expression(\(raw: parameters)) -> SwiftTLA.Expr<Self> {
+        \(raw: access)static func expression(\(raw: parameters)) -> SwiftTLA.Expr<Self>\(raw: bounds.clause) {
             SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [\(raw: fields)])))
         }
         """)]
@@ -91,10 +180,11 @@ extension RecordValueExpansion {
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
         guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
+        let bounds = ReceiverValueRequirements(record, context: context)
         let access = accessPrefix(for: record, in: context)
         let fields = try recordFields(record).map(\.name)
         return [try ExtensionDeclSyntax("""
-        extension \(type): SwiftTLA._GeneratedRecordValue {
+        extension \(type): SwiftTLA._GeneratedRecordValue\(raw: bounds.additionalProtocols)\(raw: bounds.clause) {
             \(raw: nativeRecordValueMembers(fields: fields, access: access))
             \(raw: memberwiseIdentity(fields: fields, access: access))
         }

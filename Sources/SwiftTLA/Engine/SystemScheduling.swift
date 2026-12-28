@@ -2928,30 +2928,7 @@ struct SystemScheduling {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`input` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`accept` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`refuse` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`routeReturn` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answer` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`enable` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`disable` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`pick` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -3176,18 +3153,18 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("5e566e25490e08092bd1fdc3978cc6e354f1a9cddbcf64b7fe1f4fa31efdc94d", _build, [])
+        return ("26ae4d1cb88ec7fe0e2aa9040d940d0434945468d57d981d798fd64d4e3f9f07", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "SystemScheduling",
-            outputs: [],
-            actions: ["input": .init(emits: [], calls: []), "accept": .init(emits: [], calls: []), "refuse": .init(emits: [], calls: []), "routeReturn": .init(emits: [], calls: []), "answer": .init(emits: [], calls: []), "enable": .init(emits: [], calls: []), "disable": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "SystemScheduling",
+        outputs: [],
+        actions: ["input": .init(emits: [], calls: []), "accept": .init(emits: [], calls: []), "refuse": .init(emits: [], calls: []), "routeReturn": .init(emits: [], calls: []), "answer": .init(emits: [], calls: []), "enable": .init(emits: [], calls: []), "disable": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -3257,4 +3234,10 @@ extension SystemScheduling: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension SystemScheduling: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension SystemScheduling: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension SystemScheduling: SwiftTLA._SaysOutputs {
 }

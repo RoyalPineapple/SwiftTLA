@@ -132,6 +132,15 @@ extension Gate {
 }
 
 extension Gate.ModelHeader {
+    /// An imported specialization may need access to these private methods.
+    /// This is a declaration surface only. The client plan selects the calls.
+    package func steps(in model: StructDeclSyntax) -> [FunctionDeclSyntax] {
+        model.memberBlock.members.compactMap { item in
+            guard let method = item.decl.as(FunctionDeclSyntax.self), method.attributes.has(Vocabulary.step) else { return nil }
+            return method
+        }
+    }
+
     package func action(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Gate.ActionHeader? {
         inputs.actions[Gate.Inputs.key(method, in: model)]?.bound(to: method)
     }

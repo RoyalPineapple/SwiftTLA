@@ -1927,11 +1927,11 @@ package struct InitializationCertificate {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "InitializationCertificate",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "InitializationCertificate",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2002,4 +2002,10 @@ extension InitializationCertificate: SwiftTLA._LinkedModel, SwiftTLA._LinkedComp
 }
 
 extension InitializationCertificate: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension InitializationCertificate: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension InitializationCertificate: SwiftTLA._SaysOutputs {
 }

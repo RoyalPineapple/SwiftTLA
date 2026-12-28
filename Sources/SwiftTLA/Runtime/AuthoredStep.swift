@@ -253,7 +253,12 @@ final class _AuthoredAssertions: Sendable {
     static let written = Locked<Set<String>>([])
 }
 
-extension CheckableModel {
+/// Assertions in authored code apply before a generic declaration acquires
+/// a checking machine. A bound specialization uses the same witness.
+@_documentation(visibility: internal)
+public protocol _AuthoredStepAssertions {}
+
+extension _AuthoredStepAssertions {
     /// `assert` in a model: the check sees a false condition and reports it, and a running app stops at it, in every
     /// build. Swift's `assert`, which stops only debug builds, is `Swift.assert`, which a model does not use.
     @_transparent

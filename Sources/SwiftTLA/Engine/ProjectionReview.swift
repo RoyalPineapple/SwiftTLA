@@ -2274,24 +2274,7 @@ package struct ProjectionReview {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`scanInitial` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`scanEdge` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerTransition` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerFairness` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`answerFairBehavior` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -2439,18 +2422,18 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("f8b6b6ff2e191b16eab3bacd037f1ed94657ff135887033f888c9e6730388f5b", _build, [])
+        return ("c3ca0b21215b9c9d05edf3e680812f85e332320b508f64014f95935f9db87ae9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ProjectionReview",
-            outputs: [],
-            actions: ["scanInitial": .init(emits: [], calls: []), "scanEdge": .init(emits: [], calls: []), "answerTransition": .init(emits: [], calls: []), "answerFairness": .init(emits: [], calls: []), "answerFairBehavior": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "ProjectionReview",
+        outputs: [],
+        actions: ["scanInitial": .init(emits: [], calls: []), "scanEdge": .init(emits: [], calls: []), "answerTransition": .init(emits: [], calls: []), "answerFairness": .init(emits: [], calls: []), "answerFairBehavior": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2518,4 +2501,10 @@ extension ProjectionReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ProjectionReview: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ProjectionReview: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ProjectionReview: SwiftTLA._SaysOutputs {
 }

@@ -1120,12 +1120,7 @@ package struct ExactExplorationVerdict {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`assess` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1276,18 +1271,18 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("cc041d43f5ba182d33554300f1246bc48774696a014ff4ebc09b07f891346c53", _build, [])
+        return ("f21e09eebc3579725962994d10f577f6b608a6aeb25a1a6f29054eb0b455971c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ExactExplorationVerdict",
-            outputs: [],
-            actions: ["assess": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "ExactExplorationVerdict",
+        outputs: [],
+        actions: ["assess": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1346,4 +1341,10 @@ extension ExactExplorationVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedCompos
 }
 
 extension ExactExplorationVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ExactExplorationVerdict: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension ExactExplorationVerdict: SwiftTLA._SaysOutputs {
 }

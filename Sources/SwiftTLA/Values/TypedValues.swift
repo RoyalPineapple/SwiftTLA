@@ -11,23 +11,42 @@ extension NoneEncodedOptionalElement where Self: TLAValueType {
   }
 }
 
-extension Optional: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Wrapped: NoneEncodedOptionalElement & TLAValueType {
+extension Optional: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Wrapped: TLAValueType {
+  // Marked enums use the upstream string. Ordinary optionals use the model
+  // atom already used by the checker, keeping present values unchanged.
+  private static var markedEnum: (any (NoneEncodedOptionalElement & TLAValueType).Type)? {
+    Wrapped.self as? any (NoneEncodedOptionalElement & TLAValueType).Type
+  }
+  private static var missingValue: TLAValue { markedEnum == nil ? .constant("None") : .string("none") }
+
   public static var defaultValue: Self { nil }
   public static var formalValueShape: FormalValueShape {
-    .finite(typeName: "\(Wrapped.self)?", values: [.string("none")] + Wrapped.allCases.map(\.tlaValue))
+    let absent = FormalValueShape.finite(typeName: "\(Wrapped.self)?", values: [missingValue])
+    if let markedEnum, case .finite(_, let cases) = markedEnum.presentValueShape {
+      return .finite(typeName: "\(Wrapped.self)?", values: [missingValue] + cases)
+    }
+    return .union(absent, Wrapped.formalValueShape)
   }
-  public var tlaValue: TLAValue { map(\.tlaValue) ?? .string("none") }
+  public var tlaValue: TLAValue { map(\.tlaValue) ?? Self.missingValue }
   public var sourceIssue: SourceModelIssue? {
-    if Wrapped.allCases.contains(where: { $0.tlaValue == .string("none") }) {
+    if let marked = Self.markedEnum {
+      if marked.presentValueShape.accepts(.string("none")) {
+        return .formalDeclaration(kind: "optional", name: String(describing: Wrapped.self),
+          problem: "a wrapped value uses the reserved formal string \"none\"")
+      }
+    } else if Wrapped.formalValueShape.accepts(.constant("None")) {
       return .formalDeclaration(kind: "optional", name: String(describing: Wrapped.self),
-        problem: "a wrapped value uses the reserved formal string \"none\"")
+        problem: "a wrapped value uses the reserved formal model value None")
     }
     return flatMap(\.sourceIssue)
   }
   public init?(formalValue: TLAValue) {
-    if formalValue == .string("none") { self = nil }
-    else if let value = Wrapped(formalValue: formalValue), value.preservesFormalValue(formalValue) { self = value }
-    else { return nil }
+    if formalValue == Self.missingValue {
+      self = nil
+    } else {
+      guard let value = Wrapped(formalValue: formalValue), value.preservesFormalValue(formalValue) else { return nil }
+      self = value
+    }
     guard sourceIssue == nil else { return nil }
   }
 }

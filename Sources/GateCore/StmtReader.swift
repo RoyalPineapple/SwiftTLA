@@ -18,33 +18,63 @@ struct StmtReader {
         try readBody(block, &scope, skipping: skipping, returning: nil).statements
     }
 
+    /// Read each source statement once. A dispatch binds its reply in each arm,
+    /// so the checked suffix (including the process exit) belongs inside each arm.
+    struct Block {
+        var prefix: [Stmt] = []
+        var assigned = false
+        var calls: [(prefix: [Stmt], call: ReplyDispatch)] = []
+
+        func followed(by suffix: [Stmt]) -> [Stmt] {
+            var result = prefix + suffix
+            for (before, call) in calls.reversed() {
+                result = before + call.followed(by: result)
+            }
+            return result
+        }
+    }
+
+    func statements<Items: Sequence>(_ items: Items, _ scope: inout Scope, step: Bool = false) throws(Refusal) -> Block
+    where Items.Element == CodeBlockItemSyntax {
+        var block = Block()
+        var progress = Progress(helpers: helpers)
+        for item in items {
+            var reply: ReplyDispatch?
+            let read = try statement(item, &scope, reply: &reply)
+            if step, let late = Self.lateWhen(read, &progress, choices: false) {
+                if scope.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
+                let at = expressions.span(item)
+                guard late.span.file != at.file || !at.utf8.contains(late.span.utf8.lowerBound) else { throw late }
+                throw Refusal(message: "This call can say no, and the step has already changed the model above it: "
+                    + "Swift makes those changes before the call says no. Call it before the first change, or test "
+                    + "its condition at the top with `try #when`.", span: at)
+            }
+            if let reply {
+                block.calls.append((block.prefix, reply))
+                block.prefix = []
+            } else {
+                block.prefix += read
+            }
+        }
+        block.assigned = progress.assigned
+        return block
+    }
+
     /// `step` is set for the top of an action's body: every refusal there comes before the first write
     /// (`lateWhen`), and a refusal that a call brings in, from a member's action or its holder's `@Outputs(of:)`
     /// method, is reported at the call.
     func readBody(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, step: Bool = false, skipping: Int,
                   returning type: ModelType?) throws(Refusal) -> (statements: [Stmt], result: Expr?) {
         try scope.block { (inner: inout Scope) throws(Refusal) -> ([Stmt], Expr?) in
-            var result: [Stmt] = []
-            var progress = Progress(helpers: helpers)
-            for item in block.dropFirst(skipping).dropLast(type == nil ? 0 : 1) {
-                let read = try statement(item, &inner)
-                if step, let late = Self.lateWhen(read, &progress, choices: false) {
-                    if inner.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
-                    let at = expressions.span(item)
-                    guard late.span.file != at.file || !at.utf8.contains(late.span.utf8.lowerBound) else { throw late }
-                    throw Refusal(message: "This call can say no, and the step has already changed the model above it: "
-                        + "Swift makes those changes before the call says no. Call it before the first change, or test "
-                        + "its condition at the top with `try #when`.", span: at)
-                }
-                result += read
-            }
+            let read = try statements(block.dropFirst(skipping).dropLast(type == nil ? 0 : 1), &inner, step: step)
+            let result = read.followed(by: [])
             guard let type else { return (result, nil) }
             guard let returned = block.last?.item.as(ReturnStmtSyntax.self)?.expression else {
                 throw expressions.refuse(block, "End the action with its typed return value.")
             }
             let value = try expressions.read(returned, &inner, expecting: type)
             guard value.type == type else { throw expressions.refuse(returned, "Return a value of type \(type).") }
-            if step, progress.assigned, progress.asks(value) {
+            if step, read.assigned, Progress(helpers: helpers).asks(value) {
                 throw Refusal(message: Self.enabledAfterAssignment, span: expressions.span(returned), evidence: .writeOrder)
             }
             return (result, value)
@@ -337,6 +367,11 @@ struct StmtReader {
         + "makes the changes above it before it says no. Move the check above them, or test its condition at the top."
 
     func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        var reply: ReplyDispatch?
+        return try statement(item, &scope, reply: &reply)
+    }
+
+    private func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope, reply: inout ReplyDispatch?) throws(Refusal) -> [Stmt] {
         let at = expressions.span(item)
         // A `#oneOf` inside an assignment or a call picks before the statement: the pick is not a write.
         if let expression = item.item.as(ExprSyntax.self), !expression.is(IfExprSyntax.self), !expression.is(SwitchExprSyntax.self),
@@ -351,11 +386,17 @@ struct StmtReader {
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
             if let pick = try choice(value, as: name, expecting: expected, &scope) { return pick.statements }
-            if let made = try memberValue(value, &scope) {
+            if let made = try memberValue(value, binding: name, reply: &reply, &scope) {
                 guard expected == nil || made.value.type == expected else {
                     throw expressions.refuse(value, "This action returns \(made.value.type), not \(expected.map { "\($0)" } ?? "").")
                 }
                 return made.statements + [.local(scope.bind(name, made.value.type, at: at), made.value, at)]
+            }
+            if let reply {
+                guard expected == nil || expected == reply.type else {
+                    throw expressions.refuse(value, "Keep the receiver's own reply type.")
+                }
+                return reply.followed(by: [])
             }
             let read = try expressions.read(value, &scope, expecting: expected)
             return [.local(scope.bind(name, read.type, at: at), read, at)]
@@ -778,6 +819,11 @@ struct TypeReader {
     }
 
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let path = node.as(MemberTypeSyntax.self), path.genericArgumentClause == nil,
+           let base = path.baseType.as(IdentifierTypeSyntax.self), base.genericArgumentClause == nil,
+           let type = expressions.aliases[Name.unescaped(base.name.text) + "." + Name.unescaped(path.name.text)] {
+            return type
+        }
         if let model = Gate.memberIDArgument(in: node)?.as(IdentifierTypeSyntax.self), model.genericArgumentClause == nil {
             let root = node.is(MemberTypeSyntax.self) ? "SwiftTLA" : "MemberID"
             if expressions.enums[root] == nil, expressions.records[root] == nil, expressions.aliases[root] == nil,

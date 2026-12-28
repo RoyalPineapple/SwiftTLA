@@ -15,6 +15,9 @@ struct OwnedMoveTests {
         let report = try await #check(MoveRoom.self, claims: \.consumesOne)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
+        let bound = try await #check(MoveRoom.self, claims: \.boundPair)
+        #expect(bound.outcome == .held)
+        #expect(bound.distinctStates == 2)
 
         var broken: SwiftTLATesting.CheckReport?
         try await withKnownIssue {

@@ -15,11 +15,23 @@ public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind), named(==))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
 
+@attached(member, names: named(expression))
+@attached(extension, conformances: _GeneratedRecordValue,
+          FormalRecordValue, TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable,
+          names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName),
+          named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind), named(==))
+public macro _TLAReceiverRecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
+
 /// The formal value of an enum whose cases carry payloads: a record tagged with the case name. Each case with a
 /// payload also gets a symbolic constructor accepting typed payload expressions.
 @attached(member, names: arbitrary)
 @attached(extension, conformances: TLAValueType, names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
 public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
+
+@attached(member, names: arbitrary)
+@attached(extension, conformances: TLAValueType,
+          TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable, names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
+public macro _TLAReceiverVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 
 /// A struct or enum that models in other modules use: declare it once, in a module the models' plugin links
 /// (`@TLAModelPlugin(Node.self, ...)`). A model names it as it names its own nested types, and two models that share it

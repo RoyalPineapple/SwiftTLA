@@ -43,6 +43,11 @@ struct ModelReader {
     var imports: [SharedTypes] = []
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
+    var boundValues: [String: ModelType] = [:]
+    private(set) var receiverValues: [String: [Gate.Result.StoredFamily]] = [:]
+    typealias Template = (declaration: StructDeclSyntax, header: Gate.ModelHeader, receivers: [SyntaxIdentifier: String])
+    /// Lookup uses the declaring module. Resolve payloads in the enclosing specialization.
+    var templates: [String: Template] = [:]
     /// The models already read, by type name, as a refinement names them.
     var targets: [String: Model] = [:]
 
@@ -78,6 +83,64 @@ struct ModelReader {
         expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
         expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
+        for parameter in header.valueParameters {
+            guard let actual = boundValues[parameter] else {
+                refusals.append(expressions.refuse(declaration.name, "Supply the concrete stored type for '\(parameter)'."))
+                return nil
+            }
+            expressions.aliases[parameter] = actual
+        }
+        // A consumer names the actor's public input and the bound holder's
+        // nested values through the specialization it actually holds.
+        for role in members.keys.sorted() {
+            guard let child = members[role] else { continue }
+            for (qualified, value) in child.boundSurface {
+                if let old = expressions.aliases[qualified], old != value {
+                    refusals.append(expressions.refuse(declaration.name, "Ambiguous nested type '\(qualified)'."))
+                    return nil
+                }
+                expressions.aliases[qualified] = value
+            }
+        }
+
+        var payloadMembers: [PayloadBinding: Member] = [:]
+        let stored = Set(header.projections(in: declaration, includingPayloads: true))
+        for parameter in header.modelParameters {
+            let input = parameter + ".Input", reply = parameter + ".Reply", output = parameter + ".Output"
+            guard let member = members[parameter] else {
+                refusals.append(expressions.refuse(declaration.name, "Supply the concrete receiver for '\(parameter)'."))
+                return nil
+            }
+            if stored.contains(parameter + ".StepInput") || stored.contains(parameter + ".StepReply") {
+                if member.requests.cases.isEmpty {
+                    refusals.append(expressions.refuse(declaration.name, "The receiver has no public actions."))
+                    return nil
+                }
+                if let issue = member.stepValueIssue {
+                    refusals.append(expressions.refuse(declaration.name, issue))
+                    return nil
+                }
+            }
+            if stored.contains(parameter + ".StepInput") {
+                receiverValues[parameter, default: []].append(.init(
+                    role: "StepInput", shape: member.requests, needsHash: member.authored != member.model.actions.count))
+            }
+            if stored.contains(parameter + ".StepReply") {
+                receiverValues[parameter, default: []].append(.init(role: "StepReply", shape: member.replies, needsHash: true))
+            }
+            expressions.receivers[parameter] = member
+            expressions.aliases[input] = .enumeration(member.requests)
+            expressions.aliases[reply] = .enumeration(member.replies)
+            if let field = member.outputs, case .array(let event) = member.model.fields[field.index].type {
+                expressions.aliases[output] = event
+                if stored.contains(output), case .enumeration(let events) = event {
+                    receiverValues[parameter, default: []].append(.init(role: events.name, shape: events, needsHash: false))
+                }
+            } else if stored.contains(output) {
+                refusals.append(expressions.refuse(declaration.name, "This receiver has no storable output cases."))
+                return nil
+            }
+        }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
@@ -110,6 +173,7 @@ struct ModelReader {
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
         var settings: [Model.Setting] = []
+        var directSettings: [(name: String, type: TypeSyntax)] = []
         let initialization: Gate.Initialization
         do { initialization = try header.initialization(in: declaration) } catch {
             refusals.append(expressions.refuse(error.source, error.message))
@@ -128,27 +192,39 @@ struct ModelReader {
         var claimIndices: [Int: Int] = [:]
         var checks: [SyntaxIdentifier: Gate.CheckingDeclaration] = [:]
         var projections: [SyntaxIdentifier: Gate.RefinementDeclaration] = [:]
+        typealias Constructor = (type: String, settings: [[String]: LabeledExprSyntax])
         struct Declared {
             let name: String, field: FieldID, member: Member, node: VariableDeclSyntax
             var capacity: Int?
             var queues: Held.Queues?
             /// Copies of the member keyed by `MemberID`, rather than one member.
             var copies = false
-            var constructor: FunctionCallExprSyntax?
+            var constructor: Constructor?
         }
         var owned: [Declared] = []
         var requirements = attachedLinks.mapValues(\.trimmedDescription)
         var bindings: [String: [String: String]] = [:]
         /// One immutable binding map for a constructed member role. A copy's
         /// runtime ID does not change the service referenced by its constructor.
-        func links(_ made: FunctionCallExprSyntax, of member: Member, role: String) throws(Refusal) -> [String: String] {
+        func bind(_ made: FunctionCallExprSyntax, of member: Member, role: String) throws(Refusal)
+            -> (links: [String: String], settings: [[String]: LabeledExprSyntax]) {
+            var arguments: [[String]: LabeledExprSyntax] = [:]
             var resolved: [String: String] = [:]
             var supplied: Set<String> = []
             for argument in made.arguments {
                 guard let label = argument.label?.text, supplied.insert(label).inserted else {
                     throw expressions.refuse(argument, "Give each constructor argument its declared label once.")
                 }
-                if member.model.settings.contains(where: { $0.name.swift == label }) { continue }
+                if let child = member.suppliedRoles[label] {
+                    try child.bind(argument, at: [label], in: expressions, to: &arguments)
+                    continue
+                }
+                if member.model.settings.indices.contains(where: {
+                    member.settingPaths[$0] == nil && member.model.settings[$0].name.swift == label
+                }) {
+                    arguments[[label]] = argument
+                    continue
+                }
                 guard let link = Gate.LinkedBinding(argument), let expected = member.requirements[link.label],
                       resolved[link.label] == nil, link.target != role, header.members.linkedNames.contains(link.target),
                       declaration.memberBlock.members.contains(where: {
@@ -165,7 +241,7 @@ struct ModelReader {
             guard resolved.count == member.requirements.count else {
                 throw expressions.refuse(made, "Supply every required @Linked argument of '\(member.model.name.swift)'.")
             }
-            return resolved
+            return (resolved, arguments)
         }
 
         // Stored properties first, so a body can name a property declared below it.
@@ -189,7 +265,7 @@ struct ModelReader {
                     if let role = header.memberRoles[index] {
                         let member: Member
                         let key: ModelType?
-                        var constructor: FunctionCallExprSyntax?
+                        var constructor: Constructor?
                         if let copy = header.copyType(of: name) {
                             guard let held = copy.as(IdentifierTypeSyntax.self), held.genericArgumentClause == nil else {
                                 throw expressions.refuse(copy, "Name the model held by these copies.")
@@ -211,14 +287,26 @@ struct ModelReader {
                                 guard let first = constructors.first else {
                                     throw expressions.refuse(variable, "Insert copies with each of their required @Linked arguments.")
                                 }
-                                let routes = try links(first, of: found, role: name)
+                                let routes = try bind(first, of: found, role: name).links
                                 for made in constructors.dropFirst() {
-                                    guard try links(made, of: found, role: name) == routes else {
+                                    guard try bind(made, of: found, role: name).links == routes else {
                                         throw expressions.refuse(made, "Every copy of `\(name)` uses the same service bindings.")
                                     }
                                 }
                                 bindings[name] = routes
                             }
+                        } else if initialization.initializer == nil, let supplied = header.suppliedType(at: index) {
+                            let parameter = Name.unescaped(supplied.name.text)
+                            if let clause = supplied.genericArgumentClause {
+                                member = try payloadMember(parameter, clause: clause, in: expressions, cache: &payloadMembers)
+                            } else {
+                                guard let concrete = members[parameter], concrete.requirements.isEmpty else {
+                                    throw expressions.refuse(variable, "Supply a concrete model with no required links for '\(parameter)'.")
+                                }
+                                member = concrete
+                            }
+                            key = nil
+                            bindings[name] = [:]
                         } else {
                             let assigned = initialization.members[Name.unescaped(name)]
                             guard binding.initializer == nil || assigned == nil else {
@@ -238,8 +326,9 @@ struct ModelReader {
                             guard let found = members[type] else {
                                 throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
                             }
-                            bindings[name] = try links(made, of: found, role: name)
-                            constructor = made
+                            let bound = try bind(made, of: found, role: name)
+                            bindings[name] = bound.links
+                            constructor = (type, bound.settings)
                             member = found
                             key = nil
                         }
@@ -291,7 +380,9 @@ struct ModelReader {
                         scope.declare(constant: name, read.type)
                         continue
                     case .setting:
-                        guard let declared else { throw expressions.refuse(variable, "Write the type: `let \(name): Type`.") }
+                        guard let declared, let syntax = binding.typeAnnotation?.type else {
+                            throw expressions.refuse(variable, "Write the type: `let \(name): Type`.")
+                        }
                         var given: Expr?
                         if let text = values[name] {
                             // A bad value is reported and the setting stays, so nothing else is refused for it.
@@ -313,6 +404,7 @@ struct ModelReader {
                             }
                             domain = values
                         }
+                        directSettings.append((label.unescapedSwift, syntax))
                         settings.append(.init(name: label, type: declared, value: given, span: at, domain: domain))
                         scope.declare(setting: name, declared)
                         continue
@@ -432,10 +524,10 @@ struct ModelReader {
         var refinements: [Model.Refinement] = []
         /// `@Refinement var name: Target { Target(setting: value, ..., field: value, ...) }`.
         var helpers: [Model.Helper?] = []
-        func fixed(_ expression: Expr) -> Bool {
+        func readsOnlyValues(_ expression: Expr, allowingFields: Bool = false) -> Bool {
             var pending = [expression], seen: Set<Int> = []
             while let next = pending.popLast() {
-                guard next.readFields.isEmpty, next.queriedActions.isEmpty else { return false }
+                guard allowingFields || next.readFields.isEmpty, next.queriedActions.isEmpty else { return false }
                 for index in next.calledHelpers where seen.insert(index).inserted {
                     guard helpers.indices.contains(index), let helper = helpers[index] else { return false }
                     pending.append(helper.value)
@@ -520,7 +612,7 @@ struct ModelReader {
                 guard read.type == part.type || (projecting && read.type.canProject(to: part.type)) else {
                     throw expressions.refuse(argument.expression, "`\(part.name)` is \(part.type), not \(read.type).")
                 }
-                if part.slot < target.settings.count && !fixed(read) {
+                if part.slot < target.settings.count && !readsOnlyValues(read) {
                     throw expressions.refuse(argument.expression, "A setting of the simpler model must stay fixed throughout the run.")
                 }
                 values[part.slot] = read
@@ -558,6 +650,11 @@ struct ModelReader {
         // Each member: its helpers and claims carried in, and its starting state.
         let staticReads = Self.typeMemberReads(in: declaration)
         var holding = Holding()
+        let settingFields = Set(settings.map { $0.name.unescapedSwift })
+        var memberSettings: [Gate.MemberSettings] = []
+        var suppliedPaths: [Int: [String]] = [:]
+        var suppliedRoles: [String: Member.SuppliedRole] = [:]
+        holding.modelRoles = Set(header.members.targets.compactMap { $0.value.receiver == nil ? nil : $0.key })
         holding.requiredLinks = requirements.compactMapValues { members[$0] }
         var refusedMember = false
         for declared in owned {
@@ -588,25 +685,47 @@ struct ModelReader {
                     constants.append(.init(name: Name(label, tla: tla), value: constant.value, span: constant.span))
                     scope.declare(constant: label, constant.type)
                 }
-                if !member.model.settings.isEmpty {
-                    guard let made = declared.constructor else {
-                        throw expressions.refuse(node, "Construct the configured model with each of its settings.")
+                if declared.constructor == nil, !declared.copies, queues == nil, !header.modelParameters.isEmpty {
+                    suppliedRoles[name] = Member.SuppliedRole(member)
+                }
+                // A supplied role can have an empty configuration. Its constructor
+                // still needs the checked projection, which in that case returns .init().
+                if !member.model.settings.isEmpty || !member.suppliedRoles.isEmpty {
+                    var projection = declared.constructor.flatMap { call -> Gate.MemberSettings? in
+                        guard !member.suppliedRoles.isEmpty else { return nil }
+                        return .init(role: name, type: call.type, fields: settingFields)
                     }
-                    for setting in member.model.settings {
-                        guard let argument = made.arguments.first(where: { $0.label?.text == setting.name.swift }) else {
-                            throw expressions.refuse(made, "Supply the member's `\(setting.name.swift)` setting.")
+                    for (index, setting) in member.model.settings.enumerated() {
+                        let address = member.settingPaths[index] ?? [setting.name.swift]
+                        let label = Name("\(name).\(setting.name.swift)", tla: "\(name)_\(setting.name.tla ?? setting.name.swift)")
+                        guard let made = declared.constructor else {
+                            // A supplied value brings its settings with it. Keep separate constants for distinct roles.
+                            guard !declared.copies, queues == nil, !header.modelParameters.isEmpty else {
+                                throw expressions.refuse(node, "Construct the configured model with each of its settings.")
+                            }
+                            let id = SettingID(settings.count)
+                            suppliedPaths[id.index] = [name] + address
+                            settings.append(.init(name: label, type: setting.type, value: nil, span: at))
+                            scope.declare(setting: label.swift, setting.type)
+                            held.settings.append(.setting(id, setting.type, at: at))
+                            continue
+                        }
+                        guard let argument = made.settings[address] else {
+                            throw expressions.refuse(node, "Supply the member's '\(setting.name.swift)' setting.")
                         }
                         let value = try expressions.read(argument.expression, &scope, expecting: setting.type)
-                        guard value.type == setting.type, fixed(value) else {
+                        guard value.type == setting.type, readsOnlyValues(value) else {
                             throw expressions.refuse(argument, "A member's setting is a fixed \(setting.type) value.")
                         }
+                        projection?.leaves.append((address, Gate.settingValue(argument.expression,
+                            fields: settingFields, reading: "_configuration")))
                         // Give the constructor's fixed expression one checked definition.
-                        let label = Name("\(name).\(setting.name.swift)", tla: "\(name)_\(setting.name.tla ?? setting.name.swift)")
                         let id = ConstantID(constants.count)
                         constants.append(.init(name: label, value: value, span: value.span))
                         scope.declare(constant: label.swift, value.type)
                         held.settings.append(.constant(id, value.type, at: value.span))
                     }
+                    if let projection { memberSettings.append(projection) }
                     for (index, setting) in member.model.settings.enumerated() {
                         guard let domain = setting.domain else { continue }
                         let allowed = held.carried(domain, &scope)
@@ -623,13 +742,14 @@ struct ModelReader {
                     throw expressions.refuse(node, "A member that queries its own actions cannot move those queries into a holder.")
                 }
                 let outputs = member.outputs.map(\.index)
-                for helper in member.model.helpers {
+                for (index, helper) in member.model.helpers.enumerated() {
                     guard !declared.copies else { throw expressions.refuse(node, "A member with helpers is not exported in copies yet.") }
                     guard outputs.map({ !helper.value.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(helper.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
                     let label = "\(name).\(helper.name.swift)"
-                    scope.declare(helper: .init(name: label, labels: nil, types: helper.parameters.map(\.type), result: helper.value.type))
+                    let labels = queues == nil ? member.queries[index] : nil
+                    scope.declare(helper: .init(name: label, labels: labels, types: helper.parameters.map(\.type), result: helper.value.type))
                     helpers.append(.init(name: Name(label, tla: "\(name)_\(helper.name.tla ?? helper.name.swift)"), parameters: helper.parameters,
                         value: held.carried(helper.value, parameters: helper.parameters, &scope), span: helper.span))
                 }
@@ -766,6 +886,7 @@ struct ModelReader {
         var processFunctions: [FunctionDeclSyntax] = []
         var stepFunctions: [String: FunctionDeclSyntax] = [:]
         var procedureFunctions: [String: FunctionDeclSyntax] = [:]
+        var queries: [Int: [String?]] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         let libraries = LibraryReader(shared).used(by: declaration)
         var owners: [SyntaxIdentifier: String] = [:]
@@ -866,6 +987,10 @@ struct ModelReader {
             for parameter in function.signature.parameterClause.parameters {
                 labels.append(parameter.firstName.text == "_" ? nil : parameter.firstName.text)
                 parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
+            }
+            if owners[function.id] == nil, function.modifiers.contains(where: { $0.name.text == "public" }),
+                !function.modifiers.contains(where: { $0.name.text == "static" }) {
+                queries[helpers.count] = labels
             }
             signatures[helpers.count] = parameters
             let name = (owners[function.id].map { $0 + "." } ?? "") + function.name.text
@@ -1171,7 +1296,7 @@ struct ModelReader {
         checkHelpers()
 
         for shape in ownProcesses.map(\.shape) {
-            guard case .members(let members)? = shape.family?.domain, !fixed(members) else { continue }
+            guard case .members(let members)? = shape.family?.domain, !readsOnlyValues(members) else { continue }
             refusals.append(expressions.refuse(shape.process.signature.parameterClause,
                 "A process family's members come from constants and settings, not state."))
         }
@@ -1222,15 +1347,8 @@ struct ModelReader {
             reader.readsPrevious = true
             scope.parameters = []
             let read = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
-            // A helper or computed property reads the state it is called in, which a claim about moves leaves unclear.
-            func asksElsewhere(_ expression: Expr) -> Bool {
-                if case .call = expression.kind { return true }
-                if case .enabled = expression.kind { return true }
-                return expression.children.contains(where: asksElsewhere)
-            }
-            if asksElsewhere(read) {
-                throw expressions.refuse(variable, "A check that reads `previous` reads stored properties only, for now: "
-                    + "write the computed property or helper out in the check.")
+            guard readsOnlyValues(read, allowingFields: true) else {
+                throw expressions.refuse(variable, "A move invariant cannot ask which actions are enabled.")
             }
             let types = fields.map(\.type)
             let swapped = read.moved(Move(
@@ -1265,7 +1383,7 @@ struct ModelReader {
                 throw expressions.refuse(body, Gate.PerIdClaim.form)
             }
             let span = expressions.span(variable)
-            guard fixed(ids) == isFixed else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+            guard readsOnlyValues(ids) == isFixed else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
             let domain: Model.Domain
             if isFixed {
                 domain = .members(ids)
@@ -1382,7 +1500,7 @@ struct ModelReader {
             // An assumption is about the constants and settings: it is asked once, before any state.
             if role == .assumption {
                 checkHelpers()
-                guard fixed(condition) else {
+                guard readsOnlyValues(condition) else {
                     throw expressions.refuse(body,
                         "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
                 }
@@ -1942,7 +2060,7 @@ struct ModelReader {
                 guard parameters.count == 1, let parameter = parameters.first, let body = function.body else {
                     throw expressions.refuse(function, "A fairness method takes one participant.")
                 }
-                if case .members(let values) = parameter.domain, !fixed(values) {
+                if case .members(let values) = parameter.domain, !readsOnlyValues(values) {
                     throw expressions.refuse(function, "The population of a fairness group stays fixed.")
                 }
                 promises.append(try expressions.fairnessRule(body.statements, check: check, parameter: parameter,
@@ -2042,6 +2160,7 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            member.queries = queries
             member.enabledSites = expressions.selectedTurns
             member.queriedSites = expressions.selectedTurns.filter { queriedTurns.contains($0.site.action) }
             // The held-turn descriptor numbers the holder's own box first, then its roles
@@ -2054,6 +2173,28 @@ struct ModelReader {
                 messages: messages, roles: roles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
+            member.memberSettings = memberSettings
+            member.settingPaths = suppliedPaths
+            member.directSettings = directSettings
+            member.suppliedRoles = suppliedRoles
+            member.payloadTypes = header.valueParameters.compactMap { boundValues[$0] }
+            if !header.modelParameters.isEmpty {
+                for parameter in header.modelParameters {
+                    guard let target = members[parameter] else { continue }
+                    member.boundSurface[target.requests.name] = .enumeration(target.requests)
+                    member.boundSurface[target.replies.name] = .enumeration(target.replies)
+                }
+                for item in nested where !item.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) {
+                    if let type = expressions.enums[item.name.text] {
+                        member.boundSurface[name.unescapedSwift + "." + Name.unescaped(item.name.text)] = .enumeration(type.type)
+                    }
+                }
+                for item in ownStructs where !item.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) {
+                    if let type = expressions.records[item.name.text] {
+                        member.boundSurface[name.unescapedSwift + "." + Name.unescaped(item.name.text)] = .record(type)
+                    }
+                }
+            }
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
             member.pendingCalls = pendingCalls

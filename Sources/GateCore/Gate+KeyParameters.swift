@@ -2,16 +2,23 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension Gate {
-    /// An equality-only key can be renamed without changing a step. An
-    /// ordering, arithmetic or another constraint would invalidate that rule.
-    static func keyParameters(_ declaration: StructDeclSyntax) throws(HeaderError) -> [String] {
-        guard let clause = declaration.genericParameterClause else { return [] }
+    /// One reading of the declaration supplies both type resolution and specialization.
+    package struct TypeParameters: Sendable {
+        package var keys: [String] = []
+        package var values: [String] = []
+        package var models: [String] = []
+        package var isTemplate: Bool { !values.isEmpty || !models.isEmpty }
+    }
+
+    package static func typeParameters(_ declaration: StructDeclSyntax) throws(HeaderError) -> TypeParameters {
+        var parameters = TypeParameters()
+        guard let clause = declaration.genericParameterClause else { return parameters }
         if let condition = clause.genericWhereClause ?? declaration.genericWhereClause {
             throw HeaderError(
-                message: "A model's type parameters take no where clause: declare each one as <Key: TLAKey>.",
+                message: "A model's type parameters take no where clause. Put TLAKey, Sendable or Model on each parameter.",
                 source: condition)
         }
-        var names: [String] = []
+        var declared: Set<String> = []
         for parameter in clause.parameters {
             let name = Name.unescaped(parameter.name.text)
             guard parameter.specifier == nil else {
@@ -20,6 +27,17 @@ extension Gate {
                     source: parameter)
             }
             let protocols = parameter.inheritedType.map(protocolNames) ?? []
+            guard declared.insert(name).inserted else {
+                throw HeaderError(message: "Duplicate type parameter \(name).", source: parameter.name)
+            }
+            if protocols == ["Sendable"] {
+                parameters.values.append(name)
+                continue
+            }
+            if protocols == ["Model"] {
+                parameters.models.append(name)
+                continue
+            }
             if protocols.contains("Comparable") {
                 throw HeaderError(
                     message: "A model's type parameter \(name) has no order: declare it TLAKey, without Comparable.",
@@ -27,19 +45,17 @@ extension Gate {
             }
             guard protocols.contains("TLAKey") else {
                 throw HeaderError(
-                    message: "A model's type parameter \(name) must be declared <\(name): TLAKey>.", source: parameter)
+                    message: "A model's type parameter \(name) must be declared <\(name): TLAKey> for a key, "
+                        + "<\(name): Sendable> for a stored value or <\(name): Model> for an owned model.", source: parameter)
             }
             if let extra = protocols.first(where: { $0 != "TLAKey" }) {
                 throw HeaderError(
                     message: "A model's type parameter \(name) supports equality only: declare it TLAKey, without \(extra).",
                     source: parameter)
             }
-            guard !names.contains(name) else {
-                throw HeaderError(message: "Duplicate key parameter \(name).", source: parameter.name)
-            }
-            names.append(name)
+            parameters.keys.append(name)
         }
-        return names
+        return parameters
     }
 
     /// The protocols a constraint names: `A & B` gives both. A spelling that is not a plain, `Swift.`- or

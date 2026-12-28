@@ -18,7 +18,7 @@ extension Gate {
     }
 
     package struct ModelHeader: Sendable {
-        package let name: Name
+        package var name: Name
         package let output: OutputDeclaration?
         /// The model's processes in reading order.
         package let processes: [ProcessHeader]
@@ -28,9 +28,63 @@ extension Gate {
         let members: MemberDeclarations
         package var memberRoles: [Int: MemberRole] { members.roles }
         package var isSystem: Bool { members.isSystem }
+        package func suppliedType(at index: Int) -> IdentifierTypeSyntax? { members.supplied[index] }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
-        package let keyParameters: [String]
+        package let parameters: TypeParameters
+        package var modelParameters: [String] { parameters.models }
+
+        package func storedReceiverAssociatedTypes(in model: StructDeclSyntax) -> [String] {
+            projections(in: model, includingPayloads: false)
+        }
+
+        // Payload bounds belong to their nested declaration. A concrete
+        // binding also needs witnesses for those held by a supplied child.
+        func projections(in model: StructDeclSyntax, includingPayloads: Bool) -> [String] {
+            guard !modelParameters.isEmpty else { return [] }
+            var stored: Set<String> = []
+            func read(_ type: TypeSyntax) {
+                for token in type.tokens(viewMode: .sourceAccurate) {
+                    if let member = token.parent?.as(MemberTypeSyntax.self), member.genericArgumentClause == nil {
+                        stored.insert(member.baseType.trimmedDescription + "." + member.name.text)
+                    }
+                }
+            }
+            func fields(_ items: MemberBlockItemListSyntax) {
+                for property in items.compactMap(Gate.StoredProperty.init) {
+                    if let type = property.binding.typeAnnotation?.type { read(type) }
+                }
+            }
+            fields(model.memberBlock.members)
+            if includingPayloads {
+                let supplied = Set(members.supplied.values.flatMap { child in
+                    (child.genericArgumentClause?.arguments ?? []).compactMap {
+                        $0.argument.as(IdentifierTypeSyntax.self)?.name.text
+                    }
+                })
+                for item in model.memberBlock.members {
+                    if let record = item.decl.as(StructDeclSyntax.self), supplied.contains(record.name.text) {
+                        fields(record.memberBlock.members)
+                    }
+                    if let variant = item.decl.as(EnumDeclSyntax.self), supplied.contains(variant.name.text) {
+                        for cases in variant.memberBlock.members.compactMap({ $0.decl.as(EnumCaseDeclSyntax.self) }) {
+                            for element in cases.elements {
+                                for parameter in element.parameterClause?.parameters ?? [] { read(parameter.type) }
+                            }
+                        }
+                    }
+                }
+            }
+            // Swift permits only the underlying associated types in a where clause.
+            return modelParameters.flatMap { name in
+                ["Input", "Reply", "Output"].compactMap { role in
+                    guard stored.contains(name + "." + role) else { return nil }
+                    return name + (role == "Output" ? "." : ".Step") + role
+                }
+            }
+        }
+        package var keyParameters: [String] { parameters.keys }
+        package var valueParameters: [String] { parameters.values }
     }
 
     /// The model's `@Outputs` enum, declared inside the model's struct.
@@ -91,11 +145,16 @@ extension Gate {
         let output = try outputDeclaration(in: model, names: names)
         var inputs = Inputs()
         let processes = try processHeaders(in: model, inputs: &inputs)
-        let checking = try checks(in: model, inputs: inputs)
+        let parameters = try typeParameters(model)
+        if !parameters.models.isEmpty, let output {
+            throw HeaderError(message: "A generic holder cannot declare its own @Outputs enum until its output type is bound.",
+                source: output.syntax)
+        }
+        let checking = try checks(in: model, inputs: inputs, receivers: parameters.models)
         try checkServices(in: model, processes: processes, holdsMembers: !checking.members.roles.isEmpty)
         return try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
             checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,
-            nextFairness: modelFairness(model), keyParameters: keyParameters(model))
+            nextFairness: modelFairness(model), parameters: parameters)
     }
 
     private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {

@@ -1994,11 +1994,11 @@ package struct DependencyOrder {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "DependencyOrder",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "DependencyOrder",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2067,4 +2067,10 @@ extension DependencyOrder: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension DependencyOrder: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension DependencyOrder: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension DependencyOrder: SwiftTLA._SaysOutputs {
 }
