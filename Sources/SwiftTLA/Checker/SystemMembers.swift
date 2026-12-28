@@ -1446,7 +1446,17 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let machine = try state.machine(as: Machine.self)
             if layout != .flat {
                 if role == "self" {
-                    if layout == .exported { return try machine.exportedProjection(of: machine.snapshot).entries }
+                    if layout == .exported {
+                        // Keep the root's native counters and locals. The composed export
+                        // stores the holder's outputs only in their destinations.
+                        if Machine.SystemEffects.self != NoWiredEffects.self {
+                            var sink = _NativeProjectionCollector(omittingHolderOutputs: true)
+                            if try machine._visitFormalProjection(of: machine.snapshot, into: &sink) {
+                                return try sink.projection().entries
+                            }
+                        }
+                        return try machine.exportedProjection(of: machine.snapshot).entries
+                    }
                     guard case .record(let own) = try machine.embeddedFields() else { throw SystemMachineError.memberMismatch }
                     return try own.fields.map { try layout.entry($0.name, value: $0.value) }
                 }
