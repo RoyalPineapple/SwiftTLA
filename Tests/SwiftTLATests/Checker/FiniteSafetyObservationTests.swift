@@ -367,8 +367,11 @@ struct FiniteSafetyObservationTests {
     func permutedReceipt() throws {
         let checker = TemporalGraphAdapter<Int, Int, Int>(
             graph: .init(count: 2, offsets: [0, 4, 5], targets: [2, 2, 2, 2, 2], initial: [1]),
-            actions: [9, 3, 3, 7, 5], redirects: [1], fairness: [], matches: { $0 == $1 },
-            changes: { before, after, _ in before != after }, actionOrder: { $0 < $1 })
+            actions: [9, 3, 3, 7, 5], redirects: [1], fairness: [],
+            takes: { _, _, _ in
+                Issue.record("No fairness obligation was supplied")
+                return false
+            }, actionOrder: { $0 < $1 })
         var receipt = FiniteSafetyReceipt()
         receipt.record(leaf: 0, state: 2, move: 3)
         let condition = Claim.all([

@@ -67,8 +67,8 @@ struct TemporalTraceEdgeTests {
                                initial: run.starts.map { $0 + 1 })
         let checker = TemporalGraphAdapter<Int, Int, Int>(
             graph: graph, actions: labels.indices.map { $0 + 1 }, redirects: [],
-            fairness: [(1, condition.strong)], matches: { slot, _ in labels[slot - 1] == promised },
-            changes: { from, to, _ in from != to },
+            fairness: [(1, condition.strong)],
+            takes: { slot, source, _ in labels[slot] == promised && source != graph.targets[slot] - 1 },
             actionOrder: { labels[$0 - 1] < labels[$1 - 1] })
         let starts = graph.initial.map { $0 - 1 }
         let reached = states.map(\.reachesOne)
