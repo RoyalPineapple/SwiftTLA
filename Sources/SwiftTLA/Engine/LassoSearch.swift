@@ -1599,8 +1599,8 @@ struct LassoSearch {
         public static var _ownerInputs: [String: String] {
             ["find": "find", "reuse": "reuse"]
         }
-        public static var _ownerHasProcess: Bool {
-            true
+        public static var _ownerTurnCount: Int {
+            1
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -1837,13 +1837,7 @@ struct LassoSearch {
                 }, changes: changes)
         }
         }
-        public static let _wholeTurns: (@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<_SwiftTLASystem>])? = { _ in
-        [
-            (.init(site: 1, action: ._inside_self(.advance)), {
-                    try Model._authoredTurn(1, on: &$0, includeStutters: false)
-                })
-        ]
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -2489,7 +2483,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("4d77bd4f489129dc98a9bcb2608d77163e1be07a90d184210b1b80ecbb53b935", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("dbc2cbe5cb742b184fcb4e55637c65b31aa311a136149571c4545da88bea43e2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

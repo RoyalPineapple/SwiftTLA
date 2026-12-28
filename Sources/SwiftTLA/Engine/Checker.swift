@@ -2448,8 +2448,8 @@ struct Checker {
         public static var _ownerInputs: [String: String] {
             ["scopes": "scopes", "start": "start", "arrive": "arrive", "constraint": "constraint", "identity": "identity", "probed": "probed", "observedBoundary": "observedBoundary", "observedGoals": "observedGoals", "safety": "safety", "evaluationFailed": "evaluationFailed", "checkedStop": "checkedStop", "initialsDone": "initialsDone", "expanded": "expanded", "stepped": "stepped", "checkedPrefix": "checkedPrefix", "judged": "judged", "sealed": "sealed"]
         }
-        public static var _ownerHasProcess: Bool {
-            false
+        public static var _ownerTurnCount: Int {
+            0
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -4425,7 +4425,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("0b4e9342d2fe1f0504cc837c3d3a91df9b56e1f33a0f41abeda536e1a76fba07", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("284570a65a64944fb05e700ac6743e4e40acb318bb852499e26b552da7fb8380", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

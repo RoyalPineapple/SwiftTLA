@@ -986,8 +986,8 @@ struct FairLoopSearch {
         public static var _ownerInputs: [String: String] {
             ["search": "search"]
         }
-        public static var _ownerHasProcess: Bool {
-            true
+        public static var _ownerTurnCount: Int {
+            1
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -1198,13 +1198,7 @@ struct FairLoopSearch {
                 }, changes: changes)
         }
         }
-        public static let _wholeTurns: (@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<_SwiftTLASystem>])? = { _ in
-        [
-            (.init(site: 1, action: ._inside_self(.judgeNext)), {
-                    try Model._authoredTurn(1, on: &$0, includeStutters: false)
-                })
-        ]
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -1684,7 +1678,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("eea06d6f5517b5830da77ac1ee3b8436dad3af62337a8996ba23b382b288c9cd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("f39fd5221eaaaf1bdbf242db12fd073badc9b37b70657ffaf4c8ef41f72a7b60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

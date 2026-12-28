@@ -2218,8 +2218,8 @@ struct TemporalJudge {
         public static var _ownerInputs: [String: String] {
             ["judge": "judge", "evaluated": "evaluated"]
         }
-        public static var _ownerHasProcess: Bool {
-            true
+        public static var _ownerTurnCount: Int {
+            1
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -2514,13 +2514,7 @@ struct TemporalJudge {
                 }, changes: changes)
         }
         }
-        public static let _wholeTurns: (@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<_SwiftTLASystem>])? = { _ in
-        [
-            (.init(site: 1, action: ._inside_self(.advance)), {
-                    try Model._authoredTurn(1, on: &$0, includeStutters: false)
-                })
-        ]
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -3258,7 +3252,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("ebd5d0ca647202afb810360352e949b2fb0b17393617870b7501cef7d2305301", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("99fa34ebe48e5c8fd55152a0cd449feac7211c8c151548aa068183195d30eea7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

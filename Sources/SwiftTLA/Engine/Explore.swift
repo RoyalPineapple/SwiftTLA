@@ -1981,8 +1981,8 @@ struct Explore {
         public static var _ownerInputs: [String: String] {
             ["start": "start", "arrive": "arrive", "constraint": "constraint", "identity": "identity", "reviewMove": "reviewMove", "probed": "probed", "observedGoals": "observedGoals", "safety": "safety", "checkedStop": "checkedStop", "evaluationFailed": "evaluationFailed", "initialsDone": "initialsDone", "expanded": "expanded"]
         }
-        public static var _ownerHasProcess: Bool {
-            false
+        public static var _ownerTurnCount: Int {
+            0
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -3496,7 +3496,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("c99cc72592fdf6c450227b7556dd4c083145739043cbcbbc671e7fbd48463b32", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("ab7433bf79d5197bbe839638aedd834bae5ed67a654bd281ad8ef1c1de0da736", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

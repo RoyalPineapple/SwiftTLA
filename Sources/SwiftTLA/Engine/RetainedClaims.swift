@@ -848,8 +848,8 @@ struct RetainedClaims {
         public static var _ownerInputs: [String: String] {
             ["answerTransition": "answerTransition", "answerCondition": "answerCondition", "answerBehavior": "answerBehavior"]
         }
-        public static var _ownerHasProcess: Bool {
-            true
+        public static var _ownerTurnCount: Int {
+            1
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -1167,13 +1167,7 @@ struct RetainedClaims {
                 }, changes: changes)
         }
         }
-        public static let _wholeTurns: (@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<_SwiftTLASystem>])? = { _ in
-        [
-            (.init(site: 1, action: ._inside_self(.advance)), {
-                    try Model._authoredTurn(1, on: &$0, includeStutters: false)
-                })
-        ]
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -1559,7 +1553,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("c5eb03d3a042b69eb6be2307993ae7e8e05f4b48a2c2769e5c843c45f993f518", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("9628c91ea755ed8dc3fe30025aefb6b35c856fb32cb907f88dd04c0dba51c7ce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1406,8 +1406,8 @@ struct ArrivalReview {
         public static var _ownerInputs: [String: String] {
             ["beginInitial": "beginInitial", "arrive": "arrive", "constraint": "constraint", "identity": "identity", "reviewMove": "reviewMove", "probed": "probed", "observedGoal": "observedGoal", "safety": "safety"]
         }
-        public static var _ownerHasProcess: Bool {
-            false
+        public static var _ownerTurnCount: Int {
+            0
         }
         public static var _ownerChecksDeadlock: Bool {
             true
@@ -2488,7 +2488,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("82b93fa50870615e00ee5ac14553bb5bbd461b0e86763938500a76523da57c8f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("95793b7f618329b43290cbc66fd5eb421572155252e2b97121ed159a7a229d72", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
