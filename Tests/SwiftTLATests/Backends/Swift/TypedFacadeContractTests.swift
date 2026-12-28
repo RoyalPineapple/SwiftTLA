@@ -177,36 +177,84 @@ struct TypedFacadeContractTests {
     #expect(CarID.tlaValues == [.string("carA"), .string("carB")])
   }
 
-  @Test("typed facade compile-negative fixtures reject escape hatches")
+  @Test("An external client cannot erase expression types or access package-only statement builders")
   func invalidTypedFacadeUsesDoNotTypeCheck() throws {
-    let build = try buildExternalConsumer("InvalidTypedFacade")
+    let setup = #"""
+    import SwiftTLA
 
-    #expect(build.status != 0)
-    #expect(build.output.contains("requires that 'StateExpr' conform to 'TypedExpression'"))
-    let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-    let hiddenTypes = [(162, "Var"), (163, "ActionExpr"), (164, "ActionTarget"), (165, "CheckingRegister")]
-    for (line, type) in hiddenTypes {
-      #expect(errors.contains {
-        $0.contains("InvalidTypedFacade.swift:\(line):")
-          && $0.contains("'\(type)'")
-          && ($0.contains("cannot find") || $0.contains("inaccessible"))
-      }, "Expected the legacy type \(type) to be unavailable to a client.")
+    enum CarID: String, FiniteTLAValueDomain {
+      case car
+      static var defaultValue: Self { .car }
+      static let finiteValues = [CarID.car]
     }
-    let rawAssignmentErrors = errors.filter { $0.contains("InvalidTypedFacade.swift:24:") }
-    #expect(rawAssignmentErrors.contains {
-      $0.contains("requires that 'TLAValue' conform to '_GeneratedRecordValue'")
-        || $0.contains("has no dynamic member 'becomes' using key path from root type 'TLAValue'")
-    }, "Unexpected raw assignment diagnostic: \(rawAssignmentErrors)")
-    // With no statement macro builder, Swift rejects the declarations before checking their calls.
-    for line in [134, 137, 149] {
-      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") && $0.contains("cannot find 'Macro' in scope") })
-      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") && $0.contains("cannot find type 'MacroParameter' in scope") })
+    enum PersonID: String, FiniteTLAValueDomain {
+      case person
+      static var defaultValue: Self { .person }
+      static let finiteValues = [PersonID.person]
     }
-    let rejectedLines = [18, 139, 140, 143, 144, 146, 147, 154, 155, 158, 159, 160]
-      + Array(123...133) + Array(23...26) + Array(28...41) + Array(43...58) + Array(60...71)
-    for line in rejectedLines {
-      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") },
-              "Expected the invalid operation on fixture line \(line) to be rejected. Compiler errors:\n\(errors.joined(separator: "\n"))")
+    let cars = Expr<Function<CarID, Int>>(.variable("cars"))
+    let validIndex: Expr<Int> = cars[CarID.car]
+    let rawValue: TLAValue = .int(0)
+    let rawExpr = Expr<TLAValue>(.variable("raw"))
+    let explicitValue = StateExpr.value(.int(1))
+    """#
+    let wrongBool = "'Int' and 'Bool'"
+    let wrongSet = "'Int' conform to 'FormalSetValue'"
+    var cases: [(statement: String, reason: String)] = [
+      ("let wrongIndex: Expr<Int> = cars[PersonID.person]", "no exact matches in call to subscript"),
+      ("let exists = Exists(in: SetExpr<Int>.literal(1)) { _ in Expr<Int>(1) }", wrongBool),
+      ("let forall = ForAll(in: SetExpr<Int>.literal(1)) { _ in Expr<Int>(1) }", wrongBool),
+      ("let condition = If(Expr<Int>(1), then: 1, else: 2)", wrongBool),
+      ("let intersection = SetExpr<Int>.literal(1).intersection(Expr<Int>(1))", wrongSet),
+      ("let subset = SetExpr<Int>.literal(1).isSubset(of: Expr<Int>(1))", wrongSet),
+      (#"let lower = IntRange("zero", through: 1)"#, "no exact matches in call to global function 'IntRange'"),
+      ("let upper = IntRange(0, through: true)", "no exact matches in call to global function 'IntRange'"),
+      (#"let range = IntRange(Expr<String>("zero"), through: Expr<Int>(1))"#, "'String' and 'Int'"),
+      ("let source = Expr<Int>(1).leadsTo(Expr<Bool>(true))", wrongBool),
+      ("let target = Expr<Bool>(true).leadsTo(Expr<Int>(1))", wrongBool),
+      (#"let string = { (f: LocalRecursion<Int, Int>) in f("wrong") }"#, "'Int' and 'String'"),
+      ("let boolean = { (f: LocalRecursion<Int, Int>) in f(Expr<Bool>(true)) }", wrongBool),
+      (#"let output = LetRec("Output", over: IntRange(0, through: 1), taking: Int.self, { (_: LocalRecursion<Int, Int>, _: WithValue<Int>) in true }, in: { f in f(0) })"#, wrongBool),
+      (#"let result: Expr<Int> = LetRec("Result", over: IntRange(0, through: 1), taking: Int.self, { (_: LocalRecursion<Int, Int>, _: WithValue<Int>) in 1 }, in: { _ in true })"#, "'Expr<Bool>' to type 'Expr<Int>'"),
+      (#"let widened = TLASpec("WidenedBuilder") {}"#, "'TLASpec' initializer is inaccessible"),
+    ]
+    for name in ["Guard", "Assert", "Macro", "Do", "SpecComponent", "MacroParameter", "Var", "ActionExpr", "ActionTarget"] {
+      cases.append(("let hidden\(name) = \(name)", "cannot find '\(name)' in scope"))
+    }
+    for member in ["becomes(explicitValue)", "floor", "updated(at: 1, to: 2)", "applying(1)", "isIn(StateExpr.set([1]))",
+                   "flattened", "subsets", "domain", "integerDivided(by: 1)"] {
+      let name = member.prefix { $0 != "(" }
+      cases.append(("let value_\(name) = rawValue.\(member)", "has no member '\(name)'"))
+      cases.append(("let expr_\(name) = rawExpr.\(member)", "has no dynamic member '\(name)'"))
+    }
+    for (receiver, prefix) in [("rawValue", "value"), ("rawExpr", "expr")] {
+      let typed = "'StateExpr' conform to 'TypedExpression'"
+      for (member, reason) in [
+        ("union(StateExpr.set([1]))", typed), ("intersection(StateExpr.set([1]))", typed),
+        ("subtracting(StateExpr.set([1]))", typed), ("isSubset(of: StateExpr.set([1]))", typed),
+        ("cardinality", "FormalSetValue"), ("isEmpty", "property 'isEmpty'"), ("count", "property 'count'"),
+        ("head", "FormalSequenceValue"), ("tail", "FormalSequenceValue"),
+        ("filtering(.value(.bool(true)))", "FormalSetValue"), ("mapping(.value(.int(1)))", "FormalSetValue"),
+        ("appending(.value(.int(1)))", "FormalSequenceValue"), ("concatenating(.tupleLiteral([]))", "FormalSequenceValue"),
+        ("at(1)", "method 'at'"),
+      ] {
+        let name = member.prefix { $0 != "(" }
+        cases.append(("let \(prefix)_\(name) = \(receiver).\(member)", reason))
+      }
+    }
+
+    // One external compilation. Each declaration owns its diagnostic, even when two have the same reason.
+    let preamble = setup.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    let source = (preamble + cases.map(\.statement)).joined(separator: "\n")
+    let client = try runExternalGeneratedConsumer(files: [("Facade.swift", source)], run: false)
+    #expect(client.status != 0)
+    let errors = client.output.split(separator: "\n").filter { $0.contains(": error:") }
+    for index in preamble.indices {
+      #expect(!errors.contains { $0.contains("Facade.swift:\(index + 1):") }, "Invalid client setup: \(preamble[index])")
+    }
+    for (index, item) in cases.enumerated() {
+      let diagnostics = errors.filter { $0.contains("Facade.swift:\(preamble.count + index + 1):") }
+      #expect(diagnostics.contains { $0.contains(item.reason) }, "\(item.statement) expected \(item.reason), got \(diagnostics)")
     }
   }
 

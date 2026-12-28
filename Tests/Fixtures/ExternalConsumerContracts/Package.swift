@@ -74,10 +74,6 @@ let package = Package(
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
-      name: "InvalidTypedFacade",
-      dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA")]
-    ),
-    .executableTarget(
       name: "InvalidModelProperty",
       dependencies: generatedMachineDependencies
     ),
