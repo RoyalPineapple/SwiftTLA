@@ -434,7 +434,8 @@ jobs:
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
-              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
+              # The 4,096 liveness inputs are native-only. CheckerSelfCheckTests also compares TLC here.
+              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests' --skip 'LivenessSelfCheckTests/everyThreeStateGraph')
               serial=(LinkedRunTests ConcurrentNativeCheckTests SystemSchedulingModelTests/tlcChecksTheClaims)
               serial_product=(--test-product SwiftTLATests) ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
@@ -511,7 +512,9 @@ jobs:
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
               2>&1 | tee .build/test-diagnostics/swift-test.log
           fi
-          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
+          if [[ '${{ matrix.suite }}' == ordinary ]]; then
+            grep -Fq 'liveness self-check: 4096 inputs,' .build/test-diagnostics/swift-test.log
+          elif [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
             for test in 'every three-state graph' 'on four-state graphs'; do
               grep -F "$test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
             done
