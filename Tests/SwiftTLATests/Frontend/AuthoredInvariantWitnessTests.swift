@@ -28,13 +28,11 @@ struct AuthoredInvariantWitnessTests {
         #expect(action == .choose(selection: 2))
         #expect(try initial.formalCall(for: action) == FormalActionCall(name: "choose", arguments: [.int(2)]))
 
-        let source = try String(contentsOfFile: #filePath, encoding: .utf8)
         let declaration = try #require(witness.invariantLocation(for: .Safe))
         #expect(declaration.fileID == #fileID)
         #expect(!report.description.contains(#filePath))
         #expect(witness.invariantLocation(for: .Nonnegative) == nil)
-        #expect(try text(at: declaration, in: source)
-            == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
+        #expect(declaration == Machine.authoredInvariantLocations[.Safe])
     }
 
     @Test("Moving an invariant changes generated diagnostic coordinates while preserving its program and exports")
@@ -53,6 +51,8 @@ struct AuthoredInvariantWitnessTests {
         #expect(originalBundle.tla == movedBundle.tla)
         #expect(originalBundle.configuration == movedBundle.configuration)
         let range = try #require(InvariantSourceModel.Machine.authoredInvariantLocations[.Safe])
+        #expect(try text(at: range, in: source)
+            == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
         let path = String(reflecting: range.file)
         let originalMembers = try original.nativeMembers().map(\.description).joined(separator: "\n")
         let movedMembers = try moved.nativeMembers().map(\.description).joined(separator: "\n")
