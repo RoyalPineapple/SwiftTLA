@@ -248,9 +248,9 @@ extension Gate.Result {
     /// Each imported nominal holder has exactly one conformance per client.
     /// The client compiler supplies complete, checked members by receipt key.
     /// Missing entries leave the original binding receipt alone.
-    package func machineBindings(_ render: (Binding) throws -> (members: String, shared: String)) throws -> String {
+    package func machineBindings(_ render: (Binding) throws -> (members: String, fields: String, shared: String)) throws -> String {
         var declarations: [String] = []
-        var shared: [String: String] = [:]
+        var shared: [String: (fields: String, members: String)] = [:]
         for binding in bindings.sorted(by: { $0.alias.key < $1.alias.key }) {
             guard binding.parameters.count == 1, binding.owner.model != nil else { continue }
             let argument: String, access: String
@@ -264,13 +264,14 @@ extension Gate.Result {
             let role = binding.receiverRole
             let emitted = try render(binding)
             if let prior = shared[role] {
-                guard prior == emitted.shared else {
+                guard prior.fields == emitted.fields, prior.members == emitted.shared else {
                     throw Gate.HeaderError(message: "Bound receivers disagree on their common Swift value interface.",
                         source: binding.declaration.name)
                 }
             } else {
-                declarations.append(binding.selection(role: role, parameter: binding.parameters[0], members: emitted.shared))
-                shared[role] = emitted.shared
+                declarations.append(binding.selection(role: role, parameter: binding.parameters[0],
+                                                      fields: emitted.fields, members: emitted.shared))
+                shared[role] = (emitted.fields, emitted.shared)
             }
             declarations.append(binding.specialization(role: role, argument: argument, access: access, members: emitted.members))
         }
@@ -290,7 +291,7 @@ extension Gate.Result.Binding {
         "_SwiftTLAReceiver_" + template.fieldKey([module, template.name, template.digest])
     }
 
-    fileprivate func selection(role: String, parameter: String, members: String) -> String {
+    fileprivate func selection(role: String, parameter: String, fields: String, members: String) -> String {
         let demands = Set(stored.joined().map { family in
             ["StepInput", "StepReply"].contains(family.role) ? family.role : "Output"
         })
@@ -300,8 +301,18 @@ extension Gate.Result.Binding {
             ? "SwiftTLA.Model, SwiftTLA.SystemMemberModel, SwiftTLA._LinkedComposable, "
                 + "SwiftTLA._HeldFields where " + constraints.joined(separator: ", ")
             : "Swift.Hashable, SwiftTLA.TLAValueType"
-        // Payload storage already projects its fields in the declaring module.
-        let fields = payloads.isEmpty ? "SwiftTLA._HeldFields, " : ""
+        // A plan's Model must already have a field witness. The field walk
+        // depends only on the checked receiver's storage constraints. Making
+        // that witness depend on the plan itself creates a recursive signature.
+        // Payload leaves provide their walk in the defining module.
+        let storage = fields.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public protocol \(role)Storage: \(requirement) {}
+            extension \(holder): SwiftTLA._HeldFields where \(parameter): \(role)Storage {
+                \(fields)
+            }
+            """
+        let receiver = fields.isEmpty ? requirement : role + "Storage"
         return """
             @_documentation(visibility: internal)
             public protocol \(role)Operations: SwiftTLA._OwnedSystemLoading {
@@ -313,13 +324,14 @@ extension Gate.Result.Binding {
                 static func _finished(_ model: Model) -> Swift.Bool
                 static func _take(_ turn: SwiftTLA._OwnedTurn, on model: inout Model, includeStutters: Swift.Bool) throws -> Swift.Bool
             }
+            \(storage)
             @_documentation(visibility: internal)
-            public protocol \(role): \(requirement) {
+            public protocol \(role): \(receiver) {
                 associatedtype \(role)Plan: \(role)Operations where \(role)Plan.Model == \(holder)<Self>
                 nonisolated static var \(role)Recorded: Swift.Bool { get }
             }
             extension \(holder): SwiftTLA.CheckableModel, SwiftTLA.SystemMemberModel,
-                \(fields)SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
+                SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
                 where \(parameter): \(role) {
                 \(members)
                 public typealias _SwiftTLASystem = \(parameter).\(role)Plan

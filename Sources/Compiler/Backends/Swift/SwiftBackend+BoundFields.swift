@@ -6,7 +6,7 @@ import enum SwiftTLAGateCore.Gate
 extension SwiftBackend {
     /// Walk each value under the checked receiver role. Members supply their
     /// own identity and projection. Settings participate only in identity.
-    package static func boundFields(_ binding: Gate.Result.Binding) throws -> String {
+    static func boundFields(_ binding: Gate.Result.Binding) throws -> (walk: String, identity: String) {
         let declaration = binding.declaration
         guard let header = binding.owner.header, let model = binding.owner.model, header.output == nil else {
             throw SourceParseDiagnostic(message: "Resolve the holder's stored fields and outputs first.", source: declaration.name)
@@ -80,8 +80,7 @@ extension SwiftBackend {
         let visits = reads.sorted { $0.label.utf8.lexicographicallyPrecedes($1.label.utf8) }.map(\.visit)
         let walk = binding.receivers.isEmpty ? ""
             : holderFields("Self", read: visits, settings: settings, members: members)
-        return """
-            \(walk)
+        let identity = """
             public var _linkedKey: SwiftTLA._LinkedKey {
                 SwiftTLA._LinkedKey(structuralIdentity)
             }
@@ -94,5 +93,6 @@ extension SwiftBackend {
                 ]))
             }
             """
+        return (walk, identity)
     }
 }

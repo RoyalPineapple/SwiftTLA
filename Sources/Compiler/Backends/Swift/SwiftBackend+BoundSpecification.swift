@@ -72,7 +72,8 @@ extension SwiftBackend {
                     public static var _actionConstraints: [SwiftTLA.SystemActionConstraint<Model>] { [] }
                 }
                 """
-            return (spec, try boundValue(binding))
+            let fields = try boundFields(binding)
+            return (spec, fields.walk, try boundValue(binding, identity: fields.identity))
         }
     }
 
