@@ -125,18 +125,18 @@ struct OrderedValidationVisitorTests {
 
     @Test("The first fault ends both retained and streaming visits after one admitted edge",
           arguments: [false, true], [false, true])
-    func visitsMixedChoices(stopOnViolation: Bool, watchingServices: Bool) throws {
+    func visitsMixedChoices(stopOnViolation: Bool, observingTurns: Bool) throws {
         for retaining in [false, true] {
-            try verifyMixed(Constrained.self, stopOnViolation, watchingServices, retaining)
-            try verifyMixed(Unconstrained.self, stopOnViolation, watchingServices, retaining)
+            try verifyMixed(Constrained.self, stopOnViolation, observingTurns, retaining)
+            try verifyMixed(Unconstrained.self, stopOnViolation, observingTurns, retaining)
         }
     }
 
     private func verifyMixed<Rule: Admission>(_ rule: Rule.Type, _ stopOnViolation: Bool,
-                                              _ watchingServices: Bool, _ retaining: Bool) throws {
+                                              _ observingTurns: Bool, _ retaining: Bool) throws {
         let root = ChoiceProbe<Rule>(snapshot: 0, expansions: Locked([]), attempts: Locked([]))
         var checks = ModelChecks<ChoiceProbe<Rule>.Property>(properties: [], checkDeadlock: true)
-        checks.collectRuns = watchingServices
+        checks.collectRuns = observingTurns
         if retaining { checks = checks.retainingGraph }
         var outcomes: [Result<Int, NativeMachineEvaluationError>] = []
         let run = try CheckerRun.validate(initialMachines: [root], maximumStates: 3,
@@ -151,10 +151,9 @@ struct OrderedValidationVisitorTests {
             }
         }
         let summary = run.summary
-        if watchingServices {
+        if observingTurns {
             let evidence = try #require(summary.runEvidence as? RunEvidence<ChoiceProbe<Rule>>)
             #expect(evidence.incomplete)
-            #expect(!evidence.stutters)
         } else {
             #expect(summary.runEvidence == nil)
         }
@@ -168,7 +167,7 @@ struct OrderedValidationVisitorTests {
         #expect(root.attempts.withLock { $0 } == [1, 2])
     }
 
-    @Test("A refused service choice cannot turn a later ordinary self-loop into a repeated reply")
+    @Test("A refused service choice leaves exactly the ordinary self-loop")
     func refusedReply() throws {
         var root = start()
         root.refuseReply = true
@@ -176,11 +175,9 @@ struct OrderedValidationVisitorTests {
         checks.collectRuns = true
         let summary = try CheckerRun.run(initialMachines: [root], maximumStates: 1, checking: checks,
                                          stopOnViolation: false) { _ in }
-        var evidence = try #require(summary.runEvidence as? RunEvidence<OrderedChoiceProbe>)
+        let evidence = try #require(summary.runEvidence as? RunEvidence<OrderedChoiceProbe>)
         #expect(summary.completion == .exhausted && summary.edges == 1)
-        #expect(!evidence.stutters && !evidence.incomplete)
-        let negative = try CheckerRun.service(from: [root], maximumStates: 1, evidence: &evidence)
-        #expect(negative == false)
+        #expect(!evidence.incomplete)
         #expect(root.expansions.withLock { $0 } == [0])
     }
 
@@ -276,37 +273,10 @@ struct OrderedValidationVisitorTests {
         }
         #expect(result.completion == .decisiveViolation)
         #expect(reached == [1])
-        var evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
-        #expect(evidence.incomplete && !evidence.stutters)
-        // The unvisited arrival is a legitimate supplemental source. The interrupted
-        // root has a fault in its very next binding and may never be revisited.
-        for _ in 0..<2 {
-            let answer = try CheckerRun.service(from: [root], maximumStates: 3, evidence: &evidence)
-            #expect(answer == nil)
-            #expect(evidence.incomplete)
-            #expect(root.attempts.withLock { $0 } == [1])
-        }
-        #expect(root.expansions.withLock { $0 } == [0, 1])
-    }
-
-    @Test("Repeated service requests expand only the missing concrete source")
-    func concreteRows() throws {
-        var root = start()
-        root.refuseReply = true
-        var checks = ModelChecks<OrderedChoiceProbe.Property>(properties: [], checkDeadlock: false)
-        checks.collectRuns = true
-        let summary = try CheckerRun.run(initialMachines: [root], maximumStates: 3, checking: checks,
-                                         stopOnViolation: false) { _ in }
-        var evidence = try #require(summary.runEvidence as? RunEvidence<OrderedChoiceProbe>)
-        #expect(summary.states == 1 && summary.edges == 1)
-        #expect(!evidence.stutters && !evidence.incomplete)
-        let arrival = OrderedChoiceProbe(snapshot: 1, expansions: root.expansions, attempts: root.attempts)
+        let evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
+        #expect(evidence.incomplete)
+        #expect(root.attempts.withLock { $0 } == [1])
         #expect(root.expansions.withLock { $0 } == [0])
-        for _ in 0..<2 {
-            let answer = try CheckerRun.service(from: [root, arrival], maximumStates: 2, evidence: &evidence)
-            #expect(answer == false)
-            #expect(root.expansions.withLock { $0 } == [0, 1])
-        }
     }
 
     @Test("Linked actor turns retain the physical slot of a step that delivers an output")
@@ -342,7 +312,6 @@ struct OrderedValidationVisitorTests {
                     #expect(turns.map(\.inside) == keys.map(\.inside))
                     #expect(turns.map(\.action) == keys.map(\.action))
                     #expect(turns.map { runs.sources[$0.target].machine.snapshot } == keys.map(\.snapshot))
-                    #expect(!runs.stutters)
                 }
                 return raw
             }
@@ -368,8 +337,6 @@ struct OrderedValidationVisitorTests {
         #expect(result.edges == 1)
         var evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
         #expect(!evidence.incomplete)
-        let negative = try CheckerRun.service(from: [root], maximumStates: 2, evidence: &evidence)
-        #expect(negative == false)
         let first = try evidence.holds(root)
         #expect(first)
         #expect(root.stateReads.withLock { $0 } == [0])

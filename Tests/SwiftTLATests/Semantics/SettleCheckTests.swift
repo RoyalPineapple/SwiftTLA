@@ -36,22 +36,6 @@ struct SettleCheckTests {
         else { Issue.record("settling passed its state budget"); return }
     }
 
-    @Test("A service's unchanged answer is seen by the concrete ordinary check")
-    func observesRepliesDuringExpansion() throws {
-        let start = try ServicePoll.Machine.makeMachine()
-        var request = CheckRequest<ServicePoll.Machine>("ServicePoll", checking: Set(ServicePoll.Machine.Property.allCases),
-            deadlock: nil, starts: { _ in [start] })
-        request.collectRuns = true
-        let result = try request.checkReport(initial: [start], maximumStates: 100)
-        guard case .exhausted = result.outcome else { Issue.record("service graph did not finish"); return }
-        var evidence = try #require(result.runs)
-        #expect(evidence.stutters)
-        #expect(!evidence.incomplete)
-        let answer = try CheckerRun.service(from: [start], maximumStates: 100, evidence: &evidence)
-        #expect(answer == true)
-        #expect(try ServicePoll.Machine._serviceAnswerMayChangeNothing(from: [start], maximumStates: 100) == true)
-    }
-
     @Test("Inside steps that repeat for ever after an input give the cycle, from a start back to its first state")
     func pumpRunsForever() throws {
         let start = try RunawayCounter.Machine.makeMachine()
@@ -207,19 +191,6 @@ struct SettleCheckTests {
         guard case .settles = try CappedHost.Machine._checkSettling(from: [try CappedHost.Machine.makeMachine()],
                                                                    maximumStates: 40_000)
         else { Issue.record("CappedHost did not settle"); return }
-    }
-
-    @Test("A service prefix can prove a repeated answer, never a negative on the unobserved suffix")
-    func servicePrefix() throws {
-        typealias Machine = ServicePoll.Machine
-        let root = try Machine.makeMachine()
-        var evidence = RunEvidence<Machine>()
-        let positive = try CheckerRun.service(from: [root], maximumStates: 1, evidence: &evidence)
-        #expect(positive == true)
-        #expect(evidence.stutters && evidence.incomplete)
-        let repeated = try CheckerRun.service(from: [root], maximumStates: 100, evidence: &evidence)
-        #expect(repeated == true)
-        #expect(evidence.incomplete)
     }
 
     @Test("The physical prefix reaches the later cycle start after the outside input")

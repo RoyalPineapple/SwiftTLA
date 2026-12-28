@@ -125,7 +125,7 @@ struct LiveReadinessTests {
             #expect(transitions.map(\.target) == keys.map(\.snapshot))
             if collect {
                 let evidence = try #require(run.summary.runEvidence as? RunEvidence<Machine>)
-                #expect(!evidence.stutters && !evidence.incomplete)
+                #expect(!evidence.incomplete)
                 // A quiet self-loop is a real validation slot but no live actor turn.
                 #expect(evidence.turns.isEmpty)
             } else {

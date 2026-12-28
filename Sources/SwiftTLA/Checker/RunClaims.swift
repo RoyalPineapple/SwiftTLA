@@ -82,16 +82,6 @@ extension LiveMachine {
     }
 }
 
-extension LiveMachine {
-    /// With a reduced graph or an early stop there may be concrete sources the ordinary check did not expand.
-    /// The service question covers all concrete moves, including those outside the model's constraints.
-    @_documentation(visibility: internal)
-    public static func _serviceAnswerMayChangeNothing(from starts: [Self], maximumStates: Int) throws -> Bool? {
-        var evidence = RunEvidence<Self>()
-        return try CheckerRun.service(from: starts, maximumStates: maximumStates, evidence: &evidence)
-    }
-}
-
 /// A turn's real action and its fairness number. An outside input has no fairness number.
 struct RunMove<Action: Hashable>: Equatable {
     let action: Action

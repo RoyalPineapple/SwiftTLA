@@ -58,9 +58,7 @@ extension CheckerRun {
     }
 }
 
-/// Facts for the concrete scopes requested by #check. Intern each value once.
-/// Service coverage needs only unfinished sources and the existential answer.
-/// Only the actor consumes the projection of physical slots onto live moves.
+/// Live moves demanded by actor settling, including those omitted by a reduced subject graph.
 package struct RunEvidence<M: StateMachine>: Sendable {
     struct Source: Sendable {
         let machine: M
@@ -80,7 +78,6 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     private var ids: [M.Snapshot: Int] = [:]
     private(set) var sources: [Source] = []
     private(set) var turns: [Turn] = []
-    package private(set) var stutters = false
     package var incomplete: Bool { sources.contains { $0.started && !$0.complete } }
 
     package init() {}
@@ -88,7 +85,6 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     /// Distinct swap groups can supply different concrete sources. A complete
     /// projection already covers its source, including repeated physical slots.
     package mutating func include(_ other: Self) {
-        stutters = stutters || other.stutters
         let mapped = other.sources.map { intern($0.machine) }
         for (i, source) in other.sources.enumerated() {
             let id = mapped[i]
@@ -140,51 +136,32 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         sources[id].complete = true
     }
 
-    @discardableResult
-    mutating func observe(_ step: MachineStep<M>, at source: Int, permitted: Bool?, actor: Bool) throws -> Int {
-        let next = step.successor
-        let target = intern(next)
-        if source == target, step.outputs.isEmpty {
-            // Scheduled turns publish on the occurrence. Plain models carry
-            // their requests on the arrival instead.
-            guard actor || step.answered else { return target }
-            let silent = try next is any ScheduledSystem || saysNothing(next)
-            if silent {
-                if step.answered { stutters = true }
-                return target
-            }
-        }
-        if actor {
-            turns.append(.init(action: step.action, inside: step.inside, target: target, permitted: permitted))
-            let first = sources[source].turns.lowerBound
-            sources[source].turns = first..<turns.count
-        }
-        return target
+    mutating func observe(_ step: MachineStep<M>, at source: Int, permitted: Bool?) throws {
+        let target = intern(step.successor)
+        // Actor turns must change the state or publish an effect. This is
+        // independent of the fairness obligations of a service call.
+        if source == target, step.outputs.isEmpty,
+           try step.successor is any ScheduledSystem || saysNothing(step.successor) { return }
+        turns.append(.init(action: step.action, inside: step.inside, target: target, permitted: permitted))
+        let first = sources[source].turns.lowerBound
+        sources[source].turns = first..<turns.count
     }
 }
 
 extension CheckerRun {
-    /// Extend only concrete coverage omitted by admission or reduction. The
-    /// search that delivered a prefix owns it. A stopped row cannot be retried.
-    static func complete<M: StateMachine>(
-        _ machine: M, evidence: inout RunEvidence<M>, actor: Bool,
-        onTarget: (Int) throws -> Void = { _ in }
-    ) throws -> Int {
+    /// Extend actor coverage only at an unvisited concrete source. A stopped
+    /// prefix cannot establish settling and must never be attempted again.
+    static func complete<M: LiveMachine>(_ machine: M, evidence: inout RunEvidence<M>) throws -> Int {
         let id = evidence.intern(machine)
         if evidence.sources[id].started { return id }
         evidence.begin(machine)
-        var stopped = false
         try PendingSource(machine).visit { outcome in
-            guard case .step(let step) = outcome else { return true }
-            let target = try evidence.observe(step, at: id, permitted: nil, actor: actor)
-            if !actor && evidence.stutters {
-                stopped = true
-                return false
+            if case .step(let step) = outcome {
+                try evidence.observe(step, at: id, permitted: nil)
             }
-            try onTarget(target)
             return true
         }
-        if !stopped { evidence.close(id) }
+        evidence.close(id)
         return id
     }
 
@@ -233,50 +210,7 @@ extension CheckerRun {
         return SettlingGraph(graph: graph, columns: columns, discovery: discovery.finish(),
                                  counts: turns.turnCounts, turnCount: turns.turns.count, leavesScope: turns.leavesScope)
     }
-
-    /// Every successor of an observed source was interned at the callback,
-    /// including excluded arrivals and concrete targets redirected by VIEW.
-    package static func service<M: StateMachine>(
-        from starts: [M], maximumStates: Int, evidence: inout RunEvidence<M>
-    ) throws -> Bool? {
-        if evidence.stutters { return true }
-        guard !starts.isEmpty else { return false }
-        for start in starts { evidence.intern(start) }
-        guard maximumStates > 0, evidence.sources.count <= maximumStates else { return nil }
-        let missing = evidence.sources.indices.filter { !evidence.sources[$0].started }
-        guard !missing.isEmpty else { return evidence.incomplete ? nil : false }
-        let available = maximumStates - evidence.sources.count + missing.count
-        var collector = try CheckerRun(concreteLimit: available)
-        var states: [Int] = []
-        var index: [Int: Int] = [:]
-        func admit(_ id: Int) throws {
-            _ = try collector.admit(id, key: id, states: &states, index: &index)
-        }
-        let known = evidence.sources.count
-        do {
-            let end = try collect(missing, ask: { try collector.ask($0) }, initial: { start in
-                try admit(start)
-                return nil
-            }, expand: { source, probe in
-                guard !probe, states.indices.contains(source) else { throw ExplorationError.configurationMismatch }
-                let machine = evidence.sources[states[source]].machine
-                _ = try complete(machine, evidence: &evidence, actor: false) { id in
-                    if id >= known { try admit(id) }
-                }
-                if evidence.stutters { throw ServiceScan.stop }
-                return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
-            })
-            if case .finished(.exhausted) = end, !evidence.incomplete { return false }
-            return nil
-        } catch ServiceScan.stop {
-            return true
-        } catch ExplorationError.stateLimitExceeded {
-            return nil
-        }
-    }
 }
-
-private enum ServiceScan: Error { case stop }
 
 /// A model of its own keeps its requests on the arrival. Reading the requests does not take the step again.
 func saysNothing(_ machine: some StateMachine) throws -> Bool {
@@ -294,7 +228,7 @@ private struct ActorTurns<Machine: LiveMachine> {
 
     mutating func observe(_ state: Machine, evidence: inout RunEvidence<Machine>,
                           _ accept: (Move, Machine) throws -> Void) throws {
-        let id = try CheckerRun.complete(state, evidence: &evidence, actor: true)
+        let id = try CheckerRun.complete(state, evidence: &evidence)
         guard evidence.sources[id].complete else { throw SettleCheckError.incomplete }
         let scheduled = state as? any ScheduledSystem
         let layout = scheduled?.layout

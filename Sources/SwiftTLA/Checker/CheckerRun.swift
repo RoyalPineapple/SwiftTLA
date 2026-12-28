@@ -1403,7 +1403,7 @@ extension CheckerRun {
                 try pending.visit { outcome in
                     let (proceed, permission) = try deliver(outcome)
                     if let vertex, case .step(let step) = outcome {
-                        try runs?.observe(step, at: vertex, permitted: permission, actor: Machine.self is any ActorMachine.Type)
+                        try runs?.observe(step, at: vertex, permitted: permission)
                     }
                     stopped = !proceed
                     return proceed

@@ -84,40 +84,7 @@ package func checkReport<Machine: StateMachine>(
     if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
         report = try settling(report, running, starts: initial, evidence: &runs, maximumStates: maximumStates)
     }
-    if !initial.isEmpty, Machine.self is any ServiceMachine.Type {
-        // The remaining selected IDs are temporal. Binding formulas here would
-        // read authored code again after the checker has already returned.
-        let temporal = claims.checked.subtracting(Machine.invariantProperties)
-            .subtracting(Machine.reachabilityProperties)
-            .subtracting(Machine.refinementProperties)
-        report = try serviceReplies(report, starts: initial, evidence: &runs,
-                                    temporal: Set(temporal.map(ClaimSelection<Machine>.name)),
-                                    maximumStates: maximumStates)
-    }
     CheckBreadcrumbs.current?.site("returning the check report")
-    return report
-}
-
-/// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
-/// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
-/// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
-private func serviceReplies<M: StateMachine>(
-    _ report: CheckReport, starts: [M], evidence: inout RunEvidence<M>?,
-    temporal: Set<String>, maximumStates: Int) throws -> CheckReport {
-    let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
-    guard !affected.isEmpty else { return report }
-    let stutters: Bool?
-    if var collected = evidence.take() {
-        stutters = try CheckerRun.service(from: starts, maximumStates: maximumStates, evidence: &collected)
-    } else {
-        stutters = nil
-    }
-    guard stutters != false else { return report }
-    var report = report
-    for name in affected { report.claims[name] = .undetermined }
-    if report.outcome == .held { report.outcome = .undetermined(affected[0]) }
-    report.claimsNotJudged = "a service's reply may change nothing, and the check would assume a reply that does: "
-        + affected.joined(separator: ", ")
     return report
 }
 
