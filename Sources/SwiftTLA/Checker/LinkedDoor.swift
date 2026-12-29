@@ -85,7 +85,7 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
         var message = TransitionEffectObservation.door(action, named: role, call: call)
         message.copyNumber = copyNumber
-        _ = _recordAuthoredEffect(message, callerCopy: callerCopy, arriving: nil)
+        _recordAuthoredEffect(message, callerCopy: callerCopy)
     }
 
     /// A refinement can carry the whole door to a differently named role.
@@ -174,6 +174,6 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
         reset.copyNumber = id.number
-        _ = _recordAuthoredEffect(reset, arriving: nil)
+        _recordAuthoredEffect(reset)
     }
 }

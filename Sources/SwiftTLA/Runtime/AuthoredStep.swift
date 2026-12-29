@@ -105,14 +105,9 @@ public var _authoredSendCount: Int { _AuthoredEffectLog.current?.count ?? 0 }
 
 /// Records one send on the checked door in the current member access.
 @_documentation(visibility: internal)
-public func _recordAuthoredEffect(_ request: TransitionEffectObservation, callerCopy: Int? = nil,
-                                  arriving: [TransitionEffectObservation]?) -> Bool {
-    if let log = _AuthoredEffectLog.current {
-        log.append(request, callerCopy: callerCopy)
-        return false
-    }
-    guard let arriving else { preconditionFailure("Send the action to the machine.") }
-    return arriving.count == 1 && arriving[0] == request
+public func _recordAuthoredEffect(_ request: TransitionEffectObservation, callerCopy: Int? = nil) {
+    guard let log = _AuthoredEffectLog.current else { preconditionFailure("Send the action to the machine.") }
+    log.append(request, callerCopy: callerCopy)
 }
 
 /// `_forEachAuthoredSuccessor` for a model with outputs: `visit` also gets what the run said, which `said` takes from
