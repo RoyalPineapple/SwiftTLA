@@ -14,7 +14,7 @@ struct HourClock2CorpusStateGraphTests {
         let scenario = try #require(HourClock2Checks.scenarios.map(\.request).first)
         let initial = try scenario.initialMachines()
         let graph = try scenario.explore(maximumStates: 12)
-        #expect(Set(initial.map { $0.state.hr }) == Set(1...12))
+        #expect(Set(initial.map { $0.hr }) == Set(1...12))
         #expect(graph.initialStates.count == 12)
         #expect(graph.transitions.count == 12)
         #expect(graph.transitions.values.flatMap { $0 }.count == 12)

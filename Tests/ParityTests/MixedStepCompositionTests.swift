@@ -14,7 +14,7 @@ struct MixedStepCompositionTests {
         let advanced = try #require(try initial.successors(for: advance).first)
         #expect(advanced.value == 1)
         let reset = try #require(try advanced.successors(for: .reset).first)
-        #expect(reset.state.value == 0)
+        #expect(reset.value == 0)
         #expect(reset.snapshot != initial.snapshot)
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         let advancedSlot = try #require(TLAStateProjection.Token(validating: "advanced"))
@@ -25,7 +25,7 @@ struct MixedStepCompositionTests {
         #expect(resetProjection.value(for: position) == .function([.string("only"): .string("advance")]))
         #expect(initialProjection.value(for: position) == resetProjection.value(for: position))
         let completed = try #require(try advanced.successors(for: advance).first)
-        #expect(completed.state.value == 2)
+        #expect(completed.value == 2)
         #expect(try reset.successors(for: advance).first?.snapshot == completed.snapshot)
         #expect(try completed.enabledActions().isEmpty)
 

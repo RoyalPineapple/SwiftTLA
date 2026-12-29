@@ -14,7 +14,7 @@ struct RecordUnionOrderingTests {
     @Test("guarded record union views support symbolic updates and sentinel transitions")
     func updatesSentinelUnion() throws {
         typealias Model = RecordUnionSentinelModel
-        var machine = try #require(Model.Subject.initialMachines().first { $0.state.value == .second(.noBlock) })
+        var machine = try #require(Model.Subject.initialMachines().first { $0.value == .second(.noBlock) })
         #expect(try machine.enabledActions() == [.create])
         try machine.send(.create)
         for balance in 1...3 {
@@ -71,7 +71,7 @@ struct RecordUnionOrderingTests {
 
     @Test("same-field record unions retain disjoint value types and native ordering")
     func preservesFieldDomains() throws {
-        let values = try RecordUnionFieldDomainModel.initialMachines().map { $0.state.value }
+        let values = try RecordUnionFieldDomainModel.initialMachines().map { $0.value }
         #expect(values == [.first(.init(value: -1)), .first(.init(value: 0)),
                            .second(.init(value: false)), .second(.init(value: true))])
         for value in values {
@@ -83,7 +83,7 @@ struct RecordUnionOrderingTests {
     @Test("nested record unions use complete structural order in generated native initialization")
     func preservesStructuralOrder() throws {
         let machines = try RecordUnionOrderingModel.initialMachines()
-        let values = machines.map { $0.state.value }
+        let values = machines.map { $0.value }
         #expect(values.count == 6)
         let formal = values.map { CompiledValue(formal: $0.tlaValue) }
         #expect(formal == formal.sorted())

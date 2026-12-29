@@ -26,7 +26,7 @@ struct CoffeeCanCorpusStateGraphTests {
             #expect(Set(enabled) == Set(checked.map(\.action)))
             for action in enabled {
                 var next = machine
-                let transitionBefore = next.state
+                let transitionBefore = next
                 try next.send(action)
                 #expect(transitionBefore == machine)
                 #expect(checked.contains { $0.action == action && $0.target == next.snapshot })

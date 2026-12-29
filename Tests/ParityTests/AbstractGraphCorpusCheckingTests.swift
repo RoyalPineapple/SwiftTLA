@@ -181,7 +181,7 @@ struct AbstractGraphCorpusCheckingTests {
                 for node in order {
                     try branch.exploreAndDrain(node)
                 }
-                let state = branch.current.state
+                let state = branch.current
                 #expect(state.c == expectedDiscovered)
                 #expect(state.s == incoming.current.s.union(block.discovered).subtracting(order))
                 #expect(block.nextChoices.union([16]).isSubset(of: state.s))
@@ -192,7 +192,7 @@ struct AbstractGraphCorpusCheckingTests {
             }
         }
 
-        let beforeRemovals = replay.current.state
+        let beforeRemovals = replay.current
         #expect(beforeRemovals.c.count == 45)
         for node in removals {
             var single = replay
@@ -221,7 +221,7 @@ struct AbstractGraphCorpusCheckingTests {
         try #require(outgoing.count == 1)
         #expect(outgoing.first?.action == .stop)
         #expect(outgoing.first?.machine.snapshot == terminal.snapshot)
-        try replay.append(.stop) { $0 == terminal.state }
+        try replay.append(.stop) { $0 == terminal }
 
         let fairness = try scenario.fairnessConditions(on: start)
         try #require(fairness.count == 1)

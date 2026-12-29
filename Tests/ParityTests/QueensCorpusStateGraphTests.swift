@@ -13,13 +13,13 @@ struct QueensCorpusStateGraphTests {
         let scenario = QueensChecks.fourQueens.request
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
-        #expect(initial[0].state.pending == [[]])
-        #expect(initial[0].state.solutions.isEmpty)
+        #expect(initial[0].pending == [[]])
+        #expect(initial[0].solutions.isEmpty)
         let graph = try scenario.explore(maximumStates: 5_000)
         #expect(graph.transitions.count == 785)
         #expect(graph.temporalResults.isEmpty)
-        let terminal = try #require(graph.transitions.keys.first { $0.state.pending.isEmpty })
-        #expect(graph.transitions.keys.filter { $0.state.pending.isEmpty }.count == 1)
+        let terminal = try #require(graph.transitions.keys.first { $0.pending.isEmpty })
+        #expect(graph.transitions.keys.filter { $0.pending.isEmpty }.count == 1)
         #expect(terminal.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
         #expect(graph.transitions[terminal]?.isEmpty == true)
         #expect(!graph.safetyViolations.isEmpty)
@@ -50,10 +50,10 @@ struct QueensCorpusStateGraphTests {
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A #oneOf has no value to choose")) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             } else if successors.count == 1 {
-                let transitionBefore = sent.state
+                let transitionBefore = sent
                 try sent.send(.placeQueen)
                 #expect(transitionBefore == machine)
-                #expect(sent.state == successors[0].state)
+                #expect(sent == successors[0])
                 #expect(sent.snapshot == successors[0].snapshot)
             } else {
                 try sent.send(.placeQueen)

@@ -24,7 +24,7 @@ struct StaleShrinkTests {
         #expect(try machine.successors(for: .advanceTime).isEmpty)
         for node in 1...4 {
             machine = try #require(machine.successors(for: .recheck(node: node)).first {
-                !$0.state.holds.contains(node)
+                !$0.holds.contains(node)
             })
         }
         #expect(machine.holds.isEmpty)
@@ -39,7 +39,7 @@ struct StaleShrinkTests {
         }
         for node in (1...4).reversed() {
             machine = try #require(machine.successors(for: .recheck(node: node)).first {
-                !$0.state.holds.contains(node)
+                !$0.holds.contains(node)
             })
             try machine.send(.advanceTime)
         }

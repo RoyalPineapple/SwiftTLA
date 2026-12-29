@@ -55,10 +55,10 @@ struct HourClockCorpusStateGraphTests {
     func ticksFromEveryHour() throws {
         let graph = try HourClockChecks.upstream.request.explore(maximumStates: 12)
         let next = [1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12, 12: 1]
-        #expect(Set(graph.initialStates.map { $0.state.hr }) == Set(next.keys))
+        #expect(Set(graph.initialStates.map { $0.hr }) == Set(next.keys))
         #expect(graph.transitions.count == 12)
         for (state, edges) in graph.transitions {
-            let expected = try #require(next[state.state.hr])
+            let expected = try #require(next[state.hr])
             #expect(edges.map(\.action) == [.tick])
             #expect(edges.map(\.target.hr) == [expected])
         }
@@ -67,7 +67,7 @@ struct HourClockCorpusStateGraphTests {
 
     @Test("HourClock starts at a random hour without a selection and rejects out-of-domain hours")
     func rejectsInvalidInitialSelection() throws {
-        #expect((1...12).contains(try HourClockModel.makeMachine().state.hr))
+        #expect((1...12).contains(try HourClockModel.makeMachine().hr))
         for invalid in [0, 13] {
             #expect(throws: GeneratedMachineError.invalidInitialState) {
                 try HourClockModel.makeMachine(.init(hr: invalid))

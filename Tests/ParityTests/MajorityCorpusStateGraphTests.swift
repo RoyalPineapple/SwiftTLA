@@ -15,7 +15,7 @@ struct MajorityCorpusStateGraphTests {
         #expect(initial.count == 1092)
         let native = try scenario.explore(maximumStates: 10_000)
         #expect(native.transitions.count == 2733)
-        let terminalStates = Set(native.transitions.keys.filter { $0.state.nextVote > $0.state.votes.count })
+        let terminalStates = Set(native.transitions.keys.filter { $0.nextVote > $0.votes.count })
         #expect(!terminalStates.isEmpty)
         #expect(native.safetyViolations.isEmpty)
         #expect(terminalStates.allSatisfy { native.transitions[$0]?.isEmpty == true })
@@ -53,7 +53,7 @@ struct MajorityCorpusStateGraphTests {
                 #expect(next.snapshot == machine.snapshot)
             } else {
                 #expect(try machine.enabledActions() == [.next])
-                let transitionBefore = next.state
+                let transitionBefore = next
                 try next.send(.next)
                 #expect(transitionBefore == machine)
                 edges.insert(Edge(source: machine.snapshot, action: .next, target: next.snapshot))

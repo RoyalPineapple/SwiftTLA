@@ -32,7 +32,7 @@ struct BoundedBTreeCorpusReadFailureTests {
             Issue.record("Exploration did not finish: \(report)")
             return
         }
-        let requests = graph.transitions.keys.map(\.state).filter { $0.phase == .getValue }
+        let requests = graph.transitions.keys.filter { $0.phase == .getValue }
         try #require(!requests.isEmpty)
         for request in requests {
             #expect(request.args == .key(1))
@@ -42,7 +42,7 @@ struct BoundedBTreeCorpusReadFailureTests {
     /// The initial machine moved to `get_value` with `arguments` as the request.
     private func machineAtGetValue(request arguments: BoundedBTree.Argument) throws -> BoundedBTree {
         let config = BoundedBTree.Configuration(maxKey: 1, maxNode: 1, capacity: 1, values: [.x])
-        let initial = try BoundedBTree.makeMachine(configuration: config).state
+        let initial = try BoundedBTree.makeMachine(configuration: config)
         let state = BoundedBTree(isLeaf: initial.isLeaf, keysOf: initial.keysOf,
             childOf: initial.childOf, lastOf: initial.lastOf, valOf: initial.valOf,
             root: initial.root, focus: initial.focus, toSplit: initial.toSplit,

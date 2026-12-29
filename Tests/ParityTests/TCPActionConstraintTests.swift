@@ -14,7 +14,7 @@ struct TCPActionConstraintTests {
         ] {
             let starts = try scenario.initialMachines()
             #expect(starts.count == 2)
-            let initial = try #require(starts.first { $0.state.phase[listener] == .listening })
+            let initial = try #require(starts.first { $0.phase[listener] == .listening })
             #expect(initial.phase[sender] == .synSent)
             #expect(initial.inbox[listener] == [.syn])
             #expect(initial.inbox[sender] == [])
@@ -26,8 +26,8 @@ struct TCPActionConstraintTests {
 
             var received = initial
             try received.send(.listen(local: listener, remote: sender))
-            #expect(received.state.phase[listener] == .synReceived)
-            #expect(received.state.inbox[sender] == [.synAck])
+            #expect(received.phase[listener] == .synReceived)
+            #expect(received.inbox[sender] == [.synAck])
 
             #expect(try !initial.satisfiesActionConstraint(to: sent))
             #expect(try initial.satisfiesActionConstraint(to: received))

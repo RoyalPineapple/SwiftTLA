@@ -12,8 +12,8 @@ struct SyncTerminationDetectionCorpusExecutionTests {
     func terminateUsesUpdatedState() throws {
         let initial = try SyncTerminationDetectionModel.initialMachines(configuration: .init(nodeCount: 2))
         let source = try #require(initial.first {
-            $0.state.active[0] == true && $0.state.active[1] == false
-                && $0.state.terminationDetected == false
+            $0.active[0] == true && $0.active[1] == false
+                && $0.terminationDetected == false
         })
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         let outcomes = try #require(graph.transitions[source.snapshot])
@@ -30,7 +30,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
     func wakeupActionIdentity() throws {
         let initial = try SyncTerminationDetectionModel.initialMachines(configuration: .init(nodeCount: 2))
         let source = try #require(initial.first {
-            $0.state.active[0] == true && $0.state.active[1] == false
+            $0.active[0] == true && $0.active[1] == false
         })
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         let outcomes = try #require(graph.transitions[source.snapshot])

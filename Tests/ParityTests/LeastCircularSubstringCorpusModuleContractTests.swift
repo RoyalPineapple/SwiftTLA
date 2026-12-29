@@ -44,7 +44,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     for (scenario, expected) in zip(scenarios, [(2, 6, 127), (3, 8, 9_841)]) {
       let machines = try scenario.initialMachines()
       #expect(machines.count == expected.2)
-      #expect(Set(machines.map { $0.state.input }).count == expected.2)
+      #expect(Set(machines.map { $0.input }).count == expected.2)
       for machine in machines {
         #expect(machine.length == machine.input.count)
         #expect(Set(machine.input.keys) == Set(0..<machine.length))
@@ -63,17 +63,20 @@ struct LeastCircularSubstringCorpusModuleContractTests {
   @Test("replays the published control route for an empty word and for 10")
   func replaysActionLabels() throws {
     let machines = try LeastCircularSubstringChecks.small.request.initialMachines()
-    var empty = try #require(machines.first { $0.state.input.isEmpty })
-    let emptyState = empty.state
+    var empty = try #require(machines.first { $0.input.isEmpty })
+    let emptyState = empty
     #expect(try empty.enabledActions() == [.checkCursor])
     try empty.step(.checkCursor)
-    #expect(empty.state == emptyState)
+    #expect(empty.input == emptyState.input && empty.length == emptyState.length)
+    #expect(empty.failureLinks == emptyState.failureLinks && empty.matched == emptyState.matched)
+    #expect(empty.cursor == emptyState.cursor && empty.bestStart == emptyState.bestStart)
+    #expect(empty.position != emptyState.position)
     let emptyActions = try empty.enabledActions()
     let emptyTerminal = try #require(emptyActions.first)
     #expect(emptyActions.count == 1)
     #expect(try empty.formalCall(for: emptyTerminal).name == "Terminating")
 
-    var pair = try #require(machines.first { $0.state.input == [0: 1, 1: 0] })
+    var pair = try #require(machines.first { $0.input == [0: 1, 1: 0] })
     let steps: [LeastCircularSubstringModel.Action] = [
       .checkCursor, .readFailureLink, .compareAfterMatch, .compareFirstCharacter, .compareStarts,
       .replaceCandidate, .clearFailureLink, .advanceCursor,
@@ -86,8 +89,8 @@ struct LeastCircularSubstringCorpusModuleContractTests {
       #expect(try pair.enabledActions() == [step])
       try pair.step(step)
     }
-    #expect(pair.state.bestStart == 1)
-    #expect(pair.state.failureLinks == TotalMap([0: -1, 1: -1, 2: 0, 3: -1, 4: -1]))
+    #expect(pair.bestStart == 1)
+    #expect(pair.failureLinks == TotalMap([0: -1, 1: -1, 2: 0, 3: -1, 4: -1]))
     let pairActions = try pair.enabledActions()
     let pairTerminal = try #require(pairActions.first)
     #expect(pairActions.count == 1)

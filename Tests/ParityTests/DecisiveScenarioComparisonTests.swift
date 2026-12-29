@@ -9,10 +9,10 @@ struct DecisiveScenarioComparisonTests {
         let initial = try TraceReplayQueries.initialMachines()
         let first = try #require(try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
             initialMachines: initial, property: .Started, maximumStates: 1))
-        #expect(first.map { $0.state.state.x } == [0])
+        #expect(first.map { $0.state.x } == [0])
         let later = try #require(try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
             initialMachines: initial, property: .Later, maximumStates: 4))
-        #expect(later.map { $0.state.state.x } == [0, 1, 2, 3, 4])
+        #expect(later.map { $0.state.x } == [0, 1, 2, 3, 4])
         #expect(throws: ExplorationError.stateLimitExceeded(3)) {
             try ReachabilityGraph<TraceReplayQueries>.reachabilityWitness(
                 initialMachines: initial, property: .Later, maximumStates: 3)

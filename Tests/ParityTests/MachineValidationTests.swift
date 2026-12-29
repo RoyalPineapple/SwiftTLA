@@ -16,7 +16,7 @@ struct MachineValidationTests {
         let result = try CheckerRun.run(
             initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
-            identity: { $0.state.value % 2 }
+            identity: { $0.value % 2 }
         ) { event in
             switch event {
             case .state(let id, let snapshot, _, _, _): states[id] = snapshot.value
@@ -131,7 +131,7 @@ struct MachineValidationTests {
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false
         ) { event in
             if case .state(_, let snapshot, _, _, _) = event {
-                values.insert(snapshot.base.state.value)
+                values.insert(snapshot.base.value)
             }
         }
         #expect(values == [0, 1, 2])
@@ -173,15 +173,15 @@ struct MachineValidationTests {
             initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
             checking: .init(properties: [], checkDeadlock: false))
         let transitions = graph.transitions
-        #expect(Set(graph.initialStates.map(\.state.value)) == [0])
-        #expect(Set(transitions.keys.map(\.state.value)) == [0, 1, 2])
+        #expect(Set(graph.initialStates.map(\.value)) == [0])
+        #expect(Set(transitions.keys.map(\.value)) == [0, 1, 2])
         for value in 0..<2 {
-            let edges = try #require(transitions.first { $0.key.state.value == value }?.value)
+            let edges = try #require(transitions.first { $0.key.value == value }?.value)
             #expect(edges.count == 1)
             #expect(edges[0].action == .advance)
             #expect(edges[0].target.value == value + 1)
         }
-        #expect(transitions.first { $0.key.state.value == 2 }?.value.isEmpty == true)
+        #expect(transitions.first { $0.key.value == 2 }?.value.isEmpty == true)
     }
 
     @Test("a decisive invariant failure retains the generated successor outside the completed graph")

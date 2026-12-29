@@ -92,7 +92,7 @@ struct EWD840CorpusExecutionTests {
         #expect(native.refinementFailures[.TDSpec] == nil)
         #expect(try renderCorpusValidation(EWD840Checks.ewd840.request).checkNames.contains("Liveness"))
         let sender = try #require(initial.first {
-            $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
+            $0.active[0] == true && $0.active[1] == false && $0.active[2] == false
         })
         let outgoing = try #require(native.transitions[sender.snapshot])
         let sends = outgoing.filter { $0.action == .sendMessage(sender: 0) }
@@ -180,8 +180,8 @@ struct EWD840CorpusExecutionTests {
         let initial = try EWD840Model.initialMachines(configuration: configuration)
         #expect(initial.count == 1_024)
         #expect(initial.allSatisfy {
-            $0.state.active.count == 4 && $0.state.active.keys.contains(3)
-                && $0.state.color.count == 4 && $0.state.color.keys.contains(3)
+            $0.active.count == 4 && $0.active.keys.contains(3)
+                && $0.color.count == 4 && $0.color.keys.contains(3)
         })
     }
 }

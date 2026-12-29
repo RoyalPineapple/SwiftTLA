@@ -10,7 +10,7 @@ struct AtomicCommitCorpusDecisionTests {
         for name in ["twoParticipants", "earlyDecision"] {
             let scenario = try #require(scenarios.first { $0.name == name })
             var machine = try #require(scenario.initialMachines().first {
-                $0.state.participant[.p0].vote == .yes && $0.state.participant[.p1].vote == .yes
+                $0.participant[.p0].vote == .yes && $0.participant[.p1].vote == .yes
             })
             let prefix: [NonBlockingAtomicCommitModel.Action] = [
                 .requestVote(member: .p0), .sendVote(member: .p0), .requestVote(member: .p1), .sendVote(member: .p1),
@@ -36,7 +36,7 @@ struct AtomicCommitCorpusDecisionTests {
 extension AtomicCommitCorpusDecisionTests {
     @Test func raynalReadsANoVoteOnTheFollowingStep() throws {
         let initial = try #require(RaynalAtomicCommitChecks.oneProcess.request.initialMachines().first {
-            $0.state.phases[1] == .no && !$0.state.suspectsFailure[1]
+            $0.phases[1] == .no && !$0.suspectsFailure[1]
         })
         let sent = try #require(initial.successors().first {
             $0.machine.phases[1] == .sent && !$0.machine.suspectsFailure[1]

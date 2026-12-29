@@ -46,11 +46,11 @@ struct CheckSelectionTests {
         #expect(starts.count == 2)
         // The endless one-turn process always starts at advance and needs no stored control.
         for (initial, nextValues) in [(0, [1]), (1, [])] {
-            let start = try #require(starts.first { $0.state.value == initial })
+            let start = try #require(starts.first { $0.value == initial })
             let fields = try start.formalProjection(of: start.snapshot).entries
             #expect(fields.map(\.token.description) == ["value"])
             #expect(fields.map(\.value) == [.int(initial)])
-            #expect(try start.successors(for: .advance).map(\.state.value) == nextValues)
+            #expect(try start.successors(for: .advance).map(\.value) == nextValues)
         }
         let variables = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
         #expect(variables == ["VARIABLES value, position"])
@@ -104,7 +104,7 @@ struct CheckSelectionTests {
     func selectedUndefinedTemporal() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let starts = try UnselectedPredicateModel.initialMachines()
-            guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
+            guard starts.count == 1, starts.first?.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts, maximumStates: 1,
                     checking: ModelChecks<UnselectedPredicateModel.Property>(
@@ -118,7 +118,7 @@ struct CheckSelectionTests {
     func selectedUndefinedInvariant() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let starts = try UnselectedPredicateModel.initialMachines()
-            guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
+            guard starts.count == 1, starts.first?.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts, maximumStates: 1,
                     checking: ModelChecks<UnselectedPredicateModel.Property>(
@@ -131,7 +131,7 @@ struct CheckSelectionTests {
     func selectedUndefinedGoal() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let starts = try UnselectedPredicateModel.initialMachines()
-            guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
+            guard starts.count == 1, starts.first?.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts, maximumStates: 1,
                     checking: ModelChecks<UnselectedPredicateModel.Property>(

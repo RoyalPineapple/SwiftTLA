@@ -51,7 +51,7 @@ struct UpstreamParityTests {
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.dataValues.count
             #expect(exploration.initialStates.count == 2 * count)
-            #expect(exploration.initialStates.allSatisfy { $0.state.chan.ack == $0.state.chan.rdy })
+            #expect(exploration.initialStates.allSatisfy { $0.chan.ack == $0.chan.rdy })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
                 transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
@@ -78,14 +78,14 @@ struct UpstreamParityTests {
                     var next = machine
                     guard let successor = successors.first else {
                         #expect { try next.send(action) } throws: { isRefusal($0) }
-                        #expect(next.state == machine)
+                        #expect(next == machine)
                         continue
                     }
                     try #require(successors.count == 1)
-                    let transitionBefore = next.state
+                    let transitionBefore = next
                     try next.send(action)
                     #expect(transitionBefore == machine)
-                    #expect(next.state == successor)
+                    #expect(next == successor)
                     edges.insert(Edge(source: machine.snapshot, action: action, target: next.snapshot))
                     pending.append(next)
                 }
@@ -109,7 +109,7 @@ struct UpstreamParityTests {
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.dataValues.count
             #expect(exploration.initialStates.count == 2 * count)
-            #expect(exploration.initialStates.allSatisfy { $0.state.acknowledged == $0.state.ready })
+            #expect(exploration.initialStates.allSatisfy { $0.acknowledged == $0.ready })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
                 transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
@@ -140,10 +140,10 @@ struct UpstreamParityTests {
                         #expect { try sent.send(action) } throws: { isRefusal($0) }
                         #expect(sent.snapshot == machine.snapshot)
                     case 1:
-                        let transitionBefore = sent.state
+                        let transitionBefore = sent
                         try sent.send(action)
                         #expect(transitionBefore == machine)
-                        #expect(sent.state == candidates[0].state)
+                        #expect(sent == candidates[0])
                         #expect(sent.snapshot == candidates[0].snapshot)
                     default:
                         try sent.send(action)

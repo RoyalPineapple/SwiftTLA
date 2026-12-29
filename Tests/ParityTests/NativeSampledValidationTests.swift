@@ -234,7 +234,7 @@ struct NativeSampledValidationTests {
         if includeBoundary {
             // Replace the first two legal advances with a raw jump to the same admitted state.
             let jump = try #require(try start.successors(for: .jump).first)
-            try #require(jump.state.x == 2)
+            try #require(jump.x == 2)
             try #require(try jump.satisfiesStateConstraint())
             try #require(try !start.satisfiesActionConstraint(to: jump))
             let call = try start.formalCall(for: .jump)
@@ -245,10 +245,10 @@ struct NativeSampledValidationTests {
             // The raw next step exists, but the sample must stop at the failure on the excluded boundary.
             var boundary = start
             for _ in 0..<3 { try boundary.send(.advance) }
-            try #require(boundary.state.x == 3)
+            try #require(boundary.x == 3)
             try #require(try !boundary.satisfiesStateConstraint())
             try boundary.send(.advance)
-            try #require(boundary.state.x == 4)
+            try #require(boundary.x == 4)
             var continued = steps[3]
             continued["state"] = ["x": ["version": 1, "tag": "int", "value": 4]]
             steps.append(continued)

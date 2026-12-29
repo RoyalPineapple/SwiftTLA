@@ -22,7 +22,7 @@ struct SailfishLeaderTests {
                 let edgeCount = machine.es.count + (round == 1 ? 1 : nodes.count)
                 let next = try machine.successors(for: action)
                 machine = try #require(next.first {
-                    $0.state.vs.contains(vertex(node, round)) && $0.state.es.count == edgeCount
+                    $0.vs.contains(vertex(node, round)) && $0.es.count == edgeCount
                 })
             }
         }

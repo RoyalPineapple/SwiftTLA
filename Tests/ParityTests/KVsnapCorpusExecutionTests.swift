@@ -40,12 +40,12 @@ struct KVsnapCorpusExecutionTests {
             $0.machine.tx == [.t1] && $0.machine.store == native.store
                 && $0.machine.missed == native.missed
         })
-        let before = native.state
+        let before = native
         do {
             try native.step(.start(process: .t1))
             Issue.record("Distinct read/write key choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
-        #expect(native.state == before)
+        #expect(native == before)
         var nativeFrontier = nativeAlternatives.map(\.machine)
         let stages: [KVsnapModel.Action] = [
             .read(process: .t1), .update(process: .t1), .commit(process: .t1)
@@ -57,14 +57,14 @@ struct KVsnapCorpusExecutionTests {
             #expect(!nativeFrontier.isEmpty)
             #expect(try nativeFrontier.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
             if action == .commit(process: .t1) {
-                #expect(nativeFrontier.allSatisfy { $0.state.tx.isEmpty })
+                #expect(nativeFrontier.allSatisfy { $0.tx.isEmpty })
                 #expect(nativeFrontier.allSatisfy {
-                    $0.state.store.values.contains(.transaction(.t1))
-                        && $0.state.store.values.allSatisfy { $0 == .transaction(.t1) || $0 == .noValue }
+                    $0.store.values.contains(.transaction(.t1))
+                        && $0.store.values.allSatisfy { $0 == .transaction(.t1) || $0 == .noValue }
                 })
             } else {
                 #expect(nativeFrontier.allSatisfy {
-                    $0.state.tx == [.t1] && $0.state.store == native.store
+                    $0.tx == [.t1] && $0.store == native.store
                 })
             }
         }

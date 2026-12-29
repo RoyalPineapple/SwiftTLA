@@ -26,8 +26,8 @@ struct GermanProtocolLinkedModelTests {
     func linkedNativeValues() throws {
         let starts = try APGermanDataChecks.mcGermanData.request.initialMachines()
         #expect(starts.count == 2)
-        #expect(Set(starts.map { $0.state.memoryData }) == [.d1, .d2])
-        #expect(starts.allSatisfy { $0.state.latestData == $0.state.memoryData })
+        #expect(Set(starts.map { $0.memoryData }) == [.d1, .d2])
+        #expect(starts.allSatisfy { $0.latestData == $0.memoryData })
         let start = try #require(starts.first)
         #expect(start.requester == .noNode)
         #expect(try Set(start.enabledActions()) == [.sendRequest(node: .n1), .sendRequest(node: .n2)])
@@ -40,7 +40,7 @@ struct GermanProtocolLinkedModelTests {
     @Test func exclusiveOwnershipRequiresEveryOtherCacheToBeInvalid() throws {
         let scenario = try APGermanControlChecks.mcGermanControl.request
         let start = try #require(scenario.initialMachines().first)
-        let initial = start.state
+        let initial = start
         for first in [CacheState.invalid, .shared, .exclusive] {
             for second in [CacheState.invalid, .shared, .exclusive] {
                 let state = APGermanControlModel(

@@ -80,14 +80,14 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         #expect(writing.snapshot == beforeRead)
         let alternatives = try writing.successors(for: readFirst)
         #expect(alternatives.count == 2)
-        #expect(Set(alternatives.map { $0.state.observations[0] }) == [0, 1])
+        #expect(Set(alternatives.map { $0.observations[0] }) == [0, 1])
         for var outcome in alternatives {
             let intermediate = try outcome.formalProjection(of: outcome.snapshot)
             #expect(intermediate.value(for: pc) == .function([.int(0): .string("Done"), .int(1): .string("a2")]))
             #expect(try outcome.enabledActions() == [.finishWrite(process: 1)])
             try outcome.step(.finishWrite(process: 1))
             try outcome.step(.readPredecessor(process: 1))
-            #expect(outcome.state.observations[1] == 1)
+            #expect(outcome.observations[1] == 1)
             let completed = outcome.snapshot
             let projection = try outcome.formalProjection(of: completed)
             #expect(projection.value(for: pc) == .function([.int(0): .string("Done"), .int(1): .string("Done")]))

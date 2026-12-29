@@ -36,7 +36,7 @@ struct BroadcastAndConsensusTests {
 
     @Test func receiveCanRelayAnEchoOrCrash() throws {
         let start = try #require(FolkloreBroadcastChecks.threeProcesses.request.initialMachines().first {
-            $0.state.phases[1] == .v1 && $0.state.phases[2] == .v0 && $0.state.phases[3] == .v0
+            $0.phases[1] == .v1 && $0.phases[2] == .v0 && $0.phases[3] == .v0
         })
         let broadcast = try #require(start.successors().first {
             $0.action == .deliverOrCrash(process: 1) && $0.machine.phases[1] == .ac
@@ -51,7 +51,7 @@ struct BroadcastAndConsensusTests {
 
     @Test func byzantineVotesFromOneSenderDoNotMakeAQuorum() throws {
         let start = try #require(BoscoChecks.fourProcesses.request.initialMachines().first {
-            $0.state.phase.values.allSatisfy { $0 == .v0 }
+            $0.phase.values.allSatisfy { $0 == .v0 }
         })
         let proposal = try #require(start.successors().first {
             $0.action == .receiveAndAdvance(process: 1) && $0.machine.phase[1] == .s0

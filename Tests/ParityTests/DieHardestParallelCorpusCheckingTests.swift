@@ -54,7 +54,7 @@ struct DieHardestParallelCorpusCheckingTests {
             return result
         }
         for (source, transitions) in graph.transitions {
-            let state = source.state
+            let state = source
             #expect(state.s1 == 0 && state.s2 == 0)
             func entries(_ map: TotalMap<DieHardestParallelModel.Jug, Int>) -> [DieHardestParallelModel.Jug: Int] {
                 Dictionary(uniqueKeysWithValues: map.keys.map { ($0, map[$0]) })
@@ -64,7 +64,7 @@ struct DieHardestParallelCorpusCheckingTests {
                     DieHardestParallelModel(c1: TotalMap(first), c2: TotalMap(second), s1: 0, s2: 0)
                 }
             })
-            #expect(Set(transitions.map { $0.target.state }) == expected)
+            #expect(Set(transitions.map { $0.target }) == expected)
             #expect(transitions.allSatisfy { $0.action == (freeze ? .nextParallelFreeze : .nextParallel) })
         }
         #expect(graph.deadlockedStates.isEmpty)
@@ -74,7 +74,7 @@ struct DieHardestParallelCorpusCheckingTests {
         }
         #expect(result.trace.count == 7)
         #expect(result.violations == [.invariant(.NotSolved)])
-        let final = try #require(result.trace.last).state.state
+        let final = try #require(result.trace.last).state
         #expect(final.c1.values.contains(2) && final.c2.values.contains(2))
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])

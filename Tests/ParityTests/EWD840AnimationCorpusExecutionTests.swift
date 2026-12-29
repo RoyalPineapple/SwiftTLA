@@ -93,7 +93,7 @@ struct EWD840AnimationCorpusExecutionTests {
         let initial = try EWD840AnimationModel.initialMachines(configuration: configuration)
         #expect(initial.count == 16)
         var machine = try #require(initial.first {
-            $0.state.active[0] == true && $0.state.active[1] == false
+            $0.active[0] == true && $0.active[1] == false
         })
         #expect(machine.tpos == 1)
         #expect(machine.level == 1)

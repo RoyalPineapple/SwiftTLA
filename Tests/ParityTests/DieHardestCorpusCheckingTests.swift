@@ -17,7 +17,7 @@ struct DieHardestCorpusCheckingTests {
         }
         #expect(result.trace.count == 7)
         #expect(result.violations == [.invariant(.NotSolved)])
-        let states = result.trace.map { $0.state.state }
+        let states = result.trace.map { $0.state }
         #expect(states.allSatisfy { $0.s1 == 0 && $0.s2 == 0 })
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
@@ -55,10 +55,10 @@ struct DieHardestCorpusCheckingTests {
             for source in frontier {
                 let allowed = try #require(moves[source])
                 let expected = allowed.filter {
-                    (depth < 2 || $0.state.c2 == source.state.c2) && (depth < 6 || $0.state.c1 == source.state.c1)
+                    (depth < 2 || $0.c2 == source.c2) && (depth < 6 || $0.c1 == source.c1)
                 }
                 #expect(filtered[source] == expected)
-                if depth >= 2 && !source.state.c2.values.contains(2) && expected != allowed {
+                if depth >= 2 && !source.c2.values.contains(2) && expected != allowed {
                     sawUnsolvedFrozenSibling = true
                 }
                 next.formUnion(expected)
@@ -112,12 +112,12 @@ struct DieHardestCorpusCheckingTests {
             try #require(JSONSerialization.isValidJSONObject(document))
             return try JSONSerialization.data(withJSONObject: document)
         }
-        let states = result.trace.map { $0.state.state }
+        let states = result.trace.map { $0.state }
         let replay = try TLCTraceParser().replayCounterexample(data(states), initialMachines: initial,
             renderedActions: rendered.actions, maximumStates: 100_000, checkingDeadlock: false,
             globalFreeze: scenario.checking.globalFreeze)
         #expect(replay.trace.steps.count == 7)
-        #expect(replay.final.state == states.last)
+        #expect(replay.final == states.last)
         let fastCopy = [[0, 0], [1, 0], [1, 0], [0, 0], [0, 3], [1, 2], [1, 2]]
         let delayed = states.enumerated().map { index, state in
             DieHardestParallelModel(c1: state.c1,
@@ -126,7 +126,7 @@ struct DieHardestCorpusCheckingTests {
         let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel.request)
         let unrestricted = try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,
             renderedActions: ordinary.actions, maximumStates: 100_000, checkingDeadlock: false)
-        #expect(unrestricted.final.state == delayed.last)
+        #expect(unrestricted.final == delayed.last)
         #expect(throws: TLCTraceError.invalidState(3)) {
             try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,
                 renderedActions: rendered.actions, maximumStates: 100_000, checkingDeadlock: false,
@@ -202,7 +202,7 @@ struct DieHardestCorpusCheckingTests {
             })
             stutteringJugs = next.machine
         }
-        #expect(stutteringJugs.state.s1 == 100)
+        #expect(stutteringJugs.s1 == 100)
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["NotSolved"])
         #expect(rendered.checksDeadlock)
@@ -212,7 +212,7 @@ struct DieHardestCorpusCheckingTests {
             return
         }
         #expect(result.trace.count == 12)
-        let final = try #require(result.trace.last).state.state
+        let final = try #require(result.trace.last).state
         #expect(final.s1 == 6)
         #expect(final.s2 == 5)
         #expect(final.c1.values.contains(4))

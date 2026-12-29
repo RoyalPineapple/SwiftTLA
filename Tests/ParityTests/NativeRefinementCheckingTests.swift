@@ -50,7 +50,7 @@ struct NativeRefinementCheckingTests {
                     Issue.record("Expected the concrete edge that skips an abstract state")
                     continue
                 }
-                #expect(source.state.count == 0 && target.count == 2)
+                #expect(source.count == 0 && target.count == 2)
                 #expect(action == .advance)
                 #expect(trace.steps.map(\.action) == [nil, "advance"])
             } else {
@@ -120,7 +120,7 @@ struct NativeRefinementCheckingTests {
             Issue.record("Expected missing abstract progress")
             return
         }
-        #expect(witness.cycle.allSatisfy { $0.state.count == 1 })
+        #expect(witness.cycle.allSatisfy { $0.count == 1 })
     }
 
     @Test("refinement maps action enabledness from the generated machine")
@@ -148,7 +148,7 @@ struct NativeRefinementCheckingTests {
 
     @Test("concrete failures take precedence over unfinished refinement")
     func preservesConcreteFailures() throws {
-        let invalidInitial = try #require(InvalidNativeRefinement.initialMachines().first { $0.state.count == 0 })
+        let invalidInitial = try #require(InvalidNativeRefinement.initialMachines().first { $0.count == 0 })
         guard case .counterexample(let invariant) = try ReachabilityGraph.check(
             initialMachines: [invalidInitial], maximumStates: 2,
             checking: .init(properties: [.BelowTwo, .Refines], checkDeadlock: false)) else {

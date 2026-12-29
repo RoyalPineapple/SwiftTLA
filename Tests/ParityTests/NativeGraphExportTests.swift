@@ -67,7 +67,7 @@ struct NativeGraphExportTests {
         }
         #expect(witness.steps.count == 2)
         try native.validateReachabilityWitness(witness, for: "Positive")
-        let last = try #require(graph.transitions.keys.first { $0.state.value == 2 })
+        let last = try #require(graph.transitions.keys.first { $0.value == 2 })
         let alternate = GraphTrace(id: "alternate", steps: try graph.trace(to: last).map {
             .init(state: try CanonicalState(graph.formalProjection(of: $0.state)).key,
                 action: try $0.action.map { try graph.formalCall(for: $0).description })

@@ -66,7 +66,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("Quicksort removes a singleton before the process completes")
     func singletonQuicksortCompletes() throws {
-        var machine = try #require(try QuicksortChecks.mcQuicksort.request.initialMachines().first { $0.state.sequence == [2] })
+        var machine = try #require(try QuicksortChecks.mcQuicksort.request.initialMachines().first { $0.sequence == [2] })
         let partition = QuicksortModel.Action.partitionOrRemoveSingleton
         #expect(try machine.formalCall(for: partition).name == "a")
         #expect(try machine.enabledActions() == [partition])
@@ -79,7 +79,9 @@ struct LoopInvarianceCorpusCheckingTests {
 
         let beforeCompletion = machine.snapshot
         try machine.step(partition)
-        #expect(machine == beforeCompletion.state)
+        #expect(machine.sequence == beforeCompletion.sequence)
+        #expect(machine.originalSequence == beforeCompletion.originalSequence)
+        #expect(machine.pendingRanges == beforeCompletion.pendingRanges)
         #expect(machine.snapshot != beforeCompletion)
         let enabled = try machine.enabledActions()
         #expect(enabled.count == 1)
@@ -118,7 +120,7 @@ struct LoopInvarianceCorpusCheckingTests {
                 && state.pendingRanges == Set([Set(1...state.sequence.count)])
                 && state.sequence.allSatisfy { (1...3).contains($0) }
         })
-        let machine = try #require(initial.first { $0.state.sequence == [2, 1, 2] })
+        let machine = try #require(initial.first { $0.sequence == [2, 1, 2] })
         let successors = try machine.successors()
         #expect(successors.count == 3)
         #expect(successors.allSatisfy { $0.machine.originalSequence == [2, 1, 2] })

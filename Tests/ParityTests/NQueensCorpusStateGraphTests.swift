@@ -62,7 +62,7 @@ struct NQueensCorpusStateGraphTests {
                 var sent = current
                 if successors.count == 1 {
                     try sent.step(action)
-                    #expect(sent.state == successors[0].state)
+                    #expect(sent == successors[0])
                     #expect(sent.snapshot == successors[0].snapshot)
                 } else {
                     #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.step(action) }
