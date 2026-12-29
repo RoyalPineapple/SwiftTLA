@@ -24,7 +24,7 @@ package enum MacroExpansionHost {
         "Hashable", "Equatable", "GeneratedModelFields", "GeneratedModelMachine", "PublicDispatchMachine",
         "ParameterlessGeneratedModel", "LiveMachine", "ActorMachine", "UnconfiguredActorMachine", "ConfiguredActorMachine", "_PublicActionChecking",
         "ServiceMachine", "UnconfiguredSystemMemberMachine", "SystemMemberMachine",
-        "_SaysOutputs", "_ServiceBinding", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions",
+        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions",
         "Swift.Sendable"
     ]
 

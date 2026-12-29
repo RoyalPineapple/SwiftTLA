@@ -903,7 +903,7 @@ extension ModelExpansion {
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system != nil {
                 extensions.append(try ExtensionDeclSyntax(
-                    "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable, system != nil {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
@@ -922,7 +922,7 @@ extension ModelExpansion {
         if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
             if linkedModel {
                 extensions.append(try ExtensionDeclSyntax(
-                    "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))

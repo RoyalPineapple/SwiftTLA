@@ -185,8 +185,8 @@ public final class ServiceCalls: Sendable {
     /// Network roles erase the concrete owner type. Recover its generated
     /// gateway binding only during live execution, before entering the operation.
     func binding<Value>(for type: Value.Type) throws -> (@Sendable (inout Value, ServiceCalls?) throws -> Void)? {
-        guard gateway != nil, let owner = type as? any _ServiceBinding.Type else { return nil }
-        func resolve<Owner: _ServiceBinding>(_ owner: Owner.Type) throws -> (@Sendable (inout Value, ServiceCalls?) throws -> Void)? {
+        guard gateway != nil, let owner = type as? any _LinkedModel.Type else { return nil }
+        func resolve<Owner: _LinkedModel>(_ owner: Owner.Type) throws -> (@Sendable (inout Value, ServiceCalls?) throws -> Void)? {
             guard let binding = owner._bindServices else { return nil }
             guard let typed = binding as? (@Sendable (inout Value, ServiceCalls?) throws -> Void) else {
                 throw SystemMachineError.memberMismatch

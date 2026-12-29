@@ -181,7 +181,7 @@ extension Gate.Result.Binding {
                 nonisolated static var \(role)Symmetry: SwiftTLA.ValueSymmetryRecord? { get }
             }
             extension \(holder): SwiftTLA.CheckableModel, SwiftTLA.SystemMemberModel,
-                SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
+                SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
                 where \(parameter): \(role) {
                 \(members)
                 public typealias _SwiftTLASystem = \(parameter).\(role)Plan
