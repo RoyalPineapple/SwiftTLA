@@ -56,11 +56,11 @@ struct OwnedTurnReplayTests {
 
         // A report uses its initial machine even for later edges. The recorded source
         // selects finish, and reset must not inherit any of the just-consumed outputs.
-        let starts = try replay.start.successors()
-        try #require(starts.count == 1)
-        let ready = starts[0].machine
-        func observed(_ source: Replay) throws -> MachineStep<Replay> {
-            var steps: [MachineStep<Replay>] = []
+        let firstSteps = try replay.start.successors()
+        try #require(firstSteps.count == 1)
+        let ready = firstSteps[0].machine
+        func observed(_ source: Replay.Machine) throws -> MachineStep<Replay.Machine> {
+            var steps: [MachineStep<Replay.Machine>] = []
             try TurnReceipt.recording {
                 try source.visitOutcomes(for: nil) { outcome in
                     if case .step(let step) = outcome { steps.append(step) }
