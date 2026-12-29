@@ -55,7 +55,7 @@ extension SwiftBackend {
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedHolderSource(system, own: own, capacity: capacity)
         guard let own, let part else {
-            let surface = system.holdsOnlyOwned ? SwiftEmitter.noInputStep + "\n" : ""
+            let surface = SwiftEmitter.noInputStep + "\n"
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
             return try nativeDeclarations(surface + source + "\n" + fields)
@@ -65,6 +65,11 @@ extension SwiftBackend {
         }
         var emitter = SwiftEmitter(model: part, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
+        if !system.holdsOnlyOwned, saysOwnOutputs(system) {
+            let namesOutput = host.memberBlock.members.contains { $0.decl.as(EnumDeclSyntax.self)?.name.text == "Output" }
+            let output = namesOutput ? "" : "public typealias Output = _Outputs.Output\n"
+            declarations += try nativeDeclarations(output + capacity.plan(system.own?.actions ?? []))
+        }
         declarations += try emitter.ownedInitialDeclarations(for: system, memberSettings: memberSettings)
         declarations += try emitter.ownerTurnDeclarations()
         return declarations + (try nativeDeclarations(source))
@@ -809,7 +814,10 @@ extension SwiftBackend {
                     SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName).Subject.self, from: \(parent),
                         role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.capacity),
                         \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""),
-                        outputs: { \(member.typeName)._returnSlots($0) })
+                        outputs: { \(member.typeName)._returnSlots($0) }, receiver: \(member.typeName).self,
+                        input: { try \(member.typeName)._deliveryInput($0) },
+                        action: { try \(member.typeName)._deliveryAction($0) },
+                        reply: { try \(member.typeName)._stepResponse($0) })
                     """
                 }
             case .reply:
@@ -2183,13 +2191,6 @@ extension SwiftBackend {
                 case _action(Interleaving.Action)
                 \(inputCases.joined(separator: "\n"))
             }
-            \(inputCases.isEmpty || owned.isEmpty ? "" : """
-            @_documentation(visibility: internal)
-            public static func _isRequest(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                if case ._action = _input { return true }
-                return false
-            }
-            """)
             @_documentation(visibility: internal)
             public enum _Said: Sendable {
                 \(saidCases.joined(separator: "\n"))

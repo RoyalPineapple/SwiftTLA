@@ -98,7 +98,7 @@ extension SwiftEmitter {
             !modeled.contains($0.identifier)
         }
         var steps = ValueStep()
-        var lifts: [String] = [], answers: [String] = []
+        var lifts: [String] = [], actions: [String] = [], answers: [String] = []
         for (api, method) in inputs {
             let bindings = api.bindings.filter(\.isPublic)
             let name = api.swiftIdentifier
@@ -116,6 +116,12 @@ extension SwiftEmitter {
                 result: returnsValue(method.name) ? "_LinkedResult_\(method.name)" : nil,
                 isolated: isolated, chooses: reaches || chooses, admission: admission) { invoke in
                 asksEnabledness(api.compiledAction) ? enablednessAtEntry(invoke, onHeldMachine: false) : invoke
+            }
+            if holder != nil || !allInputs {
+                let arguments = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
+                let own = ".\(name)\(ValueStep.payload(arguments))"
+                let action = holder == nil ? own : ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(own))"
+                actions.append("case \(pattern): return \(action)")
             }
             if !allInputs {
                 let fields = try bindings.map { binding in
@@ -145,50 +151,36 @@ extension SwiftEmitter {
 
             \(steps.dispatch())
             """)
-        guard !answers.isEmpty else { return members }
-        if answers.count < inputs.count { answers.append("default: return nil") }
-        members += try nativeDeclarations("""
-            fileprivate static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
-                switch reply {
-                \(answers.joined(separator: "\n"))
+        if holder != nil || !allInputs {
+            let action = holder == nil ? model.inputActionType : "Interleaving.Action"
+            let unwrap = holder == nil ? "let own = action" :
+                "guard let own = _SwiftTLASystem._ownAction(action) else { throw SwiftTLA.SystemMachineError.memberMismatch }"
+            members += try nativeDeclarations("""
+                @_documentation(visibility: internal)
+                public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
+                    \(unwrap)
+                    guard let input = Self._stepInput(own) else { throw SwiftTLA.SystemMachineError.memberMismatch }
+                    return input
                 }
-            }
-            """)
-        guard holder == nil || holder?.holdsOnlyOwned == true || holder?.holdsOnlyLinked == true else { return members }
-        // Unwrap a composed request before calling the same operation as step.
-        // On a linked holder, publish its sends only after a successful reply.
-        let linked = holder?.holdsOnlyLinked == true
-        let lift: String
-        if holder != nil {
-            let envelope = linked ? "_envelope" : "_input"
-            let cases = inputs.compactMap { action, method -> String? in
-                guard returnsValue(method.name) else { return nil }
-                let role = WiredSystemSyntax.inputCaseName(method.name)
-                return "case .`\(role)`(let _own): guard case .\(action.swiftIdentifier) = _own else { return nil }; _action = _own"
-            }
-            lift = """
-                \(linked ? "guard case ._action(let _envelope) = _input else { return nil }" : "")
-                let _action: Action
-                switch \(envelope) {
-                \(cases.joined(separator: "\n"))
-                default: return nil
+                @_documentation(visibility: internal)
+                public static func _deliveryAction(_ input: StepInput) throws -> \(action) {
+                    switch input {
+                    \(actions.joined(separator: "\n"))
+                    }
                 }
-                guard let request = Self._stepInput(_action) else { return nil }
-                """
-        } else {
-            lift = "guard Self._hasReply(_input), let request = Self._stepInput(_input) else { return nil }"
+                """)
         }
-        let call = linked ? """
-            var _reply: StepReply?
-            let _sent = SwiftTLA._LinkedHolding.step(&self) { _reply = try $0._performStep(request) }
-            guard let _sent, let reply = _reply else { return nil }
-            _swiftTLARecordSent(_sent)
-            """ : "guard let reply = try? step(request) else { return nil }"
+        let body: String
+        if answers.isEmpty {
+            body = "return nil"
+        } else {
+            if answers.count < inputs.count { answers.append("default: return nil") }
+            body = "switch reply {\n" + answers.joined(separator: "\n") + "\n}"
+        }
         members += try nativeDeclarations("""
-            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
-                \(lift)
-                \(call)
-                return try? Self._stepResponse(reply)
+            @_documentation(visibility: internal)
+            public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+                \(body)
             }
             """)
         return members

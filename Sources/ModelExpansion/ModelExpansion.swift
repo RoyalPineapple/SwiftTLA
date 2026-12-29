@@ -866,16 +866,13 @@ extension ModelExpansion {
             if linkedModel, system?.holdsOnlyOwned == true {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
-            if executable, system?.holdsOnlyOwned == true {
+            if executable, system != nil {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
                 extensions.append(try ExtensionDeclSyntax(
-                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._HeldFields {}"))
-            }
-            if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
+                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             return extensions
         }
