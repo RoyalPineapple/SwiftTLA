@@ -4,28 +4,19 @@ public typealias _LinkedKey = AnyHashable
 /// The output type of a model that has none.
 public typealias _NoOutput = Never
 
-/// What the checker reads of a model it composes with linked members, beside the one model protocol: the model's
-/// state and messages as values it can tell apart and as the export writes them, its steps' names, and, for a model
-/// that declares links, its wiring. The macro writes it on every model that is a `_LinkedModel`. The running actors
-/// never read it.
+/// Model identity, embedded formal fields and typed operations used by the shared collector.
 @_documentation(visibility: internal)
 public protocol _LinkedComposable: _LinkedModel {
     /// The model's state, for telling states apart: two values with the same key are the same state.
     var _linkedKey: AnyHashable { get }
     /// The model's own state as the export writes it: a record of its fields, without its linked members.
     var _linkedFormal: TLAValue { get }
-    /// A message the model takes, for telling messages apart.
-    static func _linkedKey(_ input: _Input) -> AnyHashable
-    /// A message the model takes, as the export writes it in a mailbox.
-    static func _linkedFormal(_ input: _Input) -> TLAValue
     /// The export's name of a step that takes `input` from outside the system.
     static func _linkedName(_ input: _Input) -> String
     /// The export's name of a turn.
     static func _linkedName(_ turn: _Turn) -> String
     /// One of the model's public actions, as its holder sends it.
     associatedtype _Action
-    /// One of the model's own `@Outputs`, as its holder's `@Outputs(of:)` method takes it.
-    associatedtype _Output
     /// The model's input for an action its holder sends it.
     static func _linkedInput(_ action: _Action) -> _Input
     /// The public action of a process turn, when it belongs to a pure owned tree.
@@ -38,15 +29,6 @@ public protocol _LinkedComposable: _LinkedModel {
     /// Whether every process of the model has finished: a state where nothing can run is stuck only if some process
     /// has not.
     var _finished: Bool { get }
-    /// The output, if `said` is one of the model's own outputs, which go to its holder.
-    static func _linkedOutput(_ said: _Said) -> _Output?
-    /// An output in its holder's mailbox, as the export writes it.
-    static func _linkedOutputFormal(_ output: _Output) -> TLAValue
-    /// The input that gives the model's process, waiting at `address`, the answer `reply`. Nil for a model that
-    /// awaits nothing.
-    static func _linkedAnswered(_ reply: TransitionEffectObservation, to address: LinkedReturnAddress) -> _Input?
-    /// The call sites at which the model's process awaits an answer on a link, in order.
-    static var _linkedAwaitSites: [Int] { get }
 }
 
 extension _LinkedComposable {
@@ -63,32 +45,12 @@ public func _ownedMemberFinished<Member: _LinkedComposable>(_ member: Member) ->
 public func _ownedMemberFinished<Member>(_ member: Member) -> Bool { true }
 
 extension _LinkedComposable {
-    public static func _linkedAnswered(_: TransitionEffectObservation, to _: LinkedReturnAddress) -> _Input? { nil }
-    public static var _linkedAwaitSites: [Int] { [] }
-}
-
-// What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
-// member below only where the model's own answer differs.
-
-extension _LinkedComposable where _Input: Hashable {
-    /// A message is told apart by its value.
-    @_documentation(visibility: internal)
-    public static func _linkedKey(_ input: _Input) -> AnyHashable { AnyHashable(input) }
-}
-
-extension _LinkedComposable {
     /// A turn's export name is its case, written as Swift writes it.
     @_documentation(visibility: internal)
     public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
 }
 
 extension _LinkedComposable where Self: SystemMemberModel, _Input == Subject.Action {
-    /// A model that takes only its own actions: each is the call the export writes for it.
-    @_documentation(visibility: internal)
-    public static func _linkedFormal(_ input: _Input) -> TLAValue {
-        _LinkedFormal.message(try? Subject._systemFormalCall(for: input), labels: Subject._systemFormalLabels(for: input))
-    }
-
     /// A model that takes only its own actions: each is named as the export names the call.
     @_documentation(visibility: internal)
     public static func _linkedName(_ input: _Input) -> String {
@@ -96,7 +58,7 @@ extension _LinkedComposable where Self: SystemMemberModel, _Input == Subject.Act
     }
 }
 
-/// The export's spelling of what the macro hands the composer.
+/// The formal fields of an embedded model.
 @_documentation(visibility: internal)
 public enum _LinkedFormal {
     /// Adds an owned member's state, as the export writes it, to its holder's record `formal` under `role`.
@@ -120,19 +82,6 @@ public enum _LinkedFormal {
     /// An owned member the composer cannot read yet: never composed (`_LinkWiring.owned`).
     public static func owned<Member>(_: Member, role _: String, in _: inout TLAValue) {}
 
-    /// A member's output in its holder's mailbox, as the export writes it.
-    public static func delivery<Member: _LinkedComposable>(_ output: Member._Output, from _: Member.Type) -> TLAValue {
-        Member._linkedOutputFormal(output)
-    }
-
-    // swiftlint:disable unavailable_function
-    /// An output of a member the composer cannot read yet: never composed (`_LinkWiring.unread`). Generated holders
-    /// call it, so it cannot be unavailable.
-    public static func delivery<Member, Output>(_ output: Output, from _: Member.Type) -> TLAValue {
-        preconditionFailure("The composer never composes a member it cannot read.")
-    }
-    // swiftlint:enable unavailable_function
-
     static let effectsVariable = "requestedEffects"
     static let machinePosition = "pc"
 
@@ -141,8 +90,7 @@ public enum _LinkedFormal {
     /// `locals` are the values the process keeps, by the machine's name for each, and whether it may be missing.
     public static func record(_ projection: TLAStateProjection?, position: String? = nil, locals: [String: Bool] = [:]) -> TLAValue {
         guard let projection else { preconditionFailure("A model's state has a formal projection.") }
-        // What the last step said is the checker's bookkeeping, not a variable of the export: the composer keeps it in
-        // the mailboxes instead.
+        // Queues carry emitted messages separately from the receiver’s fields.
         return .record(TLARecord(projection.entries.filter { $0.token.description != effectsVariable }.map { entry in
             let name = entry.token.description
             if let optional = locals[name] {

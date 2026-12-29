@@ -12,19 +12,14 @@ extension SwiftBackend {
             public typealias _Input = Interleaving.Action
             public typealias _Turn = SwiftTLA._OwnedTurn
             public typealias _Said = Swift.Never
-            public typealias _Output = Swift.Never
 
             public static var _hasLinkedMembers: Swift.Bool { false }
             public static func _initialValues(configuration: Configuration, checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
                 try _SwiftTLASystem._ownedInitialValues(configuration: configuration, checking: &checking)
             }
-            public static var _strong: Swift.Bool { false }
             public static func _sends(_ turn: _Turn) -> SwiftTLA.LinkSlots { .none }
             public static func _sends(_ input: _Input) -> SwiftTLA.LinkSlots { .none }
-            public static func _port(_ said: _Said) -> Swift.Int {}
             public var _said: [_Said] { get { [] } set {} }
-            public static func _linkedOutput(_ said: _Said) -> _Output? {}
-            public static func _linkedOutputFormal(_ output: _Output) -> SwiftTLA.TLAValue {}
             public static func _linkedInput(_ action: Interleaving.Action) -> _Input { action }
             public static func _linkedName(_ turn: _Turn) -> Swift.String { _SwiftTLASystem._turnName(turn) }
             public static func _ownedAction(_ turn: _Turn) -> Interleaving.Action? { _SwiftTLASystem._ownedAction(turn) }

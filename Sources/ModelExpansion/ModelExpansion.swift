@@ -975,7 +975,6 @@ extension ModelExpansion {
             families ? "public typealias _Turn = SwiftTLA._BoundTurn<Action>"
                 : "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "SwiftTLA._NoOutput")",
-            "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
             "public static var _fixedTurns: [_Turn]? { \(families ? "nil" : "Self._heldTurns") }",
             """
@@ -994,7 +993,6 @@ extension ModelExpansion {
                 return SwiftTLA.LinkSlots([0])
             }
             """,
-            "public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }",
             """
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 SwiftTLA._stepInPlace { try _take(_turn, includeStutters: false) } == true
@@ -1019,12 +1017,6 @@ extension ModelExpansion {
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(positionName)\(kept))
-            }
-            """,
-            "public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_input) }",
-            """
-            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
             }
             """,
             """
@@ -1057,22 +1049,8 @@ extension ModelExpansion {
             }
             """)
         members.append(SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? []))
-        members += [
-            // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
-            "public static func _linkedInput(_ _action: Action) -> _Input { _action }"
-        ]
-        return members + (says ? [
-            // Its outputs are what it says: the author names the `@Outputs` enum.
-            "public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }",
-            """
-            public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
-            }
-            """
-        ] : [
-            "public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {}",
-            "public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}"
-        ])
+        members.append("public static func _linkedInput(_ _action: Action) -> _Input { _action }")
+        return members
     }
 
     /// Whether the model declares its own `@Outputs` enum.

@@ -23,18 +23,9 @@ public protocol _LinkedModel: Sendable {
     /// False when a descendant needs an extra program counter or a procedure
     /// frame that only its machine carries. Decide this before accepting an input.
     static var _holdsTurnState: Bool { get }
-    /// Whether the model's turns and deliveries are kept oldest first (`@Fair(.strong)`), not round robin. That keeps
-    /// strong fairness only for a step whose enabledness is the actor's own. A step that waits for room in another
-    /// model's mailbox can lose that room to another sender each time it frees, so across actors it is only weakly
-    /// fair: it runs once the room stays free. The check must not count it as strongly fair.
-    static var _strong: Bool { get }
-    /// The most a step can emit on each of the model's links, from the gate's send sites (`Stmt.mostMessages`). A
-    /// step runs only once every link it can use has room for that many.
+    /// Admission checks each destination against its bound demand before running the operation.
     static func _sends(_ turn: _Turn) -> LinkSlots
     static func _sends(_ input: _Input) -> LinkSlots
-    /// The link `said` leaves by, numbered as `LinkSlots` numbers them.
-    static func _port(_ said: _Said) -> Int
-
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
     var _said: [_Said] { get set }
@@ -49,11 +40,7 @@ public protocol _LinkedModel: Sendable {
     mutating func _apply(_ input: _Input, admitted: Bool) -> Bool
     /// Whether a silent turn left every stored field, including nested members, unchanged.
     func _sameTurnState(as other: Self) -> Bool
-    /// Whether the model takes no action while `turn` can run, as a holder of owned members does for its members'
-    /// turns: they run to idle between its actions, as the export's quiet rule says. Its own process's turns hold
-    /// nothing back, and neither does a turn of a model without owned members. Whoever runs the model keeps to it, so
-    /// `_apply` does not look: the composer explores no action while such a turn can run, and an actor runs such a
-    /// turn before it delivers a request.
+    /// A holding turn defers inputs and queued requests while it can change the owned state.
     static func _holdsActions(_ turn: _Turn) -> Bool
 }
 
