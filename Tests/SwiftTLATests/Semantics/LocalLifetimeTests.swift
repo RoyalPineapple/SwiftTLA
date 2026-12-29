@@ -31,7 +31,8 @@ struct LocalLifetimeTests {
         let replacement = try leases.reserve(current, on: 2, through: [1], capacity: 6)
         #expect(!calls.contains(replacement))
         try leases.complete(calls[0], at: current)
-        #expect(try leases.consume(calls[0], at: current) == .retire)
+        let retired = try leases.consume(calls[0])
+        #expect(retired.disposition == .retire && retired.value == current)
         #expect(leases.disposition(replacement) == .resume)
         #expect(throws: SystemMachineError.memberMismatch) {
             try leases.reserve(current, on: 2, through: [1], capacity: 6)
@@ -56,15 +57,17 @@ struct LocalLifetimeTests {
         #expect(throws: SystemMachineError.memberMismatch) {
             try leases.reserve(first, on: 6, through: [1, 3], capacity: 2)
         }
-        #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(ready, at: independent) }
+        #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(unaffected) }
         leases.retire(Array(first.hops.prefix(1)))
         #expect([ready, queued, unaffected].map(leases.disposition) == [.retire, .retire, .resume])
         let replacement = try leases.reserve(first, on: 4, through: [1, 3], capacity: 2)
-        #expect(try leases.consume(ready, at: first) == .retire)
-        #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(ready, at: first) }
+        let retired = try leases.consume(ready)
+        #expect(retired.disposition == .retire && retired.value == first)
+        #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(ready) }
         #expect(leases.disposition(replacement) == .resume)
         try leases.complete(replacement, at: first)
-        #expect(try leases.consume(replacement, at: first) == .resume)
+        let live = try leases.consume(replacement)
+        #expect(live.disposition == .resume && live.value == first)
         #expect(leases.disposition(replacement) == .invalid)
     }
 
@@ -87,13 +90,15 @@ struct LocalLifetimeTests {
         try target.carry(from: source, endpoint: 4, to: 7) { address in
             (route("client", copy: try #require(address.copy)), [5])
         }
-        let (old, first) = try target.answer(at: 7, ticket: retired.address.ticket)
+        let old = try target.call(at: 7, ticket: retired.address.ticket)
+        let first = try #require(target.completion(old))
         let (new, second) = try target.request(at: 7, ticket: active.address.ticket)
         #expect(first == route("client", copy: 1) && second == route("client", copy: 2))
         #expect(old.caller.path == [5] && new.caller.path == [5])
         #expect(target.disposition(retired) == .invalid && target.disposition(active) == .invalid)
         #expect(target.disposition(old) == .retire && target.disposition(new) == .resume)
-        #expect(try target.consume(old, at: first) == .retire)
+        let receipt = try target.consume(old)
+        #expect(receipt.disposition == .retire && receipt.value == first)
         target.retire(second.hops)
         #expect(target.disposition(new) == .retire)
         #expect(source.disposition(retired) == .retire && source.disposition(active) == .resume)
@@ -279,9 +284,11 @@ struct LocalLifetimeTests {
         try endpoint.complete(original, value: 17)
         #expect(throws: Refusal(reason: "not an outstanding call")) { try endpoint.complete(current, value: 23) }
         #expect(endpoint.replies.ready.map(\.value) == [23, 17])
-        #expect(try endpoint.consume(original) == .retire)
+        let retired = try endpoint.consume(original)
+        #expect(retired.disposition == .retire && retired.value == 17)
         #expect(endpoint.replies.ready.map(\.value) == [23])
-        #expect(try endpoint.consume(current) == .resume)
+        let live = try endpoint.consume(current)
+        #expect(live.disposition == .resume && live.value == 23)
         #expect(endpoint.calls.pending.isEmpty && endpoint.replies.ready.isEmpty)
     }
 
@@ -323,7 +330,8 @@ struct LocalLifetimeTests {
             }
             #expect(ticket == expected.address.ticket)
             #expect(result == (expected == a ? 1 : 0))
-            #expect(try server.consume(expected) == .resume)
+            let receipt = try server.consume(expected)
+            #expect(receipt.disposition == .resume && receipt.value == (expected == a ? 7 : 8))
             #expect(server.calls.reusable == (expected == b))
             #expect(driver.reusable == (expected == b))
         }

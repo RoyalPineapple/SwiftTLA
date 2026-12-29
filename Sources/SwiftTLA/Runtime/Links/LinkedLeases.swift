@@ -131,28 +131,24 @@ struct LinkedLeases: Sendable {
         return marked
     }
 
-    func request(at endpoint: Int, ticket: Int) throws -> (LeasePool.Call, LinkedReturnAddress) {
-        guard let slot = endpoints[endpoint], let caller = slot.calls.pending[ticket],
-              let route = slot.requests[ticket] else { throw SystemMachineError.memberMismatch }
-        return (.init(address: .init(endpoint: endpoint, ticket: ticket), caller: caller), route)
+    func call(at endpoint: Int, ticket: Int) throws -> LeasePool.Call {
+        guard let caller = endpoints[endpoint]?.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
+        return .init(address: .init(endpoint: endpoint, ticket: ticket), caller: caller)
     }
 
-    func answer(at endpoint: Int, ticket: Int) throws -> (LeasePool.Call, LinkedReturnAddress) {
-        guard let caller = endpoints[endpoint]?.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
-        let call = LeasePool.Call(address: .init(endpoint: endpoint, ticket: ticket), caller: caller)
-        guard let address = completion(call) else { throw SystemMachineError.memberMismatch }
-        return (call, address)
+    func request(at endpoint: Int, ticket: Int) throws -> (LeasePool.Call, LinkedReturnAddress) {
+        guard let route = endpoints[endpoint]?.requests[ticket] else { throw SystemMachineError.memberMismatch }
+        return (try call(at: endpoint, ticket: ticket), route)
     }
 
     func disposition(_ call: LeasePool.Call) -> LeasePool.Disposition {
         endpoints[call.address.endpoint]?.calls.route(call) ?? .invalid
     }
 
-    mutating func consume(_ call: LeasePool.Call, at address: LinkedReturnAddress) throws -> LeasePool.Disposition {
+    mutating func consume(_ call: LeasePool.Call) throws -> ReplyEndpoint<LinkedReturnAddress, LinkedReturnAddress>.Receipt {
         let endpoint = call.address.endpoint
-        guard completion(call) == address, let disposition = try endpoints[endpoint]?.consume(call)
-        else { throw SystemMachineError.memberMismatch }
+        guard let receipt = try? endpoints[endpoint]?.consume(call) else { throw SystemMachineError.memberMismatch }
         if endpoints[endpoint]?.calls.pending.isEmpty == true { endpoints.removeValue(forKey: endpoint) }
-        return disposition
+        return receipt
     }
 }

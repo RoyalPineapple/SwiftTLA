@@ -57,6 +57,15 @@ struct RetiredCallerTests {
         #expect(sent.copy == id.number)
         #expect(!sent.retired)
 
+        // Only the saved route may become a completion.
+        var forged = sent
+        let originalHop = try #require(sent.hops.first)
+        forged.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
+        var pendingLeases = machine.snapshot.leases
+        #expect(throws: SystemMachineError.memberMismatch) { try pendingLeases.complete(original, at: forged) }
+        try pendingLeases.complete(original, at: sent)
+        #expect(pendingLeases.completion(original) == sent)
+
         // Both replies carry Bool. Only reserve can complete this suspension.
         var buyer = try caller(machine, id: id)._systemModelForStep()
         let pending = _ownedIdentity(buyer)
@@ -112,19 +121,16 @@ struct RetiredCallerTests {
         #expect(try oldReply.value(as: Bool.self))
         #expect(messages(machine, replies: false).first?.address == live)
 
-        // A projected label marks retirement. Only the original, unaltered
-        // binding may consume the saved continuation, even on a stale reply.
-        let originalHop = try #require(sent.hops.first)
+        // A projected label marks retirement. The saved continuation
+        // belongs only to its original caller, even on a stale reply.
         var leases = machine.snapshot.leases
-        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(current, at: sent) }
+        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(current) }
         let owner = original.caller
         let wrongOwner = LeasePool.Call(address: original.address, caller: LeasePool.caller(
             path: owner.path + [0], key: owner.key, lifetime: owner.lifetime, process: owner.process, site: owner.site))
-        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(wrongOwner, at: sent) }
-        var forged = sent
-        forged.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
-        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(original, at: forged) }
-        #expect(try leases.consume(original, at: sent) == .retire)
+        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(wrongOwner) }
+        let receipt = try leases.consume(original)
+        #expect(receipt.value == sent && receipt.disposition == .retire)
         #expect(leases.disposition(current) == .resume)
 
         try takeInside(&machine, recording: &turns) {

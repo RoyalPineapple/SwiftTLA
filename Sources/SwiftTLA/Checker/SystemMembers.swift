@@ -1730,8 +1730,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             switch outbox.pending[index] {
             case .event(let event): return M._Outputs._observation(event)
             case .reply(let ticket, let value):
-                let (call, address) = try leases.answer(at: endpoint, ticket: ticket)
-                guard var message = try reply(value) else { throw SystemMachineError.memberMismatch }
+                let call = try leases.call(at: endpoint, ticket: ticket)
+                guard let address = leases.completion(call), var message = try reply(value) else { throw SystemMachineError.memberMismatch }
                 message.lease = call
                 message.address = address
                 return message
@@ -1843,14 +1843,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// A reply follows the exact path reserved by its caller. The receiver
     /// might have been removed while the request was waiting to be served.
     private func answer(_ models: SystemModels, ticket: Int, value: any Sendable) throws -> SystemBoxStep {
-        let (call, address) = try models.leases.answer(at: endpoint, ticket: ticket)
+        let call = try models.leases.call(at: endpoint, ticket: ticket)
         var step: SystemBoxStep
         var leases = models.leases
-        switch try leases.consume(call, at: address) {
+        let receipt = try leases.consume(call)
+        switch receipt.disposition {
         case .invalid: throw SystemMachineError.memberMismatch
         case .retire: step = SystemBoxStep(members: [], requests: [])
         case .resume:
-            step = try SystemMachine<Spec>.returnStep(value, to: address, through: call.caller.path[...], models: models)
+            step = try SystemMachine<Spec>.returnStep(value, to: receipt.value, through: call.caller.path[...], models: models)
         }
         step.acknowledged = leases
         return step

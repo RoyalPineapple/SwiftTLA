@@ -245,7 +245,7 @@ public final class ServiceCalls: Sendable {
         state.withLock { state in
             for site in replies {
                 guard let request = state.slots[site]?.replies.ready.first?.request,
-                      (try? state.slots[site]?.consume(request)) == .resume else {
+                      (try? state.slots[site]?.consume(request).disposition) == .resume else {
                     preconditionFailure("Missing completion for a committed service turn")
                 }
                 state.slots[site] = nil

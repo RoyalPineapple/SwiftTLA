@@ -50,14 +50,9 @@ struct ForwardedRetirementTests {
         #expect(saved.hops == address.hops)
         #expect(saved.operation == address.operation)
 
-        // Preserve the outer service binding, operation, value and lifetime.
-        // Only the inner buyer's requirement is invalid.
-        let secondHop = saved.hops[1]
-        var forged = saved
-        forged.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
         var leases = machine.snapshot.leases
-        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(lease, at: forged) }
-        #expect(try leases.consume(lease, at: saved) == .retire)
+        let receipt = try leases.consume(lease)
+        #expect(receipt.disposition == .retire && receipt.value == saved)
     }
 
     @Test("Nested copy bounds govern checked enumeration while live callers supply an explicit ID")
@@ -110,6 +105,17 @@ struct ForwardedRetirementTests {
         #expect(sent.hops.map(\.copy) == [nil, id.number])
         #expect(sent.copy == id.number && !sent.retired)
         #expect(try shop(machine).snapshot.queues.flatMap(\.pending).isEmpty)
+
+        // A valid outer service binding cannot authorize a different inner buyer.
+        let lease = try #require(messages(machine, replies: false).first?.lease)
+        try #require(sent.hops.count == 2)
+        let secondHop = sent.hops[1]
+        var forged = sent
+        forged.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
+        var pending = machine.snapshot.leases
+        #expect(throws: SystemMachineError.memberMismatch) { try pending.complete(lease, at: forged) }
+        try pending.complete(lease, at: sent)
+        #expect(pending.completion(lease) == sent)
 
         if servedBeforeRemoval {
             try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).count == 1 }
