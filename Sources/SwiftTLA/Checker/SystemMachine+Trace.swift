@@ -145,6 +145,9 @@ extension SystemMachine {
             return try record(events)
         }
         if action != nil, receipt == nil { return nil }
+        if let action, let own = Spec._ownAction(action) {
+            events = Self.ownerLabel(own)
+        }
         let previous = start?.wires ?? []
         let delivery = previous.firstIndex { $0.delivery == action }
         for (index, member) in members.enumerated() {
