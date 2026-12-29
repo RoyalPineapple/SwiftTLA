@@ -1145,6 +1145,14 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1925,11 +1933,11 @@ struct Explore {
         public let `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `redirects`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `reached`: GoalSet
-        public let `firstHits`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `firstHits`: [Int]
         public let `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `moved`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `sources`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `firstBreaks`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `sources`: [Int]
+        public let `firstBreaks`: [Int]
         public let `stop`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType
@@ -1938,7 +1946,7 @@ struct Explore {
         public let `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `exploration`: ExplorationControl.Subject._OwnedState
         public let `arrival`: ArrivalReview.Subject._OwnedState
-        public init(`phase`: Phase, `limited`: SwiftTLA.TLAValue.BooleanLiteralType, `roots`: SwiftTLA.TLAValue.IntegerLiteralType, `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType, `redirects`: SwiftTLA.TLAValue.IntegerLiteralType, `reached`: GoalSet, `firstHits`: [SwiftTLA.TLAValue.IntegerLiteralType], `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType, `moved`: SwiftTLA.TLAValue.BooleanLiteralType, `sources`: [SwiftTLA.TLAValue.IntegerLiteralType], `firstBreaks`: [SwiftTLA.TLAValue.IntegerLiteralType], `stop`: SwiftTLA.TLAValue.IntegerLiteralType, `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType, `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType, `window`: SwiftTLA.TLAValue.IntegerLiteralType, `full`: SwiftTLA.TLAValue.BooleanLiteralType, `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType, `exploration`: ExplorationControl.Subject._OwnedState, `arrival`: ArrivalReview.Subject._OwnedState) {
+        public init(`phase`: Phase, `limited`: SwiftTLA.TLAValue.BooleanLiteralType, `roots`: SwiftTLA.TLAValue.IntegerLiteralType, `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType, `redirects`: SwiftTLA.TLAValue.IntegerLiteralType, `reached`: GoalSet, `firstHits`: [Int], `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType, `moved`: SwiftTLA.TLAValue.BooleanLiteralType, `sources`: [Int], `firstBreaks`: [Int], `stop`: SwiftTLA.TLAValue.IntegerLiteralType, `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType, `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType, `window`: SwiftTLA.TLAValue.IntegerLiteralType, `full`: SwiftTLA.TLAValue.BooleanLiteralType, `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType, `exploration`: ExplorationControl.Subject._OwnedState, `arrival`: ArrivalReview.Subject._OwnedState) {
             self.`phase` = `phase`
             self.`limited` = `limited`
             self.`roots` = `roots`
@@ -3313,7 +3321,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("98c96488766d80e1d50687fa8b54f7909abbf870627d8f5b42ddfba29abee097", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("3c493fef0e063264345e7266fa2c4bfa56f7aa39fcf176aae53d800411dbbce7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

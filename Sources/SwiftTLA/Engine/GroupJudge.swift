@@ -1078,6 +1078,11 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1242,7 +1247,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("0030157dd23cf0fd729c9f3e5ebf2ca00f7e2950b9936bdaa23db9d435af7cad", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b003543dfc369f13d097a0a7a6d9c6ceb116b8cf83561e9f1644975a1fe3e202", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -743,6 +743,14 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1357,9 +1365,9 @@ struct ArrivalReview {
         public let `initial`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `redirected`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `decision`: Decision
-        public let `seenState`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `seenState`: Int
         public let `review`: ClaimReview.Subject._OwnedState
-        public init(`phase`: Phase, `excluded`: SwiftTLA.TLAValue.BooleanLiteralType, `initial`: SwiftTLA.TLAValue.BooleanLiteralType, `redirected`: SwiftTLA.TLAValue.BooleanLiteralType, `decision`: Decision, `seenState`: SwiftTLA.TLAValue.IntegerLiteralType, `review`: ClaimReview.Subject._OwnedState) {
+        public init(`phase`: Phase, `excluded`: SwiftTLA.TLAValue.BooleanLiteralType, `initial`: SwiftTLA.TLAValue.BooleanLiteralType, `redirected`: SwiftTLA.TLAValue.BooleanLiteralType, `decision`: Decision, `seenState`: Int, `review`: ClaimReview.Subject._OwnedState) {
             self.`phase` = `phase`
             self.`excluded` = `excluded`
             self.`initial` = `initial`
@@ -2368,7 +2376,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("2f8c8fb37fa08b8bdb49670b0b5945a993a0cb6b223f794b53f2672d1249862d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("923a1d39002f71dae3f7d0665e80a3cfc958c31a536418ca3d86d4a3468c086e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

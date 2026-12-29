@@ -2957,6 +2957,11 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -3422,7 +3427,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("42e131ccaa94a771f74e1a6ae612106df3c862bda1636c39b55c22e340d0fafa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1cac7722eb38760c622972857f9bdc26f52ce46d0836d0fe8b4602b1c3060d3d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

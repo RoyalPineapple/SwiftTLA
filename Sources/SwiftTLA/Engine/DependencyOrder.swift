@@ -1855,6 +1855,11 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2128,7 +2133,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("812723cb8ad8435329637761d6470670e71a05e8bdc9d8ed5bd97802f3b1de9b", _build, [])
+        return ("3c7512156747a1ea071e23a3eb1621532efe9b469fddb6b59f277ad0609448f5", _build, [])
     }
 
     @_documentation(visibility: internal)

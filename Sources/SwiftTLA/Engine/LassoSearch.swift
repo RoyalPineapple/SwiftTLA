@@ -834,6 +834,14 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1484,32 +1492,32 @@ struct LassoSearch {
         public let `phase`: Phase
         public let `graph`: StateGraph
         public let `fairness`: Fairness
-        public let `stateRanks`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `actionRanks`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `stateRanks`: [Int]
+        public let `actionRanks`: [Int]
         public let `region`: LassoRegion
-        public let `groups`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
+        public let `groups`: [Set<Int>]
         public let `group`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `roots`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `eligible`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
+        public let `roots`: [Int]
+        public let `eligible`: Set<Int>
         public let `layer`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `nearest`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        public let `required`: [SwiftTLA.TLAValue.BooleanLiteralType]
-        public let `offsets`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `targets`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `moves`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `takes`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `nearest`: Set<Int>
+        public let `required`: [Bool]
+        public let `offsets`: [Int]
+        public let `targets`: [Int]
+        public let `moves`: [Int]
+        public let `takes`: [Bool]
         public let `root`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `starts`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `starts`: [Int]
         public let `start`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `triggers`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `triggers`: [Int]
         public let `trigger`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `first`: Trace
-        public let `loop`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `loopMoves`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `loop`: [Int]
+        public let `loopMoves`: [Int]
         public let `best`: Trace
         public let `cycles`: FairCycleSearch.Subject._OwnedState
         public let `paths`: PathSearch.Subject._OwnedState
-        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [SwiftTLA.TLAValue.IntegerLiteralType], `actionRanks`: [SwiftTLA.TLAValue.IntegerLiteralType], `region`: LassoRegion, `groups`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `group`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [SwiftTLA.TLAValue.IntegerLiteralType], `eligible`: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `layer`: SwiftTLA.TLAValue.IntegerLiteralType, `nearest`: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `required`: [SwiftTLA.TLAValue.BooleanLiteralType], `offsets`: [SwiftTLA.TLAValue.IntegerLiteralType], `targets`: [SwiftTLA.TLAValue.IntegerLiteralType], `moves`: [SwiftTLA.TLAValue.IntegerLiteralType], `takes`: [SwiftTLA.TLAValue.BooleanLiteralType], `root`: SwiftTLA.TLAValue.IntegerLiteralType, `starts`: [SwiftTLA.TLAValue.IntegerLiteralType], `start`: SwiftTLA.TLAValue.IntegerLiteralType, `triggers`: [SwiftTLA.TLAValue.IntegerLiteralType], `trigger`: SwiftTLA.TLAValue.IntegerLiteralType, `first`: Trace, `loop`: [SwiftTLA.TLAValue.IntegerLiteralType], `loopMoves`: [SwiftTLA.TLAValue.IntegerLiteralType], `best`: Trace, `cycles`: FairCycleSearch.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState) {
+        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [Int], `actionRanks`: [Int], `region`: LassoRegion, `groups`: [Set<Int>], `group`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [Int], `eligible`: Set<Int>, `layer`: SwiftTLA.TLAValue.IntegerLiteralType, `nearest`: Set<Int>, `required`: [Bool], `offsets`: [Int], `targets`: [Int], `moves`: [Int], `takes`: [Bool], `root`: SwiftTLA.TLAValue.IntegerLiteralType, `starts`: [Int], `start`: SwiftTLA.TLAValue.IntegerLiteralType, `triggers`: [Int], `trigger`: SwiftTLA.TLAValue.IntegerLiteralType, `first`: Trace, `loop`: [Int], `loopMoves`: [Int], `best`: Trace, `cycles`: FairCycleSearch.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState) {
             self.`phase` = `phase`
             self.`graph` = `graph`
             self.`fairness` = `fairness`
@@ -2490,7 +2498,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("32cd3cb37691955728fb941edb08b128bc26a8bc16374785f11b7b8f78dfa5b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("04a3cfbcd05c00e78817205858bff3868249eb20573b684f9e76a53db167d080", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

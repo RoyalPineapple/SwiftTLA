@@ -1430,6 +1430,11 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -1657,7 +1662,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("327c97a5b5f7da57c92715646e5ef7e5601e957e205722804b6bf014e91a9c33", _build, [])
+        return ("ba0190d20475331f7c86837dbfe2e03b7cc309fb977f8e1e3c1e00bf13fbe2e6", _build, [])
     }
 
     @_documentation(visibility: internal)

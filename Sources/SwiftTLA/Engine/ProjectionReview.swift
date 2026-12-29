@@ -2253,6 +2253,11 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2678,7 +2683,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("23478c5b23a7b1af9458b9020ad804205b28a9ca4e73108a5734cb5c4406dbc8", _build, [])
+        return ("7d14fc03ddcad523dee45135ccd00e6407b77e887fe03e9de6e20b146cd108dd", _build, [])
     }
 
     @_documentation(visibility: internal)

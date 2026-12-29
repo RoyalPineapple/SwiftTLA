@@ -928,6 +928,11 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1116,7 +1121,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("eb1ce8dc394a6295e25fdab0c278fb24150bd2b141e10259714a059acabdc581", _build, [])
+        return ("8c8d1c4b95811f1b70fa78199dc510fd654ca4d888d29442f324d7a89a091289", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2130,6 +2130,11 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2454,7 +2459,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("7385ef56cc94a42e0b09b0c7f25c516de1af4fae64ae16e3005807911974bcf0", _build, [])
+        return ("ea50c53ca726a55a6be953454fb43d009bc918c10036b1422342a6036d28d6db", _build, [])
     }
 
     @_documentation(visibility: internal)

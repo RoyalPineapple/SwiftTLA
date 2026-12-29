@@ -1930,6 +1930,11 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2280,7 +2285,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("7c6a315db3f696eaba3fd3b7c4cb030abc39249ae73ecd8fc020e8e76c0a4a24", _build, [])
+        return ("7ba5e545fd76eb1cf31c3efde109b6fa9f98e4c1fa835486600c621bca844bbc", _build, [])
     }
 
     @_documentation(visibility: internal)

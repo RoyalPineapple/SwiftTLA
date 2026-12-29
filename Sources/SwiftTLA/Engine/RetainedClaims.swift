@@ -380,6 +380,14 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1502,7 +1510,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("de815f73a824e13fa697623b9d1f3aa256b388a655d52547d61887f3b3d1610d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("9ebeb51444033bfc7e8eabd3f7f6cc085f581e1dbf40766eff3e005ac2910eeb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

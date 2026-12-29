@@ -1940,6 +1940,11 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2282,7 +2287,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4c536623ab07e8a383f9ad413572008adfb757c0d494c49cdd5842995a2aab96", _build, [])
+        return ("3b07c8fc15bf55e6637ec55402305e86ccd6cdbea19ed5daf1cb96705b217c47", _build, [])
     }
 
     @_documentation(visibility: internal)

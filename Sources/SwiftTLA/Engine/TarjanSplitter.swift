@@ -2020,6 +2020,11 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2364,7 +2369,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("992554cb1219a7c8c474d39478c22e17eb1f3abf6f9f10a4e249486393c475b1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b6bdae69a18e22047828d8d99d4d71240a147e6874fdf84d3dbe5b020a7c1e10", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

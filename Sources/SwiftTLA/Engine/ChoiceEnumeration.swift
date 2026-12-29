@@ -1298,6 +1298,11 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1538,7 +1543,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("7a25c294eae002deed141cf513bbac42f0e1c69d61e4c5abccdfb7de2a384026", _build, [])
+        return ("37917125a5b1aeea6759671c66522e6d8f25161e9ff0e340f3c84fc66181e541", _build, [])
     }
 
     @_documentation(visibility: internal)

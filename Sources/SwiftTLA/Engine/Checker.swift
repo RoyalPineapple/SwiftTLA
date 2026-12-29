@@ -1402,6 +1402,14 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2793,12 +2801,12 @@ struct Checker {
 
     public struct OwnedState {
         public let `claim`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `acceptsFinite`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `acceptsFinite`: [Bool]
         public let `checksMoves`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `boundaryVisit`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `boundarySource`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `boundaryVisit`: [Int]
+        public let `boundarySource`: [Int]
         public let `visits`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `projected`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `projected`: [Int]
         public let `graph`: StateGraph
         public let `tracing`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `leadTrace`: Trace
@@ -2808,7 +2816,7 @@ struct Checker {
         public let `paths`: PathSearch.Subject._OwnedState
         public let `replay`: Replay.Subject._OwnedState
         public let `judge`: TemporalJudge.Subject._OwnedState
-        public init(`claim`: SwiftTLA.TLAValue.IntegerLiteralType, `acceptsFinite`: [SwiftTLA.TLAValue.BooleanLiteralType], `checksMoves`: SwiftTLA.TLAValue.BooleanLiteralType, `boundaryVisit`: [SwiftTLA.TLAValue.IntegerLiteralType], `boundarySource`: [SwiftTLA.TLAValue.IntegerLiteralType], `visits`: SwiftTLA.TLAValue.IntegerLiteralType, `projected`: [SwiftTLA.TLAValue.IntegerLiteralType], `graph`: StateGraph, `tracing`: SwiftTLA.TLAValue.IntegerLiteralType, `leadTrace`: Trace, `temporalStatus`: TemporalStatus, `temporalTrace`: Trace, `explore`: Explore.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState, `replay`: Replay.Subject._OwnedState, `judge`: TemporalJudge.Subject._OwnedState) {
+        public init(`claim`: SwiftTLA.TLAValue.IntegerLiteralType, `acceptsFinite`: [Bool], `checksMoves`: SwiftTLA.TLAValue.BooleanLiteralType, `boundaryVisit`: [Int], `boundarySource`: [Int], `visits`: SwiftTLA.TLAValue.IntegerLiteralType, `projected`: [Int], `graph`: StateGraph, `tracing`: SwiftTLA.TLAValue.IntegerLiteralType, `leadTrace`: Trace, `temporalStatus`: TemporalStatus, `temporalTrace`: Trace, `explore`: Explore.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState, `replay`: Replay.Subject._OwnedState, `judge`: TemporalJudge.Subject._OwnedState) {
             self.`claim` = `claim`
             self.`acceptsFinite` = `acceptsFinite`
             self.`checksMoves` = `checksMoves`
@@ -4928,7 +4936,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("c69ad83de2c11df6930075293d02ed714a5ad8fa22e86ff2f4d9ce7cd04061c2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("16af37f5435925dd2f5253bf63b70cee00cd0876e3058801896fea4aa711d324", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

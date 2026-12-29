@@ -1866,6 +1866,11 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2158,7 +2163,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("09a03a8853ca5270d894176790cfc1f11552916140d3bdc62cc9b70d874f32d1", _build, [])
+        return ("244047275ceb86d6e568d67cf7a6eac4bf811040954266fcc782feaf268f5233", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -442,6 +442,14 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -915,14 +923,14 @@ struct FairLoopSearch {
         public let `searching`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `graph`: StateGraph
         public let `fairness`: Fairness
-        public let `meeting`: [SwiftTLA.TLAValue.BooleanLiteralType]
-        public let `waiting`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
-        public let `retry`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        public let `fair`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
-        public let `rejected`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
+        public let `meeting`: [Bool]
+        public let `waiting`: [Set<Int>]
+        public let `retry`: Set<Int>
+        public let `fair`: [Set<Int>]
+        public let `rejected`: [Set<Int>]
         public let `splitter`: TarjanSplitter.Subject._OwnedState
         public let `judge`: GroupJudge.Subject._OwnedState
-        public init(`searching`: SwiftTLA.TLAValue.BooleanLiteralType, `graph`: StateGraph, `fairness`: Fairness, `meeting`: [SwiftTLA.TLAValue.BooleanLiteralType], `waiting`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `retry`: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `fair`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `rejected`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `splitter`: TarjanSplitter.Subject._OwnedState, `judge`: GroupJudge.Subject._OwnedState) {
+        public init(`searching`: SwiftTLA.TLAValue.BooleanLiteralType, `graph`: StateGraph, `fairness`: Fairness, `meeting`: [Bool], `waiting`: [Set<Int>], `retry`: Set<Int>, `fair`: [Set<Int>], `rejected`: [Set<Int>], `splitter`: TarjanSplitter.Subject._OwnedState, `judge`: GroupJudge.Subject._OwnedState) {
             self.`searching` = `searching`
             self.`graph` = `graph`
             self.`fairness` = `fairness`
@@ -1666,7 +1674,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("8f99cc3f47e1b63c525c29177103cb20edd6ce6600fbe0a16c29c76633b30062", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("7366771db9718057c5adeee902de073f533d4523c063f69ee988744caacab0de", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

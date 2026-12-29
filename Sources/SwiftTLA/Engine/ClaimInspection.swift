@@ -1398,6 +1398,11 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1659,7 +1664,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("aaaffdc7feb04d607009908512d5f4b0f05129417ee88745f12f8cd2dcfda77d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("423c9775b5a81cba828ba36f9100d73dfccb46f7af9c8d9cc26d93b2a5330298", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

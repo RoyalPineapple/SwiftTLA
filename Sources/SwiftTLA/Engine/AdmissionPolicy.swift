@@ -1688,6 +1688,11 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2018,7 +2023,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("ebeb778be2f74d6521015352114ce37f8c31b501c89873624b7b7a760d2c1cf9", _build, [])
+        return ("252698828feff2fc8537ad0a0ed132cd5bf253e8f149a112445b0570022e59b6", _build, [])
     }
 
     @_documentation(visibility: internal)

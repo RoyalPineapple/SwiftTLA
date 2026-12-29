@@ -1269,6 +1269,11 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1497,7 +1502,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("b8fe11e703cd9291b4690ab2dbc2e1714b5aa676cf839bbcccea38bc78fea74f", _build, [])
+        return ("f6415170b99c5d0b080a3685b3f04fbaeea460d010da0404f03b254806f1ca03", _build, [])
     }
 
     @_documentation(visibility: internal)

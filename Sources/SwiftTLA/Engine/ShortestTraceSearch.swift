@@ -2312,6 +2312,11 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2652,7 +2657,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("6482a440d49edfd7659d440c5dda4ca4f514a206d4b86ead16e95eeedf3dc4c6", _build, [])
+        return ("dc6acc0520a2e10ee67b06e73d29616467c34e15a90935931706e2dd91cbf6f8", _build, [])
     }
 
     @_documentation(visibility: internal)

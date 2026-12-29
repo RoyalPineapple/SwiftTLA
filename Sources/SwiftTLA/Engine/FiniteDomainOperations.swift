@@ -1507,6 +1507,11 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1751,7 +1756,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("86d07119de3ac80727ca2aa0c313825587a0e141048f95259460d41e92ec0386", _build, [])
+        return ("b884af25dc82146b48cdd70c3706bcb88ee47b6a0ec4ebef9321ab04d979bf53", _build, [])
     }
 
     @_documentation(visibility: internal)

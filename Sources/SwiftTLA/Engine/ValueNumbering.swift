@@ -2362,6 +2362,11 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2677,7 +2682,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("ef2267aba7a95314df1dd08f69135d27e5675526632ae12d2f2d5d471a33da03", _build, [])
+        return ("997185d9319d452895ef612b1c3ae2e36dc7e6f50f4c351cd656c0b9763efa51", _build, [])
     }
 
     @_documentation(visibility: internal)

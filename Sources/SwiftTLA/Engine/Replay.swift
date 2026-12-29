@@ -1195,6 +1195,11 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1403,7 +1408,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("03572423c6dfdbc63bea45068162ab9b4d43e0f8e4a9e405afdd9867bdce094a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8ce46e576a352aa3c30b55913334cb23467925e232eddd1eed02a8d39ebf0d5b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

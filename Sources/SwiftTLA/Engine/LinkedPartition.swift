@@ -1187,6 +1187,11 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1383,7 +1388,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("2c197cbe2ab4cb0d7ad9287c850b2c2a9cfcc8bba80572cdc6b8565b5de5c0ba", _build, [])
+        return ("58ee2857b7fa45beaa33440e4fcd7aa9a2033eae250aeec1b889f752faae0dc2", _build, [])
     }
 
     @_documentation(visibility: internal)

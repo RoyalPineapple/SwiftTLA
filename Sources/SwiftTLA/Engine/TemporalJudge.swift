@@ -1203,6 +1203,14 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> Bool {
+        guard let own = _SwiftTLASystem._ownAction(action) else {
+            return false
+        }
+        return Self._admits(own, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -2160,7 +2168,7 @@ struct TemporalJudge {
     public struct OwnedState {
         public let `phase`: Phase
         public let `asking`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `cycleRegion`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `cycleRegion`: [Bool]
         public let `input`: TemporalGraph
         public let `formula`: [TemporalClause]
         public let `safety`: SwiftTLA.TLAValue.BooleanLiteralType
@@ -2170,17 +2178,17 @@ struct TemporalJudge {
         public let `skipping`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `returning`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `current`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `roots`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `reachable`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `roots`: [Int]
+        public let `reachable`: [Bool]
         public let `node`: TemporalNode
-        public let `negative`: [SwiftTLA.TLAValue.BooleanLiteralType]
-        public let `triggers`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `negative`: [Bool]
+        public let `triggers`: [Bool]
         public let `inhabited`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `fair`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
-        public let `rejected`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
-        public let `offsets`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `targets`: [SwiftTLA.TLAValue.IntegerLiteralType]
-        public let `takes`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `fair`: [Set<Int>]
+        public let `rejected`: [Set<Int>]
+        public let `offsets`: [Int]
+        public let `targets`: [Int]
+        public let `takes`: [Bool]
         public let `source`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `edge`: SwiftTLA.TLAValue.IntegerLiteralType
         public let `start`: SwiftTLA.TLAValue.IntegerLiteralType
@@ -2190,7 +2198,7 @@ struct TemporalJudge {
         public let `paths`: PathSearch.Subject._OwnedState
         public let `loops`: FairLoopSearch.Subject._OwnedState
         public let `lassos`: LassoSearch.Subject._OwnedState
-        public init(`phase`: Phase, `asking`: SwiftTLA.TLAValue.BooleanLiteralType, `cycleRegion`: [SwiftTLA.TLAValue.BooleanLiteralType], `input`: TemporalGraph, `formula`: [TemporalClause], `safety`: SwiftTLA.TLAValue.BooleanLiteralType, `available`: SwiftTLA.TLAValue.BooleanLiteralType, `stack`: [TemporalFrame], `cursor`: SwiftTLA.TLAValue.IntegerLiteralType, `skipping`: SwiftTLA.TLAValue.IntegerLiteralType, `returning`: SwiftTLA.TLAValue.BooleanLiteralType, `current`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [SwiftTLA.TLAValue.IntegerLiteralType], `reachable`: [SwiftTLA.TLAValue.BooleanLiteralType], `node`: TemporalNode, `negative`: [SwiftTLA.TLAValue.BooleanLiteralType], `triggers`: [SwiftTLA.TLAValue.BooleanLiteralType], `inhabited`: SwiftTLA.TLAValue.BooleanLiteralType, `fair`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `rejected`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `offsets`: [SwiftTLA.TLAValue.IntegerLiteralType], `targets`: [SwiftTLA.TLAValue.IntegerLiteralType], `takes`: [SwiftTLA.TLAValue.BooleanLiteralType], `source`: SwiftTLA.TLAValue.IntegerLiteralType, `edge`: SwiftTLA.TLAValue.IntegerLiteralType, `start`: SwiftTLA.TLAValue.IntegerLiteralType, `suffix`: Trace, `best`: Trace, `result`: TemporalResult, `paths`: PathSearch.Subject._OwnedState, `loops`: FairLoopSearch.Subject._OwnedState, `lassos`: LassoSearch.Subject._OwnedState) {
+        public init(`phase`: Phase, `asking`: SwiftTLA.TLAValue.BooleanLiteralType, `cycleRegion`: [Bool], `input`: TemporalGraph, `formula`: [TemporalClause], `safety`: SwiftTLA.TLAValue.BooleanLiteralType, `available`: SwiftTLA.TLAValue.BooleanLiteralType, `stack`: [TemporalFrame], `cursor`: SwiftTLA.TLAValue.IntegerLiteralType, `skipping`: SwiftTLA.TLAValue.IntegerLiteralType, `returning`: SwiftTLA.TLAValue.BooleanLiteralType, `current`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [Int], `reachable`: [Bool], `node`: TemporalNode, `negative`: [Bool], `triggers`: [Bool], `inhabited`: SwiftTLA.TLAValue.BooleanLiteralType, `fair`: [Set<Int>], `rejected`: [Set<Int>], `offsets`: [Int], `targets`: [Int], `takes`: [Bool], `source`: SwiftTLA.TLAValue.IntegerLiteralType, `edge`: SwiftTLA.TLAValue.IntegerLiteralType, `start`: SwiftTLA.TLAValue.IntegerLiteralType, `suffix`: Trace, `best`: Trace, `result`: TemporalResult, `paths`: PathSearch.Subject._OwnedState, `loops`: FairLoopSearch.Subject._OwnedState, `lassos`: LassoSearch.Subject._OwnedState) {
             self.`phase` = `phase`
             self.`asking` = `asking`
             self.`cycleRegion` = `cycleRegion`
@@ -3379,7 +3387,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("cfaed311036f6c114646865941b6e6529555e388856d926def1b872903947d05", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("6912a327b8a6fdc5ffd68d66e92c07694cbc9750145d4909b28692a9db60a2a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

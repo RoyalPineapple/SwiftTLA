@@ -2032,6 +2032,11 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2345,7 +2350,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("d6a51f8d089aef7251441b1f0ad9e757f93e9801869a342b7bfda3d3ef9ec94c", _build, [])
+        return ("0191e7e7100446aed376a19e18c26579c83afa8c460ca0029c8480eaab22e17b", _build, [])
     }
 
     @_documentation(visibility: internal)

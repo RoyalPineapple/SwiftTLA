@@ -1881,6 +1881,11 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2166,7 +2171,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("9f8220f9694da8830ce63dc346a561d6df63cc44e4d34c94495013e0d74628e1", _build, [])
+        return ("f586edd1e5e64a7eb39a40b150e3788629a535ed97f146d8898f878fd094a05a", _build, [])
     }
 
     @_documentation(visibility: internal)

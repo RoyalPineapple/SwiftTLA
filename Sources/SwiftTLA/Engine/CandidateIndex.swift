@@ -1529,6 +1529,11 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1785,7 +1790,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("8bf9d8289dc0da18d0da1d95b054d139771d816c41d5d9e38e2e5c835ed0a783", _build, [])
+        return ("11c46a30c8645d3ce1593878fb20adede24d996097f570b74781f599429036e8", _build, [])
     }
 
     @_documentation(visibility: internal)

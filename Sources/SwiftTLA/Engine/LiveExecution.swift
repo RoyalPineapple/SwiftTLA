@@ -1388,6 +1388,11 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1632,7 +1637,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("3f3947d2b9893a1dea99c9b4c653194278a341e2c450f07c06085ba5fb39579e", _build, [])
+        return ("191475cb734d31ab9f1ec0e7330c8c80b5d103d8cd2d6e1fe44a33318f2df9b8", _build, [])
     }
 
     @_documentation(visibility: internal)

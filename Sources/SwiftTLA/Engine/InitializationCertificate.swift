@@ -1760,6 +1760,11 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2010,7 +2015,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("26d691ab017e21a7b6360c7cb61881f3fd82f3028615726510b8823a4c69bbe8", _build, [])
+        return ("60132d5bc53f915726202c55ab9c4bbe7cfd298e84e118d46164d161d9d656a2", _build, [])
     }
 
     @_documentation(visibility: internal)

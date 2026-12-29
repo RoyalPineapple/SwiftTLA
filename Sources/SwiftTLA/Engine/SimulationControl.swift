@@ -2825,6 +2825,11 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -3231,7 +3236,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("ff6cf225cd04ee398dcaedc9730baf94c5848c22fc127829283f4d5054110f93", _build, [])
+        return ("9e98398f8a7c34c51cc29a85d812998ce79601b115bda02f2c0fa4b6d0d56751", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1139,6 +1139,11 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1365,7 +1370,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e6fad3ef7ce82a936ec6d479f68f0ac247034ff52d94f0e699e29be3c3ab904b", _build, [])
+        return ("ca19ae1efe53cf15d77e1bce5861e632d9cd84e85d58e82a6c5c4d85576aefa0", _build, [])
     }
 
     @_documentation(visibility: internal)

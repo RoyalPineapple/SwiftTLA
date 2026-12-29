@@ -3094,6 +3094,11 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -3477,7 +3482,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("99813ee984d74860b8f4d8213416f5ce673b249ddbd440467f2b2c0a0562b725", _build, [])
+        return ("cb10d968ed483a6302720a7edfa7648b453b53c9344a077a20d8079c09bd6303", _build, [])
     }
 
     @_documentation(visibility: internal)

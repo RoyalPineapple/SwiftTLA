@@ -2838,6 +2838,11 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -3182,7 +3187,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("80aacc50a229993907082a194303e4cf8fd715d0cd92555d0dbf40fb75bc381b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2ba146590fb5aa83c469511e38bed6402f0309406919c2614efe5d6716b75d37", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

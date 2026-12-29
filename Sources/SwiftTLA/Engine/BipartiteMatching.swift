@@ -1914,6 +1914,11 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
@@ -2184,7 +2189,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("721ac039f4355569605b613bb53129f18f7213f4709e237757c4ce6e22b6361d", _build, [])
+        return ("df42216c28bdee205ba90e4172a0237088b7c7db16021d383ec8579c61cf8d48", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -950,6 +950,11 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         return nil
     }
@@ -1178,7 +1183,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("1216d61c2910c18805898d318fbf6a5f63d28b2414606f77b64fc6cda0bc0e00", _build, [])
+        return ("adeb9110db8facbabdc6eac0b886eae1df46db38ee81b5f299531843e5c843b2", _build, [])
     }
 
     @_documentation(visibility: internal)

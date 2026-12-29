@@ -1239,6 +1239,11 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
+    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> Bool {
+        Self._admits(action, on: receiver)
+    }
+
+    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
         switch reply {
         case .reserve(let _value):
@@ -1505,7 +1510,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("030c2976afed293f178e6e5ccb648ad0e6dacbcbe7af2072479a8311e8673331", _build, [])
+        return ("f665c4f9a3ac1118ce19a4ddb0b34e1619926051c22c504bf8cb55a4a36e71a6", _build, [])
     }
 
     @_documentation(visibility: internal)
