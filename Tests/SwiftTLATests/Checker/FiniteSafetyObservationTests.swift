@@ -430,6 +430,13 @@ struct FiniteSafetyObservationTests {
                          else: .always { _, _ in throw ProbeFault.unselected }),
             .always { _, _ in throw ProbeFault.repeated }
         ])
+        for invalid in [-1, 2, Int.max] {
+            let refused = try checker.evaluate(condition, initialStates: [0, invalid], checkSafetyPrefixes: true,
+                                               finiteSafety: receipt, renderScope: { "scope \($0)" })
+            #expect(refused.report.status == .unavailable)
+            #expect(refused.report.reason == .missingInitialStateIdentity)
+            #expect(refused.trace.path.isEmpty && refused.trace.edges.isEmpty)
+        }
         let result = try checker.evaluate(condition, initialStates: [0], checkSafetyPrefixes: true,
                                           finiteSafety: receipt, renderScope: { "scope \($0)" })
         #expect(result.report.status == .violated)

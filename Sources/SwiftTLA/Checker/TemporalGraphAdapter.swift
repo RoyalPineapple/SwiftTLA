@@ -5,7 +5,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     private let actionsValid: Bool
     private let stateOrder: @Sendable (State, State) -> Bool
     private let ordered: [State]
-    private let numbers: [State: Int]
+    private let number: @Sendable (State) -> Int?
     private let offsets: [Int]
     /// One-based physical slot for each judge move whose row needed filtering or ordering.
     /// The common, unchanged view borrows the numbered columns without a permutation.
@@ -57,7 +57,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             offsets.append(edges.count)
         }
         let rowActions = edges.map(\.action)
-        self.init(ordered: ordered, numbers: numbers, offsets: offsets, targets: targets,
+        self.init(ordered: ordered, number: { numbers[$0] }, offsets: offsets, targets: targets,
                   valid: valid, known: known, stateOrder: stateOrder, actionRanks: [stutter] + rowActions.map { move in
                       move.flatMap { actionRanks[$0] } ?? stutter
                   }, slots: nil, actionAt: { rowActions[$0] }, fairness: fairness,
@@ -83,7 +83,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             && redirects.allSatisfy { graph.targets.indices.contains($0) }
         let known = graph.targets.count == actions.count
         let states = Array(0..<max(0, graph.count))
-        let numbers = Dictionary(uniqueKeysWithValues: states.map { ($0, $0 + 1) })
+        let validStates = states.indices
         let labels = Set(actions).sorted(by: actionOrder)
         let ranks = Dictionary(uniqueKeysWithValues: zip(labels, Self.ranks(labels, by: actionOrder)))
         // Judge rows follow the same stable order as graph queries. Find the first
@@ -113,7 +113,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         // Zero remains the implicit stutter. The original arrays still own action identity.
         let order = slots
         let stutter = labels.count + 1
-        try self.init(ordered: states, numbers: numbers,
+        try self.init(ordered: states, number: { validStates.contains($0) ? $0 + 1 : nil },
                   offsets: usable ? (order == nil ? graph.offsets : rows) : Array(repeating: 0, count: states.count + 1),
                   targets: usable ? (order?.map { graph.targets[$0] } ?? graph.targets) : [],
                   valid: valid, known: known, stateOrder: { $0 < $1 },
@@ -123,14 +123,14 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private init(
-        ordered: [State], numbers: [State: Int], offsets: [Int], targets: [Int],
+        ordered: [State], number: @escaping @Sendable (State) -> Int?, offsets: [Int], targets: [Int],
         valid: Bool, known: Bool, stateOrder: @escaping @Sendable (State, State) -> Bool,
         actionRanks: [Int], slots: [Int]?, actionAt: @escaping @Sendable (Int) -> Action?,
         fairness: [(scope: Scope, isStrong: Bool)], enabledness: ((Scope, State) -> Bool)?,
         takes: (Int, State, State, Scope) throws -> Bool
     ) rethrows {
         self.ordered = ordered
-        self.numbers = numbers
+        self.number = number
         self.stateOrder = stateOrder
         self.offsets = offsets
         self.targets = targets
@@ -178,7 +178,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private func invalidGraph(initialStates: [State], isComplete: Bool) -> TemporalDiagnosticReason? {
-        let initialsValid = isComplete && !initialStates.isEmpty && initialStates.allSatisfy { numbers[$0] != nil }
+        let initialsValid = isComplete && !initialStates.isEmpty && initialStates.allSatisfy { number($0) != nil }
         return switch TemporalOrder.graphFailure(complete: isComplete, initials: initialsValid,
                                                  topology: topologyValid, actions: actionsValid) {
         case .none: nil
@@ -301,7 +301,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                        fairnessAvailable: Bool = true, finiteSafety: FiniteSafetyReceipt? = nil,
                        read: (Int, StateSet, Bool, Bool) throws -> TemporalNode) throws -> TemporalResult {
         let graph = StateGraph(count: ordered.count, offsets: offsets, targets: targets,
-                               initial: roots.sorted(by: stateOrder).compactMap { numbers[$0] })
+                               initial: roots.sorted(by: stateOrder).compactMap(number))
         let input = TemporalGraph(graph: graph, fairness: promises, stateRanks: stateRanks, actionRanks: actionRanks)
         var question = try run.ask(.analyze(input: input, formula: formula, safetyPrefixes: safetyPrefixes,
                                             fairnessAvailable: fairnessAvailable))

@@ -252,37 +252,37 @@ private struct ActorTurns<Machine: LiveMachine> {
         let memberSlots = Dictionary(candidates.enumerated().map { ($0.element, $0.offset + 1) },
                                      uniquingKeysWith: { first, _ in first })
         turnCounts.append(layout?.count ?? candidates.count)
-        var ordered: [(slot: Int, turn: Int?)] = []
+        let row = evidence.sources[id].turns
+        func site(_ move: RunEvidence<Machine>.Turn) -> Int? {
+            scheduled == nil ? memberSlots[move.action] : move.inside
+        }
+        // Busy is a fact of the raw row, before either constraint. A blocked input
+        // can precede its blocker, so inspect the existing slots before accepting any.
         var ownBusy = false
-        for slot in evidence.sources[id].turns {
-            let occurrence = evidence.turns[slot]
-            let action = occurrence.action
-            let step: Int?
-            if scheduled != nil {
-                step = occurrence.inside
-            } else if Machine._isInput(action) {
-                step = nil
-            } else {
-                if Machine.hasProcess, try !state._hasUnfinishedProcess { continue }
-                guard let member = memberSlots[action] else { throw SettleCheckError.noWitness }
-                step = member
+        var active: Bool?
+        for slot in row {
+            let move = evidence.turns[slot]
+            if scheduled == nil && !Machine._isInput(move.action) {
+                if active == nil { active = try !Machine.hasProcess || state._hasUnfinishedProcess }
+                if active == false { continue }
+                guard memberSlots[move.action] != nil else { throw SettleCheckError.noWitness }
             }
-            if let step {
+            if let step = site(move), !elsewhere.contains(step) { ownBusy = true }
+        }
+        // Use the physical slots again. Preserve the order of inputs and exempt
+        // linked turns without constructing a second list of occurrences.
+        for slot in row {
+            let physical = evidence.turns[slot]
+            let turn: Int?
+            if active == false && !Machine._isInput(physical.action) { continue }
+            if let step = site(physical) {
                 let number = turns[step] ?? turns.count
                 turns[step] = number
-                ordered.append((slot, number))
-                if !elsewhere.contains(step) { ownBusy = true }
-            } else if occurrence.target != id {
-                ordered.append((slot, nil))
+                turn = number
+            } else {
+                if ownBusy || physical.target == id { continue }
+                turn = nil
             }
-        }
-        // The system scheduler emits an input only at a quiet boundary. An authored input may be
-        // evaluated while a process runs, but it does not start the actor's next run there.
-        // Keep physical order, including an input before an exempt linked turn. Constraints are
-        // evaluated after busy detection. An excluded own turn must still block the input.
-        for edge in ordered {
-            if ownBusy && edge.turn == nil { continue }
-            let physical = evidence.turns[edge.slot]
             let allowed: Bool
             if !Machine.hasActionConstraint {
                 allowed = true
@@ -293,10 +293,10 @@ private struct ActorTurns<Machine: LiveMachine> {
                 allowed = try state.satisfiesActionConstraint(to: evidence.sources[physical.target].machine)
             }
             guard allowed, try evidence.holds(physical.target) else {
-                if edge.turn != nil { leavesScope = true }
+                if turn != nil { leavesScope = true }
                 continue
             }
-            try accept(edge.slot, edge.turn, physical)
+            try accept(slot, turn, physical)
         }
     }
 }
