@@ -415,13 +415,14 @@ extension SwiftEmitter {
             public static func _ownedProjection(_ model: Self) throws -> Self {
                 var value = model
                 \(capturesOutputs ? "value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)" : "")
+                \(capturesOutputs ? "value._swiftTLAOutputs._said = []" : "")
                 \(startsOwnedFamilies ? "value._swiftTLAFamiliesStarted = true" : "")
                 return value
             }
             """ : ""
         let store = project ? "try Self._ownedProjection($0)" : "$0"
         let unmoved = project ? "unmoved: { $0 }, " : ""
-        let running = model.api.actions.isEmpty ? "" : """
+        let running = model.surface.emitsValueStep ? """
             @_documentation(visibility: internal)
             public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                                  everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -433,7 +434,7 @@ extension SwiftEmitter {
                                          committed: &_committed, loaded: _loaded, store: { \(store) },
                                          \(unmoved)deliver: _deliver)
             }
-            """
+            """ : ""
         return """
             \(running)
             \(projection)

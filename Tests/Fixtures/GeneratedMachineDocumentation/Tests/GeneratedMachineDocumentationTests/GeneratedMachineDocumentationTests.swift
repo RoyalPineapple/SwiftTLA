@@ -192,7 +192,7 @@ struct GeneratedMachineDocumentationTests {
         }
         let atGuard = independent.snapshot
         let atStop = sequential.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value < 5 does not hold")) { try independent.step(.advance) }
+        #expect(throws: Refusal(reason: "value < 5 does not hold")) { try independent.step(.advance) }
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try sequential.step(.advance) }
         try sequential.step(.Terminating)
         #expect(independent.snapshot == atGuard)
