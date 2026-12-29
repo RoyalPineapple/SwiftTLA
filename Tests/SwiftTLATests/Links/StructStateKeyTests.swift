@@ -26,10 +26,10 @@ struct StructStateKeyTests {
 
     @Test("the export read from the struct is the machine's export of the same state")
     func exportReadsTheStruct() throws {
-        var lamp = PorchLamp()
+        var lamp = Model.PorchLamp()
         for lit in [false, true] {
             #expect(lamp.lit == lit)
-            #expect(try SwiftTLA._heldFormal(PorchLamp.self, lamp) == lamp.formalProjection(of: lamp.snapshot))
+            #expect(try SwiftTLA._heldFormal(Model.PorchLamp.self, lamp) == lamp.formalProjection(of: lamp.snapshot))
             lamp.flip()
         }
     }

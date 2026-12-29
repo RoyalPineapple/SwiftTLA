@@ -1,16 +1,16 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-struct PorchLamp {
-    private(set) var lit = false
-
-    @Action mutating func flip() { lit = !lit }
-}
-
 /// The holder's application equality ignores its owned lamp.
 @TLAModel
 struct HalfComparedLamps {
+    @TLAModel
+    struct PorchLamp {
+        private(set) var lit = false
+
+        @Action mutating func flip() { lit = !lit }
+    }
+
     private(set) var hall = false
     @Owned private(set) var porch = PorchLamp()
 
