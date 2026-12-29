@@ -13,8 +13,9 @@ struct UnjudgedModelTests {
         let result = try buildExternalConsumer("InvalidUncheckedHolders")
         try #require(result.status != 0)
         for owner in ["UnrecordedHolder", "UnrecordedCopiesHolder"] {
-            #expect(result.output.contains("_judged_InvalidUncheckedHolders_" + owner), "\(result.output)")
+            #expect(result.output.contains(owner), "\(result.output)")
         }
+        #expect(result.output.contains("The macro cannot judge this model alone"), "\(result.output)")
         #expect(result.output.contains("SwiftTLAGate"), "\(result.output)")
     }
 
@@ -43,8 +44,8 @@ struct UnjudgedModelTests {
                 }
             }
             """)
-        #expect(members.contains("_swiftTLANeedsTheSwiftTLAGatePlugin"))
-        #expect(members.contains("SwiftTLAGateRecord._judged_Fixtures_Gatekeeper"))
+        #expect(members.contains("SwiftTLAGateRecord()._swiftTLAFacts_"))
+        #expect(!members.contains("SwiftTLAGateRecord.Facts?"))
     }
 
     /// Whether the macro alone lets the model build: it says nothing, and does not ask for the plugin's record.
@@ -56,7 +57,7 @@ struct UnjudgedModelTests {
         let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [], in: context)
         let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
-        return errors.isEmpty && !members.map(\.description).joined().contains("_swiftTLANeedsTheSwiftTLAGatePlugin")
+        return errors.isEmpty && members.map(\.description).joined().contains("SwiftTLAGateRecord.Facts?")
     }
 
     /// From the PR 689 review: asserts SwiftTLA does not read as assertions. Neither may build on the macro alone.
@@ -98,11 +99,11 @@ struct UnjudgedModelTests {
                 }
             }
             """)
-        #expect(!members.contains("_swiftTLANeedsTheSwiftTLAGatePlugin"))
+        #expect(members.contains("SwiftTLAGateRecord.Facts?"))
     }
 
-    @Test("The runtime's generated machines need no plugin: the engine models' target runs it")
-    func runtimeNeedsNoPlugin() throws {
+    @Test("A module name alone cannot authorize an unresolved holder")
+    func moduleNameIsNotAuthority() throws {
         let members = try Self.members("""
             @TLAModel struct Gatekeeper {
                 @Owned private(set) var bell = Bell()
@@ -113,6 +114,7 @@ struct UnjudgedModelTests {
                 }
             }
             """, module: "SwiftTLA")
-        #expect(!members.contains("_swiftTLANeedsTheSwiftTLAGatePlugin"))
+        #expect(!members.contains("SwiftTLAGateRecord.Facts?"))
+        #expect(members.contains("SwiftTLAGateRecord()._swiftTLAFacts_"))
     }
 }

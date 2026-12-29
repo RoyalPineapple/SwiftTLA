@@ -167,18 +167,19 @@ if let record, let module {
     }
     let inputs = digests.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
         .joined(separator: ", ")
-    // What each model proved about swapping its values, for a macro that read the model without the rest of the module.
-    let symmetries = result.declarations.sorted { $0.record.key < $1.record.key }.map { model, record in
-        "\(String(reflecting: record.key)): " + symmetryRecord(model)
-    }.joined(separator: ",\n        ")
-    // Each model the gate accepted. A model the macro could not read alone names its own, so a target without the
-    // plugin cannot build it.
-    let judged = Set(result.declarations.map(\.record.name) + result.memberRecords.map(\.name)).sorted().map {
-        "nonisolated static var \(Gate.Record.judgedName(module: module, model: $0)): Swift.Bool { true }"
-    }.joined(separator: "\n    ")
-    let templates = Set(result.templateRecords.map(\.name)).sorted().map {
-        "nonisolated static var \(Gate.Record.templateName(module: module, model: $0)): Swift.Bool { true }"
-    }.joined(separator: "\n    ")
+    // A holder-only member and an open template have a source identity, but no
+    // standalone reduction facts. Never issue an empty proof in their place.
+    let owners = result.memberRecords + result.templateRecords
+    guard Set(owners.map(\.key)).count == owners.count else { fail("duplicate owner in \(module)") }
+    let reductions = Dictionary(uniqueKeysWithValues: result.declarations.map { ($0.record.key, $0.model) })
+    let facts = owners.sorted { $0.key < $1.key }.map { record in
+        let symmetry = reductions[record.key].map(symmetryRecord) ?? "nil"
+        return """
+            nonisolated var \(record.factName(module: module)): SwiftTLA.SwiftTLAGateRecord.Facts {
+                ((\(String(reflecting: record.name)), \(String(reflecting: record.digest))), \(symmetry))
+            }
+            """
+    }.joined(separator: "\n")
     // A concrete payload or owned receiver is judged by the client target.
     let machines: String
     do {
@@ -207,10 +208,7 @@ if let record, let module {
         \(result.settingDeclarations(module: module))
         \(result.enabledDeclarations(module: module))
         extension SwiftTLAGateRecord {
-            \([judged, templates].filter { !$0.isEmpty }.joined(separator: "\n    "))
-            nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
-                [\(symmetries.isEmpty ? ":" : symmetries)]
-            }
+            \(facts)
             package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }
 

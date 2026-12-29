@@ -34,9 +34,10 @@ extension Gate {
             } != true
         }
 
-        /// The record's member that says the gate accepted `model`, a name with its enclosing types (`Outer.Inner`).
-        package static func judgedName(module: String, model: String) -> String {
-            "_judged_" + module + "_" + model.replacingOccurrences(of: ".", with: "_")
+        /// The source, lexical owner and the exact declaration bind the model's reduction facts.
+        /// Private declarations need no reference to their Swift type outside their own file.
+        package func factName(module: String) -> String {
+            "_swiftTLAFacts_" + fieldKey([module, key])
         }
 
         /// A missing operation selects a process turn. A missing link selects ordinary outputs.
@@ -61,10 +62,6 @@ extension Gate {
                 }.joined()
             }
             return parts.map(component).joined(separator: "_")
-        }
-
-        package static func templateName(module: String, model: String) -> String {
-            "_template_" + module + "_" + model.replacingOccurrences(of: ".", with: "_")
         }
 
         package init(_ model: some NamedDeclSyntax, file: String, enclosing: [String]) {

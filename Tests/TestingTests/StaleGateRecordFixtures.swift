@@ -2,11 +2,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Simulate the old name-only record and a record for an earlier declaration in this source file.
+// A prior generation for this file and declaration with digest 0 must not authorize today's code.
 extension SwiftTLAGateRecord {
-    fileprivate var _symmetry_SwiftTLATestingTests: [String: ValueSymmetryRecord] {
-        let facts = ValueSymmetryRecord(enums: [], texts: [])
-        return ["StaleCounter": facts, "StaleGateRecordFixtures.swift:StaleCounter:0": facts]
+    fileprivate var _swiftTLAFacts_s5377696674544c4154657374696e675465737473_s5374616c65476174655265636f726446697874757265732e73776966743a5374616c65436f756e7465723a30: Facts {
+        (("StaleCounter", "0"), ValueSymmetryRecord(enums: [], texts: []))
     }
 }
 

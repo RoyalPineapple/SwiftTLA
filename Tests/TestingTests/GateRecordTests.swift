@@ -10,8 +10,7 @@ import Testing
 @Suite struct GateRecordTests {
     @Test func theModelTargetSuppliesTheRecordEvenForPrivateAndRenamedModels() async throws {
         #expect(privateCounterIsRecorded)
-        let entries = SwiftTLAGateRecord()._symmetry_GateRecordFixtures.keys
-        #expect(entries.contains { $0.hasPrefix("SwiftTLAGateRecord.swift:RecordedCounter:") })
+        #expect(RecordedCounter._swiftTLADeclaration?.name == "RecordedCounter")
         let report = try await #check(RecordedCounter.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
@@ -46,10 +45,9 @@ extension GateRecordTests {
         #expect(RightCounter._swiftTLAGateRecorded)
         #expect(LeftCounter.Counter._swiftTLAGateRecorded)
         #expect(RightCounter.Counter._swiftTLAGateRecorded)
-        let entries = SwiftTLAGateRecord()._symmetry_GateRecordFixtures.keys
-        #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:CounterScope.Counter:") })
-        #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:LeftCounter.Counter:") })
-        #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:RightCounter.Counter:") })
+        #expect(CounterScope.Counter._swiftTLADeclaration?.name == "CounterScope.Counter")
+        #expect(LeftCounter.Counter._swiftTLADeclaration?.name == "LeftCounter.Counter")
+        #expect(RightCounter.Counter._swiftTLADeclaration?.name == "RightCounter.Counter")
     }
 
     @Test func aStaleRecordStopsTheCheck() async {
@@ -118,7 +116,7 @@ extension GateRecordTests {
             """#
         let checked = Gate.check(source: source, file: #fileID)
         let linked = try #require(checked.memberRecords.first { $0.name == "UnrecordedLinkedHolder" })
-        #expect(SwiftTLAGateRecord()._symmetry_SwiftTLATestingTests[linked.key] == nil)
+        #expect(checked.effects[linked.key] != nil)
         #expect(checked.diagnostics.contains { $0.message.contains("_swiftTLAArriving") })
         #expect(!checked.memberRecords.contains { $0.name == "UnrecordedArrivingHolder" })
     }

@@ -361,40 +361,43 @@ extension ModelExpansion {
         // A generator round already owns every engine declaration. Its runtime module
         // does not run the build plugin. Keep the identity used to compare formal output.
         if module == "SwiftTLA", Gate.targetLinks != nil { return [witness] }
-        // Every approved concrete declaration carries its own reduction facts.
-        // No permitted swap is different from a missing or stale owner.
+        let symbol = identity.factName(module: module)
+        if header.parameters.isTemplate {
+            // An open template has no standalone reduction. The bound client checks
+            // this declaring module's identity against the definition it specialized.
+            return ["""
+                @_documentation(visibility: internal)
+                public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+                    SwiftTLA.SwiftTLAGateRecord().\(raw: symbol).declaration
+                }
+                """]
+        }
         let record: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
                 _swiftTLAValueSymmetry != nil
             }
             """
-        let symmetryKey = "_symmetry_" + module
+        let facts: String
+        if judged {
+            // The declaration alone suffices to execute. The module may still have
+            // no proof of its symmetry, for example in an app without the plugin.
+            facts = """
+                let facts: SwiftTLA.SwiftTLAGateRecord.Facts? = SwiftTLA.SwiftTLAGateRecord().\(symbol)
+                return facts?.symmetry
+                """
+        } else {
+            // This member needs the whole target to bind. Optional lookup cannot
+            // supply a nonoptional tuple, so a missing or stale input fails to build.
+            facts = "SwiftTLA.SwiftTLAGateRecord().\(symbol).symmetry"
+        }
         let symmetry: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-                let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord().\(raw: symmetryKey)
-                return records[\(literal: identity.key)]
+                \(raw: facts)
             }
             """
-        // The macro read this model alone and could not judge it, so its rules (every refusal before the first write
-        // among them) are the plugin's to apply: the plugin's record declares `_judged_<module>_<model>` for each model
-        // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
-        // generated from the engine models' target, which does.
-        guard !judged, module != "SwiftTLA" else { return [record, symmetry, witness] }
-        let required = header.parameters.isTemplate
-            ? Gate.Record.templateName(module: module, model: identity.name)
-            : Gate.Record.judgedName(module: module, model: identity.name)
-        let judgement: DeclSyntax = """
-            @_documentation(visibility: internal)
-            public static var _swiftTLANeedsTheSwiftTLAGatePlugin: \(raw: nativeBoolTypeTokens.joined()) {
-                SwiftTLAGateRecord.\(raw: required)
-            }
-            """
-        // An open template does not name a checked root. The actual bound
-        // receiver supplies the conformance and operation plan in the client.
-        if header.parameters.isTemplate { return [witness, judgement] }
-        return [record, symmetry, witness, judgement]
+        return [record, symmetry, witness]
     }
 
     private static func emitMembers(

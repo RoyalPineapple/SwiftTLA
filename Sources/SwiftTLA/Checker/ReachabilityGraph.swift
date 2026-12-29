@@ -271,20 +271,21 @@ extension CheckableModel {
     public static var _swiftTLASentByHolder: String? { nil }
 }
 
-/// The plugin extends this type with a property named for the model's module. An
-/// unrecorded module has no such property, even if it imports a recorded target for testing.
+/// A complete isolated declaration can run without an installed plugin. In that case the
+/// absence of its whole-module facts precludes both checking and any symmetry reduction.
+/// A partial declaration requires the concrete, nonoptional property and cannot compile alone.
 @_documentation(visibility: internal)
 @dynamicMemberLookup
 public struct SwiftTLAGateRecord: Sendable {
+    public typealias Facts = (declaration: (name: String, digest: String), symmetry: ValueSymmetryRecord?)
     public init() {}
-    public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
-    /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
-    /// read has judged it, so it does not build.
+    public subscript(dynamicMember member: String) -> Facts? { nil }
+
     @available(*, unavailable, message: """
         The macro cannot judge this model alone: it holds members or uses a type from another file.
         Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
         """)
-    public static subscript(dynamicMember model: String) -> Bool { false }
+    public subscript(dynamicMember member: String) -> Facts { fatalError("Missing complete model declaration") }
 }
 
 /// The public types chosen by an executable model declaration.
