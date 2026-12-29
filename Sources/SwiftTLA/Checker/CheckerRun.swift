@@ -1372,7 +1372,7 @@ extension CheckerRun {
             do {
                 try pending.visit { outcome in
                     let (proceed, permission) = try deliver(outcome)
-                    if let vertex { try runs?.observe(outcome, at: vertex, from: pending.machine, permitted: permission) }
+                    if let vertex { runs?.observe(outcome, at: vertex, from: pending.machine, permitted: permission) }
                     stopped = !proceed
                     return proceed
                 }

@@ -35,6 +35,27 @@ struct SettleCheckTests {
         else { Issue.record("The repeating signal settled"); return }
         #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
         #expect(path.count - cycleStart == 2)
+        let pulse = try #require(path.last)
+        #expect(pulse.machine.snapshot == path[cycleStart].machine.snapshot)
+        let action = try #require(pulse.action)
+        var sent: [TransitionEffectObservation] = []
+        try pulse.machine.visitOutcomes(for: action) { event in
+            if case .step(let step) = event { sent += step.outputs }
+            return true
+        }
+        try #require(sent.count == 1)
+
+        // Two observations at the same endpoint. The first is silent even
+        // though this state's arrival carried a pulse. Only the second moves.
+        var evidence = RunEvidence<RepeatingSignal>()
+        let id = evidence.intern(pulse.machine)
+        evidence.begin(id)
+        evidence.observe(.attempt(action), at: id, from: pulse.machine, permitted: nil)
+        for outputs in [[], sent] {
+            let move = MachineStep(action: action, successor: pulse.machine, outputs: outputs)
+            evidence.observe(.step(move), at: id, from: pulse.machine, permitted: nil)
+            #expect(evidence.turns.count == (outputs.isEmpty ? 0 : 1))
+        }
     }
 
     @Test("An input may change the roster, but a change on an inside edge resets per-turn fairness")

@@ -266,17 +266,16 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         sources[id].complete = true
     }
 
-    mutating func observe(_ outcome: MachineOutcome<M>, at source: Int, from machine: M, permitted: Bool?) throws {
+    mutating func observe(_ outcome: MachineOutcome<M>, at source: Int, from machine: M, permitted: Bool?) {
         let scheduled = M.self is any ScheduledSystem.Type
         if !scheduled, case .attempt(let action) = outcome {
             if M._isInput(action) { sources[source].sawInput = true } else { sources[source].turnCount += 1 }
         }
         guard case .step(let step) = outcome else { return }
         defer { retainedSlot = 0 }
-        // Silent self-loops retain their physical checker slots but have
-        // no live actor turn. A published effect is a real turn even there.
-        if machine.snapshot == step.successor.snapshot, step.outputs.isEmpty,
-           try scheduled || saysNothing(step.successor) { return }
+        // A self-loop moves the actor only if this occurrence sent an output.
+        // Reading effects off the arrival could pick up an earlier turn.
+        if step.outputs.isEmpty && machine.snapshot == step.successor.snapshot { return }
         let site = scheduled ? step.inside : M._isInput(step.action) ? nil : sources[source].turnCount
         if collecting {
             turns.append(.init(inside: site, slot: retainedSlot))
@@ -297,7 +296,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         if !sources[id].started {
             begin(id)
             try PendingSource(machine).visit { outcome in
-                try observe(outcome, at: id, from: machine, permitted: nil)
+                observe(outcome, at: id, from: machine, permitted: nil)
                 return true
             }
             close(id)
@@ -423,12 +422,6 @@ extension CheckerRun {
                              discovery: try discovery.finish(), counts: turns.turnCounts,
                              turnCount: turns.turns.count, leavesScope: turns.leavesScope)
     }
-}
-
-/// A model of its own keeps its requests on the arrival. Reading the requests does not take the step again.
-func saysNothing(_ machine: some StateMachine) throws -> Bool {
-    if let member = machine as? any SystemMemberMachine { return try member._systemStep().requests.isEmpty }
-    return try machine.describeEffects(arrivingAt: machine.snapshot).isEmpty
 }
 
 /// The actor accepts an input only at a quiet boundary.
