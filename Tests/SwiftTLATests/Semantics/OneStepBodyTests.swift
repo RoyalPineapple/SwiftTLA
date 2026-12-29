@@ -214,9 +214,11 @@ struct OneStepBodyTests {
         let apply = try #require(machine.functions["_apply"])
         let turn = try #require(machine.functions["_authoredTurn"])
         #expect(MachineFunctions.count(apply, "_stepInput", on: "Checkout") == 1)
-        #expect(MachineFunctions.count(turn, "_pickInPlace", on: "SwiftTLA") > 0)
-        #expect(MachineFunctions.count(turn, "_systemInsideSteps", on: nil) == 0)
-        #expect(machine.functions["_heldStep"] == nil)
+        for method in ["`started`", "`finish`"] {
+            let calls = ["_model", "_candidate"].map { MachineFunctions.count(turn, method, on: $0) }
+            #expect(calls.reduce(0, +) == 1)
+        }
+        #expect(MachineFunctions.count(turn, "_authoredResult", on: "SwiftTLA") == 1)
     }
 
     @Test("A held guard asks the machine about the input and runs the process method once")

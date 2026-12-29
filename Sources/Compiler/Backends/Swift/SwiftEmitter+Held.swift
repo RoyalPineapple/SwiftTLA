@@ -31,7 +31,6 @@ extension SwiftEmitter {
     /// another, whose machine is only a template, keeps it between steps; and a turn taken on the struct in place
     /// reads its arguments from it and keeps its result in it.
     struct KeptField {
-        let field: FieldID?
         let variable: VariableID
         let property: String
         let type: String
@@ -69,13 +68,13 @@ extension SwiftEmitter {
                 default: return nil
                 }
             }
-            fields.append(.init(field: local.field, variable: variable.id, property: "_swiftTLAKept" + suffix + "_" + local.name,
+            fields.append(.init(variable: variable.id, property: "_swiftTLAKept" + suffix + "_" + local.name,
                 type: type, start: start, indexed: process.family != nil))
         }
-        if let waiting = plan.waiting {
+        if plan.waiting != nil {
             guard let name = plan.waitingStorageName,
                   let variable = program.layout.variables.first(where: { $0.declaration.name == name }) else { return nil }
-            fields.append(.init(field: waiting, variable: variable.id, property: "_swiftTLAWaiting",
+            fields.append(.init(variable: variable.id, property: "_swiftTLAWaiting",
                 type: "SwiftTLA.TLAValue.BooleanLiteralType", start: "false", indexed: false))
         }
         // A stack and its argument slots are compiler fields, not source locals.
@@ -111,7 +110,7 @@ extension SwiftEmitter {
                     guard let zero = try? procedureSlot(slot, in: [], type: value, member: nil) else { return nil }
                     initial = zero
                 }
-                fields.append(.init(field: nil, variable: variable.id, property: property,
+                fields.append(.init(variable: variable.id, property: property,
                     type: key.map { "[\($0): \(type)]" } ?? type, start: initial, indexed: key != nil))
             }
         }
@@ -144,7 +143,7 @@ extension SwiftEmitter {
         return fields.joined(separator: "\n")
     }
 
-    var startsOwnedFamilies: Bool { model.isSystemMember && hasTurnBindings && usesCheckedHeldTurns }
+    var startsOwnedFamilies: Bool { model.isSystemMember && hasTurnBindings && locatesPosition && keptFields() != nil }
 
     /// Bind one newly installed copy, using its own settings and the same member keys as a checked turn.
     private func familyStartSource() throws -> String {
@@ -179,18 +178,23 @@ extension SwiftEmitter {
 
     var hasTurnBindings: Bool { authoredProcesses.contains { $0.family != nil } }
 
-    var hasHeldFrame: Bool {
-        authoredProcesses.count > 1 || hasTurnBindings || authoredProcesses.first?.plan?.storesFrames == true
-    }
-
-    /// Bind the checked continuation whenever a turn needs more than a single
-    /// resolved position update. This includes a suspended linked request.
-    var usesCheckedHeldTurns: Bool {
-        guard !authoredProcesses.isEmpty, locatesPosition, keptFields() != nil else { return false }
-        if hasHeldFrame || authoredProcesses.first?.plan?.waiting != nil { return true }
-        return model.insideTurnActions.enumerated().contains { index, action in
-            memberInPlaceTurn(action, index: index) == nil
+    /// Every held process site advances from its checked continuation, including
+    /// plain positions, saved frames, choices, and suspended requests.
+    func authoredTurnSource() throws -> (source: String, complete: Bool) {
+        guard !model.insideTurnActions.isEmpty, locatesPosition, let fields = keptFields() else { return ("", false) }
+        let cases = try checkedHeldTurnCases(fields: fields)
+        let source = """
+        @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: \(hasTurnBindings ? "Action" : nativeIntType), on _model: inout \(model.typeName),
+                                     includeStutters _includeStutters: \(nativeBoolType) = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            \(cases.joined(separator: "\n"))
+            default: return nil
+            }
         }
+        """
+        return (source, true)
     }
 
     /// A step can leave the holder unchanged while sending through a linked door
@@ -202,8 +206,7 @@ extension SwiftEmitter {
 
     /// Reuse the checked call, saved reads and destination of the native step.
     /// Action bindings select the same member's counter and locals.
-    func checkedHeldTurnCases() throws -> [String]? {
-        guard usesCheckedHeldTurns, let fields = keptFields() else { return nil }
+    private func checkedHeldTurnCases(fields: [KeptField]) throws -> [String] {
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + $0.property) })
         for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
         return try model.insideTurnActions.enumerated().map { index, action in
@@ -225,48 +228,83 @@ extension SwiftEmitter {
             }
             // A declaration without a proof of early refusal keeps the attempt local to this binding.
             let authored = model.surface.authoredStruct
-            let method = turn.method.swift
-            let isolated = authored?.inPlaceSteps.contains(method) != true && authored?.pickingSteps.contains(method) != true
+            let method = turn.name
+            let needsPicker = authored?.inPlaceSteps.contains(method) != true
+            let isolated = needsPicker && authored?.pickingSteps.contains(method) != true
             let target = isolated ? "_candidate" : "_model"
             let tentative = isolated ? "var _candidate = _model\n" : ""
             let commit = isolated ? "_model = _candidate\n" : ""
-            let step = try checkedTurn(turn, process: place.process, binding: binding, here: here,
+            let step = try checkedTurn(turn, process: place.process, binding: binding, here: location,
                 on: target, storage: storage, kept: &writes)
             let save = fields.compactMap { field in
                 writes[field.variable].map { "\(target).\(field.property) = \($0)" }
             }.joined(separator: "\n")
-            // Compare the actual continuation as well as the visible fields on self-loops.
-            let holder = model.directOwner
-            let identity = "SwiftTLA._HeldKey<\(model.surface.isOwnPart ? model.typeName : "Self")>"
-            func effects(_ root: String) -> String? {
-                if holder { return holderSends(root) }
-                return model.effectsType == nil ? nil : "\(root)._swiftTLAOutputs._said.count"
+            // The checked destinations decide whether this turn can stutter. A
+            // turn that advances needs no copy of the value it is about to edit.
+            var before = "", unchanged = ""
+            if step.canStay {
+                var same = ["!_includeStutters", "_to == \(here)"]
+                if writes.isEmpty, !model.surface.memberSteps.contains(method),
+                   let authored, let written = authored.writtenFields[method],
+                   let fields = localWrites(written) {
+                    for (number, field) in fields.enumerated() {
+                        before += "let _was\(number) = _model.\(field)\n"
+                        same.append("_was\(number) == \(target).\(field)")
+                    }
+                } else {
+                    // A suspended frame, member delivery, or incomplete write set
+                    // requires the identity of the entire settled value.
+                    let identity = "SwiftTLA._HeldKey<\(positionOwner)>"
+                    before += "let _before = \(identity)(_model)\n"
+                    same.append("_before == \(identity)(\(target))")
+                }
+                if authored?.stillSteps.contains(method) != true || model.directOwner {
+                    func effects(_ root: String) -> String? {
+                        if model.directOwner { return holderSends(root) }
+                        return model.effectsType == nil ? nil : "\(root)._swiftTLAOutputs._said.count"
+                    }
+                    if let start = effects("_model"), let end = effects(target) {
+                        before += "let _count = \(start)\n"
+                        same.append("_count == \(end)")
+                    }
+                }
+                let refuse = needsPicker ? "throw SwiftTLA.Refusal(reason: \"The turn changes nothing.\")" : "return false"
+                unchanged = "if \(same.joined(separator: ", ")) { \(refuse) }"
             }
-            let reported = effects("_model").map { "let _count = \($0)\n" } ?? ""
-            let unchangedOutputs = effects(target).map { ", _count == \($0)" } ?? ""
+            let attempt = """
+                \(tentative)\(step.entry)
+                \(heldCall(step.call, action: action.compiledAction))
+                \(step.destination)
+                \(target)._swiftTLAPosition\(suffix)\(key) = \(positionOwner)._authoredPosition\(suffix)(_to)
+                \(save)
+                \(unchanged)
+                \(commit)return true
+                """
+            let take = needsPicker ? "return try SwiftTLA._pickInPlace {\n\(attempt)\n}" : attempt
             return """
             case \(pattern):
                 guard \(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here)) else { return false }
-                let _before = \(identity)(_model)
-                \(reported)return try SwiftTLA._pickInPlace {
-                    \(tentative)\(step.entry)
-                    \(heldCall(step.call, action: action.compiledAction))
-                    \(step.destination)
-                    \(target)._swiftTLAPosition\(suffix)\(key) = \(positionOwner)._authoredPosition\(suffix)(_to)
-                    \(save)
-                    if !_includeStutters, _before == \(identity)(\(target))\(unchangedOutputs) {
-                        throw SwiftTLA.Refusal(reason: "The turn changes nothing.")
-                    }
-                    \(commit)return true
-                }
+                \(before)\(take)
             """
         }
+    }
+
+    /// Compare only a proven set of local scalar writes. Collection identities
+    /// and hidden control fields are compared by the typed held-value walk.
+    private func localWrites(_ labels: Set<String>) -> [String]? {
+        var fields: [String] = []
+        for label in labels.sorted() {
+            guard model.surface.authoredStruct?.emptyValues[label] == nil,
+                  let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            fields.append(field.swiftIdentifier)
+        }
+        return fields
     }
 
     /// Keep a typed action for the family identifier. All bindings of one process
     /// turn have one scheduling site, including when its population is empty.
     func familyTurnSource() throws -> String {
-        guard hasTurnBindings, usesCheckedHeldTurns else { return "" }
+        guard hasTurnBindings, locatesPosition, keptFields() != nil else { return "" }
         let visits = try model.insideTurnActions.enumerated().map { index, action in
             let step = program[action.compiledAction]
             let name = action.swiftIdentifier

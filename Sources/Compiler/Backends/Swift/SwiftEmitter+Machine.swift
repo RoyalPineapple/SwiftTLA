@@ -1984,7 +1984,7 @@ extension SwiftEmitter {
                 let process = authoredProcesses[ordinal]
                 let slot = "state." + variable(counter.id)
                 if let turn, let place, place.process == ordinal {
-                    let here = "_ControlLocation.location\(try location(ofTurn: place).ordinal)"
+                    let here = try location(ofTurn: place)
                     guard action.bindings.count == (process.family == nil ? 0 : 1) else {
                         throw unsupported("a process turn without its checked family binding")
                     }
@@ -1992,7 +1992,7 @@ extension SwiftEmitter {
                     let key = try processKey(binding, for: counter.id)
                     let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                     entry = """
-                        guard SwiftTLA._nativeEqual(\(standing), \(here)) else {
+                        guard SwiftTLA._nativeEqual(\(standing), _ControlLocation.location\(here.ordinal)) else {
                             SwiftTLA._noteRefusal("The process is not at this step")
                             return
                         }
