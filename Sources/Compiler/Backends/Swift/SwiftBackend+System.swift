@@ -1020,7 +1020,6 @@ extension SwiftBackend {
         // The own part's actions and effects, as a `Wire` with an own end names them.
         let ownTypes = system.own == nil ? "" : """
             public typealias OwnAction = \(typeName).Action
-            public typealias OwnEffect = \(typeName).SystemEffects.Effect
             """
         // A send from an owned copy carries the caller id to its own box,
         // whether that box consumes it locally or forwards a supplied link.
@@ -1129,7 +1128,6 @@ extension SwiftBackend {
             \(table("handlers", "[SwiftTLA.SystemHandler<\(specification)>]", "[\(list(handlers))]"))
             public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(typeName)._swiftTLAValueSymmetry }
 
-            \(table("passthroughs", "[SwiftTLA.SystemPassthrough<\(specification)>]", "[]"))
 
             \(everyEffect.joined(separator: "\n\n"))
 

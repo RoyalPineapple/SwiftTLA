@@ -82,13 +82,8 @@ extension EffectsExpansion {
         var wireNames: [String] = []
         for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
         let generated = DeclSyntax(stringLiteral: """
-        nonisolated \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
+        nonisolated \(access)struct \(name)Requests {
             \(access)init() {}
-            /// The family's effects, as a wire of a system names one: `.name`.
-            \(access)struct Effect: Sendable {
-                private init() {}
-                \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
-            }
             /// A holder without an @Outputs handler has to conform without naming a case.
             \(access)protocol _EveryEffect {
                 \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
