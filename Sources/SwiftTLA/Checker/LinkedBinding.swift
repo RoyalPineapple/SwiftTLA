@@ -35,6 +35,11 @@ extension LinkedSearch {
             guard let token = TLAStateProjection.Token(validating: name) else { throw LinkedPlanError.invalid }
             entries.append(.init(token: token, value: value))
         }
+        // The owner no longer occupies a member slot. Keep its own stored
+        // fields in the witness key, separate from the children's classes.
+        guard let provider = state.base as? any LinkedProvider else { throw LinkedPlanError.unsupported }
+        let fields = try provider.ownerFields()
+        if !fields.isEmpty { try append("owner", .record(TLARecord(fields))) }
         for (index, member) in snapshot.members.enumerated() {
             let local: TLAStateProjection
             switch boundaries[index] {
