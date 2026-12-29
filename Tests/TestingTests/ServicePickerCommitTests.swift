@@ -30,30 +30,43 @@ struct ServicePickerCommitTests {
         #expect(try right.answer(site: "pay") { _ in 0 } == 3)
     }
 
-    @Test func aReplyIsConsumedOnceEvenWhenTheNetworkIsUnchanged() throws {
-        struct Gateway: QueuedPoll.Services { func wait() async {} }
-        let calls = ServiceCalls(gateway: Gateway())
-        var machine = try QueuedPoll.Interleaving.makeMachine()
+    @Test func aReplyIsConsumedOnceEvenWhenTheModelIsUnchanged() async throws {
+        struct Gateway: OneAnswerPoll.Gate {
+            let visits = Locked(0)
+            func wait() async { visits.withLock { $0 += 1 } }
+        }
+        let gateway = Gateway()
+        let calls = ServiceCalls(gateway: gateway)
+        var machine = try OneAnswerPoll.makeMachine()
         let initial = machine.snapshot
         var seed = Seed()
         let picker = ChoicePicker(using: &seed)
         var committed = 0
+        var published = 0
         func settle() throws {
-            try MachineRun.run(&machine, input: nil, committed: &committed, services: calls, picking: picker) { _, _ in }
+            try MachineRun.run(&machine, input: nil, committed: &committed, services: calls,
+                               picking: picker, everyStep: true) { _, value in
+                #expect(value.snapshot == initial)
+                published += 1
+            }
         }
         try settle()
-        #expect(committed == 0)
+        #expect(committed == 0 && published == 0)
+        var questions = calls.takeQuestions()
         for count in 1...2 {
-            let questions = calls.takeQuestions()
             try #require(questions.count == 1)
             let question = questions[0]
-            try #require(calls.give((), for: question))
+            let reply = await question.ask(gateway)
+            #expect(gateway.visits.withLock { $0 } == count)
+            try #require(calls.give(reply, for: question))
             try settle()
-            #expect(committed == count)
+            #expect(committed == count && published == count)
             #expect(machine.snapshot == initial)
-            #expect(!calls.give((), for: question))
+            questions = calls.takeQuestions()
+            try #require(questions.count == 1)
+            #expect(questions[0].site == question.site && questions[0] !== question)
+            #expect(!calls.give(reply, for: question))
         }
-        #expect(calls.takeQuestions().count == 1)
     }
 
     private struct Seed: RandomNumberGenerator {
