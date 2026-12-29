@@ -901,11 +901,8 @@ extension ModelExpansion {
         // otherwise tries to infer Subject through the conformance being formed.
         var roles = ["SwiftTLA.StateMachine", "SwiftTLA.GeneratedModelMachine", "SwiftTLA.ModelDefinition",
                      "SwiftTLA.GeneratedModelFields", "Swift.Hashable", "Swift.Equatable"]
-        if refinement {
-            roles.append("SwiftTLA.ParameterlessGeneratedModel")
-        } else if configured {
-            roles.append("SwiftTLA.ConfiguredGeneratedModel")
-        }
+        if configured || refinement { roles.append("SwiftTLA.ConfiguredGeneratedModel") }
+        if refinement { roles.append("SwiftTLA.ParameterlessGeneratedModel") }
         if hasActions {
             roles.append("SwiftTLA.PublicDispatchMachine")
             roles.append(configured ? "SwiftTLA.ConfiguredActorMachine" : "SwiftTLA.UnconfiguredActorMachine")
