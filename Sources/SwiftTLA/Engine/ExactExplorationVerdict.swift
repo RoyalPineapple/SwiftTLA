@@ -1304,10 +1304,6 @@ package struct ExactExplorationVerdict {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1415,7 +1411,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b3e25d78a02831e3c5d55f719690abc6fb732ea191d8afe5f6cec35ebe1616c2", _build, [])
+        return ("84a12d38561022e821257ab11c2637f8d7fa44a7a8b5aef8ac71a9b6fcb56147", _build, [])
     }
 
     @_documentation(visibility: internal)

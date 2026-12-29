@@ -1359,10 +1359,6 @@ struct Replay {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        []
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1437,7 +1433,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("f1d594200663b5eb5d1a2dd5a3d0b74a485e1a480d907160d9969c16ba4a0433", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0d813971391c54ef2b6a1035f64ebe178ec3f0a1ac8a35d8f426069aab67b7b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

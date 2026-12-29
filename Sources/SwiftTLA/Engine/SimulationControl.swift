@@ -3232,10 +3232,6 @@ struct SimulationControl {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -3347,7 +3343,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("aa6190f1eae500a8fa6d0ea5d5d47f1c3b86f239a338123eadfcbf8aed29bca1", _build, [])
+        return ("031804f00b38b49afe097428c3c2292bc8a3a53f65b30c6c42c835852b036fc5", _build, [])
     }
 
     @_documentation(visibility: internal)

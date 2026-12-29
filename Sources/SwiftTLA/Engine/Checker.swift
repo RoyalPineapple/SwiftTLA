@@ -2883,6 +2883,86 @@ struct Checker {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 4 {
+                            return 3
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 0, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 1
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 4 {
+                            return 1
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 0, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 4 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 0, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 4 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 5 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 1, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 6 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 2, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 2, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 2, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 4, _site.inner.count == 1, _site.inner[0].box == 3, _site.inner[0].inner.count == 1, _site.inner[0].inner[0].box == 2, _site.inner[0].inner[0].inner.isEmpty, _site.inner[0].inner[0].turn == 4 {
+                            return 0
+                        }
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any Checker.Services
         public typealias Configuration = Checker.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -4057,14 +4137,6 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`explore`, box: 1, named: "explore"),
-                SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths"),
-                SwiftTLA._ownedMemberFairness(\Self.`replay`, box: 3, named: "replay"),
-                SwiftTLA._ownedMemberFairness(\Self.`judge`, box: 4, named: "judge")])
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._ownedMemberFinished(self.`explore`) && SwiftTLA._ownedMemberFinished(self.`paths`) && SwiftTLA._ownedMemberFinished(self.`replay`) && SwiftTLA._ownedMemberFinished(self.`judge`)
     }
@@ -4882,7 +4954,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("d064263735557eff8e6fa012a897148d1ad0448c4899d714b9271ce20174959a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("e63d6516839cd43b4a8f0d8f1f5b85c72873f0b4b9d6f8692880f4a64eb59ffa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

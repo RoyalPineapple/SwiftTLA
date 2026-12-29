@@ -1212,10 +1212,6 @@ struct GroupJudge {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        []
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1274,7 +1270,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("e13d3b0818e0d41727af06b114073720efdb1be19def0a75c9b9d60a48a8bc0b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("31578dd2d761a0a596a0950dd6afc01dc4f108332a9610700e69f6ac0baec5d4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

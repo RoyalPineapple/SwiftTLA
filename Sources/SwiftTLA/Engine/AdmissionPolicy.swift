@@ -1930,10 +1930,6 @@ package struct AdmissionPolicy {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2089,7 +2085,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("ea64b0c3b25249ba9741d53fb292ea03b1257beae34d6addf54919e15614848f", _build, [])
+        return ("596841036c6753ded8b9fcfdc1dec3d79a6cdcba7d8ab4d3f6036925f1cd0902", _build, [])
     }
 
     @_documentation(visibility: internal)

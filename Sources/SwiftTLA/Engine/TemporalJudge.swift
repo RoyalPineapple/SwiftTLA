@@ -2312,6 +2312,74 @@ struct TemporalJudge {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
+                            return 1
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 4 {
+                            return 1
+                        }
+                        if _site.box == 2, _site.inner.count == 1, _site.inner[0].box == 0, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 4 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 0, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 4 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 5 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 1, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 6 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 3, _site.inner.count == 1, _site.inner[0].box == 2, _site.inner[0].inner.isEmpty, _site.inner[0].turn == 4 {
+                            return 0
+                        }
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any TemporalJudge.Services
 
 
@@ -2731,19 +2799,6 @@ struct TemporalJudge {
         PathSearch.Subject._takesMemberTurns || FairLoopSearch.Subject._takesMemberTurns || LassoSearch.Subject._takesMemberTurns || false
         }
 
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[.init("run", strong: false, covers: {
-                            if case .turn(let _turn) = $0 {
-                                _turn.box == 0 && [1].contains(_turn.turn)
-                            } else {
-                                false
-                            }
-                        })], SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 1, named: "paths"),
-                SwiftTLA._ownedMemberFairness(\Self.`loops`, box: 2, named: "loops"),
-                SwiftTLA._ownedMemberFairness(\Self.`lassos`, box: 3, named: "lassos")])
     }
 
     @_documentation(visibility: internal)
@@ -3350,7 +3405,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("6c945e39c942de15fe505f61a950b1e344d7189d08bdd11a4b1cd6f5dec53082", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("fb63abf6bd43d3dd01f6a437f7a4b56e317a83b548f8aaaa025b748668633ee6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

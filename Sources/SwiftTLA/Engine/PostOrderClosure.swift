@@ -2158,16 +2158,6 @@ package struct PostOrderClosure {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2285,7 +2275,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("ff3cc461c650a8a3710d3554076d74344a7350867df3a303a2fc9c739f6f514e", _build, [])
+        return ("99398e21e858eac3ffe250f06f646a48b1f9f3456e170e3468171cd25b2db6a3", _build, [])
     }
 
     @_documentation(visibility: internal)

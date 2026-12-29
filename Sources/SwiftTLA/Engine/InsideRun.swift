@@ -1598,16 +1598,6 @@ package struct InsideRun {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1701,7 +1691,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("2b644306a7d8d69f8a36a669215fca76d191fcc99a3964e413aa2d3ee70a8798", _build, [])
+        return ("413928b05962b8ba1f91cc8b7eff73aecb1aeb943282b47c9d0e82cbaf1ce0f6", _build, [])
     }
 
     @_documentation(visibility: internal)

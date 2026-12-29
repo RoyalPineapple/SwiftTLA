@@ -1104,10 +1104,6 @@ package struct OrderedSelection {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1169,7 +1165,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("74425893aaf3c3e1a718785150992614ec7fa52946dd0d50f6fa4371cf4d1392", _build, [])
+        return ("9b3f491d5fcb86ac990920590769077b4ad81eb4c3ebc9d8ca33f3d2166f394d", _build, [])
     }
 
     @_documentation(visibility: internal)

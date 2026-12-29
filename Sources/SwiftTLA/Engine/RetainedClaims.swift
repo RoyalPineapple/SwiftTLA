@@ -865,6 +865,14 @@ struct RetainedClaims {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
+                            return 1
+                        }
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any RetainedClaims.Services
         public typealias Configuration = RetainedClaims.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -1241,18 +1249,6 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[.next(strong: false),
-                    .init("run", strong: false, covers: {
-                            if case .turn(let _turn) = $0 {
-                                _turn.box == 0 && [1].contains(_turn.turn)
-                            } else {
-                                false
-                            }
-                        })], SwiftTLA._ownedMemberFairness(\Self.`review`, box: 1, named: "review")])
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished && SwiftTLA._ownedMemberFinished(self.`review`)
     }
@@ -1532,7 +1528,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("5ddb1c61b6bbfd26fb92fea30bf80de3b5bb31e9e4ca5ba8d46d03d3eb2887c0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("f9967f42246409a3ad1b86317d18a93c8f283372f543b89dc402e49ed349fe84", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1363,10 +1363,6 @@ package struct LinkedPartition {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1436,7 +1432,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("ae46363015a55471f161aa2595b125a71f85d4581cd3f5c450f3371f7b5970df", _build, [])
+        return ("cd721aff3539405574df76c9c9ec21b2a72f6e453eb5c51b9f9f5940b68010c9", _build, [])
     }
 
     @_documentation(visibility: internal)

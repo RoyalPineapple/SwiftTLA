@@ -2200,16 +2200,6 @@ package struct StronglyConnectedComponents {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2311,7 +2301,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("48905ec5f74faff6c9045d905bc01d68c9198a235bffff80edde4ebe3913bce9", _build, [])
+        return ("224ef3e2af106f94b6d1618fbd9b159d2bd09818c18fa9685610336a53578e11", _build, [])
     }
 
     @_documentation(visibility: internal)

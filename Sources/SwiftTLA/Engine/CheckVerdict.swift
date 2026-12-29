@@ -2182,10 +2182,6 @@ package struct CheckVerdict {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2353,7 +2349,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("a4bf88b5ccf71946c9b94c23817b2e2c8adabbd1721caf1bf4f76c484899c118", _build, [])
+        return ("66bf0d1e8418ed96bc75cd671ef18fa201b2684659d3270ec023563715febc04", _build, [])
     }
 
     @_documentation(visibility: internal)

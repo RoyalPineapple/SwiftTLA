@@ -1615,6 +1615,44 @@ struct LassoSearch {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
+                            return 1
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 4 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 5 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 6 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 2, _site.inner.isEmpty, _site.turn == 4 {
+                            return 0
+                        }
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any LassoSearch.Services
 
 
@@ -1954,18 +1992,6 @@ struct LassoSearch {
         FairCycleSearch.Subject._takesMemberTurns || PathSearch.Subject._takesMemberTurns || false
         }
 
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[.init("run", strong: false, covers: {
-                            if case .turn(let _turn) = $0 {
-                                _turn.box == 0 && [1].contains(_turn.turn)
-                            } else {
-                                false
-                            }
-                        })], SwiftTLA._ownedMemberFairness(\Self.`cycles`, box: 1, named: "cycles"),
-                SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths")])
     }
 
     @_documentation(visibility: internal)
@@ -2490,7 +2516,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("0cde882a0fb0777b2e243868beef1ffa7263c37b8a68e15608cff0df4736d252", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("2a071278e60749d60239cace09baa5c0929b3177bed79fe8242a5e8bd08caf78", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

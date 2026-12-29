@@ -1496,10 +1496,6 @@ package struct ChoiceEnumeration {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1597,7 +1593,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("272584f01e3fe37db832369dc3ac0031e7d782129611876c064c9bfb5ae0f2f7", _build, [])
+        return ("c3c4d1fd54af10d0c85e7e82fdca06a8a68a968c57067ca7bd87acf3827e123b", _build, [])
     }
 
     @_documentation(visibility: internal)

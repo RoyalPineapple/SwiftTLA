@@ -1433,6 +1433,11 @@ struct ArrivalReview {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any ArrivalReview.Services
         public typealias Configuration = ArrivalReview.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -2003,11 +2008,6 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`review`, box: 1, named: "review")])
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._ownedMemberFinished(self.`review`)
     }
@@ -2394,7 +2394,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("0cbea21549f6b3fc85c599c5351fdedf16ff083d802619c15cdaf308f8c2a2a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("1ad57bbc8fcf40492cb884a19bd1b5c398db76be878f521e7c9929d828883201", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

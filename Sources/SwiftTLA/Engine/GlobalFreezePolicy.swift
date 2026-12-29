@@ -1159,10 +1159,6 @@ package struct GlobalFreezePolicy {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1240,7 +1236,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a123a25227d0473b26e9e27d826b508eb97f5769c08e16ca38d89f295ff4cddd", _build, [])
+        return ("e29deed8ed7bf9ac33008b8d63957080054fcd968dee1b20c5046afa4419aac2", _build, [])
     }
 
     @_documentation(visibility: internal)

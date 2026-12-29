@@ -2182,16 +2182,6 @@ struct BipartiteMatching {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2295,7 +2285,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("b7b79de336905bf9fc08db0fd6e8815fe462f8d842886ceba0bf5775cc40550b", _build, [])
+        return ("7708fe8b94af7d7640da49a5c3320dbf2ad2e072b4bc82944a86d300590f5d75", _build, [])
     }
 
     @_documentation(visibility: internal)

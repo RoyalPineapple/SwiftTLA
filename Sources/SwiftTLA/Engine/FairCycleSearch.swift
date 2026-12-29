@@ -3251,16 +3251,6 @@ struct FairCycleSearch {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4, 5, 6].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -3479,7 +3469,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("fa31994ab9e24105aa4693be89a997a61c924f67c8563562d9d782dc2640e2e0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d1dc611aca920562ea4a6125a9b6ac935739783110ecd9c4a27ce6fa23fb94c1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

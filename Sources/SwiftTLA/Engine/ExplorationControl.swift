@@ -2416,10 +2416,6 @@ struct ExplorationControl {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2537,7 +2533,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("efa8ad1df296765193d266bbf0b0fb9af3a8486b497876a4f49519b32ddc0ded", _build, [])
+        return ("5aec50b1e499984153beaad8e01ce87ba9a4466da52c74d0ab0a5f39043bd8ad", _build, [])
     }
 
     @_documentation(visibility: internal)

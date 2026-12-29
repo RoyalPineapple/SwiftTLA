@@ -757,6 +757,11 @@ struct ClaimReview {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any ClaimReview.Services
 
 
@@ -1151,11 +1156,6 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`inspection`, box: 1, named: "inspection")])
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._ownedMemberFinished(self.`inspection`)
     }
@@ -1469,7 +1469,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("6e88b471b51f5562e375be1a47fba21ccc39b35a2cc009702f50f4608591e078", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("d4b2b8dbad8a3860db85913cbc2a4cf42d0f30f6335bc42b5db5baa3d374865d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

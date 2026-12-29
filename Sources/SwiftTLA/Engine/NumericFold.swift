@@ -1662,16 +1662,6 @@ package struct NumericFold {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1741,7 +1731,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("e292622e3a6d149f98d485a62ace6974f6cc30f66c424f4fcca6adfd6c7854fe", _build, [])
+        return ("237b6c4f7080758e8d68b007d8212d64227c140aa00dffb9be65bfbbf96baf00", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1411,10 +1411,6 @@ public struct LeasePool {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        []
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1555,7 +1551,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("f5c9c37aa50eecc0a66f641876df12d8b5750b30b626c02a60312803c114b748", _build, [])
+        return ("4eacc17b1e7977245711993a14f7274bbb7f2de027a77f31d6d108d99f0c6389", _build, [])
     }
 
     @_documentation(visibility: internal)

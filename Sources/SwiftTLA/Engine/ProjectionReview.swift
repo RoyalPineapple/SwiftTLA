@@ -2605,10 +2605,6 @@ package struct ProjectionReview {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2779,7 +2775,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("615a56d68b7c855ca02e13b9520ca5baf32bbced441fe672a0f93ea8c2f48049", _build, [])
+        return ("6a6eb7b50caa1bab064fa1f658642eb73d83a90c3de9b2613ecc8a2cbcaaa4bc", _build, [])
     }
 
     @_documentation(visibility: internal)

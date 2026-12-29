@@ -2016,6 +2016,11 @@ struct Explore {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any Explore.Services
         public typealias Configuration = Explore.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -2784,12 +2789,6 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`exploration`, box: 1, named: "exploration"),
-                SwiftTLA._ownedMemberFairness(\Self.`arrival`, box: 2, named: "arrival")])
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._ownedMemberFinished(self.`exploration`) && SwiftTLA._ownedMemberFinished(self.`arrival`)
     }
@@ -3340,7 +3339,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("764e4579386adcfb7fb689bdbe15f84590abc541b9caa32b343f5633a7654dcf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("2d525b17a057518364c627d780c5deebc718ab2b3ea462e428d7edaefbe2b6d8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

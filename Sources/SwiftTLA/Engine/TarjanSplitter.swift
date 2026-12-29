@@ -2232,16 +2232,6 @@ struct TarjanSplitter {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2404,7 +2394,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("1817194496c2ee03f75395a813cdfb28614aa6f5bed568b84dfe870c91662d43", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7d842b99b63fceac22e4e5f7b42458a81482325342838ca1ee42cf9dda227455", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

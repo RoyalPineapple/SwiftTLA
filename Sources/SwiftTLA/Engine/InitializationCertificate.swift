@@ -1998,16 +1998,6 @@ package struct InitializationCertificate {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2099,7 +2089,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("e5e02916b82d113d6ca76c8ee81aa48d5e4c3266e3581e846fd6dbc55d1e5eb4", _build, [])
+        return ("c3c5888226a019bb0beafe7a81ab3e03ca800151f97f8aabde4f7ad9f2efdf69", _build, [])
     }
 
     @_documentation(visibility: internal)

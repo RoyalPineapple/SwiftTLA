@@ -2685,16 +2685,6 @@ package struct ValueNumbering {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4, 5, 6].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2824,7 +2814,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("c4466620a488aa4d4d7ed4a9d97b479535c524ddc13e22e2028bc561b7eba69e", _build, [])
+        return ("43764ca32cafbd4ec6fd5521a3d80c1b5614b2a62435b8df974bfd6984fb9e83", _build, [])
     }
 
     @_documentation(visibility: internal)

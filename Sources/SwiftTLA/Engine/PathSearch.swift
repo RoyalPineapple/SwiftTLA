@@ -3025,16 +3025,6 @@ struct PathSearch {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -3221,7 +3211,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("dc1a15658d8e20e4a38165f64f1e2c70dd46f5fc055e954127ad62e7411a3dfd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("90ead7bfb1282b68a664a6f20d408f3984ee38f87c32cdf48cb418ee9a360078", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

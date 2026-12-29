@@ -2692,16 +2692,6 @@ package struct ShortestTraceSearch {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4, 5].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2833,7 +2823,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("1c02bc348b311911d7109a85f48dc3df8659f9c13f0d853b937e650ec18e3d34", _build, [])
+        return ("bd04b5e1658cff9204a3ae0f9e6cd919537c4013e934756d81b2993c5a2f8b1d", _build, [])
     }
 
     @_documentation(visibility: internal)

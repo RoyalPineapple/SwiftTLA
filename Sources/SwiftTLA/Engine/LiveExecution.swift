@@ -1619,10 +1619,6 @@ package struct LiveExecution {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1700,7 +1696,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f60ece93eb565dc57f32d8b340331c922bf6c5f84910cb52c09edc5174032742", _build, [])
+        return ("6cb4ae69e0b6ba80b30cfdb8572de6a701169d68c3a4a4cd10358b067db35a30", _build, [])
     }
 
     @_documentation(visibility: internal)

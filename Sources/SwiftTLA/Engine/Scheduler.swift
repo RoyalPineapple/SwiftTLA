@@ -1444,16 +1444,6 @@ struct Scheduler {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("pick", strong: false, covers: {
-                    if case .input(.`pick`) = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                })]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1557,7 +1547,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("21d4459c4400e23afa95d329ed09947f125253a40172a33b13b1a28cb8e3e284", _build, [])
+        return ("f4cd14cb1ef7d283bdc0d4d11d4416d5a825bc75fa0b77b26fd0dcec7bcd36ee", _build, [])
     }
 
     @_documentation(visibility: internal)

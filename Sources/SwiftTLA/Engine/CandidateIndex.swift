@@ -1760,10 +1760,6 @@ package struct CandidateIndex {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1853,7 +1849,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("59836dbe7983b2a772a3b2cb642fef4f501741088730a82d5dc12523c8023510", _build, [])
+        return ("3e427dc5c9f70b9a943896899914ea5e5568e0ad38443b19958efe332500c540", _build, [])
     }
 
     @_documentation(visibility: internal)

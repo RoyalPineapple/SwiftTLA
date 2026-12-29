@@ -2183,10 +2183,6 @@ package struct ReplayControl {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -2354,7 +2350,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("427b16499e3b1cdf2636d21fdcee1679857f79ae4c0766fe88b1e7e0e80336bd", _build, [])
+        return ("22bb9c2735195c26b2d1e4ac3e2032001aa04ce3bfbedd17c183b9d43af0ba9b", _build, [])
     }
 
     @_documentation(visibility: internal)

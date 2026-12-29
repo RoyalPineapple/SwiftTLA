@@ -1580,10 +1580,6 @@ struct ClaimInspection {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        []
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1693,7 +1689,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("ed7c1fe9e553312ac5427d5339002f174f2064a851af8f48c49efc28d2046b05", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f0105bccd16ed5430de05800fa9c4d86dc250b8d3f584854507941613e31e5f0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

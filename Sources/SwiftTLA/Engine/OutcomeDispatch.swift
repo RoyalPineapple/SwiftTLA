@@ -1478,10 +1478,6 @@ package struct OutcomeDispatch {
         true
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.next(strong: false)]
-    }
-
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
@@ -1559,7 +1555,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("ee97d1eb6699a6f332934143c5c82b3dd4fa82c935104c0e8044654129cd571f", _build, [])
+        return ("aefa92c206a96daf8086deb61a23ad5e03ad10e92351d53eba2f9f374568eb6d", _build, [])
     }
 
     @_documentation(visibility: internal)

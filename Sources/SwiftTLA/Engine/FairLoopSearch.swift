@@ -1000,6 +1000,26 @@ struct FairLoopSearch {
         public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
             .none
         }
+        public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
+            SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                        if _site.box == 0, _site.inner.isEmpty, _site.turn == 1 {
+                            return 1
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 1 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 2 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 3 {
+                            return 0
+                        }
+                        if _site.box == 1, _site.inner.isEmpty, _site.turn == 4 {
+                            return 0
+                        }
+                        return SwiftTLA.LinkSlots.uncountable
+                    }()])
+        }
         public typealias Gateway = any FairLoopSearch.Services
 
 
@@ -1318,18 +1338,6 @@ struct FairLoopSearch {
         TarjanSplitter.Subject._takesMemberTurns || GroupJudge.Subject._takesMemberTurns || false
         }
 
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[.init("run", strong: false, covers: {
-                            if case .turn(let _turn) = $0 {
-                                _turn.box == 0 && [1].contains(_turn.turn)
-                            } else {
-                                false
-                            }
-                        })], SwiftTLA._ownedMemberFairness(\Self.`splitter`, box: 1, named: "splitter"),
-                SwiftTLA._ownedMemberFairness(\Self.`judge`, box: 2, named: "judge")])
     }
 
     @_documentation(visibility: internal)
@@ -1684,7 +1692,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("faf120e34d4ba9b61900cced056cef32ee7333f2805bb11fbedb0c601f724615", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6a43952b6e021bdd95426dad9ffb599e177fd4a5d9b17f43850d0002e2ca9f21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)
