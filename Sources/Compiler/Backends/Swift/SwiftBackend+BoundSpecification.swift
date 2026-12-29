@@ -61,7 +61,6 @@ extension SwiftBackend {
                     public static func load(_ models: SwiftTLA.SystemModels) throws -> Model {
                         throw SwiftTLA.SystemMachineError.memberMismatch
                     }
-                    public static var _takesMemberTurns: Swift.Bool { true }
                     public static func output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
                         throw SwiftTLA.SystemMachineError.memberMismatch
                     }

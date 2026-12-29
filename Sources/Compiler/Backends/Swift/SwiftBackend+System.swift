@@ -1278,17 +1278,6 @@ extension SwiftBackend {
                 -> [SwiftTLA.SystemMemberState] {
                 [\(stores.joined(separator: ",\n"))]
             }
-
-            \(system.holdsOnlyOwned ? """
-                @_documentation(visibility: internal)
-                public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-                    \((system.members.map { "\($0.typeName).Subject._takesMemberTurns" } + ["false"]).joined(separator: " || "))
-                }
-                """ : "")
-            \(system.holdsOnlyLinked ? """
-                @_documentation(visibility: internal)
-                public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType { true }
-                """ : "")
         }
         """
     }
