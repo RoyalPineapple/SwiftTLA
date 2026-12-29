@@ -31,6 +31,7 @@ struct CheckedPayloadTests {
         let token = try #require(TLAStateProjection.Token(validating: "requestedEffects"))
         let arrived = try sender.formalProjection(of: sender.snapshot)
         let held = try _heldFormal(ParcelSender.self, sender)
+        #expect(try sender.exportedRecord() == .record(["sent": .bool(true)]))
         #expect(arrived.value(for: token) == .tuple([.record(["send": .record(["items": .tuple([.int(1), .int(2)])])])]))
         #expect(held.value(for: token) == .tuple([.record(["send": .record(["items": .tuple([.int(9)])])])]))
     }

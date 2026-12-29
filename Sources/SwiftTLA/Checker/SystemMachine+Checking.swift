@@ -840,13 +840,8 @@ extension SystemMemberMachine {
         if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
             return _LinkedFormal.record(try system.projection(of: state, layout: .embedded))
         }
-        let member = try _systemModel() as? any _LinkedComposable
-        return try embeddedFields(member?._linkedFormal)
-    }
-
-    func embeddedFields(_ linked: TLAValue? = nil) throws -> TLAValue {
         let position = Self._embeddedPosition
-        let value = try linked ?? _LinkedFormal.record(formalProjection(of: snapshot),
+        let value = _LinkedFormal.record(try formalProjection(of: snapshot),
             position: position?.field, locals: Self._embeddedLocals)
         return try embeddedPosition(value, position)
     }
