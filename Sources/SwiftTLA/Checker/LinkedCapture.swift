@@ -18,6 +18,7 @@ package final class LinkedCapture<Machine: StateMachine> {
     private let system: Bool
     private var source: Machine?
     private var actions: [FormalActionCall: Machine.Action] = [:]
+    private var attempted: Set<Machine.Action> = []
     private let input: (Machine.Action) throws -> FormalActionCall?
     private let hasReply: (Machine.Action) throws -> Bool
     private let names: Set<String>
@@ -31,6 +32,7 @@ package final class LinkedCapture<Machine: StateMachine> {
         row = nil
         source = nil
         actions.removeAll()
+        attempted.removeAll()
     }
 
     /// Why a check records no classes for a parent to reuse. A nil reason: the model has nothing a parent calls.
@@ -111,28 +113,33 @@ package final class LinkedCapture<Machine: StateMachine> {
         return id
     }
 
-    func begin(_ machine: Machine) {
+    func begin(_ pending: PendingSource<Machine>) {
+        let machine = pending.machine
         guard valid else { return }
         do {
             guard let member = machine as? any SystemMemberMachine else { throw LinkedPlanError.invalid }
             let step = try member._systemStep()
             let state = SystemMemberState(step.member)
             current = try admit(state)
-            var observation = try node.observe(state)
+            let observation = try pending.collect { try node.observe(state) }
             if !step.requests.isEmpty, try node.observe(SystemMemberState(member)) != observation {
                 throw LinkedPlanError.unsupported
             }
-            let candidates = try machine.actionCandidates()
-            for candidate in candidates {
-                try Task.checkCancellation()
-                guard let call = try input(candidate) else { continue }
-                if let prior = actions[call], prior != candidate { throw LinkedPlanError.invalid }
-                guard names.contains(call.name) else { throw LinkedPlanError.invalid }
-                actions[call] = candidate
-                observation.refused.insert(call)
-            }
             source = machine
             row = .init(observation: observation, edges: [])
+        } catch { invalidate() }
+    }
+
+    /// Count a binding once even when later choices are refused. Room may
+    /// reject it before the first physical attempt reaches the operation.
+    func offered(_ action: Machine.Action) {
+        guard valid, row != nil, attempted.insert(action).inserted else { return }
+        do {
+            guard let call = try input(action) else { return }
+            if let prior = actions[call], prior != action { throw LinkedPlanError.invalid }
+            guard names.contains(call.name) else { throw LinkedPlanError.invalid }
+            actions[call] = action
+            row?.observation.refused.insert(call)
         } catch { invalidate() }
     }
 
@@ -164,7 +171,9 @@ package final class LinkedCapture<Machine: StateMachine> {
     }
 
     private func accepted(_ action: Machine.Action) throws -> LinkedInteraction.Move {
-        guard let call = try input(action), actions[call] == action else { throw LinkedPlanError.invalid }
+        guard attempted.contains(action), let call = try input(action), actions[call] == action else {
+            throw LinkedPlanError.invalid
+        }
         row?.observation.refused.remove(call)
         return .input(call)
     }
@@ -176,6 +185,7 @@ package final class LinkedCapture<Machine: StateMachine> {
             return
         }
         rows[current] = row
+        attempted.removeAll(keepingCapacity: true)
         source = nil
         self.row = nil
         self.current = nil

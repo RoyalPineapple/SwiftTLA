@@ -1359,7 +1359,9 @@ extension CheckerRun {
                 switch outcome {
                 case .attempt(let action):
                     breadcrumbs?.action(action, at: source)
-                case .capacityRejected:
+                    capture?.offered(action)
+                case .capacityRejected(let action):
+                    capture?.offered(action)
                     queueCapacityRejections += 1
                 case .step(let step):
                     found = true
@@ -1427,7 +1429,7 @@ extension CheckerRun {
             visit = 0
             actionVisits.removeAll(keepingCapacity: true)
             retainedInRow = 0
-            capture?.begin(machine)
+            capture?.begin(pending)
             if shorterStops { heldFailures = [] }
             let hasSuccessor = try candidates(at: source, of: pending) { step in
                 let action = step.action
