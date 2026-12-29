@@ -43,7 +43,7 @@ let package = Package(
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
         ], path: "Sources/Macros", swiftSettings: settings),
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
-        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro", crypto], path: "Sources/Testing", swiftSettings: settings),
+        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLACompilerStack", "SwiftTLAModelPluginMacro", crypto], path: "Sources/Testing", swiftSettings: settings),
         // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
         .target(name: "SwiftTLACompilerStack", path: "Sources/CompilerStack", swiftSettings: settings),
         .target(name: "SwiftTLACheckedModel", path: "Sources/CheckedModel", swiftSettings: settings),

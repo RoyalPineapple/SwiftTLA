@@ -7,6 +7,7 @@ import Darwin
 #endif
 import Foundation
 import SwiftTLA
+import SwiftTLACompilerStack
 
 /// How a child process ends when the model did not crash.
 ///
@@ -26,24 +27,29 @@ public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
-    do {
-        let recorder = ChildSite<Machine>()
-        let report = try CheckBreadcrumbs.$current.withValue(recorder) {
-            try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
-                            fairness: fairness, maximumStates: maximumStates, initialMachines)
+    // A Swift Testing worker can have only 512 KiB on Darwin. The composed
+    // checker and its owned searches outgrow that in unoptimized builds.
+    // Enter once, before creating the child recorder or evaluating a start.
+    CompilerStack.run {
+        do {
+            let recorder = ChildSite<Machine>()
+            let report = try CheckBreadcrumbs.$current.withValue(recorder) {
+                try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
+                                fairness: fairness, maximumStates: maximumStates, initialMachines)
+            }
+            recorder?.site("encoding the check report")
+            let bytes = try ReportOutput.text(report)
+            recorder?.site("writing the check report")
+            writeUnbuffered(bytes, to: 1)
+            recorder?.site("closing the checker child")
+            finishChild(.reported)
+        } catch let error as ClaimSelectionError {
+            finishChild(.failed, message: error.description)
+        } catch let error as PropertySelectionError {
+            finishChild(.failed, message: error.description)
+        } catch {
+            finishChild(.failed, message: "\(model) could not be checked: \(error)")
         }
-        recorder?.site("encoding the check report")
-        let bytes = try ReportOutput.text(report)
-        recorder?.site("writing the check report")
-        writeUnbuffered(bytes, to: 1)
-        recorder?.site("closing the checker child")
-        finishChild(.reported)
-    } catch let error as ClaimSelectionError {
-        finishChild(.failed, message: error.description)
-    } catch let error as PropertySelectionError {
-        finishChild(.failed, message: error.description)
-    } catch {
-        finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
 }
 

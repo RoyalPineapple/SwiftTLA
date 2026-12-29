@@ -9,7 +9,7 @@ import os
 import Synchronization
 #endif
 
-/// SwiftSyntax and checked expressions are both recursive. A Swift Testing
+/// Parsing and composed checking both use deep call stacks. A Swift Testing
 /// worker on Darwin can have only 512 KB even for a normal debug build.
 package enum CompilerStack {
     /// SwiftParser defaults to a shallower limit in Debug. Use the same
