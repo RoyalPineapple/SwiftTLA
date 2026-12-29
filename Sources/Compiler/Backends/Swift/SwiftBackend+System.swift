@@ -297,7 +297,7 @@ extension SwiftBackend {
             }
             let type: String
             if supplied.genericArgumentClause == nil {
-                type = child.type + ".Subject.Configuration"
+                type = child.settings.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : child.type + ".Configuration"
             } else {
                 // A payload-only member has no external machine witness. Its
                 // arguments are typed separately at each distinct role.
