@@ -34,13 +34,13 @@ struct QuietMemberTests {
         var machine = start
         var committed = 0
         var stores = 0
-        let accepted = try _runOnModel(
+        try _runOnModel(
             &machine, input: .unlock, committed: &committed, loaded: StartupStore(),
             store: { model in
                 stores += 1
                 return try start._systemStored(model)
             }, deliver: { _, _ in })
-        #expect(accepted)
+        #expect(committed == 3)
         #expect(stores == 1)
         let settled = try machine._systemModelForStep()
         #expect(settled.open && settled.shelf.stock == 1)

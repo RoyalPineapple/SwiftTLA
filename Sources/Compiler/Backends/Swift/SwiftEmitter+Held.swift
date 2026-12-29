@@ -427,9 +427,9 @@ extension SwiftEmitter {
                                                  everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                                 deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                 deliver _deliver: ([Output], Self) throws -> Void) throws {
                 let _loaded = \(loaded)
-                \(release)return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                \(release)try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: { \(store) },
                                          \(unmoved)deliver: _deliver)
             }

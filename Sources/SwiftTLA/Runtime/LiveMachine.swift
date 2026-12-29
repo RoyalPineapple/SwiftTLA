@@ -13,10 +13,8 @@ import Observation
 //     }
 //     try session.send(.press)
 //
-// One `send` is one run: the input as one step, then the inside steps the engine model `SystemScheduling` picks, one
-// at a time, until none can run. Every decision is the model's: which inside step runs next (`nextToRun`), when a run
-// takes an input (`takesInput`) and how many inside steps it may take (`continuesRun`). This file carries out its
-// answers and nothing else.
+// A send commits one input and its internal turns. LiveExecution decides when to wait,
+// retry or settle. SystemScheduling orders the concrete sites in each turn.
 //
 // A step whose `try #oneOf(values)` has several values takes one at random, as `values.randomElement()` would, and
 // skips a value that a later `#when` refuses. The check tried every value, so the pick is always a step the check
@@ -62,12 +60,10 @@ public protocol LiveMachine: StateMachine {
     /// runs in place makes no request.
     @_documentation(visibility: internal)
     mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
-    /// Runs the input `action`, if any, and the inside steps after it on the author's struct, through the one model
-    /// protocol (`_runOnModel`). Only the actor has already checked the external domain. False, with
-    /// nothing changed, when the machine cannot run on its struct. A refused input throws.
+    /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
     mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
-                                  deliver: ([Output], Self) throws -> Void) throws -> Bool
+                                  deliver: ([Output], Self) throws -> Void) throws
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Output
@@ -105,7 +101,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// The requests the model's processes send to services, and the replies. A service call's step waits until its
     /// reply is here; a machine with no gateway never gets one.
     let services: ServiceCalls
-    /// Whether the run stops at the step guard (`SystemScheduling.continuesRun`): every run of an application's model
+    /// Whether the run stops at the step guard (`LiveExecution.stepAdmission`): every run of an application's model
     /// does. The library's own runs of its engine models do not.
     private var execution: LiveExecution
 
@@ -197,7 +193,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// order, and the machine after that step. `committed` counts the steps taken, so a caller can tell an error
     /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
     /// state after its last step.
-    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
+    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int,
                     picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
@@ -205,16 +201,16 @@ struct MachineRun<Machine: LiveMachine> {
         if let input, !Machine._isInput(input) {
             throw Machine._notAnInput(input)
         }
-        // A model that runs on its own struct (`_runOnModel`) takes the whole run there: a single model, and a holder
-        // of `@Owned` members. A run without a picker, as the checker runs its engine models, stops there before a
-        // step with several outcomes.
-        if held.isEmpty,
-           try ChoicePicker.$current.withValue(picker, operation: {
-               try machine._liveRunOnModel(input, admitted: admitted, everyStep: everyStep, guarded: guarded,
-                                           committed: &committed, deliver: deliver)
-           }) { return }
-        // Preserve the service answers supplied to this run.
-        var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
+        try ChoicePicker.$current.withValue(picker) {
+            try machine._liveRunOnModel(input, admitted: admitted, everyStep: everyStep, guarded: guarded,
+                                        committed: &committed, deliver: deliver)
+        }
+    }
+
+    /// The input and binding operations of a live value that owns its transport.
+    static func bindings(_ machine: inout Machine, input: Machine.Action?, admitted: Bool, everyStep: Bool, guarded: Bool,
+                         committed: inout Int, deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: ServiceCalls.current ?? ServiceCalls(),
                                       guarded: guarded)
         var refusal = RefusalReasons.unexplained
         let accepted = try LiveExecution.drive(input: input != nil) { demand in
@@ -318,11 +314,11 @@ extension LiveMachine {
     @_documentation(visibility: internal)
     public mutating func _liveTakeInPlace(_: Int) throws -> Bool? { nil }
 
-    /// A machine that runs every step through its machine.
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_: Action?, admitted _: Bool = false, everyStep _: Bool, guarded _: Bool, committed _: inout Int,
-                                         deliver _: ([Output], Self) throws -> Void) throws -> Bool {
-        false
+    public mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
+                                         deliver: ([Output], Self) throws -> Void) throws {
+        try MachineRun.bindings(&self, input: action, admitted: admitted, everyStep: everyStep, guarded: guarded,
+                                committed: &committed, deliver: deliver)
     }
 
     /// A machine with no process population: each inside step is one member's.

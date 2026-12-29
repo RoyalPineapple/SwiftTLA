@@ -1,54 +1,24 @@
-/// The run loop of the one runtime: a running model is the author's struct, driven through the one model protocol
-/// (`_LinkedModel`), whose `_take` and `_apply` call the author's own methods in place. A model with `@Owned` members is
-/// the same kind of thing as one without: its turns include each member's turns, taken through the member's property,
-/// whose accessor hands what the member said to the holder's `@Outputs(of:)` method in the same step.
-///
-/// A machine (the generated one of a model, or the `SystemMachine` of a holder) hands the run its struct and stores the
-/// struct back when someone needs the machine: a handler gets the state after the step that said something, and the
-/// run leaves the state after its last step. The loop takes the input, if any, as one step, then the turns round robin,
-/// as `SystemScheduling` orders them, until none can run. Each step that said something delivers it with the machine
-/// at the state after that step.
-///
-/// False, with `machine` unchanged and nothing delivered, when the model does not run this way: its struct is not a
-/// `_LinkedModel` whose inputs are the machine's actions and whose sayings are the machine's outputs (a model with
-/// links says on them too). A supported run reports a refusal from the attempted input itself.
+/// Step the authored value in place. Publish a snapshot only when observed and
+/// restore the last committed value on every exit, including a failed callback.
 @_documentation(visibility: internal)
-public func _runOnModel<Machine: LiveMachine, Author>(
-    _ machine: inout Machine, input: Machine.Action?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
+public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
+    _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
     loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
-    deliver: ([Machine.Output], Machine) throws -> Void
-) throws -> Bool {
-    // The caller may have taken the struct's collections out of `machine`, so that the run's struct holds their buffers
-    // alone and a step changes them where they are, with no copy. So every way out stores the struct back. A run that
-    // took no step stores it with `unmoved`, which keeps what the machine's last step said, so the machine is as it was.
+    deliver: ([Author._Said], Machine) throws -> Void
+) throws {
     func kept(_ model: Author) throws -> Machine { try unmoved?(model) ?? store(model) }
-    guard let type = Author.self as? any _LinkedModel.Type, type._holdsTurnState else {
-        machine = try kept(loaded)
-        return false
+    var run = _ModelRun(model: loaded)
+    if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
+        machine = try kept(run.model)
+        throw ServiceWithoutGateway(call: "\(Author.self)")
     }
-    let model = loaded as! any _LinkedModel
-    func opened<Model: _LinkedModel>(_ model: consuming Model) throws -> Bool {
-        guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else {
-            machine = try kept(model as! Author)
-            return false
-        }
-        var run = _ModelRun(model: model)
-        // A run of the app answers a service call only from its gateway: without one it stops before any step, rather
-        // than wait for a reply that cannot come.
-        if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
-            machine = try kept(run.model as! Author)
-            throw ServiceWithoutGateway(call: "\(Author.self)")
-        }
-        do {
-            return try run.run(&machine, input: input.map { $0 as! Model._Input }, admitted: admitted, everyStep: everyStep, guarded: guarded,
-                               committed: &committed, store: { try store($0 as! Author) },
-                               unmoved: { try kept($0 as! Author) }, deliver: deliver)
-        } catch {
-            if !run.stored { machine = try run.moved ? store(run.model as! Author) : kept(run.model as! Author) }
-            throw error
-        }
+    do {
+        try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep, guarded: guarded,
+                    committed: &committed, store: store, unmoved: kept, deliver: deliver)
+    } catch {
+        if !run.stored { machine = try run.moved ? store(run.model) : kept(run.model) }
+        throw error
     }
-    return try opened(model)
 }
 
 /// One run on a model's struct (`_runOnModel`).
@@ -85,7 +55,7 @@ struct _ModelRun<Model: _LinkedModel> {
 
     mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
                                             store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
-                                            deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
+                                            deliver: ([Model._Said], Machine) throws -> Void) throws {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
@@ -106,14 +76,13 @@ struct _ModelRun<Model: _LinkedModel> {
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
-            let outputs = said ? model._said as! [Machine.Output] : []
+            let outputs = model._said
             model._said.removeAll(keepingCapacity: true)
             if let after { try deliver(outputs, after) }
         }, settle: { model, moved in
             machine = try last ?? (moved ? store(model) : unmoved(model))
         })
         guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
-        return true
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.

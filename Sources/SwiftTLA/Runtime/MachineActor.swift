@@ -61,7 +61,7 @@ public protocol ConfiguredActorMachine: ActorMachine, PublicDispatchMachine, Con
 public enum MachineActorError: Error, Equatable, Sendable {
     /// Why a run stopped after it had committed a step.
     public enum StopReason: Equatable, Sendable {
-        /// The run took the step budget of inside steps and could take another (`SystemScheduling.continuesRun`).
+        /// The run took the step budget of inside steps and could take another (`LiveExecution.stepAdmission`).
         case stillRunning(steps: Int)
         /// Another error after a committed step, described.
         case failed(String)
