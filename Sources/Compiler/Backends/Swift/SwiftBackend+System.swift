@@ -1718,6 +1718,8 @@ extension SwiftBackend {
     static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
                                   hasTurnBindings: Bool, capacity: Capacity) throws -> String {
         let cases = inPlaceStepSource(system, hasTurnBindings: hasTurnBindings)
+        let oldest = compiled?.requiresOldestFirst == true ? "true"
+            : system.members.map { "\($0.typeName)._requiresOldestFirst" }.joined(separator: " || ")
         let childChoices = system.members.filter { !$0.isLinked }.map { "\($0.typeName)._inputCanChoose" }
         let mayChoose = system.own?.chooses == true ? "true"
             : childChoices.isEmpty ? "false" : childChoices.joined(separator: " || ")
@@ -1767,6 +1769,8 @@ extension SwiftBackend {
             public typealias _Input = Interleaving.Action
             @_documentation(visibility: internal)
             public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(mayChoose) }
+            @_documentation(visibility: internal)
+            public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType { \(oldest.isEmpty ? "false" : oldest) }
             @_documentation(visibility: internal)
             public typealias _Turn = SwiftTLA._OwnedTurn
             \(ownedActionSource(system, compiled: compiled, hasTurnBindings: hasTurnBindings))

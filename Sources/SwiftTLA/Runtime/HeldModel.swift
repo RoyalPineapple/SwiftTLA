@@ -3,7 +3,7 @@
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     _ machine: inout Machine, input: Author._Input?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
-    services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
+    schedule: inout _TurnOrder, services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Author._Said], Machine) throws -> Void
 ) throws {
     let bind = services?.gateway == nil ? nil : Author._bindServices
@@ -13,7 +13,8 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
         if !moved, let unmoved { return try unmoved(model) }
         return try store(model)
     }
-    var run = _ModelRun(model: loaded)
+    var run = _ModelRun(model: loaded, schedule: schedule)
+    defer { schedule = run.schedule }
     if Machine.self is any ServiceMachine.Type, services == nil, ChoicePicker.current != nil {
         machine = try publish(run.model, moved: false)
         throw ServiceWithoutGateway(call: "\(Author.self)")
@@ -31,6 +32,7 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
 /// One run on a model's struct (`_runOnModel`).
 struct _ModelRun<Model: _LinkedModel> {
     var model: Model
+    var schedule = _TurnOrder()
     /// Fixed for the lifetime of this run. A dynamic population supplies nil.
     var fixedTurns: [Model._Turn]? = Model._fixedTurns
     /// Whether the run has left `machine` at a state of its own; until then whoever ran it stores the struct there.
@@ -103,7 +105,9 @@ struct _ModelRun<Model: _LinkedModel> {
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixedTurns)
-        var order: [Int] = []
+        let oldest = Model._requiresOldestFirst
+        var active = oldest ? schedule : _TurnOrder()
+        defer { schedule = active }
         var execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
         func settled() throws {
             try settle(model, moved)
@@ -171,7 +175,15 @@ struct _ModelRun<Model: _LinkedModel> {
                 try settled()
                 throw MachineRunError.stillRunning(steps: execution.committed)
             }
-            let selected = try execution.next(count: roster.count, order: &order) { position, _ -> Void? in
+            if oldest, !roster.fixed, Model._Turn.self == _OwnedTurn.self {
+                var sites = [_OwnedTurn?](repeating: nil, count: roster.count)
+                for case let turn as _OwnedTurn in roster.turns where sites[turn.number - 1] == nil {
+                    sites[turn.number - 1] = turn
+                }
+                active.reconcile(sites)
+            }
+            let selected = try execution.next(count: roster.count, order: &active.positions,
+                                              oldestFirst: oldest) { position, _ -> Void? in
                 try turn(position) ? () : nil
             }
             return selected == nil ? .quiet : .moved

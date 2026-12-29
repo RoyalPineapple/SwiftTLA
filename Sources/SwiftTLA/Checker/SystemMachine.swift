@@ -1032,7 +1032,8 @@ extension SystemMachine {
             return selected
         }
         if site <= wires.count {
-            return .init(number: site, box: -1, turn: wires[site - 1].declaration + 1)
+            let wire = wires[site - 1]
+            return .init(number: site, box: -1, turn: wire.declaration + 1, copy: wire.copyNumber)
         }
         var rest = site - wires.count
         if rest <= Spec._ownerTurnCount { return .init(number: site, box: 0, turn: rest) }

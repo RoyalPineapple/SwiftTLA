@@ -101,6 +101,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
     private var machine: Machine
     private let picker: ChoicePicker
+    private var schedule = _TurnOrder()
     private let services: ServiceCalls
     private let observer: (@Sendable (CommittedStep<Machine>) -> Void)?
     private var stopReason: MachineActorError.StopReason?
@@ -200,7 +201,7 @@ public actor MachineActor<Machine: ActorMachine> {
         var cause = input
         defer { askServices() }
         do {
-            try MachineRun.run(&machine, input: input, committed: &committed, services: services, picking: picker,
+            try MachineRun.run(&machine, input: input, committed: &committed, schedule: &schedule, services: services, picking: picker,
                                admitted: !draining, everyStep: observer != nil) { outputs, after in
                 if let observer, let from = before {
                     let to = after.snapshot

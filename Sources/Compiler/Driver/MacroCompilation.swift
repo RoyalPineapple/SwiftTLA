@@ -581,6 +581,8 @@ package final class MacroCompilation: Sendable {
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
+
+    var requiresOldestFirst: Bool { program.behavior.fairness.contains(where: \.isStrong) }
     var directOwner: Bool { surface.isOwnPart }
     /// Only actual snapshot storage travels through a refinement. A single
     /// unconditional loop can have a process without a stored program counter.
@@ -699,6 +701,9 @@ package enum SwiftBackend {
         if compilation.isSystemMember, !compilation.surface.isOwnPart {
             let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
             declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
+        }
+        if !compilation.surface.isOwnPart, compilation.requiresOldestFirst {
+            declarations.append("public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType { true }")
         }
         declarations.append("public static var _checkerSubject: Self.Type { Self.self }")
         if let effects = compilation.effectsType {
