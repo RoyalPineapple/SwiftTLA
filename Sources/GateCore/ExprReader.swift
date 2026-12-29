@@ -535,12 +535,14 @@ struct ExprReader {
 
     /// `left.depth` or `self.left.depth`: a held member's setting is the fixed value its constructor gave, which the
     /// holder already declared as one constant. A local or parameter of the same name keeps its own meaning.
-    private func memberSetting(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
+    private func memberObservation(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
         var handle = base
+        var explicitSelf = false
         var route = [name]
         while let access = handle.as(MemberAccessExprSyntax.self), let parent = access.base,
               access.declName.argumentNames == nil {
             if parent.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                explicitSelf = true
                 handle = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
                 break
             }
@@ -548,7 +550,8 @@ struct ExprReader {
             handle = parent
         }
         guard let reference = handle.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
-              let root = scope.reference(reference.baseName.text, at: at), case .field = root.kind else { return nil }
+              let root = explicitSelf ? scope.member(reference.baseName.text, at: at) : scope.reference(reference.baseName.text, at: at),
+              case .field = root.kind else { return nil }
         // Only traverse stored records visible on this value. A linked member's
         // hidden door and a same-named local must never become setting paths.
         var type = root.type
@@ -561,6 +564,7 @@ struct ExprReader {
         guard let value = scope.member(path, at: at) else { return nil }
         switch value.kind {
         case .constant, .setting: return value
+        case .call(let id, _) where scope.ownedProperties.contains(id): return value
         default: return nil
         }
     }
@@ -628,7 +632,7 @@ struct ExprReader {
            scope.reference("position", at: span(base)) == nil, let read = Self.processPositions(scope) {
             throw refuse(access, "This model has no process named `\(name)`. Read one of \(read).")
         }
-        if let setting = memberSetting(base, name, scope, at: span(access)) { return setting }
+        if let value = memberObservation(base, name, scope, at: span(access)) { return value }
         if let owner = base.as(DeclReferenceExprSyntax.self), scope.reference(owner.baseName.text, at: span(owner)) == nil,
             let value = scope.member("\(owner.baseName.text).\(name)", at: span(access)), case .constant = value.kind {
             return value

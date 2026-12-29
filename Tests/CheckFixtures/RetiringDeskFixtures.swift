@@ -62,7 +62,7 @@ struct RetiringDesk {
     }
 
     @Step private mutating func replace() throws(Refusal) {
-        try #when(!replaced && original.closed && received == sent)
+        try #when(!replaced && original.reusable)
         replaced = true
     }
 

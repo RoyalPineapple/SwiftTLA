@@ -790,7 +790,14 @@ struct ModelReader {
                         throw expressions.refuse(node, "`\(helper.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
                     let label = "\(name).\(helper.name.swift)"
-                    let labels = queues == nil ? member.queries[index] : nil
+                    var labels: [String?]?
+                    if queues == nil {
+                        switch member.queries[index] {
+                        case .function(let arguments): labels = arguments
+                        case .property: scope.ownedProperties.insert(HelperID(helpers.count))
+                        case nil: break
+                        }
+                    }
                     scope.declare(helper: .init(name: label, labels: labels, types: helper.parameters.map(\.type), result: helper.value.type))
                     helpers.append(.init(name: Name(label, tla: "\(name)_\(helper.name.tla ?? helper.name.swift)"), parameters: helper.parameters,
                         value: held.carried(helper.value, parameters: helper.parameters, &scope), span: helper.span))
@@ -899,6 +906,7 @@ struct ModelReader {
             if held.queues != nil { holding.linkedHandlers.append(role) }
         }
 
+        var queries: [Int: Member.Query] = [:]
         var preferred: [String: ExprSyntax]?
         var others: [VariableDeclSyntax] = []
         for variable in computed {
@@ -920,6 +928,9 @@ struct ModelReader {
                     throw expressions.refuse(variable, "A state view reads the current instance.")
                 }
                 try declare(name, nil, [], try types.read(annotation.type), body, variable, variable.attributes)
+                if !isStatic, checks[variable.id] == nil, variable.modifiers.contains(where: { $0.name.text == "public" }) {
+                    queries[helpers.count - 1] = .property
+                }
             } catch { refusals.append(error) }
         }
         var fairnessFunctions: [(FunctionDeclSyntax, Gate.CheckingDeclaration)] = []
@@ -928,7 +939,6 @@ struct ModelReader {
         var processFunctions: [FunctionDeclSyntax] = []
         var stepFunctions: [String: FunctionDeclSyntax] = [:]
         var procedureFunctions: [String: FunctionDeclSyntax] = [:]
-        var queries: [Int: [String?]] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         var owners: [SyntaxIdentifier: String] = [:]
         for method in libraries {
@@ -1036,7 +1046,7 @@ struct ModelReader {
             }
             if owners[function.id] == nil, function.modifiers.contains(where: { $0.name.text == "public" }),
                 !function.modifiers.contains(where: { $0.name.text == "static" }) {
-                queries[helpers.count] = labels
+                queries[helpers.count] = .function(labels)
             }
             signatures[helpers.count] = parameters
             let name = (owners[function.id].map { $0 + "." } ?? "") + function.name.text

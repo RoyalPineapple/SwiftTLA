@@ -22,6 +22,7 @@ struct Scope {
         let name: String, labels: [String?]?, types: [ModelType], result: ModelType
     }
     private(set) var helpers: [Helper] = []
+    var ownedProperties: Set<HelperID> = []
     /// Every `let` and closure parameter of the model, in the order met.
     private(set) var locals: [Model.Local] = []
     /// The locals that can be named at this point, innermost last.

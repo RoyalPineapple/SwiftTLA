@@ -119,8 +119,12 @@ struct Member {
     var roomWaits: Set<SourceSpan> = []
     var enabledSites: [Gate.EnabledSite] = []
     var queriedSites: [Gate.EnabledSite] = []
-    /// Swift labels of public instance helpers, indexed by checked helper.
-    var queries: [Int: [String?]] = [:]
+    /// Public instance observations, indexed by checked helper.
+    enum Query {
+        case property
+        case function([String?])
+    }
+    var queries: [Int: Query] = [:]
     var memberSettings: [Gate.MemberSettings] = []
     var settingPaths: [Int: [String]] = [:]
     /// Preserve the concrete declaration at each supplied role, even for
