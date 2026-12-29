@@ -91,7 +91,7 @@ struct SchedulerTests {
     @Test("An order kept by position starves the strongly fair turn; kept by turn, it runs every repeat")
     func servesATurnThatPositionsStarve() {
         // SystemScheduling, oldest first: each turn that exists now is numbered in reading order.
-        var positions = SystemScheduling.firstOrder(count: Turn.allCases.count)
+        var positions = Turn.allCases.map(\.rawValue)
         let starved = Self.timesTRan(rounds: 20, pick: { ready, present in
             let number = { (turn: Turn) in present.firstIndex(of: turn)! + 1 }
             let chosen = SystemScheduling.nextToRun(order: positions, enabled: ready.map(number), oldestFirst: true)

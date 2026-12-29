@@ -210,11 +210,6 @@ struct SystemScheduling {
         membersIdle && enabled.isEmpty && length.allSatisfy { queued in queued == 0 }
     }
 
-    /// The scheduler's first order of `count` inside steps: in order of number.
-    static func firstOrder(count: Int) -> [Int] {
-        (1..<count + 1).map { step in step }
-    }
-
     /// The inside step that runs next, or zero when none of `enabled` is: the system is quiet. `order` holds each
     /// inside step once.
     ///
