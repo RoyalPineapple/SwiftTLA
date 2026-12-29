@@ -38,6 +38,7 @@ struct ModelReader {
     var libraryModules: [SyntaxIdentifier: String] = [:]
     private(set) var usedModules: Set<String> = []
     private(set) var usesTargetDeclarations = false
+    private(set) var needsTargetBody = false
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
     var boundValues: [String: ModelType] = [:]
@@ -78,9 +79,11 @@ struct ModelReader {
         // child queries. Only this declaration's own selections need Swift cases.
         var importedModules = Set<String>()
         var usesSibling = false
+        needsTargetBody = false
+        let libraries = LibraryReader(shared).used(by: declaration, holder: header.isSystem, targetBody: &needsTargetBody)
         defer {
             usedModules = importedModules
-            usesTargetDeclarations = usesSibling || !importedModules.isEmpty
+            usesTargetDeclarations = needsTargetBody || usesSibling || !importedModules.isEmpty
         }
         var queriedTurns = Set<Int>()
         expressions.recordTurnSelection = { queriedTurns.insert($0) }
@@ -911,7 +914,6 @@ struct ModelReader {
         var procedureFunctions: [String: FunctionDeclSyntax] = [:]
         var queries: [Int: [String?]] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
-        let libraries = LibraryReader(shared).used(by: declaration)
         var owners: [SyntaxIdentifier: String] = [:]
         for method in libraries {
             owners[method.function.id] = method.owner

@@ -351,7 +351,7 @@ extension Gate {
         }.map(\.1)
         var checked = reader.declarationResult(header: header, result: result,
             receivers: receivers, definite: definite, unresolved: unresolved)
-        checked.needsTargetNames = zip(reader.refusals, unresolved).contains { refusal, issue in
+        checked.needsTargetNames = reader.needsTargetBody || zip(reader.refusals, unresolved).contains { refusal, issue in
             refusal.evidence == .targetName && !declaresMember(issue.node.trimmedDescription, in: declaration)
         }
         checked.continuationFits = reader.resolvedStorage

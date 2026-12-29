@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -223,5 +225,47 @@ extension LibraryTargetTests {
         #expect(leaves[0].owner.authoredInputs?.map(\.name.swift) == ["next"])
         #expect(leaves[0].owner.model?.helpers.map(\.name.swift) == ["Math.twice"])
         #expect(leaves[1].owner.processes.count == 1)
+    }
+}
+
+extension LibraryTargetTests {
+    @Test("Missing owned members cannot hide target-bound handler calls or member arguments")
+    func holderBindingAgreement() throws {
+        let child = """
+            @TLAModel struct Worker {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                private(set) var value = 0
+                @Action mutating func set(@In(0...1) _ n: Int) { value = n; outputs.done() }
+            }
+            """
+        let dependencies = """
+            @TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }
+            @TLAShared struct Quantity { let number: Int }
+            """
+        for (argument, assignment, needsBinding) in [
+            ("1", "Math.twice(1)", true),
+            ("Quantity(number: 1).number", "1", true),
+            ("1", "1", false)
+        ] {
+            let holder = """
+                @TLAModel struct Holder {
+                    @Owned private(set) var worker = Worker()
+                    private(set) var received = 0
+                    @Action mutating func send() { worker.set(\(argument)) }
+                    @Outputs(of: \\Self.worker)
+                    private mutating func handle(_ output: Worker.Output) {
+                        switch output { case .done: received = \(assignment) }
+                    }
+                }
+                """
+            let model = try #require(Parser.parse(source: holder).statements.first?.item.as(StructDeclSyntax.self))
+            let attached = Gate.check(declaration: model)
+            #expect(attached.needsTargetNames == needsBinding)
+            let result = Gate.check(sources: [("Holder.swift", holder), ("Worker.swift", child), ("Helpers.swift", dependencies)])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let targets = result.importedModels.filter { $0.record.name == "Holder" }
+            #expect(targets.count == (needsBinding ? 1 : 0))
+            #expect(targets.count == (attached.needsTargetNames ? 1 : 0))
+        }
     }
 }

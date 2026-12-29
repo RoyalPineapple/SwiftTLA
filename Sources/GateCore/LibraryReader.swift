@@ -37,9 +37,28 @@ struct LibraryReader {
         }
     }
 
-    func used(by declaration: StructDeclSyntax) -> [Method] {
+    func used(by declaration: StructDeclSyntax, holder: Bool, targetBody: inout Bool) -> [Method] {
         let calls = Calls(viewMode: .sourceAccurate)
         calls.walk(declaration)
+        if holder {
+            // A missing receiver stops the lexical read before it checks the
+            // arguments and output handlers. Choose their owner from the same
+            // direct calls in both reads, before following any library bodies.
+            var local = Gate.heldTypes(declaration)
+            local.formUnion(ClosedWorld.standardTypes)
+            local.formUnion(ClosedWorld.freeWords)
+            local.formUnion(Self.standard.map(\.name.text))
+            local.formUnion([declaration.name.text, "Self", "self", "outputs", "position", "MemberID",
+                             "Swift", "SwiftTLA", "FormalSet", "FormalDictionary"])
+            for item in declaration.memberBlock.members {
+                if let field = Gate.StoredProperty(item) { local.insert(field.identifier.text) }
+                if let named = item.decl.asProtocol(NamedDeclSyntax.self) { local.insert(named.name.text) }
+            }
+            targetBody = calls.roots.contains { name in
+                let base = name.hasPrefix("$") ? String(name.dropFirst()) : name
+                return !local.contains(base) && TupleType(rawValue: base) == nil
+            }
+        }
         var used: [Method] = []
         var visited: Set<String> = []
         var index = 0
@@ -104,9 +123,16 @@ struct LibraryReader {
     private final class Calls: SyntaxVisitor {
         var owner: String?
         var names: [String] = []
+        var roots = Set<String>()
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            if let name = LibraryReader.name(node, owner: owner) { names.append(name) }
+            if let name = LibraryReader.name(node, owner: owner) {
+                names.append(name)
+                if owner == nil, let root = name.split(separator: ".").first { roots.insert(String(root)) }
+            } else if owner == nil, let callee = node.calledExpression.as(DeclReferenceExprSyntax.self),
+                      !LibraryReader.isBound(callee) {
+                roots.insert(callee.baseName.text)
+            }
             return .visitChildren
         }
     }
