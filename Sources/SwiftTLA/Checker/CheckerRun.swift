@@ -1205,6 +1205,8 @@ extension CheckerRun {
             let initial = predecessor == nil
             evidence?.beginArrival(visit, host: engine.checkedVisit + 1, receipt: receipt)
             var observedSafety = false
+            var capturedGoals: [Bool]?
+            var capturedInvariants: [Bool]?
             let snapshot = candidate.snapshot
             var value: Identity?
             var lookup: SeenIdentities<Identity>.Lookup?
@@ -1281,7 +1283,9 @@ extension CheckerRun {
                 try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, level: level, boundary: true)
                 return claims.map { evidence?.boundaryVisit(for: $0) == visit }
             }, goals: {
-                try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
+                let matches = try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
+                if capture != nil { capturedGoals = matches }
+                return matches
             }, invariants: {
                 // An exact repeat already passed its state predicates. Its physical
                 // incoming transition is still a new occurrence.
@@ -1290,6 +1294,7 @@ extension CheckerRun {
                     : try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
                                           identity: value, excluded: boundary != nil,
                                           expandingSource: boundary != nil && parent?.snapshot == snapshot)
+                if capture != nil { capturedInvariants = broken }
                 // Admission, budget and the shorter-stop rule stay with Explore. Only a
                 // concrete arrival in scope can break the extra finite safety bit.
                 if !decisive.isEmpty {
@@ -1327,6 +1332,8 @@ extension CheckerRun {
                 seenInsertTime.finish(started)
                 try evidence?.admit(snapshot, id: id, predecessor: predecessor)
                 try runs?.admitted(candidate, as: id, initial: initial)
+                capture?.admitted(id, invariants: invariantOrder, broken: capturedInvariants,
+                                  goals: goalOrder, found: capturedGoals)
                 waiting.append(pending)
                 identityRepresentatives?.append(snapshot)
                 representativeIdentities?.append(value)
@@ -1429,7 +1436,7 @@ extension CheckerRun {
             visit = 0
             actionVisits.removeAll(keepingCapacity: true)
             retainedInRow = 0
-            capture?.begin(pending)
+            capture?.begin(pending, at: source)
             if shorterStops { heldFailures = [] }
             let hasSuccessor = try candidates(at: source, of: pending) { step in
                 let action = step.action

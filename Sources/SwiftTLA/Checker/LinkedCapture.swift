@@ -19,6 +19,8 @@ package final class LinkedCapture<Machine: StateMachine> {
     private var source: Machine?
     private var actions: [FormalActionCall: Machine.Action] = [:]
     private var attempted: Set<Machine.Action> = []
+    private let properties = Array(Machine.Property.allCases)
+    private var claims: [Int: (failed: Set<Int>, reached: Set<Int>)] = [:]
     private let input: (Machine.Action) throws -> FormalActionCall?
     private let hasReply: (Machine.Action) throws -> Bool
     private let names: Set<String>
@@ -33,6 +35,7 @@ package final class LinkedCapture<Machine: StateMachine> {
         source = nil
         actions.removeAll()
         attempted.removeAll()
+        claims.removeAll()
     }
 
     /// Why a check records no classes for a parent to reuse. A nil reason: the model has nothing a parent calls.
@@ -47,6 +50,7 @@ package final class LinkedCapture<Machine: StateMachine> {
         names = Set(M._inputNames.values)
         guard system || !names.isEmpty else { throw Refusal(reason: nil) }
         guard system || !M.hasProcess else { throw Refusal(reason: "the model has a process") }
+        guard !M.readsCheckingLevel else { throw Refusal(reason: "the model reads the checking level") }
         guard M._systemCopyRoles.isEmpty else { throw Refusal(reason: "the model has dictionary members") }
         guard M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil else {
             throw Refusal(reason: "the model's code has no recorded identity")
@@ -113,7 +117,23 @@ package final class LinkedCapture<Machine: StateMachine> {
         return id
     }
 
-    func begin(_ pending: PendingSource<Machine>) {
+    /// Only positive answers need storage until expansion. The positions
+    /// are declaration positions, not offsets in the selected claim lists.
+    func admitted(_ id: Int, invariants: [Machine.Property], broken: [Bool]?,
+                  goals: [Machine.Property], found: [Bool]?) {
+        guard valid else { return }
+        guard let broken, let found, invariants.count == broken.count, goals.count == found.count else {
+            invalidate()
+            return
+        }
+        guard broken.contains(true) || found.contains(true) else { return }
+        func positions(_ names: [Machine.Property], _ answers: [Bool]) -> Set<Int> {
+            Set(names.indices.compactMap { answers[$0] ? properties.firstIndex(of: names[$0]) : nil })
+        }
+        claims[id] = (positions(invariants, broken), positions(goals, found))
+    }
+
+    func begin(_ pending: PendingSource<Machine>, at id: Int) {
         let machine = pending.machine
         guard valid else { return }
         do {
@@ -121,8 +141,13 @@ package final class LinkedCapture<Machine: StateMachine> {
             let step = try member._systemStep()
             let state = SystemMemberState(step.member)
             current = try admit(state)
-            let observation = try pending.collect { try node.observe(state) }
-            if !step.requests.isEmpty, try node.observe(SystemMemberState(member)) != observation {
+            let answers = claims.removeValue(forKey: id)
+            let observation = LinkedObservation(refused: [], failed: answers?.failed ?? [], reached: answers?.reached ?? [],
+                idle: try pending.collect { try member.isIdle }, unfinished: try member._hasUnfinishedProcess,
+                queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
+            // Clearing pending effects changes the state. Only that distinct
+            // value needs a separate comparison with the admitted facts.
+            if !step.requests.isEmpty, try node.observe(state) != observation {
                 throw LinkedPlanError.unsupported
             }
             source = machine

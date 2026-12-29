@@ -65,6 +65,11 @@ struct LinkedBudgetTests {
             // All three asks return true. Only the first concrete choice is
             // the stored representative of that service class.
             #expect(identity.redirectedEdges.count == 2)
+            if let recorder {
+                let receipt = try #require(try recorder.publish(storage: ReductionStorage(root: directory)))
+                #expect(receipt.states == result.summary.states)
+                #expect(receipt.operations == [])
+            }
             rows.append(actions)
             redirected.append(identity.redirectedEdges)
         }
