@@ -105,17 +105,6 @@ struct Scheduler {
         order.filter { turn in present.contains(turn) } + present.filter { turn in !order.contains(turn) }
     }
 
-    /// The first turn of `order` that is ready, or zero when none is.
-    static func next(of ready: [Int], in order: [Int]) -> Int {
-        let candidates = order.filter { turn in ready.contains(turn) }
-        return candidates.isEmpty ? 0 : candidates[0]
-    }
-
-    /// `order` after `turn` ran: it moves to the back, and the others keep their places.
-    static func afterRunning(_ turn: Int, in order: [Int]) -> [Int] {
-        order.filter { other in other != turn } + [turn]
-    }
-
     enum Wake: String, CaseIterable, Sendable {
         case launch, keep, park
 
@@ -213,11 +202,11 @@ struct Scheduler {
     mutating func pick() throws {
         try SwiftTLA._when(!ready.isEmpty, "!ready.isEmpty does not hold")
         let offered = readyInReadingOrder
-        let chosen = Self.next(of: offered, in: order)
+        let chosen = AdmissionRules.firstReady(offered, in: order)
         overtaken = (1..<count + 1).map { turn in
             turn == chosen ? 0 : (ready.contains(turn) ? overtaken[turn - 1] + 1 : overtaken[turn - 1])
         }
-        order = Self.afterRunning(chosen, in: order)
+        order = AdmissionRules.afterRunning(chosen, in: order)
         ran = chosen
     }
 
@@ -298,7 +287,7 @@ struct Scheduler {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "5a6be25f00ce68a81d0a12e17d7e311b14120151895fd0daaf74a60a548fc126"
+        "f550fa5d330111d4ad5bc438234d8d7ac9664475f6cdca93ae326e7f2610bdc9"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -357,11 +346,11 @@ struct Scheduler {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.readyWorkHasADrain: .init(file: "Scheduler.swift", line: 131, column: 5, endLine: 131, endColumn: 74, fileID: "SwiftTLA/Scheduler.swift"),
-            .anotherArrivalSharesTheDrain: .init(file: "Scheduler.swift", line: 132, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            .orderHoldsEachTurnOnce: .init(file: "Scheduler.swift", line: 137, column: 5, endLine: 137, endColumn: 109, fileID: "SwiftTLA/Scheduler.swift"),
-            .lastToRunEndsTheOrder: .init(file: "Scheduler.swift", line: 139, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            .overtakingUsesEarlierPlaces: .init(file: "Scheduler.swift", line: 148, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift")]
+        [.readyWorkHasADrain: .init(file: "Scheduler.swift", line: 120, column: 5, endLine: 120, endColumn: 74, fileID: "SwiftTLA/Scheduler.swift"),
+            .anotherArrivalSharesTheDrain: .init(file: "Scheduler.swift", line: 121, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            .orderHoldsEachTurnOnce: .init(file: "Scheduler.swift", line: 126, column: 5, endLine: 126, endColumn: 109, fileID: "SwiftTLA/Scheduler.swift"),
+            .lastToRunEndsTheOrder: .init(file: "Scheduler.swift", line: 128, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            .overtakingUsesEarlierPlaces: .init(file: "Scheduler.swift", line: 137, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -369,7 +358,7 @@ struct Scheduler {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "5a6be25f00ce68a81d0a12e17d7e311b14120151895fd0daaf74a60a548fc126"
+        "f550fa5d330111d4ad5bc438234d8d7ac9664475f6cdca93ae326e7f2610bdc9"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -542,12 +531,12 @@ struct Scheduler {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["join": .init(file: "Scheduler.swift", line: 78, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            "leave": .init(file: "Scheduler.swift", line: 85, column: 5, endLine: 92, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            "offer": .init(file: "Scheduler.swift", line: 94, column: 5, endLine: 99, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            "park": .init(file: "Scheduler.swift", line: 106, column: 5, endLine: 109, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            "pick": .init(file: "Scheduler.swift", line: 118, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
-            "withdraw": .init(file: "Scheduler.swift", line: 101, column: 5, endLine: 104, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift")]
+        ["join": .init(file: "Scheduler.swift", line: 67, column: 5, endLine: 72, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            "leave": .init(file: "Scheduler.swift", line: 74, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            "offer": .init(file: "Scheduler.swift", line: 83, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            "park": .init(file: "Scheduler.swift", line: 95, column: 5, endLine: 98, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            "pick": .init(file: "Scheduler.swift", line: 107, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
+            "withdraw": .init(file: "Scheduler.swift", line: 90, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -1523,16 +1512,16 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("d65e6365d07ffdeae6bb21caea9ed5cf5b8b58b46f48a596308626cc68d6c886", _build, [])
+        return ("6e5badfcb2c884eb6b5c67de67c97348bbd5796678ea1d54ba902eb2196d8e38", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Scheduler", "966d1be4d8bef13e")
+        ("Scheduler", "9f7ec9f8efe2c87")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "Scheduler", digest: "966d1be4d8bef13e",
+        .init(name: "Scheduler", digest: "9f7ec9f8efe2c87",
               symmetry: .init(enums: [.init(cases: [.string("launch"), .string("keep"), .string("park")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["join", "keep", "launch", "leave", "offer", "park", "pick", "withdraw"]))
     }
 }

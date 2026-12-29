@@ -1555,7 +1555,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("e2d3803316a3ee99f67ce089527a952ed9bf0d662b63dac1a0cdeb054062cf5c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("68e40efb1d5761c7f961ae286e3c07db0355d49accf18240c173048d00b975f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)
