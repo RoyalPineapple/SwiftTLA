@@ -11,15 +11,9 @@ import enum SwiftTLAGateCore.InPlaceStepSyntax
 import struct SwiftTLACheckedModel.Model
 import enum SwiftTLACheckedModel.Stmt
 
-/// The standard formal modules and authored helpers available to every model.
-public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
-
-// MARK: - Macros
-
-/// The model expansion shared by the compiler plugin and the engine generator.
-public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-    static var linked: [any TLALinked.Type] { get }
-}
+/// Shared by the compiler plugin and the engine generator. Both receive client
+/// declarations from the checked target and use the same standard library.
+public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {}
 
 extension ModelExpansion {
     public static func expansion(
@@ -133,7 +127,7 @@ extension ModelExpansion {
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
+        try Gate.$linkedShared.withValue(LinkedDeclarations(TLAStandardLibrary.linked).gateSourceTexts) {
             try expandMembers(of: node, declaration: original, in: host)
         }
     }
@@ -653,7 +647,7 @@ extension ModelExpansion {
     ) throws -> [DeclSyntax] {
         do {
             let ownPart = system?.own != nil
-            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(declaration, linked: linked,
+            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(declaration,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, own: system?.own, checked: checked, targetBinding: targetBinding)
             var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
@@ -919,7 +913,7 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
+        try Gate.$linkedShared.withValue(LinkedDeclarations(TLAStandardLibrary.linked).gateSourceTexts) {
             guard let declaration = try? AuthoredSwiftSource.complete(original),
                   (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
             let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }

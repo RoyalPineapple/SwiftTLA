@@ -30,9 +30,7 @@ package enum MacroExpansionHost {
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
     package struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-        fileprivate struct Expansion: ModelExpansion {
-            static var linked: [any TLALinked.Type] { standardLinkedDeclarations }
-        }
+        fileprivate struct Expansion: ModelExpansion {}
 
         package static func expansion(
             of node: AttributeSyntax,
@@ -210,7 +208,7 @@ extension MacroExpansionHost {
     ) rethrows -> Result {
         try LinkedDeclarations.$sourceDeclarations.withValue(current?.byName) {
             try LinkedDeclarations.$targetSyntax.withValue(current?.syntax ?? [:]) {
-                let links = LinkedDeclarations(standardLinkedDeclarations)
+                let links = LinkedDeclarations(TLAStandardLibrary.linked)
                 return try Gate.$targetLinks.withValue(current?.imports) {
                     try Gate.$linkedShared.withValue(links.gateSourceTexts) { try body() }
                 }

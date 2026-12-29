@@ -1,7 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 
-/// What a model plugin links, read once from its linked list (`ModelExpansion.linked`): the formal modules a model
+/// The standard library and declarations from the checked target. These supply the formal modules a model
 /// imports by Swift name, and the shared declarations (`@TLAShared`) its types may name.
 package struct LinkedDeclarations: Sendable {
     private struct SharedSource: Sendable {

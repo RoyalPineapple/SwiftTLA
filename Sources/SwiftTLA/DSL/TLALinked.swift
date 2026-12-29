@@ -1,7 +1,5 @@
-/// A declaration a model plugin links, so the models it expands can name it.
-///
-/// A plugin lists its linked declarations (`ModelExpansion.linked`). Each entry carries the Swift name that models
-/// use for it and either its formal module or its declaration source.
+/// A formal module or an authored declaration available to the model compiler.
+/// Client targets import shared declarations by their ordinary Swift names.
 public protocol TLALinked: SendableMetatype {
     /// The Swift name a model uses for the declaration.
     static var tlaSwiftName: String { get }

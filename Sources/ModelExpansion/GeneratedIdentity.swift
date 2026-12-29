@@ -25,7 +25,7 @@ extension ModelExpansion {
                 case .formalModule: continue
                 }
             }
-            for item in linked where current[item.tlaSwiftName] == nil {
+            for item in TLAStandardLibrary.linked where current[item.tlaSwiftName] == nil {
                 let key = "plugin:" + item.tlaSwiftName
                 switch item.tlaLinkage {
                 case .source(let source), .librarySource(let source):

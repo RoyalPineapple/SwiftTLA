@@ -88,7 +88,7 @@ struct OrderedAssignmentLoweringTests {
     func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
-        var linked = standardLinkedDeclarations
+        var linked = TLAStandardLibrary.linked
         if name == "ExplorationControl" { linked.append(SwiftTLA.ExplorationOutcome.self) }
         try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, linked: linked)
     }
