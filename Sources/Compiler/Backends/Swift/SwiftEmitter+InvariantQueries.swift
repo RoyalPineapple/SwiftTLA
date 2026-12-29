@@ -40,7 +40,7 @@ enum InvariantQueries {
     /// Keep the checker's property ID inside the token. Only the author's
     /// eligible Swift names construct it, at the getter's access level.
     static func selector(
-        _ name: String, for group: [Selection], owner: String, readable: Bool
+        _ name: String, for group: [Selection], owner: String, subject: String, readable: Bool
     ) -> String {
         let readType = "@Sendable (\(owner)) -> \(nativeBoolType)"
         let members = group.map { entry in
@@ -49,9 +49,9 @@ enum InvariantQueries {
         }
         return """
         public struct \(name): Sendable {
-            fileprivate let _property: \(owner).Subject.Property
+            fileprivate let _property: \(subject).Property
             \(readable ? "fileprivate let _read: " + readType : "")
-            private init(_ property: \(owner).Subject.Property\(readable ? ", read: @escaping " + readType : "")) {
+            private init(_ property: \(subject).Property\(readable ? ", read: @escaping " + readType : "")) {
                 self._property = property
                 \(readable ? "self._read = read" : "")
             }
@@ -92,7 +92,7 @@ extension SwiftEmitter {
                 InvariantQueries.Selection(getter: $0.getter, property: $0.property, access: $0.query.access,
                     read: "\(owner)._readInvariant\($0.ordinal)")
             }
-            return InvariantQueries.selector(name, for: selections, owner: owner, readable: readable)
+            return InvariantQueries.selector(name, for: selections, owner: owner, subject: owner, readable: readable)
         }
         let direct = entries.filter { !$0.query.checked }
         let checked = entries.filter { $0.query.checked }

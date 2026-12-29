@@ -43,7 +43,8 @@ extension SwiftBackend {
                 protocols.append("SwiftTLA._SystemInvariantAggregate")
             }
             if !accessible.isEmpty {
-                ownerParts.append(InvariantQueries.selector("Invariant", for: accessible, owner: ownerName, readable: true))
+                ownerParts.append(InvariantQueries.selector("Invariant", for: accessible, owner: ownerName,
+                    subject: ownerName + "." + systemMachineName, readable: true))
                 ownerParts.append("""
                     public func satisfies(_ invariant: Invariant) -> \(nativeBoolType) {
                         invariant._read(self)
@@ -53,7 +54,8 @@ extension SwiftBackend {
             if !invariants.isEmpty {
                 let selector = accessible.count == invariants.count ? "Invariant" : "MachineInvariant"
                 if selector != "Invariant" {
-                    ownerParts.append(InvariantQueries.selector(selector, for: invariants, owner: ownerName, readable: false))
+                    ownerParts.append(InvariantQueries.selector(selector, for: invariants, owner: ownerName,
+                        subject: ownerName + "." + systemMachineName, readable: false))
                 }
                 protocols.append("SwiftTLA._SystemInvariantQueries")
                 specParts.append("""
@@ -112,7 +114,7 @@ extension SwiftBackend {
                 }
             }
             for member in roles {
-                let machine = member.typeName + ".Subject", field = member.handle
+                let machine = "SwiftTLA._CheckedSubject<\(member.typeName)>", field = member.handle
                 var type = machine + "._OwnedState"
                 var value = "\(machine)._ownedState(_model._\(field))"
                 var load = "\(machine)._ownedModel(_state.`\(field)`)"

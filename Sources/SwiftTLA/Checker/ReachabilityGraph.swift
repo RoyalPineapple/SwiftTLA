@@ -261,6 +261,11 @@ public protocol CheckableModel: _AuthoredStepAssertions {
     static var _swiftTLASentByHolder: String? { get }
 }
 
+/// Resolve an associated type through its protocol witness. Applications can
+/// declare their own nested Subject, and an inferred witness can be internal.
+@_documentation(visibility: internal)
+public typealias _CheckedSubject<Owner: CheckableModel> = Owner.Subject
+
 extension CheckableModel {
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
