@@ -79,7 +79,7 @@ struct GeneratedModelLinkIdentityTests {
         let owner = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "ValidationSliceFixture" })
         let declaration = try #require(owner.memberBlock.members.first?.decl.as(StructDeclSyntax.self))
-        let scenario = try #require(try ValidationSliceFixture.Counter.scenarios().first)
+        let scenario = CheckRequest<ValidationSliceFixture.Counter>("safety", checking: [.bounded])
         let slice = declaration.trimmedDescription
         let altered = slice.replacingOccurrences(of: "value = 1", with: "value = 7")
         try #require(altered != slice)
@@ -105,7 +105,7 @@ struct GeneratedModelLinkIdentityTests {
         let url = testSourceFile("GeneratedModelLinkIdentityFixtures.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
         let relocated = source.replacingOccurrences(of: "enum ValidationSliceFixture {", with: "enum DifferentValidationOwner {")
-        let scenario = try #require(try ValidationSliceFixture.Counter.scenarios().first)
+        let scenario = CheckRequest<ValidationSliceFixture.Counter>("safety", checking: [.bounded])
         let expected = try #require(ValidationSliceFixture.Counter._swiftTLADeclaration)
         let candidate = try #require(Gate.check(source: relocated, file: "Relocated.swift").declarations.first)
         #expect(candidate.record.name == "DifferentValidationOwner.Counter")
@@ -122,8 +122,8 @@ struct GeneratedModelLinkIdentityTests {
         let owners = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
         let short = try #require(owners.first { $0.name.text == "ValidationSliceFixture" })
         let longer = try #require(owners.first { $0.name.text == "LongerValidationOwner" })
-        let shortRun = try #require(try ValidationSliceFixture.Counter.scenarios().first)
-        let longRun = try #require(try LongerValidationOwner.ValidationSliceFixture.Counter.scenarios().first)
+        let shortRun = CheckRequest<ValidationSliceFixture.Counter>("safety", checking: [.bounded])
+        let longRun = CheckRequest<LongerValidationOwner.ValidationSliceFixture.Counter>("safety", checking: [.bounded])
         let shortModel = try #require(ValidationSliceFixture.Counter._swiftTLADeclaration)
         let longModel = try #require(LongerValidationOwner.ValidationSliceFixture.Counter._swiftTLADeclaration)
         try #require(shortModel.digest == longModel.digest)
@@ -138,12 +138,4 @@ struct GeneratedModelLinkIdentityTests {
             try render(longer.description, shortRun)
         }
     }
-}
-
-private extension ValidationSliceFixture.Counter {
-    static func scenarios() throws -> [CheckRequest<Machine>] { [.init("safety", checking: [.bounded])] }
-}
-
-private extension LongerValidationOwner.ValidationSliceFixture.Counter {
-    static func scenarios() throws -> [CheckRequest<Machine>] { [.init("safety", checking: [.bounded])] }
 }
