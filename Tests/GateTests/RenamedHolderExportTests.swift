@@ -204,6 +204,7 @@ struct RenamedHolderExportTests {
             ("Alias.swift", "import RelayKit\ntypealias Door = Forwarder<Bell>")],
             libraries: ["RelayKit": [("Forwarder.swift", library)]])
         #expect(result.diagnostics.contains { $0.span.file == "Bell.swift" && $0.message.contains("before the first assignment") })
+        #expect(result.diagnostics.contains { $0.span.file == "Alias.swift" && $0.message.contains("concrete model") })
         #expect(result.bindings.isEmpty)
     }
 

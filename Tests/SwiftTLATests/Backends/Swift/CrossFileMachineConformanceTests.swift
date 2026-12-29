@@ -2,6 +2,48 @@ import Testing
 
 /// A model is declared in one file and first used in another, inside a generic call.
 struct CrossFileMachineConformanceTests {
+    @Test("Only the declaring root can present a machine for checking")
+    func checkingRequiresTheDeclaredOwner() throws {
+        let models = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel struct Button {
+            private(set) var down = false
+            @Action mutating func press() { down = true }
+        }
+        @TLAModel struct Panel {
+            @Owned private(set) var button = Button()
+            @Action mutating func press() { button.press() }
+        }
+        """
+        let use = """
+        import SwiftTLA
+        func accept<Root: CheckableModel>(_ root: Root.Type) -> Root.Machine.Type { Root.Machine.self }
+        @main struct Client {
+            static func main() {
+                let _: Button.Machine.Type = accept(Button.self)
+                let _: Panel.Machine.Type = accept(Panel.self)
+            }
+        }
+        """
+        let valid = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("Use.swift", use)], run: false)
+        try #require(valid.status == 0, "\(valid.output)")
+        for name in ["Button", "Panel"] {
+            let client = use + """
+
+            struct Impostor: CheckableModel {
+                typealias Machine = \(name).Machine
+                static var _swiftTLAGateRecorded: Bool { true }
+            }
+            """
+            let invalid = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("Use.swift", client)], run: false)
+            #expect(invalid.status != 0, "accepted a borrowed \(name).Machine")
+            #expect(invalid.output.contains("Impostor") && invalid.output.contains("CheckableModel")
+                    && invalid.output.contains("SystemModel"), "\(invalid.output)")
+        }
+    }
+
     /// The state's conformances come from a macro. The machine's conformance must not depend on
     /// which file asks for them first.
     @Test("A machine conforms when its first use is a generic call in another file")

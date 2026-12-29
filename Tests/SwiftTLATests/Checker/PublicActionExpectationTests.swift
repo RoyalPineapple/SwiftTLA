@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import ModelRunSupport
 import Testing
@@ -27,7 +28,7 @@ struct PublicActionExpectationTests {
 
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
-        let rendered = try checkedScenario(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let rendered = try checkedScenario(scenario, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         try #require(rendered.tlaBundle.usesConfiguredInt64)
         let check = try #require(rendered.publicActionChecks.first)
         for file in check.bundle.files {

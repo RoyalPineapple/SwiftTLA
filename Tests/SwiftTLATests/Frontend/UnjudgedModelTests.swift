@@ -8,6 +8,16 @@ import Testing
 /// model name the plugin's record, so a target without the plugin cannot build it: no model runs or is checked
 /// unless some read applied every rule to it, the refusal-before-the-first-write rule among them.
 struct UnjudgedModelTests {
+    @Test("An external client cannot compile an unchecked scalar or collection holder")
+    func missingWholeTargetValidation() throws {
+        let result = try buildExternalConsumer("InvalidUncheckedHolders")
+        try #require(result.status != 0)
+        for owner in ["UnrecordedHolder", "UnrecordedCopiesHolder"] {
+            #expect(result.output.contains("_judged_InvalidUncheckedHolders_" + owner), "\(result.output)")
+        }
+        #expect(result.output.contains("SwiftTLAGate"), "\(result.output)")
+    }
+
     private static func members(_ source: String, module: String = "Fixtures") throws -> String {
         let tree = Parser.parse(source: source)
         let declaration = try #require(tree.statements.first?.item.as(StructDeclSyntax.self))

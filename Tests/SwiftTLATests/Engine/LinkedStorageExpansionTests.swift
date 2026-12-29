@@ -105,7 +105,7 @@ struct LinkedStorageExpansionTests {
         ])
         let expanded = try MacroExpansionHost.expandEngineSource(file, in: context)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        #expect(expanded.contains("SwiftTLAGateRecord.\(demand)"))
+        #expect(expanded.contains(demand))
         let generated = Parser.parse(source: expanded)
         try #require(!generated.hasError)
         let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))

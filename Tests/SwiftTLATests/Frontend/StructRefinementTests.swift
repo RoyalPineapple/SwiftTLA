@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import UpstreamParity
 import SwiftSyntax
 import Foundation
@@ -21,7 +22,7 @@ struct StructRefinementTests {
             return
         }
         #expect(from.state.count == 0 && action == .write && to.state.count == 1)
-        let file = "StructRefinementFixtures.swift"
+        let file = "../CheckFixtures/StructRefinementFixtures.swift"
         let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
         let declaration = try CompiledModel.sourceDeclaration(in: source, named: "DelayedCounter")
         let unlinked = Gate.check(source: declaration.description, file: file)
@@ -57,7 +58,7 @@ struct StructRefinementTests {
             Issue.record("The projected steps must be legal for the configured target")
             return
         }
-        let text = try checkedScenario(run, in: "StructRefinementFixtures.swift").tlaBundle.tla
+        let text = try checkedScenario(run, in: "../CheckFixtures/StructRefinementFixtures.swift").tlaBundle.tla
         #expect(text.contains("INSTANCE BoundedUnitCounter"))
     }
 

@@ -5,6 +5,20 @@ import Testing
 /// The check behind the built-in claim "every input leads to idle", run on the running model's own steps, and the
 /// step guard it lets the runtime keep only for application runs.
 struct SettleCheckTests {
+    @Test func refusedArmDoesNotCountAPoke() throws {
+        var gated = GatedWaiter()
+        try gated.arm()
+        var fast = GatedHost(waiter: gated)
+        #expect(throws: Refusal.self) { try fast.poke() }
+        #expect(fast.pokes == 0 && fast.waiter.armed)
+
+        var counting = SlowWaiter()
+        try counting.arm()
+        var slow = SlowHost(waiter: counting)
+        #expect(throws: Refusal.self) { try slow.poke() }
+        #expect(slow.pokes == 0 && slow.waiter.armed && slow.waiter.count == 0)
+    }
+
     @Test("A process that finishes with an output settles after its final turn")
     func finalOutputIsDeliveredOnce() throws {
         let start = try Kettle.Machine.makeMachine()

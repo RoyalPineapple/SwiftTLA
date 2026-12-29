@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 @testable import SwiftTLAExport
 import enum SwiftTLAFormalStrings.ConfiguredInt64Header
@@ -240,7 +241,7 @@ struct ModuleFrameAssemblyTests {
     @Test("a public action check is a wrapper module the frame writes, with INIT and NEXT first in its cfg")
     func frameWritesPublicActionCheck() throws {
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
-        let rendered = try checkedScenario(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let rendered = try checkedScenario(scenario, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         let check = try #require(rendered.publicActionChecks.first)
         let name = check.bundle.root.name
         let lines = check.bundle.tla.split(separator: "\n").map(String.init)

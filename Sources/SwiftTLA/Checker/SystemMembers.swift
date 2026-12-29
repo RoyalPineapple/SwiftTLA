@@ -7,7 +7,7 @@
 
 /// A model that a system can hold as a member: a model of `@Action` steps, a model with a `@Process`, or a wired model.
 /// `@TLAModel` gives the conformance to every such model. A wiring line names a member's actions and effects through it.
-public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMachine, Machine.SystemModel == Self {}
+public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMachine {}
 
 /// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires
 /// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes
@@ -15,8 +15,6 @@ public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMac
 /// defaults below give it the rest. A model with a `@Process` has one inside step for each turn of its process, which
 /// its generated machine declares. A wired model (`SystemMachine`) has its deliveries and its members' inside steps.
 public protocol SystemMemberMachine: StateMachine {
-    /// The author's model struct.
-    associatedtype SystemModel
     /// The first fixed predicate that requires an actual generated leaf value, if any.
     @_documentation(visibility: internal)
     static var _firstFixedAssumption: String? { get }

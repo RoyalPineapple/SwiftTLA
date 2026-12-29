@@ -204,11 +204,11 @@ if let record, let module {
     let text = """
         \(recordHeader)
         import SwiftTLA
+        \(result.demandDeclarations(module: module))
+        \(result.settingDeclarations(module: module))
+        \(result.enabledDeclarations(module: module))
         extension SwiftTLAGateRecord {
             \([judged, templates].filter { !$0.isEmpty }.joined(separator: "\n    "))
-            \(result.demandDeclarations(module: module))
-            \(result.settingDeclarations(module: module))
-            \(result.enabledDeclarations(module: module))
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
             nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
                 [\(symmetries.isEmpty ? ":" : symmetries)]

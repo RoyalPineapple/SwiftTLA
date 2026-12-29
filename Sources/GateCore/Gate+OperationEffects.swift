@@ -55,7 +55,7 @@ extension Gate.Result {
                 for link in destinations {
                     let field = record.demandName(module: module, operation: operation, link: link)
                     guard let value = row.demand(for: link) else { continue }
-                    declarations.append("nonisolated static var \(field): Swift.Int { \(value) }")
+                    declarations.append("nonisolated var \(field): Swift.Int { \(value) }")
                 }
             }
             for link in destinations {
@@ -64,7 +64,7 @@ extension Gate.Result {
                     let site = owned ? "SwiftTLA._OwnedTurn" : "Swift.Int"
                     guard let selection = table.turnSelector(site: "_site", link: link, owned: owned) else { continue }
                     declarations.append("""
-                        nonisolated static func \(field)(_ _site: \(site)) -> Swift.Int {
+                        nonisolated func \(field)(_ _site: \(site)) -> Swift.Int {
                             \(selection)
                         }
                         """)

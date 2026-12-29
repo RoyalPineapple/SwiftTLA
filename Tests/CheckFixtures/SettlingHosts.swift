@@ -377,8 +377,8 @@ struct GatedHost {
 
     @Action mutating func poke() throws {
         try #when(pokes == 0)
-        pokes = 1
         try waiter.arm()
+        pokes = 1
     }
 }
 
@@ -422,8 +422,8 @@ struct SlowHost {
 
     @Action mutating func poke() throws {
         try #when(pokes == 0)
-        pokes = 1
         try waiter.arm()
+        pokes = 1
     }
 }
 

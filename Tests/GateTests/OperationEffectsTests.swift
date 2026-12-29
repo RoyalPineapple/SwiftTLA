@@ -56,7 +56,7 @@ struct OperationEffectsTests {
         let effects = try #require(result.effects[record.key])
         let source = result.demandDeclarations(module: "Projection")
         let name = record.demandName(module: "Projection", operation: "both", link: nil)
-        #expect(source.contains("static var \(name): Swift.Int { \(4 * rings) }"))
+        #expect(source.contains("nonisolated var \(name): Swift.Int { \(4 * rings) }"))
         return effects
     }
 

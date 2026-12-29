@@ -5,6 +5,9 @@ public typealias MachineFairnessCondition<State, Action> = (
 
 /// Generated transition semantics shared by application execution and exploration.
 public protocol StateMachine: Sendable {
+    /// The authored root of this transition relation. A standalone handwritten
+    /// machine without a root can be explored but cannot be borrowed by a model.
+    associatedtype SystemModel = Never
     associatedtype Snapshot: Hashable, Sendable
     associatedtype Action: Hashable, Sendable
     associatedtype Property: Hashable, CaseIterable, Sendable
@@ -242,7 +245,7 @@ extension StateMachine {
 /// A model `#check` can check: a model of its own (`ModelDefinition`) or a model with members (`SystemMemberModel`).
 /// Its machine is the one the checker explores.
 public protocol CheckableModel: _AuthoredStepAssertions {
-    associatedtype Machine: StateMachine
+    associatedtype Machine: StateMachine where Machine.SystemModel == Self
     @_documentation(visibility: internal)
     static var _swiftTLAGateRecorded: Bool { get }
     @_documentation(visibility: internal)

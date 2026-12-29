@@ -172,6 +172,8 @@ extension SwiftEmitter {
         if model.isSystemMember {
             declarations += try systemMemberDeclarations()
             declarations += try processReceivingDeclarations()
+        } else {
+            declarations += try nativeDeclarations("public typealias SystemModel = \(model.typeName)")
         }
         domains += try finiteDomainDeclarations()
         declarations += try sharedHelperDeclarations()

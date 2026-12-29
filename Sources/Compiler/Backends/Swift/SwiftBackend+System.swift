@@ -129,7 +129,7 @@ extension SwiftBackend {
             guard let receipt else {
                 throw SourceParseDiagnostic(message: "Selecting a sibling's turn requires SwiftTLAGate in this target.", source: host.name)
             }
-            operation = "private typealias _OwnedOperation = SwiftTLAGateRecord." + receipt.record.enabledName(module: receipt.module)
+            operation = "private typealias _OwnedOperation = " + receipt.record.enabledName(module: receipt.module)
         } else {
             guard !system.enabledMembers.isEmpty else { return "" }
             operation = "private " + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "Machine.Action")
@@ -419,7 +419,7 @@ extension SwiftBackend {
                     throw SourceParseDiagnostic(message: "Building '\(member.handle)' needs its bound settings.", source: member.site)
                 }
                 let field = receipt.record.settingName(module: receipt.module, member: member.handle)
-                settings[member.handle] = "try SwiftTLAGateRecord.\(field)(_configuration)"
+                settings[member.handle] = "try \(field)(_configuration)"
             } else {
                 let values = arguments.map { $0.swift(reading: "_configuration", fields: fields) }
                 settings[member.handle] = "\(member.typeName).Configuration(\(values.joined(separator: ", ")))"
@@ -1628,8 +1628,9 @@ extension SwiftBackend {
                 return String(count)
             }
             guard let receipt else { throw missingDemand(operation, link: link) }
-            let name = receipt.record.demandName(module: receipt.module, operation: operation, link: link)
-            return "SwiftTLAGateRecord." + name
+            // The symbol already encodes its module, owner, digest, operation and destination.
+            // A client type may shadow its own module name.
+            return receipt.record.demandName(module: receipt.module, operation: operation, link: link)
         }
 
         func gates(_ operation: String) throws -> String {
@@ -1649,7 +1650,7 @@ extension SwiftBackend {
                 } else {
                     guard let receipt else { throw missingDemand("turn \(site)", link: link) }
                     let name = receipt.record.demandName(module: receipt.module, operation: nil, link: link)
-                    value = "SwiftTLAGateRecord.\(name)(\(site))"
+                    value = "\(name)(\(site))"
                 }
                 return "\(String(reflecting: link)): \(value)"
             }
@@ -1682,7 +1683,7 @@ extension SwiftBackend {
                 }
                 guard let receipt else { throw missingDemand("a turn", link: link) }
                 let name = receipt.record.demandName(module: receipt.module, operation: nil, link: link)
-                return "SwiftTLAGateRecord.\(name)(\(site))"
+                return "\(name)(\(site))"
             }
             return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))])"
         }

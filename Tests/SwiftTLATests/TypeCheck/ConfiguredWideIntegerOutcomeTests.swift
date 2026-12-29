@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import SwiftTLA
 import SwiftTLACompiler
 import SwiftTLACompilerSupport
@@ -14,7 +15,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.committed)
         typealias Machine = ConfiguredWideIntegerSuccessModel.Machine
         let request = CheckRequest<Machine>("wideSuccess", checking: Set(Machine.Property.allCases))
-        let rendered = try checkedScenario(request, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let rendered = try checkedScenario(request, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         try retainConfiguredOutput(rendered.tlaBundle)
         #expect(rendered.invariantNames.contains("CommittedValues"))
     }
@@ -31,7 +32,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     @Test("Configured integer inputs without a domain bind the selected wide integer values")
     func wideIntegerParameterBindings() throws {
         let scenario = try #require(ConfiguredWideIntegerParameterModel.scenarios().first)
-        let rendered = try checkedScenario(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let rendered = try checkedScenario(scenario, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         try retainConfiguredOutput(rendered.tlaBundle)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         for (name, value) in [("increment", 2), ("ceiling", Int.max)] {
@@ -45,7 +46,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     func integerRefinementSubstitutions() throws {
         typealias Machine = ConfiguredWideIntegerRefinementSource.Machine
         let request = CheckRequest<Machine>("projection", checking: Set(Machine.Property.allCases))
-        let linked = try checkedScenario(request, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let linked = try checkedScenario(request, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         let abstract = try #require(linked.tlaBundle.imports.first { $0.name == "ConfiguredWideIntegerSuccess" })
         #expect(linked.refinementNames == ["Projected"])
         #expect(linked.tlaBundle.tla.contains("Projected_target == INSTANCE ConfiguredWideIntegerSuccess"))
@@ -65,8 +66,8 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.first == 2 && machine.state.second == 2)
         try machine.send(.arm)
         #expect(machine.state.armed)
-        let turn = try CheckedTurn(machine: ConditionalArithmeticModel.Machine.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
-        let program = try compiledFixture(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").program
+        let turn = try CheckedTurn(machine: ConditionalArithmeticModel.Machine.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
+        let program = try compiledFixture(ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift").program
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
         try retainConfiguredOutput(turn.bundle)

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -9,7 +10,7 @@ import Testing
 
 @Suite("Generated refinement behavior")
 struct GeneratedRefinementBehaviorTests {
-    private let fixture = "GeneratedRefinementBehaviorFixtures.swift"
+    private let fixture = "../CheckFixtures/GeneratedRefinementBehaviorFixtures.swift"
     private let counter = "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"
 
     private func source(_ file: String) throws -> String {

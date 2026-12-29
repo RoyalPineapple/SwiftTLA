@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) import SwiftTLA
 import Testing
 import UpstreamParity
@@ -129,7 +130,7 @@ struct ViewRefinementTests {
     }
 
     private func render(_ run: Run) throws -> any GraphSpecification {
-        try checkedScenario(run, in: "ViewRefinementFixtures.swift", importing: ["GeneratedRefinementBehaviorFixtures.swift"])
+        try checkedScenario(run, in: "../CheckFixtures/ViewRefinementFixtures.swift", importing: ["../CheckFixtures/GeneratedRefinementBehaviorFixtures.swift"])
     }
 
     @Test("the parity runner cannot turn an omitted refinement step into a pass")

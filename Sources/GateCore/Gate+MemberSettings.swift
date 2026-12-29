@@ -65,7 +65,7 @@ extension Gate {
 
         func function(_ name: String, owner: String) -> String {
             let input = fields.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : owner + ".Configuration"
-            return "nonisolated static func \(name)(_ _configuration: \(input)) throws -> \(type).Configuration { "
+            return "nonisolated func \(name)(_ _configuration: \(input)) throws -> \(type).Configuration { "
                 + ".init(\(arguments(under: []))) }"
         }
     }

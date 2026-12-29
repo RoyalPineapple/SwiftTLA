@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) import SwiftTLA
 import Foundation
 import SwiftTLAGateCore
@@ -12,7 +13,7 @@ struct ConstantProjectionRefinementTests {
     }
 
     private func render(_ run: CheckRequest<Concrete>) throws -> any GraphSpecification {
-        let sources = try ["ConstantProjectionRefinement.swift", "GeneratedRefinementBehaviorFixtures.swift"].map { name in
+        let sources = try ["../CheckFixtures/ConstantProjectionRefinement.swift", "../CheckFixtures/GeneratedRefinementBehaviorFixtures.swift"].map { name in
             let url = testSourceFile(name)
             return (url.path, try String(contentsOf: url, encoding: .utf8))
         }

@@ -67,30 +67,11 @@ extension GateRecordTests {
     }
 }
 
-/// A model with members in this plugin-free target: its check must stop, since only the gate reads the whole module.
+/// A standalone model in this plugin-free target: its check must stop, since only the gate reads the whole module.
 @TLAModel
 struct UnrecordedLamp {
     private(set) var on = false
     @Action mutating func toggle() { on = !on }
-}
-
-@TLAModel
-struct UnrecordedHolder {
-    @Owned private(set) var lamp = UnrecordedLamp()
-    @Action mutating func press() { lamp.toggle() }
-}
-
-struct UnrecordedDoor: CheckableModel {
-    typealias Machine = UnrecordedHolder.Machine
-}
-
-@TLAModel
-struct UnrecordedCopiesHolder {
-    @Owned private(set) var lamps: [MemberID<UnrecordedLamp>: UnrecordedLamp] = [:]
-    @Action mutating func add(_ id: MemberID<UnrecordedLamp>) throws {
-        try #when(lamps[id] == nil)
-        lamps[id] = UnrecordedLamp()
-    }
 }
 
 extension GateRecordTests {
@@ -140,21 +121,6 @@ extension GateRecordTests {
         #expect(!SwiftTLAGateRecord()._record_SwiftTLATestingTests.contains(linked.key))
         #expect(checked.diagnostics.contains { $0.message.contains("_swiftTLAArriving") })
         #expect(!checked.memberRecords.contains { $0.name == "UnrecordedArrivingHolder" })
-    }
-
-    /// From the review of PR 647 (soundness/review-647, Door.swift): a hand-written type that names a holder's machine
-    /// has no record of its own, so it is not checked either.
-    @Test func aTypeThatBorrowsAMachineIsNotChecked() async {
-        await Self.expectRefused("UnrecordedDoor") { _ = try await #check(UnrecordedDoor.self) }
-    }
-
-    /// Whatever machine runs these, the check of a model that declares members stops without its record.
-    @Test func aModelWithMembersIsNotCheckedWithoutItsRecord() async throws {
-        #expect(!UnrecordedHolder._swiftTLAGateRecorded)
-        await Self.expectRefused("UnrecordedHolder") { _ = try await #check(UnrecordedHolder.self) }
-        await Self.expectRefused("UnrecordedCopiesHolder") {
-            _ = try await #check(UnrecordedCopiesHolder.self, copies: [\.lamps: 2])
-        }
     }
 
     private static func expectRefused(_ name: String, _ check: () async throws -> Void) async {

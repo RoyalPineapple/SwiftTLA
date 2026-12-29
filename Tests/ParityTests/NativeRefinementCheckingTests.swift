@@ -1,15 +1,18 @@
+@testable import ParityModels
 import Testing
 @testable import SwiftTLA
 import UpstreamParity
 
 struct NativeRefinementCheckingTests {
+    private let directory = "Sources/UpstreamParity/ValidationModels"
+
     @Test("native refinement permits mapped stuttering independently of abstract exploration constraints")
     func acceptsNativeRefinement() throws {
         let graph = try ReachabilityGraph(initialMachines: NativeRefinementCounter.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 5)
         #expect(graph.refinementFailures.isEmpty)
         let exported = try NativeModelRun(graph,
-            rendered: checkedFixture(NativeRefinementCounter.Machine.self, in: "NativeRefinementFixtures.swift"))
+            rendered: checkedFixture(NativeRefinementCounter.Machine.self, in: "NativeRefinementFixtures.swift", directory: directory))
         #expect(exported.checks.properties["Refines"] == .satisfied)
         #expect(exported.rendered.refinementNames == ["Refines"])
         #expect(!exported.rendered.temporalNames.contains("Refines"))
@@ -35,7 +38,7 @@ struct NativeRefinementCheckingTests {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4)
             let failure = try #require(graph.refinementFailures[.Refines])
             let exported = try NativeModelRun(graph,
-                rendered: checkedFixture(InvalidNativeRefinement.Machine.self, in: "NativeRefinementFixtures.swift"))
+                rendered: checkedFixture(InvalidNativeRefinement.Machine.self, in: "NativeRefinementFixtures.swift", directory: directory))
             guard case .violated(let trace) = exported.checks.properties["Refines"],
                   case .violated = exported.checks.properties["BelowTwo"],
                   case .violated = exported.checks.properties["ReachesFour"] else {
@@ -67,7 +70,7 @@ struct NativeRefinementCheckingTests {
         #expect(witness.cycle.first == witness.cycle.last)
         #expect(witness.cycleActions == [nil])
         let exported = try NativeModelRun(graph,
-            rendered: checkedFixture(FairNativeRefinement.Machine.self, in: "NativeRefinementFixtures.swift"))
+            rendered: checkedFixture(FairNativeRefinement.Machine.self, in: "NativeRefinementFixtures.swift", directory: directory))
         guard case .violated(let trace) = exported.checks.properties["Refines"] else {
             Issue.record("Expected a retained refinement counterexample")
             return
@@ -120,7 +123,7 @@ struct NativeRefinementCheckingTests {
         #expect(graph.transitions.count == 2)
         #expect(graph.refinementFailures.isEmpty)
         let exported = try NativeModelRun(graph,
-            rendered: checkedFixture(EnablednessNativeRefinement.Machine.self, in: "NativeRefinementFixtures.swift"))
+            rendered: checkedFixture(EnablednessNativeRefinement.Machine.self, in: "NativeRefinementFixtures.swift", directory: directory))
         #expect(exported.rendered.tlaBundle.tla.contains("INSTANCE EnablednessAbstract WITH enabled <- ENABLED advance"))
         #expect(exported.checks.properties["Refines"] == .satisfied)
     }

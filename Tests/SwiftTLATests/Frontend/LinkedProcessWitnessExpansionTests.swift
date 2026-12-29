@@ -176,7 +176,7 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(expansion.contains("_SwiftTLAService_spare"))
         let record = Gate.Record(model, file: "Fixtures/WitnessStore.swift", enclosing: [])
         let demand = record.demandName(module: "Fixtures", operation: nil, link: "inventory")
-        #expect(expansion.contains("SwiftTLAGateRecord.\(demand)(1)"))
+        #expect(expansion.contains("\(demand)(1)"))
         #expect(expansion.contains("_awaits_inventory"))
         #expect(!expansion.contains("_awaits_spare"))
         #expect(expansion.components(separatedBy: "returningFrom:").count == 2)

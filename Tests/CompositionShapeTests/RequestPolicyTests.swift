@@ -99,6 +99,77 @@ struct RequestPolicyTests {
         }
     }
 
+    // Policies.tla, pinned TLC 5e4bb0c. Each entry is one shortest prefix
+    // and its complete set of enabled receiver moves. T is Take, S is Settle
+    // and I is InternalFive. Reply is independent and checked at its real
+    // address below. Erasing that bit gives 4, 7, 6 and 12 distinct rows.
+    private func rows(_ mode: Mode, room: Bool) -> [(String, String)] {
+        switch (mode, room) {
+        case (.both, false), (.admission, false):
+            [("", "T"), ("T", "")]
+        case (.priority, false), (.neither, false):
+            [("", "IT"), ("T", "I"), ("I", "T"), ("TI", "")]
+        case (.both, true):
+            [("", "S"), ("S", "")]
+        case (.priority, true):
+            [("", "S"), ("S", "I"), ("SI", "")]
+        case (.admission, true):
+            [("", "ST"), ("T", "S"), ("S", ""), ("TS", "")]
+        case (.neither, true):
+            [("", "IST"), ("T", "IS"), ("S", "I"), ("I", "ST"),
+             ("TS", "I"), ("TI", "S"), ("SI", "T"), ("TSI", "")]
+        }
+    }
+
+    @Test(arguments: Mode.allCases, [false, true])
+    func receiverAfterEveryPrefix(_ mode: Mode, room: Bool) throws {
+        for (prefix, expected) in rows(mode, room: room) {
+            var receiver = PendingSettlement()
+            if room { receiver.makeRoom() }
+            for operation in prefix {
+                switch operation {
+                case "T": try receiver.take()
+                case "S":
+                    let turn = try #require(receiver._turnList.first { PendingSettlement._holdsActions($0) })
+                    let ran = receiver._take(turn)
+                    try #require(ran)
+                case "I": try receiver.record(item: 5)
+                default: Issue.record("Unknown reference move \(operation)")
+                }
+            }
+            let machine = try Machine.makeMachine()._systemStored(receiver)
+            var offered: [Character] = []
+            try machine.visitOwned(receiver, selected: nil, quiet: mode.waits) { event in
+                guard case .step(let step) = event else { return true }
+                let move: Character
+                switch step.action {
+                case .take: move = "T"
+                case ._inside_search(.finish): move = "S"
+                case .record(item: 5):
+                    Issue.record("An external offer escaped the domain")
+                    return true
+                default: return true
+                }
+                offered.append(move)
+                let post = try step.successor._systemModelForStep()
+                let path = prefix + String(move)
+                #expect(post.stock == (path.contains("S") ? 0 : 1))
+                #expect(post.search.pending == (room && !path.contains("S")))
+                #expect(post.grants == (path.contains("T") ? 2 : 1))
+                #expect(post.observed == (path.contains("I") ? 5 : 0))
+                return true
+            }
+            // One outstanding directed envelope, never re-offered once taken.
+            if !prefix.contains("I"), try receive(.record(item: 5), on: receiver, using: mode) == 5 {
+                offered.append("I")
+            }
+            #expect(String(offered.sorted()) == expected, "After \(prefix)")
+            var outside = receiver
+            let entered = outside._apply(.record(item: 5))
+            #expect(!entered && outside.observed == receiver.observed)
+        }
+    }
+
     @Test func reservedReturnHasItsOwnSlot() throws {
         typealias Holder = WaitingWithRoom
         let machine = try Holder.Machine.makeMachine()
