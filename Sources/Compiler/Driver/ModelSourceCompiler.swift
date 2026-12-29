@@ -78,14 +78,12 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], ownPart: Bool = false, targetBinding: Bool
+        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], holder: StructDeclSyntax?, targetBinding: Bool
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
-        if var model = try StructModelSyntax.read(declaration, checked: checked), let header = checked.header {
+        if var model = try StructModelSyntax.read(declaration, checked: checked, holder: holder), let header = checked.header {
             model.throwingMethods = throwingMethods
-            // The own part is read from the struct without its members, so its header no longer says it holds them.
-            model.holdsMembers = model.holdsMembers || ownPart
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
                 linked: linked, boundValues: checked.usedSharedValues, armLocation: armLocation,
                 invariantLocation: invariantLocation, targetBinding: targetBinding)
@@ -188,7 +186,7 @@ package enum ModelSourceCompiler {
         }
         let read = try parsedModel(normalized, linked: linked, armLocation: locate,
             invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
-            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: own != nil, targetBinding: targetBinding)
+            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], holder: own?.declaration, targetBinding: targetBinding)
         let parsed = read.specification
         do {
             // The attached declaration path also lowers on Swift Testing workers.

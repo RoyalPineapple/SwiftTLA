@@ -85,7 +85,7 @@ package struct StructModelSyntax {
     let effectDeclaration: String?
     /// Whether the model holds members (`@Owned` or `@Linked`). Such a model keeps no outputs in its state: what it says
     /// leaves it, so it has no `lastOutputs` a claim could read.
-    var holdsMembers: Bool
+    let holdsMembers: Bool
     let actions: [ActionMethod]
     let actionCases: [String: GeneratedSurface.ActionCase]
     let properties: [CheckingProperty]
@@ -377,7 +377,7 @@ package struct StructModelSyntax {
 
     /// The driver has already normalized throwing methods and model words.
     static func read(
-        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult
+        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult, holder: StructDeclSyntax?
     ) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), Gate.isStructModel(model, isSystem: checked.header?.isSystem) else { return nil }
         let members = model.memberBlock.members
@@ -497,15 +497,17 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
+        // The layout omits member calls. A change to a call must invalidate the turn
+        // even when its method name, process position and the storage all match.
         let identity = processes.isEmpty ? nil
-            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: checked.libraryBodies)
+            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: holder ?? model, members: [], dependencies: checked.libraryBodies)
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
             enabledSites: checked.enabledSites,
             checkedModel: checked.model, actionOwner: checked.resolvedOwner ?? checked.model,
             checkedInputs: checked.authoredInputs,
             libraryBodies: checked.libraryBodies, turnIdentity: identity,
-            procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
+            procedures: procedures, effectDeclaration: effects?.name, holdsMembers: holder != nil || header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)

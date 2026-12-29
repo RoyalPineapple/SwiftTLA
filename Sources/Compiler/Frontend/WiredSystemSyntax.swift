@@ -108,6 +108,8 @@ package enum WiredSystemSyntax {
 
         /// The holder's storage and dispatch metadata, projected from the checked declaration.
         package struct Own {
+            /// Turn references bind to the original methods, including calls to owned members.
+            let declaration: StructDeclSyntax
             /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
             /// author's, so a diagnostic of the own part points at the authored code.
             package let view: StructDeclSyntax
@@ -782,7 +784,7 @@ package enum WiredSystemSyntax {
         } catch {
             throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
-        return System.Own(view: view, hasProcess: hasProcess,
+        return System.Own(declaration: system, view: view, hasProcess: hasProcess,
                           actions: names,
                           ownedHandles: members.filter { !$0.isLinked }.map(\.handle), memberSteps: Set(stepNames),
                           checked: checked, storage: layout, memberActions: reaching, chooses: requests.chooses)

@@ -79,6 +79,38 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(refusal.message.contains("'undeclared' is not declared in 'StockObserver'"))
     }
 
+    @Test("A holder cannot bind a turn that called the same member with a different value")
+    func ownedTurnIdentity() throws {
+        func compiled(_ digit: Int) throws -> MacroCompilation {
+            let source = Parser.parse(source: """
+                @TLAModel struct Recorder {
+                    @TLAModel struct Counter {
+                        private(set) var value = 0
+                        @Action mutating func record(@In(1...2) digit: Int) { value = digit }
+                    }
+                    @Owned private(set) var counter = Counter()
+                    @Process private static func run() async throws { try await advance() }
+                    @Step private mutating func advance() { counter.record(digit: \(digit)) }
+                }
+                """)
+            let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+            let checked = Gate.check(declaration: holder)
+            let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+            let own = try #require(system.own)
+            return try ModelSourceCompiler.parseForExpansion(holder, own: own).model
+        }
+
+        let first = try compiled(1)
+        let second = try compiled(2)
+        _ = try MacroCompilation(program: first.program, surface: compiled(1).surface)
+        #expect {
+            _ = try MacroCompilation(program: first.program, surface: second.surface)
+        } throws: { error in
+            guard let diagnostic = error as? CompilationDiagnostic else { return false }
+            return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "actions.advance"
+        }
+    }
+
     @Test("An awaited link supplied by the holder keeps its stored continuation without certifying the action")
     func requiredEndpoint() throws {
         let source = Parser.parse(source: """
