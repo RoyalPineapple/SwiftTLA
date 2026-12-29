@@ -28,6 +28,16 @@ struct OwnStepShapeTests {
             """)
     }
 
+    @Test("A press can violate pressAfterWalk on the first step")
+    func earlyPress() throws {
+        var machine = try OwnTickW.Interleaving.makeMachine()
+        #expect(try machine._liveState.pressAfterWalk)
+        try machine.step(.press)
+        let model = try machine._liveState
+        #expect(model.pressed && model.w.s == 0 && !model.ticked)
+        #expect(!model.pressAfterWalk)
+    }
+
     @Test("The checker distinguishes a finished process from a blocked step")
     func checkerGraphIsTLCs() throws {
         func compare<Spec: SystemSpecification>(_ name: String, _: Spec.Type, deadlock: Bool) throws

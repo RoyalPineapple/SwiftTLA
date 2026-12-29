@@ -112,11 +112,11 @@ struct CompositionShapeTLCTests {
     }
 
     /// TLC's graph of the export: each start state and each edge, without the stutter TLC writes at a finished state.
-    func graph(of model: Model, using tlc: CheckedOutputTLCTests) throws -> Set<String> {
+    func graph(of model: Model, using tlc: CheckedOutputTLCTests, comparison: Bool = false) throws -> Set<String> {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let (status, stdout, events) = try tlc.runTLC(model, in: directory)
+        let (status, stdout, events) = try tlc.runTLC(model, in: directory, comparison: comparison)
         // A deadlock is a finding of the shape (AW_PNN), not a failure of the export: TLC stops after the full graph.
         try #require(status == 0 || stdout.contains("Deadlock reached"), "\(model.name.swift): \(stdout)")
         var result: Set<String> = []

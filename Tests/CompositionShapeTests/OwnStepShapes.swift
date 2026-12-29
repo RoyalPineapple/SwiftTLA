@@ -148,7 +148,7 @@ struct OS_OwnWalker {
     @Step private mutating func b() { s = 2 }
 }
 
-/// Own process and an owned member with a process: `press` waits for the walker, never for `tick`.
+/// The ungated press can precede both the walker and tick, violating pressAfterWalk.
 @TLAModel
 struct OwnTickW {
     @Owned private(set) var w = OS_OwnWalker()

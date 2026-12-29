@@ -173,7 +173,7 @@ extension CheckedOutputTLCTests {
         #expect(try model.exported().tla.contains(
             "(\\A copyID \\in ShiftWorkerIDs : WF_vars(workers_start(copyID) \\/ workers_finish(copyID)))"))
         #expect(try model.exported().configuration.contains("PROPERTY done\n"))
-        _ = try graph(model, count: 6, projecting: Self.linkedState)
+        _ = try graph(model, count: 14, projecting: Self.linkedState)
     }
 
     private static func linkedState(_ state: Event.State) throws -> String {
