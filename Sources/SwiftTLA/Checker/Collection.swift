@@ -65,6 +65,8 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         var permitted: Bool?
         var started = false
         var complete = false
+        var sawInput = false
+        var turnCount = 0
         var turns: Range<Int> = 0..<0
     }
 
@@ -99,6 +101,8 @@ package struct RunEvidence<M: StateMachine>: Sendable {
             sources[id].turns = start..<turns.count
             sources[id].started = true
             sources[id].complete = source.complete
+            sources[id].sawInput = source.sawInput
+            sources[id].turnCount = source.turnCount
         }
     }
 
@@ -141,17 +145,30 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         return id
     }
 
+    func sawInput(at start: M) -> Bool? {
+        guard let id = ids[start.snapshot], sources[id].complete else { return nil }
+        return sources[id].sawInput
+    }
+
     mutating func close(_ id: Int) {
         sources[id].complete = true
     }
 
-    mutating func observe(_ step: MachineStep<M>, at source: Int, permitted: Bool?) throws {
+    mutating func observe(_ outcome: MachineOutcome<M>, at source: Int, permitted: Bool?) throws {
+        // The producer visits each plain binding before its outcomes, including
+        // refusals. Choices within that binding keep the same scheduler position.
+        let scheduled = M.self is any ScheduledSystem.Type
+        if !scheduled, case .attempt(let action) = outcome {
+            if M._isInput(action) { sources[source].sawInput = true } else { sources[source].turnCount += 1 }
+        }
+        guard case .step(let step) = outcome else { return }
         let target = intern(step.successor)
         // Actor turns must change the state or publish an effect. This is
         // independent of the fairness obligations of a service call.
         if source == target, step.outputs.isEmpty,
            try step.successor is any ScheduledSystem || saysNothing(step.successor) { return }
-        turns.append(.init(action: step.action, inside: step.inside, target: target, permitted: permitted))
+        let site = scheduled ? step.inside : M._isInput(step.action) ? nil : sources[source].turnCount
+        turns.append(.init(action: step.action, inside: site, target: target, permitted: permitted))
         let first = sources[source].turns.lowerBound
         sources[source].turns = first..<turns.count
     }
@@ -164,9 +181,7 @@ extension CheckerRun {
         if evidence.sources[id].started { return }
         evidence.begin(id)
         try PendingSource(evidence.sources[id].machine).visit { outcome in
-            if case .step(let step) = outcome {
-                try evidence.observe(step, at: id, permitted: nil)
-            }
+            try evidence.observe(outcome, at: id, permitted: nil)
             return true
         }
         evidence.close(id)
@@ -246,36 +261,28 @@ private struct ActorTurns<Machine: LiveMachine> {
         let scheduled = state as? any ScheduledSystem
         let layout = scheduled?.layout
         let elsewhere = layout?.exempt ?? Machine._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
-        // A plain model numbers each member by its position among the turn candidates, including refused ones.
-        // The system scheduler supplies the inside number, including deliveries, live copies and nested runners.
-        let candidates = scheduled == nil ? try state.actionCandidates().filter { !Machine._isInput($0) } : []
-        let memberSlots = Dictionary(candidates.enumerated().map { ($0.element, $0.offset + 1) },
-                                     uniquingKeysWith: { first, _ in first })
-        turnCounts.append(layout?.count ?? candidates.count)
+        turnCounts.append(layout?.count ?? evidence.sources[id].turnCount)
         let row = evidence.sources[id].turns
-        func site(_ move: RunEvidence<Machine>.Turn) -> Int? {
-            scheduled == nil ? memberSlots[move.action] : move.inside
-        }
         // Busy is a fact of the raw row, before either constraint. A blocked input
         // can precede its blocker, so inspect the existing slots before accepting any.
         var ownBusy = false
         var active: Bool?
         for slot in row {
             let move = evidence.turns[slot]
-            if scheduled == nil && !Machine._isInput(move.action) {
+            if scheduled == nil, let position = move.inside {
                 if active == nil { active = try !Machine.hasProcess || state._hasUnfinishedProcess }
                 if active == false { continue }
-                guard memberSlots[move.action] != nil else { throw SettleCheckError.noWitness }
+                guard position > 0 else { throw SettleCheckError.noWitness }
             }
-            if let step = site(move), !elsewhere.contains(step) { ownBusy = true }
+            if let step = move.inside, !elsewhere.contains(step) { ownBusy = true }
         }
         // Use the physical slots again. Preserve the order of inputs and exempt
         // linked turns without constructing a second list of occurrences.
         for slot in row {
             let physical = evidence.turns[slot]
             let turn: Int?
-            if active == false && !Machine._isInput(physical.action) { continue }
-            if let step = site(physical) {
+            if active == false && physical.inside != nil { continue }
+            if let step = physical.inside {
                 let number = turns[step] ?? turns.count
                 turns[step] = number
                 turn = number

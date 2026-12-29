@@ -53,7 +53,7 @@ extension LiveMachine {
     package static func _checkSettling(from starts: [Self], maximumStates: Int,
                                        evidence: inout RunEvidence<Self>) throws -> _SettleVerdict<Self> {
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
-        guard try declaresInput(starts) else { return .takesNoInput }
+        guard try declaresInput(starts, evidence: evidence) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
         let permitted = try starts.compactMap { try evidence.permitted($0) }
         guard !permitted.isEmpty else { return .settles(longestRun: 0) }
@@ -69,14 +69,15 @@ extension LiveMachine {
 
     /// Whether the model declares an input (an `@Action`): a model with members passes one through, and a model
     /// without members accepts one of its actions from an application (its inside steps share its `Action`).
-    private static func declaresInput(_ starts: [Self]) throws -> Bool {
+    private static func declaresInput(_ starts: [Self], evidence: RunEvidence<Self>) throws -> Bool {
         if let system = Self.self as? any ScheduledSystem.Type { return system.declaresInput }
-        func accepts<Running: ActorMachine>(_ machine: Running) throws -> Bool {
-            try machine.actionCandidates().contains { try machine._acceptsArguments($0) }
-        }
+        guard Self.self is any ActorMachine.Type else { return false }
         for start in starts {
-            guard let running = start as? any ActorMachine else { return false }
-            if try accepts(running) { return true }
+            if let observed = evidence.sawInput(at: start) {
+                if observed { return true }
+            } else if try start.actionCandidates().contains(where: Self._isInput) {
+                return true
+            }
         }
         return false
     }

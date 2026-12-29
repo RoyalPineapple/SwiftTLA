@@ -32,10 +32,6 @@ public protocol LiveMachine: StateMachine {
     /// The number of the model's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _liveInsideStepCount: Int { get }
-    /// Whether `action` is an input, not one of the model's inside steps. An inside step named as an input is refused
-    /// without running anything.
-    @_documentation(visibility: internal)
-    static func _isInput(_ action: Action) -> Bool
     /// The error a send of `action`, which is not an input, throws.
     @_documentation(visibility: internal)
     static func _notAnInput(_ action: Action) -> any Error
@@ -313,10 +309,6 @@ extension LiveMachine {
     /// A model with no busy rule takes or refuses an input as it stands.
     @_documentation(visibility: internal)
     public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool { false }
-
-    /// A model whose every action is an input.
-    @_documentation(visibility: internal)
-    public static func _isInput(_: Action) -> Bool { true }
 
     @_documentation(visibility: internal)
     public static func _notAnInput(_ action: Action) -> any Error {

@@ -235,6 +235,15 @@ struct SettleCheckTests {
             behavior: .initialAndNext, fairness: [], summary: result.summary)
         let collected = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
         #expect(!collected.incomplete)
+        // The disabled count at the root and disabled start after it still
+        // occupy their declared positions. No binding roster is rebuilt.
+        #expect(collected.sources.count == 4)
+        for source in collected.sources {
+            #expect(source.sawInput)
+            #expect(source.turnCount == 1)
+            let sites = collected.turns[source.turns].map(\.inside)
+            #expect(sites == (source.machine.started ? [1] : [nil]))
+        }
         // Swapped groups can visit the same machine in a different order. A scoped
         // witness must still name each original action and concrete endpoint.
         var evidence = RunEvidence<Machine>()

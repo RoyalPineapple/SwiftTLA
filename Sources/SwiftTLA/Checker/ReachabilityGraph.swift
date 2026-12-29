@@ -89,6 +89,10 @@ public protocol StateMachine: Sendable {
     func successors() throws -> [(action: Action, machine: Self)]
     /// Finds a successor of an application action by its complete execution snapshot.
     func successor(for action: Action, matching target: Identity) throws -> Self?
+    /// Whether `action` is an input, not one of the model's inside steps. An inside step named as an input is refused
+    /// without running anything.
+    @_documentation(visibility: internal)
+    static func _isInput(_ action: Action) -> Bool
     /// Grounded action invocations, including disabled ones, in generated order.
     func actionCandidates() throws -> [Action]
     /// An authored observation reads the concrete exploration level.
@@ -148,6 +152,10 @@ public protocol _RefinementVisitor<Machine>: AnyObject {
 }
 
 extension StateMachine {
+    /// A model whose every action is an input.
+    @_documentation(visibility: internal)
+    public static func _isInput(_: Action) -> Bool { true }
+
     static func takesFairMove(_ condition: MachineFairnessCondition<Identity, Action>,
                               action: Action, from source: Identity, to target: Identity) throws -> Bool {
         guard condition.matches(action) else { return false }
