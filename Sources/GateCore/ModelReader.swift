@@ -1639,6 +1639,22 @@ struct ModelReader {
         // asks that it be possible whenever the queue holds a message. A member's takes line up
         // with its steps after the authored ones.
         let authored = inputSlots.count
+        let carriedWaits = roles.reduce(into: Set<SourceSpan>()) { $0.formUnion($1.member.roomWaits) }
+        // Unlike a fixed reservation, a copy's address can depend on a local.
+        // Its generated wait lives inside the body. Remove just those waits
+        // from the acceptance question, preserving the caller's own guards.
+        func acceptance(_ body: [Stmt]) -> [Stmt] {
+            guard !carriedWaits.isEmpty || !scope.roomWaits.isEmpty else { return body }
+            return body.compactMap { statement in
+                switch statement {
+                case .when(_, let site) where carriedWaits.contains(site) || scope.roomWaits.contains(site):
+                    return nil
+                case .branch(let test, let yes, let no, let site):
+                    return .branch(test, then: acceptance(yes), else: acceptance(no), site)
+                default: return statement
+                }
+            }
+        }
         var takes: [Model.Take] = []
         var ownTakes: [(Held, FieldID, Int, Int)] = []
         var invocations: [LinkedCalls.Invocation] = []
@@ -1665,7 +1681,7 @@ struct ModelReader {
                     }
                     takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
                         field: held.field, path: [position] + take.path, address: held.copies == nil ? take.address : step.parameters.first,
-                        body: step.body, span: take.span))
+                        body: acceptance(step.body), span: take.span))
                 }
             } catch { refusals.append(error) }
         }
@@ -1793,7 +1809,7 @@ struct ModelReader {
                     result: action.result, isServiceReply: action.isServiceReply)
                 let take = takes[takeIndex]
                 takes[takeIndex] = .init(name: take.name, field: take.field, path: [], address: action.parameters.first,
-                    idle: idle, body: action.body, span: action.span)
+                    idle: idle, body: acceptance(action.body), span: action.span)
             } catch { refusals.append(error) }
         }
 
@@ -2183,6 +2199,7 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            member.roomWaits = carriedWaits.union(scope.roomWaits)
             member.queries = queries
             member.enabledSites = expressions.selectedTurns
             member.queriedSites = expressions.selectedTurns.filter { queriedTurns.contains($0.site.action) }

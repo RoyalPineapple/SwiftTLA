@@ -12,13 +12,8 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     }
     let binding: Binding
 
-    /// Only a live, addressed send needs the source inbox. It is bound on the
-    /// value used to run the step and never installed on a stored model.
-    private var inbox: (any WireMailbox)?
-
     init(bound subject: _CheckedSubject<Member>, role: String, queues: DriverQueues?,
-         current: (any PhysicalDriver)?, inbox: (any WireMailbox)? = nil) throws {
-        self.inbox = inbox
+         current: (any PhysicalDriver)?) throws {
         let driver: Driver<Member>
         if queues == nil, let current {
             guard let installed = current as? Driver<Member> else { throw SystemMachineError.memberMismatch }
@@ -80,7 +75,13 @@ public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
     public func send(_ action: _CheckedSubject<Member>.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
         guard !_CheckedSubject<Member>._hasReply(action) else { throw LinkedDoorError.requiresCaller }
-        if let inbox, !inbox.hasRoom(for: 1) { throw Refusal(fullMailbox: "A copy's inbox has no room", demand: 1) }
+        // The addressed driver owns its source inbox. A guard-only reception
+        // does not consume room, and a newly inserted copy starts empty.
+        if copyNumber != nil, case .bound(let driver, _) = binding, !driver.inbox.hasRoom(for: 1) {
+            guard case .acceptance? = _AuthoredEffectLog.current?.receiving else {
+                throw Refusal(fullMailbox: "A copy's inbox has no room", demand: 1)
+            }
+        }
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
         var message = TransitionEffectObservation.door(action, named: role, call: call)
         message.copyNumber = copyNumber

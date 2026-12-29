@@ -63,7 +63,7 @@ extension Mailbox: WireMailbox {
 }
 
 /// Transport belonging to an owned subtree. The subtree's value lives in
-/// the authoring struct. Keep only the queues, pending calls and id pools
+/// the authoring struct. Keep only the pending calls and id pools
 /// that the struct cannot represent. Linked doors retain their own bound
 /// subjects and therefore need no entry here.
 struct WireStorage: Sendable {
@@ -364,7 +364,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard offer else { return }
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
-                try Spec.visitInputs(at: forSending(models, on: shape.wires), selected: selected, supplied: supplied, services: services,
+                try Spec.visitInputs(at: models, selected: selected, supplied: supplied, services: services,
                                      admits: { try admits(demand: Spec._sends($0), on: shape.wires, queues: models.queues) }) { action, event in
                     try publish(event, from: models, on: shape.wires, as: action, site: nil,
                                 services: services, visit)
@@ -542,20 +542,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return next.map { previous[$0.delivery] ?? $0.empty() }
     }
 
-    /// A fixed link has a compile-time reservation. A dictionary's destination
-    /// becomes known at the send. Bind the real FIFO only on the executing value.
-    func forSending(_ models: SystemModels, on wires: [SystemWire<Spec>]) -> SystemModels {
-        guard !Self.hasFixedShape else { return models }
-        var bound = models
-        let queues = models.queues
-        bound.copyInbox = { box, id in
-            guard let index = wires.firstIndex(where: { $0.linkedMember == box && $0.copyNumber == id && $0.carried != nil })
-            else { return nil }
-            return queues[index]
-        }
-        return bound
-    }
-
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
                      inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -576,7 +562,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     return
                 }
                 try evaluating(action) {
-                    try Spec.visitOwn(forSending(models, on: wires), services: services, {
+                    try Spec.visitOwn(models, services: services, {
                         try Spec.takeOwnerTurn(turn, on: &$0, services: services)
                     }) {
                         try publish($0, from: models, on: wires, as: action, site: number,
@@ -652,7 +638,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let models = snapshot.models
         let wires = shape(for: models.members).wires
         guard try admits(demand: Spec._sends(action), on: wires, queues: models.queues) else { return nil }
-        return try Self.hasFixedShape ? Self.modelForStep(at: snapshot) : Spec.load(forSending(models, on: wires))
+        return try Self.modelForStep(at: snapshot)
     }
 
     func admits(demand: LinkSlots, on wires: [SystemWire<Spec>], queues: [any WireMailbox], publishing: Int? = nil) throws -> Bool {
@@ -694,7 +680,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var front = Front.refused
         try evaluating(wire.delivery) {
             let demand = ReceiverDemand.delivery(dropping: target.map { wires[$0].dropped })
-            try wire.visitReceiver(forSending(models, on: wires), demand: demand, services: services) { event in
+            try wire.visitReceiver(models, demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
                 if case .step = event { front = .accepted }
@@ -749,7 +735,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                  delivered: (SystemWire<Spec>, any PhysicalDriver)? = nil, leases: LinkedLeases,
                  services: ServiceCalls? = nil,
                  _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
-        try Spec.settle(step, from: forSending(models, on: wires), services: services) { event in
+        try Spec.settle(step, from: models, services: services) { event in
             switch event {
             case .attempt: break
             case .capacityRejected: try visit(nil, [])

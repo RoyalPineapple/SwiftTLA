@@ -572,9 +572,9 @@ extension SystemSpecification {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
         // All other operations already start from the bound root.
-        let root = try continuingOutput || models.copyInbox != nil ? load(models) : models._root(as: Model.self)
+        let root = try continuingOutput ? load(models) : models._root(as: Model.self)
         let bind = try services?.binding(for: Model.self)
-        try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, { model in
+        try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, receiving: receiving, { model in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try bind?(&model, services)
@@ -669,8 +669,7 @@ extension SystemSpecification {
         }
         var current = models.members
         for box in step.members { current[box.box] = box.member }
-        var parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
-        parts.copyInbox = models.copyInbox
+        let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
         try handler.run(parts, request, services) { event in
             guard case .step(let handled, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
@@ -864,9 +863,6 @@ public struct SystemModels: Sendable {
     /// The current row's FIFO views. Only the installed driver retains them.
     var queues: [any WireMailbox] = []
     var installing: [WireStorage.Role: DriverQueues] = [:]
-    /// Only present while binding a concrete turn. The selected ID looks up
-    /// its own source mailbox, including when a sibling's inbox is full.
-    var copyInbox: (@Sendable (Int, Int) -> (any WireMailbox)?)?
     /// The model's own Configuration, which the author's struct holds in its `let` fields.
     let configuration: SystemConfiguration
     let owner: NetworkOwner?
@@ -923,9 +919,6 @@ public struct SystemModels: Sendable {
     }
 
     private func load<Machine: SystemMemberMachine>(_ machine: Machine) throws -> Machine.SystemModel {
-        if copyInbox == nil, observed?.isIdle == nil, let network = machine.snapshot as? SystemSnapshot {
-            return try network._model(as: Machine.SystemModel.self)
-        }
         if observed?.isIdle == nil { return try machine._systemModelForStep() }
         return try machine._systemModel()
     }
@@ -970,7 +963,7 @@ public struct SystemModels: Sendable {
             guard let subject = copy.machine as? _CheckedSubject<Member> else { throw SystemMachineError.memberMismatch }
             let pair = installing[.init(index: index, copy: copy.number)]
             bound[MemberID(number: copy.number)] = try LinkedDoor(bound: subject, role: role, queues: pair,
-                                                                 current: copy.driver, inbox: copyInbox?(index, copy.number))
+                                                                 current: copy.driver)
         }
         return LinkedCopies(bound: bound, role: role)
     }

@@ -45,3 +45,29 @@ struct LinkedHub {
 
     @Invariant var noOrphan: Bool { lit.allSatisfy { $lights[$0] != nil } }
 }
+
+@TLAModel
+struct LinkToHub {
+    @Linked var hub = LinkedHub()
+    private(set) var paired: Set<MemberID<HubLight>> = []
+
+    @Action mutating func pair(_ id: MemberID<HubLight>) throws {
+        try #when(!paired.contains(id))
+        try $hub.send(.pair(id: id))
+        paired.insert(id)
+    }
+
+    @Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+        try #when(paired.contains(id))
+        try $hub.send(.toggle(id: id))
+    }
+}
+
+@TLAModel
+struct LinkToAbsentHub {
+    @Linked var hub = LinkedHub()
+
+    @Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+        try $hub.send(.toggle(id: id))
+    }
+}

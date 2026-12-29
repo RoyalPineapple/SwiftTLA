@@ -1,6 +1,10 @@
 @testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
+import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
+@testable import UpstreamParity
 
 struct LinkedCopiesTests {
     typealias Machine = LinkedHub.Interleaving
@@ -17,6 +21,46 @@ struct LinkedCopiesTests {
             let edges = graph.transitions.values.reduce(0) { $0 + $1.count }
             #expect(edges == (count == 1 ? 19 : 342))
         }
+    }
+
+    @Test("A nested copy waits for room, while an absent ID really refuses the same request")
+    func blockedCopy() throws {
+        let id = MemberID<HubLight>(number: 1)
+        let bounds = ["hub.lights": 1]
+        var owner = try #require(try LinkToHub.Interleaving.initialMachines(copies: bounds).first)
+        try owner.step(.pair(id: id))
+        try owner.step(.deliver_self__send_hub)
+        try owner.step(.toggle(id: id))
+        try owner.step(.deliver_self__send_hub)
+        try owner.step(.toggle(id: id))
+        let blocked = owner.snapshot
+        #expect(try !owner.isEnabled(.deliver_self__send_hub))
+        #expect(try owner.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5).isEmpty)
+        #expect(owner.snapshot == blocked)
+        try owner.step(._inside_hub(.deliver_self__send_lights(id)))
+        try owner.step(.deliver_self__send_hub)
+        #expect(owner.snapshot.queues.flatMap(\.pending).isEmpty)
+
+        var missing = try #require(try LinkToAbsentHub.Interleaving.initialMachines(copies: bounds).first)
+        try missing.step(.toggle(id: id))
+        #expect(try !missing.isEnabled(.deliver_self__send_hub))
+        #expect(try missing.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 1) == [.NoUnacceptedMessage])
+    }
+
+    @Test(.enabled(if: pinnedTLCIsInstalled))
+    func blockedCopyInTLC() throws {
+        let file = testSourceFile("../CheckFixtures/LinkedHubFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path, copies: ["lights": 1])
+        func export(_ name: String) throws -> TLAModuleBundle {
+            let model = try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
+            let source = try model.exported()
+            return .external(root: .init(name: name, tla: source.tla, cfg: source.configuration))
+        }
+        let (count, _) = try pinnedTLCDistinctStates(export("LinkToHub"), id: "copied-inbox-full")
+        #expect(count == 18)
+        let (outcome, log) = try pinnedTLCRun(bundle: export("LinkToAbsentHub"), id: "copied-inbox-refused")
+        #expect(outcome == .safetyViolation)
+        #expect(log.contains("Invariant NoUnacceptedMessage is violated"))
     }
 
     @Test("Removing a lower id drops its reply and keeps another inbox")

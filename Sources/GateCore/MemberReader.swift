@@ -115,6 +115,8 @@ struct Member {
     private let inputLabels: [[String?]]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
+    /// Generated guards on addressed sends, including sends carried from children.
+    var roomWaits: Set<SourceSpan> = []
     var enabledSites: [Gate.EnabledSite] = []
     var queriedSites: [Gate.EnabledSite] = []
     /// Swift labels of public instance helpers, indexed by checked helper.

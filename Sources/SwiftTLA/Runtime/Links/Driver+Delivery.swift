@@ -87,7 +87,7 @@ extension Driver: PhysicalDriver {
                          outbox: outbox, offers: offers, tickets: tickets, closed: closed)
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
-        try _forEachAuthoredSuccessor(of: start, { driver in
+        try _forEachAuthoredSuccessor(of: start, receiving: demand, { driver in
             capture?.withLock { $0 = _TakenOutputs.Capture() }
             do {
                 try _TakenOutputs.capture(in: capture) {

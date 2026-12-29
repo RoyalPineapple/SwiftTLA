@@ -58,7 +58,8 @@ final class _AuthoredEffectLog: Sendable {
     }
     private let pending = Locked(Outgoing())
 
-    init() {}
+    let receiving: ReceiverDemand?
+    init(receiving: ReceiverDemand? = nil) { self.receiving = receiving }
 
     func enter(_ role: String) { pending.withLock { $0.path.append(role) } }
     func leave() { pending.withLock { _ = $0.path.removeLast() } }
@@ -140,11 +141,11 @@ public func _forEachAuthoredSuccessor<Model>(
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
 /// itself said belongs to its own role.
 func _forEachAuthoredSuccessor<Model>(
-    of model: Model, continuingOutput: Bool = false,
+    of model: Model, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil,
     _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
     requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
-    let log = _AuthoredEffectLog()
+    let log = _AuthoredEffectLog(receiving: receiving)
     try forEachSuccessor(of: model, continuingOutput: continuingOutput, { model in
         // Discard any requests left by a refused attempt. Arrival claims run outside the recording scope.
         _ = log.takeRequests()
