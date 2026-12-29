@@ -391,7 +391,7 @@ extension SwiftEmitter {
         let load = "_model = self"
         let hidden = stateMemberNames[plan.counter] == nil
         let position = try hidden ? stateValue(plan.counter, prefix: "self.") : ""
-        let store = "self = Self._binding(_value: _model\(hidden ? ", \(variable(plan.counter)): _at" : ""))"
+        let store = "self = " + bindingControls("_model", hidden ? ", \(variable(plan.counter)): _at" : "")
         let release = model.api.variables.compactMap { field in
             authored.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)" }
         }.joined(separator: "\n")

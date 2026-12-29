@@ -632,11 +632,11 @@ struct NativeCodeGenerationTests {
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
         // Startup uses the authored initializer. Restoring that same field must decode both declared alternatives.
         #expect(generated.contains("let _model = NativeUnion()"))
-        #expect(generated.contains("let _start = State(value: _model.value)"))
+        #expect(generated.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
         #expect(generated.contains("guard let _decoded0 = _saved._restoringField("
             + "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), "
             + "as: OneOf<Left, Right>.self) else { return nil }"))
-        #expect(generated.contains("return try Self.makeMachine(State(value: _decoded0))"))
+        #expect(generated.contains("return try Self.makeMachine(Self(_swiftTLAFields: (), value: _decoded0))"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)

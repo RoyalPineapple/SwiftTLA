@@ -29,6 +29,18 @@ extension SwiftEmitter {
             || !program.behavior.actionConstraints.isEmpty || !program.behavior.invariants.isEmpty)
     }
 
+    /// Only a saved control slot requires rebuilding a value after an authored call.
+    private var bindsControls: Bool {
+        startsOwnedFamilies || program.layout.variables.contains { field in
+            stateMemberNames[field.id] == nil
+                && (field.declaration.name != TransitionEffectCall.root || model.effectsType != nil)
+        }
+    }
+
+    func bindingControls(_ value: String, _ arguments: String) -> String {
+        bindsControls ? "Self._binding(_value: \(value)\(arguments))" : value
+    }
+
     private mutating func machineStateDeclarations(
         configurationParameters: String, configurationArguments: String
     ) throws -> [DeclSyntax] {
@@ -60,11 +72,13 @@ extension SwiftEmitter {
         }
         let control = try initialControl(receiver: "_subject")
         let updates = (control.positions + control.setting).joined(separator: "\n")
-        let binding = assignments.isEmpty && updates.isEmpty ? "_value" : """
-            var _subject = _value
-            \(assignments)
-            \(updates)
-            return _subject
+        let binding = !bindsControls ? "" : """
+            private static func _binding(_value: Self\(controls)) -> Self {
+                var _subject = _value
+                \(assignments)
+                \(updates)
+                return _subject
+            }
             """
         let arrivalEvaluation = if checksArrivalEvaluation {
             """
@@ -89,9 +103,7 @@ extension SwiftEmitter {
         \(arrivalEvaluation)
         \(fields)
         \(storage?.snapshot ?? "")
-        private static func _binding(_value: Self\(controls)) -> Self {
-            \(binding)
-        }
+        \(binding)
         """)
         declarations += try structuralIdentityMembers(fields: hiddenVariables.map {
             (name: variable($0.id), type: program.variableTypes[$0.id]!)
@@ -226,11 +238,11 @@ extension SwiftEmitter {
         let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
         let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
         let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectCall.root }
-        // Every other field outside State, such as where the process stands, stays as it is.
+        // Retain other controls such as the member’s process position.
         let noRequests = hidden.map { ", \(variable($0.id)): " + ($0.id == slot?.id ? "[]" : "self.\(variable($0.id))") }
             .joined()
         if slot != nil {
-            step = "(Self._binding(_value: self\(noRequests)), "
+            step = "(\(bindingControls("self", noRequests)), "
                 + "Self._effectObservations(in: self))"
         } else {
             step = "(self, [])"
@@ -269,7 +281,7 @@ extension SwiftEmitter {
         let restore = !canHold || slot != nil || startsOwnedFamilies ? """
             @_documentation(visibility: internal)
             public func _systemStored(_ _model: Self) throws -> Self {
-                Self._binding(_value: _model\(stored))
+                \(bindingControls("_model", stored))
             }
             """ : ""
         let inside = turns.isEmpty ? "" : """
@@ -1248,6 +1260,7 @@ extension SwiftEmitter {
         for entry in hidden {
             let id = entry.variable
             if program.layout.variables[id.ordinal].declaration.name == TransitionEffectCall.root {
+                guard bindsControls else { continue }
                 code += "let \(variable(id)): [SwiftTLA.TransitionEffectObservation] = []\n"
             } else {
                 let type = try swiftType(program.variableTypes[id]!)
@@ -1273,7 +1286,7 @@ extension SwiftEmitter {
             }
         } else {
             let controls = hidden.map { ", \(variable($0.variable)): \(variable($0.variable))" }.joined()
-            code += "SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model\(controls)))\n"
+            code += "SwiftTLA._appendNativeOutcome(&result, \(bindingControls("_model", controls)))\n"
         }
         return code
     }
@@ -2015,10 +2028,10 @@ extension SwiftEmitter {
         var assertion = ""
         if turn != nil, let place, turnAsserts(place) { assertion = "sites: \(assertionSites(place)), " }
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
-            guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
+            guard let value = kept[field.id] else { throw unsupported("a missing control value after an authored call") }
             return ", \(variable(field.id)): \(value)"
         }.joined()
-        let successor = "Self._binding(_value: _next\(hidden))"
+        let successor = bindingControls("_next", hidden)
         // A pending turn that changes nothing is no step: the process waits (`ProcessReader.pendingWaits` in the export).
         // Its outputs are a change; the requests the state kept from the step before are not.
         var waits = ""

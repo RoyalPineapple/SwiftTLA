@@ -18,7 +18,7 @@ extension SwiftEmitter {
         public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
             guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
             \(bindings.joined(separator: "\n"))
-            let _result = Self._binding(_value: \(restoredFields(fields))\(emptyEffects))
+            let _result = \(bindingControls(restoredFields(fields), emptyEffects))
             guard try _result.formalProjection(of: _result.snapshot) == _saved else { return nil }
             return _result
         }

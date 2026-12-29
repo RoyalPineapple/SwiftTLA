@@ -81,7 +81,7 @@ import Testing
                 // Swift evaluates the signed default once in the authored initializer.
                 let start = declaration.description.replacingOccurrences(of: "`", with: "")
                 #expect(start.components(separatedBy: "MinimumIntegerLiteral()").count == 2)
-                #expect(start.contains("minimum: _model.minimum"))
+                #expect(start.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
                 #expect(!start.contains(String(value)))
             }
         }

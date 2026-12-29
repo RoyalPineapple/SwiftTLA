@@ -29,14 +29,14 @@ struct SequenceMappingTests {
         #expect(machine.even == indices.map { $0 % 2 == 0 })
     }
 
-    @Test("The authored initializer builds both mapped arrays once and the generated state takes them directly")
+    @Test("The authored initializer builds both mapped arrays once and the generated start uses that value directly")
     func directInitialArray() throws {
         let members = try compiledFixture(ConfiguredSequenceMapping.self, in: "SequenceMappingFixtures.swift").nativeMembers()
         let initial = try #require(members.lazy.compactMap { InitialStatesFinder.find(in: $0) }.first)
         let body = initial.description
         let build = "let _model = ConfiguredSequenceMapping(length: configuration.`length`, scale: configuration.`scale`)"
         #expect(body.components(separatedBy: build).count == 2)
-        #expect(body.contains("let _start = State(scaled: _model.scaled, even: _model.even, total: _model.total)"))
+        #expect(body.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
         for helper in ["sequenceElements(", "integerRange(", "_nativeSequenceElements(", "_nativeIntegerRange(",
                        "_nativeSequenceOffsets(", "_nativeMap(", ".sorted(", "Dictionary("] {
             #expect(!body.contains(helper), "\(helper)")

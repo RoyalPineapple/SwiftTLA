@@ -72,7 +72,7 @@ extension SwiftEmitter {
             """, factory: """
             static func _machineForRefinement(_ state: Self, carrying carried: _Carried\(parameters)) throws -> Self {
                 \(decode)
-                return Self._binding(_value: state, \(stored))
+                return \(bindingControls("state", ", " + stored))
             }
             """)
     }

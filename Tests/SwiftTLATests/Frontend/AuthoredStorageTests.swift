@@ -22,7 +22,7 @@ struct AuthoredStorageTests {
         #expect(members["Snapshot"] == nil)
         let mark = try #require(members["_visitSuccessors2"])
         #expect(mark.contains("SwiftTLA._authoredStep($0.`mark`("))
-        #expect(!mark.contains("State("))
+        #expect(mark.contains("from state: Self"))
         let generated = members.values.joined(separator: "\n")
         #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
     }
