@@ -37,7 +37,7 @@ public nonisolated func observeCounter() throws -> CounterObservation {
     try machine.send(.advance)
     let checkedSuccessor = graph.transitions[start]?.first { $0.action == .advance }
     return CounterObservation(
-        reachedValues: graph.transitions.keys.map { $0.state.value }.sorted(),
+        reachedValues: graph.transitions.keys.map { $0.value }.sorted(),
         valueAfterSend: machine.value,
         propertyHeld: report.selectionSummary == .metWithinScope && report.propertyResults[.belowThree]?.observed == .satisfied,
         sendMatchedTransition: checkedSuccessor?.target == machine.snapshot

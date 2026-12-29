@@ -56,7 +56,7 @@ struct SendableInboxTests {
         #expect(SendableInbox<Bool>._swiftTLASentByHolder == nil)
         #expect(!SendableInbox<Bool>.Subject._sentByHolder(.put(payload: false)))
         #expect(SendableInbox<Int>._swiftTLASentByHolder?.contains("payload") == true)
-        // An unrecorded value has no machine. Its typed Swift input still
+        // For an unrecorded value, the typed Swift input still
         // distinguishes values a holder must supply from ordinary actions.
         #expect(SendableInbox<Int>._sentByHolder(.put(payload: 1)))
         #expect(!SendableInbox<Int>._sentByHolder(.pop))
@@ -104,7 +104,7 @@ struct SendableInboxTests {
     var total = 0
     var declined = 0
     while let here = work.popLast() {
-        let source = key(here.state.hasAccepted, here.state.pending)
+        let source = key(here.hasAccepted, here.pending)
         if let prior = reached[source] {
             #expect(here.snapshot == prior)
             continue
@@ -118,11 +118,11 @@ struct SendableInboxTests {
             switch input {
             case .put(let payload):
                 label = payload ? "put(true)" : "put(false)"
-                #expect(next.pending == here.state.pending + [payload])
+                #expect(next.pending == here.pending + [payload])
             case .pop:
                 label = "pop"
-                #expect(!here.state.pending.isEmpty)
-                #expect(next.pending == Array(here.state.pending.dropFirst()))
+                #expect(!here.pending.isEmpty)
+                #expect(next.pending == Array(here.pending.dropFirst()))
             }
             #expect(next.hasAccepted)
             #expect(expected[label] == key(next.hasAccepted, next.pending))
@@ -136,8 +136,8 @@ struct SendableInboxTests {
         // Dispatch all three concrete inputs on ordinary model values as well.
         // Successors omit refusals, so they cannot by themselves show rollback or reply identity.
         let root = try #require(direct[source])
-        #expect(root.pending == here.state.pending)
-        #expect(root.hasAccepted == here.state.hasAccepted)
+        #expect(root.pending == here.pending)
+        #expect(root.hasAccepted == here.hasAccepted)
         for attempt in attempts {
             var next = root
             guard let target = expected[attempt.label] else {

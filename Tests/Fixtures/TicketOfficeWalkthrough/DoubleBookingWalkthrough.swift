@@ -32,7 +32,7 @@ struct DoubleBookingWalkthrough {
         for action in schedule {
             try office.send(action)
         }
-        #expect(office.state.booked == [1, 2])
+        #expect(office.booked == [1, 2])
 
         let live = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: false))
         for action in schedule {
