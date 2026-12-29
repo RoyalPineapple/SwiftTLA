@@ -2423,7 +2423,7 @@ extension ExplorationControl.Configuration: SwiftTLA.GeneratedModelConfiguration
 extension ExplorationControl: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ExplorationControl: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ExplorationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ExplorationControl: SwiftTLA.Model {

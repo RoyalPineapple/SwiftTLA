@@ -1638,7 +1638,7 @@ extension ClaimInspection.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalC
 extension ClaimInspection: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ClaimInspection: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ClaimInspection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ClaimInspection: SwiftTLA.Model {

@@ -1494,7 +1494,7 @@ struct RetainedClaims {
 extension RetainedClaims: SwiftTLA.SystemMemberModel {
 }
 
-extension RetainedClaims: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension RetainedClaims: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension RetainedClaims: SwiftTLA.Model, SwiftTLA._HeldFields {

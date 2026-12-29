@@ -4922,7 +4922,7 @@ struct Checker {
 extension Checker: SwiftTLA.SystemMemberModel {
 }
 
-extension Checker: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension Checker: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Checker: SwiftTLA.Model, SwiftTLA._HeldFields {

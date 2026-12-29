@@ -1729,7 +1729,7 @@ extension FiniteDomainOperations.Configuration: SwiftTLA.GeneratedModelConfigura
 extension FiniteDomainOperations: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension FiniteDomainOperations: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension FiniteDomainOperations: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FiniteDomainOperations: SwiftTLA.Model {

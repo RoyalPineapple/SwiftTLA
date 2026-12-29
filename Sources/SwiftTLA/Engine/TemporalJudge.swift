@@ -3369,7 +3369,7 @@ extension TemporalJudge.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCol
 extension TemporalJudge: SwiftTLA.SystemMemberModel {
 }
 
-extension TemporalJudge: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension TemporalJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension TemporalJudge: SwiftTLA.Model, SwiftTLA._HeldFields {

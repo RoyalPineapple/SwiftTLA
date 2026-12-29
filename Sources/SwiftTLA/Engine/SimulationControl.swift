@@ -3212,7 +3212,7 @@ extension SimulationControl.Configuration: SwiftTLA.GeneratedModelConfiguration 
 extension SimulationControl: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension SimulationControl: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension SimulationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension SimulationControl: SwiftTLA.Model {

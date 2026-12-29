@@ -1755,7 +1755,7 @@ extension CandidateIndex.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension CandidateIndex: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension CandidateIndex: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CandidateIndex: SwiftTLA.Model {

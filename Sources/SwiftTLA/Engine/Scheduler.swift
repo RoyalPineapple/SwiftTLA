@@ -1463,7 +1463,7 @@ extension Scheduler.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension Scheduler: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension Scheduler: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Scheduler: SwiftTLA.Model {

@@ -3314,7 +3314,7 @@ extension Explore.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectio
 extension Explore: SwiftTLA.SystemMemberModel {
 }
 
-extension Explore: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension Explore: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Explore: SwiftTLA.Model, SwiftTLA._HeldFields {

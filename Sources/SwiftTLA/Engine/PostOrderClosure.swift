@@ -2099,7 +2099,7 @@ extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension PostOrderClosure: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension PostOrderClosure: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PostOrderClosure: SwiftTLA.Model {
