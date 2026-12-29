@@ -399,7 +399,7 @@ extension Gate {
         _ model: StructDeclSyntax, header: ModelHeader, into reader: inout ModelReader
     ) -> ModelReader.Read? {
         for member in model.memberBlock.members {
-            guard let nested = member.decl.as(StructDeclSyntax.self), modelAttribute(in: nested, names: builtInModels) != nil,
+            guard let nested = member.decl.as(StructDeclSyntax.self), modelAttribute(in: nested) != nil,
                   let header = try? modelHeader(nested) else { continue }
             var child = ModelReader(file: reader.file, shared: reader.shared)
             child.declarationOnly = reader.declarationOnly

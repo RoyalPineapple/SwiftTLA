@@ -108,9 +108,9 @@ extension Gate {
 
     /// The one `@Outputs` enum declared directly inside `model`, if any.
     package static func outputDeclaration(
-        in model: StructDeclSyntax, names: Set<String> = builtInModels
+        in model: StructDeclSyntax
     ) throws(HeaderError) -> OutputDeclaration? {
-        if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+        if let argument = modelAttribute(in: model)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
             throw HeaderError(message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.", source: argument)
         }
         var found: EnumDeclSyntax?
@@ -139,10 +139,10 @@ extension Gate {
     /// The module name and placement of transition marks are knowable even
     /// when a sibling type prevents the macro from reading the body.
     package static func modelHeader(
-        _ model: StructDeclSyntax, names: Set<String> = builtInModels
+        _ model: StructDeclSyntax
     ) throws(HeaderError) -> ModelHeader {
-        let name = try moduleName(model, names: names)
-        let output = try outputDeclaration(in: model, names: names)
+        let name = try moduleName(model)
+        let output = try outputDeclaration(in: model)
         var inputs = Inputs()
         let processes = try processHeaders(in: model, inputs: &inputs)
         let parameters = try typeParameters(model)
@@ -157,8 +157,8 @@ extension Gate {
             nextFairness: modelFairness(model), parameters: parameters)
     }
 
-    private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {
-        if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "named" }) {
+    private static func moduleName(_ model: StructDeclSyntax) throws(HeaderError) -> Name {
+        if let argument = modelAttribute(in: model)?.argumentList?.first(where: { $0.label?.text == "named" }) {
             throw HeaderError(message: "Write `@TLAName(\"Name\") @TLAModel` to give the module another TLA+ name.", source: Syntax(argument))
         }
         var nonMethods = [model.attributes]

@@ -29,7 +29,6 @@ struct ModelReader {
     /// The bound on each property that holds copies, by its name, as `#check` takes `copies: [\.lights: 3]`.
     var copies: [String: Int] = [:]
     var declarationFiles: [SyntaxIdentifier: String] = [:]
-    var modelNames = Gate.builtInModels
 
     /// The target’s file-level enum and struct declarations.
     private(set) var libraryBodies: [String: String] = [:]
@@ -143,7 +142,7 @@ struct ModelReader {
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
+            .filter { Gate.modelAttribute(in: $0) == nil }
         expressions.nestedRecords = Set(ownStructs.map(\.name.text))
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
         // A model's own type hides a shared one of the same name, as it does in Swift.

@@ -17,7 +17,6 @@ let package = Package(
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
         .library(name: "SwiftTLATesting", targets: ["SwiftTLATesting"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
-        .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
         .executable(name: "swifttla-export", targets: ["swifttla-export"]),
         .plugin(name: "SwiftTLAGate", targets: ["SwiftTLAGate"])
     ],
@@ -44,7 +43,6 @@ let package = Package(
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
         ], path: "Sources/Macros", swiftSettings: settings),
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
-        // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
         .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro", crypto], path: "Sources/Testing", swiftSettings: settings),
         // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
         .target(name: "SwiftTLACompilerStack", path: "Sources/CompilerStack", swiftSettings: settings),
@@ -137,10 +135,9 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], path: "Sources/Compiler", exclude: ["README.md"], swiftSettings: settings),
-        // Writes an author's model plugin (`@TLAModelPlugin`). Syntax only, so the expansion library can declare it.
+        // Swift Testing expressions expand directly at the check site.
         .macro(name: "SwiftTLAModelPluginMacro", dependencies: [
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
@@ -161,8 +158,7 @@ let package = Package(
         ], path: "Sources/DeclarationPlugin", swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
             "SwiftTLAGateCore",
-            "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

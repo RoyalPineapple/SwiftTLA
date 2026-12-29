@@ -3314,19 +3314,19 @@
       {
         "id": "L02",
         "family": "Linkage",
-        "placement": "@TLAModelPlugin and source linked: argument",
-        "entryDisposition": "supported",
-        "entryRule": "The installed plugin and standalone exporter must receive the matching linked metatypes. This composition entry is not a second model language.",
+        "placement": "Client-defined model compiler plugins",
+        "entryDisposition": "excluded",
+        "entryRule": "Clients use @TLAModel with the SwiftTLAGate build plugin. Each model file imports its direct library dependencies.",
         "sources": [
-          "Sources/ModelExpansion/TLAModelPlugin.swift#public macro TLAModelPlugin",
-          "Sources/Compiler/Driver/ModelSourceCompiler.swift#parseForExpansion"
+          "Sources/GateCore/Gate+Authoring.swift#modelAttribute",
+          "Plugins/Gate/plugin.swift#--library-source"
         ],
         "relatedConstructs": [],
         "testLeads": [
-          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
-          "Tests/SwiftTLATests/Backends/Swift/CrossFileMachineConformanceTests.swift"
+          "Tests/GateTests/LibraryTargetTests.swift",
+          "Tests/SwiftTLATests/Frontend/SharedLibraryClientExportTests.swift"
         ],
-        "remaining": "One real external plugin comparing source/host/macro output and independent graph. Macro table equality only supports declarations and roles."
+        "remaining": "Check the external SwiftPM client's native steps alongside the exported actions and ambiguous-import diagnostics."
       },
       {
         "id": "L03",

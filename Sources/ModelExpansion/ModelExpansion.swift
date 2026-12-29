@@ -24,8 +24,7 @@ package var engineLinkedDeclarations: [any TLALinked.Type] {
 
 // MARK: - Macros
 
-/// A model macro, written once here. A plugin supplies only its linked list: the formal modules and shared declarations
-/// its models may name. `@TLAModelPlugin` writes it from the plugin's attribute.
+/// The model expansion shared by the compiler plugin and the engine generator.
 public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
     static var linked: [any TLALinked.Type] { get }
 }
@@ -179,8 +178,7 @@ extension ModelExpansion {
             if let model = declaration.as(StructDeclSyntax.self) {
                 let nested = host.lexicalContext.contains { context in
                     guard let outer = context.as(StructDeclSyntax.self), outer.name.text != model.name.text else { return false }
-                    // An outer model can use the author's own macro in place of @TLAModel.
-                    return !outer.attributes.isEmpty
+                    return Gate.modelAttribute(in: outer) != nil
                 }
                 let result = prepared ?? Gate.check(declaration: model, nestedInModel: nested)
                 result.diagnostics.forEach { context.diagnose($0) }

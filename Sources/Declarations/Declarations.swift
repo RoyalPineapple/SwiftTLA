@@ -34,8 +34,8 @@ public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlu
           names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
 public macro _TLAReceiverVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 
-/// A struct or enum that models in other modules use: declare it once, in a module the models' plugin links
-/// (`@TLAModelPlugin(Node.self, ...)`). A model names it as it names its own nested types, and two models that share it
+/// Declare a shared struct or enum in a direct dependency and import that module in each model file.
+/// A model names it as it names its own nested types, and two models that share it
 /// map it with `from:` instead of `projecting:`. Its formal value is the one the same declaration has nested in a model.
 @attached(member, names: arbitrary)
 @attached(extension, conformances: TLALinked, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
@@ -45,7 +45,7 @@ public macro _TLAReceiverVariantValue() = #externalMacro(module: "SwiftTLADeclar
           named(_formalKind), named(==))
 public macro TLAShared() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "SharedTypeMacro")
 
-/// Links an authored namespace of Swift helper functions into a model plugin.
+/// Makes authored Swift helper functions available to models that import the library.
 @attached(member, names: arbitrary)
 @attached(extension, conformances: TLALinked, names: named(tlaSwiftName), named(tlaLinkage))
 public macro TLALibrary() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "LibraryMacro")

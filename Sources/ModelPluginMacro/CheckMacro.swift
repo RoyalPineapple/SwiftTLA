@@ -1,3 +1,4 @@
+import SwiftCompilerPlugin
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -10,8 +11,6 @@ import SwiftSyntaxMacros
 /// publishes its own current location before the corresponding call.
 /// A claim named by `claims:` is copied as its name: the macro sees `\.noDoubleSale` as syntax and writes
 /// `"noDoubleSale"`.
-///
-/// Like `@TLAModelPlugin`, this expansion only writes syntax, so it shares this plugin instead of starting another.
 public struct CheckMacro: ExpressionMacro {
     public static func expansion(
         of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
@@ -274,4 +273,9 @@ public struct AssumptionCheckMacro: ExpressionMacro {
             """
         return "\(raw: source)"
     }
+}
+
+@main
+struct SwiftTLAModelPluginMacro: SwiftCompilerPlugin.CompilerPlugin {
+    let providingMacros: [any Macro.Type] = [CheckMacro.self, AssumptionCheckMacro.self]
 }

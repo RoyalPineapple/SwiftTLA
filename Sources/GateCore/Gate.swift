@@ -182,7 +182,6 @@ public enum Gate {
         var templateModules: [String: Set<String>] = [:]
         var rejected: [String: [String: [Diagnostic]]] = [:]
         var exportedModels: [String: Set<String>] = [:]
-        var macros = ModelMacros()
         for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
             var declarations: [EnumDeclSyntax] = []
             var types: [DeclSyntax] = []
@@ -191,7 +190,6 @@ public enum Gate {
             for (file, source) in inputs {
                 let parsed = parse(source)
                 let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
-                macros.registerPlugins(in: tree, module: module)
                 locations[file] = SourceLocationConverter(fileName: file, tree: tree)
                 files[tree.id] = file
                 var world = ClosedWorld(file: file, hasModel: true)
@@ -261,7 +259,6 @@ public enum Gate {
             trees.append((file, tree))
             locations[file] = converter
             files[tree.id] = file
-            macros.registerMacros(in: tree)
         }
         // A model is read after the models it holds, so it can carry their reading in. Models
         // are reported in the order written.
@@ -276,7 +273,7 @@ public enum Gate {
         func collect(_ item: DeclSyntax, file: String, enclosing: [String] = [], owner: SyntaxIdentifier? = nil) {
             let name: String
             let members: MemberBlockItemListSyntax
-            if let declaration = item.as(StructDeclSyntax.self), modelAttribute(in: declaration, names: macros.names) != nil {
+            if let declaration = item.as(StructDeclSyntax.self), modelAttribute(in: declaration) != nil {
                 modelIDs.insert(item.id)
                 waiting.append((file, declaration, Record(declaration, file: file, enclosing: enclosing)))
                 name = declaration.name.text
@@ -302,7 +299,7 @@ public enum Gate {
         let moduleNames = trees.reduce(into: [String: [TypeSyntax]]()) { names, file in
             names.merge(ClosedWorld.names(in: file.tree)) { $0 + $1 }
         }
-        let lookup = ClosedWorld.lookup(in: trees.map(\.tree), modelNames: macros.names)
+        let lookup = ClosedWorld.lookup(in: trees.map(\.tree))
         let exportsUnread = trees.contains { file in
             ClosedWorld.unreadImports(in: file.tree, read: Set(external.keys)).contains { declaration in
                 declaration.attributes.contains { $0.as(AttributeSyntax.self).flatMap(attributeName) == "_exported" }
@@ -311,7 +308,7 @@ public enum Gate {
         for (file, tree) in trees {
             shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            plain += structs.filter { modelAttribute(in: $0) == nil }
             let start = waiting.count
             for item in tree.statements {
                 if let declaration = item.item.as(DeclSyntax.self) { collect(declaration, file: file) }
@@ -322,7 +319,6 @@ public enum Gate {
                 return templateModules[type.name] != nil
             }
             var world = ClosedWorld(file: file, hasModel: waiting.count > start || namesHolder)
-            world.modelNames = macros.names
             world.moduleNames = moduleNames
             world.lookup = lookup
             world.exportsUnreadModule = exportsUnread
@@ -362,7 +358,7 @@ public enum Gate {
         }
         for (file, declaration, _) in waiting {
             do {
-                headers[declaration.id] = try modelHeader(declaration, names: macros.names)
+                headers[declaration.id] = try modelHeader(declaration)
             } catch {
                 let refusal = ExprReader(file: file).refuse(error.source, error.message)
                 diagnostics.append(Diagnostic(refusal, locations[file]))
@@ -401,7 +397,6 @@ public enum Gate {
                 var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
                 reader.imports = visible.map(\.types)
                 reader.libraryModules = libraryModules
-                reader.modelNames = macros.names
                 reader.declarationFiles = files
                 reader.values = values
                 reader.copies = copies
@@ -412,7 +407,7 @@ public enum Gate {
                 guard let header = headers[declaration.id] else { continue }
                 let nested = owners[declaration.id].map(modelIDs.contains) ?? false
                 let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nested,
-                                                        modelNames: macros.names, parameters: header.parameters)
+                                                        parameters: header.parameters)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]))
@@ -522,7 +517,6 @@ public enum Gate {
                 reader.values = values
                 reader.copies = copies
                 reader.imports = [defining.types]
-                reader.modelNames = macros.names
                 reader.templates = templates[module] ?? [:]
                 var caller = ExprReader(file: file)
                 SharedTypes.install((imported[file] ?? []).compactMap { external[$0]?.types }, hiding: [], in: &caller)
