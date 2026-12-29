@@ -14,6 +14,7 @@ extension SwiftBackend {
         }
         var declarations: [String] = []
         var entries: [String] = []
+        var ingress: [String] = []
         var admission: [String] = []
         var apply: [String] = []
         var perform: [String] = []
@@ -65,6 +66,7 @@ extension SwiftBackend {
                 admitted.insert("\(domain).contains(\(variable))", at: 0)
             }
             entries.append(visit)
+            ingress.append("case \(exposed("")): return true")
             let check = admitted.isEmpty ? "true" : admitted.joined(separator: " && ")
             admission.append("case \(exposed(pattern)): return \(check)")
             let invocation = "_ = try _model._performStep(.\(name)\(arguments))"
@@ -97,6 +99,12 @@ extension SwiftBackend {
         return """
             public static var _ownerInputs: [Swift.String: Swift.String] {
                 [\(declarations.isEmpty ? ":" : declarations.joined(separator: ", "))]
+            }
+            public static func _isInput(_ action: Action) -> Swift.Bool {
+                switch action {
+                \(ingress.joined(separator: "\n"))
+                \(missed)
+                }
             }
             public static func _acceptsArguments(_ _action: Action, on _model: Model) -> Swift.Bool {
                 switch _action {
