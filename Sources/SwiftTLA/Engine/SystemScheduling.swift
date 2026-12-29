@@ -3534,7 +3534,7 @@ extension SystemScheduling.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Form
 extension SystemScheduling.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension SystemScheduling: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension SystemScheduling: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension SystemScheduling: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

@@ -1279,7 +1279,7 @@ struct GroupJudge {
     }
 }
 
-extension GroupJudge: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension GroupJudge: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension GroupJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {

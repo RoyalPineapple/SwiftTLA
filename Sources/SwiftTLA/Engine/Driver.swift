@@ -99,10 +99,32 @@ public struct Driver<M: Model> {
 
     public let offers: [M.Input]
     public let tickets: [Int?]
+    public private(set) var closed: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_closed
+        }
+        set {
+            _swiftTLAState_closed = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_closed
+        }
+    }
+
+    /// A closed service admits no new work but continues servicing its
+    /// accepted FIFO. The slot is free only after the final publication.
+    public mutating func close() {
+        closed = true
+    }
+
+    public var reusable: Bool {
+        closed && inbox.pending.isEmpty && outbox.pending.isEmpty
+    }
 
     public mutating func post(
         @In(\Self.offers) _ input: M.Input, @In(\Self.tickets) ticket: Int?
     ) throws(Refusal) {
+        try SwiftTLA._when(!closed, "receiver closed")
         try SwiftTLA._when(ticket != 0, "ticket zero is reserved for owner events")
         try SwiftTLA._when(inbox.hasRoom(for: 1), "full")
         inbox.append(Request(ticket: ticket, input: input))
@@ -142,11 +164,27 @@ public struct Driver<M: Model> {
     }
 
     public init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?]) {
+        self._swiftTLAState_closed = Self._swiftTLAStart_closed
         self._receiver = receiver
         self._inbox = inbox
         self._outbox = outbox
         self.offers = offers
         self.tickets = tickets
+    }
+
+    init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?], closed: SwiftTLA.TLAValue.BooleanLiteralType) {
+        self._receiver = receiver
+        self._inbox = inbox
+        self._outbox = outbox
+        self.offers = offers
+        self.tickets = tickets
+        self._swiftTLAState_closed = closed
+    }
+
+    private var _swiftTLAState_closed: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_closed: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
@@ -159,7 +197,7 @@ public struct Driver<M: Model> {
         if _receiver._swiftTLAOutputs._said.count == 1 {
             let _output = _receiver._swiftTLAOutputs._said.removeLast()
             SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
-        handler: "publish", location: .init(file: "Driver.swift", line: 51, column: 5, endLine: 54, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
+        handler: "publish", location: .init(file: "Driver.swift", line: 63, column: 5, endLine: 66, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
@@ -171,7 +209,7 @@ public struct Driver<M: Model> {
         _receiver._swiftTLAOutputs._said = []
         for _output in _said {
             SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
-        handler: "publish", location: .init(file: "Driver.swift", line: 51, column: 5, endLine: 54, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
+        handler: "publish", location: .init(file: "Driver.swift", line: 63, column: 5, endLine: 66, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
@@ -217,11 +255,13 @@ public struct Driver<M: Model> {
     public typealias _Outputs = SwiftTLA._SilentOutputs
 
     public enum StepInput: Sendable {
+        case close
         case post(input: M.Input, ticket: Int?)
         case drain
     }
 
     public enum StepReply: Sendable {
+        case close
         case post
         case drain(Publication)
     }
@@ -236,6 +276,13 @@ public struct Driver<M: Model> {
     // Internal checking callers must see errors other than a modeled refusal.
     @_spi(SwiftTLABinding) public mutating func _performStep(_ input: StepInput) throws -> StepReply {
         switch input {
+        case .close:
+            try SwiftTLA._pickInPlace {
+                var _candidate = self
+                try SwiftTLA._authoredStep(_candidate.`close`())
+                self = _candidate
+            }
+            return .close
         case .post(let _v0, let _v1):
             try SwiftTLA._pickInPlace {
                 var _candidate = self
@@ -255,7 +302,7 @@ public struct Driver<M: Model> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Driver", "34b422cc42009596")
+        ("Driver", "49a2007fd1512317")
     }
 }
 

@@ -1576,7 +1576,7 @@ extension OutcomeDispatch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalC
 extension OutcomeDispatch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension OutcomeDispatch: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+extension OutcomeDispatch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension OutcomeDispatch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
