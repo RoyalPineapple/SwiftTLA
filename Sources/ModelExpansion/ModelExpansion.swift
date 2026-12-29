@@ -238,6 +238,7 @@ extension ModelExpansion {
                 access.append("var _swiftTLAIsIdle = false")
                 if system.members.contains(where: \.isLinked) {
                     access.append("var _swiftTLAPendingDeliveries: [Delivery] = []")
+                    access.append("private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }")
                 }
             }
             if let output = header.output {
@@ -499,10 +500,12 @@ extension ModelExpansion {
                 let sites = outputSites(system, in: context)
                 try refuseMemberOutputReads(host, system: system)
                 guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
-                        + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                            effects: checked?.effects, receipt: operationDemand(of: host, in: context),
-                            own: nil, sites: sites) + modelInitializers(host, system: system)
+                    var members = targetBinding ? [] : linkedStorage(system)
+                    members += holdsNoServiceCalls(system)
+                    if !targetBinding { members += services(of: host, system: system) }
+                    members += try SwiftBackend.systemMembers(system, host: host, model: checked?.model,
+                        effects: checked?.effects, receipt: operationDemand(of: host, in: context), own: nil, sites: sites)
+                    if !targetBinding { members += try modelInitializers(host, system: system) }
                     return identified(members, model: host, system: system,
                         effects: checked?.header?.output.map { $0.name + "Requests" }, dependencies: [:])
                 }

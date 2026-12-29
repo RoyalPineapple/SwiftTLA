@@ -870,7 +870,7 @@ extension SwiftBackend {
         let wireArray = wires.contains { $0.condition != nil }
             ? "([\(wireList)] as [SwiftTLA.SystemWire<\(specification)>?]).compactMap { $0 }"
             : "[\(wireList)]"
-        let observed = observedMembers(typeName: typeName, wires: wires, targetBinding: compiled?.surface.targetBinding == true)
+        let observed = observedMembers(typeName: typeName, wires: wires, targetBinding: system.targetBinding)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
@@ -1147,7 +1147,7 @@ extension SwiftBackend {
             }
             """
 
-        let ownedTakes = compiled?.surface.targetBinding == true ? "" : ownedTakes(system, sites: sites)
+        let ownedTakes = system.targetBinding ? "" : ownedTakes(system, sites: sites)
 
         let loading = """
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
@@ -1364,7 +1364,7 @@ extension SwiftBackend {
 
             /// The messages in physical wire order, oldest first on each.
             /// A member's wires are its own: only the member's claims read its `pendingDeliveries`.
-            private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }
+            \(targetBinding ? "" : "private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }")
             \(targetBinding ? "" : "private var _swiftTLAPendingDeliveries: [Delivery] = []")
 
             """
