@@ -42,9 +42,12 @@ struct StreamingCheckerTests {
         let checker = try started()
         let turns = try checker._systemModelForStep()._turnList
         let roles = Checker._SwiftTLASystem.members.map { $0.role }
-        let paths = try #require(roles.firstIndex(of: "paths"))
+        // A holder with its own inputs reserves box zero for itself.
+        let paths = try #require(roles.firstIndex(of: "paths")) + 1
+        let sites = try #require(PathSearch._fixedTurns)
         #expect(!turns.isEmpty)
         #expect(turns.allSatisfy { $0.box == paths })
+        #expect(turns.map(\.turn) == sites)
     }
 
     @Test("Retaining the checker struct gives the same ordered outputs as a stored machine")

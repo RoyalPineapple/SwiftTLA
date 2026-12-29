@@ -53,7 +53,10 @@ struct TemporalConjunctionCompilationTests {
         let declarations = try authoredPropertyDeclarations("Recurring",
             temporal: ".all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])")
         let tokens = declarations.filter { !$0.isWhitespace }
-        #expect(tokens.contains(".all([.alwaysEventually(false),.all([.alwaysEventually(false)])])"))
+        // Both leaves are state observations in one binding. The authored
+        // getter supplies their truth values together at each observation.
+        #expect(tokens.contains(".bind(.all([.alwaysEventually(.state),.all([.alwaysEventually(.state)])]))"))
+        #expect(tokens.components(separatedBy: "_model.`claim`").count == 2)
     }
 
     @Test("empty temporal conjunction exports true and generates no predicate evaluator")
