@@ -83,13 +83,12 @@ struct MemberSettingGateTests {
             #expect(arguments.isEmpty)
             #expect(panel.helpers[id.index].name.swift == "meter.empty")
         }
-        for result in [
-            read("Owned", "private", "meter.empty"),
-            read("Linked", "public", "meter.empty"),
-            read("Owned", "public", "let meter = 0; return meter.empty")
+        for (result, reason) in [
+            (read("Owned", "private", "meter.empty"), "`Meter` has no stored property `empty`."),
+            (read("Linked", "public", "meter.empty"), "`meter` is not a property, parameter or `let` of this model."),
+            (read("Owned", "public", "let meter = 0; return meter.empty"), "`.empty` on int is not in the subset.")
         ] {
-            #expect(result.diagnostics.contains { $0.message.contains("empty") || $0.message.contains("@Linked") },
-                    "\(result.diagnostics)")
+            #expect(result.diagnostics.contains { $0.message == reason }, "\(result.diagnostics)")
             #expect(!result.models.contains { $0.name.swift == "Panel" })
         }
     }
