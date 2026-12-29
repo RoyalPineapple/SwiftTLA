@@ -359,7 +359,7 @@ extension _ConfiguredStarts {
 
 extension ParameterlessGeneratedModel {
     public static func initialMachines(configuration: Configuration) throws -> [Self] { try initialMachines() }
-    public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self { try makeMachine(initial) }
+    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self { try makeMachine(initial) }
 }
 
 extension StateMachine {
