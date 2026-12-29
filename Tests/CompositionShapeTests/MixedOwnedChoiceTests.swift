@@ -64,6 +64,26 @@ struct MixedOwnedChoiceTests {
     }
 
     @Test(arguments: [false, true])
+    func queuedOfferCommitsOnlyAMovingBinding(_ moving: Bool) throws {
+        typealias Owner = QueuedOffer.Interleaving
+        let start = try Owner.makeMachine()
+        let inbox = try #require(start.wires.first { $0.carried != nil })
+        for seed in UInt64(0)..<8 {
+            var random = Seed(seed: seed)
+            let live = ChoicePicker(using: &random)
+            let reference = ChoicePicker(using: &random)
+            var machine = start
+            var committed = 0
+            try MachineRun.run(&machine, input: .begin(moving: moving), committed: &committed, picking: live) { _, _ in }
+            let child: MixedOffer = try machine.snapshot.models.model(inbox.linkedMember, as: MixedOffer.self)
+            #expect(child.phase == (moving ? 2 : 1))
+            #expect(committed == (moving ? 3 : 2))
+            if moving { _ = reference.shuffled(2) }
+            #expect(live.index(below: 1_000_000) == reference.index(below: 1_000_000))
+        }
+    }
+
+    @Test(arguments: [false, true])
     func cancelPrecedesBothSilentAndMovingSiblings(_ moving: Bool) throws {
         var pending = MixedHolder()
         pending.start(moving: moving)
