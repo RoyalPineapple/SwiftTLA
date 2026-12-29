@@ -2077,6 +2077,8 @@ extension SwiftBackend {
         return """
             \(finishedProcesses(positions: []))
             @_documentation(visibility: internal)
+            public typealias _Action = Interleaving.Action
+            @_documentation(visibility: internal)
             public enum _Input: Sendable {
                 case _action(Interleaving.Action)
                 \(inputCases.joined(separator: "\n"))
