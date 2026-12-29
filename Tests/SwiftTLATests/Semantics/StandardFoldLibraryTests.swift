@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import SwiftTLA
 import SwiftTLAMacros
@@ -95,21 +96,24 @@ struct StandardFoldLibraryTests {
         try machine.send(.fold)
         #expect(machine.state.total == 6)
 
-        let file = testSourceFile("LocalFoldShadowFixtures.swift")
+        let file = testSourceFile("../CheckFixtures/LocalFoldShadowFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
-        // The native trap above detects a wrong dispatch. The source reader checks even
-        // unreachable helpers, so exercise its diagnostic and a second, total sentinel.
-        let refusal = Gate.check(source: source, file: file.path)
-        #expect(refusal.diagnostics.contains { $0.message.contains("fatalError") })
-        let sentinel = #"fatalError("The member helper is hidden by the local declaration")"#
-        try #require(source.components(separatedBy: sentinel).count == 2)
-        let control = source.replacingOccurrences(of: sentinel, with: "return -99")
-        let module = try checkedModel(source: control, declaration: "LocalFoldShadowModel").exported()
+        let module = try checkedModel(source: source, declaration: "LocalFoldShadowModel").exported()
         #expect(module.tla.contains("iter(value) == -99"))
         #expect(module.tla.contains("RECURSIVE fold_iter(_, _)"))
         #expect(module.tla.contains("fold_iter(value - 1, value_captured)"))
         #expect(module.tla.contains("fold_(value) == fold_iter(value, value)"))
         #expect(module.tla.contains("total' = fold_(input)"))
+
+        // A hidden helper still has to be legal in the checked target.
+        let refused = Gate.check(source: """
+            @TLAModel struct Hidden {
+                private(set) var value = 0
+                private static func iter(_ x: Int) -> Int { fatalError("unreachable") }
+                @Action mutating func clear() { value = 0 }
+            }
+            """, file: "Hidden.swift")
+        #expect(refused.diagnostics.contains { $0.message.contains("fatalError") })
     }
 }
 

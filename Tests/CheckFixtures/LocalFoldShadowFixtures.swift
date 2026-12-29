@@ -7,7 +7,7 @@ struct LocalFoldShadowModel {
     private(set) var total = 0
 
     private static func iter(_ value: Int) -> Int {
-        fatalError("The member helper is hidden by the local declaration")
+        return -99
     }
 
     private static func fold(_ value: Int) -> Int {
