@@ -414,11 +414,11 @@ extension SystemSpecification {
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
     /// Offer the holder's authored inputs before its members' passthroughs.
-    static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, admits: (Action) -> Bool,
+    static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, admits: (Action) throws -> Bool,
                             _ visit: (Action, SystemBoxEvent) throws -> Void) throws {
         func offer(_ action: Action) throws {
             guard let own = _ownAction(action) else { throw SystemMachineError.memberMismatch }
-            guard admits(action) else { return try visit(action, .capacityRejected) }
+            guard try admits(action) else { return try visit(action, .capacityRejected) }
             do {
                 var response: TransitionEffectObservation?
                 try visitOwn(models, { response = try perform(own, on: &$0) }) { event in
@@ -703,7 +703,7 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
 }
 
 public enum SystemMachineError: Error, Equatable, Sendable {
-    /// A step published more messages than its checked reservation permits.
+    /// A step lacks a finite reservation or published more messages than it allows.
     case exceededQueueBound
     /// A member's state is not of the member's model. A system always stores each member's own machine.
     case memberMismatch

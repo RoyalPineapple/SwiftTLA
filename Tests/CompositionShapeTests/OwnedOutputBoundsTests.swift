@@ -22,7 +22,13 @@ struct OwnedOutputBoundsTests {
         // alone cannot establish its bound, even for the first copy.
         let first = turns[0]
         let short = _OwnedTurn(number: first.number, box: first.box, turn: first.turn, copy: first.copy)
-        #expect(P_WL_OC_PON._sends(short)[0] == LinkSlots.uncountable)
+        let incomplete = P_WL_OC_PON._sends(short)
+        #expect(incomplete[0] == LinkSlots.uncountable)
+        let system = try H8.Subject.makeMachine()
+        #expect(try system.admits(demand: .none))
+        #expect(throws: SystemMachineError.exceededQueueBound) {
+            _ = try system.admits(demand: incomplete)
+        }
         let answered = panel._take(turns[1])
         #expect(answered)
         #expect(panel.heard == [ids[1]])

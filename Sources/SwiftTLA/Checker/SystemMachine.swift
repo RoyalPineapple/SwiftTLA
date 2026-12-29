@@ -413,7 +413,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             for turn in turns(try _systemModelForStep()) where turn.binding.site == rest {
                 let action = turn.binding.action
                 guard selected == nil || selected == action else { continue }
-                guard admits(action) else {
+                guard try admits(action) else {
                     if try !visit(.capacityRejected(action)) { throw EndOfNetwork.stop }
                     continue
                 }
@@ -435,11 +435,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 // output handler. Its owner has already resolved shared destinations.
                 if !member.isLinked || Spec._bindings.contains(where: { $0.box == box }),
                    wires.contains(where: { $0.port != nil }) {
-                    guard let site = try position.address(number, box: box), admits(demand: Spec._sends(site)) else { return }
+                    guard let site = try position.address(number, box: box), try admits(demand: Spec._sends(site)) else { return }
                 }
                 if member.isLinked, let outbox = outputWire(for: box, copy: position.copy),
-                   let outputs = wires[outbox].turnOutputs,
-                   try !snapshot.physicalQueues[outbox].hasRoom(for: outputs(position.machine, position.turn)) { return }
+                   let outputs = wires[outbox].turnOutputs {
+                    let count = try outputs(position.machine, position.turn)
+                    guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+                    guard snapshot.physicalQueues[outbox].hasRoom(for: count) else { return }
+                }
             }
             try member.inside(snapshot.members[box], box, rest, selected) { action, event in
                 try publish(event, onto: snapshot.physicalQueues, as: action, site: number, visit)
@@ -506,16 +509,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Reserve against the pre-state. All branches of an operation share the same
     /// bound, including a handler that happens to say nothing on this occurrence.
-    private func admits(_ action: Action) -> Bool {
-        SystemRoom.ignored || admits(demand: Spec._sends(action))
+    private func admits(_ action: Action) throws -> Bool {
+        try SystemRoom.ignored || admits(demand: Spec._sends(action))
     }
 
-    private func admits(demand: LinkSlots) -> Bool {
+    func admits(demand: LinkSlots) throws -> Bool {
         if demand.sendsNothing { return true }
+        // A missing plan cannot justify suppressing an occurrence, even if a
+        // different port would refuse for lack of room.
+        guard demand.counted else { throw SystemMachineError.exceededQueueBound }
         for (index, wire) in wires.enumerated() {
             guard let port = wire.port else { continue }
             let count = demand[port]
-            guard count < LinkSlots.uncountable, snapshot.physicalQueues[index].hasRoom(for: count) else {
+            guard snapshot.physicalQueues[index].hasRoom(for: count) else {
                 RefusalReasons.note("A wire this step can send on is full")
                 return false
             }
@@ -530,7 +536,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     private func delivery(on index: Int, wire: SystemWire<Spec>, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         guard let front = snapshot.physicalQueues[index].pending.first else { return }
-        guard admits(wire.delivery) else {
+        guard try admits(wire.delivery) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return
         }
