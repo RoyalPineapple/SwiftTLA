@@ -5,18 +5,18 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 /// A model the macro cannot read alone is judged by the plugin, which reads the whole module. The macro makes such a
-/// model name the plugin's record, so a target without the plugin cannot build it: no model runs or is checked
+/// model require the plugin's typed reduction, so a target without the plugin cannot build it: no model runs or is checked
 /// unless some read applied every rule to it, the refusal-before-the-first-write rule among them.
 struct UnjudgedModelTests {
     @Test("An external client cannot compile an unchecked scalar or collection holder")
     func missingWholeTargetValidation() throws {
         let result = try buildExternalConsumer("InvalidUncheckedHolders")
         try #require(result.status != 0)
-        for owner in ["UnrecordedHolder", "UnrecordedCopiesHolder"] {
+        for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder"] {
             #expect(result.output.contains(owner), "\(result.output)")
         }
-        #expect(result.output.contains("The macro cannot judge this model alone"), "\(result.output)")
-        #expect(result.output.contains("SwiftTLAGate"), "\(result.output)")
+        #expect(result.output.contains("value of optional type"), "\(result.output)")
+        #expect(result.output.contains("_ModelReduction"), "\(result.output)")
     }
 
     private static func members(_ source: String, module: String = "Fixtures") throws -> String {
@@ -44,11 +44,10 @@ struct UnjudgedModelTests {
                 }
             }
             """)
-        #expect(members.contains("SwiftTLAGateRecord()._swiftTLAFacts_"))
-        #expect(!members.contains("SwiftTLAGateRecord.Facts?"))
+        #expect(members.contains("_swiftTLAReduction: SwiftTLA._ModelReduction<Self>"))
     }
 
-    /// Whether the macro alone lets the model build: it says nothing, and does not ask for the plugin's record.
+    /// Whether the macro alone lets the model build: it says nothing, and does not ask for a concrete reduction.
     private static func buildsWithMacroAlone(_ source: String) throws -> Bool {
         let tree = Parser.parse(source: source)
         let declaration = try #require(tree.statements.first?.item.as(StructDeclSyntax.self))
@@ -57,7 +56,7 @@ struct UnjudgedModelTests {
         let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [], in: context)
         let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
-        return errors.isEmpty && members.map(\.description).joined().contains("SwiftTLAGateRecord.Facts?")
+        return errors.isEmpty && members.map(\.description).joined().contains("_swiftTLAReduction = SwiftTLA._ModelReduction<Self>")
     }
 
     /// From the PR 689 review: asserts SwiftTLA does not read as assertions. Neither may build on the macro alone.
@@ -99,7 +98,7 @@ struct UnjudgedModelTests {
                 }
             }
             """)
-        #expect(members.contains("SwiftTLAGateRecord.Facts?"))
+        #expect(members.contains("_swiftTLAReduction = SwiftTLA._ModelReduction<Self>"))
     }
 
     @Test("A module name alone cannot authorize an unresolved holder")
@@ -114,7 +113,6 @@ struct UnjudgedModelTests {
                 }
             }
             """, module: "SwiftTLA")
-        #expect(!members.contains("SwiftTLAGateRecord.Facts?"))
-        #expect(members.contains("SwiftTLAGateRecord()._swiftTLAFacts_"))
+        #expect(members.contains("_swiftTLAReduction: SwiftTLA._ModelReduction<Self>"))
     }
 }

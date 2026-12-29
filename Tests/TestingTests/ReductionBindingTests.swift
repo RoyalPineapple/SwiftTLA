@@ -7,22 +7,24 @@ import SwiftTLAMacros
 import SwiftTLATesting
 import Testing
 
-@Suite struct GateRecordTests {
-    @Test func theModelTargetSuppliesTheRecordEvenForPrivateAndRenamedModels() async throws {
-        #expect(privateCounterIsRecorded)
+@Suite struct ReductionBindingTests {
+    @Test func theModelTargetSuppliesTheReductionEvenForPrivateAndRenamedModels() async throws {
+        #expect(privateCounterHasReduction)
         #expect(RecordedCounter._swiftTLADeclaration?.name == "RecordedCounter")
         let report = try await #check(RecordedCounter.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
     }
 
-    /// UnrecordedLamp (below) holds no members, and this target runs no gate plugin: no record, no report.
-    @Test func aMissingRecordStopsTheCheck() async {
-        await Self.expectRefused("UnrecordedLamp") { _ = try await #check(UnrecordedLamp.self) }
+    @Test func aStandaloneApplicationCanRunWithoutCheckingAuthority() {
+        var lamp = UnrecordedLamp()
+        lamp.toggle()
+        #expect(lamp.on)
+        #expect(UnrecordedLamp._swiftTLAReduction == nil)
     }
 }
 
-/// An imported record with the same model name must never cover this test target.
+/// An imported reduction with the same model name must never cover this test target.
 @TLAModel
 private struct PrivateCounter {
     private(set) var value = 0
@@ -30,16 +32,16 @@ private struct PrivateCounter {
     @Action mutating func reset() { value = 0 }
 }
 
-extension GateRecordTests {
-    @Test func aTestableImportCannotSupplyTheCurrentModulesRecord() async {
+extension ReductionBindingTests {
+    @Test func aTestableImportCannotSupplyTheCurrentModulesReduction() {
         #expect(PrivateCounter._swiftTLAValueSymmetry == nil)
-        #expect(privateCounterIsRecorded)
-        await Self.expectRefused("PrivateCounter") { _ = try await #check(PrivateCounter.self) }
+        #expect(privateCounterHasReduction)
+        #expect(PrivateCounter._swiftTLAReduction == nil)
     }
 }
 
-extension GateRecordTests {
-    @Test func equallyNamedNestedModelsHaveTheirOwnRecords() {
+extension ReductionBindingTests {
+    @Test func equallyNamedNestedModelsHaveTheirOwnReductions() {
         #expect(CounterScope.Counter._swiftTLAValueSymmetry != nil)
         #expect(LeftCounter._swiftTLAValueSymmetry != nil)
         #expect(RightCounter._swiftTLAValueSymmetry != nil)
@@ -50,11 +52,7 @@ extension GateRecordTests {
         #expect(RightCounter.Counter._swiftTLADeclaration?.name == "RightCounter.Counter")
     }
 
-    @Test func aStaleRecordStopsTheCheck() async {
-        await Self.expectRefused("StaleCounter") { _ = try await #check(StaleCounter.self) }
-    }
-
-    @Test func everyComparisonFamilyCarriesItsOwnRecord() {
+    @Test func everyComparisonFamilyCarriesItsOwnReduction() {
         #expect(IndependentAtomicSteps._swiftTLAValueSymmetry != nil)
         #expect(SymmetryConformanceScope2._swiftTLAValueSymmetry != nil)
         #expect(UnfairTemporalMatrix._swiftTLAValueSymmetry != nil)
@@ -72,10 +70,10 @@ struct UnrecordedLamp {
     @Action mutating func toggle() { on = !on }
 }
 
-extension GateRecordTests {
-    /// Sending on a link and emitting a holder output require the target's typed demand record
+extension ReductionBindingTests {
+    /// Sending on a link and emitting a holder output require the target's typed demand
     /// at compile time. Exercise the review case as authored input to the whole-module gate.
-    @Test func aReviewBypassReceivesNoRecord() throws {
+    @Test func invalidArrivingCannotBeBound() throws {
         let source = #"""
             @TLAModel struct UnrecordedLamp {
                 private(set) var on = false
@@ -121,16 +119,7 @@ extension GateRecordTests {
         #expect(!checked.memberRecords.contains { $0.name == "UnrecordedArrivingHolder" })
     }
 
-    private static func expectRefused(_ name: String, _ check: () async throws -> Void) async {
-        await withKnownIssue {
-            await #expect(throws: CheckReportUnavailable.self) { try await check() }
-        } matching: { issue in
-            issue.comments.contains { $0.rawValue.contains("#check needs the SwiftTLAGate record of the target that declares \(name),") }
-                && issue.comments.contains { $0.rawValue.contains(#"    plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]"#) }
-        }
-    }
-
-    @Test func movedFixturesCarryTheirRecord() {
+    @Test func movedFixturesCarryTheirReduction() {
         #expect(TwoRingCascade._swiftTLAValueSymmetry != nil)
         #expect(CommitHolder._swiftTLAValueSymmetry != nil)
         #expect(CopiesRoom._swiftTLAValueSymmetry != nil)

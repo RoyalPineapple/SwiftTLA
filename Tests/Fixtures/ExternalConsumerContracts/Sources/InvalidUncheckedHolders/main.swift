@@ -21,3 +21,7 @@ struct UnrecordedCopiesHolder {
         lamps[id] = UnrecordedLamp()
     }
 }
+
+// A self-contained leaf can run, but cannot supply the concrete reduction
+// required by #check without the checked target.
+let _: _ModelReduction<UnrecordedLamp> = UnrecordedLamp._swiftTLAReduction

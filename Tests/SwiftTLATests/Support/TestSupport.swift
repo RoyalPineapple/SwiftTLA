@@ -142,8 +142,8 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
     }
-    if benchmark?.linksSwiftTLA != false, let record = try gateRecord(for: inputs, module: "GeneratedConsumer", in: directory) {
-        inputs.append(record)
+    if benchmark?.linksSwiftTLA != false, let bindings = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory) {
+        inputs.append(bindings)
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
@@ -151,17 +151,17 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         benchmark: benchmark, recordBuild: recordBuild)
 }
 
-/// The record the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
+/// The bindings the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
 /// built here goes through the gate as a package's target does. Nil when the gate refuses the sources, so the compile
 /// shows the macro's own diagnostics.
-private func gateRecord(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
-    let record = directory.appendingPathComponent("SwiftTLAGateRecord.swift")
-    let run = try runGate(on: inputs, module: module, record: record, in: directory)
-    return run.status == 0 && FileManager.default.fileExists(atPath: record.path) ? record : nil
+private func generatedBindings(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
+    let bindings = directory.appendingPathComponent("SwiftTLABindings.swift")
+    let run = try runGate(on: inputs, module: module, bindings: bindings, in: directory)
+    return run.status == 0 && FileManager.default.fileExists(atPath: bindings.path) ? bindings : nil
 }
 
-/// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the gate's record to `record`.
-private func runGate(on inputs: [URL], module: String, record: URL, in directory: URL) throws -> (status: Int32, output: String) {
+/// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the target's operation bindings.
+private func runGate(on inputs: [URL], module: String, bindings: URL, in directory: URL) throws -> (status: Int32, output: String) {
     #if os(macOS)
     let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
     #else
@@ -170,7 +170,7 @@ private func runGate(on inputs: [URL], module: String, record: URL, in directory
     let exporter = products.appendingPathComponent("swifttla-export")
     guard FileManager.default.isExecutableFile(atPath: exporter.path) else { throw CocoaError(.fileNoSuchFile) }
     let exported = directory.appendingPathComponent("Exported")
-    return try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--record", record.path,
+    return try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--emit-swift", bindings.path,
                                            "--module", module] + inputs.map(\.path))
 }
 
@@ -187,7 +187,7 @@ func runGateOnly(files: [(name: String, source: String)]) throws -> (status: Int
         return input
     }
     return try runGate(on: inputs, module: "GeneratedConsumer",
-                       record: directory.appendingPathComponent("SwiftTLAGateRecord.swift"), in: directory)
+                       bindings: directory.appendingPathComponent("SwiftTLABindings.swift"), in: directory)
 }
 
 private func compileAgainstTestProducts(

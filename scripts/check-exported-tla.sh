@@ -26,39 +26,50 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 # Run the build plugin's command on two nested models with the same Swift name.
-# A stale or missing record cannot pass --check, and --check never repairs one.
-record="$scratch/SwiftTLAGateRecord.swift"
-check_record() {
-    "$exporter" --output "$scratch/fixtures" --module GateRecordFixtures --record "$record" \
+# Stale or missing bindings cannot pass --check, and --check never repairs them.
+bindings="$scratch/SwiftTLABindings.swift"
+echo '// A library read with the complete target.' > "$scratch/Library.swift"
+check_bindings() {
+    "$exporter" --output "$scratch/fixtures" --module GateRecordFixtures --emit-swift "$bindings" --comparison-inputs \
+        --library-source Supporting "$scratch/Library.swift" \
         "$ROOT/Tests/GateRecordFixtures" "$@"
 }
-check_record
-check_record --check
-grep -Fq '(("LeftCounter.Counter",' "$record"
-grep -Fq '(("RightCounter.Counter",' "$record"
-printf '\n// stale\n' >> "$record"
-cp "$record" "$scratch/stale"
-if check_record --check > "$scratch/diagnostic" 2>&1; then
-    echo "stale plugin record passed --check" >&2
+check_bindings
+check_bindings --check
+grep -Fq 'Self(name: "LeftCounter.Counter",' "$bindings"
+grep -Fq 'Self(name: "RightCounter.Counter",' "$bindings"
+cp "$scratch/Library.swift" "$scratch/original"
+printf '\n// changed dependency\n' >> "$scratch/Library.swift"
+if check_bindings --check > "$scratch/diagnostic" 2>&1; then
+    echo "stale comparison after library edit passed --check" >&2
     exit 1
 fi
-grep -Fq "$record: error: out of date" "$scratch/diagnostic"
-cmp "$record" "$scratch/stale"
-check_record
-# A refused build must leave no successful record from the preceding build.
+grep -Fq '.checked.json: error: out of date' "$scratch/diagnostic"
+cp "$scratch/original" "$scratch/Library.swift"
+check_bindings --check
+printf '\n// stale\n' >> "$bindings"
+cp "$bindings" "$scratch/stale"
+if check_bindings --check > "$scratch/diagnostic" 2>&1; then
+    echo "stale plugin bindings passed --check" >&2
+    exit 1
+fi
+grep -Fq "$bindings: error: out of date" "$scratch/diagnostic"
+cmp "$bindings" "$scratch/stale"
+check_bindings
+# A refused build must leave no bindings from the preceding build.
 echo '@TLAModel struct Refused { var mutable = 0 }' > "$scratch/Refused.swift"
-if check_record "$scratch/Refused.swift" > "$scratch/diagnostic" 2>&1; then
+if check_bindings "$scratch/Refused.swift" > "$scratch/diagnostic" 2>&1; then
     echo "refused declaration passed the build plugin" >&2
     exit 1
 fi
 grep -Fq 'Refused.swift:' "$scratch/diagnostic"
-test ! -e "$record"
-if check_record --check > "$scratch/diagnostic" 2>&1; then
-    echo "missing plugin record passed --check" >&2
+test ! -e "$bindings"
+if check_bindings --check > "$scratch/diagnostic" 2>&1; then
+    echo "missing plugin bindings passed --check" >&2
     exit 1
 fi
-grep -Fq "$record: error: out of date" "$scratch/diagnostic"
-test ! -e "$record"
+grep -Fq "$bindings: error: out of date" "$scratch/diagnostic"
+test ! -e "$bindings"
 # Handwritten declarations must never exempt a source file from whole-target checking.
 cat > "$scratch/Refusing.swift" <<'SWIFT'
 @TLAModel struct Refusing {
@@ -70,16 +81,16 @@ cat > "$scratch/Refusing.swift" <<'SWIFT'
 }
 SWIFT
 cat > "$scratch/Claim.swift" <<'SWIFT'
-extension SwiftTLAGateRecord {
+extension Refusing {
     static var _judged_GateRecordFixtures_Refusing: Bool { true }
 }
 SWIFT
-if check_record "$scratch/Refusing.swift" "$scratch/Claim.swift" > "$scratch/diagnostic" 2>&1; then
+if check_bindings "$scratch/Refusing.swift" "$scratch/Claim.swift" > "$scratch/diagnostic" 2>&1; then
     echo "a declaration skipped validation of a refusal after a write" >&2
     exit 1
 fi
 grep -F 'Refusing.swift:' "$scratch/diagnostic" | grep -F 'before the first assignment' >/dev/null
-test ! -e "$record"
+test ! -e "$bindings"
 if [ -z "${TLC_JAR:-}" ]; then
     echo "TLC_JAR is not set: the exported modules were not run through TLC"
     exit 0

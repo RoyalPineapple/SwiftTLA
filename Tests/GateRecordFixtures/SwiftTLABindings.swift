@@ -1,4 +1,4 @@
-// This basename also checks that the plugin can add a record alongside a file named like its usual output.
+// This basename also checks that the plugin can add bindings alongside a file named like its usual output.
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -19,4 +19,7 @@ private struct PrivateCounter {
     @Action mutating func reset() { value = 0 }
 }
 
-package var privateCounterIsRecorded: Bool { PrivateCounter._swiftTLAValueSymmetry != nil }
+package var privateCounterHasReduction: Bool {
+    let checked: _ModelReduction<PrivateCounter> = PrivateCounter._swiftTLAReduction
+    return checked.symmetry != nil
+}
