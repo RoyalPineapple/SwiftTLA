@@ -360,11 +360,12 @@ extension ModelExpansion {
         // A generator round already owns every engine declaration. Its runtime module
         // does not run the build plugin. Keep the identity used to compare formal output.
         if module == "SwiftTLA", Gate.targetLinks != nil { return [witness] }
-        let key = "_record_" + module
+        // Every approved concrete declaration carries its own reduction facts.
+        // No permitted swap is different from a missing or stale owner.
         let record: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
-                SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
+                _swiftTLAValueSymmetry != nil
             }
             """
         let symmetryKey = "_symmetry_" + module

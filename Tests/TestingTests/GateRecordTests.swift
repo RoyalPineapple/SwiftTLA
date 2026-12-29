@@ -10,7 +10,7 @@ import Testing
 @Suite struct GateRecordTests {
     @Test func theModelTargetSuppliesTheRecordEvenForPrivateAndRenamedModels() async throws {
         #expect(privateCounterIsRecorded)
-        let entries = SwiftTLAGateRecord()._record_GateRecordFixtures
+        let entries = SwiftTLAGateRecord()._symmetry_GateRecordFixtures.keys
         #expect(entries.contains { $0.hasPrefix("SwiftTLAGateRecord.swift:RecordedCounter:") })
         let report = try await #check(RecordedCounter.self)
         #expect(report.outcome == .held)
@@ -46,7 +46,7 @@ extension GateRecordTests {
         #expect(RightCounter._swiftTLAGateRecorded)
         #expect(LeftCounter.Counter._swiftTLAGateRecorded)
         #expect(RightCounter.Counter._swiftTLAGateRecorded)
-        let entries = SwiftTLAGateRecord()._record_GateRecordFixtures
+        let entries = SwiftTLAGateRecord()._symmetry_GateRecordFixtures.keys
         #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:CounterScope.Counter:") })
         #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:LeftCounter.Counter:") })
         #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:RightCounter.Counter:") })
@@ -118,7 +118,7 @@ extension GateRecordTests {
             """#
         let checked = Gate.check(source: source, file: #fileID)
         let linked = try #require(checked.memberRecords.first { $0.name == "UnrecordedLinkedHolder" })
-        #expect(!SwiftTLAGateRecord()._record_SwiftTLATestingTests.contains(linked.key))
+        #expect(SwiftTLAGateRecord()._symmetry_SwiftTLATestingTests[linked.key] == nil)
         #expect(checked.diagnostics.contains { $0.message.contains("_swiftTLAArriving") })
         #expect(!checked.memberRecords.contains { $0.name == "UnrecordedArrivingHolder" })
     }

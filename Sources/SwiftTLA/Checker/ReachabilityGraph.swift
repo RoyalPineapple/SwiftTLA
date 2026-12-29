@@ -277,7 +277,6 @@ extension CheckableModel {
 @dynamicMemberLookup
 public struct SwiftTLAGateRecord: Sendable {
     public init() {}
-    public subscript(dynamicMember module: String) -> [String] { [] }
     public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
     /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
     /// read has judged it, so it does not build.

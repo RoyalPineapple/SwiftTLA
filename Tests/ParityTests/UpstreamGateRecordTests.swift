@@ -5,9 +5,6 @@ import Testing
 
 struct UpstreamGateRecordTests {
     @Test func bothModelMacrosUseTheSameTargetRecord() {
-        let entries = SwiftTLAGateRecord()._record_UpstreamPorts
-        #expect(!entries.isEmpty)
-        #expect(Set(entries).count == entries.count)
         #expect(HourClockModel._swiftTLAGateRecorded)
         #expect(APGermanControlModel._swiftTLAGateRecorded)
         #expect(APGermanDataModel._swiftTLAGateRecorded)

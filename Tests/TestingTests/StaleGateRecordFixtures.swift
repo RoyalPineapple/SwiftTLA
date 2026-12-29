@@ -4,8 +4,9 @@ import SwiftTLAMacros
 
 // Simulate the old name-only record and a record for an earlier declaration in this source file.
 extension SwiftTLAGateRecord {
-    fileprivate var _record_SwiftTLATestingTests: [String] {
-        ["StaleCounter", "StaleGateRecordFixtures.swift:StaleCounter:0"]
+    fileprivate var _symmetry_SwiftTLATestingTests: [String: ValueSymmetryRecord] {
+        let facts = ValueSymmetryRecord(enums: [], texts: [])
+        return ["StaleCounter": facts, "StaleGateRecordFixtures.swift:StaleCounter:0": facts]
     }
 }
 

@@ -155,7 +155,6 @@ for (model, identity) in result.declarations {
 }
 if refused > 0 { exit(1) }
 if let record, let module {
-    let names = result.declarations.map(\.record.key).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
     // A client that reopens the sources must compare the exact inputs of this build.
     // Swift requires distinct basenames within each module, including imported libraries.
     var digests: [String: String] = [:]
@@ -209,7 +208,6 @@ if let record, let module {
         \(result.enabledDeclarations(module: module))
         extension SwiftTLAGateRecord {
             \([judged, templates].filter { !$0.isEmpty }.joined(separator: "\n    "))
-            nonisolated var _record_\(module): [Swift.String] { [\(names)] }
             nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
                 [\(symmetries.isEmpty ? ":" : symmetries)]
             }
