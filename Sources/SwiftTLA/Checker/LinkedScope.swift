@@ -75,8 +75,7 @@ struct LinkedScope: Sendable {
 
     init<M: SystemMemberMachine>(node: LinkedNode, machine: M, children: LinkedSearch, limit: Int) throws {
         guard let code = ReductionIdentity.runningCode, let digest = M._compiledSwiftDigest, !digest.isEmpty,
-              let settings = try machine._reductionConfiguration(),
-              MemberIDPools.current.sent.isEmpty else { throw LinkedPlanError.unsupported }
+              let settings = try machine._reductionConfiguration() else { throw LinkedPlanError.unsupported }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         self.encoder = encoder
@@ -92,7 +91,7 @@ struct LinkedScope: Sendable {
         let operations = node.route?.operations ?? (machine is any LinkedProvider ? Set(M._inputNames.values) : nil)
         let identity = Identity(code: code, implementation: digest, configuration: try fields(settings),
                                 selection: node.selection.sorted(), operations: operations?.sorted(),
-                                discarded: node.discarded.sorted(), copies: node.copies, bounds: MemberIDPools.current.bounds,
+                                discarded: node.discarded.sorted(), copies: node.copies, bounds: node.bounds,
                                 starts: Set(starts).sorted { $0.lexicographicallyPrecedes($1) },
                                 children: try children.dependencies())
         key = try encoder.encode(identity)

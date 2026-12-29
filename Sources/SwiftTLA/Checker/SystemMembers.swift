@@ -50,7 +50,7 @@ public protocol SystemMemberMachine: StateMachine {
     /// Process obligations exist before a dictionary has any live copies.
     /// Only projection predicates read the concrete before/after values.
     @_documentation(visibility: internal)
-    static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Identity, Action>]
+    static func _memberFairness(configuration: Configuration, pools: MemberIDPools) throws -> [MachineFairnessCondition<Identity, Action>]
     /// Names in the flat formal projection, available even if no live value exists.
     @_documentation(visibility: internal)
     static var _formalFieldNames: [String] { get }
@@ -284,7 +284,7 @@ public protocol SystemSpecification: Sendable {
     static func _networkRoots(_ parts: SystemModels) throws -> [Model]
     static func _receive(_ response: any Sendable, address: LinkedReturnAddress, on model: inout Model) throws
     /// Enumerate outside inputs in declaration and domain order. An owner with none emits an empty visitor.
-    static func _visitOwnerInputs(_ model: Model, _ visit: (Action) throws -> Void) throws
+    static func _visitOwnerInputs(_ model: Model, pools: MemberIDPools, _ visit: (Action) throws -> Void) throws
     /// Check just an explicit external binding. Internal calls bypass external argument domains.
     static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool
     static func _ownerFinished(_ model: Model) -> Bool
@@ -1241,7 +1241,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>]
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
-    let fairness: @Sendable (Spec.Configuration, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
+    let fairness: @Sendable (Spec.Configuration, MemberIDPools, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
     let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
     let describe: @Sendable (SystemMemberState, String) throws -> [String]
@@ -1377,10 +1377,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         temporalIds = { _, _ in [:] }
         // A fair turn of one copy does not discharge another copy's obligation.
-        fairness = { _, index in
+        fairness = { _, pools, index in
             guard Machine._systemInsideStepCount > 0 else { return [] }
-            let conditions = try Machine._memberFairness(configuration: EmptyModelConfiguration())
-            return _memberIDPool(MemberID<Machine.SystemModel>.self).flatMap { id in
+            let conditions = try Machine._memberFairness(configuration: EmptyModelConfiguration(), pools: pools)
+            return pools.ids(of: MemberID<Machine.SystemModel>.self).flatMap { id in
                 conditions.map { condition -> MachineFairnessCondition<SystemSnapshot, Spec.Action> in
                     let matches = condition.matches
                     // Without a projection of its own, a step makes progress when it changes any variable of the
@@ -1571,9 +1571,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let ids = try state.machine(as: Machine.self).temporalPropertyIds(checking: own(checking))
             return Dictionary(ids.map { (property($0.key), $0.value) }) { first, _ in first }
         }
-        fairness = { settings, index in
+        fairness = { settings, pools, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
-            return try Machine._memberFairness(configuration: configuration(settings)).map { condition -> Condition in
+            return try Machine._memberFairness(configuration: configuration(settings), pools: pools).map { condition -> Condition in
                 let matches = condition.matches
                 // Without a projection of its own, a step makes progress when it changes any variable of the system,
                 // as the export's WF_vars says: an owned member or a queued output counts as well as this member.

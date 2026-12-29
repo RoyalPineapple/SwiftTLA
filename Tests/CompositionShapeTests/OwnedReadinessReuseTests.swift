@@ -219,7 +219,7 @@ struct OwnedReadinessReuseTests {
         let owner = Owner(members: parts, configuration: child.snapshot.configuration,
                           owner: NetworkOwner(SerialSites(parts)))
         let state = SystemMemberState(owner)
-        let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false,
+        let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false, bounds: [:],
                               selection: [], children: [], reason: nil) { value, _ in
             let machine = try value.machine(as: Owner.self)
             return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle)
@@ -595,7 +595,7 @@ private struct CountedTree: _LinkedComposable {
 }
 
 private enum Polling: SystemSpecification {
-    static func _visitOwnerInputs(_ model: Model, _ visit: (Action) throws -> Void) throws {
+    static func _visitOwnerInputs(_ model: Model, pools _: MemberIDPools, _ visit: (Action) throws -> Void) throws {
         if model.admission != nil { try visit(3) }
     }
     static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool {
@@ -681,7 +681,7 @@ private protocol PollingNetwork: SystemSpecification where Model == SerialSites,
     Property == Polling.Property, SystemEffects == NoWiredEffects {}
 
 extension PollingNetwork {
-    static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+    static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
     static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "LinkedPolling" }

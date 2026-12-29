@@ -206,10 +206,8 @@ package struct LinkedSearch: Sendable {
         guard awaitingCopies else { return try key(snapshot) }
         var started = false
         let members = snapshot.members
-        try MemberIDPools.$current.withValue(snapshot.configuration.pools) {
-            try bindCopies(in: members, limit: limit) {
-                if !started { started = true; report?(.began) }
-            }
+        try bindCopies(in: members, limit: limit) {
+            if !started { started = true; report?(.began) }
         }
         if started { report?(.finished(self)) }
         return try reduced ? key(snapshot, members: members) : snapshot
@@ -509,10 +507,7 @@ extension CheckRequest {
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { expectations[$0.element] == nil ? nil : $0.offset })
         let snapshots = initial.compactMap { $0.snapshot as? SystemSnapshot }
         guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
-        guard let first = snapshots.first else { return try LinkedSearch() }
-        return try MemberIDPools.$current.withValue(first.configuration.pools) {
-            let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: maximumStates, storage: storage, workers: workers, observe: observe)
-        }
+        let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
+        return try LinkedSearch(nodes, reason: reason, limit: maximumStates, storage: storage, workers: workers, observe: observe)
     }
 }

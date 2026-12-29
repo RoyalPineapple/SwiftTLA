@@ -324,14 +324,12 @@ extension SystemMachine {
                     }
                 }
             }
-            try withIDPools {
-                if source != .roster {
-                    guard let selected else { throw SystemMachineError.memberMismatch }
-                    if source == .external, try !_acceptsArguments(selected) { return }
-                    return try offer(selected)
-                }
-                try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), offer)
+            if source != .roster {
+                guard let selected else { throw SystemMachineError.memberMismatch }
+                if source == .external, try !_acceptsArguments(selected) { return }
+                return try offer(selected)
             }
+            try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), pools: snapshot.configuration.pools, offer)
         }
 
         func turns<Root: _LinkedComposable>(_ root: Root) throws {

@@ -330,17 +330,7 @@ extension SystemMachine: ActorMachine {
     public typealias Gateway = Spec.Gateway
 
     public func _acceptsArguments(_ action: Action) throws -> Bool {
-        try withSentIDs(action) {
-            try withIDPools { try Spec._acceptsArguments(action, on: snapshot._model(as: Spec.Model.self)) }
-        }
-    }
-
-    func withSentIDs<Result>(_ action: Action, _ body: () throws -> Result) throws -> Result {
-        guard !Self._systemCopyRoles.isEmpty, snapshot.configuration.pools.sizes.isEmpty,
-              let call = try? Self._systemFormalCall(for: action) else { return try body() }
-        var pools = MemberIDPools()
-        pools.sent = call.arguments
-        return try MemberIDPools.$current.withValue(pools, operation: body)
+        try Spec._acceptsArguments(action, on: snapshot._model(as: Spec.Model.self))
     }
 
     public func enabledActions() throws -> [Action] {

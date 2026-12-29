@@ -71,7 +71,7 @@ package final class LinkedCapture<Machine: StateMachine> {
             return SystemMemberState(typed)
         }
         let route = SystemLink(role: "", producers: [], receives: true, handler: nil, dropped: [], capacity: 1, operations: names)
-        node = LinkedNode(path: "", index: 0, starts: starts, route: route, copies: false,
+        node = LinkedNode(path: "", index: 0, starts: starts, route: route, copies: false, bounds: [:],
                           selection: selection, children: [], reason: nil) { state, positions in
             let machine = try state.machine(as: M.self)
             let properties = Array(M.Property.allCases)

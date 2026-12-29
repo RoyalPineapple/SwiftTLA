@@ -169,15 +169,20 @@ struct SettleCheckTests {
 
     @Test("An input that adds copies starts a new run: the round robin keeps each turn fair within it")
     func copiesAddedByInput() throws {
-        var pools = MemberIDPools()
-        pools.sizes[ObjectIdentifier(CopyTicker.self)] = 2
-        let room = try TickerRoom.Interleaving.makeMachine()
-        let verdict = try MemberIDPools.$current.withValue(pools) {
-            try TickerRoom.Interleaving._checkSettling(from: [room], maximumStates: 5_000)
-        }
+        let starts = try TickerRoom.Interleaving.initialMachines(configuration: .init(), copies: ["tickers": 2])
+        let room = try #require(starts.first)
+        let ids = MemberID<CopyTicker>.pool(3)
+        #expect(try room.inputCandidates() == [.add(id: ids[0]), .add(id: ids[1])])
+        #expect(try !room.isEnabled(.add(id: ids[2])))
+        let verdict = try TickerRoom.Interleaving._checkSettling(from: starts, maximumStates: 5_000)
         if case .runsForever = verdict { Issue.record("The ticker copies were judged to run for ever") }
-        var app = room
-        try MemberIDPools.$current.withValue(pools) { try app.send(.add(id: MemberID<CopyTicker>.pool(2)[0])) }
+
+        var app = try TickerRoom.Interleaving.makeMachine()
+        #expect(try app.isEnabled(.add(id: ids[2])))
+        try app.send(.add(id: ids[2]))
+        #expect(try app._systemModelForStep().tickers[ids[2]]?.stopped == true)
+        #expect(try !app.isEnabled(.add(id: ids[2])))
+        #expect(try room.inputCandidates() == [.add(id: ids[0]), .add(id: ids[1])])
     }
 
     @Test("A model whose input changes nothing still has an input: its process that loops from the start is found")

@@ -98,6 +98,7 @@ struct LinkedNode: Sendable {
     var starts: [SystemMemberState]
     var route: SystemLink?
     let copies: Bool
+    let bounds: [String: Int]
     /// Positions in the member's Property.allCases, independent of the enclosing declaration.
     var selection: Set<Int>
     var discarded: Set<String> = []
@@ -207,7 +208,8 @@ extension SystemMachine: LinkedProvider {
             let waiting = member.isCopies && discovering && initial.isEmpty
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty && !waiting ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
-                                    selection: selections, discarded: discarded, children: children, reason: reason) { original, positions in
+                                    bounds: snapshot.configuration.pools.bounds, selection: selections, discarded: discarded,
+                                    children: children, reason: reason) { original, positions in
                 let selected = Set(try positions.map { index in
                     guard member.claims.properties.indices.contains(index), let claim = member.claims.properties[index] else {
                         throw LinkedPlanError.invalid

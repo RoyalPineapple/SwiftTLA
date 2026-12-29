@@ -338,13 +338,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Only a capacity rejection leaves receiver acceptance unresolved.
     enum Front: Sendable { case noRoom, refused, accepted }
 
-    /// Runs `body` with the check's id pools: a `MemberID` parameter ranges over its pool. A model held by another takes
-    /// the pools of the outermost model, which the check bounded.
-    func withIDPools<Result>(_ body: () throws -> Result) rethrows -> Result {
-        let pools = snapshot.configuration.pools.sizes.isEmpty ? MemberIDPools.current : snapshot.configuration.pools
-        return try MemberIDPools.$current.withValue(pools, operation: body)
-    }
-
     /// Static metadata describes the empty start. Each snapshot binds the same declarations to its live ids.
     static var initialLayout: SystemStepLayout {
         layout([], Spec.wires.filter { $0.bind == nil })

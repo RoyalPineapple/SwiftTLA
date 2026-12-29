@@ -49,7 +49,7 @@ public struct MemberID<Model>: TLAKey, CustomStringConvertible {
 private let memberIDCounter = Locked(0)
 
 /// How many ids a check takes each `MemberID` parameter over, by the id's model: `copies: [\.devices: 3]` gives the
-/// ids of `devices` a pool of three. The model that holds the dictionary lists its inputs inside `current`.
+/// ids of `devices` a pool of three. Each check carries its bounds on the concrete configuration.
 public struct MemberIDPools: Sendable {
     /// The size of each pool, by the model of its ids.
     var sizes: [ObjectIdentifier: Int] = [:]
@@ -57,19 +57,12 @@ public struct MemberIDPools: Sendable {
     /// a dictionary's copies are counted from the pool of their model.
     var bounds: [String: Int] = [:]
 
-    /// During admission only, enumerate the actual ids supplied by the app alongside ordinary finite arguments.
-    var sent: [TLAValue] = []
+    /// An application supplies concrete IDs and has no finite dictionary roster.
+    @_documentation(visibility: internal)
+    public static let unbounded = MemberIDPools()
 
-    @TaskLocal static var current = MemberIDPools()
-
-    init() {}
-}
-
-/// The values a check takes a `MemberID` parameter over: the pool of the id's model. A parameter of an id type needs no
-/// `@In`; the app may send any id, so every id is a member.
-@_documentation(visibility: internal)
-public func _memberIDPool<Model>(_: MemberID<Model>.Type) -> [MemberID<Model>] {
-    let pools = MemberIDPools.current
-    if let count = pools.sizes[ObjectIdentifier(Model.self)] { return MemberID.pool(count) }
-    return pools.sent.compactMap(MemberID<Model>.init(formalValue:))
+    @_documentation(visibility: internal)
+    public func ids<Model>(of _: MemberID<Model>.Type) -> [MemberID<Model>] {
+        MemberID.pool(sizes[ObjectIdentifier(Model.self)] ?? 0)
+    }
 }

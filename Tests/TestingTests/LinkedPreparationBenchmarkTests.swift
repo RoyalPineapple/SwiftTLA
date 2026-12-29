@@ -159,7 +159,7 @@ struct LinkedPreparationBenchmarkTests {
                 let route = SystemLink(role: path, producers: [], receives: true, handler: nil,
                                        dropped: [], capacity: 1, returns: true, operations: operations)
                 let node = LinkedNode(path: path, index: result.count, starts: [SystemMemberState(machine)],
-                                      route: route, copies: false, selection: selection, children: [], reason: nil) { state, positions in
+                                      route: route, copies: false, bounds: [:], selection: selection, children: [], reason: nil) { state, positions in
                     let leaf = try state.machine(as: Machine.self)
                     let checking = Set(positions.map { properties[$0] })
                     return LinkedObservation(refused: [],

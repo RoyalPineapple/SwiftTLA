@@ -125,17 +125,24 @@ extension SystemMachine {
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
-        try withSentIDs(action) {
+        var enabled = false
+        // A live caller supplies a concrete ID. A bounded check still asks
+        // whether this binding is in the check's declared roster.
+        if snapshot.configuration.pools.sizes.isEmpty, Self._isInput(action), !Self._systemCopyRoles.isEmpty {
+            try visitLive(action, inputOnly: true) { _ in
+                enabled = true
+                return false
+            }
+        } else {
             do {
-                var enabled = false
                 try visitOutcomes(for: action) { event in
                     guard case .step(let step) = event, step.visible else { return true }
                     enabled = true
                     return false
                 }
-                return enabled
             } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
         }
+        return enabled
     }
 
     // MARK: Successors
@@ -153,9 +160,7 @@ extension SystemMachine {
     func insideCandidates(from models: SystemModels, on shape: Shape) throws -> [Action] {
         var result = shape.wires.map(\.delivery)
         if Spec._ownerTurnCount > 0 {
-            try withIDPools {
-                try Spec.visitOwnerTurns(models._root(as: Spec.Model.self)) { _, action in result.append(action) }
-            }
+            try Spec.visitOwnerTurns(models._root(as: Spec.Model.self)) { _, action in result.append(action) }
         }
         let parts = models.members
         for (index, member) in Spec.members.enumerated() {
@@ -428,18 +433,19 @@ extension SystemMachine {
     /// Each wire is weakly fair: a message its receiver can take is delivered.
     /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
     public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
-        try withIDPools { try Self._memberFairness(configuration: configuration) }
+        try Self._memberFairness(configuration: configuration, pools: snapshot.configuration.pools)
     }
 
     @_documentation(visibility: internal)
-    public static func _memberFairness(configuration: Spec.Configuration) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
+    public static func _memberFairness(configuration: Spec.Configuration, pools: MemberIDPools) throws
+        -> [MachineFairnessCondition<SystemSnapshot, Action>] {
         let members = Spec.members
         let all = Spec.wires.flatMap { wire -> [SystemWire<Spec>] in
             guard let bind = wire.bind else { return [wire] }
             // The copies in one dictionary are the ids of their model's pool, whichever path bounded it.
             let role = members[wire.linkedMember].role
             let model = Self._systemCopyRoles.first { $0.role == role }?.model
-            let count = model.flatMap { MemberIDPools.current.sizes[$0] } ?? 0
+            let count = model.flatMap { pools.sizes[$0] } ?? 0
             return (0..<count).map { bind($0 + 1) }
         }
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = all.map { wire in
@@ -450,7 +456,7 @@ extension SystemMachine {
         }
         conditions += try Spec._ownerFairness(configuration)
         for (index, member) in members.enumerated() {
-            conditions += try member.fairness(configuration, index)
+            conditions += try member.fairness(configuration, pools, index)
         }
         return conditions
     }
