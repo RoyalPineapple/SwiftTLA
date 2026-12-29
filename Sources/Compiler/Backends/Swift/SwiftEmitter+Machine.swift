@@ -487,7 +487,7 @@ extension SwiftEmitter {
                 nextSafeAction: "Declare '\(action.renderedName)' as an @Action method or a turn of the process function, "
                     + "with one parameter for each argument.")
         }
-        declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments)
+        declarations += try enabledDeclarations(configurationParameters: appendedParameters)
         try appendPublicActionMembers(to: &declarations, domains: &domains, parameters: appendedParameters, arguments: appendedArguments)
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations()
@@ -1537,12 +1537,15 @@ extension SwiftEmitter {
         return try nativeDeclarations(Array(Set(declarations)).sorted().joined(separator: "\n"))
     }
 
-    mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String) throws -> [DeclSyntax] {
+    mutating func enabledDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
         guard !enabledActionIDs.isEmpty else { return [] }
         var declarations: [DeclSyntax] = []
         for index in program.behavior.enabledActionIndices {
             let action = program.behavior.actions[index]
             guard enabledActionIDs.contains(action.id) else { continue }
+            guard let api = model.api.actions.first(where: { $0.compiledAction == action.id }) else {
+                throw unsupported("enabledness of an action without a native binding")
+            }
             let unary = action.bindings.count == 1
             let selectionParameter = try unary ? ", for selected: \(swiftType(program.bindingTypes[action.bindings[0].binder]!))? = nil" : ""
             var loops = ""
@@ -1562,15 +1565,11 @@ extension SwiftEmitter {
                 let name = binder(binding.binder)
                 loops += "for \(name) in \(domain) {\n"
                 closing += "}\n"
-                arguments.append("\(name): \(name)")
+                let parameter = api[binding.binder]
+                if parameter.isPublic { arguments.append(parameter.argumentPrefix + name) }
             }
-            let extra = arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", ")
-            let visit = "_visitSuccessors\(action.id.ordinal)(from: state\(extra)\(configurationArguments))"
-            let step = """
-                var enabled = false
-                try \(visit) { _, _ in enabled = true }
-                if enabled { return true }
-                """
+            let extra = arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"
+            let step = "if try state._hasOutcome(for: .\(api.swiftIdentifier)\(extra)) { return true }"
             // One selected argument is tested against the domain; only a search for any argument walks it.
             var selectedStep = ""
             if let selectedMembership {
@@ -1971,7 +1970,7 @@ extension SwiftEmitter {
         \(entry)
         let _model = state
         \(opening.joined(separator: "\n"))
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion){ \(call) }\(visitor)
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion)resuming: _cursor, { \(call) }\(visitor)
             \(destination)
             let candidate = \(successor)\(waits)
             try visit(\(visited))
@@ -1991,7 +1990,7 @@ extension SwiftEmitter {
         let start = "from state: Self\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters)"
         let request = isServiceReply(action.id) ? ", _request: (\(nativeStringType)) throws -> SwiftTLA.ServiceCalls?" : ""
         return DeclSyntax(stringLiteral: """
-        private static func _visitSuccessors\(action.id.ordinal)(\(start)\(request),
+        private static func _visitSuccessors\(action.id.ordinal)(\(start)\(request), resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                       _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             \(body)
         }
@@ -2106,7 +2105,7 @@ extension SwiftEmitter {
             let request = isServiceReply(action.id) ? ", _request: _request" : ""
             visitorCases.append("""
             case \(label):
-                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart)\(request), visit)
+                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart)\(request), resuming: _cursor, visit)
             """)
             if model.directOwner && !inputs.contains(api.compiledAction) { continue }
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
@@ -2215,7 +2214,7 @@ extension SwiftEmitter {
         """ : "")
         \(sentByHolder)
         \(replyTransport)
-        private func _visitOutcomes(for action: Action\(request),
+        private func _visitOutcomes(for action: Action\(request), resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                     _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 \(visitorCases.joined(separator: "\n"))
@@ -2225,12 +2224,11 @@ extension SwiftEmitter {
             \(admitCases.isEmpty ? "" : "guard \(admits) else { return false }")
             return try _hasOutcome(for: action)
         }
+        @_documentation(visibility: internal)
+        public static var _readsEnabledness: \(nativeBoolType) { \(!enabledActionIDs.isEmpty) }
         private func _hasOutcome(for action: Action) throws -> \(nativeBoolType) {
-            do {
-                try _visitOutcomes(for: action\(checking)) { _, _ in throw _StopSuccessorTraversal() }
-                return false
-            } catch is _StopSuccessorTraversal {
-                return true
+            try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+                try _visitOutcomes(for: action\(checking), accept)
             }
         }
         public func actionCandidates() throws -> [Action] {
@@ -2245,7 +2243,9 @@ extension SwiftEmitter {
                     var callbackFailed = false
                     do {
                         \(selectedAdmission)
-                        try _visitOutcomes(for: action\(checking), { next, reply in
+                        try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                            try _visitOutcomes(for: action\(checking), resuming: cursor, accept)
+                        }, { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
                                 guard try visit(.step(.init(action: action, successor: next, outputs: \(effects),

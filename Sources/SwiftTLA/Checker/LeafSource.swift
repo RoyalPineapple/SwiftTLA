@@ -1,0 +1,88 @@
+/// Each binding is a distinct action and its concrete arguments. The authored
+/// domain removes duplicate arguments, never duplicate successful choice arms.
+struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
+    enum Demand: Sendable {
+        case first(Machine, TransitionEffectObservation?, ChoiceScript.Run)
+        case answered(Bool)
+
+        var enabled: Bool {
+            switch self {
+            case .first: true
+            case .answered(let result): result
+            }
+        }
+    }
+
+    let machine: Machine
+    let order: PendingOrder
+    let bindings = Locked<[Machine.Action: Demand]>([:])
+
+    static func collecting(_ value: Machine) -> Self? {
+        guard let source = _AuthoredEnabledness.owner as? Self,
+              ChoiceScript.selected == nil, ChoicePicker.picking == nil, !_AuthoredAssertions.live,
+              source.machine.snapshot == value.snapshot, source.machine.hasSameConfiguration(as: value) else { return nil }
+        return source
+    }
+}
+
+/// A generated leaf hands its suspended choice script back to the same
+/// authored operation. No cursor is exposed on the model or its identity.
+@_documentation(visibility: internal)
+public struct _AuthoredCursor {
+    @usableFromInline let script: ChoiceScript
+    private enum Found: Error { case first }
+
+    public static func enabled<Machine: StateMachine>(
+        on machine: Machine, for action: Machine.Action,
+        _ produce: ((Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
+    ) throws -> Bool {
+        let source = LeafSource.collecting(machine)
+        if let answer = source?.bindings.withLock({ $0[action]?.enabled }) { return answer }
+        do {
+            try produce { next, reply in
+                if let source {
+                    guard let script = ChoiceScript.current else { throw ExplorationError.configurationMismatch }
+                    let run = script.run.withLock { $0 }
+                    source.bindings.withLock { $0[action] = .first(next, reply, run) }
+                }
+                throw Found.first
+            }
+            source?.bindings.withLock { $0[action] = .answered(false) }
+            return false
+        } catch Found.first {
+            return true
+        }
+    }
+
+    public static func visit<Machine: StateMachine>(
+        on machine: Machine, for action: Machine.Action, selected: Bool,
+        _ produce: (_AuthoredCursor?, (Machine, TransitionEffectObservation?) throws -> Void) throws -> Void,
+        _ visit: (Machine, TransitionEffectObservation?) throws -> Void
+    ) throws {
+        guard let source = LeafSource.collecting(machine), !selected || source.order == .sampled else {
+            return try produce(nil, visit)
+        }
+        if let demand = source.bindings.withLock({ $0[action] }) {
+            switch demand {
+            case .answered(false): return
+            case .answered(true): throw ExplorationError.configurationMismatch
+            case .first(let next, let reply, let run):
+                source.bindings.withLock { $0[action] = .answered(true) }
+                let script = ChoiceScript()
+                script.run.withLock { $0 = run }
+                try ChoiceScript.$current.withValue(script) { try visit(next, reply) }
+                if script.advance() { try produce(Self(script: script), visit) }
+            }
+        } else {
+            var enabled = false
+            try produce(nil) { next, reply in
+                if !enabled {
+                    enabled = true
+                    source.bindings.withLock { $0[action] = .answered(true) }
+                }
+                try visit(next, reply)
+            }
+            if !enabled { source.bindings.withLock { $0[action] = .answered(false) } }
+        }
+    }
+}

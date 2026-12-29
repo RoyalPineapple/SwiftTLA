@@ -7,7 +7,13 @@ struct PendingSource<Machine: StateMachine>: Sendable {
 
     init(_ machine: Machine, order: PendingOrder = .declared) {
         self.machine = machine
-        binding = (machine as? any CollectingOwner)?.enablednessBinding(order: order)
+        if let owner = machine as? any CollectingOwner {
+            binding = owner.enablednessBinding(order: order)
+        } else if (Machine.self as? any GeneratedModelMachine.Type)?._readsEnabledness == true {
+            binding = .owned(LeafSource(machine: machine, order: order))
+        } else {
+            binding = nil
+        }
     }
 
     var hasOwner: Bool { binding != nil }

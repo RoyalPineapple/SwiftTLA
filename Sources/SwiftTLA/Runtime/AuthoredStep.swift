@@ -9,15 +9,15 @@ import Synchronization
 @_documentation(visibility: internal)
 @inlinable
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, sites: [AuthoredBranchLocation]? = [],
+    of model: Model, sites: [AuthoredBranchLocation]? = [], resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model) throws -> Void,
     _ visit: (Model) throws -> Void
 ) throws {
     guard !_AuthoredAssertions.live else {
-        return try forEachSuccessor(of: model, body, visit)
+        return try forEachSuccessor(of: model, resuming: cursor, body, visit)
     }
     let log = _AuthoredAssertions(sites: sites)
-    try forEachSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
+    try forEachSuccessor(of: model, resuming: cursor, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
 }
 
 /// Marks one call of an author's method. The machine writes `try _authoredStep(model.method())` for every method:
@@ -117,17 +117,17 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, caller
 @_documentation(visibility: internal)
 @inline(never)
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, sites: [AuthoredBranchLocation]? = [],
+    of model: Model, sites: [AuthoredBranchLocation]? = [], resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model) throws -> Void,
     said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
     let requests = { (model: Model, requests: [_AuthoredRequest]) in try visit(model, requests.map(\.output)) }
     guard !_AuthoredAssertions.live else {
-        return try _forEachAuthoredSuccessor(of: model, body,
+        return try _forEachAuthoredSuccessor(of: model, resuming: cursor, body,
                                          said: said, requests: requests)
     }
     let log = _AuthoredAssertions(sites: sites)
-    try _forEachAuthoredSuccessor(of: model,
+    try _forEachAuthoredSuccessor(of: model, resuming: cursor,
                                   { model in try _checkingAssertions(log) { try body(&model) } },
                                   said: said, requests: requests)
 }
@@ -135,12 +135,12 @@ public func _forEachAuthoredSuccessor<Model>(
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
 /// itself said belongs to its own role.
 func _forEachAuthoredSuccessor<Model>(
-    of model: Model, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil,
+    of model: Model, continuingOutput: Bool = false, receiving: ReceiverDemand? = nil, resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
     requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog(receiving: receiving)
-    try forEachSuccessor(of: model, continuingOutput: continuingOutput, { model in
+    try forEachSuccessor(of: model, continuingOutput: continuingOutput, resuming: cursor, { model in
         // Discard any requests left by a refused attempt. Arrival claims run outside the recording scope.
         _ = log.takeRequests()
         _ = log.takeFailure()
@@ -327,7 +327,6 @@ public func _assertionHolds<Model>(
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     enum Binding: Sendable {
-        case action(@Sendable (Any) throws -> Bool)
         case owned(any CollectedEnabledness)
         // The compiler verifies that this question precedes the first write.
         case inPlace(@Sendable (Any, Any) throws -> Bool, owner: (any CollectedEnabledness)?)
@@ -339,7 +338,7 @@ enum _AuthoredEnabledness {
         switch current {
         case .owned(let owner): owner
         case .inPlace(_, let owner): owner
-        case .action, nil: nil
+        case nil: nil
         }
     }
 }
@@ -364,12 +363,12 @@ public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
 public func _withAuthoredEnabledness<Action, Result>(
     _ answer: @escaping @Sendable (Action) throws -> Bool, _ body: () throws -> Result
 ) rethrows -> Result {
-    try _AuthoredEnabledness.$current.withValue(.action { action in
+    try _AuthoredEnabledness.$current.withValue(.inPlace({ action, _ in
         guard let action = action as? Action else {
             preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
         }
         return try answer(action)
-    }, operation: body)
+    }, owner: _AuthoredEnabledness.owner), operation: body)
 }
 
 /// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
@@ -378,7 +377,6 @@ public func _withAuthoredEnabledness<Action, Result>(
 public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
     do {
         switch _AuthoredEnabledness.current {
-        case .action(let answer): return try answer(action)
         case .inPlace(let answer, _): return try answer(action, model)
         case .owned, nil: break
         }

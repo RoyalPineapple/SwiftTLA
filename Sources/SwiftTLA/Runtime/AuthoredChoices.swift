@@ -8,7 +8,7 @@
 /// A generated machine steps through this function, so the step it checks is the author's compiled method.
 @inlinable
 func forEachSuccessor<Model>(
-    of state: Model, continuingOutput: Bool = false,
+    of state: Model, continuingOutput: Bool = false, resuming cursor: _AuthoredCursor? = nil,
     _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
     let sender = continuingOutput ? ChoiceScript.current : nil
@@ -18,7 +18,7 @@ func forEachSuccessor<Model>(
     // A nested enabledness probe has its own choices, outside the recorded outer action.
     let selected = picker == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
     try selected?.beginRecordedAttempt()
-    let script = sender ?? selected ?? ChoiceScript(picker: picker, single: ChoiceScript.current?.single == true)
+    let script = cursor?.script ?? sender ?? selected ?? ChoiceScript(picker: picker, single: ChoiceScript.current?.single == true)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
