@@ -177,31 +177,42 @@ struct LocalLifetimeTests {
         let first = caller(7, process: 1)
         let second = caller(7, process: 2)
         var server = LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second])
-        var requests = SwiftTLA.Mailbox<LeasePool.Call>(capacity: 2)
+        var driver = StockDriver(receiver: UnitStock(), inbox: .init(capacity: 2),
+                                 outbox: .init(capacity: 1), offers: [.take], tickets: [1, 2, 3])
+        let deliver = try #require(driver._turnList.first { StockDriver._linkedName($0) == "deliver" })
         let a = try server.reserve(1, for: first)
         let b = try server.reserve(2, for: second)
-        requests.append(a)
-        requests.append(b)
-        let held = try requests.current()
+        try driver.post(.take, ticket: a.address.ticket)
+        try driver.post(.take, ticket: b.address.ticket)
+        let held = try driver.inbox.current()
         server.close()
-        #expect(!server.reusable)
+        driver.close()
+        #expect(!server.reusable && !driver.reusable)
         #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first) }
-        #expect(held == a)
-        #expect(requests.pending == [a, b])
-        var replies = SwiftTLA.Mailbox<LeasePool.Call>(capacity: 1)
+        #expect(held.ticket == a.address.ticket)
+        #expect(driver.inbox.pending.map(\.ticket) == [1, 2])
         for expected in [a, b] {
-            let admitted = try requests.current()
-            #expect(admitted == expected)
-            requests.removeFirst()
-            replies.append(admitted)
-            #expect(!server.reusable)
-            let saved = try replies.current()
-            replies.removeFirst()
-            #expect(try server.consume(saved) == .resume)
+            let delivered = driver._take(deliver)
+            try #require(delivered)
+            #expect(throws: Refusal(reason: "receiver closed")) { try driver.post(.take, ticket: 3) }
+            #expect(!server.reusable && !driver.reusable)
+            if expected == a {
+                let declined = driver._take(deliver)
+                #expect(!declined)
+                #expect(driver.inbox.pending.map(\.ticket) == [2])
+            }
+            guard case .reply(let ticket, .take(let result)) = try driver.drain() else {
+                Issue.record("The retiring receiver lost an addressed reply")
+                return
+            }
+            #expect(ticket == expected.address.ticket)
+            #expect(result == (expected == a ? 1 : 0))
+            #expect(try server.consume(expected) == .resume)
             #expect(server.reusable == (expected == b))
+            #expect(driver.reusable == (expected == b))
         }
         #expect(server.pending.isEmpty)
-        #expect(requests.pending.isEmpty && replies.pending.isEmpty)
+        #expect(driver.inbox.pending.isEmpty && driver.outbox.pending.isEmpty)
     }
 }
 
