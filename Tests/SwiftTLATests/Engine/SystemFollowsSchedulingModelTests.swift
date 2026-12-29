@@ -34,7 +34,7 @@ struct SystemFollowsSchedulingModelTests {
         -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
-            return try wire.receiverBindings(system.snapshot.models, front: system.snapshot.queues[number - 1].pending.first)
+            return try wire.receiverBindings(system.snapshot.models, queue: system.snapshot.physicalQueues[number - 1])
         }
         var rest = number - Spec.wires.count
         for (box, member) in Spec.members.enumerated() {
@@ -55,13 +55,13 @@ struct SystemFollowsSchedulingModelTests {
     /// (zero: none).
     private static func answers<Spec: SystemSpecification>(_ system: SystemMachine<Spec>) throws
         -> [(taken: Bool, reply: Int)] {
-        let empty = Spec.wires.map { SwiftTLA.Mailbox<TransitionEffectObservation>(capacity: $0.capacity) }
+        let empty = Spec.wires.map { $0.empty() }
         return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
             let taken = try insideSteps(system, number)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
             var leases = system.snapshot.leases
             let routed = try #require(try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires, leases: &leases))
-            let sent = routed.queues.map(\.pending.count)
+            let sent = routed.queues.map(\.count)
             try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
             return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
         }

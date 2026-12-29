@@ -87,7 +87,7 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
             guard let slot = actual.firstIndex(where: {
                 $0.declaration == wires[wire.declaration] && $0.copyNumber == wire.copyNumber
             }) else { throw SystemMachineError.memberMismatch }
-            return Mailbox(capacity: wire.capacity, pending: source.physicalQueues[slot].pending)
+            return source.physicalQueues[slot].resized(to: wire.capacity)
         }
         let installed = try Target.updatedOwner(owner, stored, start.snapshot.configuration)
         return SystemMachine<Target>(members: stored, queues: queues,

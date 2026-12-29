@@ -2,7 +2,7 @@ extension Driver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, request: Request, room: Int,
+        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, room: Int,
         action: (M.StepInput) throws -> Receiver.Action,
         admits: (Receiver.Action, M) -> Bool,
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
@@ -13,13 +13,14 @@ extension Driver {
         // Already committed publications remain in their original FIFO.
         let outbox = Mailbox<Publication>(capacity: min(room, LinkSlots.uncountable - 1))
         var capacityRejected = false
+        guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
         let selected = try action(request.input)
         let receiver = try machine._systemModelForStep()
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
         guard Receiver.withSuppliedIDs(selected, bounded: !MemberIDPools.current.sizes.isEmpty,
                                        { admits(selected, receiver) }) else { return }
-        let start = Self(receiver: receiver, inbox: .init(capacity: 1, pending: [request]),
+        let start = Self(receiver: receiver, inbox: inbox,
                          outbox: outbox, offers: [], tickets: [])
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
@@ -68,7 +69,8 @@ extension Driver {
             } ?? []
             func complete(_ accepted: Receiver?, routed: [TransitionEffectObservation]) throws {
                 guard let accepted else { return try visit(.capacityRejected) }
-                let step = SystemBoxStep(box: box, replacing(accepted, routed + publications))
+                var step = SystemBoxStep(box: box, replacing(accepted, routed + publications))
+                step.inbox = committed.inbox
                 let nested = taken.isEmpty ? [:] : [box: TurnReceipt(taken: taken, inside: nil, outputs: publications)]
                 try visit(.step(step, nested: nested))
             }

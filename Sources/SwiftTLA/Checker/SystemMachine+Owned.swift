@@ -49,7 +49,7 @@ extension SystemMachine {
         let context = SystemModels(members: [], configuration: configuration, supplied: Spec._bindings)
         let members = try Spec.store(model, into: context)
         let owner = try Spec.updatedOwner(NetworkOwner(model), members, configuration)
-        let queues = Self.wires(for: members).map { Mailbox<TransitionEffectObservation>(capacity: $0.capacity) }
+        let queues = Self.wires(for: members).map { $0.empty() }
         return Self(members: members, queues: queues, configuration: configuration, owner: owner)
     }
 }

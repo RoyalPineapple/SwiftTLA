@@ -17,7 +17,8 @@ extension SystemMemberMachine {
 extension SystemWire {
     func receiverBindings(_ models: SystemModels, front: TransitionEffectObservation?) throws -> [SystemBoxStep] {
         var results: [SystemBoxStep] = []
-        try visitReceiver(models, front: front, room: LinkSlots.uncountable) { event in
+        let queue = SwiftTLA.Mailbox(capacity: 1, pending: front.map { [$0] } ?? [])
+        try visitReceiver(models, from: queue, room: LinkSlots.uncountable) { event in
             if case .step(let step, _, _, _) = event { results.append(step) }
         }
         return results

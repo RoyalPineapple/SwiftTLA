@@ -45,8 +45,9 @@ extension SystemMachine {
 
     func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine {
-        let step = try Self.returnStep(message, to: address, through: boxes, models: snapshot.models)
-        var members = snapshot.members
+        let models = snapshot.models
+        let step = try Self.returnStep(message, to: address, through: boxes, models: models)
+        var members = models.members
         for change in step.members { members[change.box] = change.member }
         return Self(members: members, queues: snapshot.physicalQueues, configuration: snapshot.configuration,
                     owner: try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration), leases: snapshot.leases)
@@ -57,13 +58,13 @@ extension SystemSpecification {
     /// A removed copy may have no inbox, or its wires may already have disappeared.
     /// Its declaration still names every service to which it could have sent a call.
     static func retireCopy(_ reset: TransitionEffectObservation, wires: [SystemWire<Self>],
-                           queues: inout [Mailbox<TransitionEffectObservation>], leases: inout LinkedLeases,
+                           queues: inout [any WireMailbox], leases: inout LinkedLeases,
                            outputs: inout [TransitionEffectObservation]) throws {
         guard let number = reset.copyNumber,
               let box = members.firstIndex(where: { $0.isCopies && reset.baseName == LinkedDoorSend.effectName($0.role) })
         else { throw SystemMachineError.memberMismatch }
         for index in wires.indices where wires[index].linkedMember == box && wires[index].copyNumber == number {
-            queues[index] = Mailbox(capacity: wires[index].capacity)
+            queues[index] = wires[index].empty()
         }
         for binding in _bindings where binding.box == box {
             let path = [LinkedReturnAddress.Hop(role: members[box].role, requirement: binding.requirement, copy: number)]

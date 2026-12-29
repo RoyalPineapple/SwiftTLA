@@ -56,9 +56,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         // The message carries the action itself; its checked fields are the action's name and its values.
         guard !_CheckedSubject<Member>._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
-        let fields = [OutputField("action", TLAValue.string(call.name))]
-            + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
-        var message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)
+        var message = TransitionEffectObservation.door(action, named: role, call: call)
         message.copyNumber = copyNumber
         _ = _recordAuthoredEffect(message, callerCopy: callerCopy, arriving: nil)
     }

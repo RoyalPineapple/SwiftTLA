@@ -98,17 +98,17 @@ struct LinkedLeases: Sendable {
 
     /// Reports and formal identity expose the original route marked retired.
     /// No mailbox is rewritten by a removal or inspected to admit a call.
-    func project(_ queues: [Mailbox<TransitionEffectObservation>]) -> [Mailbox<TransitionEffectObservation>] {
-        guard endpoints.values.contains(where: { !$0.calls.retired.isEmpty }) else { return queues }
-        return queues.map { queue in
-            var pending = queue.pending
-            for index in pending.indices {
-                if let call = pending[index].lease, disposition(call) == .retire {
-                    pending[index].address?.retired = true
-                }
-            }
-            return Mailbox(capacity: queue.capacity, pending: pending)
-        }
+    func project(_ message: TransitionEffectObservation) -> TransitionEffectObservation {
+        guard let call = message.lease, disposition(call) == .retire else { return message }
+        var marked = message
+        marked.address?.retired = true
+        return marked
+    }
+
+    func request(at endpoint: Int, ticket: Int) throws -> (LeasePool.Call, LinkedReturnAddress) {
+        guard let slot = endpoints[endpoint], let caller = slot.calls.pending[ticket],
+              let route = slot.requests[ticket] else { throw SystemMachineError.memberMismatch }
+        return (.init(address: .init(endpoint: endpoint, ticket: ticket), caller: caller), route)
     }
 
     func disposition(_ call: LeasePool.Call) -> LeasePool.Disposition {

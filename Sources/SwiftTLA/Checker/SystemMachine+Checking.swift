@@ -85,7 +85,7 @@ extension SystemMachine {
         var byOwnerChoice: [[Self]] = []
         try ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
             let members = zip(starts, taken).map { $0[$1] }
-            let queues = Self.wires(for: members).map { Mailbox<TransitionEffectObservation>(capacity: $0.capacity) }
+            let queues = Self.wires(for: members).map { $0.empty() }
             let parts = SystemModels(members: members, configuration: carried)
             for (index, model) in try Spec._networkRoots(parts).enumerated() {
                 if index == byOwnerChoice.count { byOwnerChoice.append([]) }
@@ -336,7 +336,7 @@ extension SystemMachine {
         let idle = try observing == .idle ? source.idle(models, on: shape) : nil
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
-                (wire.linkedMember, wire.carried == nil, wire.copyValue, snapshot.physicalQueues[index].pending.count)
+                (wire.linkedMember, wire.carried == nil, wire.copyValue, snapshot.physicalQueues[index].count)
             }, isIdle: idle))
     }
 
@@ -367,7 +367,7 @@ extension SystemMachine {
             violated += try member.violated(parts[index], checking, level)
         }
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
-           !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.pending.count), capacities: wires.map(\.capacity)) {
+           !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.count), capacities: wires.map(\.capacity)) {
             violated.append(overfill)
         }
         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {

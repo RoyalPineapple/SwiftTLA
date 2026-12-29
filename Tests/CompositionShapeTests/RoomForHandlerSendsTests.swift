@@ -17,14 +17,14 @@ struct RoomForHandlerSendsTests {
         let start = try Subject.makeMachine()
         let sent = try #require(try start.successors().first).machine
         let pending = try take(take(sent, receive), emit)
-        #expect(pending.snapshot.physicalQueues[0].pending.count == 2)
+        #expect(pending.snapshot.physicalQueues[0].count == 2)
         #expect(try pending.siteBindings(heard).isEmpty)
         let first = try take(take(pending, drain), heard)
-        #expect(first.snapshot.physicalQueues[0].pending.count == 3)
+        #expect(first.snapshot.physicalQueues[0].count == 3)
         let blocked = try take(first, drain)
         #expect(try blocked.siteBindings(heard).isEmpty)
         let second = try take(take(blocked, drain), heard)
-        #expect(second.snapshot.physicalQueues[0].pending.count == 3)
+        #expect(second.snapshot.physicalQueues[0].count == 3)
         let settled = try take(take(take(second, drain), drain), drain)
         #expect(try settled.successors().isEmpty)
     }

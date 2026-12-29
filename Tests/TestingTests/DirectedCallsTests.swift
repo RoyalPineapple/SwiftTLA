@@ -25,16 +25,16 @@ struct DirectedCallsTests {
         typealias Machine = MeterOwner.Interleaving
         let start = try Machine.makeMachine(configuration: .init(factor: 3))
         let sent = try advanceMeter(start)
-        let captured = try #require(sent.snapshot.physicalQueues[1].pending.first?.lease)
-        let front = try #require(sent.snapshot.physicalQueues[1].pending.first)
-        let request = try front.request(for: MeterService.self)
+        let captured = try #require(sent.snapshot.queues[1].pending.first?.lease)
+        let inbox = try #require(sent.snapshot.physicalQueues[1] as? SwiftTLA.Mailbox<Driver<MeterService>.Request>)
+        let request = try #require(inbox.pending.first)
         #expect(request.ticket == captured.address.ticket)
         #expect(try MeterService._deliveryAction(request.input) == .measure(sample: 2))
         #expect(sent.snapshot.leases.disposition(captured) == .resume)
         let served = try advanceMeter(sent)
         #expect(served.snapshot.queues.map(\.pending.count) == [2, 0])
         #expect(served.snapshot.queues[0].pending.map(\.baseName) == ["measured", "_return_measure"])
-        let batch = served.snapshot.physicalQueues[0].pending
+        let batch = served.snapshot.queues[0].pending
         try #require(batch.count == 2)
         #expect(batch[0].lease == nil)
         #expect(try batch[0].value(as: MeterService.Output.self) == .measured(value: 6))

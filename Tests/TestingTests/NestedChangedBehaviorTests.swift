@@ -40,9 +40,9 @@ struct NestedChangedBehaviorTests {
                 return
             }
             choices.insert(try relay._systemModelForStep().debug)
-            let pending = relay.snapshot.physicalQueues.flatMap(\.pending)
-            try #require(pending.count == 1)
-            let request = try pending[0].request(for: ConfiguredBoundaryChime.self)
+            let queued = relay.snapshot.physicalQueues.compactMap { $0 as? SwiftTLA.Mailbox<Driver<ConfiguredBoundaryChime>.Request> }
+            try #require(queued.count == 1 && queued[0].pending.count == 1)
+            let request = queued[0].pending[0]
             #expect(try ConfiguredBoundaryChime._deliveryAction(request.input) == .ring)
             let restored = try step.machine._systemStored(model)
             #expect(restored.snapshot == step.machine.snapshot)

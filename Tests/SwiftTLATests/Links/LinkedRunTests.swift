@@ -51,13 +51,20 @@ struct LinkedRunTests {
         #expect(try !summer.actionCandidates().contains(sent))
         let input = try HeldSummer._deliveryInput(sent)
         var accepted: [[Int]] = []
-        try Driver<HeldSummer>.visitDelivery(summer, box: 0, request: .init(ticket: nil, input: input), room: 1,
+        var inbox = SwiftTLA.Mailbox<Driver<HeldSummer>.Request>(capacity: 3)
+        inbox.append(.init(ticket: nil, input: input))
+        let second = HeldSummer.Action.sum(values: [7])
+        inbox.append(.init(ticket: nil, input: try HeldSummer._deliveryInput(second)))
+        try Driver<HeldSummer>.visitDelivery(summer, box: 0, inbox: inbox, room: 1,
             action: HeldSummer._deliveryAction, admits: { HeldSummer._deliveryAdmits($0, on: $1) },
             reply: HeldSummer._stepResponse, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
                 guard case .step(let step, _, _, _) = event else {
                     Issue.record("Unexpected delivery event")
                     return
                 }
+                let rest = try #require(step.inbox as? SwiftTLA.Mailbox<Driver<HeldSummer>.Request>)
+                try #require(rest.capacity == 3 && rest.pending.count == 1)
+                #expect(try HeldSummer._deliveryAction(rest.pending[0].input) == second)
                 let moved = try step.members[0].member.machine(as: HeldSummer.self)
                 accepted.append(try moved._systemModelForStep().values)
             }
