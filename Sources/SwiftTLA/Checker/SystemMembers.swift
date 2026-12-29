@@ -1804,32 +1804,24 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// A reply follows the exact path reserved by its caller. The receiver
     /// might have been removed while the request was waiting to be served.
     func answer(_ models: SystemModels, front: TransitionEffectObservation) throws -> SystemBoxStep {
-        guard carried == nil, let address = front.address else { throw SystemMachineError.memberMismatch }
-        try models.leases.check(front, on: endpoint)
-        let role = Spec.members[sender].role
-        let boxes = SystemMachine<Spec>.recipient(address.hops[...], service: address.service, from: role)
-        guard let call = front.lease, front.baseName == "_return_" + address.operation, let boxes,
-              boxes == call.caller.path else { throw SystemMachineError.memberMismatch }
-        switch models.leases.disposition(call) {
+        guard carried == nil, let address = front.address, let call = front.lease,
+              front.baseName == "_return_" + address.operation else { throw SystemMachineError.memberMismatch }
+        var step: SystemBoxStep
+        switch try models.leases.confirmedReply(call, at: address, on: endpoint) {
         case .invalid: throw SystemMachineError.memberMismatch
-        case .retire: return SystemBoxStep(members: [], requests: [])
-        case .resume: return try SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], models: models)
+        case .retire: step = SystemBoxStep(members: [], requests: [])
+        case .resume:
+            step = try SystemMachine<Spec>.returnStep(front, to: address, through: call.caller.path[...], models: models)
         }
+        step.acknowledging = (call, address)
+        return step
     }
 
     func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, publishingTo outbox: (any WireMailbox)?,
                        dropping omitted: Set<String>, _ visit: SystemBoxVisitor) throws {
         guard queue.count > 0 else { return }
         let front = try read(queue, 0, models.leases)
-        if let address = front.address {
-            if carried == nil {
-                guard let call = front.lease else { throw SystemMachineError.memberMismatch }
-                var step = try answer(models, front: front)
-                step.acknowledging = (call, address)
-                return try visit(.step(step))
-            }
-            try models.leases.check(front, on: endpoint)
-        }
+        if carried == nil, front.address != nil { return try visit(.step(answer(models, front: front))) }
         try deliver(models, queue, front, outbox, omitted) { event in
             guard let address = front.address, case .step(var result, let branch, let taken, let nested) = event else {
                 return try visit(event)

@@ -85,15 +85,14 @@ struct LinkedLeases: Sendable {
         try endpoints[endpoint]?.complete(call, value: original)
     }
 
-    func check(_ message: TransitionEffectObservation, on endpoint: Int) throws {
-        guard let call = message.lease, let address = message.address,
-              endpoint == call.address.endpoint, var origin = LinkedDoorSend.isDoorMessage(message)
-                ? request(call) : completion(call) else {
-            throw SystemMachineError.memberMismatch
-        }
+    /// The call already identifies the exact owner and process selected
+    /// at admission, even when that owner has since been replaced.
+    func confirmedReply(_ call: LeasePool.Call, at address: LinkedReturnAddress, on endpoint: Int) throws -> LeasePool.Disposition {
+        guard endpoint == call.address.endpoint, var origin = completion(call) else { throw SystemMachineError.memberMismatch }
         let status = disposition(call)
         origin.retired = status == .retire && address.retired
         guard status != .invalid, origin == address else { throw SystemMachineError.memberMismatch }
+        return status
     }
 
     /// Reports and formal identity expose the original route marked retired.

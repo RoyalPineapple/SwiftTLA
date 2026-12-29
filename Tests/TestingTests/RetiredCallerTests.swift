@@ -115,6 +115,13 @@ struct RetiredCallerTests {
         #expect(throws: SystemMachineError.memberMismatch) {
             _ = try outbox.answer(machine.snapshot.models, front: switched)
         }
+        let owner = original.caller
+        var wrongOwner = oldReply
+        wrongOwner.lease = .init(address: original.address, caller: LeasePool.caller(
+            path: owner.path + [0], key: owner.key, lifetime: owner.lifetime, process: owner.process, site: owner.site))
+        #expect(throws: SystemMachineError.memberMismatch) {
+            _ = try outbox.answer(machine.snapshot.models, front: wrongOwner)
+        }
         var forged = oldReply
         forged.address?.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
         #expect(forged.address?.retired == true)
