@@ -1015,6 +1015,10 @@ package struct ChoiceEnumeration {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1518,7 +1522,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f76d4234a0667d3a3d014cb8ae246f46767d58353f6502288a558096a33d2f02", _build, [])
+        return ("6976bdcb7c08627edaa72acc69e09ca7d26faa7057c5f2a0c44c4790f4f185a8", _build, [])
     }
 
     @_documentation(visibility: internal)

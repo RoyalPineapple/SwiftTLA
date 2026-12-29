@@ -1136,6 +1136,10 @@ package struct FiniteDomainOperations {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1728,7 +1732,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("2e4044966e7bfc2cd12e46dc083e2c0513433540d242b93619f8b73cc0ac8e17", _build, [])
+        return ("ad2201e459604bb9517834589323bc78bea80bc7ac2c987e31a42844649a4f09", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2271,6 +2271,10 @@ struct FairCycleSearch {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+    }
+
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
                     if case .start = action {
                         return true
@@ -3305,7 +3309,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("ee9816b60781e40ef558ed31d5753af39094d48b1b0972e7a11b848519322702", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8a2ec7dd893260579f1ca9980a5af228ca140a71afde3b8216bbf974c8a69058", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

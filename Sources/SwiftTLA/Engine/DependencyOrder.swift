@@ -1475,6 +1475,10 @@ package struct DependencyOrder {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "placeFirstReady or startCycle or extendPath or copy", isStrong: false, matches: { action in
                     if case .placeFirstReady = action {
                         return true
@@ -2070,7 +2074,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("3aad43ab744f5bca89be36869aa5b6747911293e390f9d4c176a59a9593ad9fc", _build, [])
+        return ("c32dd712ff6f4ae0f12ae6f25af665151833ce34465f05144b433638c7c1d283", _build, [])
     }
 
     @_documentation(visibility: internal)

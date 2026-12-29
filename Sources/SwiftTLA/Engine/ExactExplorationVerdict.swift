@@ -837,6 +837,10 @@ package struct ExactExplorationVerdict {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1366,7 +1370,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("dd99f3ebc2b0b5829dc0a84c76299b83f6284ef804be519c94a57494834c350d", _build, [])
+        return ("0d5dd5269a6c74a9d694a98dd3ccb543bf787e3779b02adbb0d368017cbe4291", _build, [])
     }
 
     @_documentation(visibility: internal)

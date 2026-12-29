@@ -753,7 +753,7 @@ struct FairLoopSearch {
         }
     }
 
-    fileprivate func _ownerConditions() throws -> [SwiftTLA.MachineFairnessCondition<FairLoopSearch, Action>] {
+    fileprivate static func _ownerConditions(configuration: _SwiftTLASystem.Configuration) throws -> [SwiftTLA.MachineFairnessCondition<FairLoopSearch, Action>] {
         let _fairness: [SwiftTLA.MachineFairnessCondition<FairLoopSearch, Action>] = [(name: "judgeNext", isStrong: false, matches: { action in
                     if case .judgeNext = action {
                         return true
@@ -1254,8 +1254,10 @@ struct FairLoopSearch {
             }
         }
         @_documentation(visibility: internal)
-        public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
-        try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+        public static func _ownerFairness(_ configuration: Configuration) throws
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        try Model._ownerConditions(configuration: configuration).map { condition
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1674,7 +1676,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("5019372900ee9cb1f5517f78445740b13ea09eacb246c38564bfc566e98ed781", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6eb8f02b4f4d0407ab1cbafe710e50f5574ae0af2cb446b8f44dc7be79fb381d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -689,6 +689,10 @@ struct GroupJudge {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+    }
+
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
         return _fairness.sorted {
@@ -1230,7 +1234,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("f0046237b25b75256292b8b2c959073174bcb19b486e7f5303ea904d9eed8cc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bc2b83bb90ff5e067f7293c017c449c2e2eeca99beab3c8caec52633f683de22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -762,9 +762,7 @@ struct RetainedClaims {
         }
     }
 
-    fileprivate func _ownerConditions() throws -> [SwiftTLA.MachineFairnessCondition<RetainedClaims, Action>] {
-        let configuration = _SwiftTLASystem._refinementConfiguration(of: self)
-        _ = configuration
+    fileprivate static func _ownerConditions(configuration: _SwiftTLASystem.Configuration) throws -> [SwiftTLA.MachineFairnessCondition<RetainedClaims, Action>] {
         let _fairness: [SwiftTLA.MachineFairnessCondition<RetainedClaims, Action>] = [(name: "advance", isStrong: false, matches: { action in
                     if case .advance = action {
                         return true
@@ -1176,8 +1174,10 @@ struct RetainedClaims {
             }
         }
         @_documentation(visibility: internal)
-        public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
-        try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+        public static func _ownerFairness(_ configuration: Configuration) throws
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        try Model._ownerConditions(configuration: configuration).map { condition
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1516,7 +1516,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("c0a55ce06f6513bb47c15fb2e444a7c8a79c1dc2e5ae1ded0e85b5e9898625ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("9498cbead30164c5c2dc062e837334ce263a00eb1b633e42cea355dc2aa0a622", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

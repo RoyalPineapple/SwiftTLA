@@ -1533,6 +1533,10 @@ package struct PostOrderClosure {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "walk or stoppedAtCycle or copy", isStrong: false, matches: { action in
                     if case .walk = action {
                         return true
@@ -2111,7 +2115,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("4660fa32f157da326cccdf87011b88edcb2d6b2c6243fe886af524168f30725d", _build, [])
+        return ("af30833a27c6e538a386d2dc84cecf076f357711aadd4fb9b564738eb12051f5", _build, [])
     }
 
     @_documentation(visibility: internal)

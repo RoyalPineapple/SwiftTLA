@@ -841,6 +841,10 @@ public struct LeasePool {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
         return _fairness.sorted {
@@ -1508,7 +1512,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("5f3ff98598e504b88142df10dfa2d54eeacade69c015c1fd30d053840f92ec16", _build, [])
+        return ("12a0876534b844fce3096abf47381e8f396b931fb013a139acf839528bf29cf7", _build, [])
     }
 
     @_documentation(visibility: internal)

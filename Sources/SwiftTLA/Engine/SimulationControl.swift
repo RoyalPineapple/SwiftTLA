@@ -2161,6 +2161,10 @@ struct SimulationControl {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -3199,7 +3203,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("5a0fc5e0a297413d6fdc0124d14004d1be11a0f2211ae9391705b046f768ff72", _build, [])
+        return ("72444d612f9dedcd03ae618f310335526fee0c9776b0843fa3b5543f08594f11", _build, [])
     }
 
     @_documentation(visibility: internal)

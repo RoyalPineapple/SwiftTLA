@@ -701,6 +701,10 @@ package struct OrderedSelection {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1091,7 +1095,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("7095a9df2492fc539e0cd7dec60491db8c1d141ae20da41645a29bba13cb8d25", _build, [])
+        return ("d147fb02074be20bd2e4f4c3478c0d3d8474cb5b9c59f325abd17a845ad9586b", _build, [])
     }
 
     @_documentation(visibility: internal)

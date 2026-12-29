@@ -1530,6 +1530,10 @@ struct BipartiteMatching {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextLeft or scan or foundPath or augment", isStrong: false, matches: { action in
                     if case .nextLeft = action {
                         return true
@@ -2124,7 +2128,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("e8f226f9b76692f483bf976128867e2feec3ebe0754628beaa7ee81fca9e4b03", _build, [])
+        return ("87bd6dcf5c1e47c75f258b4ff0e24b0416be90aafc3b41f3db76b7a3ee57e73b", _build, [])
     }
 
     @_documentation(visibility: internal)

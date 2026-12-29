@@ -1385,6 +1385,10 @@ package struct InitializationCertificate {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextToAdmit or admit or cover or certify", isStrong: false, matches: { action in
                     if case .nextToAdmit = action {
                         return true
@@ -1956,7 +1960,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("2dca11199864631bcf2927f567145f727855445f1981f4685e578256acf269f3", _build, [])
+        return ("afa46d44ec60b4f2108b53a2db3d8a1e59a0c5c2a4abbe7f0108e3c016bbe750", _build, [])
     }
 
     @_documentation(visibility: internal)

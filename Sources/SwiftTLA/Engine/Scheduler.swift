@@ -1007,6 +1007,10 @@ struct Scheduler {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "pick", isStrong: false, matches: { action in
                     if case .pick = action {
                         return true
@@ -1671,7 +1675,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("9410a099f6773f13f22981fa2dafa4bed8f5ec14f6c4ea64ab2195ec764dfa7c", _build, [])
+        return ("5dceb0294a20377acdaa7332c4ffec0695864e670b35be724a0e9a871d5d860f", _build, [])
     }
 
     @_documentation(visibility: internal)

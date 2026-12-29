@@ -1376,6 +1376,10 @@ package struct ReplayControl {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -2261,7 +2265,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e3bc02c3dca2a9c5c3b3ed239d98821b4829495302f2c5713bc397527d8303b1", _build, [])
+        return ("c4f077972f1c72819f0bb0ea414698391a97bcdf413327a7fa9773d3735a4454", _build, [])
     }
 
     @_documentation(visibility: internal)

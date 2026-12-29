@@ -1570,6 +1570,10 @@ package struct StronglyConnectedComponents {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextRoot or walk", isStrong: false, matches: { action in
                     if case .nextRoot = action {
                         return true
@@ -2119,7 +2123,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b4ac0665f31945becc9d9123f69548c494ea6c640de274895ba26704521be9b7", _build, [])
+        return ("ea9cf50ab941d3713da6fd89a6718162dbdf5d1ece5b887657c84c1d0a0dfa1e", _build, [])
     }
 
     @_documentation(visibility: internal)

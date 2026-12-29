@@ -915,6 +915,10 @@ struct ClaimInspection {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+    }
+
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
         return _fairness.sorted {
@@ -1646,7 +1650,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("0c88d078d2d1a030fc5ef3b67851353a1bcc4e12e8f4ab9b81f6673ab86d535d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3873c381eb88aae03befecb75bbb376f9de7e9f891e0f3966ddb43ab674d241b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

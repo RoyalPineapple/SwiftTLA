@@ -1127,6 +1127,10 @@ package struct InsideRun {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "advance", isStrong: false, matches: { action in
                     if case .advance = action {
                         return true
@@ -1629,7 +1633,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("81785a7d923994e2ab94f91fa4cd17389d7f3a2b270aaecbb020005f8780f33e", _build, [])
+        return ("917b51ec4a225d2b335966829520f899fe44bdc1381ce888d2ba681d26224930", _build, [])
     }
 
     @_documentation(visibility: internal)

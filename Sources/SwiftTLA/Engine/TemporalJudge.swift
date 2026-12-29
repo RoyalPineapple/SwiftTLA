@@ -1681,7 +1681,7 @@ struct TemporalJudge {
         }
     }
 
-    fileprivate func _ownerConditions() throws -> [SwiftTLA.MachineFairnessCondition<TemporalJudge, Action>] {
+    fileprivate static func _ownerConditions(configuration: _SwiftTLASystem.Configuration) throws -> [SwiftTLA.MachineFairnessCondition<TemporalJudge, Action>] {
         let _fairness: [SwiftTLA.MachineFairnessCondition<TemporalJudge, Action>] = [(name: "advance", isStrong: false, matches: { action in
                     if case .advance = action {
                         return true
@@ -2747,8 +2747,10 @@ struct TemporalJudge {
             }
         }
         @_documentation(visibility: internal)
-        public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
-        try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+        public static func _ownerFairness(_ configuration: Configuration) throws
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        try Model._ownerConditions(configuration: configuration).map { condition
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -3428,7 +3430,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("72862ae7f181e818e4c88447eb790c0df051d3c267edcd7b1fd4644ea535913d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("0284c33fb8e6b58765c706522aa2dbb9d38041f07247cef625913d4fa1431e22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

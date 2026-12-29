@@ -919,6 +919,10 @@ package struct OutcomeDispatch {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1466,7 +1470,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("36f5276f6b316eafd060ba7cbabf96e8f7f41cd76ab99b7c80af9c84adc85223", _build, [])
+        return ("e6855f41f75d23f50d60c5d3c2b44bf13b15e5904caf25f532ae442c8aecdb52", _build, [])
     }
 
     @_documentation(visibility: internal)

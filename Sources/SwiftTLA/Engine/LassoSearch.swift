@@ -1245,7 +1245,7 @@ struct LassoSearch {
         }
     }
 
-    fileprivate func _ownerConditions() throws -> [SwiftTLA.MachineFairnessCondition<LassoSearch, Action>] {
+    fileprivate static func _ownerConditions(configuration: _SwiftTLASystem.Configuration) throws -> [SwiftTLA.MachineFairnessCondition<LassoSearch, Action>] {
         let _fairness: [SwiftTLA.MachineFairnessCondition<LassoSearch, Action>] = [(name: "advance", isStrong: false, matches: { action in
                     if case .advance = action {
                         return true
@@ -1946,8 +1946,10 @@ struct LassoSearch {
             }
         }
         @_documentation(visibility: internal)
-        public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
-        try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+        public static func _ownerFairness(_ configuration: Configuration) throws
+        -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+        try Model._ownerConditions(configuration: configuration).map { condition
+            -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
             let matches = condition.matches
             let changes = condition.changes.map { projected
                 -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2534,7 +2536,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("6994ded73328e4c6b99155cb8ea2c6a3db309790bee49863175534cb094782cd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("e64a98526dcc3a174407a4a024b4fe49adeff667cb1d1d0aa41a9b652a308008", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

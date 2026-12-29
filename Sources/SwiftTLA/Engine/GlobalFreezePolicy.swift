@@ -727,6 +727,10 @@ package struct GlobalFreezePolicy {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1161,7 +1165,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("d7b937619f05faaf5a75836b613756be9cd9389ef4b71559c1bda2f69e7ae88c", _build, [])
+        return ("f9358e036a3215e462487f4f8ab0591035b288e96dab8cf1f1eef7070a9170d8", _build, [])
     }
 
     @_documentation(visibility: internal)

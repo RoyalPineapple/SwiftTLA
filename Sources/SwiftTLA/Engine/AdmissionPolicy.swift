@@ -1318,6 +1318,10 @@ package struct AdmissionPolicy {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1999,7 +2003,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("561c386f38e07f7fa9dd41b18de74c833c745028142203d2aebf6de397a61793", _build, [])
+        return ("1463947c9607df4218b66cc80937f300aee0b71b0d46fd15f6168eb6ccc288ee", _build, [])
     }
 
     @_documentation(visibility: internal)

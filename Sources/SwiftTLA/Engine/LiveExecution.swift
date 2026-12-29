@@ -1208,6 +1208,10 @@ package struct LiveExecution {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1750,7 +1754,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("3028104dc19a43431e2f6c923f5b1dea81b8e07885c507e87f9320004893791d", _build, [])
+        return ("f68a6f75087c1aa22f5de028e165e8da5134371b8805574c89db108598cd76a6", _build, [])
     }
 
     @_documentation(visibility: internal)

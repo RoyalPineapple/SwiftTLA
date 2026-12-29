@@ -1888,6 +1888,10 @@ package struct ShortestTraceSearch {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "admit or take or scan or startTrace or extendTrace", isStrong: false, matches: { action in
                     if case .admit = action {
                         return true
@@ -2585,7 +2589,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("c57085e50d6eed5ddf5a7b73c71b7e48442060d0abb0b104a41ef704a2f4aae0", _build, [])
+        return ("e3804e5d371330894c932db32c7ff073c06e68f4ab01054bfb254c88002f2125", _build, [])
     }
 
     @_documentation(visibility: internal)

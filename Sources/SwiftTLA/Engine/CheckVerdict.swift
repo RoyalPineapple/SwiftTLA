@@ -1446,6 +1446,10 @@ package struct CheckVerdict {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -2253,7 +2257,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9facdc3d92d340c24ce6747d91d900da6a428988e626a3a21c2a3c50877412b6", _build, [])
+        return ("05a06ef012dfa0619896547e1025921a6b27e71f206b21a620be0f28e083d45f", _build, [])
     }
 
     @_documentation(visibility: internal)

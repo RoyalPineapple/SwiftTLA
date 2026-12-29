@@ -1669,6 +1669,10 @@ package struct VisibleSymbols {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextModule or nextSymbol or qualify or insert", isStrong: false, matches: { action in
                     if case .nextModule = action {
                         return true
@@ -2301,7 +2305,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("78c0de02d45ac81b3d00931ac7407ccb29133f2f71827561e3281c8a8f60ad87", _build, [])
+        return ("17061a1b313b26fe22723a0b4afaa9982824927eadd42bb424b01f9f83fa0e27", _build, [])
     }
 
     @_documentation(visibility: internal)

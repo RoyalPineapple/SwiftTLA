@@ -1484,6 +1484,10 @@ struct TarjanSplitter {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+    }
+
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
                     if case .takeRequest = action {
                         return true
@@ -2290,7 +2294,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("46820649c8813b5ab84e2f98ae6bb7c42bf0a488bf40aeab6c3bc75b386ab6f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("854cc6086fa4a6ae9cb16b08ba62e8c81e19399b48bb7be57c62b2ecdc283b8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

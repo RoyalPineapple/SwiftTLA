@@ -1104,6 +1104,10 @@ package struct NumericFold {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration)
+    }
+
+    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "cancel or accumulate", isStrong: false, matches: { action in
                     if case .cancel = action {
                         return true
@@ -1587,7 +1591,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("2049c3d04719f9e145341fd883977e5b9ce3d08c49cd625ec6d336c4739fb66b", _build, [])
+        return ("41a242be3243ceb34c62e8059637474db23d0b345c0c206547b8528492ec9327", _build, [])
     }
 
     @_documentation(visibility: internal)
