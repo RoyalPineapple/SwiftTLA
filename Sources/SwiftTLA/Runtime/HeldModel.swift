@@ -94,12 +94,15 @@ struct _ModelRun<Model: _LinkedModel> {
         // retry admission until the busy and internal-domain comparison.
         var alreadyAdmitted = admitted
         var refusal = RefusalReasons.unexplained
-        let accepted = try drive(input: input, guarded: guarded, committed: &committed, apply: { model, input in
-            let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: alreadyAdmitted) }
-            alreadyAdmitted = false
-            if !ran { refusal = reason }
-            return ran
-        }, publish: { model in
+        let apply: ((inout Model) throws -> Bool)? = input.map { input in
+            { model in
+                let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: alreadyAdmitted) }
+                alreadyAdmitted = false
+                if !ran { refusal = reason }
+                return ran
+            }
+        }
+        let accepted = try drive(guarded: guarded, committed: &committed, apply: apply, publish: { model in
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
@@ -115,8 +118,8 @@ struct _ModelRun<Model: _LinkedModel> {
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
     /// Only the quietness probe compares states, and only after a silent turn could have moved.
-    mutating func drive(input: Model._Input?, guarded: Bool, committed: inout Int,
-                        apply: (inout Model, Model._Input) throws -> Bool = { $0._apply($1) },
+    mutating func drive(guarded: Bool, committed: inout Int,
+                        apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixedTurns)
@@ -185,7 +188,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 return
             }
         }
-        if let input {
+        if let apply {
             // A model takes no input while a turn that holds back its actions can move (`_LinkedModel._holdsActions`,
             // an owned member's): its turns run first, until none can, and the input after them, as the check allows.
             // Only an input that the busy rule alone holds back waits for them: one the model refuses for its own reason
@@ -194,7 +197,7 @@ struct _ModelRun<Model: _LinkedModel> {
             if try roster.count != 0 && !isQuiet(roster.turns.filter(Model._holdsActions), taking: take) {
                 let possible = try firstBinding {
                     var trial = model
-                    return try apply(&trial, input)
+                    return try apply(&trial)
                 }
                 guard possible else {
                     try settled()
@@ -202,7 +205,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 }
                 try runTurns()
             }
-            guard try taking({ try apply(&$0, input) }) else {
+            guard try taking(apply) else {
                 // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
                 // struct is the state after the turns, which the check also reaches, with what the last step said. When
                 // no turn ran, that is the machine exactly as it was.

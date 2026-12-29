@@ -386,7 +386,7 @@ struct FiniteSafetyObservationTests {
         var committed = 0
         var replies: [TemporalJudge.Output] = []
         func settle() throws {
-            let accepted = try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
+            let accepted = try run.drive(guarded: false, committed: &committed, take: _checkingMove,
                 publish: { model in
                     replies += model._said
                     model._said.removeAll()

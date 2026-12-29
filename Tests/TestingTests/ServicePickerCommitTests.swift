@@ -43,7 +43,7 @@ struct ServicePickerCommitTests {
         var publications = 0
         let accepted = try ServiceCalls.$current.withValue(calls) {
             try _picking(with: live) {
-                try run.drive(input: nil, guarded: true, committed: &committed,
+                try run.drive(guarded: true, committed: &committed,
                               publish: { _ in publications += 1 }, settle: { _, _ in })
             }
         }

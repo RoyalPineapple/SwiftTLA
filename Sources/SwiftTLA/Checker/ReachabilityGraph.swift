@@ -1469,7 +1469,7 @@ extension ReachabilityGraph {
             try Task.checkCancellation()
             var output: RetainedClaims.Output?
             let accepted = try ChoicePicker.$current.withValue(nil) {
-                try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
+                try run.drive(guarded: false, committed: &committed, take: _checkingMove,
                               publish: { model in
                     guard !model._said.isEmpty else { return }
                     guard output == nil, model._said.count == 1 else {

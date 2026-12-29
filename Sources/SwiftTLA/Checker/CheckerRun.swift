@@ -401,15 +401,15 @@ struct ComposedRefusal: Error, CustomStringConvertible {
 /// One run of the authored Checker. Keep its struct between replies so its graph and work tables stay in place.
 /// Every reply settles before the next one.
 public struct CheckerRun {
-    private var held: _ModelRun<Replies>
+    private var held: _ModelRun<Checker>
 
     init(configuration: Checker.Configuration) {
-        held = _ModelRun(model: Replies(checker: Checker(
+        held = _ModelRun(model: Checker(
             budget: configuration.budget, goals: configuration.goals, invariants: configuration.invariants,
             usesView: configuration.usesView, frozenFields: configuration.frozenFields,
             shorterStops: configuration.shorterStops, stopOnViolation: configuration.stopOnViolation,
             stopOnReachability: configuration.stopOnReachability, retainGraph: configuration.retainGraph,
-            temporalClaims: configuration.temporalClaims)),
+            temporalClaims: configuration.temporalClaims),
             // Only retained runs request a path. Streaming replies publish directly.
             fixedTurns: configuration.retainGraph ? Checker._fixedTurns : [])
     }
@@ -428,8 +428,8 @@ public struct CheckerRun {
         var committed = 0
         var outputs: [Checker.Output] = []
         let accepted = try ChoicePicker.$current.withValue(nil) {
-            try held.drive(input: reply, guarded: false, committed: &committed,
-                           apply: { try $0.answer($1) }, take: _checkingMove,
+            try held.drive(guarded: false, committed: &committed,
+                           apply: { try Self.answer(reply, on: &$0) }, take: _checkingMove,
                            publish: { model in
                 outputs += model._said
                 model._said.removeAll(keepingCapacity: true)
@@ -439,7 +439,7 @@ public struct CheckerRun {
         return outputs
     }
 
-    var checker: Checker { held.model.checker }
+    var checker: Checker { held.model }
     var exploredGraph: StateGraph { checker.graph }
     var searchedAll: Bool { checker.searchedAll }
     var closedAllRows: Bool { checker.explore.exploration.outcome == .exhausted }
@@ -558,78 +558,44 @@ public struct CheckerRun {
     /// A reply is an owned call of the Checker's own action. The small @In domains enumerate its sample checks.
     /// This edge accepts graph-sized answers at the size of the query. The generated dispatch still runs the
     /// author's guards, choices and output handlers. No permission is installed on the caller's task or on other models.
-    private struct Replies: _LinkedModel {
-        typealias _Input = Checker.StepInput
-        typealias _Said = Checker._Said
-        typealias _Turn = Checker._Turn
-        var checker: Checker
-
-        mutating func _apply(_ reply: _Input) -> Bool {
-            _stepInPlace { try answer(reply) } == true
+    private static func answer(_ reply: Checker.StepInput, on checker: inout Checker) throws -> Bool {
+        switch reply {
+        case .arrive(let changed, let containsGoal, _):
+            guard changed.members.count == checker.frozenFields, containsGoal.members.count == checker.frozenFields else { return false }
+        case .identity(let seen, _):
+            guard seen >= 0, seen <= checker.explore.exploration.discovered else { return false }
+        case .observedGoals(let found):
+            guard found.members.count == checker.goals else { return false }
+        case .safety(let broken):
+            guard broken.members.count == checker.invariants else { return false }
+        case .scopes(let mask, _):
+            guard mask.members.count == checker.temporalClaims else { return false }
+        case .observedBoundary(let failed):
+            guard failed.members.count == checker.temporalClaims else { return false }
+        case .judged, .checkedPrefix, .sealed, .analyze, .observedLeaf, .observedPrefix:
+            // The Checker validates the pending exchange. The typed graph and
+            // predicate payloads can exceed the bounded open-input examples.
+            break
+        default:
+            guard Checker._admits(reply, on: checker) else { return false }
         }
-
-        mutating func answer(_ reply: _Input) throws -> Bool {
-            switch reply {
-            case .arrive(let changed, let containsGoal, _):
-                guard changed.members.count == checker.frozenFields, containsGoal.members.count == checker.frozenFields else { return false }
-            case .identity(let seen, _):
-                guard seen >= 0, seen <= checker.explore.exploration.discovered else { return false }
-            case .observedGoals(let found):
-                guard found.members.count == checker.goals else { return false }
-            case .safety(let broken):
-                guard broken.members.count == checker.invariants else { return false }
-            case .scopes(let mask, _):
-                guard mask.members.count == checker.temporalClaims else { return false }
-            case .observedBoundary(let failed):
-                guard failed.members.count == checker.temporalClaims else { return false }
-            case .judged, .checkedPrefix, .sealed, .analyze, .observedLeaf, .observedPrefix:
-                // The Checker validates the pending exchange. The typed graph and
-                // predicate payloads can exceed the bounded open-input examples.
-                break
-            default:
-                guard Checker._admits(reply, on: checker) else { return false }
+        func perform(on value: inout Checker) throws {
+            try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try value._performStep(reply) }
+        }
+        do {
+            if Checker._inputCommitsInPlace(reply) {
+                try perform(on: &checker)
+            } else {
+                // A logged assertion may fail after the body has returned, even if
+                // the assertion preceded its first write. Publish only after review.
+                var trial = checker
+                try perform(on: &trial)
+                checker = trial
             }
-            func perform(on value: inout Checker) throws {
-                try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try value._performStep(reply) }
-            }
-            do {
-                if Checker._inputCommitsInPlace(reply) {
-                    try perform(on: &checker)
-                } else {
-                    // A logged assertion may fail after the body has returned, even if
-                    // the assertion preceded its first write. Publish only after review.
-                    var trial = checker
-                    try perform(on: &trial)
-                    checker = trial
-                }
-            } catch is Refusal {
-                return false
-            }
-            return true
+        } catch is Refusal {
+            return false
         }
-
-        // All turns and outputs belong to the generated holder. Replies never reserve a mailbox.
-        func _sameTurnState(as other: Self) -> Bool { checker._sameTurnState(as: other.checker) }
-        static var _strong: Bool { Checker._strong }
-        static func _holdsActions(_ turn: _Turn) -> Bool { Checker._holdsActions(turn) }
-        static func _sends(_ turn: _Turn) -> LinkSlots { Checker._sends(turn) }
-        static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([LinkSlots.uncountable]) }
-        static func _port(_ said: _Said) -> Int { Checker._port(said) }
-        var _said: [_Said] {
-            get { checker._said }
-            set { checker._said = newValue }
-            _modify { yield &checker._said }
-        }
-        func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-            try checker._turns(visit)
-        }
-        mutating func _take(_ turn: _Turn) -> Bool {
-            _stepInPlace { try _take(turn, includeStutters: false) } == true
-        }
-
-        mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
-            try checker._take(turn, includeStutters: includeStutters)
-        }
+        return true
     }
 }
 

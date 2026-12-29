@@ -175,7 +175,7 @@ struct ProjectionReviewModelTests {
         var committed = 0
         var replies: [RetainedClaims.Output] = []
         func settle() throws {
-            let accepted = try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
+            let accepted = try run.drive(guarded: false, committed: &committed, take: _checkingMove,
                 publish: { model in
                     replies += model._said
                     model._said.removeAll()
