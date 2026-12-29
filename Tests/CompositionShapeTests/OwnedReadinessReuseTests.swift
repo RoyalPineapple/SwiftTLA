@@ -280,7 +280,7 @@ private enum Polling: SystemSpecification {
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
-    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
+    static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
     static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { [] }
 }

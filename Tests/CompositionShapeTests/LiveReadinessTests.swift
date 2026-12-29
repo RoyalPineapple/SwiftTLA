@@ -142,9 +142,10 @@ struct LiveReadinessTests {
     func equalLabelsAcrossSites() throws {
         var member = try ReadinessWitness.makeMachine()
         try member.step(.arm(failAt: 2))
-        let start = SystemMachine<TwinSites>(members: [.init(member), .init(member)], queues: [],
+        let members = [SystemMemberState(member), SystemMemberState(member)]
+        let start = SystemMachine<TwinSites>(members: members, queues: [],
                                                configuration: .init(value: EmptyModelConfiguration()),
-                                               owner: NetworkOwner(ReadinessTree()))
+                                               owner: NetworkOwner(SerialSites(members)))
         typealias Machine = SystemMachine<TwinSites>
         var steps: [MachineStep<Machine>] = []
         var tapes: [RecordedChoice] = []
@@ -228,9 +229,29 @@ struct LiveReadinessTests {
     }
 }
 
+/// The sites deliberately share an action label. The root must retain the actual
+/// ordered members so a change at one site cannot be mistaken for another.
+struct SerialSites: _HeldFields, Sendable {
+    let members: [SystemMemberState]
+    init(_ members: [SystemMemberState]) { self.members = members }
+
+    static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {
+        func record<M: SystemMemberMachine>(_ machine: M) throws -> TLAValue {
+            let fields = try machine.formalProjection(of: machine.snapshot).entries
+            return .record(TLARecord(fields.map { .init($0.token.description, $0.value) }))
+        }
+        try visitor.field(_nativeFormalProjectionToken(validating: "sites")!, left.members, right.members) { members, sink in
+            try sink.projected(.tuple(try members.map {
+                guard let member = $0.base else { throw SystemMachineError.memberMismatch }
+                return try record(member)
+            }))
+        }
+    }
+}
+
 /// Generated actions normally include the member path. This manual specification
 /// deliberately gives two real turns the same action to isolate the production key.
-protocol AliasedSites: SystemSpecification where Configuration == EmptyModelConfiguration,
+protocol AliasedSites: SystemSpecification where Model == SerialSites, Configuration == EmptyModelConfiguration,
     Action == ReadinessWitness.Action, Property == ReadinessWitness.Property, Output == Never,
     SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
 
@@ -258,12 +279,12 @@ extension AliasedSites {
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
-    static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
+    static func load(_ models: SystemModels) throws -> Model { SerialSites(models.members) }
     static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
-    static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { throw SystemMachineError.memberMismatch }
+    static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
 }
 
 private enum TwinSites: AliasedSites {
-    typealias Model = ReadinessTree
+    typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
 }

@@ -162,7 +162,7 @@ struct DependencyOrderTests {
 // Four actual process sites with the same label. Only sites 1 and 3 hold
 // outside input. An input may pass immediately after 3, ahead of site 4.
 private enum AlternatingNetwork: AliasedSites {
-    typealias Model = ReadinessTree
+    typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
         (1...4).map { number in
@@ -180,7 +180,7 @@ private enum AlternatingNetwork: AliasedSites {
 // through the generated branch instead raises the real evaluation error
 // already exercised by earlierFault. Only site 1 receives the input.
 private enum FailingNetwork: AliasedSites {
-    typealias Model = ReadinessTree
+    typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
         let source = SystemMember<Self>(ReadinessWitness.self, role: "site1",
@@ -206,7 +206,7 @@ extension DependencyOrderTests {
             return SystemMemberState(member)
         }
         return .init(members: members, queues: [],
-                     configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(ReadinessTree()))
+                     configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
     }
 
     @Test("The outside offer follows exactly the last holding site, before the final runner")
@@ -244,8 +244,9 @@ extension DependencyOrderTests {
                 let stored = try ReadinessBranch.Subject.makeMachine()._systemStored(branch)
                 return SystemMemberState(stored)
             }
-            let source = Network(members: [SystemMemberState(witness)] + others, queues: [],
-                                 configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(ReadinessTree()))
+            let members = [SystemMemberState(witness)] + others
+            let source = Network(members: members, queues: [],
+                                 configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
             var seen: [Int?] = []
             do {
                 try source.visitOutcomes(for: nil) { event in
