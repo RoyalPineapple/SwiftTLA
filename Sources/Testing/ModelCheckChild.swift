@@ -30,12 +30,15 @@ public func _runCheckInChild<Machine: StateMachine>(
     // A Swift Testing worker can have only 512 KiB on Darwin. The composed
     // checker and its owned searches outgrow that in unoptimized builds.
     // Enter once, before creating the child recorder or evaluating a start.
-    CompilerStack.run {
+    let storageRoot = ReductionStorage.overrideRoot
+    return CompilerStack.run {
         do {
             let recorder = ChildSite<Machine>()
-            let report = try CheckBreadcrumbs.$current.withValue(recorder) {
-                try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
-                                fairness: fairness, maximumStates: maximumStates, initialMachines)
+            let report = try ReductionStorage.$overrideRoot.withValue(storageRoot) {
+                try CheckBreadcrumbs.$current.withValue(recorder) {
+                    try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
+                                    fairness: fairness, maximumStates: maximumStates, initialMachines)
+                }
             }
             recorder?.site("encoding the check report")
             let bytes = try ReportOutput.text(report)
