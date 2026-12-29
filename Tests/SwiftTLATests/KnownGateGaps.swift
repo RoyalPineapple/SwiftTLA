@@ -11,7 +11,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_GeneratedSwiftRecord: Bool { true }
     static var _judged_SwiftTLATests_NativeSupportBindingModel: Bool { true }
     static var _judged_SwiftTLATests_NestedUnionSequenceAssignment: Bool { true }
-    static var _judged_SwiftTLATests_Pairing: Bool { true }
     static var _judged_SwiftTLATests_ProgressAliasBindingModel: Bool { true }
     static var _judged_SwiftTLATests_RecordUnionFieldModel: Bool { true }
     static var _judged_SwiftTLATests_SharedIdentityStateModel: Bool { true }
