@@ -59,10 +59,12 @@ struct PublishedRowsSelfCheckTests {
         let id = "published-rows-\(forge)-\(lie)"
         // In the shipped module the five prefix assertions are unconditional action safety
         // checks. Only the diagnostic export gives each site a separate selection name.
-        let siteNames = Set((0..<5).map { "checker_paths___step_assert_prefix_\($0)" })
+        typealias Paths = SwiftTLAEngineModels.PathSearch
+        let siteNames = Set((0..<5).map { "__step_assert_prefix_\($0)" })
+        let sites = Set(Paths.Property.allCases).subtracting(Paths.claimSwiftNames.keys)
+        try #require(Set(sites.compactMap { Paths.formalPropertyNames[$0] }) == siteNames)
         let scenario = request(forge, lie)
-        let sites = Set(Machine.Property.allCases).subtracting(scenario.checking.properties)
-        try #require(Set(sites.compactMap { Machine.formalPropertyNames[$0] }) == siteNames)
+        try #require(Set(Machine.Property.allCases) == scenario.checking.properties)
         let spec = try checkedScenario(scenario, in: "../../Sources/EngineModels/\(subject).swift",
                                        importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         let controls = spec.checkNames.subtracting(["storedAsAdmitted", "noPublishedLie"])

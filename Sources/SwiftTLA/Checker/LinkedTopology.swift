@@ -188,7 +188,7 @@ extension SystemMachine: LinkedProvider {
             }
             var children: [LinkedNode] = []
             let machine = initial.first?.base
-            let selections = Set(member.properties.indices.filter { selected.contains(member.properties[$0]) })
+            let selections = Set(member.claims.properties.indices.filter { selected.contains(member.claims.properties[$0]) })
             if let nested = machine as? any LinkedProvider {
                 let snapshots = initial.compactMap { $0.base?.snapshot as? SystemSnapshot }
                 guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
@@ -202,7 +202,7 @@ extension SystemMachine: LinkedProvider {
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
                                     selection: selections, discarded: discarded, children: children, reason: reason) { original, positions in
-                let selected = Set(positions.map { member.properties[$0] })
+                let selected = Set(positions.map { member.claims.properties[$0] })
                 var state = original
                 if member.isCopies, let base = original.base {
                     // Child predicates are pointwise. Only the owner sees addresses and lifecycle.
@@ -210,8 +210,8 @@ extension SystemMachine: LinkedProvider {
                 }
                 guard try member.holdsConstraints(state) else { throw LinkedPlanError.unsupported }
                 return LinkedObservation(refused: [],
-                    failed: Set(try member.violated(state, selected, 1).compactMap { member.properties.firstIndex(of: $0) }),
-                    reached: Set(try member.reached(state, selected).compactMap { member.properties.firstIndex(of: $0) }),
+                    failed: Set(try member.violated(state, selected, 1).compactMap { member.claims.properties.firstIndex(of: $0) }),
+                    reached: Set(try member.reached(state, selected).compactMap { member.claims.properties.firstIndex(of: $0) }),
                     idle: try member.idle(state), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
                     queues: (state.base?.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
             })

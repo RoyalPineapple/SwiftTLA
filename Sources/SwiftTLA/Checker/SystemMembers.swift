@@ -403,7 +403,7 @@ extension SystemSpecification {
     public static var _valueSymmetry: ValueSymmetryRecord? { nil }
 
     /// Every claim of every member, under its role. A member without claims adds none.
-    public static var memberProperties: [Property] { members.flatMap(\.properties) }
+    public static var memberProperties: [Property] { members.flatMap(\.claims.properties) }
 
     /// Offer the holder's authored inputs before its members' passthroughs.
     static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, services: ServiceCalls?,
@@ -1222,19 +1222,48 @@ extension SystemMemberMachine {
 public struct SystemMember<Spec: SystemSpecification>: Sendable {
     typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
 
+    struct Claims: Sendable {
+        var properties: [Spec.Property] = []
+        var invariants: [Spec.Property] = []
+        var goals: [Spec.Property] = []
+        var formalNames: [Spec.Property: String] = [:]
+        var displayNames: [Spec.Property: String] = [:]
+        var swiftNames: [Spec.Property: String] = [:]
+    }
+
+    private static func memberClaims<M: SystemMemberMachine>(
+        _: M.Type, role: String, property: (M.Property) -> Spec.Property
+    ) -> (Claims, [Spec.Property: M.Property]) {
+        let formal = M.formalPropertyNames, display = M.propertyDisplayNames, swift = M.claimSwiftNames
+        var lifted = Claims()
+        var claims: [Spec.Property: M.Property] = [:]
+        for claim in M.Property.allCases {
+            let name = formal[claim] ?? String(describing: claim)
+            // A standalone action can be offered at every state. A member can
+            // receive it only through the holder. Its assert runs at that call,
+            // including writes earlier in the handler, never at an unrelated state.
+            if swift[claim] == nil && CompilerAssertionName.isStep(name) { continue }
+            let key = property(claim)
+            lifted.properties.append(key)
+            lifted.formalNames[key] = SystemFormalNames.stepName(role: role, label: name)
+            lifted.displayNames[key] = role + "." + (display[claim] ?? name)
+            if let source = swift[claim] { lifted.swiftNames[key] = role + "." + source }
+            claims[key] = claim
+        }
+        for claim in M.invariantProperties {
+            let key = property(claim)
+            if claims[key] != nil { lifted.invariants.append(key) }
+        }
+        lifted.goals = M.reachabilityProperties.map(property)
+        return (lifted, claims)
+    }
+
     let role: String
     let checksDeadlock: Bool
     let hasProcess: Bool
     /// The formal name of each of the member's actions, by the name its author wrote.
     let inputNames: [String: String]
-    /// The member's claims, as the system names them.
-    let properties: [Spec.Property]
-    let invariantProperties: [Spec.Property]
-    let reachabilityProperties: [Spec.Property]
-    let formalPropertyNames: [Spec.Property: String]
-    let propertyDisplayNames: [Spec.Property: String]
-    /// The member's claims by their Swift names under its role: `phone.paired`.
-    let claimSwiftNames: [Spec.Property: String]
+    let claims: Claims
     /// The member's starts, for the Configuration of the model holding it.
     let initial: @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [SystemMemberState]
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
@@ -1321,23 +1350,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         readInsideStepCount = { Machine._systemInsideStepCount }
         readLinkedRunners = { [] }
         readAnswerSteps = { [] }
-        properties = Machine.Property.allCases.map(property)
-        invariantProperties = Machine.invariantProperties.map(property)
-        reachabilityProperties = Machine.reachabilityProperties.map(property)
-        var formalNames: [Spec.Property: String] = [:], displayNames: [Spec.Property: String] = [:]
-        var swiftNames: [Spec.Property: String] = [:]
-        var claims: [Spec.Property: Machine.Property] = [:]
-        for claim in Machine.Property.allCases {
-            let formal = Machine.formalPropertyNames[claim] ?? String(describing: claim)
-            formalNames[property(claim)] = SystemFormalNames.stepName(role: role, label: formal)
-            displayNames[property(claim)] = role + "." + (Machine.propertyDisplayNames[claim] ?? formal)
-            if let swiftName = Machine.claimSwiftNames[claim] { swiftNames[property(claim)] = role + "." + swiftName }
-            claims[property(claim)] = claim
-        }
-        formalPropertyNames = formalNames
-        propertyDisplayNames = displayNames
-        claimSwiftNames = swiftNames
-        let memberClaims = claims
+        let memberClaims: [Spec.Property: Machine.Property]
+        (claims, memberClaims) = Self.memberClaims(Machine.self, role: role, property: property)
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
@@ -1553,23 +1567,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         copyRoles = Machine._systemCopyRoles.map { (role: role + "." + $0.role, model: $0.model) }
         readLinkedRunners = { Machine._systemLinkedRunners }
         readAnswerSteps = { Machine._systemAnswerSteps }
-        properties = Machine.Property.allCases.map(property)
-        invariantProperties = Machine.invariantProperties.map(property)
-        reachabilityProperties = Machine.reachabilityProperties.map(property)
-        var formalNames: [Spec.Property: String] = [:], displayNames: [Spec.Property: String] = [:]
-        var swiftNames: [Spec.Property: String] = [:]
-        var claims: [Spec.Property: Machine.Property] = [:]
-        for claim in Machine.Property.allCases {
-            let formal = Machine.formalPropertyNames[claim] ?? String(describing: claim)
-            formalNames[property(claim)] = SystemFormalNames.stepName(role: role, label: formal)
-            displayNames[property(claim)] = role + "." + (Machine.propertyDisplayNames[claim] ?? formal)
-            if let swiftName = Machine.claimSwiftNames[claim] { swiftNames[property(claim)] = role + "." + swiftName }
-            claims[property(claim)] = claim
-        }
-        formalPropertyNames = formalNames
-        propertyDisplayNames = displayNames
-        claimSwiftNames = swiftNames
-        let memberClaims = claims
+        let memberClaims: [Spec.Property: Machine.Property]
+        (claims, memberClaims) = Self.memberClaims(Machine.self, role: role, property: property)
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }

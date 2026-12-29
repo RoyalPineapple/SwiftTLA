@@ -13,6 +13,7 @@ struct WiredSystemTests {
             return
         }
         #expect(report.description.contains("pairedMeansBound"))
+        #expect(Set(Pairing.Interleaving.Property.allCases) == [.pairedMeansBound, .requestIsAnswered])
         // The hand count. Every member is owned, so a tap runs the request, the check, the server's answer and the
         // device's answer inside one step: the phone ends paired with the device bound, or, when the server is
         // blocked, idle again with the device free. A state is (phone, device, blocked): (idle, free, no),

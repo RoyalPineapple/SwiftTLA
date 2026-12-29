@@ -245,7 +245,7 @@ extension SystemMachine {
         for claim in Spec.claims {
             if case .invariant = claim.kind { properties.append(claim.property) }
         }
-        properties += Spec.members.flatMap(\.invariantProperties)
+        properties += Spec.members.flatMap(\.claims.invariants)
         if let overfill = Spec.queueOverfill { properties.append(overfill) }
         if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
         return properties
@@ -256,7 +256,7 @@ extension SystemMachine {
         for claim in Spec.claims {
             if case .reachable = claim.kind { properties.append(claim.property) }
         }
-        return properties + Spec.members.flatMap(\.reachabilityProperties)
+        return properties + Spec.members.flatMap(\.claims.goals)
     }
 
     public static var refinementProperties: [Property] {
@@ -269,7 +269,7 @@ extension SystemMachine {
     public static var formalPropertyNames: [Property: String] {
         var names: [Property: String] = [:]
         for claim in Spec.claims { names[claim.property] = claim.name }
-        for member in Spec.members { names.merge(member.formalPropertyNames) { first, _ in first } }
+        for member in Spec.members { names.merge(member.claims.formalNames) { first, _ in first } }
         if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
         if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = SystemFormalNames.unacceptedCheckName }
         return names
@@ -278,7 +278,7 @@ extension SystemMachine {
     /// A box's claim is shown as `role.name`, and a claim of a box of a box as `role.role.name`.
     public static var propertyDisplayNames: [Property: String] {
         var names = formalPropertyNames
-        for member in Spec.members { names.merge(member.propertyDisplayNames) { _, display in display } }
+        for member in Spec.members { names.merge(member.claims.displayNames) { _, display in display } }
         return names
     }
 
@@ -302,7 +302,7 @@ extension SystemMachine {
             default: names[claim.property] = claim.name
             }
         }
-        for member in Spec.members { names.merge(member.claimSwiftNames) { first, _ in first } }
+        for member in Spec.members { names.merge(member.claims.swiftNames) { first, _ in first } }
         return names
     }
 
