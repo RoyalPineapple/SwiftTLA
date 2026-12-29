@@ -2,7 +2,7 @@ import SharedPhaseLibrary
 import SwiftTLA
 import SwiftTLAMacros
 
-@SharedModel
+@TLAModel
 struct PolicyGate {
     private(set) var ready: Bool = #anyOf([false, true])
     private(set) var locked: Bool = #anyOf([false, true])

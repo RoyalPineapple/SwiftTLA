@@ -1,18 +1,14 @@
 # Shared-library client
 
-This SwiftPM package depends on the SwiftTLA products from its enclosing checkout.
-`SharedPhaseLibrary` declares one `@TLAShared` enum. `SharedPhasePlugin` links it
-through `@TLAModelPlugin`. The client compiles two models with that plugin and
-checks each model's initial phase, typed `send`, enabledness and exported TLA+
-write. The formal checks use handwritten raw strings from the fixture's
-contract. The tests also check the unregistered-type diagnostic with the
-shared entry omitted and the ambiguity diagnostic when two modules link
-different declarations with the same Swift name.
+The test target uses `@TLAModel` from `SwiftTLAMacros` and applies the
+`SwiftTLAGate` build plugin. Its two direct library dependencies both declare
+a `@TLAShared` enum named `SharedPhase`. Each model imports only
+`SharedPhaseLibrary`. The client checks the initial phases, typed `send`,
+enabledness and the raw strings assigned by the exported actions.
 
-The plugin also links `AdmissionPolicy`, an authored `@TLALibrary` in
-`SharedPhaseLibrary`. `PolicyGate` invokes that helper from a public action.
-The test checks the four Boolean inputs with native `send` and follows the
-exported assignment through its named TLA+ instance to the library definition.
+`PolicyGate` calls `AdmissionPolicy.permits` from the same library. The client
+exercises all four Boolean inputs with native `send`. The export test follows
+the assignment through its named TLA+ operator to the library definition.
 
 Run the tests from an assembled checkout. On macOS, use the guarded
 package test route from the fixture directory.
@@ -33,14 +29,9 @@ swift test --package-path Tests/Fixtures/SharedLibraryClient \
 
 ## Library and name-resolution controls
 
-- **Missing link in the plugin.** In a scratch checkout, remove `SharedPhase.self`
-  or `AdmissionPolicy.self` from `@TLAModelPlugin` while keeping the Swift import
-  and the models. The expansion should diagnose the affected type or call. The
-  unregistered-type test exercises the formal export entry point independently.
-- **Conflicting short names.** `OtherPhaseLibrary` exports its own `SharedPhase`
-  with raw strings `OtherReady` and `OtherEngaged`. The external source compiler
-  test links both modules in each order and requires the same diagnostic naming
-  both candidates at the `SharedPhase` type. To check the attached macro's
-  diagnostic in a scratch checkout, add `OtherPhaseLibrary` as a dependency of
-  `SharedPhasePlugin`, import it there and link both module-qualified metatypes
-  in `@TLAModelPlugin`. Keep the models unchanged.
+`SharedLibraryClientExportTests` checks the model files with both libraries
+available. Omitting `SharedPhase` from the imported library must diagnose
+both phase owners even though the other dependency defines that name.
+Importing both libraries in either order must name both candidates in the
+ambiguity diagnostic. `PolicyGate` must still compile in both cases.
+Changing the supplied policy expression must change its exported definition.
