@@ -904,7 +904,7 @@ extension ModelExpansion {
         if configured || refinement { roles.append("SwiftTLA.ConfiguredGeneratedModel") }
         if refinement { roles.append("SwiftTLA.ParameterlessGeneratedModel") }
         if hasActions {
-            roles.append("SwiftTLA.PublicDispatchMachine")
+            roles += ["SwiftTLA.LiveMachine", "SwiftTLA.ActorMachine", "SwiftTLA.PublicDispatchMachine"]
             roles.append(configured ? "SwiftTLA.ConfiguredActorMachine" : "SwiftTLA.UnconfiguredActorMachine")
             roles.append("SwiftTLA._PublicActionChecking")
             if !Gate.ServiceProperty.all(in: model).isEmpty { roles.append("SwiftTLA.ServiceMachine") }

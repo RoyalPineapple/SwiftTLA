@@ -856,7 +856,8 @@ import SwiftTLAMacros
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
-          ParameterlessGeneratedModel, UnconfiguredActorMachine, ConfiguredActorMachine, _PublicActionChecking,
+          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
+          _PublicActionChecking,
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
