@@ -1718,7 +1718,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// A receiver process may also publish without taking an input.
     /// Both paths use the same typed outbox, including directed results.
     private static func publications<M: Model>(
-        of _: M.Type, reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?,
+        of _: M.Type, reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         receive: (@Sendable (SystemModels, M.Output, ReceiverDemand, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
     ) -> (Make, Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
@@ -1734,7 +1734,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             case .event(let event): return M._Outputs._observation(event)
             case .reply(let ticket, let value):
                 let call = try leases.call(at: endpoint, ticket: ticket)
-                guard let address = leases.completion(call), var message = try reply(value) else { throw SystemMachineError.memberMismatch }
+                guard let address = leases.completion(call), var message = try reply(value, address.operation, true)
+                else { throw SystemMachineError.memberMismatch }
                 message.lease = call
                 message.address = address
                 return message
@@ -1865,7 +1866,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     @_documentation(visibility: internal)
     public init<M: Model>(returningFrom sender: Int, capacity: Int, delivery: Spec.Action, receiver: M.Type,
-                          reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?) {
+                          reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?) {
         self.sender = sender
         carried = nil
         dropped = []
@@ -1884,7 +1885,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
         action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
         admits: @escaping @Sendable (Receiver.Action, M) -> Bool,
-        reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?
+        reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?
     ) where Receiver.SystemModel == M {
         self.sender = sender
         self.port = copy == nil ? port : nil
@@ -1926,11 +1927,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             else { throw SystemMachineError.memberMismatch }
             let selected = try action(request.input)
             let route = try request.ticket.map { try models.leases.request(at: wire.endpoint, ticket: $0) }
-            func answer(_ value: M.StepReply) throws -> (leases: LinkedLeases, label: TransitionEffectObservation) {
-                guard let (call, address) = route, var result = try reply(value),
-                      result.baseName == "_return_" + address.operation else { throw SystemMachineError.memberMismatch }
-                result.address = address
-                result.lease = call
+            func answer(_ value: M.StepReply, recording: Bool) throws -> (leases: LinkedLeases, label: TransitionEffectObservation?) {
+                guard let (call, address) = route else { throw SystemMachineError.memberMismatch }
+                // Validate the case against the reserved operation even when no
+                // observer needs to see the payload or the caller's address.
+                var result = try reply(value, address.operation, recording)
+                result?.address = address
+                result?.lease = call
                 var leases = models.leases
                 try leases.complete(call, at: address)
                 return (leases, result)
@@ -1953,7 +1956,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// method on the whole model with the output as the member's typed `Output`, inside the same authored turn.
     public init<M: Model>(
         from sender: Int, receiver: M.Type,
-        reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?,
+        reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, M.Output) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,

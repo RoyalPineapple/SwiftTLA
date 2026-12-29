@@ -531,7 +531,7 @@ extension SwiftBackend {
         guard !compiled.inputActions.isEmpty else { return "throw SwiftTLA.SystemMachineError.memberMismatch" }
         let emitter = SwiftEmitter(model: compiled)
         let returns = compiled.inputActions.contains { emitter.returnsValue($0.method.name) }
-        let result = returns ? "return try Model._stepResponse(_model._performStep(_request))"
+        let result = returns ? "return try Model._stepResponse(_model._performStep(_request), matching: nil, recording: true)"
             : "_ = try _model._performStep(_request)\nreturn nil"
         return """
             guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }

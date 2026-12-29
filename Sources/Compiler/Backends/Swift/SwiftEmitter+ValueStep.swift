@@ -87,6 +87,11 @@ extension SwiftEmitter {
         public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {}
         """
 
+    private static let responseSignature = """
+        public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+            throws -> SwiftTLA.TransitionEffectObservation?
+        """
+
     /// A process-only receiver has a roster but no deliverable action.
     /// Keep the conversion total in the uninhabited directions.
     static func noInputReceiver(action: String, hasCases: Bool = true) -> String {
@@ -100,7 +105,7 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public static func _deliveryAdmits(_ action: \(action), on receiver: Self) -> Bool { \(hasCases ? "false" : "") }
         @_documentation(visibility: internal)
-        public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {}
+        \(Self.responseSignature) {}
         """
     }
 
@@ -156,8 +161,12 @@ extension SwiftEmitter {
                 lifts.append("case \(pattern): return .\(name)\(ValueStep.payload(carried))")
             }
             if returnsValue(method.name) {
-                answers.append("case .\(name)(let _value): return try SwiftTLA._linkedResult(_value, "
-                    + "operation: Self._LinkedOperation_\(method.name))")
+                answers.append("""
+                    case .\(name)(let _value):
+                        let operation = Self._LinkedOperation_\(method.name)
+                        guard requested == nil || requested == operation else { throw SwiftTLA.SystemMachineError.memberMismatch }
+                        return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
+                    """)
             }
         }
         let request = allInputs ? "public typealias StepInput = \(model.inputActionType)" : steps.requestType
@@ -200,10 +209,14 @@ extension SwiftEmitter {
             """
         let delivery = holder == nil ? model.inputActionType : "Interleaving.Action"
         let body: String
+        let noReply = """
+            guard requested == nil else { throw SwiftTLA.SystemMachineError.memberMismatch }
+            return nil
+            """
         if answers.isEmpty {
-            body = "return nil"
+            body = noReply
         } else {
-            if answers.count < inputs.count { answers.append("default: return nil") }
+            if answers.count < inputs.count { answers.append("default: " + noReply) }
             body = "switch reply {\n" + answers.joined(separator: "\n") + "\n}"
         }
         members += try nativeDeclarations("""
@@ -212,7 +225,7 @@ extension SwiftEmitter {
                 \(admission)
             }
             @_documentation(visibility: internal)
-            public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+            \(Self.responseSignature) {
                 \(body)
             }
             """)

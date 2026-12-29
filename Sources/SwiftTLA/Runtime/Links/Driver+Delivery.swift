@@ -24,7 +24,7 @@ extension Driver {
     static func visitDelivery<Receiver: SystemMemberMachine>(
         _ machine: Receiver, box: Int, inbox: Mailbox<Request>, demand: ReceiverDemand, services: ServiceCalls?,
         binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
-        reply: (M.StepReply) throws -> (leases: LinkedLeases, label: TransitionEffectObservation),
+        reply: (M.StepReply, Bool) throws -> (leases: LinkedLeases, label: TransitionEffectObservation?),
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
@@ -92,7 +92,7 @@ extension Driver {
             var additions = after.outbox.pending.dropFirst(outbox.pending.count)
             let answer = try request.ticket.map { ticket in
                 guard case .reply(ticket, let value)? = additions.popLast() else { throw SystemMachineError.memberMismatch }
-                return try reply(value)
+                return try reply(value, capture != nil)
             }
             var labels: [TransitionEffectObservation] = []
             var published = after.outbox
@@ -109,7 +109,7 @@ extension Driver {
                     if write != read { pending[write] = additions[read] }
                     write += 1
                 }
-                if let answer, capture != nil { labels.append(answer.label) }
+                if let label = answer?.label { labels.append(label) }
                 if let retainedCapacity {
                     if write != additions.endIndex { pending.removeSubrange(write..<additions.endIndex) }
                     // An underestimated bound is a compiler fault, never a

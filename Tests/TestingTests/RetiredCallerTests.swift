@@ -67,6 +67,17 @@ struct RetiredCallerTests {
         #expect(pendingLeases.completion(original) == sent)
 
         // Both replies carry Bool. Only reserve can complete this suspension.
+        let response = Inventory.StepReply.reserve(true)
+        let received = try Inventory._stepResponse(response, matching: sent.operation, recording: false)
+        #expect(received == nil)
+        for recording in [false, true] {
+            #expect(throws: SystemMachineError.memberMismatch) {
+                try Inventory._stepResponse(.remove(true), matching: sent.operation, recording: recording)
+            }
+        }
+        let label = try #require(try Inventory._stepResponse(response, matching: sent.operation, recording: true))
+        #expect(label.baseName == "_return_reserve")
+        #expect(try label.value(as: Bool.self))
         var buyer = try caller(machine, id: id)._systemModelForStep()
         let pending = _ownedIdentity(buyer)
         #expect(throws: TransitionEffectError.invalidRequest) {
