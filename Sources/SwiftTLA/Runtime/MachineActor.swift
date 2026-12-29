@@ -336,7 +336,9 @@ extension SystemMachine: ActorMachine {
     public typealias Gateway = Spec.Gateway
 
     public func _acceptsArguments(_ action: Action) throws -> Bool {
-        try withSentIDs(action) { try inputCandidates().contains(action) }
+        try withSentIDs(action) {
+            try withIDPools { try Spec._acceptsArguments(action, on: snapshot._model(as: Spec.Model.self)) }
+        }
     }
 
     func withSentIDs<Result>(_ action: Action, _ body: () throws -> Result) throws -> Result {

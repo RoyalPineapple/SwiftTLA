@@ -186,6 +186,7 @@ struct DependencyOrderTests {
 private protocol ArmingSites: AliasedSites where OwnAction == ReadinessWitness.Action {}
 
 extension ArmingSites {
+    static func _acceptsArguments(_ action: Action, on _: Model) throws -> Bool { _ownAction(action) != nil }
     static var _ownerInputs: [String: String] { ["arm": "arm"] }
     static func _visitOwnerInputs(_: Model, _ visit: (Action) throws -> Void) throws {
         try visit(.arm(failAt: 2))

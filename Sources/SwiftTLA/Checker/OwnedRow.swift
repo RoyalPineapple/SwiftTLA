@@ -293,7 +293,7 @@ extension SystemMachine {
         }
 
         func outside() throws {
-            guard offerInputs, replay?.expectedSite == nil else { return }
+            guard offerInputs, qualified || replay?.expectedSite == nil else { return }
             var ordinal = 0
             func offer(_ action: Action) throws {
                 // Even equal input values can occupy different roster slots.
@@ -304,17 +304,22 @@ extension SystemMachine {
                 case .value(let root):
                     try apply(root, action, ordinal: ordinal)
                 case .linked(let models, let shape):
-                    try Spec.visitInputs(at: models, selected: action, supplied: true, services: services,
-                                         admits: { try admits(demand: Spec._sends($0), on: shape.wires, from: models) }) { action, event in
-                        try publish(event, from: models, on: shape.routes, as: action, site: nil,
-                                    services: services, visit)
+                    guard let own = Spec._ownAction(action) else { throw SystemMachineError.memberMismatch }
+                    guard try admits(demand: Spec._sends(action), on: shape.wires, from: models) else {
+                        return try yield(.capacityRejected(action))
                     }
-                }
-            }
-            func inputs<Root: _LinkedComposable>(_ root: Root) throws {
-                try root._visitLinkedInputs { input in
-                    guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
-                    try offer(action)
+                    try evaluating(action) {
+                        var reply: TransitionEffectObservation?
+                        try Spec.visitOwn(models, services: services, { reply = try Spec.perform(own, on: &$0) }) { event in
+                            var result = event
+                            if case .step(var step, let branch, let taken, let nested) = event {
+                                step.reply = reply
+                                result = .step(step, branch: branch, taken: taken, nested: nested)
+                            }
+                            try publish(result, from: models, on: shape.routes, as: action, site: nil,
+                                        services: services, visit)
+                        }
+                    }
                 }
             }
             try withIDPools {
@@ -323,11 +328,7 @@ extension SystemMachine {
                     if source == .external, try !_acceptsArguments(selected) { return }
                     return try offer(selected)
                 }
-                switch row {
-                case .value(let root): try inputs(root)
-                case .linked(let models, _):
-                    if !Spec._ownerInputs.isEmpty { try Spec._visitOwnerInputs(models._root(as: Spec.Model.self), offer) }
-                }
+                try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self), offer)
             }
         }
 

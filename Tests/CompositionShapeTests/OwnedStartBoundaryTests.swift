@@ -8,6 +8,8 @@ private protocol ManualRoot: SystemSpecification where Configuration == EmptyMod
     SystemEffects == NoWiredEffects, OwnAction == Never {}
 
 private extension ManualRoot {
+    static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+    static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
     static func _sends(_: Action) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var _ownerFieldNames: [String] { [] }

@@ -475,7 +475,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    private func evaluating(_ action: Action, _ body: () throws -> Void) throws {
+    func evaluating(_ action: Action, _ body: () throws -> Void) throws {
         do { try body() } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
             throw MachineActionEvaluationFailure(action: action, reason: reason)
         }

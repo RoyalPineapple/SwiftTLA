@@ -282,6 +282,8 @@ extension AliasedSites {
 }
 
 private enum TwinSites: AliasedSites {
+    static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+    static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
     static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }

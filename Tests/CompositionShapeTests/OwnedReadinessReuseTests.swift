@@ -15,6 +15,18 @@ struct OwnedReadinessReuseTests {
         .init(taken: [index], sizes: [2], values: [.int(index)], inside: 1)
     }
 
+    @Test func enumeratingAnInputSuppliesItsAdmission() throws {
+        let log = Locked<[Bool]>([])
+        var root = try start()._systemModelForStep()
+        root.admission = log
+        let machine = try Machine._ownedProjection(root, binding: .root)
+        try machine.visitBindings(machine.row, selected: nil, inputsOnly: true) { _ in true }
+        #expect(log.withLock { $0 } == [true])
+        try machine.visitBindings(machine.row, selected: 3, source: .external, inputsOnly: true) { _ in true }
+        #expect(log.withLock { $0 } == [true, false, true])
+        #expect(root.attempts.isEmpty)
+    }
+
     @Test func resumedTurnKeepsBothChoiceReceiptsAndReplayIsIndependent() throws {
         let machine = try start()
         let root = try machine._systemModelForStep()
@@ -369,11 +381,21 @@ private struct CountedTree: _LinkedComposable {
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }
     static func _linkedName(_ input: Int) -> String { String(input) }
-    func _visitLinkedInputs(_: (Int) throws -> Void) throws {}
-    mutating func _apply(_: Int, admitted _: Bool) -> Bool { false }
+    var admission: Locked<[Bool]>?
+    mutating func _apply(_: Int, admitted: Bool) -> Bool {
+        admission?.withLock { $0.append(admitted) }
+        return false
+    }
 }
 
 private enum Polling: SystemSpecification {
+    static func _visitOwnerInputs(_ model: Model, _ visit: (Action) throws -> Void) throws {
+        if model.admission != nil { try visit(3) }
+    }
+    static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool {
+        model.admission?.withLock { $0.append(false) }
+        return action == 3 && model.admission != nil
+    }
     typealias Model = CountedTree
     typealias Action = Int
     typealias Output = Never
@@ -450,6 +472,8 @@ private protocol PollingNetwork: SystemSpecification where Model == SerialSites,
     Property == Polling.Property, SystemEffects == NoWiredEffects {}
 
 extension PollingNetwork {
+    static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+    static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "LinkedPolling" }
     static var _hasLinkedMembers: Bool { true }

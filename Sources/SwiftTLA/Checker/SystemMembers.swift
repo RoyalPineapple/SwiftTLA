@@ -399,33 +399,6 @@ extension SystemSpecification {
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap { $0.claims.properties.compactMap { $0 } } }
 
-    /// Offer only the holder's own inputs. Its children receive typed calls or queued deliveries.
-    static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, services: ServiceCalls?,
-                            admits: (Action) throws -> Bool,
-                            _ visit: (Action, SystemBoxEvent) throws -> Void) throws {
-        func offer(_ action: Action) throws {
-            guard let own = _ownAction(action) else { throw SystemMachineError.memberMismatch }
-            guard try admits(action) else { return try visit(action, .capacityRejected) }
-            do {
-                var response: TransitionEffectObservation?
-                try visitOwn(models, services: services, { response = try perform(own, on: &$0) }) { event in
-                    guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(action, event) }
-                    step.reply = response
-                    try visit(action, .step(step, branch: branch, taken: taken, nested: nested))
-                }
-            } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
-                throw MachineActionEvaluationFailure(action: action, reason: reason)
-            }
-        }
-        if let selected, _ownAction(selected) != nil {
-            if supplied { return try offer(selected) }
-            return try _visitOwnerInputs(models._root(as: Model.self)) { action in
-                if selected == action { try offer(action) }
-            }
-        }
-        if selected == nil, !_ownerInputs.isEmpty { try _visitOwnerInputs(models._root(as: Model.self), offer) }
-    }
-
     /// Post requests to their bound drivers, retaining the owner's own outputs in order.
     static func route(_ requests: [SystemBoxRequest], into states: inout [SystemMemberState],
                       routes: SystemRoutes<Self>, leases: inout LinkedLeases) throws
