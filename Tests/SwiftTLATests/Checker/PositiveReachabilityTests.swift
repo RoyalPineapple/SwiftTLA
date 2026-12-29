@@ -16,7 +16,7 @@ struct PositiveReachabilityTests {
             Issue.record("Expected an interior witness for AtLimit")
             return
         }
-        #expect(path.map { $0.state.state.value } == [0, 1, 2])
+        #expect(path.map { $0.state.value } == [0, 1, 2])
         #expect(report.description.contains("Bounded  HELD"))
         #expect(report.description.contains("AtLimit  REACHED"))
         #expect(throws: ExplorationError.invalidStateLimit(0)) {
@@ -61,9 +61,9 @@ struct PositiveReachabilityTests {
                 Issue.record("Expected a positive reachability witness for \(target)")
                 continue
             }
-            #expect(state.state.count == target)
+            #expect(state.count == target)
             let trace = try graph.trace(to: state)
-            #expect(trace.map { $0.state.state.count } == Array(0...target))
+            #expect(trace.map { $0.state.count } == Array(0...target))
             var application = try ReachabilityCounter.makeMachine(
                 configuration: .init(target: target, exploredThrough: 2))
             #expect(trace.first?.state == application.snapshot)
@@ -74,7 +74,7 @@ struct PositiveReachabilityTests {
             #expect(application.snapshot == state)
             #expect(graph.transitions.count == 3)
             #expect(graph.transitions.values.flatMap { $0 }.count == 2)
-            #expect(graph.deadlockedStates.map { $0.state.count } == [2])
+            #expect(graph.deadlockedStates.map { $0.count } == [2])
         }
     }
 
@@ -104,7 +104,7 @@ struct PositiveReachabilityTests {
         #expect(graph.transitions[state] == nil)
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.isEmpty)
-        #expect(try graph.trace(to: state).map { $0.state.state.count } == [0, 1, 2])
+        #expect(try graph.trace(to: state).map { $0.state.count } == [0, 1, 2])
     }
 
     @Test("TLC export alone negates the predicate and retains positive check metadata")

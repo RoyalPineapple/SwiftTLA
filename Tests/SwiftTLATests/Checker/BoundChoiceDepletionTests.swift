@@ -18,7 +18,7 @@ struct BoundChoiceDepletionTests {
                 #expect(transition.target.source == members.subtracting([transition.target.picked]))
             }
         }
-        let terminals = Set(graph.transitions.keys.filter { $0.state.source.isEmpty })
+        let terminals = Set(graph.transitions.keys.filter { $0.source.isEmpty })
         #expect(terminals.count == 3)
         #expect(Set(graph.safetyViolations.keys) == terminals)
         #expect(graph.safetyViolations.values.allSatisfy { $0 == [.deadlock] })

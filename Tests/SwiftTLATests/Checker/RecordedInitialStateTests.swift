@@ -52,7 +52,7 @@ struct RecordedInitialStateTests {
         let starts = try CheckBreadcrumbs.$current.withValue(recorder) {
             try DependentEmptyStart.initialMachines()
         }
-        #expect(starts.map { [$0.state.bound, $0.state.value] } == [[2, 0], [2, 1], [1, 0]])
+        #expect(starts.map { [$0.bound, $0.value] } == [[2, 0], [2, 1], [1, 0]])
         let expected: [Recorder.Event] = [
             .begin, .binding(0, 3),
             .begin, .binding(1, 3), .binding(0, 2),

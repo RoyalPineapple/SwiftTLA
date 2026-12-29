@@ -10,7 +10,7 @@ struct DecisiveCheckingTests {
             return
         }
         #expect(result.violations == [.invariant(.belowThree)])
-        #expect(result.trace.map { $0.state.state.value } == [0, 2, 3])
+        #expect(result.trace.map { $0.state.value } == [0, 2, 3])
         #expect(result.trace.map(\.action) == [nil, .jump, .advance])
         #expect(result.unevaluatedProperties == [.nonnegative])
         #expect(throws: ExplorationError.stateLimitExceeded(3)) {
@@ -28,7 +28,7 @@ struct DecisiveCheckingTests {
         #expect(result.violations == [.invariant(.belowThree)])
         #expect(result.trace.count == 1)
         #expect(result.trace.first?.action == nil)
-        #expect(result.trace.first?.state.state.value == 3)
+        #expect(result.trace.first?.state.value == 3)
     }
 
     @Test("A reached initializer fault prevents checking even a previously prepared violating start")
@@ -96,7 +96,7 @@ struct DecisiveCheckingTests {
             return
         }
         #expect(result.violations == [.deadlock])
-        #expect(result.trace.map { $0.state.state.value } == [0, 2])
+        #expect(result.trace.map { $0.state.value } == [0, 2])
         #expect(result.unevaluatedProperties == deadlock.checking.properties)
         let exhaustive = try #require(scenarios.first { $0.name == "exhaustive" })
         guard case .exhausted(let graph) = try exhaustive.check(maximumStates: 3) else {
@@ -128,6 +128,6 @@ struct DecisiveCheckingTests {
             return
         }
         #expect(result.violations == [.invariant(.belowTwo)])
-        #expect(result.trace.map { $0.state.state.value } == [0, 1, 2])
+        #expect(result.trace.map { $0.state.value } == [0, 1, 2])
     }
 }

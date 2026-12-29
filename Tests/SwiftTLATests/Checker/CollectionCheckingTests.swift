@@ -7,13 +7,13 @@ struct CollectionCheckingTests {
     func checksSetSteps() throws {
         let graph = try ReachabilityGraph(initialMachines: SetStepMachine.initialMachines(), maximumStates: 10)
         #expect(graph.initialStates.count == 1)
-        #expect(Set(graph.transitions.keys.map(\.state.seen)) == [Set<Int>(), Set<Int>([1])])
+        #expect(Set(graph.transitions.keys.map(\.seen)) == [Set<Int>(), Set<Int>([1])])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
         #expect(graph.safetyViolations.isEmpty)
-        let empty = try #require(graph.transitions.first { $0.key.state.seen.isEmpty }?.value)
+        let empty = try #require(graph.transitions.first { $0.key.seen.isEmpty }?.value)
         #expect(empty.count == 1)
         #expect(empty.contains { $0.action == .add && $0.target.seen == Set([1]) })
-        let occupied = try #require(graph.transitions.first { $0.key.state.seen == Set([1]) }?.value)
+        let occupied = try #require(graph.transitions.first { $0.key.seen == Set([1]) }?.value)
         #expect(occupied.count == 2)
         #expect(occupied.contains { $0.action == .add && $0.target.seen == Set([1]) })
         #expect(occupied.contains { $0.action == .remove && $0.target.seen.isEmpty })
@@ -27,15 +27,15 @@ struct CollectionCheckingTests {
     func checksArraySteps() throws {
         let graph = try ReachabilityGraph(initialMachines: ArrayStepMachine.initialMachines(), maximumStates: 10)
         #expect(graph.initialStates.count == 1)
-        #expect(Set(graph.initialStates.map(\.state.values)) == [[]])
-        #expect(Set(graph.transitions.keys.map(\.state.values)) == [[], [1], [1, 1]])
+        #expect(Set(graph.initialStates.map(\.values)) == [[]])
+        #expect(Set(graph.transitions.keys.map(\.values)) == [[], [1], [1, 1]])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 2)
-        #expect(Set(graph.deadlockedStates.map(\.state.values)) == [[1, 1]])
+        #expect(Set(graph.deadlockedStates.map(\.values)) == [[1, 1]])
         #expect(graph.safetyViolations.count == 1)
-        #expect(graph.safetyViolations.first?.key.state.values == [1, 1])
+        #expect(graph.safetyViolations.first?.key.values == [1, 1])
         #expect(graph.safetyViolations.first?.value == [.deadlock])
         for (source, target) in [([Int](), [1]), ([1], [1, 1])] {
-            let outgoing = try #require(graph.transitions.first { $0.key.state.values == source }?.value)
+            let outgoing = try #require(graph.transitions.first { $0.key.values == source }?.value)
             #expect(outgoing.count == 1)
             #expect(outgoing.contains { $0.action == .append && $0.target.values == target })
         }
@@ -75,13 +75,13 @@ struct CollectionCheckingTests {
         let graph = try ReachabilityGraph(
             initialMachines: SequenceConcatenationMachine.initialMachines(), maximumStates: 10)
         #expect(graph.initialStates.count == 1)
-        #expect(Set(graph.transitions.keys.map(\.state.front)) == [[1], [1, 2, 2]])
+        #expect(Set(graph.transitions.keys.map(\.front)) == [[1], [1, 2, 2]])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 1)
-        #expect(Set(graph.deadlockedStates.map(\.state.front)) == [[1, 2, 2]])
+        #expect(Set(graph.deadlockedStates.map(\.front)) == [[1, 2, 2]])
         #expect(graph.safetyViolations.count == 1)
         #expect(graph.safetyViolations.first?.value == [.deadlock])
-        for state in graph.transitions.keys { #expect(state.state.back == [2, 2]) }
-        let outgoing = try #require(graph.transitions.first { $0.key.state.front == [1] }?.value)
+        for state in graph.transitions.keys { #expect(state.back == [2, 2]) }
+        let outgoing = try #require(graph.transitions.first { $0.key.front == [1] }?.value)
         #expect(outgoing.count == 1)
         #expect(outgoing.contains {
             $0.action == .combine && $0.target.front == [1, 2, 2]
@@ -96,7 +96,7 @@ struct CollectionCheckingTests {
     func checksFallibleSequenceConcatenation() throws {
         let machines = try FallibleSequenceConcatenationMachine.initialMachines()
         #expect(machines.count == 4)
-        let machine = try #require(machines.first { $0.state.frontLength == 1 && $0.state.backLength == 2 })
+        let machine = try #require(machines.first { $0.frontLength == 1 && $0.backLength == 2 })
         let successor = try #require(machine.successors(for: .combine).first)
         #expect(successor.front == [1, 2, 2])
         #expect(successor.back == [2, 2])
@@ -113,7 +113,7 @@ struct CollectionCheckingTests {
         for machine in machines {
             #expect(machine.values == [1])
         }
-        let machine = try #require(machines.first { $0.state.length == 1 })
+        let machine = try #require(machines.first { $0.length == 1 })
         let successors = try machine.successors(for: .append)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
@@ -132,7 +132,7 @@ struct CollectionCheckingTests {
             #expect(machine.values == [1])
             #expect(machine.result == 0)
         }
-        let machine = try #require(machines.first { $0.state.length == 1 })
+        let machine = try #require(machines.first { $0.length == 1 })
         let successors = try machine.successors(for: .measure)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
@@ -150,7 +150,7 @@ struct CollectionCheckingTests {
         for machine in machines {
             #expect(machine.values == [1] && machine.result == 0)
         }
-        let machine = try #require(machines.first { $0.state.length == 1 })
+        let machine = try #require(machines.first { $0.length == 1 })
         let successor = try #require(try machine.successors(for: .readHead).first)
         #expect(successor.result == 1)
         #expect(successor.values == [1] && successor.length == 1)
@@ -163,14 +163,14 @@ struct CollectionCheckingTests {
     @Test("finite initial domain retains both states and an unfinished deadlock")
     func checksFiniteInitialStates() throws {
         let graph = try ReachabilityGraph(initialMachines: FiniteInitialStepMachine.initialMachines(), maximumStates: 10)
-        #expect(Set(graph.initialStates.map(\.state.phase)) == [1, 2])
-        #expect(Set(graph.transitions.keys.map(\.state.phase)) == [1, 2])
+        #expect(Set(graph.initialStates.map(\.phase)) == [1, 2])
+        #expect(Set(graph.transitions.keys.map(\.phase)) == [1, 2])
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 1)
-        #expect(Set(graph.deadlockedStates.map(\.state.phase)) == [2])
+        #expect(Set(graph.deadlockedStates.map(\.phase)) == [2])
         #expect(graph.safetyViolations.count == 1)
-        #expect(graph.safetyViolations.first?.key.state.phase == 2)
+        #expect(graph.safetyViolations.first?.key.phase == 2)
         #expect(graph.safetyViolations.first?.value == [.deadlock])
-        let outgoing = try #require(graph.transitions.first { $0.key.state.phase == 1 }?.value)
+        let outgoing = try #require(graph.transitions.first { $0.key.phase == 1 }?.value)
         #expect(outgoing.count == 1)
         #expect(outgoing.contains { $0.action == .prepare && $0.target.phase == 2 })
     }
@@ -180,7 +180,7 @@ struct CollectionCheckingTests {
     func outOfRangePrefixStopsTheProcess() async {
         expectTrap(.prefix, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard var machine = try FallibleSequenceAppendMachine.initialMachines()
-                .first(where: { $0.state.length == 2 }) else { return }
+                .first(where: { $0.length == 2 }) else { return }
             guard machine.values.count == 1 else { return }
             try atTrap { try machine.step(.append) }
         })

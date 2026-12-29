@@ -99,7 +99,7 @@ struct TemporalFairLassoGraphTests {
         _ graph: FairnessTestGraph, claim: FairnessGraphClaim, hits: Set<Int>, start: EdgeListWalk,
         fairness: [FairnessGraphRule], admittedEnabledness: [FairnessGraphAction: Set<Int>]? = nil, _ comment: Comment
     ) throws -> TemporalAnalysis<Int, FairnessGraphAction?> {
-        let initial = start.state.node - 1
+        let initial = start.node - 1
         let expected = graph.admitsViolation(of: claim, hits: hits, start: initial, fairness: fairness,
             admittedEnabledness: admittedEnabledness)
         let production = try graph.checker(fairness: fairness, admittedEnabledness: admittedEnabledness)

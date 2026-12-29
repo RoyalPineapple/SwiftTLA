@@ -38,7 +38,7 @@ struct TemporalPopulationTests {
         #expect(trace.cycleActions.contains(.toggle(process: 2)))
         #expect(graph.temporalResults[.EachVisits]?.status == .satisfied)
         let conditional = try #require(graph.temporalResults[.EachProgress]?.witness)
-        #expect(conditional.prefix.first?.state.value == 0)
+        #expect(conditional.prefix.first?.value == 0)
         #expect(conditional.cycle.first == conditional.cycle.last)
         #expect(conditional.cycleActions.contains(.toggle(process: 2)))
     }

@@ -35,12 +35,12 @@ struct SymmetryCounterexampleTests {
             initialMachines: IdentitySensitiveSymmetryModel.initialMachines(), maximumStates: 4,
             checking: .init(properties: [.staysA], checkDeadlock: false)
         )
-        #expect(Set(graph.initialStates.map { $0.state.member }) == [.a])
-        #expect(Set(graph.transitions.keys.map { $0.state.member }) == [.a, .b])
-        let failure = try #require(graph.safetyViolations.first { $0.key.state.member == .b })
+        #expect(Set(graph.initialStates.map { $0.member }) == [.a])
+        #expect(Set(graph.transitions.keys.map { $0.member }) == [.a, .b])
+        let failure = try #require(graph.safetyViolations.first { $0.key.member == .b })
         #expect(failure.value == [.invariant(.staysA)])
         let trace = try graph.trace(to: failure.key)
-        #expect(trace.map { $0.state.state.member } == [.a, .b])
+        #expect(trace.map { $0.state.member } == [.a, .b])
         #expect(trace.last?.action == .advance)
     }
 }

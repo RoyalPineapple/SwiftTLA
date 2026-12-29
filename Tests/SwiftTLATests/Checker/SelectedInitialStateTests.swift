@@ -6,14 +6,14 @@ struct SelectedInitialStateTests {
     @Test("a finite set initializes every generated state and remains explicit in TLA")
     func enumeratesFiniteSetInitialStates() throws {
         typealias Machine = FiniteSetInitialStateModel
-        #expect(try Machine.makeMachine(.init(value: 2)).state.value == 2)
+        #expect(try Machine.makeMachine(.init(value: 2)).value == 2)
         #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(value: 4)) }
         // With no start given, the machine starts from one of the starts the check takes.
-        #expect([1, 2, 3].contains(try Machine.makeMachine().state.value))
+        #expect([1, 2, 3].contains(try Machine.makeMachine().value))
         let scenario = CheckRequest<Machine>("allStarts", checking: [.TypeOK])
         let initial = try scenario.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 3)
-        #expect(Set(initial.map { $0.state.value }) == [1, 2, 3])
+        #expect(Set(initial.map { $0.value }) == [1, 2, 3])
         #expect(graph.initialStates.count == 3)
         #expect(graph.transitions.count == 3)
         // A model without steps is checked on its starts. A start has no next step to wait for, so it is no deadlock.

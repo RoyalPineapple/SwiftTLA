@@ -31,7 +31,7 @@ struct CheckReportTests {
         #expect(report.context.suppliedFairness?.isEmpty == true)
         #expect(report.context.traversalFairness.isEmpty)
         #expect(report.context.scenario?.displayName == "bounded")
-        #expect(report.startingSnapshots.map(\.state.count) == [0])
+        #expect(report.startingSnapshots.map(\.count) == [0])
         #expect(report.maximumStates == 1)
     }
 
@@ -154,7 +154,7 @@ struct CheckReportTests {
         switch (maximumStates, report.outcome) {
         case (1, .incomplete): break
         case (2, .counterexample(let witness)):
-            #expect(witness.trace.map(\.state.state.value) == [0, 2])
+            #expect(witness.trace.map(\.state.value) == [0, 2])
             #expect(report.propertyResults[.BelowTwo]?.observed == .violated)
         default: Issue.record("Expected a state limit at one state and a later safety violation at two states")
         }
@@ -164,7 +164,7 @@ struct CheckReportTests {
             return
         }
         #expect(path.map(\.action) == [nil, .stepToOne])
-        #expect(path.map(\.state.state.value) == [0, 1])
+        #expect(path.map(\.state.value) == [0, 1])
         var machine = try Machine.makeMachine()
         try machine.step(.stepToOne)
         #expect(machine.snapshot == path.last?.state)
@@ -192,7 +192,7 @@ struct CheckReportTests {
         }
         #expect(report.coverage.goals[.Target] == .reached(atConstraintBoundary: nil))
         #expect(report.description.contains("constraint boundary unclassified"))
-        #expect(path.map(\.state.state.count) == [0, 1, 2])
+        #expect(path.map(\.state.count) == [0, 1, 2])
         #expect(path.first?.state == machine.snapshot)
         for step in path.dropFirst() {
             try machine.step(#require(step.action))
@@ -204,7 +204,7 @@ struct CheckReportTests {
     func temporalExpectation() throws {
         let scenario = try #require(ConditionalTemporalClaims.scenarios().first)
         let expectedViolation = try scenario.checkReport(maximumStates: 20)
-        let initial = try #require(try scenario.initialMachines().first { $0.state.value == 0 })
+        let initial = try #require(try scenario.initialMachines().first { $0.value == 0 })
         let unexpectedViolation = try initial.checkReport(properties: [.missesOtherInitial], checkDeadlock: false, maximumStates: 20)
         for report in [expectedViolation, unexpectedViolation] {
             guard case .exhausted(let graph) = report.outcome else {

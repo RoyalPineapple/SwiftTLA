@@ -12,7 +12,7 @@ struct ExactExplorationEvidenceTests {
         let exact = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         #expect(exact.stateComparison == .exact)
         #expect(exact.context.enumeratesAllInitialStates)
-        #expect(Set(exact.startingSnapshots.map(\.state.value)) == [0, 1])
+        #expect(Set(exact.startingSnapshots.map(\.value)) == [0, 1])
         #expect(exact.coverage.context.traversal?.distinctStates == 3)
         #expect(exact.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]).isEmpty)
         guard case .complete(let completion) = exact.coverage.exactExplorationEvidence(requiring: [.Bounded]) else {
@@ -79,8 +79,8 @@ struct ExactExplorationEvidenceTests {
         let finding = try #require(before.temporalResults[.ReturnsBelowTwo])
         let witness = try #require(finding.witness)
         #expect(finding.status == .violated)
-        #expect(witness.prefix.map(\.state.value) == [1, 2])
-        #expect(witness.cycle.map(\.state.value) == [2, 2])
+        #expect(witness.prefix.map(\.value) == [1, 2])
+        #expect(witness.cycle.map(\.value) == [2, 2])
         #expect(witness.prefixActions == [.advance])
         #expect(witness.cycleActions == [nil])
 
@@ -91,7 +91,7 @@ struct ExactExplorationEvidenceTests {
         let single = try Machine.makeMachine(.init(value: 0))
         let independent = try ReachabilityGraph(initialMachines: [single], maximumStates: 3, checking: checks)
         #expect(independent.initialStates == [single.snapshot])
-        #expect(independent.temporalResults[.ReturnsBelowTwo]?.witness?.prefix.map(\.state.value) == [0, 1, 2])
+        #expect(independent.temporalResults[.ReturnsBelowTwo]?.witness?.prefix.map(\.value) == [0, 1, 2])
 
         let again = try project()
         #expect(again.initialStates == Set(starts.map(\.snapshot)))

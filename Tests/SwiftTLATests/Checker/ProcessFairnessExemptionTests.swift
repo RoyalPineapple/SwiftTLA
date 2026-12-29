@@ -72,7 +72,7 @@ struct ProcessFairnessExemptionTests {
         #expect(violation.status == .violated)
         let lasso = try #require(violation.witness)
         #expect(lasso.cycle.first == lasso.cycle.last)
-        #expect(lasso.cycle.allSatisfy { !$0.state.bobOwns })
+        #expect(lasso.cycle.allSatisfy { !$0.bobOwns })
         #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
         #expect(empty.description.contains("Checked fair cycle"))
         #expect(empty.description.contains("unchanged (implicit stutter)"))

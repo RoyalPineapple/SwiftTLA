@@ -18,7 +18,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(reason == .maximumDepth)
-        #expect(prefix.map { $0.state.state.value } == [0, 1])
+        #expect(prefix.map { $0.state.value } == [0, 1])
 
         let violating = try MachineSimulator.run(
             initialMachines: [initial], maximumDepth: 2, checking: checking, using: &generator)
@@ -27,7 +27,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(witness.violations == [.invariant(.BeforeThirdState)])
-        #expect(witness.trace.map { $0.state.state.value } == [0, 1, 2])
+        #expect(witness.trace.map { $0.state.value } == [0, 1, 2])
         #expect(witness.transitions.map(\.action) == [.loop, .loop])
     }
 
@@ -35,7 +35,7 @@ struct SimulationCheckingTests {
     func checksUnchosenCandidate() throws {
         let initial = try CandidateSafetySimulationModel.makeMachine()
         let candidates = try initial.successors(for: .choose)
-        #expect(Set(candidates.map { $0.state.value }) == [0, 1])
+        #expect(Set(candidates.map { $0.value }) == [0, 1])
         var generator = LastCandidateGenerator()
 
         let result = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 1,
@@ -45,7 +45,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(witness.violations == [.invariant(.NonZero)])
-        #expect(witness.trace.map { $0.state.state.value } == [2, 0])
+        #expect(witness.trace.map { $0.state.value } == [2, 0])
 
         let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel.Identity,
             CandidateSafetySimulationModel.Action>] = [
@@ -67,7 +67,7 @@ struct SimulationCheckingTests {
     @Test("Simulation checks initial invariants before excluding constrained states")
     func checksConstrainedInitialCandidate() throws {
         let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
-        #expect(initial.map { $0.state.value } == [0, 1])
+        #expect(initial.map { $0.value } == [0, 1])
         var selectedIndex = FirstCandidateGenerator()
         #expect(Int.random(in: 0..<initial.count, using: &selectedIndex) == 0)
         var generator = FirstCandidateGenerator()
@@ -79,7 +79,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(witness.violations == [.invariant(.OnlyZero)])
-        #expect(witness.trace.map { $0.state.state.value } == [1])
+        #expect(witness.trace.map { $0.state.value } == [1])
 
         // The same simulation limits can describe walks from every start or from one sampled start.
         typealias Machine = ConstrainedInitialSafetySimulationModel
@@ -94,12 +94,12 @@ struct SimulationCheckingTests {
         let all = try configured.checkReport(maximumStates: 2)
         #expect(all.context.startingSelection == .configuredCandidates)
         #expect(all.context.enumeratesAllInitialStates)
-        #expect(all.startingSnapshots.map { $0.state.value } == [0, 1])
+        #expect(all.startingSnapshots.map { $0.value } == [0, 1])
 
         let report = try sampled.checkReport(maximumStates: 2)
         #expect(report.context.startingSelection == .sampledCandidates)
         #expect(!report.context.enumeratesAllInitialStates)
-        #expect(report.startingSnapshots.map { $0.state.value } == [0])
+        #expect(report.startingSnapshots.map { $0.value } == [0])
     }
 
     @Test("Simulation checks later traces before reporting inconclusive")
@@ -123,7 +123,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(witness.violations == [.invariant(.NonNegative)])
-        #expect(witness.trace.map { $0.state.state.value } == [2, 1, -1])
+        #expect(witness.trace.map { $0.state.value } == [2, 1, -1])
 
         #expect(throws: ExplorationError.invalidSimulationTraceCount(0)) {
             var generator = LaterTraceCandidateGenerator()
@@ -143,7 +143,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(witness.violations == [.invariant(.NonNegative)])
-        #expect(witness.trace.map { $0.state.state.value } == [2, 1, -1])
+        #expect(witness.trace.map { $0.state.value } == [2, 1, -1])
     }
 
     @Test("a sampled trace reports a temporal counterexample with a lasso")
@@ -156,7 +156,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(property == .EventuallyThree)
-        #expect(trace.map { $0.state.state.value } == [0, 1, 2])
+        #expect(trace.map { $0.state.value } == [0, 1, 2])
         #expect(!witness.cycle.isEmpty)
     }
 
@@ -169,7 +169,7 @@ struct SimulationCheckingTests {
             Issue.record("The sampled trace must not establish temporal satisfaction")
             return
         }
-        #expect(trace.map { $0.state.state.value } == [0, 1])
+        #expect(trace.map { $0.state.value } == [0, 1])
         #expect(reason == .maximumDepth)
     }
 
@@ -180,7 +180,7 @@ struct SimulationCheckingTests {
         var raw = try #require(initial.first)
         #expect(try raw.isEnabled(.advance))
         try raw.send(.advance)
-        #expect(raw.state.value == 1)
+        #expect(raw.value == 1)
         #expect(try !raw.satisfiesStateConstraint())
 
         var generator = LastCandidateGenerator()
@@ -190,11 +190,11 @@ struct SimulationCheckingTests {
             Issue.record("An unvisited fair action cannot be treated as disabled")
             return
         }
-        #expect(trace.map { $0.state.state.value } == [0, 0])
+        #expect(trace.map { $0.state.value } == [0, 0])
 
         let retained = try ReachabilityGraph(initialMachines: initial, maximumStates: 4,
             checking: scenario.checking)
-        #expect(Set(retained.transitions.keys.map { $0.state.value }) == [0])
+        #expect(Set(retained.transitions.keys.map { $0.value }) == [0])
         #expect(retained.temporalResults[.EventuallyOne]?.status == .vacuous)
 
         let exhaustive = CheckRequest<SampledFairTemporalModel>(scenario.name,
@@ -218,7 +218,7 @@ struct SimulationCheckingTests {
             return
         }
         #expect(property == .EventuallyTwo)
-        #expect(trace.map { $0.state.state.value } == [0, 1])
-        #expect(!witness.cycle.isEmpty && witness.cycle.allSatisfy { $0.state.value == 1 })
+        #expect(trace.map { $0.state.value } == [0, 1])
+        #expect(!witness.cycle.isEmpty && witness.cycle.allSatisfy { $0.value == 1 })
     }
 }

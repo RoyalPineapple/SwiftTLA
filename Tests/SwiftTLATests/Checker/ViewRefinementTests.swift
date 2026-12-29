@@ -61,7 +61,7 @@ struct ViewRefinementTests {
             Issue.record("Expected the complete check to reject the second start")
             return
         }
-        #expect(rejected.state.history == 2)
+        #expect(rejected.history == 2)
         #expect(full.propertyResults[.History]?.observed == .violated)
 
         let projected = try scenario(view: "phaseOnly", limit: 0, includeTerminalStart: true).checkReport(maximumStates: 4)
@@ -69,8 +69,8 @@ struct ViewRefinementTests {
             Issue.record("Expected the one-representative search to exhaust")
             return
         }
-        #expect(Set(projected.startingSnapshots.map(\.state.history)) == [0, 2])
-        #expect(graph.initialStates.map(\.state.history) == [0])
+        #expect(Set(projected.startingSnapshots.map(\.history)) == [0, 2])
+        #expect(graph.initialStates.map(\.history) == [0])
         #expect(graph.transitions.values.allSatisfy { $0.isEmpty })
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
@@ -97,7 +97,7 @@ struct ViewRefinementTests {
             return
         }
         #expect(action == .advance)
-        #expect(source.state.history == 0)
+        #expect(source.history == 0)
         #expect(target.history == 1)
         var replay = try #require(try scenario(view: "phaseOnly", property: .ScaledHistory).initialMachines().first)
         #expect(replay.snapshot == source)

@@ -57,7 +57,7 @@ struct CounterexampleTransitionsTests {
         try #require(transitions.count == 2)
         let enter = transitions[1]
         let choose = transitions[2]
-        #expect(enter.before.state == enter.after.state)
+        #expect(enter.before.value == enter.after.value)
         #expect(enter.before != enter.after)
         #expect(enter.after == choose.before)
         #expect(choose.action == .choose)

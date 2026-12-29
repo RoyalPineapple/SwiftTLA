@@ -47,17 +47,17 @@ struct PublicActionExpectationTests {
         typealias Model = ScenarioFairnessSelectionModel
         let start = try #require(Model.Subject.initialMachines().first)
         let advanced = try #require(start.successors().first).machine
-        #expect(start.state == advanced.state)
+        #expect(start.entered == advanced.entered)
         try #require(start.snapshot != advanced.snapshot)
         let laterAction = try #require(advanced.successors().first).action
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
-                                                  from: start.state, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
+                                                  from: start, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
         let observed = expectation._check(make: { try Model.Subject.makeMachine($0) }, send: { machine, action in
             do { try machine.step(action) } catch {
                 machine = advanced
                 throw error
             }
-        }, state: { $0.state })
+        }, state: { $0 })
         #expect(observed.verdict == .failed)
         #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step"))"))
         #expect(observed.detail.hasSuffix("(snapshot changed)"))
@@ -97,7 +97,7 @@ struct PublicActionExpectationTests {
             guard machine.count == .max - 1 else { return }
             atTrap {
                 expected._check(make: { try Model.Subject.makeMachine($0) },
-                    send: { try $0.step($1) }, state: { $0.state })
+                    send: { try $0.step($1) }, state: { $0 })
             }
         })
     }
@@ -190,7 +190,7 @@ struct PublicActionExpectationTests {
         // A native send of the overflowing action stops the process, so only the successful sends run natively.
         let native = expectations.dropFirst(2).map {
             $0._check(make: { try Model.Subject.makeMachine($0) },
-                send: { try $0.send($1) }, state: { $0.state }).verdict
+                send: { try $0.send($1) }, state: { $0 }).verdict
         }
         #expect(native == [.passed, .passed])
         #expect(try foldProjection(of: machine) == machine.formalProjection(of: machine.snapshot))
@@ -257,7 +257,7 @@ struct PublicActionExpectationTests {
         typealias Model = GeneratedSkipFrameModel
         let (check, impossible) = try impossibleOverflowExport()
         let native = impossible._check(make: { try Model.Subject.makeMachine($0) },
-            send: { try $0.send($1) }, state: { $0.state })
+            send: { try $0.send($1) }, state: { $0 })
         #expect(native.verdict == .failed)
         #expect(check.name == "impossible")
         for file in check.bundle.files {
@@ -401,7 +401,7 @@ struct PublicActionExpectationTests {
                             if changeAfterRejection { machine = live }
                             throw error
                         }
-                    }, state: { $0.state })
+                    }, state: { $0 })
                 }
                 precondition(observe(wrong, changeAfterRejection: false).verdict == .failed && calls == 1)
                 precondition(observe(valid, changeAfterRejection: true).verdict == .failed && calls == 2)

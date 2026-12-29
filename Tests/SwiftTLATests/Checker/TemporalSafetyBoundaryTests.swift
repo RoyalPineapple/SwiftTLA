@@ -15,7 +15,7 @@ struct TemporalSafetyBoundaryTests {
             Issue.record("Expected the retained graph to exhaust")
             return
         }
-        #expect(Set(graph.transitions.keys.map(\.state.x)) == [0, 1, 2])
+        #expect(Set(graph.transitions.keys.map(\.x)) == [0, 1, 2])
         for property in properties {
             let analysis = try #require(graph.temporalResults[property])
             try #require(analysis.status == .violated)
@@ -23,7 +23,7 @@ struct TemporalSafetyBoundaryTests {
             #expect(analysis.witness == nil)
             let prefix = try #require(analysis.safetyPrefix)
             try #require(prefix.isOutsideRetainedGraph)
-            try #require(prefix.states.map(\.state.x) == [0, 1, 2, 3])
+            try #require(prefix.states.map(\.x) == [0, 1, 2, 3])
             var replay = first
             for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) {
                 try replay.send(#require(action))

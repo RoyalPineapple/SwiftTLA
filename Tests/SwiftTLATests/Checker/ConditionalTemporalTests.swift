@@ -71,7 +71,7 @@ struct ConditionalTemporalTests {
         #expect(graph.temporalResults[.convergesFromZero]?.status == .satisfied)
         let failure = try #require(graph.temporalResults[.missesOtherInitial])
         #expect(failure.status == .violated)
-        #expect(failure.witness?.prefix.first?.state.value == 0)
+        #expect(failure.witness?.prefix.first?.value == 0)
         guard case .violated(let trace) = run.native.checks.properties["missesOtherInitial"] else {
             Issue.record("Expected the conditional counterexample")
             return

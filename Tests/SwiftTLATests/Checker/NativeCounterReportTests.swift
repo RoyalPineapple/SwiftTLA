@@ -35,7 +35,7 @@ struct NativeCounterReportTests {
                 let report = try machine.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
                 guard case .exhausted(let graph) = report.outcome, case .unreachable = report.goals[.AtLimit]
                     else { fatalError(report.description) }
-                precondition(Set(graph.transitions.keys.map { $0.state.value }) == [0, 1])
+                precondition(Set(graph.transitions.keys.map { $0.value }) == [0, 1])
                 print(report)
             }
         }

@@ -9,7 +9,7 @@ struct NativeReportOutcomeTests {
         let report = try Scenario().checkReport(maximumStates: 2)
         let coverage = report.coverage
         #expect(coverage.stopReason == .exhausted)
-        #expect(report.startingSnapshots.map(\.state.value) == [0])
+        #expect(report.startingSnapshots.map(\.value) == [0])
         #expect(coverage.context.traversal?.distinctStates == 2)
         #expect(coverage.propertyResults[.WithinLimit]?.observed == .satisfied)
         #expect(coverage.propertyResults[.WithinLimit]?.expected == .satisfied)
@@ -31,7 +31,7 @@ struct NativeReportOutcomeTests {
             let report = try scenario.checkReport(maximumStates: 2)
             let coverage = report.coverage
             #expect(coverage.stopReason == .counterexample)
-            #expect(report.startingSnapshots.map(\.state.value) == [0])
+            #expect(report.startingSnapshots.map(\.value) == [0])
             #expect(coverage.propertyResults[.WithinLimit]?.observed == .violated)
             #expect(coverage.propertyResults[.WithinLimit]?.expected == expected)
             #expect(coverage.propertyResults[.Nonnegative]?.observed == nil)
@@ -44,7 +44,7 @@ struct NativeReportOutcomeTests {
                 continue
             }
             #expect(witness.violations == [.invariant(.WithinLimit)])
-            #expect(witness.trace.map(\.state.state.value) == [0, 1])
+            #expect(witness.trace.map(\.state.value) == [0, 1])
         }
     }
 

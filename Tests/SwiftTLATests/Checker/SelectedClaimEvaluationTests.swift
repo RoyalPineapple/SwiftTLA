@@ -13,7 +13,7 @@ struct SelectedClaimEvaluationTests {
                 properties: [.bounded], checkDeadlock: false))
         #expect(graph.safetyViolations.isEmpty)
         let rows = graph.transitions
-        #expect(rows.keys.map { $0.state.count }.sorted() == [0, 1, 2])
+        #expect(rows.keys.map { $0.count }.sorted() == [0, 1, 2])
         for (start, steps) in rows {
             let count = start.count
             #expect(steps.map { $0.target.count } == (count == 2 ? [] : [count + 1]))
@@ -25,7 +25,7 @@ struct SelectedClaimEvaluationTests {
     func selectedInvariantStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let starts = try SelectedClaimEvaluationModel.initialMachines()
-            guard starts.count == 1, starts.first?.state.divisor == 0 else { return }
+            guard starts.count == 1, starts.first?.divisor == 0 else { return }
             try atTrap {
                 try ReachabilityGraph(initialMachines: starts,
                     maximumStates: 10, checking: ModelChecks<SelectedClaimEvaluationModel.Property>(

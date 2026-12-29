@@ -20,7 +20,7 @@ struct SimulationRunOutcomeTests {
         // The start at 0 is admitted; the start at 1 breaks `OnlyZero` before its constraint is read.
         #expect(run.failure == nil)
         #expect(run.ending == .violation)
-        #expect(run.states.map { $0.state.value } == [1])
+        #expect(run.states.map { $0.value } == [1])
         #expect(run.reported == [.violation])
     }
 
@@ -42,7 +42,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: true), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .deadlock)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.deadlock])
     }
 
@@ -52,7 +52,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .deadEnd)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.deadEnd, .deadEnd])
     }
 
@@ -62,7 +62,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: true), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .maximumDepth)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.maximumDepth, .maximumDepth, .maximumDepth])
     }
 
@@ -72,7 +72,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .maximumDepth)
-        #expect(run.states.map { $0.state.value } == [0, 1])
+        #expect(run.states.map { $0.value } == [0, 1])
         #expect(run.reported == [.maximumDepth])
     }
 
@@ -82,7 +82,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [.EventuallyThree], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .temporalViolation)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.temporalViolation])
     }
 
@@ -92,7 +92,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [.EventuallyThree], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .temporalViolation)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.temporalViolation])
     }
 

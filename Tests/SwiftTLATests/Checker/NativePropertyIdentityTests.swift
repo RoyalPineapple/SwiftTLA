@@ -25,7 +25,7 @@ struct NativePropertyIdentityTests {
             Issue.record("Expected the typed reachability witness")
             return
         }
-        #expect(state.state.count == 1)
+        #expect(state.count == 1)
         #expect(graph.safetyViolations[state] == [.invariant(.Safe)])
         #expect(graph.temporalResults[.NeverOne]?.status == .violated)
         #expect(graph.transitions.count == 2)

@@ -38,7 +38,7 @@ struct SymmetricBoundaryTests {
 
             var boundary = start
             try boundary.send(.outside(member: mine))
-            #expect(boundary.state.owner == mine && boundary.state.stage == 2)
+            #expect(boundary.owner == mine && boundary.stage == 2)
             #expect(try !boundary.satisfiesStateConstraint())
             #expect(graph.transitions[boundary.snapshot] == nil)
 
@@ -47,7 +47,7 @@ struct SymmetricBoundaryTests {
             let transition = try #require(graph.transitions[start.snapshot]?.first)
             #expect(graph.transitions[start.snapshot]?.count == 1)
             #expect(transition.action == advance && transition.target == admitted.snapshot)
-            #expect(admitted.state.owner == mine && admitted.state.stage == 1)
+            #expect(admitted.owner == mine && admitted.stage == 1)
             let fairness = try #require(try start.fairnessConditions().first)
             #expect(fairness.matches(advance))
             #expect(try fairness.changes?(start.snapshot, admitted.snapshot) == true)

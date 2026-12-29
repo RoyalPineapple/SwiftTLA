@@ -59,8 +59,8 @@ struct RetryFairnessTests {
         if !perMember {
             let starvation = try #require(pulse.witness)
             let cycle = try replay(starvation, from: start) { try $0.successor(for: $1, matching: $2) }
-            #expect(starvation.prefix.allSatisfy { !$0.state.pulsing.contains(2) })
-            #expect(cycle.allSatisfy { !$0.state.pulsing.contains(2) })
+            #expect(starvation.prefix.allSatisfy { !$0.pulsing.contains(2) })
+            #expect(cycle.allSatisfy { !$0.pulsing.contains(2) })
             #expect(starvation.cycleActions.contains(left))
             #expect(starvation.cycleActions.allSatisfy { $0 != right })
             #expect(try unmetScopes(scopes, loop: cycle, actions: starvation.cycleActions).isEmpty)
@@ -73,7 +73,7 @@ struct RetryFairnessTests {
         #expect(allFinish.status == .violated)
         let incomplete = try #require(allFinish.witness)
         let reportedCycle = try replay(incomplete, from: start) { try $0.successor(for: $1, matching: $2) }
-        #expect(reportedCycle.allSatisfy { $0.state.finished.count < 2 })
+        #expect(reportedCycle.allSatisfy { $0.finished.count < 2 })
         #expect(try unmetScopes(scopes, loop: reportedCycle, actions: incomplete.cycleActions).isEmpty)
 
         // Choose a hand-derived counterexample with both members scheduled and always pending.
@@ -86,7 +86,7 @@ struct RetryFairnessTests {
             prefix: [start.snapshot], cycle: alternatingSnapshots,
             prefixActions: [], cycleActions: [left, right, left, right])
         let cycle = try replay(alternating, from: start) { try $0.successor(for: $1, matching: $2) }
-        #expect(cycle.allSatisfy { $0.state.finished.isEmpty })
+        #expect(cycle.allSatisfy { $0.finished.isEmpty })
         #expect(try unmetScopes(start.fairnessConditions(), loop: cycle, actions: alternating.cycleActions).isEmpty)
     }
 
@@ -164,8 +164,8 @@ struct RetryFairnessTests {
                 try next.step(action)
                 return next
             }
-            #expect(Set(cycle.map(\.state.eligible)) == [false, true])
-            #expect(cycle.allSatisfy { !$0.state.completed })
+            #expect(Set(cycle.map(\.eligible)) == [false, true])
+            #expect(cycle.allSatisfy { !$0.completed })
             #expect(witness.cycleActions.allSatisfy { $0 == .retry })
             let finish: Toggle.Action = strong == 0 ? .finishWeak : .finishStrong
             let active = try #require(scopes.first { $0.matches(finish) })

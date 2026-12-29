@@ -14,7 +14,7 @@ struct ScopedReachabilityTests {
         }
         let trace = try graph.trace(to: state)
         #expect(trace.count == 3)
-        #expect(Set(trace.dropFirst().map { $0.state.state.owner }) == [0, 1])
+        #expect(Set(trace.dropFirst().map { $0.state.owner }) == [0, 1])
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 20)
             try run.validateExpectations()

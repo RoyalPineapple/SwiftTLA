@@ -22,6 +22,6 @@ struct SafetyCounterexampleDebugTests {
             $0 == "Counterexample arrival · \(expected)"
         })
         #expect(witness.violations == [.invariant(.AtZero)])
-        #expect(witness.trace.map(\.state.state.value) == [0, 1])
+        #expect(witness.trace.map(\.state.value) == [0, 1])
     }
 }

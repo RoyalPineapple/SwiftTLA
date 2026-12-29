@@ -28,7 +28,7 @@ struct ChoiceIdentityTests {
             return true
         }
         try #require(outcomes.count == 2)
-        #expect(outcomes[0].state == outcomes[1].state)
+        #expect(outcomes[0].stage == outcomes[1].stage)
         let effects = try outcomes.map { try $0.describeEffects(arrivingAt: $0.snapshot) }
         #expect(effects.map(\.count) == [1, 1])
         #expect(effects[0] != effects[1])

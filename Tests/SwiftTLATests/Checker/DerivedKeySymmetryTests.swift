@@ -104,15 +104,15 @@ struct DerivedKeySymmetryTests {
         let transitions = graph.transitions
         #expect(graph.initialStates == [initial.snapshot])
         #expect(initial.last.isEmpty && initial.seen.isEmpty)
-        #expect(Set(transitions.keys.map(\.state.last)) == histories, "root \(first)")
+        #expect(Set(transitions.keys.map(\.last)) == histories, "root \(first)")
         #expect(transitions.count == histories.count)
         let edges = transitions.flatMap { source, successors in
-            successors.map { RootedEdge(source: source.state.last, action: $0.action, target: $0.target.last) }
+            successors.map { RootedEdge(source: source.last, action: $0.action, target: $0.target.last) }
         }
         #expect(Set(edges) == expectedEdges, "root \(first)")
         #expect(edges.count == expectedEdges.count)
-        #expect(Set(graph.deadlockedStates.map(\.state.last)) == terminals)
-        #expect(Set(graph.safetyViolations.keys.map(\.state.last)) == terminals)
+        #expect(Set(graph.deadlockedStates.map(\.last)) == terminals)
+        #expect(Set(graph.safetyViolations.keys.map(\.last)) == terminals)
         #expect(graph.safetyViolations.values.allSatisfy { $0 == [.deadlock] })
 
         for snapshot in transitions.keys {

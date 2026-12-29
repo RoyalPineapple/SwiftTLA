@@ -9,15 +9,15 @@ struct ActionConstraintCheckingTests {
     @Test("The generated machine keeps executable successors while both native checkers exclude transitions")
     func filtersExplorationWithoutChangingExecution() throws {
         var application = try ActionConstrainedCounter.makeMachine()
-        #expect(application.state.count == 0)
+        #expect(application.count == 0)
         try application.step(.advance)
         try application.step(.advance)
-        #expect(application.state.count == 2)
+        #expect(application.count == 2)
 
         let initial = try ActionConstrainedCounter.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: true))
-        #expect(Set(graph.transitions.keys.map { $0.state.count }) == [0, 1])
+        #expect(Set(graph.transitions.keys.map { $0.count }) == [0, 1])
         #expect(graph.transitions.values.flatMap { $0 }.count == 1)
         #expect(graph.deadlockedStates.isEmpty)
 
@@ -50,7 +50,7 @@ struct ActionConstraintCheckingTests {
             Issue.record("A transition excluded by ACTION_CONSTRAINT is not a deadlock")
             return
         }
-        #expect(trace.map { $0.state.state.count } == [0, 1])
+        #expect(trace.map { $0.state.count } == [0, 1])
     }
 
     @Test("An excluded transition still reports the invariant failure at its complete boundary state")
@@ -59,10 +59,10 @@ struct ActionConstraintCheckingTests {
         let selected = ModelChecks<ActionConstrainedCounter.Property>(properties: [.BelowTwo], checkDeadlock: true)
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4, checking: selected)
         let boundary = try #require(graph.safetyViolations.keys.first)
-        #expect(boundary.state.count == 2)
+        #expect(boundary.count == 2)
         #expect(graph.safetyViolations[boundary] == [.invariant(.BelowTwo)])
         #expect(graph.transitions[boundary] == nil)
-        #expect(try graph.trace(to: boundary).map { $0.state.state.count } == [0, 1, 2])
+        #expect(try graph.trace(to: boundary).map { $0.state.count } == [0, 1, 2])
 
         let result = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: selected, stopOnViolation: false) { _ in }
@@ -98,7 +98,7 @@ struct ActionConstraintCheckingTests {
                 continue
             }
             #expect(witness.admission == example.admission)
-            #expect(witness.trace.map(\.state.state.value) == [0, 1])
+            #expect(witness.trace.map(\.state.value) == [0, 1])
 
             var application = try Machine.makeMachine(configuration: config)
             #expect(try application.isEnabled(.advance))

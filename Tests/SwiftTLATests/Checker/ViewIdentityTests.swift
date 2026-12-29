@@ -33,6 +33,6 @@ struct ViewIdentityTests {
         #expect(projection.value(for: token) == .int(0))
         let explored = try scenario.explore(maximumStates: 3)
         #expect(explored.transitions.count == 2)
-        #expect(explored.states.map(\.state.history) == [0, 1])
+        #expect(explored.states.map(\.history) == [0, 1])
     }
 }

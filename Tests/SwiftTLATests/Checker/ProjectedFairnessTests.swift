@@ -101,7 +101,7 @@ struct ProjectedFairnessTests {
             Issue.record("Expected an abstract projected-fairness violation")
             return
         }
-        #expect(witness.cycle.allSatisfy { $0.state.progress == 0 })
+        #expect(witness.cycle.allSatisfy { $0.progress == 0 })
         var progressing = try ReachabilityGraph(initialMachines: [ProjectedProgress.makeMachine()], maximumStates: 10,
             checking: .init(properties: [], checkDeadlock: false))
         let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering.makeMachine()]) { snapshot in

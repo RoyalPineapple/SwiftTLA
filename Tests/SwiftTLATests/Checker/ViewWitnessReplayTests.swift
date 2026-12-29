@@ -24,8 +24,8 @@ struct ViewWitnessReplayTests {
         #expect(projectedClosingEdge.target == first)
         #expect(try concrete.successor(for: projectedClosingEdge.action, matching: first) == nil)
         try concrete.send(projectedClosingEdge.action)
-        #expect(concrete.state.phase == first.state.phase)
-        #expect(concrete.state.history == 2)
+        #expect(concrete.phase == first.phase)
+        #expect(concrete.history == 2)
         #expect(concrete.snapshot != projectedClosingEdge.target)
         #expect(try !concrete.isEnabled(.advance))
         #expect(try concrete.successors().isEmpty)
@@ -160,7 +160,7 @@ struct ViewWitnessReplayTests {
                 Issue.record("Expected the concrete terminal violation")
                 continue
             }
-            #expect(witness.trace.map(\.state.state.history) == [0, 1, 2])
+            #expect(witness.trace.map(\.state.history) == [0, 1, 2])
         }
 
         let projected = Run("projectedSafety", checking: [.beforeEnd], deadlock: nil, view: "phaseOnly")
@@ -274,7 +274,7 @@ struct ViewWitnessReplayTests {
                 #expect(try replay.isEnabled(action))
                 try replay.send(action)
                 #expect(replay.snapshot == target)
-                #expect(replay.history != before.state.history)
+                #expect(replay.history != before.history)
             }
             #expect(replay.snapshot == initial.snapshot)
         }
