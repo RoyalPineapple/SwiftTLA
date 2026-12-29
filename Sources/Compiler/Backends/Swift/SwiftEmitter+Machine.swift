@@ -577,14 +577,16 @@ extension SwiftEmitter {
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, domains: &domains)
         if !api.actions.isEmpty {
-            declarations.append(DeclSyntax(stringLiteral: """
-            /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-            /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-            @_disfavoredOverload
-            public mutating func step(_ action: Action) throws {
-                try SwiftTLA._pickingChoices { try _step(action) }
+            if !model.surface.emitsValueStep || !usesActionAsStepInput {
+                declarations.append(DeclSyntax(stringLiteral: """
+                /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+                /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+                @_disfavoredOverload
+                public mutating func step(_ action: Action) throws {
+                    try SwiftTLA._pickingChoices { try _step(action) }
+                }
+                """))
             }
-            """))
             declarations.append(DeclSyntax(stringLiteral: """
             /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
             public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
@@ -596,7 +598,7 @@ extension SwiftEmitter {
             /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
             /// is part of, and throws `ambiguousAction` in a check.
             public mutating func _step(_ action: Action) throws {
-                try _applySelected(action)
+                self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             }
             """))
             declarations += try runToCompletionDeclarations()
@@ -2338,10 +2340,6 @@ extension SwiftEmitter {
             try SwiftTLA._nativeCollectSendOutcome { visit in
                 try _visitOutcomes(for: action, visit)
             }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            self = next
         }
         """)
         return declarations

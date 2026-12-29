@@ -180,7 +180,7 @@ enum ContinuationFamilyProbe {
                     for (label, action) in actions {
                         var candidate = current
                         do {
-                            try candidate.step(action)
+                            try candidate._step(action)
                             accepted.append((label, candidate))
                         } catch GeneratedMachineError.noMatchingSuccessor {
                             guard candidate.snapshot == current.snapshot else { throw Unexpected.refusedMutation }

@@ -22,7 +22,7 @@ extension ExecutableFieldIdentityTests {
             #expect(try first.successors(for: rejected).isEmpty)
             var trial = first
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) {
-                try trial.step(rejected)
+                try trial._step(rejected)
             }
             #expect(trial.snapshot == first.snapshot)
         }

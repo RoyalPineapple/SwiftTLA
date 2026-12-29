@@ -65,7 +65,7 @@ struct WhenReasonTests {
     @Test("Step carries the reason too")
     func stepCarriesTheReason() throws {
         var deli = try ReasonDeli.makeMachine()
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Sandwich isn’t ready")) {
+        #expect(throws: Refusal(reason: "Sandwich isn’t ready")) {
             try deli.step(.collect(number: 1))
         }
     }

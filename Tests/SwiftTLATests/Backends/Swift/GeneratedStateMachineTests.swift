@@ -40,7 +40,7 @@ struct GeneratedStateMachineTests {
         var invalidMiddleParameter = try ThreeParameterActionMachine.makeMachine()
         let before = invalidMiddleParameter
         #expect(throws: GeneratedMachineError.self) {
-            try invalidMiddleParameter.step(.transfer(source: 2, destination: 30, amount: 200))
+            try invalidMiddleParameter._step(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(invalidMiddleParameter.value == 0)
         #expect(invalidMiddleParameter == before)
@@ -82,7 +82,7 @@ struct GeneratedStateMachineTests {
         try generatedMachine.step(.transfer(source: 2, destination: 20, amount: 200))
         #expect(generatedMachine.value == 222)
         #expect(throws: GeneratedMachineError.self) {
-            try generatedMachine.step(.transfer(source: 2, destination: 30, amount: 200))
+            try generatedMachine._step(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(generatedMachine.value == 222)
         #expect(before.value == 0)
@@ -100,7 +100,7 @@ struct GeneratedStateMachineTests {
 
         let before = machine
         #expect(throws: GeneratedMachineError.self) {
-            try machine.step(.transfer(source: 2, destination: 30, amount: 200))
+            try machine._step(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(machine == before)
     }
@@ -140,7 +140,7 @@ struct GeneratedStateMachineTests {
         var machine = try ThreeParameterActionMachine.makeMachine()
         let machineBefore = machine
         do {
-            try machine.step(.transfer(source: 2, destination: 30, amount: 200))
+            try machine._step(.transfer(source: 2, destination: 30, amount: 200))
             Issue.record("Expected rejected machine action")
         } catch {
             #expect(error is GeneratedMachineError)

@@ -104,6 +104,12 @@ extension SwiftEmitter {
         """
     }
 
+    var usesActionAsStepInput: Bool {
+        guard !model.inputActions.isEmpty, model.inputActions.count == model.api.actions.count else { return false }
+        let modeled = Set(model.api.actions.map(\.swiftIdentifier))
+        return model.surface.actionCases.values.allSatisfy { modeled.contains($0.identifier) }
+    }
+
     /// The input, its matching result, and the one dispatch on the authored value.
     /// The machine's action enum can also name process turns, so only its actual
     /// inputs cross the bridge. An action's identity survives even for equal result types.
@@ -112,10 +118,7 @@ extension SwiftEmitter {
         guard !inputs.isEmpty else {
             return try nativeDeclarations(Self.noInputReceiver(action: holder == nil ? model.inputActionType : "Interleaving.Action"))
         }
-        let modeled = Set(model.api.actions.map(\.swiftIdentifier))
-        let allInputs = inputs.count == model.api.actions.count && !model.surface.actionCases.values.contains {
-            !modeled.contains($0.identifier)
-        }
+        let allInputs = usesActionAsStepInput
         var steps = ValueStep()
         var lifts: [String] = [], actions: [String] = [], answers: [String] = []
         for (api, method) in inputs {

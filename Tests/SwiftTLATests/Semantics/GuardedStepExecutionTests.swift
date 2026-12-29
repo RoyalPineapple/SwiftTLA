@@ -228,7 +228,7 @@ struct GuardedStepExecutionTests {
         for var machine in try PrioritizedStep.initialMachines() {
             let before = machine.snapshot
             if machine.input == 3 {
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "input != 3 does not hold")) { try machine.step(.select) }
+                #expect(throws: Refusal(reason: "input != 3 does not hold")) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
                 try machine.step(.select)

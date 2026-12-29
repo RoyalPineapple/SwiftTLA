@@ -195,11 +195,11 @@ extension ExecutableFieldIdentityFixtures {
                     return true
                 }
                 var machine = initial
-                try machine.step(action)
+                try machine._step(action)
                 precondition(found && visited == [machine.snapshot])
                 let committed = machine.snapshot
                 do {
-                    try machine.step(action)
+                    try machine._step(action)
                     preconditionFailure("A disabled action committed")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(machine.snapshot == committed)

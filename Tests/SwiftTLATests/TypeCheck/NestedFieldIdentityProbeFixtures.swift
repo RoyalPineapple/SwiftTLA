@@ -161,7 +161,7 @@ enum NestedFieldIdentityProbeFixtures {
                 for (label, wanted) in expected {
                     let observed = try entry.successors(for: label).map(\.snapshot)
                     var sent = entry
-                    try sent.step(label)
+                    try sent._step(label)
                     precondition(sent == wanted && observed == [sent.snapshot])
                     let successors = try sent.successors()
                     precondition(successors.isEmpty)

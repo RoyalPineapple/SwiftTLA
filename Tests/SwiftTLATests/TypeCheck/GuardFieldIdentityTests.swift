@@ -105,11 +105,11 @@ private enum FieldIdentityGuardFixture {
 
                 var trial = machine
                 do {
-                    try trial.step(.blocked)
+                    try trial._step(.blocked)
                     preconditionFailure("The false guard allowed its suffix")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(trial.snapshot == before)
-                try trial.step(.commit)
+                try trial._step(.commit)
                 precondition(trial == .init(value: 1, prefix: 31, maximum: Int.max))
                 precondition(successors == [trial.snapshot])
                 print("one commit, one disabled guard")

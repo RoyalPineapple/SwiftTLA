@@ -25,11 +25,8 @@ public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible 
     }
 }
 
-/// A generated machine that exposes action dispatch: `step(_:)` takes one action as one step and nothing more, as a
-/// trace records it. An application's `send(_:)` takes the inside steps after its input too (`LiveMachine`).
+/// Strict dispatch of a recorded action, including process turns.
 public protocol PublicDispatchMachine: GeneratedModelMachine {
-    /// One step, with a random pick when it has several outcomes.
-    mutating func step(_ action: Action) throws
     /// One step as a check takes it: several outcomes throw `GeneratedMachineError.ambiguousAction`.
     mutating func _step(_ action: Action) throws
 }
