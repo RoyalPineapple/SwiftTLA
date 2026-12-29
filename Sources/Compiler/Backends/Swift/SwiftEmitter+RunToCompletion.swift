@@ -349,7 +349,7 @@ extension SwiftEmitter {
             }
             var saved: [VariableID: String] = [:]
             let turn = try checkedTurn(checked.turns[place.index], process: place.process, binding: nil,
-                here: self.location(ofTurn: place), on: "_model", storage: [:], kept: &saved)
+                here: self.location(ofTurn: place), on: "_model", storage: [:], services: "nil", kept: &saved)
             guard saved.isEmpty else { throw unsupported("a standalone in-place turn with suspended locals") }
             let call = step.picks ? "try SwiftTLA._pickInPlace { \(turn.call) }" : turn.call
             cases.append("""

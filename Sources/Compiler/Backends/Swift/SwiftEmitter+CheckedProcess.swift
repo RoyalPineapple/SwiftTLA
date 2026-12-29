@@ -110,7 +110,7 @@ extension SwiftEmitter {
     /// The arguments of a turn, read from the state the turn starts in.
     private func turnArguments(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, slots: [FieldID: VariableID], binding: BinderID?,
-        read: (VariableID) throws -> String
+        services: String, read: (VariableID) throws -> String
     ) throws -> String {
         let arguments = try call.arguments { value, bound in
             try processValue(value, bound: bound, slots: slots, binding: binding) { field in
@@ -119,7 +119,9 @@ extension SwiftEmitter {
             }
         }
         guard let arguments else { throw unsupported("a process turn missing a checked argument") }
-        return arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }.joined(separator: ", ")
+        var values = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
+        if call.isServiceReply { values.append("_swiftTLACalls: " + services) }
+        return values.joined(separator: ", ")
     }
 
     /// The assertions of a process, by the name of their property. Each asks the copy of the author's step
@@ -176,10 +178,10 @@ extension SwiftEmitter {
     func assertionHolds(
         turn place: MacroCompilation.ProcessTurn, site: Int, binding: BinderID?, configurationArguments: String
     ) throws -> String {
-        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("an assertion outside a process") }
+        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let at = assertionLocation(plan, turn: place.index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
         let check = "try SwiftTLA._assertionHolds(at: \(at), sites: \(assertionSites(place)), in: _model, "
-            + "{ \(try turnCall(turn: place, binding: binding)) })"
+            + "{ \(try turnCall(turn: place, binding: binding, result: "_")) })"
         let action = model.processTurnActions[place.process][place.index].compiledAction
         return asksEnabledness(action) ? withEnabledness(check, configurationArguments: configurationArguments) : check
     }
@@ -214,12 +216,12 @@ extension SwiftEmitter {
     }
 
     /// The author's method of turn `place`, called on `$0` with the turn's arguments.
-    func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?) throws -> String {
-        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("an assertion outside a process") }
+    func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?, result: String) throws -> String {
+        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
-        let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, read: { try stateValue($0) })
+        let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
         let step = "$0.`\(Name.unescaped(turn.name))`(\(arguments))"
-        return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "_ = try SwiftTLA._authoredResult(\(step))"
+        return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
 
     /// The gate has already followed the procedure calls and assigned every
@@ -228,7 +230,7 @@ extension SwiftEmitter {
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
         binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "$0",
-        storage: [VariableID: String]? = nil, services: String = "nil", kept: inout [VariableID: String]
+        storage: [VariableID: String]? = nil, services: String, kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
@@ -273,11 +275,7 @@ extension SwiftEmitter {
         }
         var invoke = ""
         if !receiving {
-            var arguments = try turnArguments(call, slots: slots, binding: binding, read: initial)
-            if call.isServiceReply {
-                if !arguments.isEmpty { arguments += ", " }
-                arguments += "_swiftTLACalls: " + services
-            }
+            let arguments = try turnArguments(call, slots: slots, binding: binding, services: services, read: initial)
             invoke = "\(receiver).`\(call.name)`(\(arguments))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
@@ -430,7 +428,7 @@ extension SwiftEmitter {
                 kept = try procedureVariables(slots, process: 0, destination: "_to", binding: binding, storage: storage)
             }
             let decision = try checkedTurn(turn, process: 0, binding: binding, here: here, receiving: true,
-                                           storage: storage, kept: &kept)
+                                           storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in
                 kept[field.variable].map { ("_model." + field.property, $0) }
             }

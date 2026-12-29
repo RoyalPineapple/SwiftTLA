@@ -1982,7 +1982,7 @@ extension SwiftEmitter {
                             return
                         }
                         """
-                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, kept: &kept)
+                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, services: "nil", kept: &kept)
                     entry += "\n" + step.entry
                     call = step.call
                     destination = step.destination
@@ -2003,12 +2003,12 @@ extension SwiftEmitter {
                     }
                 }
             }
-        } else if let turn, turn.resultKind == .progressUnit {
-            // A one-step endless loop has the same destination for pending and completed.
-            // Keep the writes from either result even when the counter is omitted.
-            entry += (entry.isEmpty ? "" : "\n") + "var _turn = SwiftTLA.Progress<\(turn.payload ?? "Void")>.pending"
-            call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`())"
-            pends = true
+        } else if let turn, let place {
+            // Omitting the counter does not omit the checked arguments, including
+            // the service capability for an endless one-step poll.
+            pends = turn.resultKind == .progressUnit
+            if pends { entry = "var _turn = SwiftTLA.Progress<\(turn.payload ?? "Void")>.pending" }
+            call = try turnCall(turn: place, binding: nil, result: pends ? "_turn" : "_")
         }
         // Every step runs under the check's record of its asserts; a turn's claims know its own.
         var assertion = ""
