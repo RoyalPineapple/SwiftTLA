@@ -773,12 +773,11 @@ struct GroupJudge {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                  committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0, binding: .root)
             },
@@ -1113,7 +1112,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("8f8ab5194ea1ae63382ee546309190aa9be8aa38d1370ee018085ebec94c6eff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5d2091f1536e9ea85c3ad8577f88e62540f7999b3db52f02a149a1320632383b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

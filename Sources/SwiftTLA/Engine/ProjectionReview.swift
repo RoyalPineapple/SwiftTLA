@@ -1793,12 +1793,11 @@ package struct ProjectionReview {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                  committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2516,7 +2515,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("834510f00e54338e0044629393ee26b0e5f4febce4d260a25546f610c0b3f028", _build, [])
+        return ("ccedb70548e75e05503459a42d50abdb2f3aee305203df36ac00382d0afa2347", _build, [])
     }
 
     @_documentation(visibility: internal)

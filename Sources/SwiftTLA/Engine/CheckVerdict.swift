@@ -1520,12 +1520,11 @@ package struct CheckVerdict {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                  committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2156,7 +2155,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("72e9b474874b914d7befce382c28410d61d1151d03eca73175b874bddb80802b", _build, [])
+        return ("e8a155e735ddfe6de23a6ffb8e93693f1659352bb6f69d290192c4be594d4f1b", _build, [])
     }
 
     @_documentation(visibility: internal)

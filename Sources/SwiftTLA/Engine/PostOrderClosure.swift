@@ -1604,7 +1604,6 @@ package struct PostOrderClosure {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -1618,7 +1617,7 @@ package struct PostOrderClosure {
         self.order = []
         self.edges = []
         self.cycle = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2060,7 +2059,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("bd3717a9d24689a976997b5f6e4609798f60a53a86bf32ca6f7176fdfc5c973a", _build, [])
+        return ("23f3a7e845300b0cda667d04ad7e6b7f0350f09a34fab3af898d47746f23dba8", _build, [])
     }
 
     @_documentation(visibility: internal)

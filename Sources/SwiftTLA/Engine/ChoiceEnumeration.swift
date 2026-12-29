@@ -1086,7 +1086,6 @@ package struct ChoiceEnumeration {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -1096,7 +1095,7 @@ package struct ChoiceEnumeration {
         self.sizes = []
         self.orderNodes = []
         self.ended = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1453,7 +1452,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("36d6a92b971e88bbf5d269506d086cc6b692956ee6468f0b9c15cc4491216e6b", _build, [])
+        return ("38f5aaedc92460886fe74a672b3877f67e7c9fd8fb368ff37ca9b77cdfbbe19d", _build, [])
     }
 
     @_documentation(visibility: internal)

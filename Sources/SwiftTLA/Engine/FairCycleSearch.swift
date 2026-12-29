@@ -2326,7 +2326,6 @@ struct FairCycleSearch {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -2342,7 +2341,7 @@ struct FairCycleSearch {
         self.numbered = [:]
         self.cycle = []
         self.cycleEdges = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0, binding: .root)
             },
@@ -3182,7 +3181,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("a6ea22c7b72fb912129906ebd1249175ec32cd569a4d9e11089a2e9fe1016991", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("91b6d559606eb0d204a75f25da54e73a74cbf553773ace929a27738d6fe41ca1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

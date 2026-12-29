@@ -1543,7 +1543,6 @@ struct TarjanSplitter {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -1557,7 +1556,7 @@ struct TarjanSplitter {
         self.stack = []
         self.path = []
         self.groups = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0, binding: .root)
             },
@@ -2183,7 +2182,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("90e3f891ace45c24f0734d5da17b42c92e7b6f6dda291a86fd6b8bf6cea143b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("71a991ab517d50a61c9496fd426cc943f1c468471eb4d58beb5af9115a59a68d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

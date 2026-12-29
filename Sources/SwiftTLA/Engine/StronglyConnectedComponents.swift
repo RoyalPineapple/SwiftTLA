@@ -1643,7 +1643,6 @@ package struct StronglyConnectedComponents {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -1654,7 +1653,7 @@ package struct StronglyConnectedComponents {
         self.parent = []
         self.cursor = []
         self.stack = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2076,7 +2075,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("74d16c3e085a92180a965fbbc39c05c9e7810f9fdd54c3386488fce84cb690a8", _build, [])
+        return ("1a6c8772c72b7a4926141fc28514165336df2d259efba082c7f136ef9e549a20", _build, [])
     }
 
     @_documentation(visibility: internal)

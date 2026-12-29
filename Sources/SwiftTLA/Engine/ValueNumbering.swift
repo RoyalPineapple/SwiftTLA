@@ -1921,7 +1921,6 @@ package struct ValueNumbering {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -1934,7 +1933,7 @@ package struct ValueNumbering {
         self.counts = []
         self.costs = []
         self.order = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2506,7 +2505,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("e1de90789dc4b94ad7adfb922d8daef80085470755ce345eeeaed5ede5f1161d", _build, [])
+        return ("84f18a8253f30268a82e0e272e0f52deb9b491c82f18b4862e96f7c8bc32fd8e", _build, [])
     }
 
     @_documentation(visibility: internal)

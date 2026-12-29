@@ -909,14 +909,13 @@ public struct LeasePool {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.pending = [:]
         self.retired = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1396,7 +1395,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("85d7c3346d59a0178b6425d4de22efbaaaa87fe463ea44153c4d3e2fd62cd81b", _build, [])
+        return ("1b373e71dab3752dc33ab759a0384d72800a8668c54e0a859430bfec267d7fe2", _build, [])
     }
 
     @_documentation(visibility: internal)

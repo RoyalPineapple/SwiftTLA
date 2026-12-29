@@ -2251,12 +2251,11 @@ struct SimulationControl {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                  committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -3066,7 +3065,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("81120fbe458ac207c3c09630ccc12db3ac242bec80ca302a120b408bf72515fe", _build, [])
+        return ("21974b8d17bd0b8ac8b72ce759cf962a055a62ca5377a38d158ef05b49635b7c", _build, [])
     }
 
     @_documentation(visibility: internal)

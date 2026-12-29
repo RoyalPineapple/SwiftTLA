@@ -1955,7 +1955,6 @@ package struct ShortestTraceSearch {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
@@ -1966,7 +1965,7 @@ package struct ShortestTraceSearch {
         self.queue = []
         self.trace = []
         self.traceEdges = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -2518,7 +2517,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("c1dc1d52c36db003bd8822451814e81ba3ad1eb1608a4630fd98027196709657", _build, [])
+        return ("927864266378179d08c93ecb67246a0add388e1e5e65239315b773c059a3df0e", _build, [])
     }
 
     @_documentation(visibility: internal)

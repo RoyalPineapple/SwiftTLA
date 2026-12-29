@@ -1213,14 +1213,13 @@ package struct FiniteDomainOperations {
     public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                          admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                          schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.points = []
         self.picked = []
-        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
@@ -1649,7 +1648,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("6129ff2e82d3b8a57ffb185be1147ce718d91900f084cc576aaa116fb3926337", _build, [])
+        return ("85a7f6b8fb2f3abf8e4f167602e185f21ce477d38c4c47e5eea15a894c56c154", _build, [])
     }
 
     @_documentation(visibility: internal)
