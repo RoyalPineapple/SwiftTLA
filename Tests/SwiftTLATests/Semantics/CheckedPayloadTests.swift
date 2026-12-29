@@ -24,6 +24,17 @@ struct CheckedPayloadTests {
         }
     }
 
+    @Test func projectionDistinguishesIncomingFromPendingOutputs() throws {
+        var sender = try ParcelSender.makeMachine()
+        _ = try sender.send(.send(reverse: false))
+        sender._said = [.send(items: [9])]
+        let token = try #require(TLAStateProjection.Token(validating: "requestedEffects"))
+        let arrived = try sender.formalProjection(of: sender.snapshot)
+        let held = try _heldFormal(ParcelSender.self, sender)
+        #expect(arrived.value(for: token) == .tuple([.record(["send": .record(["items": .tuple([.int(1), .int(2)])])])]))
+        #expect(held.value(for: token) == .tuple([.record(["send": .record(["items": .tuple([.int(9)])])])]))
+    }
+
     @Test func aStructPreservesItsArray() throws {
         let start = try BatchSender.makeMachine()
         let edges = try start.successors()

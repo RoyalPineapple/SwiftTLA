@@ -11,10 +11,17 @@ public protocol _HeldFields: Sendable {
 @_documentation(visibility: internal)
 public protocol _HeldFieldVisitor {
     associatedtype Sink: _NativeProjectionSink
+    /// An execution snapshot records what arrived on its edge. A held value
+    /// instead owns the emissions still waiting to be collected.
+    var arrivals: [TransitionEffectObservation]? { get }
     mutating func field<Value: Hashable>(
         _ token: TLAStateProjection.Token, _ left: Value, _ right: @autoclosure () throws -> Value,
         _ write: (Value, inout Sink) throws -> Void) throws
     mutating func setting<Value: Hashable>(_ left: Value, _ right: @autoclosure () throws -> Value) throws
+}
+
+extension _HeldFieldVisitor {
+    public var arrivals: [TransitionEffectObservation]? { nil }
 }
 
 /// Whether two states hold the same value in every stored field, whatever the author's own `==` says.
@@ -53,7 +60,7 @@ struct _HeldHashing: _HeldFieldVisitor {
 @usableFromInline
 struct _HeldExport<Sink: _NativeProjectionSink>: _HeldFieldVisitor {
     @usableFromInline var sink: Sink
-    @inlinable init(_ sink: Sink) { self.sink = sink }
+    @usableFromInline let arrivals: [TransitionEffectObservation]?
     @inlinable mutating func field<Value: Hashable>(
         _ token: TLAStateProjection.Token, _ left: Value, _ right: @autoclosure () throws -> Value,
         _ write: (Value, inout Sink) throws -> Void
@@ -122,13 +129,24 @@ public func _ownedIdentity<Member: _HeldFields>(_ copies: [MemberID<Member>: Mem
     _OwnedCopyKeys(copies: copies)
 }
 
+/// Project the same ordered fields that establish model identity. Only the
+/// snapshot's arriving outputs differ from the held model's pending emissions.
+@_documentation(visibility: internal)
+public func _visitHeldProjection<Fields: _HeldFields, Sink: _NativeProjectionSink>(
+    _ model: Fields, into sink: inout Sink, arrivals: [TransitionEffectObservation]? = nil
+) throws {
+    var export = _HeldExport(sink: consume sink, arrivals: arrivals)
+    defer { sink = export.sink }
+    try Fields._heldFields(model, model, into: &export)
+}
+
 /// The export of the author's struct `model`, read from the struct itself.
 @_documentation(visibility: internal)
 public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields,
                                              omittingHolderOutputs: Bool = false) throws -> TLAStateProjection {
-    var export = _HeldExport(_NativeProjectionCollector(omittingHolderOutputs: omittingHolderOutputs))
-    try Fields._heldFields(model, model, into: &export)
-    return try export.sink.projection()
+    var sink = _NativeProjectionCollector(omittingHolderOutputs: omittingHolderOutputs)
+    try _visitHeldProjection(model, into: &sink)
+    return try sink.projection()
 }
 
 /// What a model said in its last step, as its state holds it (`_HeldFields`'s outputs field). Here, the `map` is the
