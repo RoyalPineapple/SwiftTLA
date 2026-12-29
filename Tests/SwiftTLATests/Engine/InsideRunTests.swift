@@ -56,7 +56,8 @@ struct InsideRunTests {
             targets: input.targets, keeping: input.keeping, limit: input.limit)
         let request = CheckRequest<Machine>("inside-run", configuration: configuration,
                                             checking: Set(Machine.Property.allCases), deadlock: nil)
-        let result = try compareEngineWithTLC(request, declaration: "InsideRun", id: "inside-run-\(input.id)")
+        let result = try compareEngineWithTLC(request, declaration: "InsideRun", id: "inside-run-\(input.id)",
+                                              importing: ["EngineGraphs"])
         #expect(result.graphComplete)
         #expect(result.initialStates == 1)
         #expect(result.properties["terminates"] == .satisfied)
