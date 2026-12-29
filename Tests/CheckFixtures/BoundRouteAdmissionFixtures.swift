@@ -176,3 +176,12 @@ struct InterleavedDeliveries {
         posted = true
     }
 }
+
+@TLAModel
+struct OwnedRoom {
+    @Owned private(set) var hall = RoomHall()
+    @Owned private(set) var entry = RoomBeforeCall()
+
+    @Action mutating func ring() { hall.ring() }
+    @Action mutating func post() throws { try entry.post() }
+}

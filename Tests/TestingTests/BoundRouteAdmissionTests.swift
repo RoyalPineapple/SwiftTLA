@@ -3,6 +3,31 @@
 import Testing
 
 struct BoundRouteAdmissionTests {
+    @Test("An owner checks the nested physical destination before entering the callee")
+    func heldRoom() throws {
+        var machine = try OwnedRoom.Interleaving.makeMachine()
+        try machine.step(.ring)
+        let assertions = _AuthoredAssertions(sites: [])
+        #expect(try !machine.isEnabled(.ring))
+        try machine.step(.post)
+        let waiting = machine.snapshot
+        try _checkingAssertions(assertions) {
+            let stopped = try machine._liveInputOutcomes(.post)
+            #expect(stopped.isEmpty)
+        }
+        #expect(machine.snapshot == waiting)
+        try machine.step(._inside_hall(.deliver_self__send_sink))
+        try machine.step(.ring)
+        #expect(try machine._systemModelForStep().hall.$sink.member.received == 1)
+        try machine.step(._inside_entry(.deliver_self__send_sink))
+        do {
+            try _checkingAssertions(assertions) { _ = try machine.isEnabled(.post) }
+            Issue.record("The admitted call must reach the assertion in the owned child")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
+        }
+    }
+
     @Test("Direct and forwarded calls share the FIFO in the order the owner made them")
     func interleavedSenders() throws {
         var subject = try InterleavedDeliveries.Interleaving.makeMachine()
