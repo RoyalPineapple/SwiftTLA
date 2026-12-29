@@ -33,12 +33,13 @@ struct CrossFileMachineConformanceTests {
             let client = use + """
 
             struct Impostor: CheckableModel {
-                typealias Machine = \(name).Machine
+                typealias Subject = \(name).Subject
+                static var _checkerSubject: Subject.Type { Subject.self }
                 static var _swiftTLAGateRecorded: Bool { true }
             }
             """
             let invalid = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("Use.swift", client)], run: false)
-            #expect(invalid.status != 0, "accepted a borrowed \(name).Machine")
+            #expect(invalid.status != 0, "accepted a borrowed \(name).Subject")
             #expect(invalid.output.contains("Impostor") && invalid.output.contains("CheckableModel")
                     && invalid.output.contains("SystemModel"), "\(invalid.output)")
         }

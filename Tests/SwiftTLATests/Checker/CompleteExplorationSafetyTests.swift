@@ -5,7 +5,7 @@ import SwiftTLA
 struct CompleteExplorationSafetyTests {
     @Test("complete native exploration retains every initial branch and safety failure")
     func preservesGraphAndAllSafetyChecks() throws {
-        typealias Check = CompleteExplorationSafetyModel.Machine
+        typealias Check = CompleteExplorationSafetyModel
         let scenario = CheckRequest<Check>("completeSafety", label: "Complete safety", checking: Set(Check.Property.allCases))
         let graph = try scenario.explore(maximumStates: 10)
 

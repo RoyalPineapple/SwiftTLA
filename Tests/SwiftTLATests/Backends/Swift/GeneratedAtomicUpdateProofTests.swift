@@ -66,7 +66,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveSharedConditionalWrite {
             static func main() throws {
-                let models = try \#(modelName).Machine.initialMachines()
+                let models = try \#(modelName).Subject.initialMachines()
                 guard let machine = models.first(where: { $0.state.left == 4 && $0.state.increment == 0 })
                 else { fatalError("Missing authored initial state") }
                 var attempted = machine
