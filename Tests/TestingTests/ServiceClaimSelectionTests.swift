@@ -166,5 +166,10 @@ private struct ReplyProbe: ServiceMachine {
     func _liveInsideOutcomes(_ number: Int, services _: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         throw Fault.replayed
     }
+    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
+                                  committed: inout Int, schedule: inout _TurnOrder,
+                                  deliver: ([Output], Self) throws -> Void) throws {
+        throw Fault.replayed
+    }
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Never { throw Fault.replayed }
 }

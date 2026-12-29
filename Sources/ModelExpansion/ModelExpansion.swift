@@ -255,7 +255,10 @@ extension ModelExpansion {
                 let initial = position.family == nil ? "Self._swiftTLAEntry" + position.suffix : "[:]"
                 access.append("var \(raw: position.storage): \(raw: position.storedType) = \(raw: initial)")
             }
-            let fields = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting }
+            // Only buffers owned by the action can be released. A dictionary
+            // of linked copies is a projection of the link, even when empty.
+            let storageOwner = system == nil ? model : system?.own?.view
+            let fields = storageOwner?.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting } ?? []
             let buffers = InPlaceStepSyntax.emptyValues(of: fields.map(\.member))
             if !buffers.isEmpty {
                 let clear = fields.compactMap { field in buffers[field.name].map { "self.\(field.identifier.text) = \($0)" } }
