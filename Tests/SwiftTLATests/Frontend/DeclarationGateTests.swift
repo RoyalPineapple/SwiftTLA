@@ -469,11 +469,11 @@ extension DeclarationGateTests {
             #expect(expansion.authored.checkedModel == model)
             #expect(expansion.authored.properties.map(\.claimIndex) == [0, 1])
             let surface = try #require(expansion.model.surface.authoredStruct)
-            #expect(surface.invariants.mapValues(\.query?.context) == ["DirectBound": .value, "DerivedBound": .value])
+            #expect(surface.invariants.mapValues(\.query?.checked) == ["DirectBound": false, "DerivedBound": false])
         }
         // Both expansion hosts must emit the same authored receiver for both claims.
-        let inferred = try sourceDriver.model.stateQueries().map(\.trimmedDescription)
-        let supplied = try explicit.model.stateQueries().map(\.trimmedDescription)
+        let inferred = SwiftEmitter(model: sourceDriver.model).invariantQueries
+        let supplied = SwiftEmitter(model: explicit.model).invariantQueries
         #expect(!supplied.isEmpty)
         #expect(inferred == supplied)
     }

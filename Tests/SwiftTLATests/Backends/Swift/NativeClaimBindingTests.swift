@@ -182,7 +182,7 @@ struct NativeClaimBindingTests {
         let nonnegative = try #require(authored.invariants["PublicClaim"])
         #expect(nonnegative.getter == "nonnegative")
         #expect(nonnegative.enabledInputs == Set<String>())
-        #expect(nonnegative.query?.context == .value)
+        #expect(nonnegative.query?.checked == false)
         #expect(nonnegative.query?.access == "public ")
     }
 }
