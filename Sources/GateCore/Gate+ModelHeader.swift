@@ -150,7 +150,7 @@ extension Gate {
             throw HeaderError(message: "A generic holder cannot declare its own @Outputs enum until its output type is bound.",
                 source: output.syntax)
         }
-        let checking = try checks(in: model, inputs: inputs, receivers: parameters.models)
+        let checking = try checks(in: model, inputs: inputs, parameters: parameters)
         try checkServices(in: model, processes: processes, holdsMembers: !checking.members.roles.isEmpty)
         return try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
             checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,

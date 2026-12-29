@@ -411,7 +411,19 @@ public enum Gate {
                 if header.parameters.isTemplate {
                     var valid = issues.isEmpty
                     for (_, type) in header.members.supplied.sorted(by: { $0.key < $1.key }) {
-                        guard let clause = type.genericArgumentClause else { continue }
+                        guard let clause = type.genericArgumentClause else {
+                            if !header.modelParameters.contains(Name.unescaped(type.name.text)) {
+                                guard let id = dependencies[declaration.id]?[type.name.text],
+                                      let member = members[id], member.requirements.isEmpty else {
+                                    let issue = ExprReader(file: file).refuse(type,
+                                        "Supply a checked model with no required links for this owned member.")
+                                    diagnostics.append(Diagnostic(issue, locations[file]))
+                                    valid = false
+                                    continue
+                                }
+                            }
+                            continue
+                        }
                         guard let id = dependencies[declaration.id]?[type.name.text], let child = headers[id],
                               child.modelParameters.isEmpty, child.keyParameters.isEmpty,
                               clause.arguments.count == child.valueParameters.count else {

@@ -114,9 +114,14 @@ extension Gate {
         package var source: DeclReferenceExprSyntax?
     }
 
-    static func checks(in model: StructDeclSyntax, inputs: Inputs, receivers: [String]) throws(HeaderError) -> (
+    static func checks(in model: StructDeclSyntax, inputs: Inputs, parameters: TypeParameters) throws(HeaderError) -> (
         checks: [Int: CheckingDeclaration], refinements: [Int: RefinementDeclaration], members: MemberDeclarations, initializer: ModelInitializer?
     ) {
+        let receivers = parameters.models
+        // A payload-only holder has no abstract receiver. Its concrete
+        // member and payload child still have to be resolved by the module.
+        let injected = receivers.isEmpty && !parameters.values.isEmpty
+            && !model.memberBlock.members.contains { $0.decl.is(InitializerDeclSyntax.self) }
         var members = MemberDeclarations()
         let localTypes = Set(model.memberBlock.members.compactMap { member in
             (member.decl.as(StructDeclSyntax.self)?.name ?? member.decl.as(EnumDeclSyntax.self)?.name).map {
@@ -136,9 +141,9 @@ extension Gate {
                     var receiver: String?
                     if !mark.isLinked, field.binding.initializer == nil,
                        let type = field.binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self),
-                       suppliedType(type, receivers: receivers, localTypes: localTypes) {
+                       injected || suppliedType(type, receivers: receivers, localTypes: localTypes) {
                         members.supplied[index] = type
-                        if type.genericArgumentClause == nil { receiver = Name.unescaped(type.name.text) }
+                        if !injected, type.genericArgumentClause == nil { receiver = Name.unescaped(type.name.text) }
                     }
                     members.targets[field.name] = HandlerTarget(role: mark, identifier: field.identifier,
                         copies: try field.checkedCopies(), constructed: field.binding.initializer != nil,
