@@ -34,3 +34,34 @@ struct ConfiguredLibraryModel {
 
     @Action mutating func advance() { count = CounterLibrary.advance(amount) }
 }
+
+@TLAModel
+struct LibraryPulse {
+    @Outputs enum Output: Hashable, Sendable { case pulse }
+
+    @Process private static func run() async throws {
+        try await fire()
+    }
+
+    @Step private mutating func fire() {
+        outputs.pulse()
+    }
+}
+
+/// A holder with no inputs or stored fields of its own still needs private handler access.
+@TLAModel
+struct LibraryPulseCounter {
+    @Linked var source = LibraryPulse()
+    @Owned private(set) var counter = LibraryCounterModel()
+
+    @Outputs(of: \Self.$source)
+    private mutating func received(_ output: LibraryPulse.Output) {
+        switch output {
+        case .pulse: counter.advance()
+        }
+    }
+
+    @Invariant var caughtUp: Bool {
+        pendingDeliveries.isEmpty && CounterLibrary.advance(counter.count) <= 2
+    }
+}

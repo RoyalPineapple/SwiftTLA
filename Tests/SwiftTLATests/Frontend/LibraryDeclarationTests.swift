@@ -9,6 +9,20 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
+    @Test("An imported helper sees the pending pulse and the private handler's committed effect")
+    func importedHelperInMemberOnlyHolder() throws {
+        var machine = try LibraryPulseCounter.Interleaving.makeMachine()
+        #expect(try machine._systemModel().caughtUp)
+        try machine.step(._inside_source(.fire))
+        let pending = try machine._systemModel()
+        #expect(!pending.caughtUp)
+        #expect(pending.counter.count == 0)
+        try machine.step(.deliver_source_outputs)
+        let delivered = try machine._systemModel()
+        #expect(delivered.caughtUp)
+        #expect(delivered.counter.count == 1)
+    }
+
     @Test("An owned counter runs the imported library action")
     func importedLibraryInOwnedMember() throws {
         let starts = try LibraryHoldingModel.Interleaving.initialMachines()
