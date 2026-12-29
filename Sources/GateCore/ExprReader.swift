@@ -533,8 +533,8 @@ struct ExprReader {
         return scope.reference(name, at: span(node)) == nil
     }
 
-    /// `left.depth` or `self.left.depth`: a held member's setting is the fixed value its constructor gave, which the
-    /// holder already declared as one constant. A local or parameter of the same name keeps its own meaning.
+    /// Only resolve a carried setting or public getter through its actual member.
+    /// A local shadows the member unless the base is explicit self.
     private func memberObservation(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
         var handle = base
         var explicitSelf = false
