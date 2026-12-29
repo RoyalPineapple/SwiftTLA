@@ -108,6 +108,31 @@ private func applyReplayAction<Machine: StateMachine>(
     }
 }
 
+extension StateMachine {
+    /// Replay asks the checking producer for a physical occurrence, including
+    /// silent turns. It must not consume application replies or random draws.
+    package func replayOccurrence(_ action: Action, choice: RecordedChoice?, recording: Bool,
+                                  _ accept: (MachineStep<Self>) throws -> Bool) throws {
+        func visit() throws {
+            try visitOutcomes(for: action) { event in
+                guard case .step(let step) = event else { return true }
+                guard step.action == action, choice == nil || step.inside == choice?.inside else {
+                    throw RecordedChoiceError.mismatch
+                }
+                return try accept(step)
+            }
+        }
+        func execute() throws {
+            if let choice { try withRecordedChoice(choice, visit) } else { try visit() }
+        }
+        try ServiceCalls.$current.withValue(nil) {
+            try ChoicePicker.$current.withValue(nil) {
+                if recording { try TurnReceipt.recording(for: Self.self, execute) } else { try execute() }
+            }
+        }
+    }
+}
+
 /// A script selects one physical attempt, which may follow refused choices.
 /// Bind it when admission commits the slot, before the next visit can change it.
 struct ChoiceReceipt: Sendable {
@@ -129,7 +154,7 @@ struct ConcreteReplay<Machine: StateMachine> {
 
     mutating func confirm(from before: Machine.Identity, action: Machine.Action,
                           target: Machine.Identity, ordinal: Int, choice: ChoiceReceipt?,
-                          at occurrence: (slot: Int, visit: Int)? = nil) throws -> Bool {
+                          at occurrence: (slot: Int, visit: Int)? = nil, receipt: TurnReceipt? = nil) throws -> Bool {
         guard let source = current, source.snapshot == before, ordinal > 0 else { return false }
         if let choice {
             guard let occurrence, occurrence.slot > 0, occurrence.visit >= ordinal,
@@ -140,22 +165,14 @@ struct ConcreteReplay<Machine: StateMachine> {
         // A selected visitor delivers only the bound occurrence. Unscripted
         // moves still count successful callbacks of this action from one.
         var index = choice?.ordinal ?? 1
-        func execute() throws {
-            try source.visitOutcomes(for: action) { event in
-                guard case .step(let step) = event else { return true }
-                let candidate = step.successor
-                guard index == ordinal else {
-                    index += 1
-                    return true
-                }
-                successor = candidate
-                return false
+        try source.replayOccurrence(action, choice: choice?.script, recording: receipt != nil) { step in
+            guard index == ordinal else {
+                index += 1
+                return true
             }
-        }
-        if let choice {
-            try withRecordedChoice(choice.script) { try execute() }
-        } else {
-            try execute()
+            if let receipt, step.receipt != receipt { return false }
+            successor = step.successor
+            return false
         }
         guard let successor, successor.hasSameConfiguration(as: source), successor.snapshot == target else { return false }
         current = successor

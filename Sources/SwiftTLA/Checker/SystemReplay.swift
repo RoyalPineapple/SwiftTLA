@@ -3,7 +3,7 @@ private extension RecordedTurn {
     // cannot identify the occurrence, especially on a stuttering edge.
     func matchesOccurrence(_ other: Self) -> Bool {
         call == other.call && configuration == other.configuration && inside == other.inside
-            && choice == other.choice && events == other.events && emitted == other.emitted
+            && choice == other.choice && events == other.events && emitted == other.emitted && reply == other.reply
     }
 }
 
@@ -60,31 +60,22 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
         }
         var chosen: MachineStep<Machine>?
         var actual: RecordedTurn?
-        func attempt() throws {
-            try machine.visitLive(action, inputOnly: false, quiet: true) { step in
-                guard let receipt = step.receipt,
+        if let choice = expected.choice, choice.inside != expected.inside {
+            throw CounterexampleReplayError.turnMismatch(step: index)
+        }
+        do {
+            try machine.replayOccurrence(action, choice: expected.choice, recording: true) { step in
+                guard let receipt = step.receipt, receipt.choice == expected.choice,
                       let turn = try machine._recordedTurn(action, from: machine.snapshot,
                                                            to: step.successor.snapshot, receipt: receipt),
-                      turn.matchesOccurrence(expected) else { return true }
+                      turn.matchesOccurrence(expected) else { throw CounterexampleReplayError.turnMismatch(step: index) }
                 guard chosen == nil else { throw CounterexampleReplayError.ambiguousAction(step: index) }
                 chosen = step
                 actual = turn
                 return true
             }
-        }
-        try TurnReceipt.recording(for: Machine.self) {
-            try withoutPicking {
-                if let choice = expected.choice {
-                    guard choice.inside == expected.inside else { throw CounterexampleReplayError.turnMismatch(step: index) }
-                    do {
-                        try withRecordedChoice(choice, attempt)
-                    } catch RecordedChoiceError.mismatch {
-                        throw CounterexampleReplayError.turnMismatch(step: index)
-                    }
-                } else {
-                    try attempt()
-                }
-            }
+        } catch RecordedChoiceError.mismatch {
+            throw CounterexampleReplayError.turnMismatch(step: index)
         }
         guard let chosen, let actual else { throw CounterexampleReplayError.turnMismatch(step: index) }
         for request in chosen.outputs { _ = try Machine._liveOutput(request) }

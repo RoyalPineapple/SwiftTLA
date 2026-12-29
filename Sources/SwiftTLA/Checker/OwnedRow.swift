@@ -133,7 +133,7 @@ extension SystemMachine {
                 try selectedScript?.verifyRecordedAttempt()
                 var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, reply: reply, visible: moves)
                 if let taken {
-                    step.receipt = TurnReceipt(taken: taken, inside: number, outputs: observations)
+                    step.receipt = TurnReceipt(taken: taken, inside: number, outputs: observations, reply: reply)
                 }
                 try yield(.step(step))
             }

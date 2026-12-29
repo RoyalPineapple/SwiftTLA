@@ -80,6 +80,7 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
     package var choice: RecordedChoice?
     package var inside: Int?
     package var emitted: [Message]?
+    package var reply: Message?
 
     package struct Field: Codable, Equatable, Sendable {
         let name: String
@@ -96,7 +97,7 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
 /// role at publication, even if the same turn removes or replaces the sender.
 /// Only rendering converts payloads to checked values and presentation text.
 @_documentation(visibility: internal)
-public struct _WirePost: Sendable {
+public struct _WirePost: Equatable, Sendable {
     let request: TransitionEffectObservation
     let role: String
     let inputs: [String: String]?
@@ -159,6 +160,7 @@ extension SystemMachine {
                                 configuration: before == nil ? try? configuration.formalParameters().entries.map(RecordedTurn.Field.init) : nil)
         turn.choice = receipt?.choice
         turn.inside = receipt?.inside
+        if let reply = receipt?.reply { turn.reply = try .output(reply, from: "self") }
         if let outputs = receipt?.outputs, !outputs.isEmpty {
             turn.emitted = try outputs.map { try .output($0, from: "self") }
         }

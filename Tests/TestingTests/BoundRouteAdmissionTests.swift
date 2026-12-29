@@ -123,22 +123,60 @@ struct BoundRouteAdmissionTests {
         ])
         typealias Replay = SystemReplay<OrderedPosts._SwiftTLASystem>
         for turn in turns {
+            #expect(turn.reply?.arguments == [.bool(true)])
             #expect(turn.events.pending.map(\.receiver) == ["first", "first", "second"])
             let replay = try Replay(configuration: start.configuration, turns: [initial, turn], cycleStart: nil, property: .noPost)
             var subject = replay.start
             try replay.run(&subject)
             #expect(subject.snapshot == row[0].machine.snapshot)
         }
+        func reject(_ wrong: RecordedTurn) throws {
+            let replay = try Replay(configuration: start.configuration, turns: [initial, wrong], cycleStart: nil, property: .noPost)
+            var subject = replay.start
+            do {
+                try replay.run(&subject)
+                Issue.record("Replay accepted the right destination with the wrong turn")
+            } catch CounterexampleReplayError.turnMismatch(let step) {
+                #expect(step == 1)
+                #expect(subject.snapshot == start.snapshot)
+            }
+        }
         var wrong = turns[0]
         wrong.choice = turns[1].choice
-        let replay = try Replay(configuration: start.configuration, turns: [initial, wrong], cycleStart: nil, property: .noPost)
-        var subject = replay.start
-        do {
-            try replay.run(&subject)
-            Issue.record("Replay substituted a different ordering of the same three sends")
-        } catch CounterexampleReplayError.turnMismatch(let step) {
-            #expect(step == 1)
-            #expect(subject.snapshot == start.snapshot)
+        try reject(wrong)
+        wrong = turns[0]
+        wrong.reply = nil
+        try reject(wrong)
+    }
+
+    @Test("The graph confirmer independently checks the actual send order")
+    func confirmPhysicalOrder() throws {
+        let start = try OrderedPosts.Interleaving.makeMachine()
+        var recorded: TurnReceipt?
+        var forged: TurnReceipt?
+        var target: SystemSnapshot?
+        try TurnReceipt.recording(for: OrderedPosts.Interleaving.self) {
+            try start.visitOutcomes(for: .post) { event in
+                guard case .step(let step) = event else { return true }
+                let receipt = try #require(step.receipt)
+                recorded = receipt
+                target = step.successor.snapshot
+                forged = TurnReceipt(taken: receipt.taken, nested: receipt.nested, inside: receipt.inside,
+                                     outputs: receipt.outputs, posts: receipt.posts.reversed(), reply: receipt.reply)
+                return false
+            }
         }
+        let first = try #require(recorded)
+        let swapped = try #require(forged)
+        let end = try #require(target)
+        let choice = ChoiceReceipt(slot: 1, visit: 1, ordinal: 1, script: try #require(first.choice))
+        #expect(swapped.choice == first.choice)
+        var replay = try ConcreteReplay(start)
+        let rejected = try replay.confirm(from: start.snapshot, action: .post, target: end, ordinal: 1,
+                                          choice: choice, at: (1, 1), receipt: swapped)
+        #expect(!rejected)
+        let accepted = try replay.confirm(from: start.snapshot, action: .post, target: end, ordinal: 1,
+                                          choice: choice, at: (1, 1), receipt: first)
+        #expect(accepted)
     }
 }

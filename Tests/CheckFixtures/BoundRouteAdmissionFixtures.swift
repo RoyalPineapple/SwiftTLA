@@ -84,7 +84,7 @@ struct OrderedPosts {
     @Linked(capacity: 3) var second = RoomSink()
     private(set) var posted = false
 
-    @Action mutating func post() throws {
+    @Action mutating func post() throws -> Bool {
         try #when(!posted)
         let order = try #oneOf(0...1)
         posted = true
@@ -96,6 +96,7 @@ struct OrderedPosts {
             try $second.send(.accept)
         }
         try $first.send(.accept)
+        return posted
     }
 
     @Invariant var noPost: Bool { !posted }

@@ -35,6 +35,7 @@ public func _replayDiscovery<Machine: StateMachine>(
               try root.formalProjection(of: root.snapshot) == start else { finishChild(.failed) }
         var current = root
         var steps: [CheckReport.Step] = []
+        var arrival: TurnReceipt?
         try current.replaySteps(configuration: root, count: path.count, hasCommand: { path[$0].call != nil },
             action: { source, index in
                 guard let call = path[index].call else { return nil }
@@ -45,17 +46,17 @@ public func _replayDiscovery<Machine: StateMachine>(
             }, applying: { source, action, index in
                 guard let choice = path[index].choice else { throw ExplorationError.configurationMismatch }
                 var next: Machine?
-                try withRecordedChoice(choice) {
-                    _ = try source.visitSuccessors(for: action) { successor in
-                        guard next == nil else { throw ExplorationError.configurationMismatch }
-                        next = successor
-                        return false
-                    }
+                try source.replayOccurrence(action, choice: choice, recording: true) { step in
+                    guard next == nil else { throw ExplorationError.configurationMismatch }
+                    next = step.successor
+                    arrival = step.receipt
+                    return false
                 }
                 guard let next else { throw ExplorationError.configurationMismatch }
                 source = next
-            }, matches: { source, _, action, _ in
-                steps.append(try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source))
+            }, matches: { source, before, action, _ in
+                let turn = try source._recordedTurn(action, from: before, to: source.snapshot, receipt: arrival)
+                steps.append(try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn))
                 return true
             })
         let trace = CheckReport.Trace(steps: steps, cycleStart: nil, alwaysPossible: [], repeatedlyPossible: [])

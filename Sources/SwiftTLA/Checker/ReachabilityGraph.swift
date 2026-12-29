@@ -590,7 +590,8 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
                 replay = try ConcreteReplay(root)
             }
             return try replay.confirm(from: before, action: row.move, target: row.actual,
-                                      ordinal: repeats[slot] ?? 1, choice: choices[slot], at: (slot, row.visit))
+                                      ordinal: repeats[slot] ?? 1, choice: choices[slot], at: (slot, row.visit),
+                                      receipt: turnReceipts[slot])
         }
     }
 

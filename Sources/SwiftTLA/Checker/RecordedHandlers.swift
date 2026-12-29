@@ -13,7 +13,7 @@ public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
 }
 
 /// Defer formatting until a report needs this particular occurrence.
-struct HandlerInvocation: Sendable {
+struct HandlerInvocation: Equatable, Sendable {
     let owner: String
     let sender: String
     let method: String
@@ -30,16 +30,19 @@ struct HandlerInvocation: Sendable {
 
 /// Evidence of the actual binding. A nil receipt means observation was off,
 /// whereas an empty list records an observed turn with no consumed outputs.
-package struct TurnReceipt: Sendable {
+package struct TurnReceipt: Equatable, Sendable {
     let taken: [HandlerInvocation]
     let nested: [Int: TurnReceipt]
     let choice: RecordedChoice?
     let inside: Int?
     let outputs: [TransitionEffectObservation]
     let posts: [_WirePost]
+    let reply: TransitionEffectObservation?
 
     init(taken: [HandlerInvocation], nested: [Int: TurnReceipt] = [:],
-         inside: Int?, outputs: [TransitionEffectObservation], posts: [_WirePost] = []) {
+         inside: Int?, outputs: [TransitionEffectObservation],
+         posts: [_WirePost] = [], reply: TransitionEffectObservation? = nil) {
+        self.reply = reply
         self.posts = posts
         self.taken = taken
         self.nested = nested
