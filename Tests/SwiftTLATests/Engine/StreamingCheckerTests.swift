@@ -37,20 +37,43 @@ struct StreamingCheckerTests {
         #expect(!Checker._inputCanChoose)
     }
 
-    @Test("Streaming may omit internal turns only while all of them belong to path search")
-    func onlyPathSearchHasTurns() throws {
+    @Test("The graph-only turns omitted from streaming are idle until a search is requested")
+    func graphTurnsWaitForAQuery() throws {
         let checker = try started()
         let model = try checker._systemModelForStep()
-        let turns = model._turnList
-        let roles = Checker._SwiftTLASystem.members.map { $0.role }
-        // A holder with its own inputs reserves box zero for itself.
-        let paths = try #require(roles.firstIndex(of: "paths")) + 1
-        let sites = try #require(PathSearch._fixedTurns)
-        #expect(!turns.isEmpty)
-        #expect(turns.allSatisfy { $0.box == paths })
-        #expect(turns.map(\.turn) == sites)
-        let labels = model.paths._turnList.map { "paths_" + PathSearch._linkedName($0) }
-        #expect(turns.map(Checker._linkedName) == labels)
+        let paths = model.paths._turnList.map { "paths_" + PathSearch._linkedName($0) }
+        let judge = model.judge._turnList.map { "judge_" + TemporalJudge._linkedName($0) }
+        #expect(!paths.isEmpty && !judge.isEmpty)
+        #expect(model._turnList.map(Checker._linkedName) == paths + judge)
+        #expect(model.paths.phase == .idle && model.judge.phase == .idle)
+        for turn in model._turnList {
+            var trial = model
+            let taken = try trial._take(turn, includeStutters: true)
+            #expect(!taken)
+        }
+    }
+
+    @Test("A pending fair question refuses overlapping work and finite answers, then accepts exactly one observation")
+    func pendingFairQuestion() throws {
+        var run = CheckerRun.forGraph()
+        let input = TemporalGraph(graph: .init(count: 1, offsets: [0, 0], targets: [], initial: [1]),
+                                  fairness: .init(strong: [], takes: [], enabled: []), stateRanks: [1], actionRanks: [1])
+        let begin = Checker.StepInput.analyze(input: input, formula: [.init(kind: .always, children: 0)],
+                                             safetyPrefixes: false, fairnessAvailable: true)
+        let empty = SwiftTLA.Trace(path: [], loop: [], edges: [])
+        let observation = Checker.StepInput.observedLeaf(node:
+            .init(kind: .always, children: 0, states: [true], moves: [], trigger: []))
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(observation) }
+        let question = try run.ask(begin)
+        #expect(question == .evaluate(index: 1, on: .init(members: [true]), safety: false))
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(begin) }
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(.observedPrefix(prefix: empty)) }
+        guard case .analysis(let result) = try run.ask(observation) else {
+            Issue.record("The pending observation was lost")
+            return
+        }
+        #expect(result.status == .satisfied && result.trace == empty)
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(observation) }
     }
 
     @Test("Retaining the checker struct gives the same ordered outputs as a stored machine")
@@ -65,7 +88,7 @@ struct StreamingCheckerTests {
             let actual = try held.send(reply)
             #expect(actual == expected)
             let model = try machine._systemModelForStep()
-            #expect(model.paths.phase == .idle)
+            #expect(model.paths.phase == .idle && model.judge.phase == .idle)
         }
         try compare(.start, .start)
         let empty = FieldSet(members: [])
