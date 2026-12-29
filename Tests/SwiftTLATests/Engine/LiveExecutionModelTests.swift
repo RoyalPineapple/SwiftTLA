@@ -7,12 +7,20 @@ struct LiveExecutionModelTests {
         func check(input: Bool = true, _ replies: [LiveExecution.Response],
                    _ expected: [LiveExecution.Demand], accepted: Bool) throws {
             var requests: [LiveExecution.Demand] = []
-            let result = try LiveExecution.drive(input: input) { demand in
+            var committed = 0
+            var publications: [Int] = []
+            func answer(_ demand: LiveExecution.Demand) throws -> LiveExecution.Response {
                 let index = requests.count
                 requests.append(demand)
                 try #require(index < replies.count)
                 return replies[index]
             }
+            let result = try LiveExecution.drive(input: input, committed: &committed, offer: answer, turn: answer) {
+                publications.append(requests.count - 1)
+            }
+            let moved = replies.indices.filter { replies[$0] == .moved }
+            #expect(publications == moved)
+            #expect(committed == moved.count)
             #expect(requests == expected)
             #expect(result == accepted)
         }
@@ -22,6 +30,23 @@ struct LiveExecutionModelTests {
         try check([.waiting, .moved, .quiet, .quiet], [.offer, .firstTurn, .drain, .retry], accepted: false)
         try check([.waiting, .moved, .moved, .quiet, .moved, .moved, .quiet],
                   [.offer, .firstTurn, .drain, .drain, .retry, .settle, .settle], accepted: true)
+    }
+
+    @Test func failedPublicationKeepsTheCommitAndStopsBeforeAnotherTurn() {
+        enum Fault: Error { case delivery }
+        var committed = 0
+        var attempted = 0
+        #expect(throws: Fault.delivery) {
+            try LiveExecution.drive(input: false, committed: &committed, offer: { _ in
+                Issue.record("Startup cannot offer an input")
+                return .quiet
+            }, turn: { _ in
+                attempted += 1
+                return .moved
+            }, publish: { throw Fault.delivery })
+        }
+        #expect(attempted == 1)
+        #expect(committed == 1)
     }
 
     @Test("failure before commitment allows another input; failure after commitment stops the actor")

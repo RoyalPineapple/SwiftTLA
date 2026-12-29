@@ -190,30 +190,32 @@ struct MachineRun<Machine: LiveMachine> {
         var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services,
                                       guarded: guarded)
         var refusal = RefusalReasons.unexplained
-        let accepted = try LiveExecution.drive(input: input != nil) { demand in
-            let taken: Outcome
-            if demand == .offer || demand == .retry {
-                guard let input else { throw ExplorationError.configurationMismatch }
-                do {
-                    taken = try run.input(input, to: machine)
-                } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
-                    refusal = reason
-                    if !admitted, demand == .offer, try machine._liveInputWaitsForQuiet(input) { return .waiting }
-                    return .quiet
-                }
-            } else {
-                // A commit can replace a copy without changing the number of sites.
-                if admitted, let system = machine as? any ScheduledSystem {
-                    run.held = Set(system.layout.runners.flatMap(\.steps))
-                }
-                guard let step = try run.take(machine) else { return .quiet }
-                taken = step.taken
-            }
-            committed += 1
+        var requests: [TransitionEffectObservation] = []
+        func install(_ taken: Outcome) {
             machine = taken.machine
-            let outputs = try taken.requests.map(Machine._liveOutput)
-            if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
+            requests = taken.requests
+        }
+        let accepted = try LiveExecution.drive(input: input != nil, committed: &committed) { demand in
+            guard let input else { throw ExplorationError.configurationMismatch }
+            do {
+                try install(run.input(input, to: machine))
+                return .moved
+            } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
+                refusal = reason
+                if !admitted, demand == .offer, try machine._liveInputWaitsForQuiet(input) { return .waiting }
+                return .quiet
+            }
+        } turn: { _ in
+            // A commit can replace a copy without changing the number of sites.
+            if admitted, let system = machine as? any ScheduledSystem {
+                run.held = Set(system.layout.runners.flatMap(\.steps))
+            }
+            guard let step = try run.take(machine) else { return .quiet }
+            install(step.taken)
             return .moved
+        } publish: {
+            let outputs = try requests.map(Machine._liveOutput)
+            if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
         }
         guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
     }
@@ -231,12 +233,23 @@ struct MachineRun<Machine: LiveMachine> {
 
 extension LiveExecution {
     /// Synchronously commit and publish a single response before the next request.
-    static func drive(input: Bool, perform: (Demand) throws -> Response) rethrows -> Bool {
+    static func drive(input: Bool, committed: inout Int, offer: (Demand) throws -> Response,
+                      turn: (Demand) throws -> Response, publish: () throws -> Void) rethrows -> Bool {
         var demand: Demand = input ? .offer : .settle
-        while demand != .finished && demand != .refused {
-            demand = following(demand, try perform(demand))
+        while true {
+            let response: Response
+            switch demand {
+            case .finished: return true
+            case .refused: return false
+            case .offer, .retry: response = try offer(demand)
+            case .firstTurn, .drain, .settle: response = try turn(demand)
+            }
+            if response == .moved {
+                committed += 1
+                try publish()
+            }
+            demand = following(demand, response)
         }
-        return demand == .finished
     }
 
     /// Ask for one binding at a time in the model's order. A successful turn

@@ -144,32 +144,29 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(position)
             return true
         }
-        let accepted = try LiveExecution.drive(input: apply != nil) { demand in
-            if demand == .offer || demand == .retry {
-                guard let apply else { throw ExplorationError.configurationMismatch }
-                if demand == .offer, roster.count != 0,
-                   try !isQuiet(roster.turns.filter(Model._holdsActions), services: services, taking: take) {
-                    let possible = try firstBinding {
-                        var trial = model
-                        return try apply(&trial)
-                    }
-                    return possible ? .waiting : .quiet
+        let accepted = try LiveExecution.drive(input: apply != nil, committed: &committed) { demand in
+            guard let apply else { throw ExplorationError.configurationMismatch }
+            if demand == .offer, roster.count != 0,
+               try !isQuiet(roster.turns.filter(Model._holdsActions), services: services, taking: take) {
+                let possible = try firstBinding {
+                    var trial = model
+                    return try apply(&trial)
                 }
-                guard try taking(apply) else { return .quiet }
-            } else {
-                if execution.committed == execution.stepLimit {
-                    if try isQuiet(roster.turns, services: services, taking: take) { return .quiet }
-                    try settled()
-                    throw MachineRunError.stillRunning(steps: execution.committed)
-                }
-                let selected = try execution.next(count: roster.count, order: &order) { position, _ -> Void? in
-                    try turn(position) ? () : nil
-                }
-                guard selected != nil else { return .quiet }
+                return possible ? .waiting : .quiet
             }
-            committed += 1
+            return try taking(apply) ? .moved : .quiet
+        } turn: { _ in
+            if execution.committed == execution.stepLimit {
+                if try isQuiet(roster.turns, services: services, taking: take) { return .quiet }
+                try settled()
+                throw MachineRunError.stillRunning(steps: execution.committed)
+            }
+            let selected = try execution.next(count: roster.count, order: &order) { position, _ -> Void? in
+                try turn(position) ? () : nil
+            }
+            return selected == nil ? .quiet : .moved
+        } publish: {
             try publish()
-            return .moved
         }
         try settled()
         return accepted
