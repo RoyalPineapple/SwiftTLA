@@ -33,9 +33,15 @@ struct CheckerTerminationBatch {
         let properties = config.components(separatedBy: "\n").filter { $0.hasPrefix("PROPERTY ") }
         try #require(Set(properties) == ["PROPERTY answers", "PROPERTY checker_explore_exploration_terminates",
                                          "PROPERTY checker_judge_loops_finishes", "PROPERTY checker_judge_lassos_answers"])
-        let turns = model.actions.filter { $0.name.tla.hasPrefix("checker_judge_") }
-        try #require(!turns.isEmpty && turns.allSatisfy { $0.parameters.isEmpty })
-        judgeTurns = turns.map(\.name.tla)
+        var turns = [String]()
+        for action in model.actions {
+            let name = action.name.tla ?? action.name.unescapedSwift
+            guard name.hasPrefix("checker_judge_") else { continue }
+            try #require(action.parameters.isEmpty)
+            turns.append(name)
+        }
+        try #require(!turns.isEmpty)
+        judgeTurns = turns
         let prefix = "Spec == Init /\\ [][Next]_vars "
         let definition = try #require(lines.first { $0.hasPrefix(prefix) })
         let declaration = try #require(lines.first { $0.hasPrefix("VARIABLES ") })
