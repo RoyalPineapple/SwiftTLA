@@ -125,25 +125,38 @@ struct MachineRun<Machine: LiveMachine> {
         execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
     }
 
-    /// Runs `body` as the app takes a step: choices from the run's picker, and a false `assert` stops the program.
-    private func live<Value>(_ body: () throws -> Value) rethrows -> Value {
-        try Self.live(picking: picker, body)
-    }
-
-    /// `live`, with the choices from `picker`, or every choice when it is nil.
-    private static func live<Value>(picking picker: ChoicePicker?, _ body: () throws -> Value) rethrows -> Value {
-        try _AuthoredAssertions.$live.withValue(true) {
-            // Without a picker the run takes every choice: a step that picks in place may not pick on its own.
-            try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try body() }
+    /// The binding producer owns backtracking. The scheduler accepts one move
+    /// and commits the picker's draws only when that move can be published.
+    static func pick(using picker: ChoicePicker?,
+                     _ produce: ((MachineStep<Machine>) throws -> Bool) throws -> Void) throws -> MachineStep<Machine>? {
+        var selected: MachineStep<Machine>?
+        if let picker {
+            _ = try ChoicePicker.Attempts(picker).take {
+                try produce { selected = $0; return false }
+                return selected != nil
+            }
+        } else {
+            try withoutPicking {
+                try produce { step in
+                    guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
+                    selected = step
+                    return true
+                }
+            }
         }
+        return selected
     }
 
-    /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine, admitted: Bool = false) throws -> Outcome where Machine: ScheduledSystem {
-        let (outcomes, reason) = try RefusalReasons.collecting {
-            try live { try machine._liveInputOutcomes(action, services: services, admitted: admitted) }
+        let (step, reason) = try RefusalReasons.collecting {
+            try _AuthoredAssertions.$live.withValue(true) {
+                try Self.pick(using: picker) { accept in
+                    try machine.visitLive(action, inputOnly: true, services: services, admitted: admitted, accept)
+                }
+            }
         }
-        return try Self.pick(outcomes, using: picker, missing: .noMatchingSuccessor(reason: reason))
+        guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: reason) }
+        return (step.successor, step.outputs)
     }
 
     /// Visit sites in the model's order and choose one physical move at the first ready site.
@@ -156,21 +169,25 @@ struct MachineRun<Machine: LiveMachine> {
         if changing { schedule.reconcile(roster.addresses) }
         return try execution.next(count: roster.count, order: &schedule.positions, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
-            let before = machine.snapshot
-            func outcomes() throws -> [Outcome] {
-                try Self.live(picking: nil) {
-                    try machine._liveInsideOutcomes(number, services: services)
+            func choose() throws -> MachineStep<Machine>? {
+                try _AuthoredAssertions.$live.withValue(true) {
+                    try Self.pick(using: picker) { accept in
+                        try machine.visitSite(number, for: nil, services: services) { event in
+                            guard case .step(let move) = event, move.visible else { return true }
+                            guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
+                                                          said: services?.readCompletion == true || !move.outputs.isEmpty) else { return true }
+                            guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
+                            return try accept(move)
+                        }
+                    }
                 }
             }
-            let (attempts, replies) = try services?.reading(number, outcomes) ?? (outcomes(), [])
-            let moves = attempts.filter {
-                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: !replies.isEmpty || !$0.requests.isEmpty)
-            }
-            guard !moves.isEmpty else { return nil }
-            guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
-            let result = try Self.pick(moves, using: picker)
-            services?.taken(replies)
-            return result
+            do {
+                let (move, replies) = try services?.reading(number, choose) ?? (choose(), [])
+                guard let move else { return nil }
+                services?.taken(replies)
+                return (move.successor, move.outputs)
+            } catch let failure as MachineActionEvaluationFailure<Machine.Action> { throw failure.reason }
         }
     }
 
@@ -241,15 +258,6 @@ struct MachineRun<Machine: LiveMachine> {
         guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
     }
 
-    /// The outcome of a step the run takes: its one outcome, or a random one of several when the run picks.
-    /// Each choice point picks on its own, so several outcomes are left only where a step offers them some other way.
-    static func pick(_ outcomes: [Outcome], using picker: ChoicePicker?,
-                     missing: GeneratedMachineError = .noMatchingSuccessor(reason: RefusalReasons.unexplained)) throws -> Outcome {
-        if let picker, outcomes.count > 1 {
-            return outcomes[picker.index(below: outcomes.count)]
-        }
-        return try _singleNativeOutcome(outcomes, missing: missing, ambiguous: .ambiguousAction)
-    }
 }
 
 extension LiveExecution {

@@ -37,12 +37,6 @@ public protocol ActorMachine: LiveMachine where Action: Sendable, Output: Sendab
     func _acceptsArguments(_ action: Action) throws -> Bool
 }
 
-extension ActorMachine {
-    public func _acceptsArguments(_ action: Action) throws -> Bool {
-        try actionCandidates().contains(action)
-    }
-}
-
 /// The gateway of a model that makes no service calls, itself or through a member: there is none to pass.
 public typealias NoServices = any Sendable
 

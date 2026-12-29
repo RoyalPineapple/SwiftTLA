@@ -131,7 +131,7 @@ extension SystemMachine {
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
             let bind = services?.gateway != nil ? Root._bindServices : nil
             try replay?.beginRecordedAttempt()
-            let script = replay ?? ChoiceScript()
+            let script = replay ?? ChoiceScript(picker: enabled == nil ? ChoicePicker.picking : nil)
             var ready = false
 
             func observe() throws {

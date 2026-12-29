@@ -240,6 +240,9 @@ public final class ServiceCalls: Sendable {
         return try (body(), state.withLock(\.read))
     }
 
+    /// Reading a saved completion counts as a move, even with no visible write.
+    var readCompletion: Bool { state.withLock { !$0.read.isEmpty } }
+
     func taken(_ replies: Set<String>) {
         guard !replies.isEmpty else { return }
         state.withLock { state in

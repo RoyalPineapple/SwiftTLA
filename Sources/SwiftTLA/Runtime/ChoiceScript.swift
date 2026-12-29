@@ -298,23 +298,26 @@ final class ChoicePicker: Sendable {
     }
 
     private let generator: Locked<SplitMix64>
-    /// False for `never`: the scope's steps take no pick.
-    @usableFromInline let picks: Bool
+    /// A trial can decline an otherwise successful choice after its handlers
+    /// settle. The enclosing operation ends the walk at its first legal move.
+    @usableFromInline enum Selection: Equatable, Sendable { case none, immediate, trial }
+    @usableFromInline let selection: Selection
+    @usableFromInline var picks: Bool { selection != .none }
 
     /// The picker of the run an application is taking in the current task, if any.
     @TaskLocal @usableFromInline static var current: ChoicePicker?
 
     /// A scope whose steps never pick: the checker's own runs, and the engine models a check runs. A step with several
     /// outcomes there throws `GeneratedMachineError.ambiguousAction`, so a check gives the same report every time.
-    @usableFromInline static let never = ChoicePicker(state: 0, picks: false)
+    @usableFromInline static let never = ChoicePicker(state: 0, selection: .none)
 
     convenience init(using source: inout some RandomNumberGenerator) {
-        self.init(state: source.next(), picks: true)
+        self.init(state: source.next(), selection: .immediate)
     }
 
-    private init(state: UInt64, picks: Bool) {
+    private init(state: UInt64, selection: Selection) {
         generator = Locked(SplitMix64(state: state))
-        self.picks = picks
+        self.selection = selection
     }
 
     /// The picker a step in this scope takes its choices from: none in a check or under `never`.
@@ -327,7 +330,7 @@ final class ChoicePicker: Sendable {
     /// from the committed stream before each try. A refusal publishes no draw.
     struct Attempts {
         private let live: ChoicePicker
-        private let trial = ChoicePicker(state: 0, picks: true)
+        private let trial = ChoicePicker(state: 0, selection: .trial)
 
         init(_ picker: ChoicePicker) { live = picker }
 

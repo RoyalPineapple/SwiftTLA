@@ -38,7 +38,7 @@ func forEachSuccessor<Model>(
             }
             try selected?.verifyRecordedAttempt()
             try visit(copy)
-            running = picker == nil && script.advance(after: prefix)
+            running = picker?.selection != .immediate && script.advance(after: prefix)
         }
     }
 }

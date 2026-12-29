@@ -649,7 +649,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     // MARK: Running
 
     // A running system is a `LiveMachine` (Runtime/LiveMachine.swift): `send` takes an outside input, then the inside
-    // steps `SystemScheduling` picks until none can run, through `_liveInputOutcomes` and `_liveInsideOutcomes` below.
+    // steps `SystemScheduling` picks until none can run, using the same binding visitor as exploration.
 
     /// Whether the system is idle, as the model decides it: no message waits on any of its wires, no inside step is
     /// enabled, and every member is idle, so no message waits at any depth inside it.
@@ -741,24 +741,7 @@ extension SystemMachine: LiveMachine {
 
     public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
 
-    func _liveInputOutcomes(_ action: Action, services: ServiceCalls? = nil, admitted: Bool = false) throws
-        -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try turnOutcomes(action, inputOnly: true, services: services, admitted: admitted)
-    }
-
-    /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
-    func turnOutcomes(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil, admitted: Bool = false) throws
-        -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try withoutPicking {
-            var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
-            try visitLive(action, inputOnly: inputOnly, services: services, admitted: admitted) { step in
-                result.append((step.successor, step.outputs))
-                return true
-            }
-            return result
-        }
-    }
-
+    /// A replay can select a scheduled turn by its action. A send requires a declared input.
     func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil, admitted: Bool = false,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws {
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
@@ -770,20 +753,6 @@ extension SystemMachine: LiveMachine {
             try visitBindings(row, selected: action, source: admitted ? .bound : .external,
                               inputsOnly: inputOnly, services: services, visit)
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
-    }
-
-    /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
-    public func _liveInsideOutcomes(_ number: Int, services: ServiceCalls? = nil) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try withoutPicking {
-            var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
-            do {
-                try visitSite(number, for: nil, services: services) { event in
-                    if case .step(let move) = event, move.visible { result.append((move.successor, move.outputs)) }
-                    return true
-                }
-            } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
-            return result
-        }
     }
 
     public static func _liveOutput(_ request: TransitionEffectObservation) throws -> Spec.Output {
@@ -816,8 +785,9 @@ struct SystemStepLayout: Sendable {
 }
 
 protocol ScheduledSystem: LiveMachine {
-    func _liveInputOutcomes(_ action: Action, services: ServiceCalls?, admitted: Bool) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
-    func _liveInsideOutcomes(_ number: Int, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls?, admitted: Bool,
+                   _ accept: (MachineStep<Self>) throws -> Bool) throws
+    func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
     func schedulingLayout(identifying: Bool) -> SystemStepLayout

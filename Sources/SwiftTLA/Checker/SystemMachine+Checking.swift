@@ -116,8 +116,11 @@ extension SystemMachine {
     /// The step a check takes and a trace records: several outcomes take the pick of the run it is part of, and
     /// throw `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
-        let outcomes = try turnOutcomes(action, inputOnly: false)
-        self = try MachineRun<Self>.pick(outcomes, using: ChoicePicker.picking).machine
+        let step = try MachineRun<Self>.pick(using: ChoicePicker.picking) { accept in
+            try visitLive(action, inputOnly: false, accept)
+        }
+        guard let step else { throw GeneratedMachineError.noMatchingSuccessor(reason: RefusalReasons.unexplained) }
+        self = step.successor
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
