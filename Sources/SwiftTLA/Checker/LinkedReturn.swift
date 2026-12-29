@@ -59,14 +59,14 @@ extension SystemMachine {
 extension SystemSpecification {
     /// A removed copy may have no inbox, or its wires may already have disappeared.
     /// Its declaration still names every service to which it could have sent a call.
-    static func retireCopy(_ reset: TransitionEffectObservation, wires: [SystemWire<Self>],
+    static func retireCopy(_ reset: TransitionEffectObservation, routes: SystemRoutes<Self>,
                            states: inout [SystemMemberState], leases: inout LinkedLeases,
                            outputs: inout [TransitionEffectObservation]) throws {
         guard let number = reset.copyNumber,
               let box = members.firstIndex(where: { $0.isCopies && reset.baseName == LinkedDoorSend.effectName($0.role) })
         else { throw SystemMachineError.memberMismatch }
-        if let wire = wires.first(where: { $0.linkedMember == box && $0.copyNumber == number }) {
-            try states[box].updateDriver(for: number) { subject, _ in try wire.start(subject, with: wires) }
+        if let wire = routes.receiver(for: box, copy: number) {
+            try states[box].updateDriver(for: number) { subject, _ in try wire.start(subject, with: routes.wires) }
         }
         retireCaller(box: box, number: number, leases: &leases, outputs: &outputs)
     }

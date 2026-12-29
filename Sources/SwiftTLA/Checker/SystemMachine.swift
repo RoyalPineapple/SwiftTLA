@@ -538,8 +538,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     func restoring(_ owner: NetworkOwner, members: [SystemMemberState], from before: [SystemMemberState]) throws -> Self {
         var parts = members
+        // Only a new recipient needs the expanded roster. All fresh copies
+        // installed by this restoration share the same binding.
+        lazy var routes = SystemRoutes<Spec>(members)
         for (box, role) in Spec.members.enumerated() where role.isLinked {
-            try parts[box].installDrivers(at: box, from: before[box], on: Self.wires(for: members))
+            try parts[box].installDrivers(at: box, from: before[box], on: routes)
         }
         let candidate = SystemModels(members: parts, configuration: snapshot.configuration, owner: owner)
         return try Self(members: parts, configuration: snapshot.configuration, owner: NetworkOwner(Spec.load(candidate)),
@@ -754,14 +757,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for box in settled.members { members[box.box] = box.member }
         var routes = original
         if !Self.hasFixedShape { routes.bind(members) }
-        let wires = routes.wires
         // An output handler may retire its sender as part of this same turn.
-        if let (wire, driver) = delivered, Self.hasFixedShape || wires.contains(where: { $0.delivery == wire.delivery }) {
+        if let (wire, driver) = delivered, Self.hasFixedShape || routes.receiver(for: wire.linkedMember, copy: wire.copyNumber) != nil {
             try members[wire.linkedMember].updateDriver(for: wire.copyNumber) { _, _ in driver }
         }
         for change in settled.members where Spec.members[change.box].isLinked {
             let box = change.box
-            try members[box].installDrivers(at: box, from: models.members[box], on: wires)
+            try members[box].installDrivers(at: box, from: models.members[box], on: routes)
         }
         var leases = leases
         var routed = try Spec.route(settled.requests, into: &members, routes: routes, leases: &leases)

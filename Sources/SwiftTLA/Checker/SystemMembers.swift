@@ -482,7 +482,7 @@ extension SystemSpecification {
             let door = LinkedDoorSend.isDoorMessage(request)
             if door {
                 if request.arguments.isEmpty, request.retirement == nil {
-                    try retireCopy(request, wires: wires, states: &states, leases: &leases, outputs: &outputs)
+                    try retireCopy(request, routes: routes, states: &states, leases: &leases, outputs: &outputs)
                     continue
                 }
                 if made.box != members.count, let binding = routes.binding(from: made.box, effect: request.baseName) {
@@ -825,12 +825,12 @@ public struct SystemMemberState: Hashable, Sendable {
     /// Reuse an installed driver by role and ID. A process can change its
     /// receiver without consuming either FIFO. A new copy starts empty.
     mutating func installDrivers<Spec: SystemSpecification>(
-        at box: Int, from before: Self, on layout: @autoclosure () -> [SystemWire<Spec>]
+        at box: Int, from before: Self, on layout: @autoclosure () -> SystemRoutes<Spec>
     ) throws {
         func bind(_ subject: any SystemMemberMachine, copy: Int?) throws -> (any PhysicalDriver)? {
             if let current = before.driver(for: copy) { return try current.replacingReceiver(subject) }
-            let wires = layout()
-            return try wires.first { $0.linkedMember == box && $0.copyNumber == copy }?.start(subject, with: wires)
+            let routes = layout()
+            return try routes.receiver(for: box, copy: copy)?.start(subject, with: routes.wires)
         }
         if let base {
             if driver == nil { driver = try bind(base, copy: nil) }
@@ -1754,7 +1754,7 @@ enum ReceiverDemand {
 struct SystemRoutes<Spec: SystemSpecification>: Sendable {
     private enum Port: Hashable {
         case inbox(String, Int?)
-        case outbox(Int, Int?)
+        case receiver(Int, Int?)
     }
 
     private struct Origin: Hashable {
@@ -1785,8 +1785,15 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
     mutating func bind(_ members: [SystemMemberState]) {
         slots = [:]
         wires = SystemMachine<Spec>.wires(for: members) { index, wire in
-            let port = wire.carried.map { Port.inbox($0, wire.copyNumber) } ?? .outbox(wire.sender, wire.copyNumber)
-            if slots[port] == nil { slots[port] = index }
+            // Either direction installs the same Driver. Prefer the
+            // publication side so a receiver lookup also locates its outbox.
+            let receiver = Port.receiver(wire.linkedMember, wire.copyNumber)
+            if let effect = wire.carried {
+                slots[.inbox(effect, wire.copyNumber)] = index
+                if slots[receiver] == nil { slots[receiver] = index }
+            } else {
+                slots[receiver] = index
+            }
         }
     }
 
@@ -1798,13 +1805,20 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
 
     func forwards(_ effect: String) -> Bool { forwarded.contains(effect) }
 
-    func outbox(for box: Int, copy: Int?) -> Int? { slots[.outbox(box, copy)] }
+    func receiver(for box: Int, copy: Int?) -> SystemWire<Spec>? {
+        slots[.receiver(box, copy)].map { wires[$0] }
+    }
+
+    func outbox(for box: Int, copy: Int?) -> Int? {
+        guard let index = slots[.receiver(box, copy)], wires[index].carried == nil else { return nil }
+        return index
+    }
 
     func destination(of request: TransitionEffectObservation, from box: Int, sender: Int, owner: Int) -> Int {
         let effect = request.baseName
-        let port: Port = sender == owner ? .inbox(effect, request.copyNumber) : .outbox(sender, request.copyNumber)
-        let slot = slots[port].flatMap { wires[$0].carries(effect) ? $0 + 1 : nil }
-        return SystemScheduling.requestRoute(wire: slot ?? 0, passthrough: outputs[Origin(box: box, effect: effect)] ?? 0)
+        let slot = sender == owner ? slots[.inbox(effect, request.copyNumber)] : outbox(for: sender, copy: request.copyNumber)
+        let wire = slot.flatMap { wires[$0].carries(effect) ? $0 + 1 : nil }
+        return SystemScheduling.requestRoute(wire: wire ?? 0, passthrough: outputs[Origin(box: box, effect: effect)] ?? 0)
     }
 
     func output(_ destination: Int) -> String { passthroughs[-destination - 1].name }
