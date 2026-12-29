@@ -368,7 +368,9 @@ struct GuardedStepExecutionTests {
             #expect(try successor.isEnabled(.finish))
             let state = successor
             try successor.step(.finish)
-            #expect(successor == state)
+            #expect(successor.ready == state.ready && successor.value == state.value)
+            #expect(successor.position == .finished && successor != state)
+            #expect(try !successor.isEnabled(.finish))
             #expect(try successor.isEnabled(.Terminating))
         }
     }

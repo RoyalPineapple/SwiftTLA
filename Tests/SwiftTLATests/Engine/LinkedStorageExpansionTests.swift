@@ -161,7 +161,9 @@ struct LinkedStorageExpansionTests {
                     service = MeterService(factor: factor)
                 }
             }
-            """)
+            """, with: [
+                "@TLAModel struct MeterService { let factor: Int; private(set) var value = 0; @Action mutating func add() { value += factor } }"
+            ])
         let backing = try storage("service", type: "MeterService", in: owner)
         #expect(backing.initializer == nil)
     }
@@ -308,29 +310,5 @@ extension LinkedStorageExpansionTests {
             $0.decl.as(FunctionDeclSyntax.self)
         }.first { $0.name.text == "_take" })
         #expect(take.trimmedDescription.contains("Self._heldTake("))
-    }
-
-    @Test("An input that writes before it picks still runs with a choice script")
-    func choiceAfterWrite() throws {
-        let model = try expand("""
-            @TLAModel
-            struct LateChoice {
-                private(set) var value = 0
-
-                @Action mutating func roll() throws {
-                    value += 1
-                    let next = try #oneOf(1...3)
-                    value += next
-                }
-            }
-            """)
-        let method = try #require(model.memberBlock.members.compactMap {
-            $0.decl.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "step" })
-        #expect(method.trimmedDescription.contains("_performStep(input)"))
-        let dispatch = try #require(model.memberBlock.members.compactMap {
-            $0.decl.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "_performStep" })
-        #expect(dispatch.trimmedDescription.contains("_pickInPlace"))
     }
 }

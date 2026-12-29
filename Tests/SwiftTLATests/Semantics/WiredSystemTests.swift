@@ -109,7 +109,7 @@ struct WiredSystemTests {
     }
 
     private static let composedDiagnostic = "`CompiledModel` returns one native program. Check the composed system "
-        + "through its generated `Linked`. For TLA+ export, use the module gate through `swifttla-export`."
+        + "through its authored model value. For TLA+ export, use the module gate through `swifttla-export`."
 
     @Test("CompiledModel reads a model with members and directs the caller to the composed machine or formal export")
     func defaultSourceReads() {

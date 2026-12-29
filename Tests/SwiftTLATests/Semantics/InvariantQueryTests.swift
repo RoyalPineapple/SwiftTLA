@@ -150,10 +150,10 @@ struct InvariantQueryTests {
     @Test func wrongReceiversAndWrongKindsDoNotCompile() throws {
         let invalid = [
             ("_ = Configured(count: 1)", "missing argument for parameter 'maximum'"),
-            ("_ = state.satisfies(.goal)", "has no member 'goal'"),
-            ("_ = state.satisfies(.live)", "has no member 'live'"),
-            ("_ = state.satisfies(Other.Invariant.below)", "cannot convert value of type 'Other.Invariant'"),
-            ("_ = Worker().satisfies(.below)", "has no member 'below'")
+            ("_ = state.satisfies(Configured.Invariant.goal)", "has no member 'goal'"),
+            ("_ = state.satisfies(Configured.Invariant.live)", "has no member 'live'"),
+            ("_ = state.satisfies(Other.Invariant.below)", "no exact matches in call to instance method 'satisfies'"),
+            ("_ = Worker().satisfies(Worker.Invariant.below)", "has no member 'below'")
         ]
         let setup = #"""
             @_spi(Checking) import SwiftTLA
@@ -181,12 +181,15 @@ struct InvariantQueryTests {
             @main struct Client {
                 static func main() {
                     let state = Configured(maximum: 1)
+                    _ = state.satisfies(Configured.Invariant.below)
+                    _ = Worker().satisfies(Worker.Invariant.known)
             """#
         let lines = setup.components(separatedBy: "\n")
         let source = (lines + invalid.map { $0.0 } + ["}", "}"]).joined(separator: "\n")
         let build = try runExternalGeneratedConsumer(files: [("InvalidQueries.swift", source)], run: false)
         try #require(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+        #expect(errors.count == invalid.count, "\(errors)")
         for (index, item) in invalid.enumerated() {
             let atSite = errors.filter { $0.contains("InvalidQueries.swift:\(lines.count + index + 1):") }
             #expect(atSite.contains { $0.contains(item.1) }, "\(item.0) expected \(item.1), got \(atSite)")

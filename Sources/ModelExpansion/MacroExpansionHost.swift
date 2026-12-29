@@ -20,11 +20,11 @@ import SwiftTLA
 /// engine generator delegates the other roles to SwiftSyntax and writes the model's formatted members directly.
 package enum MacroExpansionHost {
     fileprivate static let modelConformances: [TypeSyntax] = [
-        "CheckableModel", "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "AssumptionModel",
+        "CheckableModel", "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "AssumptionModel", "_SaysOutputs",
         "Hashable", "Equatable", "GeneratedModelFields", "GeneratedModelMachine", "PublicDispatchMachine",
         "ParameterlessGeneratedModel", "LiveMachine", "ActorMachine", "UnconfiguredActorMachine", "ConfiguredActorMachine", "_PublicActionChecking",
         "ServiceMachine", "UnconfiguredSystemMemberMachine", "SystemMemberMachine",
-        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions",
+        "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions",
         "Swift.Sendable"
     ]
 
