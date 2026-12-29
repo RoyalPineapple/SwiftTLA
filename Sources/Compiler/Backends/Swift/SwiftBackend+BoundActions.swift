@@ -43,10 +43,25 @@ extension SwiftBackend {
         }
         var surface = WiredActionSurface()
         // The root has a turn box but no entry in the member snapshot.
-        // Recorded actions carry only the receiver's actual member index.
-        if let receiver {
+        // Name the actual leaf or concrete interleaving. An inferred protocol
+        // witness need not be visible in the separately emitted declaration.
+        let subject = try receiver.map { receiver -> (handle: String, type: String) in
+            let model = binding.owner.resolvedOwner ?? binding.owner.model
+            guard let field = model?.fields.first(where: { $0.name.unescapedSwift == receiver.handle }),
+                  case .owned(let storage) = field.storage else {
+                throw SourceParseDiagnostic(message: "Resolve the owned receiver's fields.", source: binding.declaration)
+            }
+            let composed = storage.contains { field in
+                switch field {
+                case .owned, .linked, .queue: true
+                case .state, .effects, .carried, .position: false
+                }
+            }
+            return (receiver.handle, composed ? receiver.type + "." + systemMachineName : receiver.type)
+        }
+        if let subject {
             surface.inside(WiredSystemSyntax.ownRole, machine: "OwnAction", index: nil)
-            surface.inside(receiver.handle, machine: receiver.type + ".Subject", index: 0)
+            surface.inside(subject.handle, machine: subject.type, index: 0)
         }
         let operations = try zip(inputs, methods).map { input, method -> SwiftEmitter.PublicInput in
             let name = input.name.unescapedSwift
@@ -109,7 +124,7 @@ extension SwiftBackend {
             \(shape)
             \(ownerTurn)
             public typealias SystemEffects = SwiftTLA.NoWiredEffects
-            \(try boundProperties(binding, receiver: receiver, surface: surface))
+            \(try boundProperties(binding, receiver: subject, surface: surface))
             public static func _ownedAction(_ turn: SwiftTLA._OwnedTurn) -> Action? {
                 switch turn.box {
                 case 0:
@@ -144,7 +159,7 @@ extension SwiftBackend {
             let role = field.name.unescapedSwift
             guard binding.suppliedRoles[role] != nil else { continue }
             if let receiver, role == receiver.handle {
-                let type = receiver.type + ".Subject.Property"
+                let type = receiver.type + ".Property"
                 cases.append("case `\(role)`(\(type))")
                 lifted.append("\(type).allCases.map(Property.`\(role)`)")
                 continue
