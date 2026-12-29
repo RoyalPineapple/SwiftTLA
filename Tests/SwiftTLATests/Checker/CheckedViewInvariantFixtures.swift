@@ -4,14 +4,14 @@ import SwiftTLAMacros
 /// Each invariant reads the `Entry` payload of `slot` through a checked view, which fails when `slot` holds the sentinel.
 @TLAModel
 struct CheckedViewInvariantMachine {
-    enum Missing: CaseIterable, Hashable, Sendable { case absent }
+    struct Missing: Hashable, Sendable { let code: Int }
     struct Entry: Hashable, Sendable { let id: Int; let limit: Int }
     typealias Slot = OneOf<Missing, Entry>
 
     private(set) var slot: Slot = OneOf<Missing, Entry>.second(Entry(id: 1, limit: 2))
 
     @Action mutating func replace() {
-        slot = OneOf<Missing, Entry>.first(.absent)
+        slot = OneOf<Missing, Entry>.first(Missing(code: 0))
     }
 
     @Action mutating func zero() {
@@ -23,7 +23,7 @@ struct CheckedViewInvariantMachine {
     }
 
     @TLAName("ShortCircuit") @Invariant var shortCircuit: Bool {
-        slot == OneOf<Missing, Entry>.first(.absent) || slot.secondValue!.limit == 2
+        slot == OneOf<Missing, Entry>.first(Missing(code: 0)) || slot.secondValue!.limit == 2
     }
 
     @TLAName("SkippedView") @Invariant var skippedView: Bool {

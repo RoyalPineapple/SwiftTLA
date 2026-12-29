@@ -15,7 +15,10 @@ struct StructUnionShapeTests {
         let symbolic = try UnionResultInitialization.makeMachine(configuration: .init(useString: false))
         let textual = try UnionResultInitialization.makeMachine(configuration: .init(useString: true))
         #expect(symbolic.state.participants[1]?.tag.tlaValue == .constant("reference"))
-        #expect(textual.state.participants[1]?.tag.tlaValue == .string("reference"))
+        let tag = try #require(textual.state.participants[1]?.tag)
+        #expect(tag.secondValue?.value == "reference")
+        #expect(tag.tlaValue == .record(["value": .string("reference")]))
+        #expect(symbolic.state.participants[1]?.tag.tlaValue != tag.tlaValue)
     }
 
     @Test("An assigned sequence selects its union alternative before typing its elements")
@@ -23,8 +26,11 @@ struct StructUnionShapeTests {
         var machine = try NestedUnionSequenceAssignment.makeMachine()
         #expect(machine.state.arguments == .second(.reference))
         try machine.send(.insert(key: 2, token: .reference))
-        #expect(machine.state.arguments == .first([.first(2), .second(.reference)]))
-        #expect(machine.state.arguments.tlaValue == .tuple([.int(2), .constant("reference")]))
+        let entries = try #require(machine.state.arguments.firstValue?.entries)
+        #expect(entries == [.first(.init(value: 2)), .second(.reference)])
+        #expect(machine.state.arguments.tlaValue == .record([
+            "entries": .tuple([.record(["value": .int(2)]), .constant("reference")])
+        ]))
     }
 }
 
@@ -46,6 +52,6 @@ extension StructUnionShapeTests {
     func localSequence() throws {
         var machine = try AnnotatedVertexSet.makeMachine()
         try machine.send(.insert(member: .a))
-        #expect(machine.state.vertices == [[.first(.a), .second(1)]])
+        #expect(machine.state.vertices == [[.first(.a), .second(.init(value: 1))]])
     }
 }

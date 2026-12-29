@@ -4,7 +4,8 @@ import SwiftTLAMacros
 @TLAModel
 struct AliasedUnionActionDomain {
     enum Token: CaseIterable { case reference }
-    typealias Entry = OneOf<Token, String>
+    struct Label: Hashable { let value: String }
+    typealias Entry = OneOf<Token, Label>
 
     private(set) var pending: Set<Entry> = []
     var tokens: Set<Entry> { Set(Set(Token.allCases).map { token in Entry.first(token) }) }
@@ -18,7 +19,8 @@ struct AliasedUnionActionDomain {
 @TLAModel
 struct UnionResultInitialization {
     enum Token: CaseIterable { case reference }
-    typealias Tag = OneOf<Token, String>
+    struct Label: Hashable { let value: String }
+    typealias Tag = OneOf<Token, Label>
 
     struct Participant: Hashable {
         let tag: Tag
@@ -33,7 +35,7 @@ struct UnionResultInitialization {
     }
 
     static func tag(_ useString: Bool) -> Tag {
-        useString ? Tag.second("reference") : Tag.first(Token.reference)
+        useString ? Tag.second(Label(value: "reference")) : Tag.first(Token.reference)
     }
 
     static func starts(_ useString: Bool) -> Set<Participant> {
@@ -48,13 +50,15 @@ struct UnionResultInitialization {
 @TLAModel
 struct NestedUnionSequenceAssignment {
     enum Token: CaseIterable { case reference }
-    typealias Entry = OneOf<Int, Token>
-    typealias Arguments = OneOf<[Entry], Token>
+    struct Key: Hashable { let value: Int }
+    typealias Entry = OneOf<Key, Token>
+    struct List: Hashable { let entries: [Entry] }
+    typealias Arguments = OneOf<List, Token>
 
     private(set) var arguments: Arguments = Arguments.second(Token.reference)
 
     @TLAName("Insert") @Action mutating func insert(@In(1...2) key: Int, token: Token) {
-        arguments = Arguments.first([Entry.first(key), Entry.second(token)])
+        arguments = Arguments.first(List(entries: [Entry.first(Key(value: key)), Entry.second(token)]))
     }
 }
 
@@ -86,13 +90,15 @@ struct NestedUnionPresence {
 @TLAModel
 struct AnnotatedVertexSet {
     enum Member: CaseIterable { case a, b }
-    typealias Coordinate = OneOf<Member, Int>
+    struct Index: Hashable { let value: Int }
+    typealias Coordinate = OneOf<Member, Index>
     typealias Vertex = [Coordinate]
 
+    static func vertex(_ member: Member) -> Vertex { [Coordinate.first(member), Coordinate.second(Index(value: 1))] }
     private(set) var vertices: Set<Vertex> = []
 
     @TLAName("Insert") @Action mutating func insert(member: Member) {
-        let vertex: Vertex = [Coordinate.first(member), Coordinate.second(1)]
+        let vertex: Vertex = Self.vertex(member)
         vertices.insert(vertex)
     }
 }
