@@ -213,8 +213,8 @@ extension SystemMachine {
     /// code may change without changing the enclosing model's source.
     package var comparisonTypes: [any SystemMemberMachine.Type] {
         var types: [any SystemMemberMachine.Type] = [Self.self]
-        for index in Spec.members.indices {
-            guard let machine = snapshot.members[index].base else { continue }
+        for state in snapshot.members {
+            guard let machine = state.base else { continue }
             if let nested = machine as? any LinkedProvider {
                 types += nested.comparisonTypes
             } else {
@@ -235,8 +235,9 @@ extension SystemMachine {
         let members = Spec.members
         let fields = try ownerFields()
         var rows = [fields]
+        let states = snapshot.members
         for (index, member) in members.enumerated() {
-            let variants = try plan.alternatives(at: index, key: snapshot.members[index])
+            let variants = try plan.alternatives(at: index, key: states[index])
             guard !variants.isEmpty, rows.count <= 512 / variants.count else { throw LinkedPlanError.incomplete }
             rows = rows.flatMap { row in
                 variants.map { value in
@@ -245,7 +246,7 @@ extension SystemMachine {
             }
         }
         var queues: [TLARecord.Field] = []
-        for (wire, messages) in zip(wires, snapshot.queues) {
+        for (wire, messages) in zip(Self.wires(for: states), snapshot.queues) {
             let name = members[wire.linkedMember].role + (wire.carried == nil ? "_outbox" : "_inbox")
             let values = try messages.pending.map { message -> TLAValue in
                 guard wire.carried != nil else { return try message.formalValue }

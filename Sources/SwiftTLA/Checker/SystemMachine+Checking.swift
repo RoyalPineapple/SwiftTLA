@@ -602,6 +602,11 @@ extension SystemMachine {
             entries += try member.projection(states[index], layout)
         }
         let bound = Self.wires(for: states)
+        let queues = snapshot.queues
+        guard queues.count == bound.count else { throw SystemMachineError.memberMismatch }
+        // Binding expands each declaration into consecutive physical queues.
+        // Consume them once, including zero queues for an empty copy family.
+        var next = 0
         for (position, wire) in Spec.wires.enumerated() {
             let name = "_queue_" + wire.senderRole(in: members) + "_" + wire.effect
             guard let token = TLAStateProjection.Token(validating: name) else {
@@ -609,9 +614,10 @@ extension SystemMachine {
             }
             var copies: [TLAValue: TLAValue] = [:]
             var value = TLAValue.tuple([])
-            for (index, queue) in bound.enumerated() where queue.declaration == position {
-                let messages = TLAValue.tuple(try snapshot.queues[index].pending.map { try $0.formalValue })
-                if let id = queue.copyValue { copies[id] = messages } else { value = messages }
+            while next < bound.count, bound[next].declaration == position {
+                let messages = TLAValue.tuple(try queues[next].pending.map { try $0.formalValue })
+                if let id = bound[next].copyValue { copies[id] = messages } else { value = messages }
+                next += 1
             }
             entries.append(.init(token: token, value: wire.bind == nil ? value : .function(copies)))
         }
@@ -650,9 +656,10 @@ extension SystemMachine {
         }
         let states = snapshot.members
         fields += try members.indices.flatMap { try members[$0].fields(states[$0]) }
+        let queues = snapshot.queues
         for (position, wire) in Self.wires(for: states).enumerated() {
             let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
-            let waiting = try snapshot.queues[position].pending.map { try wire.message($0, in: members).text }
+            let waiting = try queues[position].pending.map { try wire.message($0, in: members).text }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
         }
         return fields
@@ -672,8 +679,9 @@ extension SystemMachine {
         }
         let states = snapshot.members
         parts += try members.indices.flatMap { try members[$0].describe(states[$0], prefix) }
-        for (position, wire) in wires(for: states).enumerated() where !snapshot.queues[position].pending.isEmpty {
-            let messages = try snapshot.queues[position].pending.map { try wire.message($0, in: members).text }
+        let queues = snapshot.queues
+        for (position, wire) in wires(for: states).enumerated() where !queues[position].pending.isEmpty {
+            let messages = try queues[position].pending.map { try wire.message($0, in: members).text }
             parts.append(prefix + wire.path(in: members) + " waits: " + messages.joined(separator: ", "))
         }
         return parts
