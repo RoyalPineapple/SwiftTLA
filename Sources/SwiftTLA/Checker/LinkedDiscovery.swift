@@ -454,56 +454,65 @@ func memberRow<M: SystemMemberMachine>(
     edge: (LinkedInteraction, SystemMemberState) throws -> LinkedGraph.Edge
 ) throws -> LinkedGraph.Row {
     let machine = try state.machine(as: M.self)
-    let source = PendingSource(machine)
-    var row = try source.collect { LinkedGraph.Row(observation: try node.observe(state), edges: []) }
-    for action in try machine.actionCandidates() {
-        let call: FormalActionCall
-        do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
-            // Scheduled deliveries are not external inputs. Enumerate them below.
-            continue
-        }
-        guard node.route?.operations?.contains(call.name) != false else { continue }
-        if let other = names[call], other != action { throw LinkedPlanError.unsupported }
-        names[call] = action
-        try LaneCancellation.check()
-        var accepted = false
-        try machine._visitSystemInput(action, services: nil) { event in
-            guard case .step(let step) = event else { return true }
+    let system = machine as? any LinkedProvider
+    // A holder streams one declared roster. A leaf takes only the bindings
+    // selected by this route, just like a sampled visit to a concrete source.
+    let source = PendingSource(machine, order: system == nil ? .sampled : .declared)
+    return try source.collect {
+        var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
+        func input(_ value: any Sendable) throws -> FormalActionCall? {
+            guard let action = value as? M.Action else { throw LinkedPlanError.invalid }
+            let call = try M._systemFormalCall(for: action)
+            guard node.route?.operations?.contains(call.name) != false else { return nil }
+            if let other = names[call], other != action { throw LinkedPlanError.unsupported }
+            names[call] = action
             try LaneCancellation.check()
-            let outcome = try step.memberResult()
-            let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
-            row.edges.append(try edge(label, SystemMemberState(outcome.member)))
-            accepted = true
-            return true
+            row.observation.refused.insert(call)
+            return call
         }
-        if !accepted { row.observation.refused.insert(call) }
-    }
-    if let system = machine as? any LinkedProvider {
-        try source.collect {
-            try system.visitReductionTurns { label, next in
-                row.edges.append(try edge(label, next))
+        func append(_ label: LinkedInteraction, _ next: SystemMemberState) throws {
+            try LaneCancellation.check()
+            if case .input(let call) = label.move { row.observation.refused.remove(call) }
+            row.edges.append(try edge(label, next))
+        }
+        if let system {
+            try system.visitReduction(allowing: input, append)
+        } else {
+            guard M._systemInsideStepCount == 0 else { throw LinkedPlanError.unsupported }
+            for action in try machine.actionCandidates() {
+                guard let call = try input(action) else { continue }
+                try machine.visitOutcomes(for: action) { event in
+                    guard case .step(let step) = event else { return true }
+                    let outcome = try step.memberResult()
+                    try append(.init(role: "", copy: nil, move: .input(call), outputs: outcome.requests),
+                               SystemMemberState(outcome.member))
+                    return true
+                }
             }
         }
-    } else if M._systemInsideStepCount != 0 {
-        // Standalone processes cannot be reduced as linked roles.
-        throw LinkedPlanError.unsupported
+        return row
     }
-    return row
 }
 
 extension SystemMachine {
-    /// A reduction filters inputs by the parent's route. Inside turns still
-    /// consume the complete source demand, including prior idle observations.
-    func visitReductionTurns(_ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws {
-        try visitBindings(row, selected: nil, inputs: false, qualified: true,
-                          reuse: collectedTurns, consuming: true) { event in
-            try LaneCancellation.check()
+    /// Filtering the actual roster keeps the original input ordinal and the
+    /// claim's suspended choices. Inside turns consume the remaining demand.
+    func visitReduction(allowing input: (any Sendable) throws -> FormalActionCall?,
+                        _ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws {
+        var offered: FormalActionCall?
+        try visitBindings(row, selected: nil, qualified: true, includeInput: { action in
+            offered = try input(action)
+            return offered != nil
+        }, reuse: collectedTurns, consuming: true) { event in
             guard case .step(let step) = event else { return true }
-            guard let number = step.inside else { throw LinkedPlanError.invalid }
+            let move: LinkedInteraction.Move
+            if let number = step.inside {
+                move = .inside(number, try formalCall(for: step.action))
+            } else if let offered {
+                move = .input(offered)
+            } else { throw LinkedPlanError.invalid }
             let outcome = try step.memberResult()
-            let call = try formalCall(for: step.action)
-            try yield(.init(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests),
-                      SystemMemberState(outcome.member))
+            try yield(.init(role: "", copy: nil, move: move, outputs: outcome.requests), SystemMemberState(outcome.member))
             return true
         }
     }

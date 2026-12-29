@@ -4,7 +4,7 @@
 extension SystemMemberMachine {
     func inputBindings(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
         var result: [(member: Self, requests: [TransitionEffectObservation])] = []
-        try _visitSystemInput(action, services: nil) { event in
+        try visitOutcomes(for: action) { event in
             if case .step(let move) = event { result.append(try move.memberResult()) }
             return true
         }

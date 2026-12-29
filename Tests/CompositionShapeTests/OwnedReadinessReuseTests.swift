@@ -22,10 +22,13 @@ struct OwnedReadinessReuseTests {
         let machine = try Machine._ownedProjection(root, binding: .root)
         try machine.visitBindings(machine.row, selected: nil, inputsOnly: true) { _ in true }
         #expect(log.withLock { $0 } == [true])
-        // This owner has no formal payload. Classifying an operation cannot
-        // read its arguments or require a TLA+ rendering.
-        #expect(Machine._isInput(3))
-        #expect(!Machine._isInput(1))
+        // Classifying an operation cannot read its arguments or render a call.
+        let rendered = Locked<[Int]>([])
+        Polling.$renders.withValue(rendered) {
+            #expect(Machine._isInput(3))
+            #expect(!Machine._isInput(1))
+        }
+        #expect(rendered.withLock { $0.isEmpty })
         #expect(log.withLock { $0 } == [true])
         try machine.visitLive(3, inputOnly: true) { _ in true }
         #expect(log.withLock { $0 } == [true, false, true])
@@ -213,6 +216,34 @@ struct OwnedReadinessReuseTests {
         #expect(stutter.call == nil && stutter.choice == nil && stutter.inside == nil)
         #expect(root.attempts == [1, 1])
         #expect(root.answers.isEmpty)
+    }
+
+    @Test("The reduction admits a queried input once and retains its exact refusal")
+    func reductionRowUsesObservedInput() throws {
+        let log = Locked<[Bool]>([])
+        var root = try start()._systemModelForStep()
+        root.admission = log
+        let machine = try Machine._ownedProjection(root, binding: .root)
+        let state = SystemMemberState(machine)
+        let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false, bounds: [:],
+                              selection: [], children: [], reason: nil) { value, _ in
+            let subject = try value.machine(as: Machine.self)
+            let model = try subject._systemModelForStep()
+            _ = try model.enabled(3)
+            _ = try model.enabled(3)
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try subject.isIdle)
+        }
+        var names: [FormalActionCall: Int] = [:]
+        let row = try memberRow(state, node: node, as: Machine.self, names: &names) { label, _ in
+            guard case .inside(1, _) = label.move else { throw LinkedPlanError.invalid }
+            return .init(label: label, target: 0)
+        }
+        let call = FormalActionCall(name: "tryInput", arguments: [])
+        #expect(names == [call: 3])
+        #expect(row.observation.refused == [call])
+        #expect(log.withLock { $0 } == [true])
+        #expect(root.answers == [false, false])
+        #expect(row.edges.count == 2 && root.attempts == [1, 1, 2])
     }
 
     @Test("The linked reduction row consumes the two polls observed by its idle read")
@@ -710,6 +741,11 @@ private enum Polling: SystemSpecification {
         if model.admission != nil { try visit(3) }
     }
     static func _isInput(_ action: Action) -> Bool { action == 3 }
+    @TaskLocal static var renders: Locked<[Int]>?
+    static func _inputCall(_ action: Action) -> (FormalActionCall, [String])? {
+        renders?.withLock { $0.append(action) }
+        return action == 3 ? (.init(name: "tryInput", arguments: []), []) : nil
+    }
     static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool {
         model.admission?.withLock { $0.append(false) }
         return action == 3 && model.admission != nil

@@ -100,6 +100,7 @@ extension SystemMachine {
         _ row: Row, selected: Action?, inside: Int? = nil, inputs: Bool = true,
         source: InputSource = .roster, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
+        includeInput: (Action) throws -> Bool = { _ in true },
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
         fronts: LinkedSource<Spec>? = nil,
@@ -313,7 +314,7 @@ extension SystemMachine {
             func offer(_ action: Action) throws {
                 // Even equal input values can occupy different roster slots.
                 defer { if shared != nil { ordinal += 1 } }
-                guard selected == nil || selected == action else { return }
+                guard selected == nil || selected == action, try includeInput(action) else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 switch row {
                 case .value(let root):

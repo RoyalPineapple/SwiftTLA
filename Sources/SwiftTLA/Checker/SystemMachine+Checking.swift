@@ -745,12 +745,6 @@ extension SystemMachine: SystemMemberMachine {
         (member: self, requests: [])
     }
 
-    /// The caller supplies one concrete binding, independent of the external input roster.
-    public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try visitBindings(row, selected: action, source: .bound, qualified: true,
-                          inputsOnly: true, services: services, visit)
-    }
-
     /// The dictionary members at every depth, each by its path from this model (`kitchen.cooks`) and the model of its
     /// copies, which `#check` bounds.
     public static var _systemCopyRoles: [(role: String, model: ObjectIdentifier)] {
