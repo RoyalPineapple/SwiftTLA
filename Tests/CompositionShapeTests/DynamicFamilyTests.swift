@@ -88,3 +88,32 @@ extension DynamicFamilyTests {
         #expect(done.position == [false: .finished, true: .finished])
     }
 }
+
+extension DynamicFamilyTests {
+    @Test func actorRunsOneBindingThenDeliversToTheSameCopy() async throws {
+        typealias Family = DynamicLinkedFamily.Interleaving
+        let starts = try Family.initialMachines(copies: ["workers": 1])
+        let start = try #require(starts.first)
+        let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 18,
+            checking: ModelChecks(properties: Set(Family.Property.allCases), checkDeadlock: true))
+        #expect(graph.stateCount == 17 && graph.edgeCount == 45)
+        let id = MemberID<DynamicFamilyWorker>(number: 1)
+        let log = StepLog<Family>()
+        let actor = try await MachineActor(machine: start, using: SeededRandom(seed: 55),
+            observing: { log.append($0) }, handler: nil)
+        try await actor.send(.hire(id: id))
+        try await actor.settle()
+        let paused = try await actor.model
+        let worker = try #require(paused.$workers[id]?.member)
+        try #require(worker.order.count == 1)
+        let first = worker.order[0]
+        #expect(worker.position == [first: .finished, !first: .record])
+        try await actor.send(.resume(id: id))
+        try await actor.settle()
+        let done = try await actor.model
+        #expect(done.$workers[id]?.member.order == [first, !first])
+        let steps = log.all
+        #expect(steps.map(\.input) == [.hire(id: id), nil, .resume(id: id), nil, nil])
+        #expect(CheckedGraph(graph).refuses(steps, from: start.snapshot, requireTerminal: false) == nil)
+    }
+}
