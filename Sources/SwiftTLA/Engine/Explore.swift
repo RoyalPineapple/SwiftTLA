@@ -1505,8 +1505,7 @@ struct Explore {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Explore>, _ visit: (Action) throws -> Void) throws {
-        let _model = try _loaded.get()
+    fileprivate static func _visitActionCandidates(model _model: Explore, _ visit: (Action) throws -> Void) throws {
         do {
             try visit(.start)
         }
@@ -2004,7 +2003,7 @@ struct Explore {
         public typealias OwnAction = Explore.Action
         public typealias OwnEffect = Explore.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .start = _own {
                 try _visit(.`_input_start`(_own))
             }
@@ -3026,7 +3025,7 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`start` = _own {
             try _visit(Self._linkedInput(.`_input_start`(_own)))
         }
@@ -3318,7 +3317,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("646fd27bf48e7aacb304d1e873233aa67b19230b49e3d795b04e0cd0e97bf21f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("39ff834039e83aafb35a93c82a9c4f432b00c550e94d9fc866aa0c2c11779271", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

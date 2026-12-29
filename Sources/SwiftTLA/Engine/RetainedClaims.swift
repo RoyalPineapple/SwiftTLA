@@ -514,8 +514,7 @@ struct RetainedClaims {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<RetainedClaims>, _ visit: (Action) throws -> Void) throws {
-
+    fileprivate static func _visitActionCandidates(model _model: RetainedClaims, _ visit: (Action) throws -> Void) throws {
         do {
             for _allowed_8 in RetainedClaims._domain_answerTransition_0 {
                 try visit(.answerTransition(allowed: _allowed_8))
@@ -871,7 +870,7 @@ struct RetainedClaims {
         public typealias OwnAction = RetainedClaims.Action
         public typealias OwnEffect = RetainedClaims.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .answerTransition = _own {
                 try _visit(.`_input_answerTransition`(_own))
             }
@@ -1472,7 +1471,7 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`answerTransition` = _own {
             try _visit(Self._linkedInput(.`_input_answerTransition`(_own)))
         }
@@ -1527,7 +1526,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("22018bc278f96b7ea689e834e1b75ce443e9ba030d3b43a23c092569e65932d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("490e03f0cba72333e085e22bd9cffd0bc9d83da7b7961d4e0e0fd3cf808ad46f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1401,8 +1401,7 @@ struct TemporalJudge {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TemporalJudge>, _ visit: (Action) throws -> Void) throws {
-
+    fileprivate static func _visitActionCandidates(model _model: TemporalJudge, _ visit: (Action) throws -> Void) throws {
         do {
             for ___binder_4_1_35_0_4_0_1_0_s0_0 in ([] as [TemporalGraph]) {
                 for ___binder_4_1_35_0_4_0_1_1_s0_1 in ([] as [[TemporalClause]]) {
@@ -2310,7 +2309,7 @@ struct TemporalJudge {
         public typealias OwnAction = TemporalJudge.Action
         public typealias OwnEffect = TemporalJudge.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .judge = _own {
                 try _visit(.`_input_judge`(_own))
             }
@@ -3054,7 +3053,7 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`judge` = _own {
             try _visit(Self._linkedInput(.`_input_judge`(_own)))
         }
@@ -3341,7 +3340,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("43e0aa9a580a395397407e4bb0c71cf824927fd30689c301340322fa0831b36f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("e40ed67e76281f3b4b2e54cf08e17d276cd44ecd6eee41f651d951fd80656921", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

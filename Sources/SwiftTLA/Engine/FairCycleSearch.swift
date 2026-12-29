@@ -958,7 +958,7 @@ struct FairCycleSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+    public struct Machine: Hashable, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = FairCycleSearch.State
         public typealias Action = FairCycleSearch.Action
         public typealias Effects = FairCycleSearch.Effects
@@ -1104,15 +1104,19 @@ struct FairCycleSearch {
                 true
             }
         }
-        public struct Snapshot: Hashable, Sendable {
-            public let state: State
-            let _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation]
-            let _value_pc_23: _ControlLocation
-            typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-            var _swiftTLACarried: _Carried {
-                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-                switch value {
-                case .location0:
+        private var _value: FairCycleSearch
+        var _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation] {
+            _value._swiftTLAArriving ?? []
+        }
+        var _value_pc_23: _ControlLocation {
+            Self._authoredLocation(_value._swiftTLAPosition)
+        }
+
+        typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+        var _swiftTLACarried: _Carried {
+            func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+            switch value {
+            case .location0:
                 return "start"
             case .location1:
                 return "take"
@@ -1128,73 +1132,41 @@ struct FairCycleSearch {
                 return "Done"
             case .location7:
                 return "find"
-                }
             }
-                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_22, stored_pc: label(_value_pc_23))
             }
-            public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self)
-            return invariant._read(_value)
-            }
-            var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-                get throws {
-                    let _value = try Machine._authoredModel(self)
-                    var _all = true
-                    if !Machine._readInvariant0(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant1(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant2(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant3(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant4(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant5(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant6(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant7(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant8(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant9(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant10(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant11(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant12(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant13(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant14(_value) {
-                        _all = false
-                    }
-                    return _all
-                }
-            }
+            return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_22, stored_pc: label(_value_pc_23))
         }
-        private var _execution: Snapshot
-        private init(execution: Snapshot) {
-            _execution = execution
 
+        private init(_value: FairCycleSearch, _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation], _value_pc_23: _ControlLocation) {
+            self._value = _value
+
+
+            self._value._swiftTLAPosition = Self._authoredPosition(_value_pc_23)
+            self._value._swiftTLAArriving = _value__swiftTLA_effects_22
         }
-        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried) throws -> Self {
+        private init(state: State, _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation], _value_pc_23: _ControlLocation) {
+            self.init(_value: FairCycleSearch(_swiftTLALoading: state), _value__swiftTLA_effects_22: _value__swiftTLA_effects_22, _value_pc_23: _value_pc_23)
+        }
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            guard lhs.state == rhs.state else {
+                return false
+            }
+            guard (lhs.`_value__swiftTLA_effects_22` == rhs.`_value__swiftTLA_effects_22`) else {
+                return false
+            }
+            guard (lhs.`_value_pc_23` == rhs.`_value_pc_23`) else {
+                return false
+            }
+            return true
+        }
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+            hasher.combine(self.state)
+            hasher.combine(self.`_value__swiftTLA_effects_22`)
+            hasher.combine(self.`_value_pc_23`)
+        }
+        static func _machineForRefinement(_ state: State, carrying carried: _Carried) throws -> Self {
             func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
             switch label {
             case "start":
@@ -1217,12 +1189,12 @@ struct FairCycleSearch {
                 throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
             }
             }
-            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_22: carried.stored__swiftTLA_effects, _value_pc_23: try location(carried.stored_pc)))
+            return Self(state: state, _value__swiftTLA_effects_22: carried.stored__swiftTLA_effects, _value_pc_23: try location(carried.stored_pc))
         }
-        public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
+        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
         }
-        public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
         @_documentation(visibility: internal)
@@ -1233,19 +1205,19 @@ struct FairCycleSearch {
             true
         }
         public var state: State {
-            _execution.state
+            State(searching: _value.searching, graph: _value.graph, ranks: _value.ranks, fairness: _value.fairness, required: _value.required, root: _value.root, node: _value.node, visited: _value.visited, status: _value.status, level: _value.level, parent: _value.parent, parentEdge: _value.parentEdge, numbered: _value.numbered, head: _value.head, current: _value.current, edge: _value.edge, bestParent: _value.bestParent, bestEdge: _value.bestEdge, found: _value.found, walker: _value.walker, cycle: _value.cycle, cycleEdges: _value.cycleEdges)
         }
-        public var snapshot: Snapshot {
-            _execution
+        public var snapshot: Self {
+            self
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "searching")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "ranks")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "required")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "node")!, SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, SwiftTLA._nativeFormalProjectionToken(validating: "status")!, SwiftTLA._nativeFormalProjectionToken(validating: "level")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "numbered")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "bestParent")!, SwiftTLA._nativeFormalProjectionToken(validating: "bestEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycleEdges")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
             return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), snapshot.state.bestEdge, FairCycleSearch.Machine._nativeFormalVisit5)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), snapshot.state.bestParent, FairCycleSearch.Machine._nativeFormalVisit5)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.current, FairCycleSearch.Machine._nativeFormalVisit5)
@@ -1318,8 +1290,8 @@ struct FairCycleSearch {
                 "startCycle": .init(file: "FairCycleSearch.swift", line: 270, column: 5, endLine: 281, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
                 "take": .init(file: "FairCycleSearch.swift", line: 223, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
         }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
-            var result: [Snapshot] = []
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
+            var result: [Self] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
@@ -1336,15 +1308,13 @@ struct FairCycleSearch {
                     }) {
                     _ControlLocation.location0
                 }
-                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value__swiftTLA_effects_22: _value__swiftTLA_effects_22, _value_pc_23: _value_pc_23))
+                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, _value__swiftTLA_effects_22: _value__swiftTLA_effects_22, _value_pc_23: _value_pc_23))
 
             } while _choices.advance()
             return result
         }
         public static func initialMachines() throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true) as [Snapshot]) {
-                Self(execution: $0)
-            }
+            try Self._initialStates(_selectedInitial: nil as State?, _checking: true)
         }
         public static func makeMachine() throws -> Self {
             var generator = SwiftTLA._NativeSystemGenerator()
@@ -1353,16 +1323,14 @@ struct FairCycleSearch {
         /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
         public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
+            return try SwiftTLA._randomNativeOutcome(
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Self],
             missing: .noInitialState, using: &generator)
-            return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
+            return try SwiftTLA._singleNativeOutcome(
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Self],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution)
         }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
@@ -1370,10 +1338,10 @@ struct FairCycleSearch {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors0(from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
@@ -1381,19 +1349,19 @@ struct FairCycleSearch {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: state._value_pc_23)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: state._value_pc_23)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors1(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors1(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location0) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return
             }
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`start`())
@@ -1402,19 +1370,19 @@ struct FairCycleSearch {
                 }, effects: { _next, _effects in
                 let _to: _ControlLocation
                     _to = _ControlLocation.location1
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors2(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors2(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location1) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return
             }
             var _turn: (Bool)?
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
@@ -1427,19 +1395,19 @@ struct FairCycleSearch {
                     } else {
                         _to = _ControlLocation.location3
                     }
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors3(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors3(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location2) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return
             }
             var _turn: (Bool)?
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
@@ -1452,19 +1420,19 @@ struct FairCycleSearch {
                     } else {
                         _to = _ControlLocation.location1
                     }
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors4(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors4(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location3) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return
             }
             var _turn: (Bool)?
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
@@ -1477,19 +1445,19 @@ struct FairCycleSearch {
                     } else {
                         _to = _ControlLocation.location5
                     }
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors5(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors5(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location4) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return
             }
             var _turn: (Bool)?
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`extendCycle`()))
@@ -1502,19 +1470,19 @@ struct FairCycleSearch {
                     } else {
                         _to = _ControlLocation.location5
                     }
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors6(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors6(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location5) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return
             }
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answer`())
@@ -1523,15 +1491,15 @@ struct FairCycleSearch {
                 }, effects: { _next, _effects in
                 let _to: _ControlLocation
                     _to = _ControlLocation.location0
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: _effects, _value_pc_23: _to)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors7(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors7(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
@@ -1539,15 +1507,10 @@ struct FairCycleSearch {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(searching: _next.searching, graph: _next.graph, ranks: _next.ranks, fairness: _next.fairness, required: _next.required, root: _next.root, node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges), _value__swiftTLA_effects_22: state._value__swiftTLA_effects_22, _value_pc_23: state._value_pc_23)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_22: state._value__swiftTLA_effects_22, _value_pc_23: state._value_pc_23)
                 try visit(candidate, nil)
                 })
 
-        }
-        private static func _authoredModel(_ state: Snapshot) throws -> FairCycleSearch {
-            var model = FairCycleSearch(_swiftTLALoading: state.state, position: Self._authoredPosition(state._value_pc_23))
-            model._swiftTLAArriving = state._value__swiftTLA_effects_22
-            return model
         }
         private static func _authoredPosition(_ location: _ControlLocation) -> FairCycleSearch.Position {
             switch location {
@@ -1658,11 +1621,6 @@ struct FairCycleSearch {
                 []
             }
         }
-        private func _loadedModel() -> SwiftTLA._AuthoredLoad<FairCycleSearch> {
-            SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution)
-            }
-        }
         /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
         @_documentation(visibility: internal)
         public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1674,25 +1632,25 @@ struct FairCycleSearch {
             }
         }
 
-        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
-                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private func _visitOutcomes(for action: Action,
+                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .find(graph: let ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: let ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: let ___binder_4_1_29_0_4_0_1_2_s0_2, required: let ___binder_4_1_29_0_4_0_1_3_s0_3, root: let ___binder_4_1_29_0_4_0_1_4_s0_4):
-            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_29_0_4_0_1_0_s0_0: ___binder_4_1_29_0_4_0_1_0_s0_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, ___binder_4_1_29_0_4_0_1_3_s0_3: ___binder_4_1_29_0_4_0_1_3_s0_3, ___binder_4_1_29_0_4_0_1_4_s0_4: ___binder_4_1_29_0_4_0_1_4_s0_4, model: _loaded, visit)
+            return try Self._visitSuccessors0(from: self, ___binder_4_1_29_0_4_0_1_0_s0_0: ___binder_4_1_29_0_4_0_1_0_s0_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, ___binder_4_1_29_0_4_0_1_3_s0_3: ___binder_4_1_29_0_4_0_1_3_s0_3, ___binder_4_1_29_0_4_0_1_4_s0_4: ___binder_4_1_29_0_4_0_1_4_s0_4, visit)
             case .start:
-                return try Self._visitSuccessors1(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors1(from: self, visit)
             case .take:
-                return try Self._visitSuccessors2(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors2(from: self, visit)
             case .scan:
-                return try Self._visitSuccessors3(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors3(from: self, visit)
             case .startCycle:
-                return try Self._visitSuccessors4(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors4(from: self, visit)
             case .extendCycle:
-                return try Self._visitSuccessors5(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors5(from: self, visit)
             case .answer:
-                return try Self._visitSuccessors6(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors6(from: self, visit)
             case .Terminating:
-                return try Self._visitSuccessors7(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors7(from: self, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1700,13 +1658,12 @@ struct FairCycleSearch {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try Self._visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _value) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
         }
         public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     guard try visit(.attempt(action)) else {
@@ -1714,11 +1671,10 @@ struct FairCycleSearch {
                     }
                     var callbackFailed = false
                     do {
-                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
-                            let next = Self(execution: execution)
+                        try _visitOutcomes(for: action, { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: execution),
+                                guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
                                     reply: reply, branch: branch))) else {
                                     throw _StopSuccessorTraversal()
                                 }
@@ -1735,7 +1691,7 @@ struct FairCycleSearch {
                     try _visitAction(selected)
                 }
                 else {
-                    try Self._visitActionCandidates(model: _loaded, _visitAction)
+                    try Self._visitActionCandidates(model: _value, _visitAction)
                 }
             } catch is _StopSuccessorTraversal {
             }
@@ -1745,16 +1701,14 @@ struct FairCycleSearch {
                 try isEnabled($0)
             }
         }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
+        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
             try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
-                    visit(execution, reply)
-                })
+                try _visitOutcomes(for: action, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            _execution = next
+            self = next
         }
         /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
         /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
@@ -1812,7 +1766,7 @@ struct FairCycleSearch {
             }
             var next = self
             try next._step(action)
-            return [(machine: next, requests: Self._effectObservations(in: next._execution))]
+            return [(machine: next, requests: Self._effectObservations(in: next))]
         }
         @_documentation(visibility: internal)
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
@@ -1870,10 +1824,10 @@ struct FairCycleSearch {
                 return []
             }
         }
-        public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
+        public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
             try snapshot._value__swiftTLA_effects_22.map(OutputRequests.describe)
         }
-        private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
+        private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
             snapshot._value__swiftTLA_effects_22
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
@@ -1885,7 +1839,7 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_23 != _ControlLocation.location6
+            self._value_pc_23 != _ControlLocation.location6
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1899,105 +1853,105 @@ struct FairCycleSearch {
         fileprivate static func _readInvariant0(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`configurationsAreNumberedOnce`
         }
-        private static func _invariant0(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant0(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant0(_model)
         }
         fileprivate static func _readInvariant1(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`startsWithTheRootConfiguration`
         }
-        private static func _invariant1(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant1(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant1(_model)
         }
         fileprivate static func _readInvariant2(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`queueCursorsAreValid`
         }
-        private static func _invariant2(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant2(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant2(_model)
         }
         fileprivate static func _readInvariant3(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`configurationsFollowTheirEdge`
         }
-        private static func _invariant3(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant3(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant3(_model)
         }
         fileprivate static func _readInvariant4(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`queueIsInLevelOrder`
         }
-        private static func _invariant4(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant4(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant4(_model)
         }
         fileprivate static func _readInvariant5(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`keptCompletionIsFair`
         }
-        private static func _invariant5(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant5(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant5(_model)
         }
         fileprivate static func _readInvariant6(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedCycleIsAFairClosedWalk`
         }
-        private static func _invariant6(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant6(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant6(_model)
         }
         fileprivate static func _readInvariant7(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`expandedEdgesAreAccountedFor`
         }
-        private static func _invariant7(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant7(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant7(_model)
         }
         fileprivate static func _readInvariant8(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`keptCompletionIsShortest`
         }
-        private static func _invariant8(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant8(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant8(_model)
         }
         fileprivate static func _readInvariant9(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`notFoundMeansNoFairCycle`
         }
-        private static func _invariant9(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant9(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant9(_model)
         }
         fileprivate static func _readInvariant10(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`foundExpandedTheWinningLevel`
         }
-        private static func _invariant10(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant10(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant10(_model)
         }
         fileprivate static func _readInvariant11(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedCycleIsTheKeptCompletion`
         }
-        private static func _invariant11(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant11(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant11(_model)
         }
         fileprivate static func _readInvariant12(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`configurationsDescribeTheirWalks`
         }
-        private static func _invariant12(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant12(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant12(_model)
         }
         fileprivate static func _readInvariant13(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`completionsMatchFairnessDefinition`
         }
-        private static func _invariant13(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant13(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant13(_model)
         }
         fileprivate static func _readInvariant14(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedCycleIsFairByDefinition`
         }
-        private static func _invariant14(in state: Snapshot, model _model: FairCycleSearch,
+        private static func _invariant14(in state: Self, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant14(_model)
         }
@@ -2006,52 +1960,49 @@ struct FairCycleSearch {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            let _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch> = SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution)
-            }
-            if SwiftTLA._nativeSetContains(checking, .configurationsAreNumberedOnce), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .configurationsAreNumberedOnce), try !Self._invariant0(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .configurationsAreNumberedOnce)
             }
-            if SwiftTLA._nativeSetContains(checking, .startsWithTheRootConfiguration), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .startsWithTheRootConfiguration), try !Self._invariant1(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .startsWithTheRootConfiguration)
             }
-            if SwiftTLA._nativeSetContains(checking, .queueCursorsAreValid), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .queueCursorsAreValid), try !Self._invariant2(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .queueCursorsAreValid)
             }
-            if SwiftTLA._nativeSetContains(checking, .configurationsFollowTheirEdge), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .configurationsFollowTheirEdge), try !Self._invariant3(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .configurationsFollowTheirEdge)
             }
-            if SwiftTLA._nativeSetContains(checking, .queueIsInLevelOrder), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .queueIsInLevelOrder), try !Self._invariant4(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .queueIsInLevelOrder)
             }
-            if SwiftTLA._nativeSetContains(checking, .keptCompletionIsFair), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .keptCompletionIsFair), try !Self._invariant5(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .keptCompletionIsFair)
             }
-            if SwiftTLA._nativeSetContains(checking, .finishedCycleIsAFairClosedWalk), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .finishedCycleIsAFairClosedWalk), try !Self._invariant6(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedCycleIsAFairClosedWalk)
             }
-            if SwiftTLA._nativeSetContains(checking, .expandedEdgesAreAccountedFor), try !Self._invariant7(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .expandedEdgesAreAccountedFor), try !Self._invariant7(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .expandedEdgesAreAccountedFor)
             }
-            if SwiftTLA._nativeSetContains(checking, .keptCompletionIsShortest), try !Self._invariant8(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .keptCompletionIsShortest), try !Self._invariant8(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .keptCompletionIsShortest)
             }
-            if SwiftTLA._nativeSetContains(checking, .notFoundMeansNoFairCycle), try !Self._invariant9(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .notFoundMeansNoFairCycle), try !Self._invariant9(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .notFoundMeansNoFairCycle)
             }
-            if SwiftTLA._nativeSetContains(checking, .foundExpandedTheWinningLevel), try !Self._invariant10(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .foundExpandedTheWinningLevel), try !Self._invariant10(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .foundExpandedTheWinningLevel)
             }
-            if SwiftTLA._nativeSetContains(checking, .finishedCycleIsTheKeptCompletion), try !Self._invariant11(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .finishedCycleIsTheKeptCompletion), try !Self._invariant11(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedCycleIsTheKeptCompletion)
             }
-            if SwiftTLA._nativeSetContains(checking, .configurationsDescribeTheirWalks), try !Self._invariant12(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .configurationsDescribeTheirWalks), try !Self._invariant12(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .configurationsDescribeTheirWalks)
             }
-            if SwiftTLA._nativeSetContains(checking, .completionsMatchFairnessDefinition), try !Self._invariant13(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .completionsMatchFairnessDefinition), try !Self._invariant13(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .completionsMatchFairnessDefinition)
             }
-            if SwiftTLA._nativeSetContains(checking, .finishedCycleIsFairByDefinition), try !Self._invariant14(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .finishedCycleIsFairByDefinition), try !Self._invariant14(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedCycleIsFairByDefinition)
             }
             return result
@@ -2063,17 +2014,17 @@ struct FairCycleSearch {
             return []
         }
         @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
             return [:]
         }
 
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
             try _temporalBindings(checking: checking).mapValues {
                 $0._predicates()
             }
         }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
+        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+            let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
                         if case .start = action {
                             return true
                         };
@@ -2099,7 +2050,7 @@ struct FairCycleSearch {
                 $0.name < $1.name
             }
         }
-        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || before._value_pc_23 != after._value_pc_23 || !after._value__swiftTLA_effects_22.isEmpty)
         }
         public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -2114,7 +2065,7 @@ struct FairCycleSearch {
         public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
         }
-        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2206,7 +2157,7 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_22: [], _value_pc_23: _execution._value_pc_23)), Self._effectObservations(in: _execution))
+            (Self(_value: _value, _value__swiftTLA_effects_22: [], _value_pc_23: self._value_pc_23), Self._effectObservations(in: self))
         }
         @_documentation(visibility: internal)
         public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -2234,16 +2185,26 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = _execution._value_pc_23
+            var _at = self._value_pc_23
             switch number {
             case 1:
             guard case .location0 = _at else {
                 return false
             }
-            var _model = try Self._authoredModel(_execution)
-            _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: [], fairness: _model.fairness, required: [], root: _model.root, node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+            var _model = _value
+            _value.ranks = []
+            _value.required = []
+            _value.node = []
+            _value.visited = []
+            _value.status = []
+            _value.level = []
+            _value.parent = []
+            _value.parentEdge = []
+            _value.numbered = [:]
+            _value.cycle = []
+            _value.cycleEdges = []
             defer {
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                self = Self(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
             }
             guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`start`())
                 }) else {
@@ -2256,10 +2217,20 @@ struct FairCycleSearch {
                 guard case .location1 = _at else {
                 return false
             }
-                var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: [], fairness: _model.fairness, required: [], root: _model.root, node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                var _model = _value
+                _value.ranks = []
+            _value.required = []
+            _value.node = []
+            _value.visited = []
+            _value.status = []
+            _value.level = []
+            _value.parent = []
+            _value.parentEdge = []
+            _value.numbered = [:]
+            _value.cycle = []
+            _value.cycleEdges = []
                 defer {
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                self = Self(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
@@ -2273,10 +2244,20 @@ struct FairCycleSearch {
                 guard case .location2 = _at else {
                 return false
             }
-                var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: [], fairness: _model.fairness, required: [], root: _model.root, node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                var _model = _value
+                _value.ranks = []
+            _value.required = []
+            _value.node = []
+            _value.visited = []
+            _value.status = []
+            _value.level = []
+            _value.parent = []
+            _value.parentEdge = []
+            _value.numbered = [:]
+            _value.cycle = []
+            _value.cycleEdges = []
                 defer {
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                self = Self(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
@@ -2290,10 +2271,20 @@ struct FairCycleSearch {
                 guard case .location3 = _at else {
                 return false
             }
-                var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: [], fairness: _model.fairness, required: [], root: _model.root, node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                var _model = _value
+                _value.ranks = []
+            _value.required = []
+            _value.node = []
+            _value.visited = []
+            _value.status = []
+            _value.level = []
+            _value.parent = []
+            _value.parentEdge = []
+            _value.numbered = [:]
+            _value.cycle = []
+            _value.cycleEdges = []
                 defer {
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                self = Self(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
@@ -2307,10 +2298,20 @@ struct FairCycleSearch {
                 guard case .location4 = _at else {
                 return false
             }
-                var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: [], fairness: _model.fairness, required: [], root: _model.root, node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                var _model = _value
+                _value.ranks = []
+            _value.required = []
+            _value.node = []
+            _value.visited = []
+            _value.status = []
+            _value.level = []
+            _value.parent = []
+            _value.parentEdge = []
+            _value.numbered = [:]
+            _value.cycle = []
+            _value.cycleEdges = []
                 defer {
-                _execution = Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: [], _value_pc_23: _at)
+                self = Self(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: _at)
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendCycle`())
@@ -2412,11 +2413,11 @@ struct FairCycleSearch {
 
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FairCycleSearch {
-            try Self._authoredModel(_execution)
+            _value
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: FairCycleSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
+            Self(_value: _model, _value__swiftTLA_effects_22: [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
@@ -2447,7 +2448,7 @@ struct FairCycleSearch {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: FairCycleSearch) -> Self {
-            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: _model._swiftTLAArriving ?? [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
+            Self(_value: _model, _value__swiftTLA_effects_22: _model._swiftTLAArriving ?? [], _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2465,7 +2466,7 @@ struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: FairCycleSearch) -> Self {
-            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
+            Self(_value: _model, _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2589,8 +2590,7 @@ struct FairCycleSearch {
                                     on _load: @autoclosure () throws -> FairCycleSearch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, _ visit: (Action) throws -> Void) throws {
-
+        fileprivate static func _visitActionCandidates(model _model: FairCycleSearch, _ visit: (Action) throws -> Void) throws {
             do {
                 for ___binder_4_1_29_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
                     for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
@@ -2758,7 +2758,7 @@ struct FairCycleSearch {
         return invariant._read(_value)
     }
 
-    public struct SnapshotInvariant: Sendable {
+    public struct MachineInvariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
         private init(_ property: Machine.Property, read: @escaping @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
@@ -2999,7 +2999,7 @@ struct FairCycleSearch {
     }
 
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        try Machine._visitActionCandidates(model: self) { _candidate in
         if Machine._isInput(_candidate) {
             try _visit(_candidate)
         }
@@ -3191,7 +3191,7 @@ struct FairCycleSearch {
     }
 
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, searching _field0: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, graph _field1: @escaping (_Source) throws -> StateGraph, ranks _field2: @escaping (_Source) throws -> [Int], fairness _field3: @escaping (_Source) throws -> Fairness, required _field4: @escaping (_Source) throws -> [Bool], root _field5: @escaping (_Source) throws -> Int, node _field6: @escaping (_Source) throws -> [Int], visited _field7: @escaping (_Source) throws -> [Bool], status _field8: @escaping (_Source) throws -> [Int], level _field9: @escaping (_Source) throws -> [Int], parent _field10: @escaping (_Source) throws -> [Int], parentEdge _field11: @escaping (_Source) throws -> [Int], numbered _field12: @escaping (_Source) throws -> [[Int]: Int], head _field13: @escaping (_Source) throws -> Int, current _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, bestParent _field16: @escaping (_Source) throws -> Int, bestEdge _field17: @escaping (_Source) throws -> Int, found _field18: @escaping (_Source) throws -> Bool, walker _field19: @escaping (_Source) throws -> Int, cycle _field20: @escaping (_Source) throws -> [Int], cycleEdges _field21: @escaping (_Source) throws -> [Int],
+        _ _carry: @escaping (_Source) -> Machine._Carried, searching _field0: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, graph _field1: @escaping (_Source) throws -> StateGraph, ranks _field2: @escaping (_Source) throws -> [Int], fairness _field3: @escaping (_Source) throws -> Fairness, required _field4: @escaping (_Source) throws -> [Bool], root _field5: @escaping (_Source) throws -> Int, node _field6: @escaping (_Source) throws -> [Int], visited _field7: @escaping (_Source) throws -> [Bool], status _field8: @escaping (_Source) throws -> [Int], level _field9: @escaping (_Source) throws -> [Int], parent _field10: @escaping (_Source) throws -> [Int], parentEdge _field11: @escaping (_Source) throws -> [Int], numbered _field12: @escaping (_Source) throws -> [[Int]: Int], head _field13: @escaping (_Source) throws -> Int, current _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, bestParent _field16: @escaping (_Source) throws -> Int, bestEdge _field17: @escaping (_Source) throws -> Int, found _field18: @escaping (_Source) throws -> Bool, walker _field19: @escaping (_Source) throws -> Int, cycle _field20: @escaping (_Source) throws -> [Int], cycleEdges _field21: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
 
@@ -3214,7 +3214,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("d965082e404361e9e784ba293db05c7d2221fb72f524f80e75ee28a2bd76039a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("aca9ea745b2af8b88b841e517941b4e626450e3c66dfc81f96bb267bbadfaecb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

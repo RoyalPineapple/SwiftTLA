@@ -292,7 +292,7 @@ public struct LeasePool {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+    public struct Machine: Hashable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = LeasePool.State
         public typealias Action = LeasePool.Action
         public typealias Configuration = LeasePool.Configuration
@@ -366,35 +366,49 @@ public struct LeasePool {
                 true
             }
         }
-        public struct Snapshot: Hashable, Sendable {
-            public let state: State
+        private var _value: LeasePool
 
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self, configuration: configuration)
+
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = Self(state: state, configuration: configuration)._value
             return invariant._read(_value)
-            }
-            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _value = try Machine._authoredModel(self, configuration: configuration)
-                var _all = true
-                if !Machine._readInvariant0(_value) {
-                    _all = false
-                }
-                return _all
-            }
         }
-        private var _execution: Snapshot
-        private init(execution: Snapshot, configuration: Configuration) {
-            _execution = execution
+        func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = Self(state: state, configuration: configuration)._value
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            return _all
+        }
+        private init(_value: LeasePool, configuration: Configuration) {
+            self._value = _value
             self.configuration = configuration
+
+
+        }
+        private init(state: State, configuration: Configuration) {
+            self.init(_value: LeasePool(_swiftTLALoading: state, configuration: configuration), configuration: configuration)
+        }
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            guard lhs.state == rhs.state else {
+                return false
+            }
+            return true
+        }
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+            hasher.combine(self.state)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(execution: Snapshot(state: state), configuration: configuration)
+            Self(state: state, configuration: configuration)
         }
-        public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
+        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
         }
-        public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
         @_documentation(visibility: internal)
@@ -405,19 +419,19 @@ public struct LeasePool {
             configuration == other.configuration
         }
         public var state: State {
-            _execution.state
+            State(closed: _value.closed, pending: _value.pending, retired: _value.retired)
         }
-        public var snapshot: Snapshot {
-            _execution
+        public var snapshot: Self {
+            self
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "closed")!, SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, SwiftTLA._nativeFormalProjectionToken(validating: "retired")!]
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
             return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.closed, LeasePool.Machine._nativeFormalVisit5)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.pending, LeasePool.Machine._nativeFormalVisit10)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.retired, LeasePool.Machine._nativeFormalVisit11)
@@ -440,8 +454,8 @@ public struct LeasePool {
                 "reserve": .init(file: "LeasePool.swift", line: 61, column: 5, endLine: 69, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift"),
                 "retire": .init(file: "LeasePool.swift", line: 73, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/LeasePool.swift")]
         }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
-            var result: [Snapshot] = []
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
+            var result: [Self] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
@@ -450,15 +464,13 @@ public struct LeasePool {
                 guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
                     continue
                 }
-                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start))
+                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, configuration: configuration))
 
             } while _choices.advance()
             return result
         }
         public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration) as [Snapshot]) {
-                Self(execution: $0, configuration: configuration)
-            }
+            try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration)
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
             var generator = SwiftTLA._NativeSystemGenerator()
@@ -467,16 +479,14 @@ public struct LeasePool {
         /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
+            return try SwiftTLA._randomNativeOutcome(
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Self],
             missing: .noInitialState, using: &generator)
-            return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
+            return try SwiftTLA._singleNativeOutcome(
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Self],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
@@ -500,64 +510,61 @@ public struct LeasePool {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _ticket_4: SwiftTLA.TLAValue.IntegerLiteralType, _caller_6: LeasePool.Caller, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LeasePool>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors0(from state: Self, _ticket_4: SwiftTLA.TLAValue.IntegerLiteralType, _caller_6: LeasePool.Caller, configuration: Configuration,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             var _reply: SwiftTLA.TransitionEffectObservation?
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _reply = try SwiftTLA._linkedResult($0.`reserve`(_ticket_4, for: _caller_6), operation: "reserve")
                 }) { _next in
 
-                let candidate = Snapshot(state: State(closed: _next.closed, pending: _next.pending, retired: _next.retired))
+                let candidate = Self(_value: _next, configuration: configuration)
                 try visit(candidate, _reply)
             }
 
         }
-        private static func _visitSuccessors1(from state: Snapshot, _caller_11: LeasePool.Caller, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LeasePool>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors1(from state: Self, _caller_11: LeasePool.Caller, configuration: Configuration,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`retire`(_caller_11))
                 }) { _next in
 
-                let candidate = Snapshot(state: State(closed: _next.closed, pending: _next.pending, retired: _next.retired))
+                let candidate = Self(_value: _next, configuration: configuration)
                 try visit(candidate, nil)
             }
 
         }
-        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LeasePool>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`close`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(closed: _next.closed, pending: _next.pending, retired: _next.retired))
+                let candidate = Self(_value: _next, configuration: configuration)
                 try visit(candidate, nil)
             }
 
         }
-        private static func _visitSuccessors3(from state: Snapshot, _endpoint_1_17: SwiftTLA.TLAValue.IntegerLiteralType, _ticket_19: SwiftTLA.TLAValue.IntegerLiteralType, _caller_21: LeasePool.Caller, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LeasePool>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors3(from state: Self, _endpoint_1_17: SwiftTLA.TLAValue.IntegerLiteralType, _ticket_19: SwiftTLA.TLAValue.IntegerLiteralType, _caller_21: LeasePool.Caller, configuration: Configuration,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             var _reply: SwiftTLA.TransitionEffectObservation?
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _reply = try SwiftTLA._linkedResult($0.`consume`(endpoint: _endpoint_1_17, ticket: _ticket_19, caller: _caller_21), operation: "consume")
                 }) { _next in
 
-                let candidate = Snapshot(state: State(closed: _next.closed, pending: _next.pending, retired: _next.retired))
+                let candidate = Self(_value: _next, configuration: configuration)
                 try visit(candidate, _reply)
             }
 
-        }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> LeasePool {
-            return LeasePool(_swiftTLALoading: state.state, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -604,11 +611,7 @@ public struct LeasePool {
                 ["endpoint_1", "ticket", "caller"]
             }
         }
-        private func _loadedModel() -> SwiftTLA._AuthoredLoad<LeasePool> {
-            SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution, configuration: configuration)
-            }
-        }
+
         public static var _hasReplies: Bool {
             true
         }
@@ -621,20 +624,20 @@ public struct LeasePool {
             }
             return false
         }
-        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<LeasePool>,
-                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard try Self._admits(action, on: _loaded.get()) else {
+        private func _visitOutcomes(for action: Action,
+                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+            guard Self._admits(action, on: _value) else {
                 return
             }
                     switch action {
                 case .reserve(ticket: let _ticket_4, for: let _caller_6):
-            return try Self._visitSuccessors0(from: _execution, _ticket_4: _ticket_4, _caller_6: _caller_6, configuration: configuration, model: _loaded, visit)
+            return try Self._visitSuccessors0(from: self, _ticket_4: _ticket_4, _caller_6: _caller_6, configuration: configuration, visit)
             case .retire(caller: let _caller_11):
-                return try Self._visitSuccessors1(from: _execution, _caller_11: _caller_11, configuration: configuration, model: _loaded, visit)
+                return try Self._visitSuccessors1(from: self, _caller_11: _caller_11, configuration: configuration, visit)
             case .close:
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
+                return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
             case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
-                return try Self._visitSuccessors3(from: _execution, _endpoint_1_17: _endpoint_1_17, _ticket_19: _ticket_19, _caller_21: _caller_21, configuration: configuration, model: _loaded, visit)
+                return try Self._visitSuccessors3(from: self, _endpoint_1_17: _endpoint_1_17, _ticket_19: _ticket_19, _caller_21: _caller_21, configuration: configuration, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -642,13 +645,12 @@ public struct LeasePool {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try Self._visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _value) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
         }
         public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     guard try visit(.attempt(action)) else {
@@ -656,8 +658,7 @@ public struct LeasePool {
                     }
                     var callbackFailed = false
                     do {
-                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
-                            let next = Self(execution: execution, configuration: configuration)
+                        try _visitOutcomes(for: action, { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
                                 guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -677,7 +678,7 @@ public struct LeasePool {
                     try _visitAction(selected)
                 }
                 else {
-                    try Self._visitActionCandidates(model: _loaded, _visitAction)
+                    try Self._visitActionCandidates(model: _value, _visitAction)
                 }
             } catch is _StopSuccessorTraversal {
             }
@@ -687,16 +688,14 @@ public struct LeasePool {
                 try isEnabled($0)
             }
         }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
+        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
             try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
-                    visit(execution, reply)
-                })
+                try _visitOutcomes(for: action, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            _execution = next
+            self = next
         }
         /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
         /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
@@ -762,7 +761,7 @@ public struct LeasePool {
         fileprivate static func _readInvariant0(_ _model: LeasePool) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`accounted`
         }
-        private static func _invariant0(in state: Snapshot, model _model: LeasePool,
+        private static func _invariant0(in state: Self, model _model: LeasePool,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant0(_model)
         }
@@ -771,10 +770,7 @@ public struct LeasePool {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            let _loaded: SwiftTLA._AuthoredLoad<LeasePool> = SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution, configuration: configuration)
-            }
-            if SwiftTLA._nativeSetContains(checking, .accounted), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .accounted), try !Self._invariant0(in: self, model: _value, atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .accounted)
             }
             return result
@@ -786,17 +782,17 @@ public struct LeasePool {
             return []
         }
         @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
             return [:]
         }
 
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
             try _temporalBindings(checking: checking).mapValues {
                 $0._predicates()
             }
         }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = []
+        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+            let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
             return _fairness.sorted {
                 $0.name < $1.name
@@ -858,16 +854,16 @@ public struct LeasePool {
             guard _saved.entries.count == 3 else {
                 return nil
             }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.closed) else {
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _value.closed) else {
                 return nil
             }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.pending) else {
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _value.pending) else {
                 return nil
             }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.retired) else {
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _value.retired) else {
                 return nil
             }
-            let _result = Self(execution: Snapshot(state: State(closed: _field0, pending: _field1, retired: _field2)), configuration: configuration)
+            let _result = Self(state: State(closed: _field0, pending: _field1, retired: _field2), configuration: configuration)
             guard try _result.formalProjection(of: _result.snapshot) == _saved else {
                 return nil
             }
@@ -968,11 +964,11 @@ public struct LeasePool {
 
         @_documentation(visibility: internal)
         public func _systemModel() throws -> LeasePool {
-            try Self._authoredModel(_execution, configuration: configuration)
+            _value
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: LeasePool) throws -> Self {
-            Self(execution: Snapshot(state: State(closed: _model.closed, pending: _model.pending, retired: _model.retired)), configuration: configuration)
+            Self(_value: _model, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
@@ -1004,7 +1000,7 @@ public struct LeasePool {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: LeasePool) -> Self {
-            Self(execution: Snapshot(state: State(closed: _model.closed, pending: _model.pending, retired: _model.retired)), configuration: Configuration(endpoint: _model.`endpoint`, tickets: _model.`tickets`, callers: _model.`callers`))
+            Self(_value: _model, configuration: Configuration(endpoint: _model.`endpoint`, tickets: _model.`tickets`, callers: _model.`callers`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LeasePool, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1122,8 +1118,7 @@ public struct LeasePool {
                 return true
             }
         }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<LeasePool>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+        fileprivate static func _visitActionCandidates(model _model: LeasePool, _ visit: (Action) throws -> Void) throws {
             do {
                 for _ticket_4 in _model._swiftTLADomain_reserve_0() {
                     for _caller_6 in _model._swiftTLADomain_reserve_1() {
@@ -1351,7 +1346,7 @@ public struct LeasePool {
     }
 
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        try Machine._visitActionCandidates(model: self) { _candidate in
         if Machine._isInput(_candidate) {
             try _visit(_candidate)
         }
@@ -1498,7 +1493,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("e0caa3299d28ad2e3f383e674b5726bbecee9f6be632f2334ceb8020b015ef98", _build, [])
+        return ("ac5c6f1ac81851e5745858e68d5de6ddf1aa432b6e86318ffc1fa662d21e20ab", _build, [])
     }
 
     @_documentation(visibility: internal)

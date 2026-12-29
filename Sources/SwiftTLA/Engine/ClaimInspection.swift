@@ -339,7 +339,7 @@ struct ClaimInspection {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
+    public struct Machine: Hashable, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ClaimInspection.State
         public typealias Action = ClaimInspection.Action
         public typealias Effects = ClaimInspection.Effects
@@ -408,48 +408,49 @@ struct ClaimInspection {
                 true
             }
         }
-        public struct Snapshot: Hashable, Sendable {
-            public let state: State
-            let _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation]
-            typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
-            var _swiftTLACarried: _Carried {
-
-                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_5)
-            }
-            public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self)
-            return invariant._read(_value)
-            }
-            var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-                get throws {
-                    let _value = try Machine._authoredModel(self)
-                    var _all = true
-                    if !Machine._readInvariant0(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant1(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant2(_value) {
-                        _all = false
-                    }
-                    return _all
-                }
-            }
+        private var _value: ClaimInspection
+        var _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation] {
+            _value._swiftTLAArriving ?? []
         }
-        private var _execution: Snapshot
-        private init(execution: Snapshot) {
-            _execution = execution
 
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried) throws -> Self {
+        typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
+        var _swiftTLACarried: _Carried {
 
-            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_5: carried.stored__swiftTLA_effects))
+            return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_5)
         }
-        public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
+
+        private init(_value: ClaimInspection, _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation]) {
+            self._value = _value
+
+
+            self._value._swiftTLAArriving = _value__swiftTLA_effects_5
+        }
+        private init(state: State, _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation]) {
+            self.init(_value: ClaimInspection(_swiftTLALoading: state), _value__swiftTLA_effects_5: _value__swiftTLA_effects_5)
+        }
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            guard lhs.state == rhs.state else {
+                return false
+            }
+            guard (lhs.`_value__swiftTLA_effects_5` == rhs.`_value__swiftTLA_effects_5`) else {
+                return false
+            }
+            return true
+        }
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+            hasher.combine(self.state)
+            hasher.combine(self.`_value__swiftTLA_effects_5`)
+        }
+        static func _machineForRefinement(_ state: State, carrying carried: _Carried) throws -> Self {
+
+            return Self(state: state, _value__swiftTLA_effects_5: carried.stored__swiftTLA_effects)
+        }
+        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
         }
-        public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
         @_documentation(visibility: internal)
@@ -460,19 +461,19 @@ struct ClaimInspection {
             true
         }
         public var state: State {
-            _execution.state
+            State(phase: _value.phase, probe: _value.probe, reached: _value.reached, failed: _value.failed, probeRan: _value.probeRan)
         }
-        public var snapshot: Snapshot {
-            _execution
+        public var snapshot: Self {
+            self
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "probe")!, SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, SwiftTLA._nativeFormalProjectionToken(validating: "probeRan")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
             return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.failed, ClaimInspection.Machine._nativeFormalVisit1)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ClaimInspection.Machine._nativeFormalVisit6)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.probe, ClaimInspection.Machine._nativeFormalVisit1)
@@ -506,8 +507,8 @@ struct ClaimInspection {
                 "probed": .init(file: "ClaimInspection.swift", line: 53, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
                 "safety": .init(file: "ClaimInspection.swift", line: 41, column: 5, endLine: 51, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift")]
         }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
-            var result: [Snapshot] = []
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
+            var result: [Self] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
@@ -517,15 +518,13 @@ struct ClaimInspection {
                     continue
                 }
                 let _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation] = []
-                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value__swiftTLA_effects_5: _value__swiftTLA_effects_5))
+                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, _value__swiftTLA_effects_5: _value__swiftTLA_effects_5))
 
             } while _choices.advance()
             return result
         }
         public static func initialMachines() throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true) as [Snapshot]) {
-                Self(execution: $0)
-            }
+            try Self._initialStates(_selectedInitial: nil as State?, _checking: true)
         }
         public static func makeMachine() throws -> Self {
             var generator = SwiftTLA._NativeSystemGenerator()
@@ -534,16 +533,14 @@ struct ClaimInspection {
         /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
         public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
+            return try SwiftTLA._randomNativeOutcome(
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Self],
             missing: .noInitialState, using: &generator)
-            return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
+            return try SwiftTLA._singleNativeOutcome(
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Self],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution)
         }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
@@ -551,10 +548,10 @@ struct ClaimInspection {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _excluded_1: SwiftTLA.TLAValue.BooleanLiteralType, _redirected_3: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<ClaimInspection>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors0(from state: Self, _excluded_1: SwiftTLA.TLAValue.BooleanLiteralType, _redirected_3: SwiftTLA.TLAValue.BooleanLiteralType,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`begin`(excluded: _excluded_1, redirected: _redirected_3))
@@ -562,15 +559,15 @@ struct ClaimInspection {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, probe: _next.probe, reached: _next.reached, failed: _next.failed, probeRan: _next.probeRan), _value__swiftTLA_effects_5: _effects)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_5: _effects)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors1(from state: Snapshot, _found_12: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<ClaimInspection>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors1(from state: Self, _found_12: SwiftTLA.TLAValue.BooleanLiteralType,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`goal`(found: _found_12))
@@ -578,15 +575,15 @@ struct ClaimInspection {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, probe: _next.probe, reached: _next.reached, failed: _next.failed, probeRan: _next.probeRan), _value__swiftTLA_effects_5: _effects)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_5: _effects)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors2(from state: Snapshot, _violation_18: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<ClaimInspection>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors2(from state: Self, _violation_18: SwiftTLA.TLAValue.BooleanLiteralType,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`safety`(violation: _violation_18))
@@ -594,15 +591,15 @@ struct ClaimInspection {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, probe: _next.probe, reached: _next.reached, failed: _next.failed, probeRan: _next.probeRan), _value__swiftTLA_effects_5: _effects)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_5: _effects)
                 try visit(candidate, nil)
                 })
 
         }
-        private static func _visitSuccessors3(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<ClaimInspection>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        private static func _visitSuccessors3(from state: Self,
+                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
-            let _model = try _loaded.get()
+            let _model = state._value
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`probed`())
@@ -610,15 +607,10 @@ struct ClaimInspection {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, probe: _next.probe, reached: _next.reached, failed: _next.failed, probeRan: _next.probeRan), _value__swiftTLA_effects_5: _effects)
+                let candidate = Self(_value: _next, _value__swiftTLA_effects_5: _effects)
                 try visit(candidate, nil)
                 })
 
-        }
-        private static func _authoredModel(_ state: Snapshot) throws -> ClaimInspection {
-            var model = ClaimInspection(_swiftTLALoading: state.state)
-            model._swiftTLAArriving = state._value__swiftTLA_effects_5
-            return model
         }
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -665,26 +657,22 @@ struct ClaimInspection {
                 []
             }
         }
-        private func _loadedModel() -> SwiftTLA._AuthoredLoad<ClaimInspection> {
-            SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution)
-            }
-        }
 
-        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ClaimInspection>,
-                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard try Self._admits(action, on: _loaded.get()) else {
+
+        private func _visitOutcomes(for action: Action,
+                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+            guard Self._admits(action, on: _value) else {
                 return
             }
                     switch action {
                 case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
-            return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, model: _loaded, visit)
+            return try Self._visitSuccessors0(from: self, _excluded_1: _excluded_1, _redirected_3: _redirected_3, visit)
             case .goal(found: let _found_12):
-                return try Self._visitSuccessors1(from: _execution, _found_12: _found_12, model: _loaded, visit)
+                return try Self._visitSuccessors1(from: self, _found_12: _found_12, visit)
             case .safety(violation: let _violation_18):
-                return try Self._visitSuccessors2(from: _execution, _violation_18: _violation_18, model: _loaded, visit)
+                return try Self._visitSuccessors2(from: self, _violation_18: _violation_18, visit)
             case .probed:
-                return try Self._visitSuccessors3(from: _execution, model: _loaded, visit)
+                return try Self._visitSuccessors3(from: self, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -692,13 +680,12 @@ struct ClaimInspection {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try Self._visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _value) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
         }
         public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     guard try visit(.attempt(action)) else {
@@ -706,11 +693,10 @@ struct ClaimInspection {
                     }
                     var callbackFailed = false
                     do {
-                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
-                            let next = Self(execution: execution)
+                        try _visitOutcomes(for: action, { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: execution),
+                                guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
                                     reply: reply, branch: branch))) else {
                                     throw _StopSuccessorTraversal()
                                 }
@@ -727,7 +713,7 @@ struct ClaimInspection {
                     try _visitAction(selected)
                 }
                 else {
-                    try Self._visitActionCandidates(model: _loaded, _visitAction)
+                    try Self._visitActionCandidates(model: _value, _visitAction)
                 }
             } catch is _StopSuccessorTraversal {
             }
@@ -737,16 +723,14 @@ struct ClaimInspection {
                 try isEnabled($0)
             }
         }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
+        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
             try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
-                    visit(execution, reply)
-                })
+                try _visitOutcomes(for: action, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            _execution = next
+            self = next
         }
         /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
         /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
@@ -785,7 +769,7 @@ struct ClaimInspection {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             var next = self
             try next._step(action)
-            return [(machine: next, requests: Self._effectObservations(in: next._execution))]
+            return [(machine: next, requests: Self._effectObservations(in: next))]
         }
         @_documentation(visibility: internal)
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
@@ -796,10 +780,10 @@ struct ClaimInspection {
                 return []
             }
         }
-        public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
+        public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
             try snapshot._value__swiftTLA_effects_5.map(OutputRequests.describe)
         }
-        private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
+        private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
             snapshot._value__swiftTLA_effects_5
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
@@ -818,21 +802,21 @@ struct ClaimInspection {
         fileprivate static func _readInvariant0(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`probeWasRequested`
         }
-        private static func _invariant0(in state: Snapshot, model _model: ClaimInspection,
+        private static func _invariant0(in state: Self, model _model: ClaimInspection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant0(_model)
         }
         fileprivate static func _readInvariant1(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`requiredProbeRan`
         }
-        private static func _invariant1(in state: Snapshot, model _model: ClaimInspection,
+        private static func _invariant1(in state: Self, model _model: ClaimInspection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant1(_model)
         }
         fileprivate static func _readInvariant2(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`noEarlyFailure`
         }
-        private static func _invariant2(in state: Snapshot, model _model: ClaimInspection,
+        private static func _invariant2(in state: Self, model _model: ClaimInspection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant2(_model)
         }
@@ -841,16 +825,13 @@ struct ClaimInspection {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            let _loaded: SwiftTLA._AuthoredLoad<ClaimInspection> = SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution)
-            }
-            if SwiftTLA._nativeSetContains(checking, .probeWasRequested), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .probeWasRequested), try !Self._invariant0(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .probeWasRequested)
             }
-            if SwiftTLA._nativeSetContains(checking, .requiredProbeRan), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .requiredProbeRan), try !Self._invariant1(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .requiredProbeRan)
             }
-            if SwiftTLA._nativeSetContains(checking, .noEarlyFailure), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level) {
+            if SwiftTLA._nativeSetContains(checking, .noEarlyFailure), try !Self._invariant2(in: self, model: _value, atLevel: level) {
                 SwiftTLA._appendNativeOutcome(&result, .noEarlyFailure)
             }
             return result
@@ -862,23 +843,23 @@ struct ClaimInspection {
             return []
         }
         @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
             return [:]
         }
 
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
             try _temporalBindings(checking: checking).mapValues {
                 $0._predicates()
             }
         }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = []
+        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+            let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
             return _fairness.sorted {
                 $0.name < $1.name
             }
         }
-        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_5.isEmpty)
         }
         public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -1029,22 +1010,22 @@ struct ClaimInspection {
             guard _saved.entries.count == 6 else {
                 return nil
             }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _value.phase) else {
                 return nil
             }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.probe) else {
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _value.probe) else {
                 return nil
             }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.reached) else {
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _value.reached) else {
                 return nil
             }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.failed) else {
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _value.failed) else {
                 return nil
             }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.probeRan) else {
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _value.probeRan) else {
                 return nil
             }
-            let _result = Self(execution: Snapshot(state: State(phase: _field0, probe: _field1, reached: _field2, failed: _field3, probeRan: _field4), _value__swiftTLA_effects_5: []))
+            let _result = Self(state: State(phase: _field0, probe: _field1, reached: _field2, failed: _field3, probeRan: _field4), _value__swiftTLA_effects_5: [])
             guard try _result.formalProjection(of: _result.snapshot) == _saved else {
                 return nil
             }
@@ -1137,7 +1118,7 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_5: [])), Self._effectObservations(in: _execution))
+            (Self(_value: _value, _value__swiftTLA_effects_5: []), Self._effectObservations(in: self))
         }
 
 
@@ -1145,11 +1126,11 @@ struct ClaimInspection {
 
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimInspection {
-            try Self._authoredModel(_execution)
+            _value
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ClaimInspection) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan), _value__swiftTLA_effects_5: []))
+            Self(_value: _model, _value__swiftTLA_effects_5: [])
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
@@ -1167,7 +1148,7 @@ struct ClaimInspection {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: ClaimInspection) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan), _value__swiftTLA_effects_5: _model._swiftTLAArriving ?? []))
+            Self(_value: _model, _value__swiftTLA_effects_5: _model._swiftTLAArriving ?? [])
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1181,7 +1162,7 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimInspection) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan), _value__swiftTLA_effects_5: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
+            Self(_value: _model, _value__swiftTLA_effects_5: SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1263,8 +1244,7 @@ struct ClaimInspection {
                 return true
             }
         }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimInspection>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+        fileprivate static func _visitActionCandidates(model _model: ClaimInspection, _ visit: (Action) throws -> Void) throws {
             do {
                 for _excluded_1 in _model._swiftTLADomain_begin_0() {
                     for _redirected_3 in _model._swiftTLADomain_begin_1() {
@@ -1505,7 +1485,7 @@ struct ClaimInspection {
     }
 
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        try Machine._visitActionCandidates(model: self) { _candidate in
         if Machine._isInput(_candidate) {
             try _visit(_candidate)
         }
@@ -1572,7 +1552,7 @@ struct ClaimInspection {
     }
 
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, phase _field0: @escaping (_Source) throws -> Phase, probe _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, reached _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, failed _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, probeRan _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+        _ _carry: @escaping (_Source) -> Machine._Carried, phase _field0: @escaping (_Source) throws -> Phase, probe _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, reached _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, failed _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, probeRan _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
 
@@ -1622,7 +1602,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("7fbddc94a7a4c65911820fe7dc04c1634454f6cdec1ab71322c99a31e168474a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7d81406b68b05c5250aba0e1c5bffb14e8d341646a2288bf75d566d39bc373a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

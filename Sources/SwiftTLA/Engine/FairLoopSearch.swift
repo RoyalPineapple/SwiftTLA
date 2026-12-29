@@ -523,8 +523,7 @@ struct FairLoopSearch {
         true
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairLoopSearch>, _ visit: (Action) throws -> Void) throws {
-
+    fileprivate static func _visitActionCandidates(model _model: FairLoopSearch, _ visit: (Action) throws -> Void) throws {
         do {
             for ___binder_4_1_9_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
                 for ___binder_4_1_9_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
@@ -1008,7 +1007,7 @@ struct FairLoopSearch {
         public typealias OwnAction = FairLoopSearch.Action
         public typealias OwnEffect = FairLoopSearch.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .search = _own {
                 try _visit(.`_input_search`(_own))
             }
@@ -1575,7 +1574,7 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`search` = _own {
             try _visit(Self._linkedInput(.`_input_search`(_own)))
         }
@@ -1684,7 +1683,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("6337b153460d335cfa194de7b3af869ae1d575c6574e2a34a01f1e8147d6cd5b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("e82cba0d22f5eab306ad710de0d2a95e4c2d6065871f8d203b955889a81021f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

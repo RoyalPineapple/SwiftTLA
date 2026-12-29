@@ -991,8 +991,7 @@ struct ArrivalReview {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>, _ visit: (Action) throws -> Void) throws {
-        let _model = try _loaded.get()
+    fileprivate static func _visitActionCandidates(model _model: ArrivalReview, _ visit: (Action) throws -> Void) throws {
         do {
             try visit(.beginInitial)
         }
@@ -1429,7 +1428,7 @@ struct ArrivalReview {
         public typealias OwnAction = ArrivalReview.Action
         public typealias OwnEffect = ArrivalReview.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .beginInitial = _own {
                 try _visit(.`_input_beginInitial`(_own))
             }
@@ -2215,7 +2214,7 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`beginInitial` = _own {
             try _visit(Self._linkedInput(.`_input_beginInitial`(_own)))
         }
@@ -2379,7 +2378,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("1e257ee7cc4a188b9d78b7fc6006b5b426c8c22c4fab43fe558604dc5d0f535e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("07876c66ab6526009abdf0ebdbd058f1facfbce26d1cf66f67972b7e4a783be5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

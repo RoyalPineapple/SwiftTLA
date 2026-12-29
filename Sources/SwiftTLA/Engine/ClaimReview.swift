@@ -486,8 +486,7 @@ struct ClaimReview {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>, _ visit: (Action) throws -> Void) throws {
-        let _model = try _loaded.get()
+    fileprivate static func _visitActionCandidates(model _model: ClaimReview, _ visit: (Action) throws -> Void) throws {
         do {
             for _excluded_1 in _model._swiftTLADomain_begin_0() {
                 for _redirected_3 in _model._swiftTLADomain_begin_1() {
@@ -759,7 +758,7 @@ struct ClaimReview {
         public typealias OwnAction = ClaimReview.Action
         public typealias OwnEffect = ClaimReview.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .begin = _own {
                 try _visit(.`_input_begin`(_own))
             }
@@ -1351,7 +1350,7 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`begin` = _own {
             try _visit(Self._linkedInput(.`_input_begin`(_own)))
         }
@@ -1462,7 +1461,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("cd6b23403eaea125ddcc3a2d6c61f874eef0824d63fb1b210c7f250782e698a2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("35af14aca74dfaa5fca598c9c421b2d9812c89586a9403f741d2f81c9beb7cca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

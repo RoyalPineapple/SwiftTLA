@@ -1778,8 +1778,7 @@ struct Checker {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Checker>, _ visit: (Action) throws -> Void) throws {
-        let _model = try _loaded.get()
+    fileprivate static func _visitActionCandidates(model _model: Checker, _ visit: (Action) throws -> Void) throws {
         do {
             for _finite_11 in _model._swiftTLADomain_scopes_0() {
                 for _moves_13 in _model._swiftTLADomain_scopes_1() {
@@ -2471,7 +2470,7 @@ struct Checker {
         public typealias OwnAction = Checker.Action
         public typealias OwnEffect = Checker.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .scopes = _own {
                 try _visit(.`_input_scopes`(_own))
             }
@@ -3811,7 +3810,7 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`scopes` = _own {
             try _visit(Self._linkedInput(.`_input_scopes`(_own)))
         }
@@ -4163,7 +4162,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("3c35cca2209f3679b7675f8aa71b91a6e12c26441a6257abe4ad4540b86c0354", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("72361e27848d7ce182d434100c5b7771daad99c7a0f029efcd3f657e653d9e0c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     @_documentation(visibility: internal)

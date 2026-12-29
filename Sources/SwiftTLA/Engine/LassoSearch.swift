@@ -992,8 +992,7 @@ struct LassoSearch {
         true
     }
 
-    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<LassoSearch>, _ visit: (Action) throws -> Void) throws {
-
+    fileprivate static func _visitActionCandidates(model _model: LassoSearch, _ visit: (Action) throws -> Void) throws {
         do {
             for _input_0 in ([] as [TemporalGraph]) {
                 for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
@@ -1621,7 +1620,7 @@ struct LassoSearch {
         public typealias OwnAction = LassoSearch.Action
         public typealias OwnEffect = LassoSearch.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: .success(model)) { _own in
+        try Model._visitActionCandidates(model: model) { _own in
             if case .find = _own {
                 try _visit(.`_input_find`(_own))
             }
@@ -2232,7 +2231,7 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: self) { _own in
         if case .`find` = _own {
             try _visit(Self._linkedInput(.`_input_find`(_own)))
         }
@@ -2488,7 +2487,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("2cbe60d28ac084f8299c6f8f227933ab730742b08a4d71eb4c497ffee568f20a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("87d727791987a282ea4c703a68296f626085cb1efda49174ef12971ebceaf45b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)
