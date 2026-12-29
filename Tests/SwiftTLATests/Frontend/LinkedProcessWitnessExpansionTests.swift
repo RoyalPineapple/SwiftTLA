@@ -28,7 +28,7 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(context.diagnostics.isEmpty)
     }
 
-    @Test("Projecting a process keeps its awaited endpoint without treating the own view as another holder")
+    @Test("Expansion retains the original awaited endpoint and unresolved sibling")
     func linkedReceiverSurvivesOwnSurfaceProjection() throws {
         let source = Parser.parse(source: """
             @TLAModel
@@ -52,10 +52,12 @@ struct LinkedProcessWitnessExpansionTests {
         let sibling = try #require(checked.unresolved.first { $0.message.contains("Inventory") })
         let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
         let own = try #require(system.own)
-        #expect(own.storage.processes.first?.plan == continuation)
-        #expect(own.storage.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
-        #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["stock"])
-        let native = try ModelSourceCompiler.parseForExpansion(holder, own: own).model
+        #expect(own.checked.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
+        let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
+        let plan = try #require(compiled.authored.processes.first?.plan)
+        #expect(plan == continuation)
+        #expect(plan.turns.compactMap { $0.call?.role } == ["stock"])
+        let native = compiled.model
         #expect {
             _ = try SwiftBackend.members(for: native)
         } throws: { error in
@@ -108,6 +110,52 @@ struct LinkedProcessWitnessExpansionTests {
         } throws: { error in
             guard let diagnostic = error as? CompilationDiagnostic else { return false }
             return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "actions.advance"
+        }
+    }
+
+    @Test("A holder input keeps its parameter domain and binds the actual member call")
+    func ownedInputIdentity() throws {
+        func compiled(_ digit: Int) throws -> MacroCompilation {
+            let source = Parser.parse(source: """
+                @TLAModel struct Recorder {
+                    @TLAModel struct Counter {
+                        private(set) var value = 0
+                        @Action mutating func record(@In(1...2) digit: Int) { value = digit }
+                    }
+                    @Owned private(set) var counter = Counter()
+                    @Action mutating func write(@In(1...2) when: Int) {
+                        guard when == 1 else { return }
+                        counter.record(digit: \(digit))
+                    }
+                }
+                """)
+            let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+            let checked = Gate.check(declaration: holder)
+            let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+            let own = try #require(system.own)
+            let parsed = try ModelSourceCompiler.parseForExpansion(holder, own: own)
+            #expect(parsed.authored.model.trimmedDescription == holder.trimmedDescription)
+            return parsed.model
+        }
+
+        let first = try compiled(1)
+        let second = try compiled(2)
+        let input = try #require(first.program.behavior.actions.first)
+        #expect(input.bindings.map(\.sourceName) == ["when"])
+        let domain = try #require(input.bindings.first?.domain)
+        #expect(domain == .integerRange(.value(.integer(1)), .value(.integer(2))))
+        guard case .authoredTurn(let reference) = input.body else {
+            Issue.record("Missing holder input reference")
+            return
+        }
+        #expect(reference.position == .input)
+        #expect(reference.method == "write")
+        _ = try MacroCompilation(program: first.program, surface: compiled(1).surface)
+        #expect {
+            _ = try MacroCompilation(program: first.program, surface: second.surface)
+        } throws: { error in
+            guard let diagnostic = error as? CompilationDiagnostic else { return false }
+            return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "actions.write"
         }
     }
 
@@ -189,14 +237,14 @@ struct LinkedProcessWitnessExpansionTests {
         let checked = Gate.check(declaration: holder)
         let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
         let own = try #require(system.own)
-        let header = try #require(own.storage.header)
-        #expect(!header.isSystem)
+        let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
+        let facts = try #require(compiled.model.surface.authoredStruct)
+        #expect(own.checked.header?.isSystem == true)
         #expect(own.checked.model == nil)
-        #expect(own.storage.model == nil)
         #expect(own.checked.inPlaceSteps.isEmpty)
-        #expect(own.storage.inPlaceSteps.isEmpty)
-        #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["far", "near"])
-        _ = try ModelSourceCompiler.parseForExpansion(holder, own: own)
+        #expect(facts.inPlaceSteps.isEmpty)
+        #expect(facts.startParameters == ["depth"])
+        #expect(compiled.authored.processes.first?.plan.turns.compactMap { $0.call?.role } == ["far", "near"])
 
         let missing = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
             of: "self.depth = depth", with: ""))

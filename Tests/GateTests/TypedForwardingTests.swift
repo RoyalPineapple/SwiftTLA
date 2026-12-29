@@ -34,7 +34,6 @@ struct TypedForwardingTests {
         let attached = Gate.check(declaration: holder)
         #expect(attached.diagnostics.isEmpty)
         #expect(attached.model == nil)
-        #expect(attached.resolvedOwner == nil)
         #expect(attached.sites.isEmpty)
         #expect(attached.effects == nil)
         #expect(attached.processes.allSatisfy { $0.plan == nil })
