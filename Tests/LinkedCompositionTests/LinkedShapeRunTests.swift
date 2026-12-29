@@ -121,7 +121,7 @@ struct LinkedShapeRunTests {
     /// putting the messages it names. The run's end state must be among the states reached. Returns the states the
     /// path may have passed, or nil (with an issue recorded).
     private func replay(_ steps: [LinkObservedStep], ending end: LinkedState, of shape: ShapeSystem, graph: LinkedCompositionGraph,
-                        boxes: [Mailbox<Routed>], names: [String], _ name: String) -> Set<LinkedState>? {
+                        boxes: [LinkChannel<Routed>], names: [String], _ name: String) -> Set<LinkedState>? {
         let boxNumber = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.id, $0.offset) })
         let memberNumber = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element, $0.offset) })
         var reached: Set<LinkedState> = [shape.composition.initial]

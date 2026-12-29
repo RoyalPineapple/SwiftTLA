@@ -2,7 +2,7 @@
 import Testing
 
 // One wiring of a linked shape, made into both the composer's composition and a running system of actors: the same
-// models, the same ports, the same routes. Each composer mailbox is one runtime `Mailbox<Routed>` that every member
+// models, the same ports, the same routes. Each composer mailbox is one runtime `LinkChannel<Routed>` that every member
 // takes from under its own number, so a message is taken by the member it names, exactly as the composer's
 // `LinkedMessage.receiver` says (a member's outbox carries its outputs to its holder and its answers to its callers).
 
@@ -53,7 +53,7 @@ struct RunningMember: Sendable {
 struct ShapeSystem {
     /// Makes member `number`'s actor, named `name`, in `system`, taking from and sending to `boxes` (one per composer
     /// mailbox, in the composer's numbering).
-    typealias Runner = @Sendable (_ number: Int, _ name: String, _ system: LinkSystem, _ boxes: [Mailbox<Routed>]) async
+    typealias Runner = @Sendable (_ number: Int, _ name: String, _ system: LinkSystem, _ boxes: [LinkChannel<Routed>]) async
         -> RunningMember
 
     private(set) var composition: LinkedComposition
@@ -89,7 +89,7 @@ struct ShapeSystem {
             let actor = LinkedActor(model, name: name, system: system)
             var taking: [LinkInbox<Model._Input>] = []
             if !inputs.isEmpty {
-                let app = Mailbox<Model._Input>(capacity: inputs.count, in: system)
+                let app = LinkChannel<Model._Input>(capacity: inputs.count, in: system)
                 var woken = LinkWoken()
                 for input in inputs { app.commit(input, into: &woken) }
                 taking.append(LinkInbox(app))
@@ -102,7 +102,7 @@ struct ShapeSystem {
                     return input
                 })
             }
-            let away = Mailbox<Model._Said>(capacity: 16, in: system)
+            let away = LinkChannel<Model._Said>(capacity: 16, in: system)
             let links = ports.map { port -> LinkPort<Model._Said> in
                 guard let box = port.box else { return LinkPort(away) { $0 } }
                 return LinkPort(boxes[box.index], port.route)
@@ -128,7 +128,7 @@ struct ShapeSystem {
     /// The running system, before it starts.
     struct Running {
         let system: LinkSystem
-        let boxes: [Mailbox<Routed>]
+        let boxes: [LinkChannel<Routed>]
         let members: [RunningMember]
 
         func start() { for member in members { member.start() } }
@@ -144,7 +144,7 @@ struct ShapeSystem {
     func running(observer: LinkObserver? = nil) async -> Running {
         let system = LinkSystem(observer: observer)
         let boxes = (0..<(members.count - 1) * 2).map { box in
-            Mailbox<Routed>(capacity: members[box / 2 + 1].capacity, in: system, addressee: { $0.receiver })
+            LinkChannel<Routed>(capacity: members[box / 2 + 1].capacity, in: system, addressee: { $0.receiver })
         }
         let names = names
         var running: [RunningMember] = []

@@ -49,13 +49,13 @@ struct LinkedCopiesGivenRunTests {
             let system = LinkSystem()
             let holder = LinkedActor(Holder(), name: "top", system: system)
             let service = LinkedActor(Svc(), name: "svc", system: system)
-            let app = Mailbox<Holder.Input>(capacity: ids.count, in: system)
+            let app = LinkChannel<Holder.Input>(capacity: ids.count, in: system)
             var woken = LinkWoken()
             for id in ids { app.commit(.add(id), into: &woken) }
-            let svcInbox = Mailbox<Svc.Input>(capacity: 1, in: system)
-            let svcOutbox = Mailbox<Holder.Input>(capacity: 1, in: system)
-            let away = Mailbox<CopiesSaid>(capacity: 4, in: system)
-            let inner = Mailbox<MemberSaid>(capacity: 4, in: system)
+            let svcInbox = LinkChannel<Svc.Input>(capacity: 1, in: system)
+            let svcOutbox = LinkChannel<Holder.Input>(capacity: 1, in: system)
+            let away = LinkChannel<CopiesSaid>(capacity: 4, in: system)
+            let inner = LinkChannel<MemberSaid>(capacity: 4, in: system)
             let copies = LinkCopies<Holder>(
                 port: 1, role: "ms", capacity: 1, in: system, held: { $0.ms },
                 carries: { said in

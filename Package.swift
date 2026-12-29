@@ -14,7 +14,6 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
-        .library(name: "SwiftTLADelivery", targets: ["SwiftTLADelivery"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
         .library(name: "SwiftTLATesting", targets: ["SwiftTLATesting"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
@@ -85,15 +84,13 @@ let package = Package(
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLACompiler", "SwiftTLAGateCore", "SwiftTLACompilerSupport", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
-        .target(name: "SwiftTLADelivery", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Sources/Delivery", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The models SwiftTLATestingTests checks, in a target the gate reads whole: `#check` needs the gate record
         // of a model with members.
         // Runs an author's model in place for tests that step it by hand.
         .target(name: "ModelRunSupport", dependencies: ["SwiftTLA"], path: "Tests/ModelRunSupport", swiftSettings: settings),
-        .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLADelivery"],
+        .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/CheckFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
         .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler",
@@ -295,7 +292,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             // Holders of owned members, checked with the gate plugin's record.
-            "CheckFixtures", "SwiftTLADelivery",
+            "CheckFixtures",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity", "ParityModels",

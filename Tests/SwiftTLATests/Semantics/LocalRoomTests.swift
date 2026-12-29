@@ -1,6 +1,5 @@
 @testable import CheckFixtures
 import SwiftTLA
-import SwiftTLADelivery
 import Testing
 
 struct LocalRoomTests {
@@ -14,7 +13,7 @@ struct LocalRoomTests {
     }
 
     @Test func outstandingSlotsUsePreStateRoom() {
-        var box = SwiftTLADelivery.Mailbox<Int>(capacity: 2)
+        var box = SwiftTLA.Mailbox<Int>(capacity: 2)
         #expect(box.admits(1, reserving: 1))
         #expect(!box.admits(2, reserving: 1))
         box.append(9)

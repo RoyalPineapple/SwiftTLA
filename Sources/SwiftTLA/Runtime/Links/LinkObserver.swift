@@ -22,7 +22,7 @@ public struct LinkObservedStep: Sendable {
     public enum Step: Sendable {
         /// The model's turn `index` (from 0, in the order the model's value listed its turns before the step), `turn`.
         case turn(index: Int, turn: any Sendable)
-        /// The delivery of `message`, the front of `mailbox` (`Mailbox.id`), as the model's input.
+        /// The delivery of `message`, the front of `mailbox` (`LinkChannel.id`), as the model's input.
         case delivery(mailbox: ObjectIdentifier, message: any Sendable)
     }
 

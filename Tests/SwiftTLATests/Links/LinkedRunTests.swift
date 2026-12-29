@@ -59,7 +59,7 @@ import Testing
         let stuck = explored.explore().stuck
         for _ in 0..<300 {
             let system = LinkSystem()
-            let boxes = (0..<3).map { _ in Mailbox<Relay.Input>(capacity: capacity, in: system) }
+            let boxes = (0..<3).map { _ in LinkChannel<Relay.Input>(capacity: capacity, in: system) }
             let actors = (0..<3).map { LinkedActor(Relay(), name: "r\($0)", system: system) }
             for index in 0..<3 {
                 await actors[index].connect(inboxes: [LinkInbox(boxes[index])], ports: [LinkPort(boxes[targets[index]]) { send in
@@ -87,7 +87,7 @@ import Testing
             let system = LinkSystem()
             let sender = LinkedActor(Burst(), name: "burst", system: system)
             let sink = LinkedActor(Sink(), name: "sink", system: system)
-            let box = Mailbox<Sink.Input>(capacity: 2, in: system)
+            let box = LinkChannel<Sink.Input>(capacity: 2, in: system)
             await sender.connect(inboxes: [], ports: [LinkPort(box) { _ in .m }])
             await sink.connect(inboxes: [LinkInbox(box)], ports: [])
             sender.start()
@@ -103,8 +103,8 @@ import Testing
         let filler = LinkedActor(Filler(), name: "fill", system: system)
         let first = LinkedActor(RefusingSpinner(), name: "a", system: system)
         let second = LinkedActor(RefusingSpinner(), name: "b", system: system)
-        let firstBox = Mailbox<RefusingSpinner.Input>(capacity: 2, in: system)
-        let secondBox = Mailbox<RefusingSpinner.Input>(capacity: 2, in: system)
+        let firstBox = LinkChannel<RefusingSpinner.Input>(capacity: 2, in: system)
+        let secondBox = LinkChannel<RefusingSpinner.Input>(capacity: 2, in: system)
         await filler.connect(inboxes: [], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
         await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
         await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(secondBox) { _ in .m }, LinkPort(firstBox) { _ in .m }])
@@ -124,7 +124,7 @@ import Testing
     @Test func aDeliveryMaySendIntoItsOwnMailbox() async throws {
         let system = LinkSystem()
         let actor = LinkedActor(SelfLoop(), name: "self", system: system)
-        let box = Mailbox<SelfLoop.Input>(capacity: 1, in: system)
+        let box = LinkChannel<SelfLoop.Input>(capacity: 1, in: system)
         await actor.connect(inboxes: [LinkInbox(box)], ports: [LinkPort(box) { _ in .m }])
         actor.start()
         try await system.settle()
@@ -137,9 +137,9 @@ import Testing
         let system = LinkSystem()
         let first = LinkedActor(Bouncer(serves: true, tells: false), name: "a", system: system)
         let second = LinkedActor(Bouncer(serves: false, tells: false), name: "b", system: system)
-        let firstBox = Mailbox<Bouncer.Input>(capacity: 1, in: system)
-        let secondBox = Mailbox<Bouncer.Input>(capacity: 1, in: system)
-        let unused = Mailbox<Bouncer.Input>(capacity: 1, in: system)
+        let firstBox = LinkChannel<Bouncer.Input>(capacity: 1, in: system)
+        let secondBox = LinkChannel<Bouncer.Input>(capacity: 1, in: system)
+        let unused = LinkChannel<Bouncer.Input>(capacity: 1, in: system)
         await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(firstBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         first.start()
@@ -163,10 +163,10 @@ import Testing
         let third = LinkedActor(Bouncer(serves: false, tells: true), name: "c", system: system)
         // Room for the third's one message, and in the second's mailbox room for the first's ball whatever the rally
         // does, so the first's delivery stays possible (weak fairness then says it runs).
-        let firstBox = Mailbox<Bouncer.Input>(capacity: 4, in: system)
-        let secondBox = Mailbox<Bouncer.Input>(capacity: 2, in: system)
-        let thirdBox = Mailbox<Bouncer.Input>(capacity: 1, in: system)
-        let unused = Mailbox<Bouncer.Input>(capacity: 1, in: system)
+        let firstBox = LinkChannel<Bouncer.Input>(capacity: 4, in: system)
+        let secondBox = LinkChannel<Bouncer.Input>(capacity: 2, in: system)
+        let thirdBox = LinkChannel<Bouncer.Input>(capacity: 1, in: system)
+        let unused = LinkChannel<Bouncer.Input>(capacity: 1, in: system)
         await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(thirdBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await third.connect(inboxes: [LinkInbox(thirdBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(firstBox) { _ in .ball }])
@@ -218,8 +218,8 @@ import Testing
     func aStepsSendsLandTogetherAlongAChain(capacity: Int) async throws {
         for _ in 0..<100 {
             let system = LinkSystem()
-            let middleBox = Mailbox<Note>(capacity: capacity, in: system)
-            let tailBox = Mailbox<Note>(capacity: capacity, in: system)
+            let middleBox = LinkChannel<Note>(capacity: capacity, in: system)
+            let tailBox = LinkChannel<Note>(capacity: capacity, in: system)
             let head = LinkedActor(OneShot(kind: .chain), name: "head", system: system)
             let middle = LinkedActor(Middle(), name: "middle", system: system)
             let tail = LinkedActor(Tail(chain: true), name: "tail", system: system)
@@ -250,7 +250,7 @@ import Testing
     func aStepsSendsToOneMailboxLandTogether(capacity: Int) async throws {
         for _ in 0..<100 {
             let system = LinkSystem()
-            let tailBox = Mailbox<Note>(capacity: capacity, in: system)
+            let tailBox = LinkChannel<Note>(capacity: capacity, in: system)
             let batch = LinkedActor(OneShot(kind: .batch), name: "batch", system: system)
             let lone = LinkedActor(OneShot(kind: .lone), name: "lone", system: system)
             let tail = LinkedActor(Tail(chain: false), name: "tail", system: system)
@@ -283,7 +283,7 @@ import Testing
     @Test func aStepRefusedOnItsSecondLinkIntoAMailboxIsWokenWhenRoomFrees() async throws {
         for _ in 0..<50 {
             let system = LinkSystem()
-            let tailBox = Mailbox<Note>(capacity: 2, in: system)
+            let tailBox = LinkChannel<Note>(capacity: 2, in: system)
             let lone = LinkedActor(OneShot(kind: .lone), name: "lone", system: system)
             // `x` on link 0 and `y` on link 1, both into the tail's mailbox here.
             let both = LinkedActor(LinkPair(), name: "both", system: system)
@@ -311,7 +311,7 @@ import Testing
     @Test func anActorCantLinkToAMailboxOfAnotherSystem() async {
         expectTrap(.link, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let system = LinkSystem()
-            let box = Mailbox<Note>(capacity: 1, in: LinkSystem())
+            let box = LinkChannel<Note>(capacity: 1, in: LinkSystem())
             let lone = LinkedActor(OneShot(kind: .lone), name: "lone", system: system)
             await atAsyncTrap { await lone.connect(inboxes: [], ports: [LinkPort(box) { $0 }]) }
         })
@@ -321,7 +321,7 @@ import Testing
     @Test func anActorCantTakeFromAMailboxOfAnotherSystem() async {
         expectTrap(.inbox, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let system = LinkSystem()
-            let box = Mailbox<Note>(capacity: 1, in: LinkSystem())
+            let box = LinkChannel<Note>(capacity: 1, in: LinkSystem())
             let tail = LinkedActor(Tail(chain: false), name: "tail", system: system)
             await atAsyncTrap { await tail.connect(inboxes: [LinkInbox(box)], ports: []) }
         })
@@ -330,7 +330,7 @@ import Testing
     /// Wired in one system, the same actors and mailboxes connect.
     @Test func actorsConnectToMailboxesOfTheirOwnSystem() async throws {
         let system = LinkSystem()
-        let box = Mailbox<Note>(capacity: 1, in: system)
+        let box = LinkChannel<Note>(capacity: 1, in: system)
         let lone = LinkedActor(OneShot(kind: .lone), name: "lone", system: system)
         let tail = LinkedActor(Tail(chain: false), name: "tail", system: system)
         await lone.connect(inboxes: [], ports: [LinkPort(box) { $0 }])

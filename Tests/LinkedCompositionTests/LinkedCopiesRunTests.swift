@@ -188,10 +188,10 @@ extension LinkedShapes {
     ) async -> CopiesRun where Holder._Input == CopiesInput, Holder._Said == CopiesSaid {
         let system = LinkSystem(observer: observer)
         let actor = LinkedActor(holder, name: "top", system: system)
-        let app = Mailbox<CopiesInput>(capacity: inputs.count, in: system)
+        let app = LinkChannel<CopiesInput>(capacity: inputs.count, in: system)
         var woken = LinkWoken()
         for input in inputs { app.commit(input, into: &woken) }
-        let away = Mailbox<CopiesSaid>(capacity: 16, in: system)
+        let away = LinkChannel<CopiesSaid>(capacity: 16, in: system)
         let copies = LinkCopies<Holder>(
             port: 1, role: "ms", capacity: 1, in: system, held: held,
             carries: { said in

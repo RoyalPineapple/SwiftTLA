@@ -1,6 +1,5 @@
 @testable import CheckFixtures
 import SwiftTLA
-import SwiftTLADelivery
 import Testing
 
 struct LocalLifetimeTests {
@@ -133,7 +132,7 @@ struct LocalLifetimeTests {
         let x = try service.reserve(11, for: broker)
         let y = try service.reserve(12, for: otherSite)
         var frames = Continuations<Answer>(capacity: 2)
-        var inbox = SwiftTLADelivery.Mailbox<LeasePool.Call>(capacity: 2)
+        var inbox = SwiftTLA.Mailbox<LeasePool.Call>(capacity: 2)
         inbox.append(a)
         inbox.append(b)
         try frames.suspend(inbox.current(), awaiting: x)
@@ -154,7 +153,7 @@ struct LocalLifetimeTests {
         #expect(service.outstanding.isEmpty)
         #expect(frames.ready.map(\.request) == [b, a])
 
-        var outbox = SwiftTLADelivery.Mailbox<Continuations<Answer>.Completion>(capacity: 1)
+        var outbox = SwiftTLA.Mailbox<Continuations<Answer>.Completion>(capacity: 1)
         outbox.append(try frames.resume(b))
         #expect(!outbox.hasRoom(for: 1))
         #expect(frames.ready.map(\.request) == [a])
@@ -178,7 +177,7 @@ struct LocalLifetimeTests {
         let first = caller(7, process: 1)
         let second = caller(7, process: 2)
         var server = LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second])
-        var requests = SwiftTLADelivery.Mailbox<LeasePool.Call>(capacity: 2)
+        var requests = SwiftTLA.Mailbox<LeasePool.Call>(capacity: 2)
         let a = try server.reserve(1, for: first)
         let b = try server.reserve(2, for: second)
         requests.append(a)
@@ -189,7 +188,7 @@ struct LocalLifetimeTests {
         #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first) }
         #expect(held == a)
         #expect(requests.pending == [a, b])
-        var replies = SwiftTLADelivery.Mailbox<LeasePool.Call>(capacity: 1)
+        var replies = SwiftTLA.Mailbox<LeasePool.Call>(capacity: 1)
         for expected in [a, b] {
             let admitted = try requests.current()
             #expect(admitted == expected)

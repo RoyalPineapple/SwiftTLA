@@ -1,6 +1,5 @@
 import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLADelivery
 
 @TLAModel
 struct DeliveryInventory {

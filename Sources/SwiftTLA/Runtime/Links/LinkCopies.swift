@@ -85,8 +85,8 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         self.port = port
         self.outboxes = outboxes
         let started: @Sendable (ID, Copy, inout LinkWoken) -> Live.Copy = { id, value, woken in
-            let inbox = Mailbox<Copy._Input>(capacity: capacity, in: system)
-            let outbox = Mailbox<Holder._Input>(capacity: capacity, in: system)
+            let inbox = LinkChannel<Copy._Input>(capacity: capacity, in: system)
+            let outbox = LinkChannel<Holder._Input>(capacity: capacity, in: system)
             let links = given(id)
             let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system,
                                     inboxes: [LinkInbox(inbox)] + links.inboxes,
@@ -135,7 +135,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         // A copy the step inserts has no inbox yet: it starts empty, so it has room.
         room = LinkCopiesRoom(role: role) { key, holder in
             guard let id = key.base as? ID, let copy = live.withLock({ $0.copies[id] }) else { return true }
-            return copy.inbox.hasRoom(for: 1, after: 0, by: holder, popping: false)
+            return copy.inbox.hasRoom(for: 1, after: 0, by: holder)
         }
         start = { holder, woken in
             let running = live.withLock { live in
@@ -169,7 +169,7 @@ public struct LinkCopyGiven<Copy: _LinkedModel>: Sendable {
 struct LinkCopiesLive<ID: Hashable & Sendable, Model: _LinkedModel>: Sendable {
     struct Copy: Sendable {
         let actor: LinkedActor<Model>
-        let inbox: Mailbox<Model._Input>
+        let inbox: LinkChannel<Model._Input>
         let outbox: ObjectIdentifier
     }
     var copies: [ID: Copy] = [:]
@@ -181,7 +181,7 @@ struct LinkCopiesLive<ID: Hashable & Sendable, Model: _LinkedModel>: Sendable {
 /// one after the outbox taken from last, so every copy's output is taken in turn.
 @usableFromInline final class LinkCopyOutboxes<Input: Sendable>: LinkTaken, Sendable {
     @usableFromInline struct Boxes: Sendable {
-        @usableFromInline var boxes: [Mailbox<Input>] = []
+        @usableFromInline var boxes: [LinkChannel<Input>] = []
         @usableFromInline var next = 0
         /// The outbox `front` read from.
         @usableFromInline var chosen = 0
@@ -204,7 +204,7 @@ struct LinkCopiesLive<ID: Hashable & Sendable, Model: _LinkedModel>: Sendable {
         for box in boxes { box.setReceiver(waker) }
     }
 
-    func add(_ box: Mailbox<Input>) {
+    func add(_ box: LinkChannel<Input>) {
         let receiver = state.withLock { state in
             state.boxes.append(box)
             return state.receiver
@@ -258,7 +258,7 @@ extension LinkPort {
     public static func copies(in system: LinkSystem) -> LinkPort { LinkPort(copiesIn: system) }
 
     @usableFromInline init(copiesIn system: LinkSystem) {
-        hasRoom = { _, _, _, _ in true }
+        hasRoom = { _, _, _ in true }
         commit = { _, _ in preconditionFailure("A send to a copy is put through its LinkCopies.") }
         commitObserved = { _, _ in preconditionFailure("A send to a copy is put through its LinkCopies.") }
         mailbox = ObjectIdentifier(LinkCopiesMark.self)

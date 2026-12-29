@@ -64,10 +64,10 @@ struct LinkedCopyRoomTests {
             let system = LinkSystem()
             let actor = LinkedActor(Holder(), name: "top", system: system)
             let inputs: [Input] = [.add(1), .poke(1), .poke(1)]
-            let app = Mailbox<Input>(capacity: inputs.count, in: system)
+            let app = LinkChannel<Input>(capacity: inputs.count, in: system)
             var woken = LinkWoken()
             for input in inputs { app.commit(input, into: &woken) }
-            let away = Mailbox<Said>(capacity: 1, in: system)
+            let away = LinkChannel<Said>(capacity: 1, in: system)
             let copies = LinkCopies<Holder>(
                 port: 1, role: "ms", capacity: 1, in: system, held: { $0.ms },
                 carries: { said in

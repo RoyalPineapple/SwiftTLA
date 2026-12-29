@@ -1,6 +1,5 @@
 import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLADelivery
 
 /// Equal initial stock says nothing about endpoint identity. Only the addressed
 /// reply is published for this request. The event type stays visible in the

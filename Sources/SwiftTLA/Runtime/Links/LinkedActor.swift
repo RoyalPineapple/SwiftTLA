@@ -185,7 +185,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// The model, which every step takes in place.
     @usableFromInline var model: Model
     /// The mailboxes the actor alone takes from, and those it shares with other actors.
-    @usableFromInline var inboxes: [Mailbox<Model._Input>] = []
+    @usableFromInline var inboxes: [LinkChannel<Model._Input>] = []
     @usableFromInline var shared: [LinkInbox<Model._Input>.Shared] = []
     @usableFromInline var ports: [LinkPort<Model._Said>] = []
     /// The model's copies links, and for each link the copies link on it, if any (an index into `copies`, or -1).
@@ -387,12 +387,12 @@ public final actor LinkedActor<Model: _LinkedModel> {
             return true
         }
         return system.publishing.withLock { published in
-            guard hasRoom(most, popping: nil) else { return false }
+            guard hasRoom(most) else { return false }
             guard copies.isEmpty ? model._take(turn) : roomed({ $0._take(turn) }) == true else { return false }
             published &+= 1
             var puts: Puts = []
             let number = Observing.observed ? system.numbering.add(1) &+ 1 : 0
-            publish(most, popping: Mailbox<Model._Input>?.none, Observing.self, puts: &puts)
+            publish(most, popping: LinkChannel<Model._Input>?.none, Observing.self, puts: &puts)
             if Observing.observed, let observer = system.observer {
                 observer(LinkObservedStep(sequence: number, actor: name, step: .turn(index: index, turn: turn),
                                           puts: puts))
@@ -429,7 +429,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
             return true
         }
         let taken = system.publishing.withLock { published -> Bool? in
-            guard hasRoom(most, popping: inbox.id) else { return false }
+            guard hasRoom(most) else { return false }
             if copies.isEmpty {
                 guard model._apply(message) else { return nil }
             } else {
@@ -541,14 +541,12 @@ public final actor LinkedActor<Model: _LinkedModel> {
     }
 
     /// Whether every link has room for the most the step may send there, counting what it may send on earlier links
-    /// into the same mailbox. The caller holds the publishing lock until the step has published. `popping`: the step
-    /// is a delivery from this mailbox, whose front message leaves before the step sends (the check counts the queue
-    /// without it).
-    @inlinable func hasRoom(_ most: LinkSlots, popping popped: ObjectIdentifier?) -> Bool {
+    /// into the same mailbox. The caller holds the publishing lock until the step has published.
+    @inlinable func hasRoom(_ most: LinkSlots) -> Bool {
         for port in ports.indices where most[port] > 0 {
             var before = 0
             for same in earlier[port] { before += most[same] }
-            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) {
+            if !ports[port].hasRoom(most[port], before, waker) {
                 // No mailbox has room for a count SwiftTLA couldn't work out: stop by name rather than wait forever.
                 if most[port] >= LinkSlots.uncountable { system.stop(.uncountableSends(model: name)) }
                 return false

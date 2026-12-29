@@ -1,6 +1,5 @@
 @testable import CheckFixtures
 import SwiftTLA
-import SwiftTLADelivery
 import Testing
 
 struct LocalDeliveryTests {

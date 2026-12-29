@@ -101,14 +101,14 @@ struct RunningCourt<Rule: RallyRule>: Sendable {
     let system = LinkSystem()
     let pong: LinkedActor<Pong>
     let ping: LinkedActor<Ping<Rule>>
-    let pongInbox: Mailbox<Pong.Input>
-    let pingInbox: Mailbox<Ping<Rule>.Input>
+    let pongInbox: LinkChannel<Pong.Input>
+    let pingInbox: LinkChannel<Ping<Rule>.Input>
 
     init(capacity: Int) async {
         pong = LinkedActor(Pong(), name: "pong", system: system)
         ping = LinkedActor(Ping(), name: "ping", system: system)
-        pongInbox = Mailbox(capacity: capacity, in: system)
-        pingInbox = Mailbox(capacity: capacity, in: system)
+        pongInbox = LinkChannel(capacity: capacity, in: system)
+        pingInbox = LinkChannel(capacity: capacity, in: system)
         await pong.connect(inboxes: [LinkInbox(pongInbox)], ports: [LinkPort(pingInbox) { _ in .ack }])
         await ping.connect(inboxes: [LinkInbox(pingInbox)], ports: [LinkPort(pongInbox) { _ in .ball }])
     }
@@ -473,7 +473,7 @@ func shown<Model>(_ name: String, _ actor: LinkedActor<Model>) -> Shown {
 }
 
 /// A mailbox's messages and the senders waiting for room.
-func shown<Message>(_ name: String, _ box: Mailbox<Message>) -> Shown {
+func shown<Message>(_ name: String, _ box: LinkChannel<Message>) -> Shown {
     {
         let blocked = box.state.withLock { $0.blocked.count }
         return "\(name): \(box.messages), senders waiting for room \(blocked)"

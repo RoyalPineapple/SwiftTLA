@@ -30,13 +30,13 @@ struct LinkedDeliveryTests {
     @Test(arguments: Message.allCases, [false, true])
     func deliveryUnderContinuousOwnedWork(_ message: Message, shared: Bool) {
         let system = LinkSystem()
-        let box: Mailbox<Message>
+        let box: LinkChannel<Message>
         let inbox: LinkInbox<Message>
         if shared {
-            box = Mailbox(capacity: 1, in: system, addressee: { _ in 1 })
+            box = LinkChannel(capacity: 1, in: system, addressee: { _ in 1 })
             inbox = LinkInbox(box, as: 1) { $0 }
         } else {
-            box = Mailbox(capacity: 1, in: system)
+            box = LinkChannel(capacity: 1, in: system)
             inbox = LinkInbox(box)
         }
         var core = LinkedCore(model: Caller(), name: "caller", system: system, waker: LinkWaker(system: system))
