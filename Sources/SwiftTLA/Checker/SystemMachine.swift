@@ -902,8 +902,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 extension SystemMachine: LiveMachine {
     public typealias Output = Spec.Output
 
-    public static var _liveLinkedRunners: [Set<Int>] { _systemLinkedRunners }
-
     /// Only an action a passed-through input names is sent from outside; a member's turn is a step inside.
     public static func _isInput(_ action: Action) -> Bool { (try? _systemFormalCall(for: action)) != nil }
 

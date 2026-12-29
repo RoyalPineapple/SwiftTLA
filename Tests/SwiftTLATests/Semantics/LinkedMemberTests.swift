@@ -8,13 +8,13 @@ import Testing
 /// takes every input at every state.
 struct LinkedMemberTests {
     @Test("A linked member defers its incoming messages and its own steps, at any depth")
-    func linkedRunners() {
+    func linkedRunners() throws {
         // The doorbell's wires: the chime's outputs (1), taken by the doorbell, and its door (2), taken by
         // the chime's. The bell is owned: it has no wire.
-        #expect(LinkedDoorbell.Interleaving._liveLinkedRunners == [[2]])
-        #expect(OwnedDoorbell.Interleaving._liveLinkedRunners.isEmpty)
+        #expect(try LinkedDoorbell.Interleaving.makeMachine().layout.runners.map(\.steps) == [[2]])
+        #expect(try OwnedDoorbell.Interleaving.makeMachine().layout.runners.isEmpty)
         // The house has no wire of its own: its inside steps are its owned member's, numbered from 1.
-        #expect(LinkedDoorbellHouse.Interleaving._liveLinkedRunners == [[2]])
+        #expect(try LinkedDoorbellHouse.Interleaving.makeMachine().layout.runners.map(\.steps) == [[2]])
     }
 
     @Test("The run of an input leaves a message to a linked member at its door; an owned one hears it in the step")

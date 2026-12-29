@@ -63,10 +63,6 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     /// The error a send of `action`, which is not an input, throws.
     @_documentation(visibility: internal)
     static func _notAnInput(_ action: Action) -> any Error
-    /// The deferred sites of each linked member. A value send includes these in its run. An actor
-    /// queues one later run for the whole composition after accepting an input.
-    @_documentation(visibility: internal)
-    static var _liveLinkedRunners: [Set<Int>] { get }
     /// Whether `action` takes a value only the model's holder sends. Such an action runs only inside its holder, which
     /// calls the author's method itself; sent from outside, it is refused, since no check covered it there.
     @_documentation(visibility: internal)
@@ -303,10 +299,6 @@ extension LiveMachine {
     public static func _notAnInput(_ action: Action) -> any Error {
         GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
     }
-
-    /// A model without `@Linked` members: its own actor takes every inside step.
-    @_documentation(visibility: internal)
-    public static var _liveLinkedRunners: [Set<Int>] { [] }
 
     @_documentation(visibility: internal)
     public static func _sentByHolder(_ action: Action) -> Bool { false }

@@ -303,7 +303,6 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         }
         guard sources[id].complete else { throw SettleCheckError.incomplete }
         let layout = (machine as? any ScheduledSystem)?.layout
-        let elsewhere = layout?.exempt ?? M._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
         if let layout { sources[id].turnCount = layout.count }
         var result = Source.Activity.quiet
         var checkProcess = layout == nil && M.hasProcess
@@ -317,7 +316,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
                 checkProcess = false
             }
             if layout == nil && step <= 0 { throw SettleCheckError.noWitness }
-            if !elsewhere.contains(step) { result = .busy }
+            if layout?.exempt.contains(step) != true { result = .busy }
         }
         sources[id].activity = result
         return result
