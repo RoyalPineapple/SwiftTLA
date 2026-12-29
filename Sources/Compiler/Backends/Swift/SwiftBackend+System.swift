@@ -1218,7 +1218,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
-            public static var _ownerFieldNames: [Swift.String] {
+            public static var _ownerFieldNames: [\(nativeStringType)] {
                 \(compiled == nil ? "[]" : "Model.__swifttlaFormalProjectionTokens.map { $0.description }")
             }
             \(ownerFairnessSource(system, compiled: compiled))

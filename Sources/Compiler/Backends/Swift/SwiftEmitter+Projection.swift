@@ -69,7 +69,7 @@ extension SwiftEmitter {
         if member {
             domains.append(DeclSyntax(stringLiteral: """
             @_documentation(visibility: internal)
-            public static var _formalFieldNames: [Swift.String] {
+            public static var _formalFieldNames: [\(nativeStringType)] {
                 \(formalTokens).map { $0.description }
             }
             """))

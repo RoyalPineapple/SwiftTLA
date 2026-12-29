@@ -56,7 +56,7 @@ extension SwiftBackend {
                     \(try boundClaims(binding))
 
                     public static let members: [SwiftTLA.SystemMember<Self>] = [\(child)]
-                    public static var _ownerFieldNames: [Swift.String] { [\(names)] }
+                    public static var _ownerFieldNames: [\(nativeStringType)] { [\(names)] }
                     public static var _ownerRecord: (@Sendable (Model) throws -> SwiftTLA.TLAValue)? { { $0._linkedFormal } }
                     public static func store(_ model: Model, into models: SwiftTLA.SystemModels) throws -> [SwiftTLA.SystemMemberState] {
                         [\(stored)]

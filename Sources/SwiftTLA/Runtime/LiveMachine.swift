@@ -60,9 +60,6 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     associatedtype Output
     /// The state a handler gets with an output: the model's state right after the step that made it.
     associatedtype LiveState
-    /// The number of the model's inside steps, numbered from 1.
-    @_documentation(visibility: internal)
-    static var _liveInsideStepCount: Int { get }
     /// The error a send of `action`, which is not an input, throws.
     @_documentation(visibility: internal)
     static func _notAnInput(_ action: Action) -> any Error
@@ -74,20 +71,6 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     /// calls the author's method itself; sent from outside, it is refused, since no check covered it there.
     @_documentation(visibility: internal)
     static func _sentByHolder(_ action: Action) -> Bool
-    /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
-    @_documentation(visibility: internal)
-    func _liveInputOutcomes(_ action: Action, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
-    /// Whether the input `action` has an outcome from this state and only waits because the model is busy: one of its
-    /// inside steps can still run (`SystemMachine`'s busy rule), such as a member's startup steps before any run.
-    @_documentation(visibility: internal)
-    func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool
-    /// The outcomes of the inside step `number`: none when it cannot run.
-    @_documentation(visibility: internal)
-    func _liveInsideOutcomes(_ number: Int, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
-    /// A process population has a scheduled position for each binding, even
-    /// when that member is disabled. Listing positions never runs a step.
-    @_documentation(visibility: internal)
-    func _liveSites() throws -> [(number: Int, binding: Action?)]
     /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
     mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
@@ -127,8 +110,6 @@ struct MachineRun<Machine: LiveMachine> {
     var order: [Int] { schedule.positions }
     /// The inside steps the run has taken.
     var taken: Int { execution.committed }
-    /// The inside steps this run leaves alone: for an inbox run, the deferred deliveries.
-    let held: Set<Int>
     /// Where the run's random picks come from. Nil: a step with several outcomes throws
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
@@ -140,19 +121,13 @@ struct MachineRun<Machine: LiveMachine> {
     /// does. The library's own runs of its engine models do not.
     private var execution: LiveExecution
 
-    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
+    init(picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
          guarded: Bool = true) {
         // The first take already builds the order from the actual populations.
         // Asking the type here would also build a layout for the empty system.
-        self.held = held
         self.picker = picker
         self.services = services
         execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
-    }
-
-    /// How many inside steps `machine` has now: a system with copies numbers its steps in each state.
-    static func insideStepCount(of machine: Machine) -> Int {
-        (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
     }
 
     /// Runs `body` as the app takes a step: choices from the run's picker, and a false `assert` stops the program.
@@ -169,7 +144,7 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
-    func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
+    func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome where Machine: ScheduledSystem {
         let (outcomes, reason) = try RefusalReasons.collecting {
             try live { try machine._liveInputOutcomes(action, services: services) }
         }
@@ -177,34 +152,19 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// Visit sites in the model's order and choose one physical move at the first ready site.
-    mutating func take(_ machine: Machine, deferringLinked: Bool = false) throws -> (number: Int, taken: Outcome)? {
+    mutating func take(_ machine: Machine, deferringLinked: Bool = false) throws -> (number: Int, taken: Outcome)? where Machine: ScheduledSystem {
         let picker = picker, services = services
         let previous = taken
         let oldest = Machine._requiresOldestFirst
-        let bindings: [(number: Int, binding: Machine.Action?)]?
-        let count: Int
-        var deferred = held
-        if let system = machine as? any ScheduledSystem {
-            // The same layout supplies the roles, addresses and physical site count.
-            let changing = oldest && !type(of: system).hasFixedShape
-            let roster = system.schedulingLayout(identifying: changing)
-            if changing { schedule.reconcile(roster.addresses) }
-            if deferringLinked { for runner in roster.runners { deferred.formUnion(runner.steps) } }
-            count = roster.count
-            bindings = nil
-        } else {
-            let sites = try machine._liveSites()
-            count = sites.count
-            bindings = sites
-        }
-        return try execution.next(count: count, order: &schedule.positions, oldestFirst: oldest) { position, admitted -> Outcome? in
-            let (number, binding) = bindings?[position - 1] ?? (position, nil)
-            guard !deferred.contains(number) else { return nil }
+        let changing = oldest && !Machine.hasFixedShape
+        let roster = machine.schedulingLayout(identifying: changing)
+        if changing { schedule.reconcile(roster.addresses) }
+        return try execution.next(count: roster.count, order: &schedule.positions, oldestFirst: oldest) { number, admitted -> Outcome? in
+            if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
             let before = machine.snapshot
             func outcomes() throws -> [Outcome] {
                 try Self.live(picking: nil) {
-                    if let binding { return try machine._liveTurnOutcomes([binding], services: services) }
-                    return try machine._liveInsideOutcomes(number, services: services)
+                    try machine._liveInsideOutcomes(number, services: services)
                 }
             }
             let (attempts, replies) = try services?.reading(number, outcomes) ?? (outcomes(), [])
@@ -255,7 +215,7 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The input and binding operations of a live value that owns its transport.
     static func bindings(_ machine: inout Machine, input: Machine.Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
-                         committed: inout Int, schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws {
+                         committed: inout Int, schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
         var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services,
                                       guarded: guarded)
         if Machine._requiresOldestFirst { run.schedule = schedule }
@@ -339,10 +299,6 @@ extension LiveExecution {
 }
 
 extension LiveMachine {
-    /// A model with no busy rule takes or refuses an input as it stands.
-    @_documentation(visibility: internal)
-    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool { false }
-
     @_documentation(visibility: internal)
     public static func _notAnInput(_ action: Action) -> any Error {
         GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -354,12 +310,6 @@ extension LiveMachine {
 
     @_documentation(visibility: internal)
     public static func _sentByHolder(_ action: Action) -> Bool { false }
-
-    /// A machine with no process population: each inside step is one member's.
-    @_documentation(visibility: internal)
-    public func _liveSites() throws -> [(number: Int, binding: Action?)] {
-        (1..<(MachineRun<Self>.insideStepCount(of: self) + 1)).map { ($0, nil) }
-    }
 
     /// Takes the input `action`, then the inside steps the model picks until none can run, and returns the outputs
     /// that left the model, in the order its steps made them. A `#oneOf` with several values takes one at random.
@@ -402,32 +352,6 @@ extension LiveMachine {
     public func connect(_ receive: @escaping (Output, LiveState) -> Void,
                         isolation: isolated any Actor = #isolation) -> MachineSession<Self> {
         MachineSession(machine: self, receive: receive)
-    }
-}
-
-extension StateMachine {
-    /// Distinct results are the live picker's domain. The checker receives
-    /// every physical occurrence through the same producer.
-    @_documentation(visibility: internal)
-    public func _liveTurnOutcomes(_ candidates: [Action], services: ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        var seen: Set<Identity> = []
-        var outcomes: [(machine: Self, requests: [TransitionEffectObservation])] = []
-        let bind = try services?.binding(for: Self.self)
-        var source = self
-        try bind?(&source, services)
-        for action in candidates {
-            try source.visitOutcomes(for: action) { event in
-                guard case .step(let step) = event else { return true }
-                var successor = step.successor
-                try bind?(&successor, nil)
-                if seen.insert(successor.snapshot).inserted {
-                    outcomes.append((successor, step.outputs))
-                }
-                return true
-            }
-        }
-        return outcomes
     }
 }
 

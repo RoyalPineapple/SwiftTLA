@@ -201,6 +201,11 @@ struct BoundRouteAdmissionTests {
         }
         #expect(machine.snapshot == full)
         try machine.step(._inside_relay(.deliver_self__send_sink))
+        // There is room now. Probing a deferred delivery even to count the
+        // roster would hit the receiver assertion before the next run.
+        var run = MachineRun<AssertAtDelivery.Interleaving>()
+        let waiting = try run.take(machine, deferringLinked: true)
+        #expect(waiting == nil && run.taken == 0)
         do {
             try _checkingAssertions(assertions) { _ = try machine.isEnabled(.deliver_self__send_relay) }
             Issue.record("Draining the nested link must expose the receiver's second-call assertion")

@@ -20,9 +20,9 @@ struct LinkedMemberTests {
     @Test("The run of an input leaves a message to a linked member at its door; an owned one hears it in the step")
     func runHoldsInFlight() throws {
         typealias Peer = LinkedDoorbell.Interleaving
-        var run = MachineRun<Peer>(holding: Set(Peer._liveLinkedRunners.joined()))
+        var run = MachineRun<Peer>()
         let peer = try run.input(.press, to: Peer.makeMachine()).machine
-        let waiting = try run.take(peer)
+        let waiting = try run.take(peer, deferringLinked: true)
         #expect(waiting == nil && run.taken == 0)
         #expect(try peer._liveState.bell.rings == 1)
         #expect(peer.snapshot.queues.map(\.pending.count) == [0, 1])

@@ -60,18 +60,6 @@ struct ServiceClaimSelectionTests {
         #expect(order == [1, 3, 2] && execution.committed == 1)
     }
 
-    @Test("Scheduling never probes a held service site to count bindings")
-    func heldTurnIsNotEvaluated() throws {
-        let machine = ReplyProbe()
-        var run = MachineRun<ReplyProbe>(holding: [1])
-        let waiting = try run.take(machine)
-        #expect(waiting == nil)
-        #expect(run.taken == 0)
-        var ready = MachineRun<ReplyProbe>()
-        #expect(throws: ReplyProbe.Fault.replayed) { try ready.take(machine) }
-        #expect(ready.taken == 0)
-    }
-
     @Test("A temporal-only check never asks the subject to evaluate unselected state claims")
     func temporalOnly() throws {
         let machine = ReplyProbe()
@@ -157,15 +145,10 @@ private struct ReplyProbe: ServiceMachine {
 
     typealias Output = Never
     var _liveState: Int { snapshot }
-    static var _liveInsideStepCount: Int { 1 }
     static func _isInput(_ action: Action) -> Bool { false }
     func _acceptsArguments(_ action: Action) throws -> Bool { false }
     func isEnabled(_ action: Action) throws -> Bool { true }
     func enabledActions() throws -> [Action] { [] }
-    func _liveInputOutcomes(_ action: Action, services _: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])] { [] }
-    func _liveInsideOutcomes(_ number: Int, services _: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        throw Fault.replayed
-    }
     mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
                                   committed: inout Int, schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws {

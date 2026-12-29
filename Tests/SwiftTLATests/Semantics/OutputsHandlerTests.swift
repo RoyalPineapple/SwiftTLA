@@ -39,9 +39,9 @@ struct OutputsHandlerTests {
     @Test("A linked member's output waits in flight; the @Outputs method takes it later")
     func linkedLater() throws {
         typealias Machine = HandledLinkedDoorbell.Interleaving
-        var run = MachineRun<Machine>(holding: Set(Machine._liveLinkedRunners.joined()))
+        var run = MachineRun<Machine>()
         var machine = try run.input(.press, to: Machine.makeMachine()).machine
-        let waiting = try run.take(machine)
+        let waiting = try run.take(machine, deferringLinked: true)
         #expect(waiting == nil && run.taken == 0)
         #expect(try machine._liveState.chimes == 0)
         var committed = 0

@@ -635,55 +635,11 @@ extension SwiftEmitter {
         """)
     }
 
-    /// What an application runs the machine with (`SwiftTLA.LiveMachine`): `send(_:)` and `connect(_:isolation:)`
-    /// come from the library, which takes the input as one step and then the turns of the process, one at a time, as
-    /// the engine model `SystemScheduling` picks them. The machine says what its steps are and what leaves it: the
-    /// requests of a step, as the model's `@Outputs` enum.
     private func liveMachineDeclarations() throws -> [DeclSyntax] {
-        let requests = program.layout.variables.contains { $0.declaration.name == TransitionEffectCall.root }
-            ? "Self._effectObservations(in: next)" : "[]"
-        // One inside step for each turn of each process, in the order of its turns, as a system numbers a member's.
-        let turns = model.insideTurnActions
-        let insideCases = turns.enumerated().map { index, action in
-            "case \(index + 1): return try _liveTurnOutcomes(actionCandidates().filter { "
-                + "if case .\(action.swiftIdentifier) = $0 { true } else { false } }, services: _services)"
-        }
-        let memberCases = turns.enumerated().map { index, action in
-            "if case .\(action.swiftIdentifier) = candidate { sites[\(index)].append(candidate) }"
-        }
-        let members = !authoredProcesses.contains(where: { $0.family != nil }) ? "" : """
-            @_documentation(visibility: internal)
-            public func _liveSites() throws -> [(number: Swift.Int, binding: Action?)] {
-                var sites = Swift.Array(repeating: [Action](), count: \(turns.count))
-                for candidate in try actionCandidates() {
-                    \(memberCases.joined(separator: "\n"))
-                }
-                return sites.enumerated().flatMap { index, bindings in
-                    bindings.map { (index + 1, $0) }
-                }
-            }
-            """
-        return try outputDeclarations() + nativeDeclarations("""
+        try outputDeclarations() + nativeDeclarations("""
         @_documentation(visibility: internal)
         public var _liveState: Self { self }
-        \(inputAdmission)@_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            \(inputGuard)var next = self
-            try next._step(action)
-            return [(machine: next, requests: \(requests))]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-            \(insideCases.joined(separator: "\n"))
-            default: return []
-            }
-        }
-        \(members)
+        \(inputAdmission)
         """)
     }
 

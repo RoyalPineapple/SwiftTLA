@@ -904,8 +904,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 extension SystemMachine: LiveMachine {
     public typealias Output = Spec.Output
 
-    public static var _liveInsideStepCount: Int { _systemInsideStepCount }
-
     public static var _liveLinkedRunners: [Set<Int>] { _systemLinkedRunners }
 
     /// Only an action a passed-through input names is sent from outside; a member's turn is a step inside.
@@ -1017,7 +1015,10 @@ struct SystemStepLayout: Sendable {
     }
 }
 
-protocol ScheduledSystem {
+protocol ScheduledSystem: LiveMachine {
+    func _liveInputOutcomes(_ action: Action, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool
+    func _liveInsideOutcomes(_ number: Int, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
     func schedulingLayout(identifying: Bool) -> SystemStepLayout
