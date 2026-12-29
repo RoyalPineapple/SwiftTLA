@@ -30,25 +30,6 @@ public protocol _LinkedComposable: _LinkedModel {
 }
 
 extension _LinkedComposable {
-    /// A model without a process is always finished. The macro writes it on every model it makes `_LinkedComposable`.
-    public var _finished: Bool { true }
-}
-
-/// Whether every process of an `@Owned` member has finished.
-@_documentation(visibility: internal)
-public func _ownedMemberFinished<Member: _LinkedComposable>(_ member: Member) -> Bool { member._finished }
-
-/// Only live copies contribute to their holder's completion.
-@_documentation(visibility: internal)
-public func _ownedMemberFinished<Member: _LinkedComposable>(_ members: [MemberID<Member>: Member]) -> Bool {
-    members.values.allSatisfy { $0._finished }
-}
-
-/// Network members carry their process positions in the system snapshot.
-@_documentation(visibility: internal)
-public func _ownedMemberFinished<Member>(_ member: Member) -> Bool { true }
-
-extension _LinkedComposable {
     /// A turn's export name is its case, written as Swift writes it.
     @_documentation(visibility: internal)
     public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
@@ -65,27 +46,6 @@ extension _LinkedComposable where Self: SystemMemberModel, _Input == Subject.Act
 /// The formal fields of an embedded model.
 @_documentation(visibility: internal)
 public enum _LinkedFormal {
-    /// Adds an owned member's state, as the export writes it, to its holder's record `formal` under `role`.
-    public static func owned<Member: _LinkedComposable>(_ member: Member, role: String, in formal: inout TLAValue) {
-        guard case .record(let record) = formal else { preconditionFailure("A model's state is a record.") }
-        formal = .record(TLARecord(record.fields + [TLARecord.Field(role, member._linkedFormal)]))
-    }
-
-    /// Adds owned copies' states to their holder's record under `role`: a function from each copy's id to its state, as
-    /// the export writes a dictionary of copies (an empty one is the empty function, `<<>>`).
-    public static func owned<Member: _LinkedComposable>(
-        _ copies: [MemberID<Member>: Member], role: String, in formal: inout TLAValue
-    ) {
-        guard case .record(let record) = formal else { preconditionFailure("A model's state is a record.") }
-        let value: TLAValue = copies.isEmpty
-            ? .tuple([])
-            : .function(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.tlaValue, $0.value._linkedFormal) }))
-        formal = .record(TLARecord(record.fields + [TLARecord.Field(role, value)]))
-    }
-
-    /// An owned member the composer cannot read yet: never composed (`_LinkWiring.owned`).
-    public static func owned<Member>(_: Member, role _: String, in _: inout TLAValue) {}
-
     /// The empty function is the empty tuple in the exported model.
     public static func copies<Member>(_ copies: [MemberID<Member>: Member], _ record: (Member) -> TLAValue) -> TLAValue {
         copies.isEmpty ? .tuple([]) : .function(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.tlaValue, record($0.value)) }))
@@ -94,7 +54,6 @@ public enum _LinkedFormal {
     static let effectsVariable = "requestedEffects"
     static let machinePosition = "pc"
 
-    /// A model's state: the record of its formal variables.
     /// A model's state as the export writes it, its process's position, the machine's `pc`, named `position`.
     /// `locals` are the values the process keeps, by the machine's name for each, and whether it may be missing.
     public static func record(_ projection: TLAStateProjection?, position: String? = nil,
