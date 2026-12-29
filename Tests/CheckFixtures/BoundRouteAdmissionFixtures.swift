@@ -211,3 +211,22 @@ struct SiblingRoom {
         }
     }
 }
+
+@TLAModel
+struct MissingSender {
+    @Linked var sink: RoomSink
+    private(set) var value: Int = [13][1]
+
+    @Action mutating func post() throws { try $sink.send(.accept) }
+}
+
+@TLAModel
+struct EmptySenderFamily {
+    @Linked var sink = RoomSink()
+    @Linked var senders: [MemberID<MissingSender>: MissingSender] = [:]
+
+    @Action mutating func add(_ id: MemberID<MissingSender>) throws {
+        try #when($senders[id] == nil)
+        $senders.insert(MissingSender(sink: \Self.$sink), forKey: id)
+    }
+}

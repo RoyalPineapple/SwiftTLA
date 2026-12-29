@@ -1,4 +1,5 @@
 @testable import CheckFixtures
+import ModelRunSupport
 @testable import SwiftTLA
 import Testing
 
@@ -418,4 +419,29 @@ struct BoundRouteAdmissionTests {
                                           choice: choice, at: (1, 1), receipt: first)
         #expect(accepted)
     }
+}
+
+extension BoundRouteAdmissionTests {
+    @Test("An empty family binds the sender type without running a future copy's initializer")
+    func emptyFamilyStart() throws {
+        let starts = try EmptySenderFamily.Interleaving.initialMachines(copies: ["senders": 1])
+        let first = try #require(starts.first)
+        #expect(starts.count == 1)
+        #expect(first.copyBounds == ["senders": 1])
+        #expect(try first._systemModelForStep().$senders[MemberID<MissingSender>(number: 1)] == nil)
+        #expect(throws: SystemMachineError.unresolvedLink("MissingSender")) {
+            try MissingSender.Interleaving.initialMachines()
+        }
+    }
+
+    #if os(macOS) || os(Linux)
+    @Test("Adding the first caller still evaluates its invalid default")
+    func firstSenderRunsItsInitializer() async {
+        expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try EmptySenderFamily.Interleaving.makeMachine()
+            let id = MemberID<MissingSender>(number: 1)
+            try atTrap { try machine.step(.add(id: id)) }
+        })
+    }
+    #endif
 }
