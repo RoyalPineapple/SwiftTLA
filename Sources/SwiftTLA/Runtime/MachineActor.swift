@@ -179,12 +179,16 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The task is both the wake reservation and the completion that settle waits for. The final quiet
     /// check and release of the reservation cannot be separated by a send or service answer on this actor.
-    private func wake() {
-        guard pending == nil, let system = machine as? any ScheduledSystem, !system.layout.runners.isEmpty else { return }
-        pending = Task {
-            defer { pending = nil }
-            guard stopReason == nil else { return }
-            do { try run(nil, draining: true) } catch { _ = stop(error) }
+    private func wake(work: Bool) {
+        switch Scheduler.wake(reserved: pending != nil, work: work) {
+        case .keep: return
+        case .park: pending = nil
+        case .launch:
+            pending = Task {
+                defer { wake(work: false) }
+                guard stopReason == nil else { return }
+                do { try run(nil, draining: true) } catch { _ = stop(error) }
+            }
         }
     }
 
@@ -206,7 +210,10 @@ public actor MachineActor<Machine: ActorMachine> {
                 }
                 try deliver(outputs, after: after)
             }
-            if !draining { wake() }
+            if !draining {
+                let work = pending != nil || (machine as? any ScheduledSystem)?.layout.runners.isEmpty == false
+                wake(work: work)
+            }
         } catch {
             guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
             throw stop(error)

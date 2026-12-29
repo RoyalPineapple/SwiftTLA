@@ -37,6 +37,8 @@ struct Scheduler {
     private(set) var present: Set<Int> = []
     /// The turns that can run now. Environment.
     private(set) var ready: Set<Int> = []
+    /// A single outstanding drain owns all arrivals up to its final quiet check.
+    private(set) var reserved = false
     /// The turn the last pick ran, or zero before the first.
     private(set) var ran = 0
     /// For each turn, the picks since it last ran at which it was ready and another turn ran, across its leaving and
@@ -66,6 +68,16 @@ struct Scheduler {
         order.filter { other in other != turn } + [turn]
     }
 
+    enum Wake: String, CaseIterable, Sendable {
+        case launch, keep, park
+    }
+
+    /// The actor supplies the reservation from its task handle. A fresh arrival
+    /// joins the existing drain until that drain has observed quiet.
+    static func wake(reserved: Bool, work: Bool) -> Wake {
+        work ? (reserved ? Wake.keep : Wake.launch) : Wake.park
+    }
+
     // MARK: The environment
 
     @Action mutating func join(@In(\Self.turns) turn: Int) throws {
@@ -81,12 +93,19 @@ struct Scheduler {
 
     @Action mutating func offer(@In(\Self.turns) turn: Int) throws {
         try #when(present.contains(turn) && !ready.contains(turn))
+        let request = Self.wake(reserved: reserved, work: true)
         ready.insert(turn)
+        if request == Wake.launch { reserved = true }
     }
 
     @Action mutating func withdraw(@In(\Self.turns) turn: Int) throws {
         try #when(ready.contains(turn))
         ready.remove(turn)
+    }
+
+    @Action mutating func park() throws {
+        try #when(reserved && Self.wake(reserved: reserved, work: !ready.isEmpty) == Wake.park)
+        reserved = false
     }
 
     // MARK: The pick
@@ -107,6 +126,11 @@ struct Scheduler {
     }
 
     // MARK: Claims
+
+    @Invariant var readyWorkHasADrain: Bool { ready.isEmpty || reserved }
+    @Invariant var anotherArrivalSharesTheDrain: Bool {
+        !reserved || Self.wake(reserved: reserved, work: true) == Wake.keep
+    }
 
     /// A turn that leaves keeps its place, so `order` holds every turn that was ever offered, each once.
     @Invariant var orderHoldsEachTurnOnce: Bool { Set(order).count == order.count }

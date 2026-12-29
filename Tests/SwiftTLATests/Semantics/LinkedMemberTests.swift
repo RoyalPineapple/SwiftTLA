@@ -94,6 +94,29 @@ struct LinkedMemberTests {
         #expect(try await actor.model.bell.rings == 2)
     }
 
+    @Test("Two arrivals on one actor turn join the same drain before it can park")
+    func arrivalsBeforePark() async throws {
+        typealias Machine = RoomyLinkedDoorbell.Interleaving
+        func pressTwice(_ actor: isolated Machine.Actor) throws -> Int {
+            try actor.send(.press)
+            try actor.send(.press)
+            return try actor.model.confirmed
+        }
+
+        let record = Locked<[CommittedStep<Machine>]>([])
+        let actor = try await Machine.Actor(machine: Machine.makeMachine(), observing: { step in
+            record.withLock { $0.append(step) }
+        }, handler: nil)
+        try await actor.settle()
+        let confirmed = try await pressTwice(actor)
+        #expect(confirmed == 0)
+        try await actor.settle()
+        let path = record.withLock { $0 }
+        #expect(path.map(\.input) == [.press, .press, nil, nil, nil, nil])
+        #expect(try await actor.model.confirmed == 2)
+        #expect(try await actor.model.deliveries == 2)
+    }
+
     @Test("An arrival racing settlement leaves one checked path and no stranded messages")
     func arrivalDuringSettlement() async throws {
         typealias Machine = RoomyLinkedDoorbell.Interleaving

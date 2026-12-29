@@ -8,6 +8,23 @@ struct SchedulerTests {
     private typealias Rule = SwiftTLAEngineModels.Scheduler
     private typealias Machine = Rule
 
+    @Test("An arrival before park keeps the drain and an arrival after park starts another")
+    func arrivalAtPark() throws {
+        var scheduler = Rule(count: 1)
+        try scheduler.join(turn: 1)
+        try scheduler.offer(turn: 1)
+        try scheduler.withdraw(turn: 1)
+        #expect(scheduler.reserved)
+        try scheduler.offer(turn: 1)
+        #expect(throws: Refusal.self) { try scheduler.park() }
+        #expect(scheduler.reserved && scheduler.ready == [1])
+        try scheduler.withdraw(turn: 1)
+        try scheduler.park()
+        #expect(!scheduler.reserved)
+        try scheduler.offer(turn: 1)
+        #expect(scheduler.reserved && scheduler.ready == [1])
+    }
+
     private static func scenario(count: Int) -> CheckRequest<Machine> {
         .init("Scheduler", configuration: .init(count: count), checking: Set(Machine.Property.allCases), deadlock: nil)
     }
