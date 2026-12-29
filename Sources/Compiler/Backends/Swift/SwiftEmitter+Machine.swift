@@ -200,9 +200,6 @@ extension SwiftEmitter {
         if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
         let turns = try checkedMemberTurns()
         if !turns.isEmpty {
-            let turn = try authoredTurnSource()
-            guard turn.complete else { throw unsupported("a process turn without a held call") }
-            declarations += try nativeDeclarations(turn.source)
             let family = try familyTurnSource()
             if !family.isEmpty { declarations += try nativeDeclarations(family) }
             declarations += try nativeDeclarations(heldTurnSource(turns: turns.count))
@@ -248,11 +245,7 @@ extension SwiftEmitter {
             step = "(self, [])"
         }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
-        // A member whose struct says where its process stands stores it from the struct's `position`: the struct was
-        // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
-        // template, so its own position can be stale.
-        let authoredTurn = try authoredTurnSource()
-        // The same applies to locals and any suspended frames (`keptFields`).
+        // Save process positions and suspended frames directly on the member.
         let stored = hidden.map { field -> String in
             let unchanged = "self." + variable(field.id)
             let value = field.id == slot?.id ? "[]" : (heldControl(field, on: "_model") ?? unchanged)
@@ -268,16 +261,8 @@ extension SwiftEmitter {
                 : "case \(index + 1): return try _visitSystemTurn(for: selected, visit) "
                     + "{ if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
         }
-        let held: String
         let canHold = holdsControls
-        if canHold {
-            guard turns.isEmpty || authoredTurn.complete else {
-                throw unsupported("a process turn without a held call")
-            }
-            held = heldSource(capturesOutputs: slot != nil && model.effectsType != nil, turns: turns.count)
-        } else {
-            held = ""
-        }
+        let held = try canHold ? heldSource(capturesOutputs: slot != nil && model.effectsType != nil, turns: turns.count) : ""
         let restore = !canHold || slot != nil || startsOwnedFamilies ? """
             @_documentation(visibility: internal)
             public func _systemStored(_ _model: Self) throws -> Self {
@@ -328,7 +313,6 @@ extension SwiftEmitter {
             \(step)
         }
         \(inside)
-        \(authoredTurn.source)
         \(try familyTurnSource())
         \(restore)
         \(held)

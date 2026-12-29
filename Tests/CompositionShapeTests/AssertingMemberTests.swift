@@ -6,7 +6,7 @@ struct AssertingMemberTests {
     /// The turn is taken on the struct, not through the system machine: the member's machine has an in-place case for it.
     @Test func turnRunsInPlace() throws {
         var model = CountingAsserter()
-        #expect(try CountingAsserter._authoredTurn(1, on: &model) == true)
+        #expect(try CountingAsserter._heldTake(1, on: &model) == true)
         #expect(model.count == 1)
     }
 

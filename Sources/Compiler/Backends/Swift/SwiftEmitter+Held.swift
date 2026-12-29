@@ -178,25 +178,6 @@ extension SwiftEmitter {
 
     var hasTurnBindings: Bool { authoredProcesses.contains { $0.family != nil } }
 
-    /// Every held process site advances from its checked continuation, including
-    /// plain positions, saved frames, choices, and suspended requests.
-    func authoredTurnSource() throws -> (source: String, complete: Bool) {
-        guard !model.insideTurnActions.isEmpty, locatesPosition, let fields = keptFields() else { return ("", false) }
-        let cases = try checkedHeldTurnCases(fields: fields)
-        let source = """
-        @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: \(hasTurnBindings ? "Action" : nativeIntType), on _model: inout \(model.typeName),
-                                     includeStutters _includeStutters: \(nativeBoolType) = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            switch number {
-            \(cases.joined(separator: "\n"))
-            default: return nil
-            }
-        }
-        """
-        return (source, true)
-    }
-
     /// A step can leave the holder unchanged while sending through a linked door
     /// or publishing an output. Count both before the holder routes its messages.
     func holderSends(_ value: String) -> String {
@@ -255,7 +236,8 @@ extension SwiftEmitter {
                     // A suspended frame, member delivery, or incomplete write set
                     // requires the identity of the entire settled value.
                     let identity = "SwiftTLA._HeldKey<\(positionOwner)>"
-                    before += "let _before = \(identity)(_model)\n"
+                    before += "let _before = _includeStutters ? nil : \(identity)(_model)\n"
+                    same.append("let _before")
                     same.append("_before == \(identity)(\(target))")
                 }
                 if authored?.stillSteps.contains(method) != true || model.directOwner {
@@ -360,18 +342,30 @@ extension SwiftEmitter {
 
     /// The scheduling site is fixed even when no family member is currently bound.
     /// Both a held leaf and a holder dispatch the chosen binding on the authored value.
-    func heldTurnSource(turns: Int) -> String {
+    func heldTurnSource(turns: Int) throws -> String {
         let type = model.typeName
         let flag = nativeBoolType
         let numbers = turns == 0 ? "[]" : ".init(1...\(turns))"
         let dispatch = hasTurnBindings ? "_turn.action" : "_turn"
-        let take = turns == 0 ? "false" : """
-            do {
-                return try _authoredTurn(\(dispatch), on: &_model, includeStutters: _includeStutters) == true
-            } catch is SwiftTLA.Refusal {
-                return false
+        let take: String
+        if turns == 0 {
+            take = "false"
+        } else {
+            guard locatesPosition, let fields = keptFields() else {
+                throw unsupported("a process turn without a held call")
             }
-            """
+            let cases = try checkedHeldTurnCases(fields: fields)
+            take = """
+                do {
+                    switch \(dispatch) {
+                    \(cases.joined(separator: "\n"))
+                    default: return false
+                    }
+                } catch is SwiftTLA.Refusal {
+                    return false
+                }
+                """
+        }
         return """
             @_documentation(visibility: internal)
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
@@ -384,7 +378,7 @@ extension SwiftEmitter {
             """
     }
 
-    func heldSource(capturesOutputs: Bool, turns: Int) -> String {
+    func heldSource(capturesOutputs: Bool, turns: Int) throws -> String {
         let flag = nativeBoolType
         let type = model.typeName
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
@@ -453,7 +447,7 @@ extension SwiftEmitter {
         return """
             \(running)
             \(projection)
-            \(heldTurnSource(turns: turns))
+            \(try heldTurnSource(turns: turns))
             \(dispatch)
             """
     }

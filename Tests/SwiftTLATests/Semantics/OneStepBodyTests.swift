@@ -212,7 +212,7 @@ struct OneStepBodyTests {
         }.get()
         let machine = try await MachineFunctions(file: expanded)
         let apply = try #require(machine.functions["_apply"])
-        let turn = try #require(machine.functions["_authoredTurn"])
+        let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(apply, "_stepInput", on: "Checkout") == 1)
         for method in ["`started`", "`finish`"] {
             let calls = ["_model", "_candidate"].map { MachineFunctions.count(turn, method, on: $0) }
@@ -256,10 +256,8 @@ struct OneStepBodyTests {
             }
         }.get()
         let machine = try await MachineFunctions(file: expanded)
-        let take = try #require(machine.functions["_heldTake"])
-        let turn = try #require(machine.functions["_authoredTurn"])
+        let turn = try #require(machine.functions["_heldTake"])
         let apply = try #require(machine.functions["_apply"])
-        #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
         #expect(MachineFunctions.count(turn, "_withAuthoredEnablednessInPlace", on: "SwiftTLA") == 1)
         #expect(MachineFunctions.count(turn, "isEnabled", on: "_start") == 1)
         #expect(MachineFunctions.count(turn, "`move`", on: "_model") == 1)
@@ -299,9 +297,7 @@ struct OneStepBodyTests {
             }
         }.get()
         let machine = try await MachineFunctions(file: expanded)
-        let take = try #require(machine.functions["_heldTake"])
-        let turn = try #require(machine.functions["_authoredTurn"])
-        #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
+        let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(turn, "`sample`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`record`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`write`", on: "_model") == (framed ? 1 : 0))
@@ -416,7 +412,7 @@ struct OneStepBodyTests {
         let expanded = try expand(early, claim: claim, in: context)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         let machine = try await MachineFunctions(file: expanded)
-        let turn = try #require(machine.functions["_authoredTurn"])
+        let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(turn, "`advance`", on: "_model") == 1)
 
         let late = BasicMacroExpansionContext()

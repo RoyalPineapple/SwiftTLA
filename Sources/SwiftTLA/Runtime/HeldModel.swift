@@ -123,7 +123,7 @@ struct _ModelRun<Model: _LinkedModel> {
             return ran
         }
         // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
-        // so itself: `_take` is false for it, in place (`_authoredTurn` compares what it wrote) and on a copy (which
+        // so itself: `_take` is false for it, in place (`_heldTake` compares what it wrote) and on a copy (which
         // keeps only the outcomes that move). So `taken` counts steps, and at the guard the run stops only when a turn
         // could still move.
         // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
