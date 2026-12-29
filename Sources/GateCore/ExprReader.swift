@@ -810,6 +810,7 @@ struct ExprReader {
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         if let amount = try publicationCount(call, &scope) { return amount }
+        if let name = try outputName(call, scope: &scope) { return name }
         if recordsEvaluations, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
             member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "TLCComparison",
             member.declName.baseName.text == "record", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,

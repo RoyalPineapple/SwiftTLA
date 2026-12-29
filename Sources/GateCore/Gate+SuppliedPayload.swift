@@ -63,14 +63,41 @@ extension ExprReader {
         let input = try read(argument.expression, &scope, expecting: expected)
         guard input.type == expected else { throw refuse(argument.expression, "Use this receiver's input type.") }
         let at = span(access)
-        let id = scope.block { $0.bind("plannedInput", expected, at: at) }
-        let request = Expr.local(id, expected, at: at)
-        var result: Expr?
-        for (index, tag) in receiver.requests.cases.enumerated().reversed() {
+        var values: [Expr] = []
+        for tag in receiver.requests.cases {
             guard let count = receiver.effects?.operations[tag.name]?.outputs, count < Int(Int32.max) else {
                 throw refuse(call, "The output demand of '\(tag.name)' is unresolved or unbounded.")
             }
-            let value = Expr.int(count, at: at)
+            values.append(.int(count, at: at))
+        }
+        guard !values.isEmpty else { throw refuse(call, "The receiver has no public actions.") }
+        return try selecting(input, values: values, at: access, scope: &scope)
+    }
+
+    /// The spelling comes from the same bound output enum as the handler's payload.
+    func outputName(_ call: FunctionCallExprSyntax, scope: inout Scope) throws(Refusal) -> Expr? {
+        guard let method = call.calledExpression.as(MemberAccessExprSyntax.self),
+              method.declName.baseName.text == "_swiftTLAOutputName", method.declName.argumentNames == nil,
+              let base = method.base?.as(DeclReferenceExprSyntax.self),
+              receivers[base.baseName.text] != nil, scope.reference(base.baseName.text, at: span(base)) == nil else { return nil }
+        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              case .enumeration(let events)? = aliases[base.baseName.text + ".Output"], !events.cases.isEmpty else {
+            throw refuse(call, "Request the case of one typed output.")
+        }
+        let expected = ModelType.enumeration(events)
+        let output = try read(argument.expression, &scope, expecting: expected)
+        guard output.type == expected else { throw refuse(argument.expression, "Use this receiver's output type.") }
+        let values = events.cases.map { Expr.string($0.name, at: span(call)) }
+        return try selecting(output, values: values, at: call, scope: &scope)
+    }
+
+    private func selecting(_ input: Expr, values: [Expr], at access: some SyntaxProtocol, scope: inout Scope) throws(Refusal) -> Expr {
+        let at = span(access)
+        let id = scope.block { $0.bind("plannedInput", input.type, at: at) }
+        let request = Expr.local(id, input.type, at: at)
+        var result: Expr?
+        for (index, value) in values.enumerated().reversed() {
             if let other = result {
                 do {
                     result = try .conditional(.isCase(request, index, at: at), value, other, at: at)
@@ -81,7 +108,7 @@ extension ExprReader {
                 result = value
             }
         }
-        guard let result else { throw refuse(call, "The receiver has no public actions.") }
+        guard let result else { throw refuse(access, "The receiver has no cases.") }
         return .binding(id, value: input, body: result, at: at)
     }
 }

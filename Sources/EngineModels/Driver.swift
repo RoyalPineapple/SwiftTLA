@@ -15,6 +15,14 @@ public struct Driver<M: Model> {
         case reply(ticket: Int, value: M.Reply)
     }
 
+    /// The owning declaration supplies a retained batch only when its handler
+    /// drops cases. The batch includes the addressed reply, if any.
+    enum PublicationPlan: Hashable, Sendable {
+        case all
+        case retained(dropping: Set<String>, count: Int)
+        case discard
+    }
+
     @Owned public private(set) var receiver: M
     @Owned public private(set) var inbox: Mailbox<Request>
     @Owned public private(set) var outbox: Mailbox<Publication>
@@ -22,6 +30,7 @@ public struct Driver<M: Model> {
     public let offers: [M.Input]
     public let tickets: [Int?]
     public private(set) var closed = false
+    private(set) var publicationPlan: PublicationPlan = .all
 
     /// A closed service admits no new work but continues servicing its
     /// accepted FIFO. The slot is free only after the final publication.
@@ -50,19 +59,37 @@ public struct Driver<M: Model> {
         let request = try inbox.current()
         // Receiver events and the reply share the same physical destination.
         // Reserve their combined bound before the first write, even on a quiet branch.
-        let events = M.plan(of: request.input).toHolder
-        let replySlots = request.ticket == nil ? 0 : 1
-        guard outbox.admits(events, reserving: replySlots) else { throw .outboxFull(events) }
+        switch publicationPlan {
+        case .all:
+            let events = M.plan(of: request.input).toHolder
+            let replySlots = request.ticket == nil ? 0 : 1
+            guard outbox.admits(events, reserving: replySlots) else { throw .outboxFull(events) }
+        case .retained(_, let count):
+            guard outbox.hasRoom(for: count) else { throw .outboxFull(count) }
+        case .discard:
+            break
+        }
         let reply = try receiver.step(request.input)
         inbox.removeFirst()
         if let ticket = request.ticket {
-            outbox.append(.reply(ticket: ticket, value: reply))
+            if publicationPlan != .discard {
+                outbox.append(.reply(ticket: ticket, value: reply))
+            }
         }
     }
 
     @Outputs(of: \Self.receiver)
     private mutating func publish(_ event: M.Output) {
-        outbox.append(.event(event))
+        switch publicationPlan {
+        case .all:
+            outbox.append(.event(event))
+        case .retained(let dropped, _):
+            if !dropped.contains(M._swiftTLAOutputName(event)) {
+                outbox.append(.event(event))
+            }
+        case .discard:
+            break
+        }
     }
 
     @Action public mutating func drain() throws(Refusal) -> Publication {

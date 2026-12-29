@@ -38,6 +38,13 @@ public extension Model {
     typealias Reply = StepReply
 }
 
+extension Model {
+    /// The output declaration's case, independent of its associated values.
+    package static func _swiftTLAOutputName(_ output: Output) -> String {
+        _Outputs._observation(output).baseName
+    }
+}
+
 /// Ordinary dispatch accepts any Sendable payload. Identity is available when
 /// the actual fields admit a checked projection.
 public extension Model where Self: _HeldFields {
