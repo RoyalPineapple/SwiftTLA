@@ -1052,17 +1052,18 @@ extension CheckerRun {
             return error
         }
 
-        func finishEvidence() throws -> CheckedGraph<Machine>? {
+        func finishEvidence(sharingActorRows: Bool = false) throws -> CheckedGraph<Machine>? {
             guard let writer = evidence.take() else { return nil }
             let question: ClaimID? = if case .temporalClaim(let claim)? = next { claim } else { nil }
             guard let records = discovery.take() else { throw ExplorationError.configurationMismatch }
-            return try writer.finish(engine, discovery: records.finish(), redirects: identityEvidence?.redirectedEdges ?? [], question: question)
+            return try writer.finish(engine, discovery: records.finish(), redirects: identityEvidence?.redirectedEdges ?? [],
+                                     question: question, sharingActorRows: sharingActorRows)
         }
 
         func settle(_ completion: MachineValidationSummary<Machine.Property>.Completion) throws -> Validation<Machine> {
             breadcrumbs?.site("finishing exploration")
-            let graph = try finishEvidence()
-            if let graph { try runs?.attach(graph.actorRows) }
+            let graph = try finishEvidence(sharingActorRows: runs?.collecting == true && completion == .exhausted)
+            if let rows = graph?.actorRows { try runs?.attach(rows) }
             return (summary(completion), graph)
         }
         func constraintHolds(_ machine: Machine, initial: Bool, predecessor: Int?) throws -> Bool {

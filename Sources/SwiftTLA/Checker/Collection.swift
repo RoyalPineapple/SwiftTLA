@@ -88,6 +88,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         let graph: StateGraph
         let discovery: Discovery
         let values: [M.Identity]
+        let ids: [M.Identity: Int]
         let actions: [M.Action]
         let receipts: [Int: TurnReceipt]
     }
@@ -98,12 +99,11 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     private var additional: [M] = []
     private var extra: [Turn] = []
     private var extraReceipts: [Int: TurnReceipt] = [:]
-    private var ids: [M.Identity: Int] = [:]
+    private var additionalIDs: [M.Identity: Int] = [:]
     private var startAnswers: [M.Identity: Bool] = [:]
     private var redirected: [Int: M] = [:]
-    private var collecting: Bool
+    private(set) var collecting: Bool
     private var retainedSlot = 0
-    private var indexed = 0
     package var incomplete: Bool { collecting || sources.contains { $0.started && !$0.complete } }
 
     package init(retaining: Bool = false) { collecting = retaining }
@@ -132,7 +132,6 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         if !Self.projectsStoredValues { additional.append(machine) }
         sources.append(.init(permitted: true))
         if initial {
-            ids[machine.snapshot] = id
             startAnswers[machine.snapshot] = nil
         }
     }
@@ -206,28 +205,26 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         }
     }
 
-    /// No second identity table for an ordinary retained check. Only a
-    /// supplemental arrival needs to locate a non-root concrete source.
+    /// Share the immutable concrete index with the published graph.
+    /// Only genuinely new supplemental values need additional entries.
+    private func number(of key: M.Identity) -> Int? {
+        rows?.ids[key] ?? additionalIDs[key]
+    }
+
     @discardableResult
     mutating func intern(_ value: M) -> Int {
         let key = value.snapshot
-        if let id = ids[key] { return id }
-        while indexed < sources.count {
-            ids[machine(at: indexed).snapshot] = indexed
-            indexed += 1
-        }
-        if let id = ids[key] { return id }
+        if let id = number(of: key) { return id }
         let id = sources.count
-        ids[key] = id
+        additionalIDs[key] = id
         sources.append(.init(permitted: startAnswers[key]))
         additional.append(value)
-        indexed += 1
         return id
     }
 
     mutating func checked(_ machine: M, holds: Bool, initial: Bool) {
         if collecting {
-            if initial && ids[machine.snapshot] == nil { startAnswers[machine.snapshot] = holds }
+            if initial { startAnswers[machine.snapshot] = holds }
         } else {
             let id = intern(machine)
             sources[id].permitted = holds
@@ -266,7 +263,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     }
 
     func sawInput(at start: M) -> Bool? {
-        guard let id = ids[start.snapshot], sources[id].complete else { return nil }
+        guard let id = number(of: start.snapshot), sources[id].complete else { return nil }
         return sources[id].sawInput
     }
 

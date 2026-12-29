@@ -48,7 +48,7 @@ struct SwappedCheck<Machine: StateMachine> {
                 unavailable = "a #choose had more than one value to pick from, and its pick follows the order of the values"
                 return nil
             }
-            if let coverage = result.runs {
+            if case .exhausted = result.outcome, let coverage = result.runs {
                 if runs == nil { runs = coverage } else { runs?.include(coverage) }
             }
             let part = try CheckReport(model: scenario.name, search: result, describedBy: first, claims: selection)
