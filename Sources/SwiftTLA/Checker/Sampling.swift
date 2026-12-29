@@ -116,10 +116,15 @@ package enum Sampling {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0))
                 < (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
         }
-        let safety: TemporalSafety<Machine> = order.compactMap { property in
-            guard let condition = temporal[property] else { return nil }
+        var safety: TemporalSafety<Machine> = []
+        var analysis: [Machine.Property] = []
+        for property in order {
+            guard let condition = temporal[property] else { throw ExplorationError.configurationMismatch }
             let finite = FiniteSafety<Machine.Identity>(bound: condition)
-            return finite.predicates.isEmpty ? nil : (property, finite)
+            if !finite.predicates.isEmpty { safety.append((property, finite)) }
+            // Every sampled arrival answers these leaves. A completed all-safety
+            // sample is inconclusive and cannot demand a fair continuation.
+            if !finite.entirelyFinite { analysis.append(property) }
         }
         var eligibleInitial: [Arrival<Machine>] = []
         for (index, machine) in initialMachines.enumerated() {
@@ -150,7 +155,7 @@ package enum Sampling {
         }
         try control.step(.finishAdmission)
 
-        let claims = SampleClaims<Machine>(order: order, conditions: temporal, safety: safety,
+        let claims = SampleClaims<Machine>(order: analysis, conditions: temporal, safety: safety,
             fairness: selectedFairness, specification: behavior == .specification)
         while true {
             try control.step(.startTrace)
@@ -343,20 +348,17 @@ package enum Sampling {
         private var moves: [(action: Machine.Action, target: Int)] = []
         var visits: [SampledVisit<Machine>] = []
 
-        private var observations: [[Machine.Property: TemporalReadings]] = []
+        private var observations: [Int: [Machine.Property: TemporalReadings]] = [:]
 
         init(start: Machine.Identity, readings: [Machine.Property: TemporalReadings]) {
-            if !readings.isEmpty { observations = [readings] }
+            if !readings.isEmpty { observations[0] = readings }
             states = [start]
             ids = [start: 0]
         }
 
         mutating func append(_ action: Machine.Action, _ state: Machine.Identity,
                              readings: [Machine.Property: TemporalReadings]) {
-            if !observations.isEmpty || !readings.isEmpty {
-                while observations.count <= moves.count { observations.append([:]) }
-                observations.append(readings)
-            }
+            if !readings.isEmpty { observations[moves.count + 1] = readings }
             let from = moves.last?.target ?? 0
             let target = ids[state] ?? states.count
             if target == states.count {
@@ -368,22 +370,6 @@ package enum Sampling {
             moves.append((action, target))
         }
 
-        func receipt(for property: Machine.Property) -> FiniteSafetyReceipt {
-            var receipt = FiniteSafetyReceipt()
-            guard let first = observations.first else { return receipt }
-            if let root = first[property] { receipt.readings.admit(root, state: 1, move: nil) }
-            var ordinal = 0
-            for slots in outgoing {
-                for slot in slots {
-                    ordinal += 1
-                    if let arrival = observations[slot + 1][property] {
-                        receipt.readings.admit(arrival, state: moves[slot].target + 1, move: ordinal)
-                    }
-                }
-            }
-            return receipt
-        }
-
         var trace: [(action: Machine.Action?, state: Machine.Identity)] {
             [(nil, states[0])] + moves.map { ($0.action, states[$0.target]) }
         }
@@ -392,7 +378,16 @@ package enum Sampling {
         func source(of visit: Int) -> Int { visit == 0 ? 0 : moves[visit - 1].target }
 
         func rows(fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
-                  evidence: FairnessFacts?) -> ClaimRows<Machine> {
+                  evidence: FairnessFacts?) -> (ClaimRows<Machine>, [Machine.Property: FiniteSafetyReceipt]) {
+            // Bind sibling answers as the path receives its physical row numbers.
+            var receipts: [Machine.Property: FiniteSafetyReceipt] = [:]
+            func bind(_ visit: Int, state: Int, move: Int?) {
+                guard let readings = observations[visit] else { return }
+                for (property, arrival) in readings {
+                    receipts[property, default: .init()].readings.admit(arrival, state: state, move: move)
+                }
+            }
+            bind(0, state: 1, move: nil)
             var offsets = [0]
             var actions: [Machine.Action] = []
             var targets: [Int] = []
@@ -403,13 +398,14 @@ package enum Sampling {
                 for slot in slots {
                     actions.append(moves[slot].action)
                     targets.append(moves[slot].target + 1)
+                    bind(slot + 1, state: moves[slot].target + 1, move: targets.count)
                     if let evidence { ordered.append(evidence.selected[slot]) }
                 }
                 offsets.append(targets.count)
             }
-            return ClaimRows(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
+            return (ClaimRows(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
                 snapshots: states, actions: actions, redirects: [], fairness: fairness,
-                firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered)
+                firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered), receipts)
         }
     }
 
@@ -423,13 +419,12 @@ package enum Sampling {
                 path, terminal: reason == .maximumDepth ? terminal : nil,
                 fairness: claims.fairness, first: first)
             if SimulationControl.hasFairnessEvidence(needsFairness: !claims.fairness.isEmpty, available: evidence != nil) {
-                var rows = path.rows(fairness: claims.fairness, evidence: evidence)
+                var (rows, receipts) = path.rows(fairness: claims.fairness, evidence: evidence)
                 var run = CheckerRun.forGraph()
                 for property in claims.order {
                     guard let condition = claims.conditions[property] else { throw ExplorationError.configurationMismatch }
-                    // The controller would already have stopped before appending a failed
-                    // finite candidate. A completed sample contains only positive finite observations.
-                    let analysis = try rows.evaluateClaim(condition, using: &run, receipt: path.receipt(for: property)).analysis
+                    let receipt = receipts.removeValue(forKey: property) ?? .init()
+                    let analysis = try rows.evaluateClaim(condition, using: &run, receipt: receipt).analysis
                     switch SimulationControl.temporalVerdict(available: analysis != nil && analysis?.status != .unavailable,
                                                               violated: analysis?.status == .violated) {
                     case .unavailable:

@@ -5,7 +5,7 @@ import Testing
 /// and the first moving action is enough to satisfy the shared scope.
 private struct SampledOrder: StateMachine {
     typealias Action = ExplorationDriverProbe.Action
-    enum Property: Hashable, CaseIterable, Sendable { case allowed, reachedTerminal, level }
+    enum Property: Hashable, CaseIterable, Sendable { case allowed, reachedTerminal, level, finite }
     typealias Snapshot = Int
     enum Fault: Error, Equatable { case unexpected, rejected }
 
@@ -18,7 +18,7 @@ private struct SampledOrder: StateMachine {
     let levels = Locked<[Int]>([])
     static var readsCheckingLevel: Bool { true }
     static var formalPropertyNames: [Property: String] {
-        [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast", .level: "Level"]
+        [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast", .level: "Level", .finite: "Finite"]
     }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { false }
@@ -40,6 +40,7 @@ private struct SampledOrder: StateMachine {
     }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         formulas.withLock { $0 += 1 }
+        if checking == [.finite] { return [.finite: .all([.always { _, after in after <= 1 }])] }
         let target = schedule == .single || schedule == .duplicateSlots ? 1 : 2
         var claims: [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] =
             [.allowed: .eventually { _, after in after == target }]
@@ -140,6 +141,24 @@ struct SampledVisitTests {
         }
         #expect(start.visits.withLock { $0 } == (required ? [.advance, .reject] : [.advance]))
         #expect(matched.withLock { $0 } == [1, 3, 4])
+    }
+
+    @Test("A sampled safety conjunction does not probe the next move for fairness")
+    func finitePrefixNeedsNoFairSuffix() throws {
+        let start = SampledOrder(schedule: .terminal, actions: [.advance])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("finish", true, { _ in true }, { _, target in target == 3 })
+        ]
+        var generator = FirstCandidateGenerator()
+        let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), behavior: .specification,
+            fairness: promises, using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("A finite sample cannot prove all future arrivals")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1])
+        #expect(start.visits.withLock { $0 } == [.advance])
     }
 
     @Test("Terminal fairness demands additional occurrences only for matching scopes", arguments: [false, true])
