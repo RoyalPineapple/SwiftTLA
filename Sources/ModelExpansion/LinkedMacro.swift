@@ -134,6 +134,18 @@ extension LinkedExpansion {
     }
 }
 
+/// In a mutating action, unoptimized Swift can spill a whole copy of the
+/// holder for each getter. Expose a direct field read within the module.
+/// A serialized getter cannot mention the private backing storage.
+private func storageGetter(_ declaration: some DeclSyntaxProtocol, field: String) -> AccessorDeclSyntax {
+    if let variable = declaration.as(VariableDeclSyntax.self),
+       !variable.modifiers.contains(where: { $0.detail == nil && ["public", "package", "open"].contains($0.name.text) }),
+       !variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "usableFromInline" }) {
+        return "@_transparent get { \(raw: field) }"
+    }
+    return "get { \(raw: field) }"
+}
+
 /// `@Owned private(set) var bell = Bell()`: a member the model owns. The model's own code calls it and reads it, and
 /// the model's `@Outputs(of: \Self.bell)` method takes each output the member makes right after the call into the
 /// member returns, before the caller's next line: the property's `_modify` accessor hands the member to the call, then
@@ -149,7 +161,7 @@ extension OwnedExpansion {
         let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
         var accessors: [AccessorDeclSyntax] = [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
-            "get { _\(raw: name) }",
+            storageGetter(declaration, field: "_" + name),
             // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
             "set { _\(raw: name) = newValue\(raw: start) }",
             """
@@ -261,7 +273,7 @@ extension StateFieldExpansion {
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         guard let field = Gate.StoredProperty(MemberBlockItemSyntax(decl: declaration)) else { return [] }
         return [
-            "get { \(raw: field.backingName) }",
+            storageGetter(declaration, field: field.backingName),
             "set { \(raw: field.backingName) = newValue }",
             "_modify { yield &\(raw: field.backingName) }"
         ]
