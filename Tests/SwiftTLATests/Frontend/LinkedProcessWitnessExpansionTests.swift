@@ -56,6 +56,12 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(own.storage.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
         #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["stock"])
         let native = try ModelSourceCompiler.parseForExpansion(holder, own: own).model
+        #expect {
+            _ = try SwiftBackend.members(for: native)
+        } throws: { error in
+            guard let diagnostic = error as? CompilationDiagnostic else { return false }
+            return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "model.StockObserver"
+        }
         let facts = try #require(native.surface.authoredStruct)
         #expect(facts.inPlaceSteps.isEmpty)
         #expect(facts.pickingSteps.isEmpty)

@@ -609,16 +609,6 @@ package final class MacroCompilation: Sendable {
         return "Action"
     }
 
-    /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>) throws -> MacroCompilation {
-        var surface = surface
-        surface.isOwnPart = true
-        surface.emitsValueStep = true
-        surface.ownedMembers = members
-        surface.memberSteps = Set(memberSteps)
-        surface.memberActions = memberActions
-        return try MacroCompilation(program: program, surface: surface)
-    }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
@@ -689,6 +679,11 @@ package enum SwiftBackend {
     }
 
     private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        guard !compilation.directOwner else {
+            throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                path: "model.\(compilation.typeName)", expected: "a standalone model",
+                actual: "a holder's storage projection", nextSafeAction: "Emit the complete composed system.")
+        }
         var emitter = SwiftEmitter(model: compilation)
         if !compilation.hasMachine {
             return try emitter.assumptionMembers()
@@ -696,17 +691,16 @@ package enum SwiftBackend {
         var domains: [DeclSyntax] = []
         var members = try emitter.machineMembers(domains: &domains)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
-        if !compilation.surface.isOwnPart { members += domains }
+        members += domains
         guard compilation.namespace else { return members }
         var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
-        if compilation.surface.isOwnPart { declarations += domains }
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
-        if compilation.isSystemMember, !compilation.surface.isOwnPart {
+        if compilation.isSystemMember {
             let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
             declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
         }
-        if !compilation.surface.isOwnPart, compilation.requiresOldestFirst {
+        if compilation.requiresOldestFirst {
             declarations.append("public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType { true }")
         }
         declarations.append("public static var _checkerSubject: Self.Type { Self.self }")

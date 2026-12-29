@@ -51,12 +51,8 @@ extension SwiftBackend {
         }
         let queries = try SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let reaching = system.own?.memberActions ?? []
         // Use the same authored processes as the held turn's parameter type.
         let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
-        let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
-        let steps = system.own?.memberSteps ?? []
-        let part = try own?.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching)
         let memberSettings = try settingsForRoles(system, receipt: receipt)
         let source = try (ownerQueries ? ownerEnabledness(own) : "")
             + heldSteps(system, receipt: receipt, host: host)
@@ -64,7 +60,7 @@ extension SwiftBackend {
                                 compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + ownedFormal(system) + finishedHolder(system) + "\n"
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
-        guard let own, let part else {
+        guard let own else {
             let surface = SwiftEmitter.noInputReceiver(action: "Interleaving.Action") + "\n"
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
@@ -73,7 +69,7 @@ extension SwiftBackend {
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
         }
-        var emitter = SwiftEmitter(model: part, ownerQueries: ownerQueries)
+        var emitter = SwiftEmitter(model: own, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
         declarations += try emitter.ownedInitialDeclarations(for: system, memberSettings: memberSettings)
         declarations += try emitter.ownerTurnDeclarations()

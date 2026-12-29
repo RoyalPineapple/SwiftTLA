@@ -106,7 +106,7 @@ package enum WiredSystemSyntax {
             package var observesSystem: Observation = .fields
         }
 
-        /// The model's own state, actions and effects: the box `self`.
+        /// The holder's storage and dispatch metadata, projected from the checked declaration.
         package struct Own {
             /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
             /// author's, so a diagnostic of the own part points at the authored code.
@@ -115,8 +115,9 @@ package enum WiredSystemSyntax {
             package let hasProcess: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
             package let actions: [String]
+            package let ownedHandles: [String]
             /// Process steps of the holder that call or read an owned member.
-            package var memberSteps: [String] = []
+            package let memberSteps: Set<String>
             /// Complete owner facts for dispatch and formal names, and the same facts
             /// indexed by the declarations retained for native storage.
             package let checked: Gate.DeclarationResult
@@ -783,7 +784,7 @@ package enum WiredSystemSyntax {
         }
         return System.Own(view: view, hasProcess: hasProcess,
                           actions: names,
-                          memberSteps: stepNames,
+                          ownedHandles: members.filter { !$0.isLinked }.map(\.handle), memberSteps: Set(stepNames),
                           checked: checked, storage: layout, memberActions: reaching, chooses: requests.chooses)
     }
 

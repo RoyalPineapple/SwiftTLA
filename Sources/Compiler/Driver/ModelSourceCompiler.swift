@@ -53,7 +53,7 @@ package enum ModelSourceCompiler {
         // blanked out must never acquire facts by being checked as an independent leaf.
         guard let input = own?.view ?? declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let read = try verifiedModel(input, linked: linked, armLocation: armLocation,
-            invariantLocation: invariantLocation, ownPart: own != nil, checked: own?.storage ?? checked, targetBinding: targetBinding)
+            invariantLocation: invariantLocation, own: own, checked: checked, targetBinding: targetBinding)
         return (read.model, read.source.authored, read.source.declarations)
     }
 
@@ -156,14 +156,14 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
-        ownPart: Bool = false, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
+        own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
     ) throws -> (model: MacroCompilation, source: ParsedModel, specification: LoweredModule) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
-        let checked = checked ?? Gate.check(declaration: model,
+        let checked = own?.storage ?? checked ?? Gate.check(declaration: model,
             shared: linked.target?.imports ?? Gate.declarations(linked.gateSourceTexts))
         // The attached macro stops at the same refusals.
         if let issue = checked.bodyErrors.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
@@ -175,7 +175,7 @@ package enum ModelSourceCompiler {
         // machines and the module gate resolves their declarations for export.
         // An own surface is already projected from the complete holder. Its checked
         // process may retain required link types absent from its stored fields.
-        if !ownPart, try WiredSystemSyntax.read(model, checked: checked) != nil {
+        if own == nil, try WiredSystemSyntax.read(model, checked: checked) != nil {
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
                 + "through its authored model value. For TLA+ export, use the module gate through "
                 + "`swifttla-export`.", source: model.name)
@@ -188,7 +188,7 @@ package enum ModelSourceCompiler {
         }
         let read = try parsedModel(normalized, linked: linked, armLocation: locate,
             invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
-            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: ownPart, targetBinding: targetBinding)
+            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: own != nil, targetBinding: targetBinding)
         let parsed = read.specification
         do {
             // The attached declaration path also lowers on Swift Testing workers.
@@ -196,7 +196,7 @@ package enum ModelSourceCompiler {
             let compilation = try AuthoredSwiftSource.withCompilerStack { try Pipeline.lower(parsed) }
             // A stateless service can answer inputs or emit outputs. The own part
             // of a system can also act solely on its members.
-            if !ownPart, parsed.variables.isEmpty, read.authored.actions.isEmpty,
+            if own == nil, parsed.variables.isEmpty, read.authored.actions.isEmpty,
                parsed.sourceAlgorithms.isEmpty, parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
@@ -207,6 +207,13 @@ package enum ModelSourceCompiler {
                                      locate: armLocation),
                                  assertions: assertionLocations(checked.processes, in: model, locate: armLocation))
             generated.targetBinding = targetBinding
+            if let own {
+                generated.isOwnPart = true
+                generated.emitsValueStep = true
+                generated.ownedMembers = own.ownedHandles
+                generated.memberSteps = own.memberSteps
+                generated.memberActions = own.memberActions
+            }
             return (try MacroCompilation(program: program, surface: generated), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
