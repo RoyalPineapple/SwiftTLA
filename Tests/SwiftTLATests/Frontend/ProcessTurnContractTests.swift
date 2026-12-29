@@ -127,7 +127,7 @@ struct ProcessTurnContractTests {
             try #require(successors.count == 1)
             try machine.step(.prepare)
             #expect(machine.snapshot == successors[0].snapshot)
-            #expect(machine == .init(prepared: prepared, credit: credit))
+            #expect(machine.prepared == prepared && machine.debit == 8 && machine.credit == credit && machine.settled == 0)
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string(next))
         }
 
@@ -138,10 +138,10 @@ struct ProcessTurnContractTests {
         try #require(successors.count == 1)
         try machine.step(.transfer)
         #expect(machine.snapshot == successors[0].snapshot)
-        #expect(machine == .init(prepared: 2, debit: 7, credit: 42))
+        #expect(machine.prepared == 2 && machine.debit == 7 && machine.credit == 42 && machine.settled == 0)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
         try machine.step(.settle)
-        #expect(machine == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
+        #expect(machine.prepared == 2 && machine.debit == 7 && machine.credit == 42 && machine.settled == 1)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
     }
 
