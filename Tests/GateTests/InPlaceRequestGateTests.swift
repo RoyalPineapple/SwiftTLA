@@ -227,12 +227,19 @@ struct InPlaceRequestGateTests {
             }
             """)
         #expect(moving.isEmpty, "\(moving)")
+        let direct = messages("""
+            @Fair @Action mutating func visit() throws {
+                try #when(visits < 2)
+                visits += 1
+                found = library.isOpen()
+            }
+            """)
+        #expect(direct.isEmpty, "\(direct)")
         for update in ["visits += 0", "visits += 1; if found { visits -= 1 }"] {
             let refused = messages("""
                 @Fair @Action mutating func visit() throws {
                     \(update)
-                    let open = library.isOpen()
-                    found = open
+                    found = library.isOpen()
                 }
                 """)
             #expect(refused.contains { $0.hasPrefix("A fair action may not ask") }, "\(refused)")

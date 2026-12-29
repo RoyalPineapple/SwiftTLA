@@ -494,6 +494,10 @@ struct StmtReader {
             let target = try place(infix.leftOperand, &scope)
             let compound = infix.operator.as(BinaryOperatorExprSyntax.self).flatMap { Subset.compound[$0.operator.text] }
             if infix.operator.is(AssignmentExprSyntax.self) || compound != nil {
+                if compound == nil, target.path.isEmpty,
+                   let reply = try request(infix.rightOperand, as: "_", expecting: target.type, &scope) {
+                    return reply.statements + [.assign(target.id, reply.value, at)]
+                }
                 let operand = try expressions.read(infix.rightOperand, &scope, expecting: target.type)
                 do {
                     let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in
