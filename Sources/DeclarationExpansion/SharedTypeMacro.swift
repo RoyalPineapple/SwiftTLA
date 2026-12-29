@@ -7,10 +7,8 @@ import SwiftTLACompilerSupport
 
 /// `@TLAShared` on a struct or enum that several models use from another module.
 ///
-/// It emits the declaration's source (`_tlaSource`, its trimmed syntax: no offsets or trivia) and the `TLALinked`
-/// conformance that carries it to a model plugin that links the type. Its formal conformance is the one a model adds
-/// to the same declaration nested in it, written by the same expansion (`_TLARecordValue`, `_TLAFiniteEnum` or
-/// `_TLAValueEnum`).
+/// The target compiler reads the declaration from the imported module. Swift
+/// uses the same value conformances as for a nested declaration.
 public protocol SharedTypeExpansion: MemberMacro, ExtensionMacro {}
 
 private struct SharedRecord: RecordValueExpansion {}
@@ -67,8 +65,7 @@ extension SharedTypeExpansion {
         guard declaration.is(StructDeclSyntax.self) || declaration.is(EnumDeclSyntax.self) else {
             throw ModelMacroError.invalidSharedDeclaration
         }
-        let source = StringLiteralExprSyntax(content: sharedSource(of: declaration))
-        var members: [DeclSyntax] = ["\(raw: sharedAccess(of: declaration))static let _tlaSource: Swift.String = \(source)"]
+        var members: [DeclSyntax] = []
         if isVariant(declaration) {
             members += try SharedVariant.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
         }
@@ -86,7 +83,6 @@ extension SharedTypeExpansion {
         providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard let named = declaration.asProtocol(NamedDeclSyntax.self) else { return [] }
         var extensions: [ExtensionDeclSyntax] = []
         if isVariant(declaration) {
             extensions += try SharedVariant.expansion(
@@ -107,24 +103,11 @@ extension SharedTypeExpansion {
            protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == "TLAValueType" }) {
             extensions.append(try ExtensionDeclSyntax("extension \(type.trimmed): SwiftTLA.TLAValueType {}"))
         }
-        let access = sharedAccess(of: declaration)
-        extensions.append(try ExtensionDeclSyntax("""
-        extension \(type.trimmed): SwiftTLA.TLALinked {
-            \(raw: access)static var tlaSwiftName: Swift.String { \(literal: named.name.text) }
-            \(raw: access)static var tlaLinkage: SwiftTLA.TLALinkage { .source(_tlaSource) }
-        }
-        """))
         return extensions
     }
 }
 
-/// The declaration as a model plugin reads it: without its `@TLAShared` attribute, its access modifiers and its
-/// trivia (comments and layout), so the text depends on the declaration's syntax alone.
-package func sharedSource(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> String {
-    sharedSyntax(of: declaration, dropping: attributeName).trimmedDescription
-}
-
-/// Both the linked text and the compiler's type index use this declaration.
+/// Normalize declarations for target generation without carrying their source in runtime values.
 package func sharedSyntax(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> DeclSyntax {
     let attributes = declaration.attributes.filter {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last?.description != attributeName

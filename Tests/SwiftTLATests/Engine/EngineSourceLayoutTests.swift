@@ -442,7 +442,7 @@ struct EngineSourceLayoutTests {
             }
             """)
         #expect(!expanded.contains("@TLA"))
-        #expect(expanded.contains("extension Span: SwiftTLA.TLALinked"))
+        #expect(expanded.contains("extension Span: SwiftTLA._GeneratedRecordValue"))
         #expect(expanded.contains("extension Spans: SwiftTLA.TLALinked"))
     }
 

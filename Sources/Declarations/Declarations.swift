@@ -38,9 +38,9 @@ public macro _TLAReceiverVariantValue() = #externalMacro(module: "SwiftTLADeclar
 /// A model names it as it names its own nested types, and two models that share it
 /// map it with `from:` instead of `projecting:`. Its formal value is the one the same declaration has nested in a model.
 @attached(member, names: arbitrary)
-@attached(extension, conformances: TLALinked, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
+@attached(extension, conformances: CaseIterable, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
           TLAValueType,
-          names: named(tlaSwiftName), named(tlaLinkage), named(defaultValue), named(formalValueShape), named(tlaValue),
+          names: named(defaultValue), named(formalValueShape), named(tlaValue),
           named(init), named(_formalRecordFieldName), named(_formallyEqual), named(_formalHash), named(equal), named(hash),
           named(_formalKind), named(==))
 public macro TLAShared() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "SharedTypeMacro")

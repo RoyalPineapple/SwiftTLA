@@ -2,7 +2,6 @@ import SwiftTLA
 import SwiftTLADeclarations
 
 // Declarations shared by models through an ordinary module import.
-// SharedDeclarationTests compiles models that name them with the same linked list.
 
 @TLAShared
 public enum SharedPhase: String, CaseIterable, Sendable, FormalCollectionElement {
