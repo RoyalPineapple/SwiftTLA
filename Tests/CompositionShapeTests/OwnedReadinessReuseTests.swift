@@ -307,6 +307,24 @@ struct OwnedReadinessReuseTests {
         #expect(faults == (connected && lateFault ? [1] : []))
     }
 
+    @Test("An initial-only stop replay ends at the first silent poll, before its failing sibling")
+    func replayRejectsSilentStop() throws {
+        let start = try start(failAt: 1)
+        let root = try start._systemModelForStep()
+        let initial = try #require(try start._recordedTurn(nil, from: nil, to: start.snapshot))
+        let replay = try SystemReplay<Polling>(initial: [start], turns: [initial], cycleStart: nil, property: nil)
+        var machine = replay.start
+        do {
+            try replay.run(&machine)
+            Issue.record("A silent poll was accepted as a deadlock")
+        } catch CounterexampleReplayError.findingMismatch(let step) {
+            #expect(step == 0)
+        }
+        #expect(machine.snapshot == start.snapshot)
+        #expect(root.firstWitness == binding(0))
+        #expect(root.attempts == [1])
+    }
+
     @Test func anExcludedCandidatePublishesNothingAndNeverResumes() throws {
         let machine = try start(failAt: 1, excluded: true)
         let root = try machine._systemModelForStep()
