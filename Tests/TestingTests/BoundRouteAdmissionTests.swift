@@ -440,6 +440,31 @@ extension BoundRouteAdmissionTests {
         }
     }
 
+    @Test("An absent receiver contributes a vacuous state claim without binding an invented instance")
+    func emptyFamilyClaim() throws {
+        typealias Family = EmptySenderFamily.Interleaving
+        let first = try #require(try Family.initialMachines(copies: ["senders": 1]).first)
+        let selected: Set<Family.Property> = [.senders(.nonnegative)]
+        #expect(selected.isSubset(of: Family.invariantProperties))
+        #expect(try first._temporalBindings(checking: selected).isEmpty)
+        #expect(try first.violatedInvariants(checking: selected, atLevel: 0).isEmpty)
+    }
+
+    @Test("Each potential sender has its own process promise before insertion")
+    func emptyFamilyFairness() throws {
+        typealias Family = EmptySenderFamily.Interleaving
+        let first = try #require(try Family.initialMachines(copies: ["senders": 2]).first)
+        let conditions = try first.fairnessConditions()
+        for number in 1...2 {
+            let id = MemberID<MissingSender>(number: number)
+            let other = MemberID<MissingSender>(number: 3 - number)
+            let own = conditions.filter { $0.name.hasPrefix("senders[\(id)].") }
+            #expect(own.map(\.name) == ["senders[\(id)].self.Next", "senders[\(id)].self.finish"])
+            #expect(own.allSatisfy { $0.matches(._inside_senders(id, ._inside_self(.finish))) })
+            #expect(own.allSatisfy { !$0.matches(._inside_senders(other, ._inside_self(.finish))) })
+        }
+    }
+
     #if os(macOS) || os(Linux)
     @Test("Adding the first caller still evaluates its invalid default")
     func firstSenderRunsItsInitializer() async {

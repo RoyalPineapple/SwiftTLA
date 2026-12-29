@@ -212,10 +212,14 @@ struct SiblingRoom {
     }
 }
 
-@TLAModel
+@Fair @TLAModel
 struct MissingSender {
     @Linked var sink: RoomSink
     private(set) var value: Int = [13][1]
+    @Invariant var nonnegative: Bool { value >= 0 }
+
+    @Process private static func run() async throws { try await finish() }
+    @Step private mutating func finish() { value = 1 }
 
     @Action mutating func post() throws { try $sink.send(.accept) }
 }
