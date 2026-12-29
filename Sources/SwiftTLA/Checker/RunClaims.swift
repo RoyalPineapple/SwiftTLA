@@ -99,7 +99,7 @@ struct SettlingGraph<Machine: LiveMachine> {
     func verdict() throws -> _SettleVerdict<Machine> {
         guard counts.count == graph.count, sources.count == graph.count, slots.count == graph.targets.count,
               turns.count == slots.count else { throw SettleCheckError.noWitness }
-        let keeping = turns.map { $0 >= 0 }
+        let keeping = InsideRun.inside(turns)
         // A finite longest run also proves eventual idleness, with or without
         // fairness. Only a physical cycle needs the fair-behavior reduction.
         let limit = SystemScheduling.maximumInsideSteps()
@@ -110,27 +110,14 @@ struct SettlingGraph<Machine: LiveMachine> {
         case .longest(let steps, _):
             return leavesScope ? .noBound : .settles(longestRun: steps)
         }
-        // A turn that runs counts as progress even when it changes no field: the run takes it again and again. While
-        // the turns keep their places, each is weakly fair; once their number changes during a run, the run only
-        // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
-        // starts a new run, which starts the round robin again.
         let states = Array(sources.indices)
-        let inputs = Set(keeping.indices.filter { !keeping[$0] })
-        let steady = states.allSatisfy { source in
-            (graph.offsets[source]..<graph.offsets[source + 1]).allSatisfy { slot in
-                inputs.contains(slot) || counts[source] == counts[graph.targets[slot] - 1]
-            }
-        }
-        // The adapter masks outside inputs from this claim. Trace.edges still addresses
-        // physical slots of the complete row, including parallel equal turns.
+        let obligations = InsideRun.obligations(graph: graph, keeping: keeping, counts: counts, turns: turnCount)
+        let idle = InsideRun.idle(graph: graph, keeping: keeping)
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
-            graph: graph, actions: turns, redirects: inputs,
-            fairness: steady ? (0..<turnCount).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
-            takes: { slot, _, scope in scope == -1 || turns[slot] == scope },
+            graph: graph, actions: turns, redirects: Set(keeping.indices.filter { !keeping[$0] }),
+            fairness: obligations.map { (scope: $0, isStrong: false) },
+            takes: { slot, _, scope in InsideRun.progresses(turn: turns[slot], obligation: scope) },
             actionOrder: { $0 < $1 })
-        let idle = states.map { state in
-            (graph.offsets[state]..<graph.offsets[state + 1]).allSatisfy(inputs.contains)
-        }
         let (analysis, trace) = try liveness.evaluate(.alwaysEventually { state, _ in idle[state] },
                                                      initialStates: states, renderScope: { "turn \($0)" })
         switch analysis.status {

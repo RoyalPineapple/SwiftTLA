@@ -37,6 +37,20 @@ struct SettleCheckTests {
         #expect(path.count - cycleStart == 2)
     }
 
+    @Test("An input may change the roster, but a change on an inside edge resets per-turn fairness")
+    func runObligations() {
+        let graph = SwiftTLA.StateGraph(count: 3, offsets: [0, 1, 3, 4], targets: [2, 2, 3, 1], initial: [1])
+        let mask = InsideRun.inside([-1, 1, 0, -1])
+        #expect(mask == [false, true, true, false])
+        #expect(InsideRun.idle(graph: graph, keeping: mask) == [true, false, true])
+        #expect(InsideRun.obligations(graph: graph, keeping: mask, counts: [0, 2, 2], turns: 2) == [0, 1])
+        #expect(InsideRun.obligations(graph: graph, keeping: mask, counts: [0, 2, 1], turns: 2) == [-1])
+        #expect(!InsideRun.progresses(turn: -1, obligation: -1))
+        #expect(!InsideRun.progresses(turn: 1, obligation: 0))
+        #expect(InsideRun.progresses(turn: 1, obligation: 1))
+        #expect(InsideRun.progresses(turn: 1, obligation: -1))
+    }
+
     @Test("The settling lasso keeps both fair turns that have the same endpoints")
     func parallelTurns() throws {
         let start = try ParallelTurns.Machine.makeMachine()

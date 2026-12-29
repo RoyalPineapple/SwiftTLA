@@ -43,6 +43,32 @@ package struct InsideRun {
         length = Array(repeating: 0, count: count)
     }
 
+    /// Input slots keep their position in every witness but cannot extend a run.
+    static func inside(_ turns: [Int]) -> [Bool] {
+        turns.map { turn in turn >= 0 }
+    }
+
+    static func idle(graph: StateGraph, keeping: [Bool]) -> [Bool] {
+        (0..<graph.count).map { source in
+            (graph.offsets[source]..<graph.offsets[(source + 1)]).allSatisfy { slot in !keeping[slot] }
+        }
+    }
+
+    /// The round robin guarantees progress for each turn only while the roster stays
+    /// stable within a run. Inputs begin a fresh run and can change the roster.
+    static func obligations(graph: StateGraph, keeping: [Bool], counts: [Int], turns: Int) -> [Int] {
+        let steady = (0..<graph.count).allSatisfy { source in
+            (graph.offsets[source]..<graph.offsets[(source + 1)]).allSatisfy { slot in
+                !keeping[slot] || counts[source] == counts[graph.targets[slot] - 1]
+            }
+        }
+        return steady ? (0..<turns).map { turn in turn } : [-1]
+    }
+
+    static func progresses(turn: Int, obligation: Int) -> Bool {
+        turn >= 0 && (obligation == -1 || turn == obligation)
+    }
+
     @Assumption var rowsAreAligned: Bool {
         count >= 0 && limit >= 0 && offsets.count == count + 1
             && offsets[0] == 0 && offsets[count] == targets.count && keeping.count == targets.count
