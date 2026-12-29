@@ -219,8 +219,29 @@ extension ModelExpansion {
                                                 executable: system == nil, targetBinding: true)
             var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
                 + bindingAccess(in: model, header: header, withinModule: true)
-            if let system {
+            if var system {
+                system.targetBinding = true
+                access += services(of: model, system: system)
                 access += linkedStorage(system, targetBinding: true)
+                access += system.handlers.map { bindingMethod($0.declaration, visibility: "") }
+                for role in system.members + system.requirements {
+                    let type = role.isLinked
+                        ? "SwiftTLA.\(role.isCopies ? "LinkedCopies" : "LinkedDoor")<\(role.typeName)>"
+                        : role.isCopies ? "[SwiftTLA.MemberID<\(role.typeName)>: \(role.typeName)]" : role.typeName
+                    access.append("""
+                        var \(raw: system.storage(role.handle)): \(raw: type) {
+                            _read { yield _\(raw: role.handle) }
+                            _modify { yield &_\(raw: role.handle) }
+                        }
+                        """)
+                    if !role.isLinked {
+                        access.append("""
+                            mutating func _swiftTLAWith_\(raw: role.handle)<Result>(
+                                _ body: (inout \(raw: type)) throws -> Result
+                            ) rethrows -> Result { try body(&self.\(raw: role.handle)) }
+                            """)
+                    }
+                }
                 access += try SwiftBackend.ownedAccessors(system, sites: outputSites(system, in: context))
                 access.append("var _swiftTLAIsIdle = false")
                 if system.members.contains(where: \.isLinked) {
@@ -307,6 +328,20 @@ extension ModelExpansion {
         ]
     }
 
+    private static func bindingMethod(_ method: FunctionDeclSyntax, visibility: String) -> DeclSyntax {
+        let arguments = method.signature.parameterClause.parameters.map { parameter in
+            let label = parameter.firstName.text == "_" ? "" : parameter.firstName.text + ": "
+            return label + (parameter.secondName ?? parameter.firstName).text
+        }.joined(separator: ", ")
+        let attempt = method.signature.effectSpecifiers?.throwsClause == nil ? "" : "try "
+        let name = Gate.Record.stepAccess(method.name.sourceIdentifierName)
+        return """
+            \(raw: visibility)mutating func \(raw: name)\(method.signature.trimmed) {
+                \(raw: attempt)self.\(method.name.trimmed)(\(raw: arguments))
+            }
+            """
+    }
+
     /// Keep the call in the private method's lexical scope. Only the client's
     /// generated binding imports this SPI and owns the process plan.
     private static func bindingAccess(
@@ -314,19 +349,7 @@ extension ModelExpansion {
     ) -> [DeclSyntax] {
         guard withinModule || model.modifiers.contains(where: { $0.name.text == "public" }) else { return [] }
         let visibility = withinModule ? "" : "@_spi(SwiftTLABinding) public "
-        var access = header.steps(in: model).map { method -> DeclSyntax in
-            let arguments = method.signature.parameterClause.parameters.map { parameter in
-                let label = parameter.firstName.text == "_" ? "" : parameter.firstName.text + ": "
-                return label + (parameter.secondName ?? parameter.firstName).text
-            }.joined(separator: ", ")
-            let attempt = method.signature.effectSpecifiers?.throwsClause == nil ? "" : "try "
-            let name = Gate.Record.stepAccess(method.name.sourceIdentifierName)
-            return """
-                \(raw: visibility)mutating func \(raw: name)\(method.signature.trimmed) {
-                    \(raw: attempt)self.\(method.name.trimmed)(\(raw: arguments))
-                }
-                """
-        }
+        var access = header.steps(in: model).map { bindingMethod($0, visibility: visibility) }
         if withinModule { return access }
         // Selection and the role path belong to the checked client. The
         // declaring module only grants it access to the original getter.
@@ -496,7 +519,7 @@ extension ModelExpansion {
                 return try compiledMembers(declaration: declaration,
                     separateSurface: separateSurface, system: system, checked: checked,
                     targetBinding: targetBinding, in: ownContext) { model in
-                    try (targetBinding ? [] : linkedStorage(system)) + holdsNoServiceCalls(system) + services(of: host, system: system)
+                    try (targetBinding ? [] : linkedStorage(system) + services(of: host, system: system)) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                             effects: checked?.effects, receipt: operationDemand(of: host, in: context), own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])

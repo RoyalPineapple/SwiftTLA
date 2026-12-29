@@ -689,7 +689,7 @@ extension SwiftBackend {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         // Generated code reaches a member through its storage, `_name`: a `@Linked` member's property locks its getter,
         // and an `@Owned` member's property hands the outputs of a call to the model's `@Outputs` method.
-        func storage(_ handle: String) -> String { "_" + handle }
+        func storage(_ handle: String) -> String { system.storage(handle) }
         // The boxes: the own part first, then the members, each with the machine that a step of the box runs.
         let ownRole = WiredSystemSyntax.ownRole
         let boxes = system.members.map { (handle: $0.handle, machine: "SwiftTLA._CheckedSubject<\($0.typeName)>") }
@@ -730,7 +730,7 @@ extension SwiftBackend {
             SwiftTLA.SystemHandler(\(source): \(try position(handler.memberHandle)), \(sender).self,
                 method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                 handler: { _model, _output\(many ? ", _id" : "") in
-                    try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
+                    try SwiftTLA._authoredStep(_model.\(name(system.handlerCall(handler.method)))(_output\(many ? ", from: _id" : "")))
                 },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
             """
@@ -795,7 +795,7 @@ extension SwiftBackend {
                         reply: \(member.typeName)._stepResponse,
                         method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                         handler: { _model, _output in
-                            try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
+                            try SwiftTLA._authoredStep(_model.\(name(system.handlerCall(handler.method)))(_output\(many ? ", from: _id" : "")))
                         },
                         dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
                         capacity: \(member.widths.outbox), delivery: .\(name(delivery))\(many ? "(_id)" : ""),
@@ -1384,14 +1384,14 @@ extension SwiftBackend {
         // A member's turn goes through the member's property, so its outputs reach the `@Outputs(of:)` method; a copy's
         // goes through the dictionary, to the copy the turn names.
         var take = owned.map { offset, member in
-            let property = "&_root." + name(member.handle)
+            let property = system.targetBinding ? "&$0" : "&_root." + name(member.handle)
             let dispatch = member.isCopies
                 ? "SwiftTLA._takeOwnedCopyTurn(_turn, on: \(property)) { try SwiftTLA._takeOwnedTurn(_turn, on: &$0, includeStutters: true) }"
                 : "SwiftTLA._takeOwnedTurn(_turn, on: \(property), includeStutters: true)"
             return """
                 case \(first + offset):
                     return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                        try \(dispatch)
+                        \(system.targetBinding ? "try _root._swiftTLAWith_\(member.handle) { try \(dispatch) }" : "try \(dispatch)")
                     }
                 """
         }
@@ -1529,7 +1529,7 @@ extension SwiftBackend {
                 """]
         }
         for (offset, member) in owned.enumerated() {
-            let storage = "self.`_\(member.handle)`"
+            let storage = "self.`\(system.storage(member.handle))`"
             let box = first + offset
             if !hasCopies {
                 fixed.append("guard SwiftTLA._appendOwnedTurns(\(member.typeName).self, box: \(box), to: &_list) else { return nil }")
@@ -1540,7 +1540,7 @@ extension SwiftBackend {
             visits.append(member.isCopies ? "for _id in SwiftTLA._sortedCopyIDs(\(storage).keys) { \(visit) }" : visit)
         }
         let observations = owned.enumerated().map { offset, member in
-            let field = "&self.`_\(member.handle)`"
+            let field = "&self.`\(system.storage(member.handle))`"
             let observe = member.isCopies ? "observeCopies" : "observe"
             return "_enabled.\(observe)(\(field), box: \(first + offset))"
         }

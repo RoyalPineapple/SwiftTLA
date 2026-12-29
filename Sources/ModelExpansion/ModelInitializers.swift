@@ -74,6 +74,11 @@ extension ModelExpansion {
             fields.append(InitializerField(name: name, type: input, setting: property.setting,
                 assignment: "self.\(storage) = \(value)"))
         }
+        if targetBinding, system != nil, held.allSatisfy({ !$0.isLinked }), fields.allSatisfy({ !$0.setting }) {
+            let inputs = ["_swiftTLAFields _: ()"] + fields.map { "\($0.name.text): \($0.type)" }
+            let assignments = fields.map(\.assignment).joined(separator: "\n")
+            projection.append("init(\(raw: inputs.joined(separator: ", "))) { \(raw: assignments) }")
+        }
         if executable {
             // A saved projection supplies every field, including values with
             // authored defaults. Rehydration must not run a start or choose.
@@ -131,6 +136,7 @@ extension ModelExpansion {
         let body = authored.isEmpty ? (defaults + settings.map(\.assignment)).joined(separator: "\n")
             : "self.init(" + settings.map { "\($0.name.text): \($0.name.text)" }.joined(separator: ", ") + ")"
         let bound: DeclSyntax = "init<_Owner>(\(raw: parameters.joined(separator: ", "))) { \(raw: body) }"
+        if targetBinding { return needed.map(initializer) + [bound] + projection }
         return needed.map { parameters -> DeclSyntax in
             "private \(initializer(parameters))"
         } + [bound] + projection

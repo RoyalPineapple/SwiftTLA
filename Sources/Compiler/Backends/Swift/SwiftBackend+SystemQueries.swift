@@ -35,7 +35,7 @@ extension SwiftBackend {
                 model.settings.isEmpty && system.members.allSatisfy { $0.configuration == nil }
                     && model.fields.allSatisfy { Self.owned($0.storage) }
             } ?? false
-            let projection = try Self.projection(system, owner: ownerName, own: own, complete: complete, queries: !accessible.isEmpty)
+            let projection = try Self.projection(system, host: host, own: own, complete: complete, queries: !accessible.isEmpty)
             var ownerParts = [projection.owner]
             var specParts = readers + [projection.specification]
             var protocols = [complete ? "SwiftTLA._OwnedSystemLoading" : "SwiftTLA._OwnedSystemProjection"]
@@ -93,11 +93,13 @@ extension SwiftBackend {
         }
 
         private static func projection(
-            _ system: WiredSystemSyntax.System, owner: String, own: MacroCompilation?, complete: Bool, queries: Bool
+            _ system: WiredSystemSyntax.System, host: StructDeclSyntax, own: MacroCompilation?, complete: Bool, queries: Bool
         ) throws -> (owner: String, specification: String) {
+            let owner = host.name.text
             var fields: [(name: String, type: String, value: String)] = []
             let roles = system.members.filter { !$0.isLinked }
             var loads: [String] = []
+            var argumentsByField: [String: String] = [:]
             if let part = system.own, let own {
                 let properties = part.view.memberBlock.members.compactMap(Gate.StoredProperty.init)
                 let emitter = SwiftEmitter(model: own)
@@ -110,20 +112,22 @@ extension SwiftBackend {
                     let type = try property.binding.typeAnnotation?.type.trimmedDescription
                         ?? emitter.swiftType(own.program.variableTypes[variable.id]!)
                     fields.append((name, type, "_model.\(variable.swiftIdentifier)"))
+                    argumentsByField[name] = "_state.\(variable.swiftIdentifier)"
                     loads.append("self.`\(property.backingName)` = _state.\(variable.swiftIdentifier)")
                 }
             }
             for member in roles {
                 let machine = "SwiftTLA._CheckedSubject<\(member.typeName)>", field = member.handle
                 var type = machine + "._OwnedState"
-                var value = "\(machine)._ownedState(_model._\(field))"
+                var value = "\(machine)._ownedState(_model.\(system.storage(field)))"
                 var load = "\(machine)._ownedModel(_state.`\(field)`)"
                 if member.isCopies {
                     type = "[SwiftTLA.MemberID<\(member.typeName)>: \(type)]"
-                    value = "_model._\(field).mapValues { \(machine)._ownedState($0) }"
+                    value = "_model.\(system.storage(field)).mapValues { \(machine)._ownedState($0) }"
                     load = "_state.`\(field)`.mapValues { \(machine)._ownedModel($0) }"
                 }
                 fields.append((field, type, value))
+                argumentsByField[field] = load
                 loads.append("self._\(field) = \(load)")
             }
             let properties = fields.map { "public let `\($0.name)`: \($0.type)" }.joined(separator: "\n")
@@ -135,6 +139,12 @@ extension SwiftBackend {
                     \(owner)._SwiftTLASystem._ownedModel(self).satisfies(invariant)
                 }
                 """ : ""
+            if system.targetBinding && complete {
+                let arguments = ["_swiftTLAFields: ()"] + host.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field in
+                    argumentsByField[field.name].map { "\(field.identifier.text): \($0)" }
+                }
+                loads = ["self.init(\(arguments.joined(separator: ", ")))"]
+            }
             let load = complete ? "private init(_swiftTLAOwned _state: OwnedState) {\n" + loads.joined(separator: "\n") + "\n}" : ""
             let build = complete ? """
                 public static func _ownedModel(_ state: _OwnedState) -> Model {

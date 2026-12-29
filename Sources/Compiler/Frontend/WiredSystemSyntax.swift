@@ -15,6 +15,16 @@ import enum SwiftTLAGateCore.Gate
 /// only the model's own syntax. What a member declares reaches the model through the member's generated types.
 package enum WiredSystemSyntax {
     package struct System {
+        /// A dependency-bound extension lives in a separate file of the same module.
+        /// Access private roles and output handlers through their declaring type.
+        package var targetBinding = false
+        package func storage(_ name: String) -> String {
+            targetBinding ? "_swiftTLARole_" + name : "_" + name
+        }
+        package func handlerCall(_ name: String) -> String {
+            targetBinding ? Gate.Record.stepAccess(name) : name
+        }
+
         package struct Member {
             /// The stored property: the member's role.
             package let handle: String
