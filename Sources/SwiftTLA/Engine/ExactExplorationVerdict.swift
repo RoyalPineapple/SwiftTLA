@@ -1365,3 +1365,12 @@ extension ExactExplorationVerdict: Swift.Sendable {
 
 extension ExactExplorationVerdict: SwiftTLA._SaysOutputs {
 }
+
+extension ExactExplorationVerdict {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`assess`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

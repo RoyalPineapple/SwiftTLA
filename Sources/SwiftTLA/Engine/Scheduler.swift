@@ -1690,3 +1690,16 @@ extension Scheduler: Swift.Sendable {
 
 extension Scheduler: SwiftTLA._SaysOutputs {
 }
+
+extension Scheduler {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`join`: return true
+        case .`leave`: return true
+        case .`offer`: return true
+        case .`withdraw`: return true
+        case .`park`: return true
+        case .`pick`: return true
+        }
+    }
+}

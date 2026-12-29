@@ -1410,3 +1410,13 @@ extension Replay: Swift.Sendable {
 
 extension Replay: SwiftTLA._SaysOutputs {
 }
+
+extension Replay {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`replay`: return true
+        case .`retire`: return true
+        case .`stepped`: return true
+        }
+    }
+}

@@ -2443,3 +2443,27 @@ extension ExplorationControl: Swift.Sendable {
 
 extension ExplorationControl: SwiftTLA._SaysOutputs {
 }
+
+extension ExplorationControl {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`admitInitial`: return true
+        case .`initialOverBudget`: return true
+        case .`initialViolation`: return true
+        case .`initialReachability`: return true
+        case .`finishAdmission`: return true
+        case .`noInitialStates`: return true
+        case .`startLayer`: return true
+        case .`takeSource`: return true
+        case .`discoverSuccessor`: return true
+        case .`successorOverBudget`: return true
+        case .`successorViolation`: return true
+        case .`arrivalViolation`: return true
+        case .`noStop`: return true
+        case .`successorReachability`: return true
+        case .`evaluationFailed`: return true
+        case .`finishSource`: return true
+        case .`exhaust`: return true
+        }
+    }
+}

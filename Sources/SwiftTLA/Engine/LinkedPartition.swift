@@ -1501,3 +1501,13 @@ extension LinkedPartition: Swift.Sendable {
 
 extension LinkedPartition: SwiftTLA._SaysOutputs {
 }
+
+extension LinkedPartition {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`classify`: return true
+        case .`finishRound`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

@@ -1495,3 +1495,13 @@ extension OutcomeDispatch: Swift.Sendable {
 
 extension OutcomeDispatch: SwiftTLA._SaysOutputs {
 }
+
+extension OutcomeDispatch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`visit`: return true
+        case .`finish`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

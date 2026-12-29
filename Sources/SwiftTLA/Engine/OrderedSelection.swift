@@ -1116,3 +1116,12 @@ extension OrderedSelection: Swift.Sendable {
 
 extension OrderedSelection: SwiftTLA._SaysOutputs {
 }
+
+extension OrderedSelection {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`scan`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

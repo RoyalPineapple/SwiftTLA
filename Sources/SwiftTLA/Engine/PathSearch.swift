@@ -3108,3 +3108,15 @@ extension PathSearch: Swift.Sendable {
 
 extension PathSearch: SwiftTLA._SaysOutputs {
 }
+
+extension PathSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`find`: return true
+        case .`reach`: return true
+        case .`nearest`: return true
+        case .`reuse`: return true
+        case .`prefix`: return false
+        }
+    }
+}

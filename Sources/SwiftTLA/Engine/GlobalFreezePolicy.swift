@@ -1177,3 +1177,11 @@ extension GlobalFreezePolicy: Swift.Sendable {
 
 extension GlobalFreezePolicy: SwiftTLA._SaysOutputs {
 }
+
+extension GlobalFreezePolicy {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`decide`: return true
+        }
+    }
+}

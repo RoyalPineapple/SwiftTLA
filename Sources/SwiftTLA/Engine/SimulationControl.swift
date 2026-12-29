@@ -3222,3 +3222,29 @@ extension SimulationControl: Swift.Sendable {
 
 extension SimulationControl: SwiftTLA._SaysOutputs {
 }
+
+extension SimulationControl {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`admitInitial`: return true
+        case .`initialViolation`: return true
+        case .`initialFailure`: return true
+        case .`finishAdmission`: return true
+        case .`noInitialStates`: return true
+        case .`startTrace`: return true
+        case .`inspectAction`: return true
+        case .`step`: return true
+        case .`successorViolation`: return true
+        case .`deadlock`: return true
+        case .`deadEnd`: return true
+        case .`reachMaximumDepth`: return true
+        case .`walkFailure`: return true
+        case .`finishInconclusive`: return true
+        case .`temporalViolation`: return true
+        case .`finishFailure`: return true
+        case .`reportFailure`: return true
+        case .`continueRun`: return true
+        case .`returnResult`: return true
+        }
+    }
+}

@@ -1788,3 +1788,14 @@ extension LiveExecution: Swift.Sendable {
 
 extension LiveExecution: SwiftTLA._SaysOutputs {
 }
+
+extension LiveExecution {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`commit`: return true
+        case .`finish`: return true
+        case .`fail`: return true
+        }
+    }
+}

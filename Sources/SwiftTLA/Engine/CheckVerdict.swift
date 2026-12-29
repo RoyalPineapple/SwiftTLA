@@ -2264,3 +2264,13 @@ extension CheckVerdict: Swift.Sendable {
 
 extension CheckVerdict: SwiftTLA._SaysOutputs {
 }
+
+extension CheckVerdict {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`record`: return true
+        case .`finish`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

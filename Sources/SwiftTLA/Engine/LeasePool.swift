@@ -1718,3 +1718,14 @@ extension LeasePool: Swift.Sendable {
 
 extension LeasePool: SwiftTLA._SaysOutputs {
 }
+
+extension LeasePool {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`reserve`: return true
+        case .`retire`: return true
+        case .`close`: return true
+        case .`consume`: return true
+        }
+    }
+}

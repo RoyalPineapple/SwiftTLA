@@ -1411,3 +1411,12 @@ extension PublicActionVerdict: Swift.Sendable {
 
 extension PublicActionVerdict: SwiftTLA._SaysOutputs {
 }
+
+extension PublicActionVerdict {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`inspect`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

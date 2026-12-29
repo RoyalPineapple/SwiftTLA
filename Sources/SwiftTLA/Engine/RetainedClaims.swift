@@ -1523,3 +1523,13 @@ extension RetainedClaims: Swift.Sendable {
 
 extension RetainedClaims: SwiftTLA._SaysOutputs {
 }
+
+extension RetainedClaims {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`answerTransition`: return true
+        case .`answerCondition`: return true
+        case .`answerBehavior`: return true
+        }
+    }
+}

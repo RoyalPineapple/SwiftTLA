@@ -2282,3 +2282,11 @@ extension TarjanSplitter: Swift.Sendable {
 
 extension TarjanSplitter: SwiftTLA._SaysOutputs {
 }
+
+extension TarjanSplitter {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`split`: return true
+        }
+    }
+}

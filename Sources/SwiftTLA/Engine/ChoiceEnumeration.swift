@@ -1531,3 +1531,13 @@ extension ChoiceEnumeration: Swift.Sendable {
 
 extension ChoiceEnumeration: SwiftTLA._SaysOutputs {
 }
+
+extension ChoiceEnumeration {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`ask`: return true
+        case .`endRun`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

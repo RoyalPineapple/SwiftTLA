@@ -2002,3 +2002,11 @@ extension AdmissionPolicy: Swift.Sendable {
 
 extension AdmissionPolicy: SwiftTLA._SaysOutputs {
 }
+
+extension AdmissionPolicy {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`decide`: return true
+        }
+    }
+}

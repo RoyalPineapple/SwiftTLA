@@ -2508,3 +2508,12 @@ extension LassoSearch: Swift.Sendable {
 
 extension LassoSearch: SwiftTLA._SaysOutputs {
 }
+
+extension LassoSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`find`: return true
+        case .`reuse`: return true
+        }
+    }
+}

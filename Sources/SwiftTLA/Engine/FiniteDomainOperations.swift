@@ -1749,3 +1749,16 @@ extension FiniteDomainOperations: Swift.Sendable {
 
 extension FiniteDomainOperations: SwiftTLA._SaysOutputs {
 }
+
+extension FiniteDomainOperations {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`enumerate`: return true
+        case .`finishEnumeration`: return true
+        case .`draw`: return true
+        case .`finishSample`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

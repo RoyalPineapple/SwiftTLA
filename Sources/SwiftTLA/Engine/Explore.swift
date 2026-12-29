@@ -3341,3 +3341,22 @@ extension Explore: Swift.Sendable {
 
 extension Explore: SwiftTLA._SaysOutputs {
 }
+
+extension Explore {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`start`: return true
+        case .`arrive`: return true
+        case .`constraint`: return true
+        case .`identity`: return true
+        case .`reviewMove`: return true
+        case .`probed`: return true
+        case .`observedGoals`: return true
+        case .`safety`: return true
+        case .`checkedStop`: return true
+        case .`evaluationFailed`: return true
+        case .`initialsDone`: return true
+        case .`expanded`: return true
+        }
+    }
+}

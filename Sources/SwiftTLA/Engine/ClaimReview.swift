@@ -1469,3 +1469,14 @@ extension ClaimReview: Swift.Sendable {
 
 extension ClaimReview: SwiftTLA._SaysOutputs {
 }
+
+extension ClaimReview {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`observedGoal`: return true
+        case .`safety`: return true
+        case .`probed`: return true
+        }
+    }
+}

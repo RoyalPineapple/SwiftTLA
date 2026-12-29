@@ -2267,3 +2267,15 @@ extension ReplayControl: Swift.Sendable {
 
 extension ReplayControl: SwiftTLA._SaysOutputs {
 }
+
+extension ReplayControl {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`answerShape`: return true
+        case .`answerBranch`: return true
+        case .`answerDispatch`: return true
+        case .`answerConfiguration`: return true
+        case .`answerSnapshot`: return true
+        }
+    }
+}

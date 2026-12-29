@@ -1681,3 +1681,11 @@ extension FairLoopSearch: Swift.Sendable {
 
 extension FairLoopSearch: SwiftTLA._SaysOutputs {
 }
+
+extension FairLoopSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`search`: return true
+        }
+    }
+}

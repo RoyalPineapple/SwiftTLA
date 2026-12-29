@@ -2400,3 +2400,18 @@ extension ArrivalReview: Swift.Sendable {
 
 extension ArrivalReview: SwiftTLA._SaysOutputs {
 }
+
+extension ArrivalReview {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`beginInitial`: return true
+        case .`arrive`: return true
+        case .`constraint`: return true
+        case .`identity`: return true
+        case .`reviewMove`: return true
+        case .`probed`: return true
+        case .`observedGoal`: return true
+        case .`safety`: return true
+        }
+    }
+}

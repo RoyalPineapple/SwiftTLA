@@ -2660,3 +2660,16 @@ extension ProjectionReview: Swift.Sendable {
 
 extension ProjectionReview: SwiftTLA._SaysOutputs {
 }
+
+extension ProjectionReview {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`scanInitial`: return true
+        case .`scanEdge`: return true
+        case .`answerTransition`: return true
+        case .`answerFairness`: return true
+        case .`answerFairBehavior`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

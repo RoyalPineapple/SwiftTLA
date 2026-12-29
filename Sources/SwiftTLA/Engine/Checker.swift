@@ -4945,3 +4945,30 @@ extension Checker: Swift.Sendable {
 
 extension Checker: SwiftTLA._SaysOutputs {
 }
+
+extension Checker {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`scopes`: return true
+        case .`start`: return true
+        case .`arrive`: return true
+        case .`constraint`: return true
+        case .`identity`: return true
+        case .`probed`: return true
+        case .`observedBoundary`: return true
+        case .`observedGoals`: return true
+        case .`safety`: return true
+        case .`evaluationFailed`: return true
+        case .`checkedStop`: return true
+        case .`initialsDone`: return true
+        case .`expanded`: return true
+        case .`stepped`: return true
+        case .`analyze`: return true
+        case .`observedLeaf`: return true
+        case .`observedPrefix`: return true
+        case .`checkedPrefix`: return true
+        case .`judged`: return true
+        case .`sealed`: return true
+        }
+    }
+}

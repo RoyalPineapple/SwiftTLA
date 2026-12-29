@@ -3446,3 +3446,18 @@ extension SystemScheduling: Swift.Sendable {
 
 extension SystemScheduling: SwiftTLA._SaysOutputs {
 }
+
+extension SystemScheduling {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`input`: return true
+        case .`accept`: return true
+        case .`refuse`: return true
+        case .`routeReturn`: return false
+        case .`answer`: return true
+        case .`enable`: return true
+        case .`disable`: return true
+        case .`pick`: return true
+        }
+    }
+}

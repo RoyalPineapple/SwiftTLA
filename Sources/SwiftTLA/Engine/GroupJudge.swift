@@ -1250,3 +1250,12 @@ extension GroupJudge: Swift.Sendable {
 
 extension GroupJudge: SwiftTLA._SaysOutputs {
 }
+
+extension GroupJudge {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`load`: return true
+        case .`judge`: return true
+        }
+    }
+}

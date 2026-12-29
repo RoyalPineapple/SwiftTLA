@@ -1780,3 +1780,17 @@ extension CandidateIndex: Swift.Sendable {
 
 extension CandidateIndex: SwiftTLA._SaysOutputs {
 }
+
+extension CandidateIndex {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`scan`: return true
+        case .`probe`: return true
+        case .`append`: return true
+        case .`rebuild`: return true
+        case .`place`: return true
+        case .`Terminating`: return true
+        }
+    }
+}

@@ -3394,3 +3394,13 @@ extension TemporalJudge: Swift.Sendable {
 
 extension TemporalJudge: SwiftTLA._SaysOutputs {
 }
+
+extension TemporalJudge {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`judge`: return true
+        case .`collected`: return true
+        case .`evaluated`: return true
+        }
+    }
+}

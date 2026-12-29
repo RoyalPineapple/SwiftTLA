@@ -1663,3 +1663,14 @@ extension ClaimInspection: Swift.Sendable {
 
 extension ClaimInspection: SwiftTLA._SaysOutputs {
 }
+
+extension ClaimInspection {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`begin`: return true
+        case .`goal`: return true
+        case .`safety`: return true
+        case .`probed`: return true
+        }
+    }
+}

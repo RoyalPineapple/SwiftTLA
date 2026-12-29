@@ -3353,3 +3353,11 @@ extension FairCycleSearch: Swift.Sendable {
 
 extension FairCycleSearch: SwiftTLA._SaysOutputs {
 }
+
+extension FairCycleSearch {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`find`: return true
+        }
+    }
+}
