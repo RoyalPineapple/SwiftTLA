@@ -44,6 +44,31 @@ struct LinkedRunTests {
         #expect(try hub.isIdle)
     }
 
+    @Test("A holder's value is delivered even when its receiver has no external candidate for it")
+    func selectedBinding() throws {
+        let summer = try HeldSummer.makeMachine()
+        let sent = HeldSummer.Subject.Action.sum(values: [2, 5])
+        #expect(try !summer.actionCandidates().contains(sent))
+        let input = try HeldSummer._deliveryInput(sent)
+        var accepted: [[Int]] = []
+        try Driver<HeldSummer>.visitDelivery(summer, box: 0, request: .init(ticket: nil, input: input), room: 1,
+            action: HeldSummer._deliveryAction, admits: { HeldSummer._deliveryAdmits($0, on: $1) },
+            reply: HeldSummer._stepResponse, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
+                guard case .step(let step, _, _, _) = event else {
+                    Issue.record("Unexpected delivery event")
+                    return
+                }
+                let moved = try step.members[0].member.machine(as: HeldSummer.Subject.self)
+                accepted.append(try moved._systemModelForStep().values)
+            }
+        #expect(accepted == [[2, 5]])
+
+        let receiver = DenseBudgetService()
+        #expect(!DenseBudgetService._deliveryAdmits(.inspect(sample: 0), on: receiver))
+        #expect(DenseBudgetService._deliveryAdmits(.inspect(sample: 600), on: receiver))
+        #expect(!DenseBudgetService._deliveryAdmits(.inspect(sample: 601), on: receiver))
+    }
+
     @Test("Installing an inserted copy keeps its supplied value without evaluating the trapping default")
     func installedCopy() async {
         await #expect(processExitsWith: .success) {
