@@ -81,11 +81,18 @@ struct PendingTurnTests {
         #expect(report.claims["hears"] == .reached)
         var machine = try PendingHearer.Interleaving.makeMachine()
         let turns = try machine.successors().map(\.action)
-        // The member's loud wait is a step, so it keeps the holder busy: the input waits.
-        #expect(turns.count == 1 && !turns.contains(.unlock), "\(turns)")
-        if let turn = turns.first { try machine.step(turn) }
-        // Once heard, another ping changes nothing in the holder, so it keeps no one busy: the input is open.
-        #expect(try machine.successors().map(\.action).contains(.unlock))
+        // A loud wait can still publish ping, and unlock can arrive before it.
+        try #require(turns.count == 2 && turns.first == .unlock, "\(turns)")
+        var unlocked = machine
+        try unlocked.step(.unlock)
+        let early = try unlocked._systemModel()
+        #expect(early.pinger.open && !early.heard)
+        let ping = try #require(turns.last)
+        try machine.step(ping)
+        let late = try machine._systemModel()
+        #expect(!late.pinger.open && late.heard)
+        // Repeating the ping changes nothing in the holder.
+        #expect(try machine.successors().map(\.action) == [.unlock])
     }
 
     @Test("A lone wait that outputs on one branch: a step while loud, a wait once quiet")
