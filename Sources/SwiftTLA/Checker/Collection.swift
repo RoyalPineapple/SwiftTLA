@@ -62,7 +62,12 @@ extension CheckerRun {
 /// occurrence outside those rows needs its own concrete action and target.
 package struct RunEvidence<M: StateMachine>: Sendable {
     struct Source: Sendable {
-        var permitted: Bool?
+        enum Admission: Sendable {
+            case checked(Bool)
+            // Only a supplemental holder awaiting expansion can own a readiness prefix.
+            indirect case pending(PendingSource<M>)
+        }
+        var admission: Admission?
         var started = false
         var complete = false
         var sawInput = false
@@ -131,7 +136,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         guard collecting else { return }
         guard id == sources.count else { throw ExplorationError.configurationMismatch }
         if !Self.projectsStoredValues { additional.append(machine) }
-        sources.append(.init(permitted: true))
+        sources.append(.init(admission: .checked(true)))
         if initial {
             startAnswers[machine.snapshot] = nil
         }
@@ -157,7 +162,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
                 let site = turns[index]
                 guard let actual = redirected[site.slot] else { continue }
                 let target = intern(actual)
-                sources[target].permitted = true
+                sources[target].admission = .checked(true)
                 extra.append(.init(action: rows.actions[site.slot - 1], target: target, permitted: true))
                 extraReceipts[extra.count] = rows.receipts[site.slot]
                 turns[index] = Site(inside: site.inside, slot: -extra.count)
@@ -185,7 +190,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         let mapped = other.sources.indices.map { intern(other.machine(at: $0)) }
         for (i, source) in other.sources.enumerated() {
             let id = mapped[i]
-            if sources[id].permitted == nil { sources[id].permitted = source.permitted }
+            if sources[id].admission == nil { sources[id].admission = source.admission }
             guard !sources[id].started, source.started else { continue }
             let start = turns.count
             for slot in source.turns {
@@ -219,7 +224,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         if let id = number(of: key) { return id }
         let id = sources.count
         additionalIDs[key] = id
-        sources.append(.init(permitted: startAnswers[key]))
+        sources.append(.init(admission: startAnswers[key].map(Source.Admission.checked)))
         additional.append(value)
         return id
     }
@@ -229,7 +234,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
             if initial { startAnswers[machine.snapshot] = holds }
         } else {
             let id = intern(machine)
-            sources[id].permitted = holds
+            sources[id].admission = .checked(holds)
         }
     }
 
@@ -240,9 +245,14 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     }
 
     mutating func holds(_ id: Int) throws -> Bool {
-        if let answer = sources[id].permitted { return answer }
-        let answer = try machine(at: id).satisfiesStateConstraint()
-        sources[id].permitted = answer
+        switch sources[id].admission {
+        case .checked(let answer): return answer
+        case .pending: return true
+        case nil: break
+        }
+        let source = PendingSource(machine(at: id))
+        let answer = try source.collect { try source.machine.satisfiesStateConstraint() }
+        sources[id].admission = answer && source.hasOwner ? .pending(source) : .checked(answer)
         return answer
     }
 
@@ -275,7 +285,8 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         defer { retainedSlot = 0 }
         // A self-loop moves the actor only if this occurrence sent an output.
         // Reading effects off the arrival could pick up an earlier turn.
-        if step.outputs.isEmpty && machine.snapshot == step.successor.snapshot { return }
+        guard SystemScheduling.isMove(changed: machine.snapshot != step.successor.snapshot,
+                                      said: !step.outputs.isEmpty) else { return }
         let site = scheduled ? step.inside : M._isInput(step.action) ? nil : sources[source].turnCount
         if collecting {
             turns.append(.init(inside: site, slot: retainedSlot))
@@ -294,8 +305,15 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     mutating func activity(_ id: Int, of machine: M) throws -> Source.Activity where M: LiveMachine {
         if let result = sources[id].activity { return result }
         if !sources[id].started {
+            let source: PendingSource<M>
+            if case .pending(let admitted) = sources[id].admission {
+                source = admitted
+                sources[id].admission = .checked(true)
+            } else {
+                source = PendingSource(machine)
+            }
             begin(id)
-            try PendingSource(machine).visit { outcome in
+            try source.visit { outcome in
                 observe(outcome, at: id, from: machine, permitted: nil)
                 return true
             }

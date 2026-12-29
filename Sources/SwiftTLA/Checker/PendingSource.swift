@@ -1,7 +1,7 @@
 /// The frontier owns only evidence demanded before the source was admitted.
 /// A skipped arrival drops its demand with the local entry. The checker removes
 /// an admitted entry from the queue before consuming its occurrences.
-struct PendingSource<Machine: StateMachine> {
+struct PendingSource<Machine: StateMachine>: Sendable {
     let machine: Machine
     private let binding: _AuthoredEnabledness.Binding?
 
@@ -9,6 +9,8 @@ struct PendingSource<Machine: StateMachine> {
         self.machine = machine
         binding = (machine as? any CollectingOwner)?.enablednessBinding(order: order)
     }
+
+    var hasOwner: Bool { binding != nil }
 
     var linkedIdle: (any LinkedIdleSource)? {
         guard case .owned(let owner) = binding else { return nil }

@@ -74,6 +74,34 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2, 1])
     }
 
+    @Test("A supplemental actor row resumes the state constraint’s exact poll", arguments: [false, true])
+    func supplementalActorReadiness(lateFault: Bool) throws {
+        var tree = ReadinessTree()
+        tree.arm(failAt: lateFault ? 1 : 2)
+        var root = CountedTree(tree: tree, excluded: false)
+        root.requiresEnabledPoll = true
+        let machine = try Machine._ownedProjection(root, binding: .root)
+        var evidence = RunEvidence<Machine>()
+        let allowed = try evidence.permitted(machine)
+        let id = try #require(allowed)
+        #expect(root.attempts == [1])
+        #expect(root.firstWitness == binding(0))
+        do {
+            let graph = try CheckerRun.actor(from: [id], maximumStates: 2, evidence: &evidence)
+            #expect(!lateFault)
+            #expect(graph.graph.count == 1 && graph.graph.targets.isEmpty)
+            #expect(root.attempts == [1, 1, 2])
+            _ = try CheckerRun.actor(from: [id], maximumStates: 2, evidence: &evidence)
+            #expect(root.attempts == [1, 1, 2])
+        } catch let failure as MachineActionEvaluationFailure<Int> {
+            #expect(lateFault && failure.action == 1)
+            guard case .assertionFailed = failure.reason else { throw failure }
+            #expect(evidence.incomplete)
+            #expect(root.attempts == [1, 1])
+        }
+        #expect(root.answers == [true])
+    }
+
     @Test("Silent polls prevent sampled deadlock without adding a draw", arguments: [1, 55])
     func sampledSilentPolls(seed: Int) throws {
         let initial = try start()
@@ -508,6 +536,7 @@ private struct CountedTree: _LinkedComposable {
     static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws {
         try visitor.setting { _ownedIdentity($0.tree) }
         try visitor.setting { $0.excluded }
+        try visitor.setting { $0.requiresEnabledPoll }
     }
 
     var tree: ReadinessTree
@@ -520,6 +549,7 @@ private struct CountedTree: _LinkedComposable {
     private let reads = Locked<[Bool]>([])
     var answers: [Bool] { reads.withLock { $0 } }
     let excluded: Bool
+    var requiresEnabledPoll = false
 
     init(tree: ReadinessTree, excluded: Bool) {
         self.tree = tree
@@ -617,7 +647,10 @@ private enum Polling: SystemSpecification {
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] {
         // The rejected root still owes its selected safety predicate.
-        [("admit", .fields, { !$0.excluded })]
+        [("admit", .fields, { value in
+            guard !value.excluded else { return false }
+            return try !value.requiresEnabledPoll || value.enabled(1)
+        })]
     }
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
