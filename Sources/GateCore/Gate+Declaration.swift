@@ -17,7 +17,7 @@ extension ModelReader {
         if let result {
             checked.bindSites(of: result.member, local: resolvedSites)
             checked.effects = result.effects
-            checked.inputCommitments = Gate.inputCommitments(result.model)
+            checked.bindSteps(of: result.model)
         }
         checked.libraryBodies = libraryBodies
         checked.serviceSteps = serviceSteps
@@ -26,46 +26,6 @@ extension ModelReader {
 }
 
 extension Gate {
-    /// The closed owner includes synchronous calls and the handlers they trigger.
-    /// A stored assertion can fail after Swift has returned. Keep the whole attempt
-    /// private whenever the selected operation could produce one.
-    static func inputCommitments(_ model: Model) -> [(name: String, inPlace: Bool)] {
-        func local(_ field: Model.Field.Storage) -> Bool {
-            switch field {
-            case .linked, .queue: false
-            case .owned(let parts): parts.allSatisfy(local)
-            case .state, .position, .carried, .effects: true
-            }
-        }
-        let closed = model.pools.isEmpty && model.fields.allSatisfy { local($0.storage) }
-        let authored = authoredSteps(of: model)
-        let turns = Set(model.processes.flatMap(\.steps))
-        var order: [String] = []
-        var safe: [String: Bool] = [:]
-        for index in model.actions.indices where !turns.contains(index) {
-            let action = model.actions[index]
-            let name = action.name.unescapedSwift
-            if safe[name] == nil { order.append(name) }
-            safe[name] = (safe[name] ?? closed)
-                && action.body.allSatisfy { $0.assertionSites.isEmpty }
-                && StmtReader.firstRequest(in: action.body) == nil
-                && !StmtReader.picks(action.body)
-                && StmtReader.canRunInPlace(authored(action.body))
-        }
-        return order.map { ($0, safe[$0] == true) }
-    }
-
-    private static func authoredSteps(of model: Model) -> ([Stmt]) -> [Stmt] {
-        // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
-        // the author's struct's, so a refusal after it still leaves the struct unchanged.
-        let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
-        func authored(_ body: [Stmt]) -> [Stmt] {
-            guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
-            return Array(body.dropFirst())
-        }
-        return authored
-    }
-
     /// The process and site ordinals are local to the defining role. The action
     /// index addresses the checked body, including calls and synchronous handlers.
     package struct OwnerSite: Sendable {
@@ -144,98 +104,80 @@ extension Gate {
         /// Its own storage ordinals belong only to the generated layout.
         package private(set) var resolvedOwner: Model?
 
-        /// A method without a resolved body must keep the machine's rollback copy.
-        /// If a method is reached in several contexts, all of them must be safe.
-        package var inPlaceSteps: Set<String> {
-            stepsInPlace(picking: false)
-        }
+        /// Any missing body keeps rollback isolation. An unknown input can make a choice.
+        package private(set) var inPlaceSteps: Set<String> = []
+        package private(set) var pickingSteps: Set<String> = []
+        package private(set) var choosingInputs: Set<String>?
+        package private(set) var quietSteps: Set<String> = []
+        package private(set) var stillSteps: Set<String> = []
+        package private(set) var writtenFields: [String: Set<String>] = [:]
 
-        /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
-        /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
-        /// the refused run wrote nothing (`_pickInPlace`).
-        package var pickingSteps: Set<String> { stepsInPlace(picking: true) }
-
-        /// Any input may be called synchronously by a holder. Unlike pickingSteps,
-        /// this must include bodies whose writes need isolation on refusal.
-        package var choosingInputs: Set<String>? {
-            guard let checked = model ?? resolvedOwner else { return nil }
-            let turns = Set(processes.flatMap(\.steps))
-            return Set(checked.actions.indices.compactMap { index in
-                let action = checked.actions[index]
-                return !turns.contains(index) && StmtReader.picks(action.body) ? action.name.unescapedSwift : nil
-            })
-        }
-
-        /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
-        /// that make none.
-        private func stepsInPlace(picking: Bool) -> Set<String> {
-            guard let model = model ?? resolvedOwner else { return [] }
-            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            let authored = Gate.authoredSteps(of: model)
-            return Set(methods.compactMap { name, actions in
-                actions.contains { StmtReader.picks($0.body) } == picking
-                    && actions.allSatisfy { action in
-                        let body = authored(action.body)
-                        return StmtReader.canRunInPlace(body, allowingPicks: picking)
-                    } ? name : nil
-            })
-        }
-
-        /// Methods that change no field and say nothing: every write in their bodies is to where the process stands, or
-        /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
-        /// stutter, no step: it changes nothing a check can see.
-        package var stillSteps: Set<String> {
-            guard let model = model ?? resolvedOwner else { return [] }
-            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            let authored = Gate.authoredSteps(of: model)
-            let positions = Set(model.fields.indices.filter { model.fields[$0].storage == .position }.map(FieldID.init))
-            func still(_ body: [Stmt]) -> Bool {
-                body.allSatisfy { statement in
-                    switch statement {
-                    case .assign(let field, _, _): positions.contains(field)
-                    // A request to a service acts outside the model, so a step that makes one is a step.
-                    case .send, .request: false
-                    case .branch(_, let then, let otherwise, _): still(then) && still(otherwise)
-                    case .when, .assertion, .local, .pick: true
-                    }
+        /// All sites of a method must agree on what Swift can do without a trial or a comparison.
+        /// Inspect the checked step, including synchronous handlers, once for all of those decisions.
+        fileprivate mutating func bindSteps(of model: Model) {
+            func local(_ field: Model.Field.Storage) -> Bool {
+                switch field {
+                case .linked, .queue: false
+                case .owned(let parts): parts.allSatisfy(local)
+                case .state, .position, .carried, .effects: true
                 }
             }
-            return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
-        }
-
-        /// For each method that sends nothing and writes only the author's own stored fields and its outputs, the names of
-        /// the fields it may write. A turn of one that leaves its process where it stood is a stutter exactly when those
-        /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
-        /// said (`stillSteps` need no comparison).
-        package var writtenFields: [String: Set<String>] {
-            guard let model = model ?? resolvedOwner else { return [:] }
-            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            let authored = Gate.authoredSteps(of: model)
-            func writes(_ body: [Stmt]) -> Set<FieldID>? {
-                var fields: Set<FieldID> = []
-                for statement in body {
-                    switch statement {
-                    case .assign(let field, _, _): fields.insert(field)
-                    case .send: return nil
-                    case .branch(_, let then, let otherwise, _):
-                        guard let one = writes(then), let other = writes(otherwise) else { return nil }
-                        fields.formUnion(one.union(other))
-                    case .when, .assertion, .local, .pick, .request: break
+            let closed = model.pools.isEmpty && model.fields.allSatisfy { local($0.storage) }
+            let turns = Set(model.processes.flatMap(\.steps))
+            var commitments: [String: Bool] = [:]
+            choosingInputs = []
+            let methods = Dictionary(grouping: model.actions.indices) { model.actions[$0].name.unescapedSwift }
+            for (name, indices) in methods {
+                var inPlace = true, picking = false, still = true, ownWrites = true
+                var writes: Set<String> = []
+                var quiet = header?.isSystem == false && effects?.operations[name]?.outputs == 0
+                for index in indices {
+                    var picks = false, requests = false, asserts = false
+                    func visit(_ body: [Stmt]) {
+                        for statement in body {
+                            switch statement {
+                            case .assign(let field, _, _):
+                                let slot = model.fields[field.index]
+                                if slot.storage == .position { continue }
+                                still = false
+                                switch slot.storage {
+                                case .effects: quiet = false
+                                case .state: writes.insert(slot.name.unescapedSwift)
+                                default: ownWrites = false
+                                }
+                            case .send: still = false; quiet = false; ownWrites = false
+                            case .request: still = false; quiet = false; requests = true
+                            case .branch(_, let yes, let no, _): visit(yes); visit(no)
+                            case .pick: picks = true
+                            case .assertion: asserts = true
+                            case .when, .local: break
+                            }
+                        }
                     }
+                    // The initial reset belongs to the machine. A refusal after it has not changed the author.
+                    var body = model.actions[index].body
+                    if case .assign(let field, _, _)? = body.first, model.fields[field.index].storage == .effects {
+                        body.removeFirst()
+                    }
+                    visit(body)
+                    let safe = StmtReader.canRunInPlace(body, allowingPicks: picks)
+                    picking = picking || picks
+                    inPlace = inPlace && safe
+                    guard !turns.contains(index) else { continue }
+                    if picks { choosingInputs?.insert(name) }
+                    // The checker can see a captured assertion after the Swift call returns.
+                    commitments[name] = (commitments[name] ?? closed) && safe && !asserts && !requests && !picks
                 }
-                return fields
+                if inPlace {
+                    if picking { pickingSteps.insert(name) } else { inPlaceSteps.insert(name) }
+                }
+                if quiet { quietSteps.insert(name) }
+                if still { stillSteps.insert(name) }
+                if ownWrites { writtenFields[name] = writes }
             }
-            return methods.reduce(into: [:]) { written, method in
-                var names: Set<String> = []
-                for action in method.value {
-                    guard let fields = writes(authored(action.body)) else { return }
-                    for field in fields where model.fields[field.index].storage != .position
-                        && model.fields[field.index].storage != .effects {
-                        guard model.fields[field.index].storage == .state else { return }
-                        names.insert(model.fields[field.index].name.unescapedSwift)
-                    }
-                }
-                written[method.key] = names
+            for index in model.actions.indices where !turns.contains(index) {
+                let name = model.actions[index].name.unescapedSwift
+                if let safe = commitments.removeValue(forKey: name) { inputCommitments.append((name, safe)) }
             }
         }
 
@@ -320,6 +262,11 @@ extension Gate {
                     result.processes[index].plan = plan
                 }
             }
+            result.inPlaceSteps = inPlaceSteps
+            result.pickingSteps = pickingSteps
+            result.choosingInputs = choosingInputs
+            result.stillSteps = stillSteps
+            result.writtenFields = writtenFields
             result.resolvedOwner = model
             result.sites = sites
             result.enabledSites = enabledSites.filter { $0.site.path.isEmpty }

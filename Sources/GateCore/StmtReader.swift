@@ -92,17 +92,6 @@ struct StmtReader {
         return lateWhen(body, &progress, inPlace: true, allowingPicks: allowingPicks) == nil
     }
 
-    /// Whether `body` makes a choice (`#oneOf`), in any branch.
-    static func picks(_ body: [Stmt]) -> Bool {
-        body.contains { statement in
-            switch statement {
-            case .pick: return true
-            case .branch(_, let then, let otherwise, _): return picks(then) || picks(otherwise)
-            default: return false
-            }
-        }
-    }
-
     /// Why `body` cannot run in place, if it cannot.
     static func inPlaceRefusal(_ body: [Stmt]) -> Refusal? {
         var progress = Progress()
