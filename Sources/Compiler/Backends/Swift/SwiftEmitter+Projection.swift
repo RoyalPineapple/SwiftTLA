@@ -67,6 +67,14 @@ extension SwiftEmitter {
             domains += held
             return []
         }
+        if member {
+            domains.append(DeclSyntax(stringLiteral: """
+            @_documentation(visibility: internal)
+            public static var _formalFieldNames: [Swift.String] {
+                \(formalTokens).map { $0.description }
+            }
+            """))
+        }
         let visits = member ? "try SwiftTLA._visitHeldProjection(snapshot, into: &sink\(arrivals))"
             : calls.joined(separator: "\n")
         var sinkType = "__SwiftTLAProjectionSink"

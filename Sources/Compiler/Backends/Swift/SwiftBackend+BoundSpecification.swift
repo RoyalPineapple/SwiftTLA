@@ -30,6 +30,8 @@ extension SwiftBackend {
                         """
                 stored = "try models.stored(0, as: \(receiver)._checkerSubject, model.\(role))"
             }
+            let fields = try boundFields(binding)
+            let names = fields.names.map { String(reflecting: $0) }.joined(separator: ", ")
             let spec = """
                 \(settings.declaration)
                 public enum _SwiftTLASystem: \(binding.receiverRole)Operations {
@@ -54,6 +56,7 @@ extension SwiftBackend {
                     \(try boundClaims(binding))
 
                     public static let members: [SwiftTLA.SystemMember<Self>] = [\(child)]
+                    public static var _ownerFieldNames: [Swift.String] { [\(names)] }
                     public static var _ownerRecord: (@Sendable (Model) throws -> SwiftTLA.TLAValue)? { { $0._linkedFormal } }
                     public static func store(_ model: Model, into models: SwiftTLA.SystemModels) throws -> [SwiftTLA.SystemMemberState] {
                         [\(stored)]
@@ -74,7 +77,6 @@ extension SwiftBackend {
                     public static var _actionConstraints: [SwiftTLA.SystemActionConstraint<Model>] { [] }
                 }
                 """
-            let fields = try boundFields(binding)
             return (spec, fields.walk, try boundValue(binding, identity: fields.identity))
         }
     }

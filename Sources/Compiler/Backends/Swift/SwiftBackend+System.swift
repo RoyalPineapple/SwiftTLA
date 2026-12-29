@@ -1207,6 +1207,9 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
+            public static var _ownerFieldNames: [Swift.String] {
+                \(compiled == nil ? "[]" : "Model.__swifttlaFormalProjectionTokens.map { $0.description }")
+            }
             \(ownerFairnessSource(system, compiled: compiled))
             \(hasTurnBindings ? """
                 public static func _visitOwnerBindings<_E: Error>(_ _model: Model, _ _visit: (SwiftTLA._OwnedTurn) throws(_E) -> Void) throws(_E) {
