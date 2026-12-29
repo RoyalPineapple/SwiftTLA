@@ -236,7 +236,7 @@ The slip stays on the rail until the cook finishes it, and then the cook takes t
 
 The kitchen never touches a buzzer. It only reads the number off the slip.
 
-The counter and kitchen share [`MenuItem` and `Buzzer`](Sources/DeliMenu/Menu.swift). Sharing those types takes a [compiler plugin](Sources/MenuPlugin/Plugin.swift) and a [macro declaration](Sources/02/MenuModel.swift) in the target that uses it. The [example package](Package.swift) wires them together.
+The counter and kitchen share [`MenuItem` and `Buzzer`](Sources/DeliMenu/Menu.swift). Both types are marked `@TLAShared`. Each chapter imports `DeliMenu` and uses `@TLAModel` as before. The [package](Package.swift) applies `SwiftTLAGate` to each chapter so the checker can read the menu declarations too.
 
 ## Ready
 

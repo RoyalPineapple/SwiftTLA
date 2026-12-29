@@ -507,7 +507,7 @@ The clerk unplugs the sign. On the counter is a charging rack with three buzzers
 
 ## Run the examples
 
-All four chapters are test targets in [one Swift package](Package.swift). The package builds the [shared menu](Sources/DeliMenu/Menu.swift) and its [compiler plugin](Sources/MenuPlugin/Plugin.swift) for you.
+All four chapters are test targets in [one Swift package](Package.swift). Chapters 2 through 4 import the [shared menu](Sources/DeliMenu/Menu.swift) from the package’s `DeliMenu` target.
 
 I ran the examples on an M2 Max. The first combined check uses a debug build. The larger models use release builds. Timings are for the Swift tests, including the checker process, after the build finished. From the repository root, run one combined check per chapter with these commands.
 

@@ -1,31 +1,22 @@
 // swift-tools-version: 6.0
 import PackageDescription
-import CompilerPluginSupport
 
 let package = Package(
     name: "TheInfiniteDeli",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(name: "SwiftTLA", path: "../.."),
-        .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0")
+        .package(name: "SwiftTLA", path: "../..")
     ],
     targets: [
         .target(name: "DeliMenu", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
-        ]),
-        .macro(name: "MenuPlugin", dependencies: [
-            "DeliMenu",
-            .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"),
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ])
     ]
 )
 
 for chapter in ["01", "02", "03", "04"] {
-    let menu: [Target.Dependency] = chapter == "01" ? [] : ["DeliMenu", "MenuPlugin"]
+    let menu: [Target.Dependency] = chapter == "01" ? [] : ["DeliMenu"]
     package.targets.append(.testTarget(
         name: "Chapter" + chapter,
         dependencies: menu + [
