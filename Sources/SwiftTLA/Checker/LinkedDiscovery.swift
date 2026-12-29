@@ -382,35 +382,44 @@ func discoverMember<M: SystemMemberMachine>(
 ) throws -> LinkedGraph {
     guard !M.hasActionConstraint, M.hasStateConstraintForReport != true,
           M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty, M._systemCopyRoles.isEmpty else { throw LinkedPlanError.unsupported }
+    guard limit > 0 else { throw LinkedPlanError.incomplete }
+    var collector = try CheckerRun(concreteLimit: limit)
     var states: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
     func admit(_ state: SystemMemberState) throws -> Int {
         let machine = try state.machine(as: M.self)
         guard machine.hasSameConfiguration(as: first) else { throw LinkedPlanError.unsupported }
         let key = try children.project(state)
-        if let id = ids[key] { return id }
-        guard states.count < limit else { throw LinkedPlanError.incomplete }
-        let id = states.count
-        ids[key] = id
-        states.append(state)
-        keys.append(key)
+        let before = states.count
+        let id: Int
+        do {
+            id = try collector.admit(state, key: key, states: &states, index: &ids)
+        } catch ExplorationError.stateLimitExceeded {
+            throw LinkedPlanError.incomplete
+        }
+        if id == before { keys.append(key) }
         return id
     }
-    let starts = try Set(node.starts.map(admit))
+    var starts = Set<Int>()
     var rows: [LinkedGraph.Row] = []
     var names: [FormalActionCall: M.Action] = [:]
-    while rows.count < states.count {
+    let end = try CheckerRun.collect(node.starts, ask: { try collector.ask($0) }, initial: { start in
+        starts.insert(try admit(start))
+        return nil
+    }, expand: { source, probe in
         try LaneCancellation.check()
-        let state = states[rows.count]
+        guard !probe, source == rows.count, states.indices.contains(source) else { throw LinkedPlanError.invalid }
+        let state = states[source]
         let machine = try state.machine(as: M.self)
-        var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
+        var observation = try node.observe(state)
         var edges = [LinkedGraph.Edge]()
         try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
-                        names: &names, refused: &row.observation.refused) { label, next in
+                        names: &names, refused: &observation.refused) { label, next in
             edges.append(.init(label: label, target: try admit(next)))
         }
-        row.edges = edges
-        rows.append(row)
-    }
+        rows.append(.init(observation: observation, edges: edges))
+        return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+    })
+    guard case .finished(.exhausted) = end else { throw LinkedPlanError.incomplete }
     return LinkedGraph(starts: starts, rows: rows, complete: true)
 }
 
