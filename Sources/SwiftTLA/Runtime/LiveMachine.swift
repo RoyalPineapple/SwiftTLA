@@ -124,8 +124,8 @@ struct MachineRun<Machine: LiveMachine> {
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
     let picker: ChoicePicker?
-    /// The requests the model's processes send to services, and the replies. A service call's step waits until its
-    /// reply is here; a machine with no gateway never gets one.
+    /// Mounted members use the supplied gateway for synchronous requests.
+    /// Only standalone service callers can suspend for an asynchronous reply.
     let services: ServiceCalls?
 
     init(picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
@@ -186,32 +186,19 @@ struct MachineRun<Machine: LiveMachine> {
         if changing { try schedule.reconcile(roster.addresses) }
         return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
-            var consumed: Set<String> = []
-            func choose() throws -> MachineStep<Machine>? {
-                try _AuthoredAssertions.$live.withValue(true) {
+            do {
+                let move = try _AuthoredAssertions.$live.withValue(true) {
                     try Self.pick(using: picker) { accept in
                         try machine.visitSite(number, for: nil, services: services) { event in
                             guard case .step(let move) = event, move.visible else { return true }
-                            let replies = services?.completionSites ?? []
                             guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
-                                                          said: !replies.isEmpty || !move.outputs.isEmpty) else { return true }
+                                                          said: !move.outputs.isEmpty) else { return true }
                             guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
-                            let more = try accept(move)
-                            consumed = replies
-                            return more
+                            return try accept(move)
                         }
                     }
                 }
-            }
-            do {
-                let move: MachineStep<Machine>?
-                if let services {
-                    move = try services.reading(number, choose).0
-                } else {
-                    move = try choose()
-                }
                 guard let move else { return nil }
-                services?.taken(consumed)
                 return (move.successor, move.outputs)
             } catch let failure as MachineActionEvaluationFailure<Machine.Action> { throw failure.reason }
         }

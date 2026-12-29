@@ -240,14 +240,6 @@ public final class ServiceCalls: Sendable {
         return try (body(), state.withLock(\.read))
     }
 
-    /// A site can try several family bindings. Only reads by the binding
-    /// that actually commits are consumed, even when it makes no visible write.
-    func beginBinding() {
-        state.withLock { $0.read.removeAll(keepingCapacity: true) }
-    }
-
-    var completionSites: Set<String> { state.withLock(\.read) }
-
     func taken(_ replies: Set<String>) {
         guard !replies.isEmpty else { return }
         state.withLock { state in
