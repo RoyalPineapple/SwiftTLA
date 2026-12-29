@@ -462,13 +462,10 @@ struct OneStepBodyTests {
                 #expect(turn.index == index)
                 #expect(turn.method == names[index])
             }
-            // `_step`, which `step` runs with a picker, reaches the successor functions through the one action
-            // router, as the checker does.
+            // Strict dispatch selects an occurrence from the same router as exploration.
             let step = try #require(machine.functions["_step"])
-            let apply = try #require(machine.functions["_applySelected"])
             let outcome = try #require(machine.functions["_sendOutcome"])
-            #expect(MachineFunctions.calls(step, "_applySelected", on: nil, firstArgument: ["action"]))
-            #expect(MachineFunctions.calls(apply, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
+            #expect(MachineFunctions.calls(step, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
             #expect(MachineFunctions.calls(outcome, "_visitOutcomes", on: nil, firstArgument: ["for", ":", "action"]))
             let routers = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
                 $0.name.text == "_visitOutcomes" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
