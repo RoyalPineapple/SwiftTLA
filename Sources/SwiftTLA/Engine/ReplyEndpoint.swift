@@ -85,9 +85,21 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         requests.removeValue(forKey: ticket)
     }
 
-    mutating func consume(_ call: LeasePool.Call) throws(Refusal) -> LeasePool.Disposition {
-        _ = try replies.resume(call)
-        return try calls.consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
+    /// Deliver the saved answer and its lifetime decision together. A
+    /// caller never selects or reconstructs the value from another queue.
+    struct Receipt: Sendable {
+        let value: Answer
+        let disposition: LeasePool.Disposition
+
+        static func expression(`value` _field0: some SwiftTLA.TypedExpression<Answer>, `disposition` _field1: some SwiftTLA.TypedExpression<LeasePool.Disposition>) -> SwiftTLA.Expr<Self> where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "value", value: _field0.stateExpr), .init(name: "disposition", value: _field1.stateExpr)])))
+        }
+    }
+
+    mutating func consume(_ call: LeasePool.Call) throws(Refusal) -> Receipt {
+        let completion = try replies.resume(call)
+        let result = try calls.consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
+        return Receipt(value: completion.value, disposition: result)
     }
 
     var accounted: Bool {
@@ -161,7 +173,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         case retire
         case close
         case complete
-        case consume(LeasePool.Disposition)
+        case consume(Receipt)
     }
 
     @discardableResult
@@ -214,7 +226,63 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ReplyEndpoint", "831b8a1e4d12cc69")
+        ("ReplyEndpoint", "921a6222e3aa513e")
+    }
+}
+
+extension ReplyEndpoint.Receipt: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, SwiftTLA.TypedExpression, SwiftTLA.StateExprConvertible, Swift.Hashable, Swift.Equatable where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+    static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`value`, rhs.`value`) && SwiftTLA._formalValuesEqual(lhs.`disposition`, rhs.`disposition`)
+    }
+    static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x55c9eaf005692285, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`disposition`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`value`, into: &hasher)
+    }
+    static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x55c9eaf005692285)
+    }
+    static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`value` {
+        return "value"
+    }
+    if keyPath == \Self.`disposition` {
+        return "disposition"
+    }
+        return nil
+    }
+    static var defaultValue: Self {
+        Self(value: Self._formalRecordDefault(for: \Self.`value`), disposition: Self._formalRecordDefault(for: \Self.`disposition`))
+    }
+    static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "value", shape: Self._formalRecordShape(for: \Self.`value`)), .init(name: "disposition", shape: Self._formalRecordShape(for: \Self.`disposition`))])
+    }
+    var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("value", self.`value`.tlaValue), .init("disposition", self.`disposition`.tlaValue)]))
+    }
+    init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 2,
+    record.fields[0].name.utf8.elementsEqual("disposition".utf8),
+    record.fields[1].name.utf8.elementsEqual("value".utf8),
+    let raw0 = record.value(named: "value"), let value0 = Self._formalRecordValue(raw0, for: \Self.`value`),
+    let raw1 = record.value(named: "disposition"), let value1 = Self._formalRecordValue(raw1, for: \Self.`disposition`) else {
+        return nil
+    }
+        self.init(value: value0, disposition: value1)
+    }
+    static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`value` == rhs.`value` && lhs.`disposition` == rhs.`disposition`
+    }
+    func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`value`)
+    hasher.combine(`disposition`)
     }
 }
 
