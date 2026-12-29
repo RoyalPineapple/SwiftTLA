@@ -4,6 +4,31 @@ import Testing
 /// A step reserves room for what its owned members' handlers send, so `#check` finds the 10 states of TLC's graph of H8's export (soundness/review-710/H8-main.md), not 11.
 @Suite("A step reserves room for the sends of its owned members' handlers")
 struct RoomForHandlerSendsTests {
+    /// The two alternative destinations resolve to one FIFO. The following
+    /// unconditional send makes the bound two, neither one nor three.
+    @Test func carriedHandlerNeedsExactlyTwoPhysicalSlots() throws {
+        typealias Subject = H8_Aliased.Subject
+        let drain = 1, receive = 2, heard = 3, emit = 4
+        func take(_ state: Subject, _ site: Int) throws -> Subject {
+            let steps = try state.siteBindings(site)
+            try #require(steps.count == 1)
+            return steps[0].member
+        }
+        let start = try Subject.makeMachine()
+        let sent = try #require(try start.successors().first).machine
+        let pending = try take(take(sent, receive), emit)
+        #expect(pending.snapshot.physicalQueues[0].pending.count == 2)
+        #expect(try pending.siteBindings(heard).isEmpty)
+        let first = try take(take(pending, drain), heard)
+        #expect(first.snapshot.physicalQueues[0].pending.count == 3)
+        let blocked = try take(first, drain)
+        #expect(try blocked.siteBindings(heard).isEmpty)
+        let second = try take(take(blocked, drain), heard)
+        #expect(second.snapshot.physicalQueues[0].pending.count == 3)
+        let settled = try take(take(take(second, drain), drain), drain)
+        #expect(try settled.successors().isEmpty)
+    }
+
     @Test func checkFindsTLCsStates() throws {
         let graph = try CompiledShape(H8.Subject.self, "H8").graph(nil)
         #expect(graph.states.count == 10, "#check: \(graph.states.count) states, TLC 10")

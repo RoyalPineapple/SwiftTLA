@@ -130,3 +130,37 @@ struct UndersizedHandler {
 
     @Invariant var neverStarted: Bool { worker.count == 0 }
 }
+
+@TLAModel
+struct H8_Relay {
+    @Linked var left: H8_Svc
+    @Linked var right: H8_Svc
+    @Linked(capacity: 2) var emitter = H8_Member()
+
+    @Action mutating func go() throws { try $emitter.send(.run(f: true)) }
+
+    @Outputs(of: \Self.$emitter)
+    private mutating func heard(_ output: H8_Member.Output) throws {
+        switch output {
+        case .a: try $left.send(.ping)
+        case .b: try $right.send(.ping)
+        case .c: break
+        }
+        try $left.send(.ping)
+    }
+}
+
+@TLAModel
+struct H8_Aliased {
+    @Linked(capacity: 3) var sink = H8_Svc()
+    @Linked var relay = H8_Relay(left: \Self.$sink, right: \Self.$sink)
+    private(set) var started = false
+
+    @Action mutating func start() throws {
+        try #when(!started)
+        started = true
+        try $sink.send(.ping)
+        try $sink.send(.ping)
+        try $relay.send(.go)
+    }
+}
