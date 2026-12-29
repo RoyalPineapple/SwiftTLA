@@ -40,10 +40,7 @@ struct StoredReplayCorruptionTests {
         return machine
     }
 
-    private func reject(_ machine: PathSearch, changing edit: (inout PathSearch) -> Void) throws {
-        var state = machine
-        edit(&state)
-        let forged = try PathSearch._machineForRefinement(state, carrying: machine.snapshot._swiftTLACarried)
+    private func reject(_ forged: PathSearch) throws {
         let failures = try forged.violatedInvariants(checking: [.pathFollowsMoves], atLevel: 1)
         #expect(failures == [.pathFollowsMoves])
     }
@@ -54,16 +51,22 @@ struct StoredReplayCorruptionTests {
             try machine.step(.write)
             try #require(machine.path == [item.graph.count] && machine.walker == 1)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-            try reject(machine) { $0.via[item.graph.count - 1] = item.forged }
+            var forgedSlots = machine.via
+            forgedSlots[item.graph.count - 1] = item.forged
+            try reject(machine.replacing(via: forgedSlots))
 
             try machine.step(.write)
             try #require(machine.path == item.path && machine.walker == 0)
             try #require(machine.via[item.graph.count - 1] == item.slot)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-            try reject(machine) { $0.via[item.graph.count - 1] = item.forged }
-            try reject(machine) { $0.keeping[item.slot - 1] = false }
-            try reject(machine) { $0.within[item.graph.count - 1] = false }
-            try reject(machine) { $0.path.insert(1, at: 0) }
+            try reject(machine.replacing(via: forgedSlots))
+            var keeping = machine.keeping
+            keeping[item.slot - 1] = false
+            try reject(machine.replacing(keeping: keeping))
+            var within = machine.within
+            within[item.graph.count - 1] = false
+            try reject(machine.replacing(within: within))
+            try reject(machine.replacing(path: [1] + machine.path))
         }
     }
 
@@ -76,7 +79,7 @@ struct StoredReplayCorruptionTests {
             shorterStops: original.shorterStops, stopOnViolation: original.stopOnViolation,
             stopOnReachability: original.stopOnReachability, retainGraph: original.retainGraph,
             temporalClaims: original.temporalClaims, explore: original.explore, paths: original.paths,
-            replay: mutated, claim: original.claim, acceptsFinite: original.acceptsFinite,
+            replay: mutated, judge: original.judge, claim: original.claim, acceptsFinite: original.acceptsFinite,
             checksMoves: original.checksMoves, boundaryVisit: original.boundaryVisit,
             boundarySource: original.boundarySource, visits: original.visits,
             projected: original.projected, graph: original.graph,
@@ -158,12 +161,12 @@ struct StoredReplayCorruptionTests {
             let owner = try pending(item)
             #expect(owner.replay.asksOnlyMoves)
             #expect(owner.confirmationMatchesGraph)
-            var state = Replay._heldMachine(owner.replay).state
+            let state = owner.replay
             let trace = state.trace
             var slots = trace.edges
             slots[state.step] = item.forged
-            state.trace = Trace(path: trace.path, loop: trace.loop, edges: slots)
-            let corrupted = replacingReplay(in: owner, with: Replay(_swiftTLALoading: state))
+            let forged = try state.replacing(trace: Trace(path: trace.path, loop: trace.loop, edges: slots))
+            let corrupted = replacingReplay(in: owner, with: forged)
             // The very same positive, well-shaped ordinal passes the old local
             // claim. The compositional invariant must kill this mutation.
             #expect(corrupted.replay.asksOnlyMoves)
@@ -174,22 +177,36 @@ struct StoredReplayCorruptionTests {
     @Test func aQuestionMustUseTheAdjacentPairInTheSuppliedTrace() throws {
         let item = try #require(cases.first)
         let owner = try pending(item)
-        var state = Replay._heldMachine(owner.replay).state
+        let state = owner.replay
         let trace = state.trace
         try #require(trace == Trace(path: [1, 2], loop: [2], edges: [1, 0]))
         // Change just the last prefix state. The requested head no longer names slot 1,
         // and the loop does not close on the end of the prefix.
-        state.trace = Trace(path: [1, 1], loop: trace.loop, edges: trace.edges)
-        let disconnected = Replay(_swiftTLALoading: state)
+        let disconnected = try state.replacing(trace: Trace(path: [1, 1], loop: trace.loop, edges: trace.edges))
         #expect(!disconnected.asksOnlyMoves)
         #expect(!replacingReplay(in: owner, with: disconnected).confirmationMatchesGraph)
-        state.trace = Trace(path: [1, 1], loop: [1], edges: trace.edges)
-        let forged = Replay(_swiftTLALoading: state)
+        let forged = try state.replacing(trace: Trace(path: [1, 1], loop: [1], edges: trace.edges))
         #expect(forged.asksOnlyMoves)
         #expect(!replacingReplay(in: owner, with: forged).confirmationMatchesGraph)
-        state.trace = trace
-        state.step = 1
-        let stutter = Replay(_swiftTLALoading: state)
+        let stutter = try state.replacing(step: 1)
         #expect(!stutter.asksOnlyMoves)
+    }
+}
+
+private extension PathSearch {
+    func replacing(within withinValue: [Bool]? = nil, keeping keepingValue: [Bool]? = nil,
+        via viaValue: [Int]? = nil, path pathValue: [Int]? = nil) throws -> Self {
+        let altered = Self(phase: phase, graph: graph, from: from, collecting: collecting, to: to,
+            within: withinValue ?? within, keeping: keepingValue ?? keeping, parent: parent,
+            via: viaValue ?? via, queue: queue, ends: ends, started: started, head: head, current: current,
+            edge: edge, found: found, walker: walker, path: pathValue ?? path)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried)
+    }
+}
+
+private extension Replay {
+    func replacing(trace traceValue: Trace? = nil, step stepValue: Int? = nil) throws -> Self {
+        let altered = Self(trace: traceValue ?? trace, step: stepValue ?? step, replaying: replaying)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried)
     }
 }
