@@ -51,7 +51,7 @@ struct ModelIdentityTests {
         #expect(distinct([silent, pending]) == 1)
     }
 
-    @Test func nestedWritesUseTheSameKeyAsTheComposer() throws {
+    @Test func nestedWritesUseTheStructuralKey() throws {
         let original = LampRoom()
         var changed = original
         try changed.step(.flip)

@@ -10,13 +10,8 @@ struct MultipleStartTests {
         #expect(graph.initialStates.count == 2)
         #expect(graph.stateCount == 3 && graph.edgeCount == 2)
         for machine in machines {
-            let model = try machine._systemModel()
-            let composition = try #require(LinkedComposition(composing: model, inputs: [StartingLimit._linkedInput(.advance)]))
-            let explored = try composition.explore(maximumStates: 3)
-            let values = try explored.states.map { state in
-                let top = try #require(state.values.first?.base as? LinkedKeyed<StartingLimit>)
-                return top.value.value
-            }
+            let selected = try ReachabilityGraph(initialMachines: [machine], maximumStates: 3)
+            let values = selected.states.map(\.value)
             #expect(values == Array(machine.value...2))
         }
     }
@@ -31,26 +26,13 @@ struct MultipleStartTests {
         #expect(graph.stateCount == 15 && graph.edgeCount == 9)
         for machine in machines {
             let top = try machine._systemModel()
-            let composition = try #require(LinkedComposition(composing: top, inputs: [StartingDesk._linkedInput(.press)]))
-            let linked = try composition.explore(maximumStates: 4)
-            let start = try #require(linked.starts.first)
-            let expected = ShapeGraph.observe(swift: try machine.formalProjection(of: machine.snapshot))
-            #expect(ShapeGraph.observe(composed: composition.formal(linked.states[start])) == expected)
             let native = try ReachabilityGraph(initialMachines: [machine], maximumStates: 4)
-            let snapshots = native.states
-            let states = try snapshots.map { ShapeGraph.observe(swift: try native.formalProjection(of: $0)) }
-            var edges: [(Int, Int)] = []
+            #expect(native.initialStates == [machine.snapshot])
+            #expect(native.stateCount == (top.sent == 0 ? 4 : 1))
             var labels: [String] = []
-            try native.forEachEdge { source, action, target in
-                edges.append((try #require(snapshots.firstIndex(of: source)), try #require(snapshots.firstIndex(of: target))))
+            try native.forEachEdge { _, action, _ in
                 labels.append(try machine.formalCall(for: action).name)
             }
-            let typed = ShapeGraph(states: states, starts: [0], edges: edges)
-            #expect(linked.observed(in: composition).isIsomorphic(to: typed))
-            // The export names the receiver and its handler. SystemMachine
-            // names each physical wire by its sender and effect.
-            let authored = linked.edges.map(\.step)
-            #expect(authored == (top.sent == 0 ? ["press", "bell_receive", "bellSaid"] : []))
             #expect(labels == (top.sent == 0 ? ["press", "deliver_self__send_bell", "deliver_bell_outputs"] : []))
         }
     }

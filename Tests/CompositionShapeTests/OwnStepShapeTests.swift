@@ -2,17 +2,9 @@
 import Testing
 
 /// A holder's own process whose `@Step` calls an `@Owned` member runs that step in place on the whole struct. The
-/// composer over the one model protocol must give TLC's graph of the holder's export (OwnStepShapes.swift).
+/// checker must give TLC's graph of the holder's export (OwnStepShapes.swift).
 @Suite("A holder's own step that calls an owned member gives TLC's graph")
 struct OwnStepShapeTests {
-    static let shapes: [ComposedCase] = [
-        .init("OS_Desk") { (OS_Desk(), []) }, .init("OS_Porter") { (OS_Porter(), []) }, .init("OS_Hall") { (OS_Hall(), []) },
-        .init("OwnTick") { (OwnTick(), [OwnTick.Subject.Action.press]) },
-        .init("OwnTickW") { (OwnTickW(), [OwnTickW.Subject.Action.press]) },
-        .init("OwnSpin") { (OwnSpin(), [OwnSpin.Subject.Action.press]) },
-        .init("OwnSay") { (OwnSay(), [OwnSay.Subject.Action.press]) },
-    ]
-
     static let checked: [CompiledShape] = [
         .init(OS_Desk.Subject.self, "OS_Desk"),
         .init(OS_Porter.Subject.self, "OS_Porter"),
@@ -36,34 +28,16 @@ struct OwnStepShapeTests {
             """)
     }
 
-    @Test("The composer gives TLC's graph", arguments: shapes)
-    func composedGraphIsTLCs(_ shape: ComposedCase) throws {
-        let expected = try Self.held(shape.name)
-        let found = try shape.graph().get()
-        #expect(found.isIsomorphic(to: expected), """
-            \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
-            TLC \(expected.states.count) states, \(expected.edgeCount) edges
-            """)
-    }
-
     @Test("The checker distinguishes a finished process from a blocked step")
     func checkerGraphIsTLCs() throws {
         func compare<Spec: SystemSpecification>(_ name: String, _: Spec.Type, deadlock: Bool) throws
         where Spec.Model: _LinkedComposable, Spec.Configuration == EmptyModelConfiguration {
             let start = try #require(try SystemMachine<Spec>.initialMachines().first)
-            let root = try start._systemModel()
-            let composition = try #require(LinkedComposition(composing: root, inputs: []))
-            let linked = try composition.explore(maximumStates: 100)
-            let expected = try Self.held(name)
-            let observed = linked.observed(in: composition)
-            #expect(observed.isIsomorphic(to: expected))
-            #expect(linked.index.count == linked.states.count)
-            let sources = Set(linked.edges.map(\.from))
-            let terminals = linked.states.indices.filter { !sources.contains($0) }
+            let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 100)
+            let terminals = graph.states.filter { graph.actions(leaving: $0).isEmpty }
             try #require(terminals.count == 1)
-            let model = try #require(linked.states[terminals[0]].values.first?.base as? LinkedKeyed<Spec.Model>)
-            let finished = model.value._finished
-            #expect(finished == !deadlock)
+            let terminal = SystemMachine<Spec>(snapshot: terminals[0])
+            #expect(try terminal._systemModel()._finished == !deadlock)
             let report = try start.checkReport(properties: Set(Spec.Property.allCases), checkDeadlock: true, maximumStates: 100)
             #expect(report.deadlockResult?.observed == (deadlock ? .violated : .satisfied))
             if deadlock {
@@ -74,8 +48,7 @@ struct OwnStepShapeTests {
                 #expect(violation.violations == [.deadlock])
                 #expect(violation.trace.count == 3)
                 let arrival = try #require(violation.trace.last)
-                let last = ShapeGraph.observe(swift: try start.formalProjection(of: arrival.state))
-                #expect(last == observed.states[terminals[0]])
+                #expect(arrival.state == terminal.snapshot)
             } else {
                 guard case .exhausted(let graph) = report.outcome else {
                     Issue.record("Expected a completed process")
