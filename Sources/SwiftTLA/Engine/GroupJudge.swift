@@ -897,6 +897,7 @@ struct GroupJudge {
     public static func _ownedProjection(_ model: Self) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
 
         return value
     }
@@ -1231,7 +1232,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("51694f3d21aabf7bfa78848b20329176abfa349cffe1f640fa6788d2517c8974", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("77790d7551025df98a71ef9ffc66cb71de51460062de80bd9f0b3d58c6ea201e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

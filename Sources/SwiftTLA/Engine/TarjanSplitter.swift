@@ -1775,6 +1775,7 @@ struct TarjanSplitter {
     public static func _ownedProjection(_ model: Self) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
 
         return value
     }
@@ -2337,7 +2338,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("d3f2a59f0dae7657bc7f6285c883ff669537b5bd7e3ae47cb2b234d48919fa14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("dabaa3fb7801273585bf9e670b39742579de640df6e9a967e9483c6b07d05859", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

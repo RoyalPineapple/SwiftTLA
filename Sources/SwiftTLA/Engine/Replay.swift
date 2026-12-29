@@ -1040,6 +1040,7 @@ struct Replay {
     public static func _ownedProjection(_ model: Self) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
 
         return value
     }
@@ -1391,7 +1392,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("30f38a9e382927d62d90b5ae68fe0db052aff757e9d822a429546c66e298d921", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5ac17568abbc493b574a860c411bff4a50b5438c0167a3348f0afddf0d55201f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

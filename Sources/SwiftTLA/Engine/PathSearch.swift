@@ -2409,6 +2409,7 @@ struct PathSearch {
     public static func _ownedProjection(_ model: Self) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
 
         return value
     }
@@ -3152,7 +3153,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("b9fa8e124921919854811a79e0531f32e8df218342f156c449742042e7878d0e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("862e5624f442d2ff28a4f52de15fd2a24f965bd4bf43705a295079fec47a675d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

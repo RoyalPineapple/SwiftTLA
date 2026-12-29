@@ -2648,6 +2648,7 @@ struct FairCycleSearch {
     public static func _ownedProjection(_ model: Self) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
 
         return value
     }
@@ -3388,7 +3389,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("edcd716d9b508ad3fed546af60d22bf9ff180fff8a8f528e35c9e23267e4abb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("817dba97df9eed2ea9c4c214ca2f725ae9d8e2771df201d366702b7ec8fcbe7e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

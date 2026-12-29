@@ -1212,6 +1212,7 @@ struct ClaimInspection {
     public static func _ownedProjection(_ model: Self) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
 
         return value
     }
@@ -1645,7 +1646,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("14c76561d527c98ffde0bccb8406c1527229c2339090f12a585219069e107eb8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4ac6bbf111f6ec056291646ac88ce98cc5c7e042586d300b8765af0876b5cedb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
