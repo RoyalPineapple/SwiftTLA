@@ -22,12 +22,6 @@ struct CheckerInputCommitTests {
         return run
     }
 
-    // Rebuild the comparison prefix only after the attempt. Retaining a second
-    // reference to the tested value can force a copy of the owner's storage.
-    private func checker(_ run: CheckerRun) throws -> Checker {
-        try #require(Mirror(reflecting: run).descendant("held", "model", "checker") as? Checker)
-    }
-
     @Test("An in-range reply refused by the owned review preserves the earlier admission and its output")
     func refusedReply() throws {
         #expect(Checker._inputCommitsInPlace(retained))
@@ -38,8 +32,10 @@ struct CheckerInputCommitTests {
             Issue.record("Accepted an identity with no pending arrival")
         } catch is ComposedRefusal {}
         #expect(delivered == [.expand(state: state)])
-        let model = try checker(run)
-        let expected = try checker(ready())
+        // Rebuild the comparison prefix only after the attempt. Retaining a second
+        // reference to the tested value can force a copy of the owner's storage.
+        let model = run.checker
+        let expected = try ready().checker
         #expect(model._sameTurnState(as: expected))
         #expect(model.explore.exploration.discovered == 1)
         #expect(model.explore.occurrences == 0)
