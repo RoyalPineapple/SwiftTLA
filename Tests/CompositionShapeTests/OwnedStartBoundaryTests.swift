@@ -10,6 +10,7 @@ private protocol ManualRoot: SystemSpecification where Configuration == EmptyMod
 private extension ManualRoot {
     static func _sends(_: Action) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
+    static var _ownerFieldNames: [String] { [] }
     static var name: String { "MissingOwnedStart" }
     static var members: [SystemMember<Self>] {
         [SystemMember(LampShelf.Interleaving.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]

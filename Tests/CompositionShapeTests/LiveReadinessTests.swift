@@ -257,6 +257,7 @@ protocol AliasedSites: SystemSpecification where Model == SerialSites, Configura
 extension AliasedSites {
     static func _sends(_: Action) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
+    static var _ownerFieldNames: [String] { [] }
     static var name: String { "TwinSites" }
     static var members: [SystemMember<Self>] {
         ["left", "right"].map { role in

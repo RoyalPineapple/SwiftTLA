@@ -370,6 +370,7 @@ private enum Polling: SystemSpecification {
         return try _nativeFormalProjection([])
     }
     static var _ownerTurnCount: Int { 2 }
+    static var _ownerFieldNames: [String] { [] }
     static var name: String { "Polling" }
     static var members: [SystemMember<Self>] { [] }
     // This counted owner exposes poll site numbers directly. It has no member action table.
@@ -404,6 +405,7 @@ private enum LinkedPolling: SystemSpecification {
     typealias Property = Polling.Property
     typealias SystemEffects = NoWiredEffects
     typealias SystemActions = Never
+    static var _ownerFieldNames: [String] { [] }
     static var name: String { "LinkedPolling" }
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {

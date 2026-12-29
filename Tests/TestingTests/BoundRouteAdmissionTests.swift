@@ -429,6 +429,9 @@ extension BoundRouteAdmissionTests {
         #expect(starts.count == 1)
         #expect(first.copyBounds == ["senders": 1])
         #expect(try first._systemModelForStep().$senders[MemberID<MissingSender>(number: 1)] == nil)
+        let fields = try first.formalProjection(of: first.snapshot).entries
+        #expect(fields.first { $0.token.description == "sendersSelfValue" }?.value == .function([:]))
+        #expect(Set(fields.map(\.token.description)) == Set(EmptySenderFamily.Interleaving._formalFieldNames))
         #expect(throws: SystemMachineError.unresolvedLink("MissingSender")) {
             try MissingSender.Interleaving.initialMachines()
         }

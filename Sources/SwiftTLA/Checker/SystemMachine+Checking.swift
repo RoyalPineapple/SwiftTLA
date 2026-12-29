@@ -552,6 +552,20 @@ extension SystemMachine {
 
     // MARK: Reports
 
+    /// Reuse the checked field tokens and declared queue names without constructing any members.
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [String] {
+        let own = Spec._ownerFieldNames
+        if Spec._ownerRecord != nil { return own }
+        let members = Spec.members
+        var names = own.map { SystemFormalNames.variableName(role: "self", field: $0) }
+        for member in members {
+            names += member.machineType._formalFieldNames.map { SystemFormalNames.variableName(role: member.role, field: $0) }
+        }
+        names += Spec.wires.map { $0.queueField(in: members) }
+        return names
+    }
+
     /// Each box's fields under its role, and each queue as `_queue_role_effect`.
     public func formalProjection(of snapshot: SystemSnapshot) throws -> TLAStateProjection {
         try projection(of: snapshot, layout: .flat)
@@ -608,7 +622,7 @@ extension SystemMachine {
         // Consume them once, including zero queues for an empty copy family.
         var next = 0
         for (position, wire) in Spec.wires.enumerated() {
-            let name = "_queue_" + wire.senderRole(in: members) + "_" + wire.effect
+            let name = wire.queueField(in: members)
             guard let token = TLAStateProjection.Token(validating: name) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: name)
             }

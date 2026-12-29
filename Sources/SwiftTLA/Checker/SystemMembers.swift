@@ -15,6 +15,9 @@ public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject:
 /// defaults below give it the rest. A model with a `@Process` has one inside step for each turn of its process, which
 /// its generated machine declares. A wired model (`SystemMachine`) has its deliveries and its members' inside steps.
 public protocol SystemMemberMachine: StateMachine {
+    /// Names in the flat formal projection, available even if no live value exists.
+    @_documentation(visibility: internal)
+    static var _formalFieldNames: [String] { get }
     /// The first fixed predicate that requires an actual generated leaf value, if any.
     @_documentation(visibility: internal)
     static var _firstFixedAssumption: String? { get }
@@ -259,6 +262,7 @@ public protocol SystemSpecification: Sendable {
     static func _ownerLocation(_ name: String) -> AuthoredBranchLocation?
     static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>]
     static func _ownerFields(_ model: Model) -> [(name: String, value: String)]
+    static var _ownerFieldNames: [String] { get }
     static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection
     static var _ownerPosition: (field: String, constant: String?)? { get }
     static var _ownerLocals: [String: Bool] { get }
@@ -1300,7 +1304,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// Whether the member's share of the system's steps and wires is the same in every state: no copies here or in
     /// any member it holds.
     let hasFixedShape: Bool
-    let provider: (any LinkedProvider.Type)?
+    let machineType: any SystemMemberMachine.Type
+    var provider: (any LinkedProvider.Type)? { machineType as? any LinkedProvider.Type }
     /// A supplied port leaves its transport with the enclosing owner.
     var hasTransport: Bool { isLinked || provider?.hasTransport == true }
     /// Starts of a new, addressed machine, before the owning dictionary stores it.
@@ -1323,7 +1328,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         inputNames = Machine._inputNames
         isCopies = true
         hasFixedShape = false
-        provider = Machine.self as? any LinkedProvider.Type
+        machineType = Machine.self
         // A template for an empty family is requested after the owner has started.
         // Resolve only the declared role's bindings and the current check's ID pools.
         @Sendable func starts() throws -> [Machine] {
@@ -1449,22 +1454,21 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
                 return [try layout.entry(role, value: .function(values))]
             }
-            let template = try copies.first?.machine ?? starts().first
-            let fieldOrder = try template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) } ?? []
-            var fields: [String: [TLAValue: TLAValue]] = [:]
-            for name in fieldOrder { fields[name] = [:] }
+            if copies.isEmpty {
+                return try Machine._formalFieldNames.map { field in
+                    try layout.entry(SystemFormalNames.variableName(role: role, field: field), value: .function([:]))
+                }
+            }
+            var fields: [TLAStateProjection.Token: [TLAValue: TLAValue]] = [:]
             for copy in copies {
                 let key = MemberID<Machine.SystemModel>(number: copy.number).tlaValue
                 for entry in try copy.machine.formalProjection(of: copy.machine.snapshot).entries {
-                    fields[entry.token.description, default: [:]][key] = entry.value
+                    fields[entry.token, default: [:]][key] = entry.value
                 }
             }
-            return try fieldOrder.map { field in
-                let name = SystemFormalNames.variableName(role: role, field: field)
-                guard let token = TLAStateProjection.Token(validating: name) else {
-                    throw TLAStateProjectionDiagnostic.invalidKey(path: name)
-                }
-                return TLAStateProjection.Entry(token: token, value: .function(fields[field] ?? [:]))
+            return try fields.map { token, values in
+                let name = SystemFormalNames.variableName(role: role, field: token.description)
+                return try layout.entry(name, value: .function(values))
             }
         }
         describe = { state, prefix in
@@ -1553,7 +1557,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         isLinked = linked
         isCopies = false
         hasFixedShape = (Machine.self as? any ScheduledSystem.Type)?.hasFixedShape ?? true
-        provider = Machine.self as? any LinkedProvider.Type
+        machineType = Machine.self
         copyStarts = nil
         // Named by their path from this box: `kitchen.cooks` for the copies `cooks` of the member `kitchen`.
         copyRoles = Machine._systemCopyRoles.map { (role: role + "." + $0.role, model: $0.model) }
@@ -1905,6 +1909,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         }
     }
 
+    func queueField(in members: [SystemMember<Spec>]) -> String { "_queue_" + senderRole(in: members) + "_" + effect }
     func senderRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? path(in: members) : "self" }
     func receiverRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? "self" : path(in: members) }
 
