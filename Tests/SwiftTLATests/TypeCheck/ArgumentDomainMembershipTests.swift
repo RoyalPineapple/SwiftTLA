@@ -182,6 +182,16 @@ extension ArgumentDomainMembershipTests {
 #endif
 
 extension ArgumentDomainMembershipTests {
+    @Test("An actor checks only the chosen input, even when a sibling domain would trap")
+    func selectedActorDomain() async throws {
+        let start = try Shapes.makeMachine(configuration: .init(limit: 3, skip: 0, wide: true))
+        let actor = try await Shapes.Actor(machine: start, handler: nil)
+        await #expect(throws: MachineActorError.outOfDomain) { try await actor.send(.inRange(value: 4)) }
+        #expect(await actor.state.last == 0)
+        try await actor.send(.inRange(value: 3))
+        #expect(await actor.state.last == 1)
+    }
+
     @Test func aNewSourceUsesItsOwnInputRange() throws {
         var machine = try MovingInputRange.makeMachine()
         let before: [MovingInputRange.Action] = [.take(value: 1), .take(value: 2), .take(value: 3), .take(value: 4), .reset]

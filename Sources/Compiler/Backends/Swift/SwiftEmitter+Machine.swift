@@ -407,18 +407,19 @@ extension SwiftEmitter {
 
     /// The checker can step every action. Only an authored input can cross an application or linked boundary.
     private var inputAdmission: String {
-        guard !inputGuard.isEmpty else { return "" }
         let cases = model.inputActions.map { "case .\($0.action.swiftIdentifier): return true" }
         let match = cases.isEmpty ? "false" : "switch action {\n" + cases.joined(separator: "\n") + "\ndefault: return false\n}"
-        return """
+        let selector = inputGuard.isEmpty ? "" : """
         @_documentation(visibility: internal)
         public static func _isInput(_ action: Action) -> \(nativeBoolType) {
             \(match)
         }
+        """
+        return """
+        \(selector)
         @_documentation(visibility: internal)
         public func _acceptsArguments(_ action: Action) throws -> \(nativeBoolType) {
-            guard Self._isInput(action) else { return false }
-            return try actionCandidates().contains(action)
+            Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
         }
         """ + "\n"
     }
