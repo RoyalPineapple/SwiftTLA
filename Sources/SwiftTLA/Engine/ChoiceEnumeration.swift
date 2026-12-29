@@ -822,6 +822,7 @@ package struct ChoiceEnumeration {
                 }
                 var callbackFailed = false
                 do {
+
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -849,13 +850,22 @@ package struct ChoiceEnumeration {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -884,6 +894,11 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1090,26 +1105,6 @@ package struct ChoiceEnumeration {
         try _formalCall(for: action)
     }
 
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var ask: SwiftTLA.SystemAction<Action> {
-            .init(Action.ask)
-        }
-        public var endRun: SwiftTLA.SystemAction<Action> {
-            .init(Action.endRun)
-        }
-        public var Terminating: SwiftTLA.SystemAction<Action> {
-            .init(Action.Terminating)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-
-    }
-
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
         (self, [])
@@ -1262,11 +1257,6 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1403,14 +1393,6 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1503,7 +1485,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("a310475d5446bd724e35815f20f88ceda6811ec692bd5b5548bb3109e3891ff4", _build, [])
+        return ("17c37c9b0e3a306cce9636a14f7e75bf60be645419974ae95ae4e66301823025", _build, [])
     }
 
     @_documentation(visibility: internal)

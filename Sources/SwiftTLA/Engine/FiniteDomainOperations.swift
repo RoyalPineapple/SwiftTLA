@@ -880,10 +880,7 @@ package struct FiniteDomainOperations {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .begin:
         return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
         case .enumerate:
@@ -919,6 +916,9 @@ package struct FiniteDomainOperations {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -946,13 +946,24 @@ package struct FiniteDomainOperations {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -981,6 +992,11 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1202,55 +1218,6 @@ package struct FiniteDomainOperations {
         try _formalCall(for: action)
     }
 
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var begin: SwiftTLA.SystemAction<Action> {
-            .init(Action.begin)
-        }
-        public var enumerate: SwiftTLA.SystemAction<Action> {
-            .init(Action.enumerate)
-        }
-        public var finishEnumeration: SwiftTLA.SystemAction<Action> {
-            .init(Action.finishEnumeration)
-        }
-        public var draw: _SystemCall_draw<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .draw = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var finishSample: SwiftTLA.SystemAction<Action> {
-            .init(Action.finishSample)
-        }
-        public var Terminating: SwiftTLA.SystemAction<Action> {
-            .init(Action.Terminating)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var draw: Self {
-            Self()
-        }
-    }
-
-    /// `draw` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_draw<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(choice _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-            _lift.wrap(Action.draw(choice: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_draw<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
         (self, [])
@@ -1468,11 +1435,6 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1625,14 +1587,6 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1713,7 +1667,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("5c1d07a2d1c3722c3db4d0a050acaee74bfc7ccb8700980c7ac2486762b206ab", _build, [])
+        return ("e78c0e5a5a0b50486c18930756f7e3b05355ea3ed86768be0f3efa71965c6790", _build, [])
     }
 
     @_documentation(visibility: internal)

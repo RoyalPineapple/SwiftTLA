@@ -1161,6 +1161,7 @@ package struct StronglyConnectedComponents {
                 }
                 var callbackFailed = false
                 do {
+
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -1188,13 +1189,22 @@ package struct StronglyConnectedComponents {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -1304,10 +1314,7 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard Self._isInput(action) else {
-            return false
-        }
-        return try actionCandidates().contains(action)
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1600,18 +1607,6 @@ package struct StronglyConnectedComponents {
         return try _formalCall(for: action)
     }
 
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-
-    }
-
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
         (self, [])
@@ -1793,11 +1788,6 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public static func _deliveryAction(_ input: StepInput) throws -> Action {
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        false
     }
 
     @_documentation(visibility: internal)
@@ -1986,10 +1976,6 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
@@ -2086,7 +2072,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("5e37a545b91e0d2314280d4ab12169d1ac10cab5b8636a6f7d03fb718b25263e", _build, [])
+        return ("ece64cbbfca09deaf04a891fe47c022559dc326b4e081a42095fd5575cef0479", _build, [])
     }
 
     @_documentation(visibility: internal)

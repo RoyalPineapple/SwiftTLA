@@ -215,27 +215,20 @@ package struct LiveExecution {
         }
     }
 
-    /// One external input can wait for prior work. Once accepted it can never
-    /// be offered again, even if a later internal step refuses.
+    /// One offered input is taken or refused before any internal turn.
     enum Demand: String, CaseIterable, Sendable {
-        case offer, firstTurn, drain, retry, settle, finished, refused
+        case offer, settle, finished, refused
 
         private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .offer:
                 return 0
-            case .firstTurn:
-                return 1
-            case .drain:
-                return 2
-            case .retry:
-                return 3
             case .settle:
-                return 4
+                return 1
             case .finished:
-                return 5
+                return 2
             case .refused:
-                return 6
+                return 3
             }
         }
 
@@ -256,7 +249,7 @@ package struct LiveExecution {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.offer, .firstTurn, .drain, .retry, .settle, .finished, .refused] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.offer, .settle, .finished, .refused] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -267,66 +260,14 @@ package struct LiveExecution {
         }
 
         public static var finiteValues: [Self] {
-            [.offer, .firstTurn, .drain, .retry, .settle, .finished, .refused]
-        }
-    }
-    enum Response: String, CaseIterable, Sendable {
-        case moved, quiet, waiting
-
-        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-            switch self {
-            case .moved:
-                return 0
-            case .quiet:
-                return 1
-            case .waiting:
-                return 2
-            }
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(_formalSetIndex)
-        }
-
-        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(value._formalSetIndex)
-        }
-
-        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.moved, .quiet, .waiting] as [Self])
-
-        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        public static var defaultValue: Self {
-            .moved
-        }
-
-        public static var finiteValues: [Self] {
-            [.moved, .quiet, .waiting]
+            [.offer, .settle, .finished, .refused]
         }
     }
 
-    static func following(_ demand: Demand, _ response: Response) -> Demand {
-        let moved = response == Response.moved
+    static func following(_ demand: Demand, moved: Bool) -> Demand {
         let sent = moved ? Demand.settle : Demand.refused
-        let offer = response == Response.waiting ? Demand.firstTurn : sent
-        let first = moved ? Demand.drain : Demand.refused
-        let drain = moved ? Demand.drain : Demand.retry
-        let settle = moved ? Demand.settle : Demand.finished
-        let afterInput = demand == Demand.settle ? settle : demand
-        let beforeInput = demand == Demand.firstTurn ? first : (demand == Demand.drain ? drain : sent)
-        return demand == Demand.offer ? offer
-            : (demand == Demand.firstTurn || demand == Demand.drain || demand == Demand.retry ? beforeInput : afterInput)
+        let settled = moved ? Demand.settle : Demand.finished
+        return demand == Demand.offer ? sent : (demand == Demand.settle ? settled : demand)
     }
 
     let stepLimit: Int
@@ -418,18 +359,13 @@ package struct LiveExecution {
         phase = Self.stopsAfterFailure(committed: committed) ? Phase.stopped : Phase.idle
     }
 
-    var inputWaitsOnlyForProgress: Bool {
-        Self.following(.offer, .waiting) == Demand.firstTurn
-            && Self.following(.firstTurn, .quiet) == Demand.refused
-            && Self.following(.firstTurn, .moved) == Demand.drain
-            && Self.following(.drain, .moved) == Demand.drain
-            && Self.following(.drain, .quiet) == Demand.retry
-            && Self.following(.retry, .waiting) == Demand.refused
-            && Self.following(.retry, .moved) == Demand.settle
-            && Self.following(.offer, .moved) == Demand.settle
-            && Self.following(.offer, .quiet) == Demand.refused
-            && Self.following(.settle, .moved) == Demand.settle
-            && Self.following(.settle, .quiet) == Demand.finished
+    var inputIsOfferedOnce: Bool {
+        Self.following(.offer, moved: true) == Demand.settle
+            && Self.following(.offer, moved: false) == Demand.refused
+            && Self.following(.settle, moved: true) == Demand.settle
+            && Self.following(.settle, moved: false) == Demand.finished
+            && Self.following(.refused, moved: true) == Demand.refused
+            && Self.following(.finished, moved: true) == Demand.finished
     }
     var commitWithinBudget: Bool { committed >= 0 && committed <= stepLimit }
     var failureBeforeCommitIsRecoverable: Bool { !failed || committed > 0 || phase == .idle }
@@ -513,7 +449,7 @@ package struct LiveExecution {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "f46015bb42350576dbf36bdc629f8fc5e935ac9da4250fb8e5df5761eaf98bd7"
+        "f932a6f8516419dfb1c8a3da88e542de754f8f844ce44710d4829abd9fcca6b6"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -533,7 +469,7 @@ package struct LiveExecution {
     }
 
     public enum Property: Hashable, CaseIterable, Sendable {
-        case inputWaitsOnlyForProgress
+        case inputIsOfferedOnce
         case commitWithinBudget
         case failureBeforeCommitIsRecoverable
         case committedFailureStops
@@ -545,7 +481,7 @@ package struct LiveExecution {
     }
 
     public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-        [.inputWaitsOnlyForProgress: "inputWaitsOnlyForProgress",
+        [.inputIsOfferedOnce: "inputIsOfferedOnce",
             .commitWithinBudget: "commitWithinBudget",
             .failureBeforeCommitIsRecoverable: "failureBeforeCommitIsRecoverable",
             .committedFailureStops: "committedFailureStops",
@@ -557,7 +493,7 @@ package struct LiveExecution {
     }
 
     public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-        [.inputWaitsOnlyForProgress: "inputWaitsOnlyForProgress",
+        [.inputIsOfferedOnce: "inputIsOfferedOnce",
             .commitWithinBudget: "commitWithinBudget",
             .failureBeforeCommitIsRecoverable: "failureBeforeCommitIsRecoverable",
             .committedFailureStops: "committedFailureStops",
@@ -569,7 +505,7 @@ package struct LiveExecution {
     }
 
     public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-        [.inputWaitsOnlyForProgress: "inputWaitsOnlyForProgress",
+        [.inputIsOfferedOnce: "inputIsOfferedOnce",
             .commitWithinBudget: "commitWithinBudget",
             .failureBeforeCommitIsRecoverable: "failureBeforeCommitIsRecoverable",
             .committedFailureStops: "committedFailureStops",
@@ -588,14 +524,14 @@ package struct LiveExecution {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.inputWaitsOnlyForProgress: .init(file: "LiveExecution.swift", line: 124, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            .commitWithinBudget: .init(file: "LiveExecution.swift", line: 137, column: 5, endLine: 137, endColumn: 89, fileID: "SwiftTLA/LiveExecution.swift"),
-            .failureBeforeCommitIsRecoverable: .init(file: "LiveExecution.swift", line: 138, column: 5, endLine: 138, endColumn: 105, fileID: "SwiftTLA/LiveExecution.swift"),
-            .committedFailureStops: .init(file: "LiveExecution.swift", line: 139, column: 5, endLine: 139, endColumn: 98, fileID: "SwiftTLA/LiveExecution.swift"),
-            .stoppingIsPermanent: .init(file: "LiveExecution.swift", line: 140, column: 5, endLine: 142, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            .rejectsStoppedOrOutOfDomainInputs: .init(file: "LiveExecution.swift", line: 143, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            .rejectsClosedOrReentrantSessions: .init(file: "LiveExecution.swift", line: 153, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            .cancellationPrecedesBudget: .init(file: "LiveExecution.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift")]
+        [.inputIsOfferedOnce: .init(file: "LiveExecution.swift", line: 113, column: 5, endLine: 120, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            .commitWithinBudget: .init(file: "LiveExecution.swift", line: 121, column: 5, endLine: 121, endColumn: 89, fileID: "SwiftTLA/LiveExecution.swift"),
+            .failureBeforeCommitIsRecoverable: .init(file: "LiveExecution.swift", line: 122, column: 5, endLine: 122, endColumn: 105, fileID: "SwiftTLA/LiveExecution.swift"),
+            .committedFailureStops: .init(file: "LiveExecution.swift", line: 123, column: 5, endLine: 123, endColumn: 98, fileID: "SwiftTLA/LiveExecution.swift"),
+            .stoppingIsPermanent: .init(file: "LiveExecution.swift", line: 124, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            .rejectsStoppedOrOutOfDomainInputs: .init(file: "LiveExecution.swift", line: 127, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            .rejectsClosedOrReentrantSessions: .init(file: "LiveExecution.swift", line: 137, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            .cancellationPrecedesBudget: .init(file: "LiveExecution.swift", line: 147, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -603,7 +539,7 @@ package struct LiveExecution {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "f46015bb42350576dbf36bdc629f8fc5e935ac9da4250fb8e5df5761eaf98bd7"
+        "f932a6f8516419dfb1c8a3da88e542de754f8f844ce44710d4829abd9fcca6b6"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -750,10 +686,10 @@ package struct LiveExecution {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["begin": .init(file: "LiveExecution.swift", line: 99, column: 5, endLine: 104, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            "commit": .init(file: "LiveExecution.swift", line: 106, column: 5, endLine: 109, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            "fail": .init(file: "LiveExecution.swift", line: 116, column: 5, endLine: 122, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
-            "finish": .init(file: "LiveExecution.swift", line: 111, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift")]
+        ["begin": .init(file: "LiveExecution.swift", line: 88, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            "commit": .init(file: "LiveExecution.swift", line: 95, column: 5, endLine: 98, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            "fail": .init(file: "LiveExecution.swift", line: 105, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+            "finish": .init(file: "LiveExecution.swift", line: 100, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -932,10 +868,7 @@ package struct LiveExecution {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .begin(inDomain: let _inDomain_2):
         return try Self._visitSuccessors0(from: self, _inDomain_2: _inDomain_2, configuration: configuration, visit)
         case .commit:
@@ -967,6 +900,9 @@ package struct LiveExecution {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -994,13 +930,24 @@ package struct LiveExecution {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -1031,6 +978,11 @@ package struct LiveExecution {
         self
     }
 
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
+    }
+
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1050,7 +1002,7 @@ package struct LiveExecution {
     }
 
     fileprivate static func _readInvariant0(_ _model: LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`inputWaitsOnlyForProgress`
+        return _model.`inputIsOfferedOnce`
     }
 
     private static func _invariant0(in state: Self, model _model: LiveExecution,
@@ -1122,13 +1074,13 @@ package struct LiveExecution {
     }
 
     public static var invariantProperties: [Property] {
-        [.inputWaitsOnlyForProgress, .commitWithinBudget, .failureBeforeCommitIsRecoverable, .committedFailureStops, .stoppingIsPermanent, .rejectsStoppedOrOutOfDomainInputs, .rejectsClosedOrReentrantSessions, .cancellationPrecedesBudget]
+        [.inputIsOfferedOnce, .commitWithinBudget, .failureBeforeCommitIsRecoverable, .committedFailureStops, .stoppingIsPermanent, .rejectsStoppedOrOutOfDomainInputs, .rejectsClosedOrReentrantSessions, .cancellationPrecedesBudget]
     }
 
     public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
         var result: [Property] = []
-        if SwiftTLA._nativeSetContains(checking, .inputWaitsOnlyForProgress), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
-            SwiftTLA._appendNativeOutcome(&result, .inputWaitsOnlyForProgress)
+        if SwiftTLA._nativeSetContains(checking, .inputIsOfferedOnce), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .inputIsOfferedOnce)
         }
         if SwiftTLA._nativeSetContains(checking, .commitWithinBudget), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
             SwiftTLA._appendNativeOutcome(&result, .commitWithinBudget)
@@ -1270,49 +1222,6 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var begin: _SystemCall_begin<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .begin = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var commit: SwiftTLA.SystemAction<Action> {
-            .init(Action.commit)
-        }
-        public var finish: SwiftTLA.SystemAction<Action> {
-            .init(Action.finish)
-        }
-        public var fail: SwiftTLA.SystemAction<Action> {
-            .init(Action.fail)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var begin: Self {
-            Self()
-        }
-    }
-
-    /// `begin` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_begin<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(inDomain _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.begin(inDomain: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_begin<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1482,11 +1391,6 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1510,8 +1414,8 @@ package struct LiveExecution {
             self._property = property
             self._read = read
         }
-        static var `inputWaitsOnlyForProgress`: Self {
-            Self(.inputWaitsOnlyForProgress, read: {
+        static var `inputIsOfferedOnce`: Self {
+            Self(.inputIsOfferedOnce, read: {
                     LiveExecution._readInvariant0($0)
                 })
         }
@@ -1655,14 +1559,6 @@ package struct LiveExecution {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1735,17 +1631,17 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("36ede9f5672cfa88492a7f253e2d6b07e5929482f3c0b9387079ed94dc66d69e", _build, [])
+        return ("c3fde57960807ca8d3896c5e784b367fae6485d8567a3c057fd7017e129cb1fd", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LiveExecution", "16ce43c1bbca9020")
+        ("LiveExecution", "d08de1e37a6177da")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "LiveExecution", digest: "16ce43c1bbca9020",
-              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("running"), .string("stopped")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("offer"), .string("firstTurn"), .string("drain"), .string("retry"), .string("settle"), .string("finished"), .string("refused")], fixed: [], claims: ["admittedRunEventuallyEnds": [], "cancellationPrecedesBudget": [], "commitWithinBudget": [], "committedFailureStops": [], "failureBeforeCommitIsRecoverable": [], "inputWaitsOnlyForProgress": [0, 1, 2, 3, 4, 5, 6], "rejectsClosedOrReentrantSessions": [], "rejectsStoppedOrOutOfDomainInputs": [], "stoppingIsPermanent": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("admit"), .string("stopped"), .string("outOfDomain")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("admit"), .string("closed"), .string("reentrant")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admit", "begin", "closed", "commit", "drain", "fail", "finish", "finished", "firstTurn", "idle", "offer", "outOfDomain", "reentrant", "refused", "retry", "running", "settle", "stopped"]))
+        .init(name: "LiveExecution", digest: "d08de1e37a6177da",
+              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("running"), .string("stopped")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("offer"), .string("settle"), .string("finished"), .string("refused")], fixed: [], claims: ["admittedRunEventuallyEnds": [], "cancellationPrecedesBudget": [], "commitWithinBudget": [], "committedFailureStops": [], "failureBeforeCommitIsRecoverable": [], "inputIsOfferedOnce": [0, 1, 2, 3], "rejectsClosedOrReentrantSessions": [], "rejectsStoppedOrOutOfDomainInputs": [], "stoppingIsPermanent": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("admit"), .string("stopped"), .string("outOfDomain")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("admit"), .string("closed"), .string("reentrant")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admit", "begin", "closed", "commit", "fail", "finish", "finished", "idle", "offer", "outOfDomain", "reentrant", "refused", "running", "settle", "stopped"]))
     }
 }
 
@@ -1762,9 +1658,6 @@ extension LiveExecution.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCol
 }
 
 extension LiveExecution.Demand: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
-}
-
-extension LiveExecution.Response: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension LiveExecution.Configuration: SwiftTLA.GeneratedModelConfiguration {

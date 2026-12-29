@@ -649,10 +649,7 @@ package struct ExactExplorationVerdict {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .assess(reason: let _reason_14):
         return try Self._visitSuccessors0(from: self, _reason_14: _reason_14, configuration: configuration, visit)
         case .Terminating:
@@ -680,6 +677,9 @@ package struct ExactExplorationVerdict {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -707,13 +707,24 @@ package struct ExactExplorationVerdict {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -742,6 +753,11 @@ package struct ExactExplorationVerdict {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -889,43 +905,6 @@ package struct ExactExplorationVerdict {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var assess: _SystemCall_assess<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .assess = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var Terminating: SwiftTLA.SystemAction<Action> {
-            .init(Action.Terminating)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var assess: Self {
-            Self()
-        }
-    }
-
-    /// `assess` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_assess<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(reason _a0: Limit) -> Result {
-            _lift.wrap(Action.assess(reason: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_assess<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1124,11 +1103,6 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1241,14 +1215,6 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1351,7 +1317,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8625ce60ab3214726cc4f13a78b51a3aea36a0b83e3a0c3b430d7dd411f21a03", _build, [])
+        return ("bab6e7279b657b2c9fd097cdb7acb331251114fe306de6a18809cc9cf04c9362", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -948,6 +948,7 @@ package struct CandidateIndex {
                 }
                 var callbackFailed = false
                 do {
+
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -975,13 +976,22 @@ package struct CandidateIndex {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -1010,6 +1020,11 @@ package struct CandidateIndex {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1250,38 +1265,6 @@ package struct CandidateIndex {
         try _formalCall(for: action)
     }
 
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var begin: SwiftTLA.SystemAction<Action> {
-            .init(Action.begin)
-        }
-        public var scan: SwiftTLA.SystemAction<Action> {
-            .init(Action.scan)
-        }
-        public var probe: SwiftTLA.SystemAction<Action> {
-            .init(Action.probe)
-        }
-        public var append: SwiftTLA.SystemAction<Action> {
-            .init(Action.append)
-        }
-        public var rebuild: SwiftTLA.SystemAction<Action> {
-            .init(Action.rebuild)
-        }
-        public var place: SwiftTLA.SystemAction<Action> {
-            .init(Action.place)
-        }
-        public var Terminating: SwiftTLA.SystemAction<Action> {
-            .init(Action.Terminating)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-
-    }
-
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
         (self, [])
@@ -1493,11 +1476,6 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1658,14 +1636,6 @@ package struct CandidateIndex {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1750,7 +1720,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("101cb46f0f93911b687876bbb28bf143f7330e08525b10a7fac0ed6f34818c65", _build, [])
+        return ("1f227808a0871eafd2334897711136c310087c4e4baf5dc881830fd9b2f11c33", _build, [])
     }
 
     @_documentation(visibility: internal)

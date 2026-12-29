@@ -7,35 +7,10 @@ struct ClaimReview {
         case reachability, invariants, temporal, violation, goal, keepGoing
     }
 
-    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+    nonisolated struct OutputRequests {
         init() {
         }
-        /// The family's effects, as a wire of a system names one: `.name`.
-        struct Effect: Sendable {
-            private init() {
-            }
-            static var `reachability`: Effect {
-                Effect()
-            }
-            static var `invariants`: Effect {
-                Effect()
-            }
-            static var `temporal`: Effect {
-                Effect()
-            }
-            static var `violation`: Effect {
-                Effect()
-            }
-            static var `goal`: Effect {
-                Effect()
-            }
-            static var `keepGoing`: Effect {
-                Effect()
-            }
-        }
-        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-        /// Swift names an effect the wiring leaves out.
+        /// A holder without an @Outputs handler has to conform without naming a case.
         protocol _EveryEffect {
             associatedtype `reachability`: SwiftTLA.SystemNameMark
             associatedtype `invariants`: SwiftTLA.SystemNameMark
@@ -43,27 +18,6 @@ struct ClaimReview {
             associatedtype `violation`: SwiftTLA.SystemNameMark
             associatedtype `goal`: SwiftTLA.SystemNameMark
             associatedtype `keepGoing`: SwiftTLA.SystemNameMark
-        }
-        /// The values each effect carries, in order, for the wires of a system.
-        @dynamicMemberLookup
-        struct _Payload {
-            init() {
-            }
-            func `reachability`() {
-            }
-            func `invariants`() {
-            }
-            func `temporal`() {
-            }
-            func `violation`() {
-            }
-            func `goal`() {
-            }
-            func `keepGoing`() {
-            }
-            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                SwiftTLA.SystemNoPayload()
-            }
         }
         typealias Declaration = Output
         /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
@@ -124,7 +78,7 @@ struct ClaimReview {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "3ff14343d66b9f314b49ce093b8c90ae58b67ad53cc0c5d17b6103b469c58eaf"
+            "32fe54a9535725fc1939283c9b6337613bae0f5f862ec816cb9ce321b86c141d"
         }
     }
 
@@ -337,22 +291,14 @@ struct ClaimReview {
     public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
         switch input {
         case .begin(let _v0, let _v1, let _v2, let _v3):
-            return .`_input_begin`(.begin(excluded: _v0, redirected: _v1, violations: _v2, goals: _v3))
+            return ._input(.begin(excluded: _v0, redirected: _v1, violations: _v2, goals: _v3))
         case .observedGoal(let _v0):
-            return .`_input_observedGoal`(.observedGoal(found: _v0))
+            return ._input(.observedGoal(found: _v0))
         case .safety(let _v0):
-            return .`_input_safety`(.safety(violation: _v0))
+            return ._input(.safety(violation: _v0))
         case .probed:
-            return .`_input_probed`(.probed)
+            return ._input(.probed)
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard let own = _SwiftTLASystem._ownAction(action) else {
-            return false
-        }
-        return Self._admits(own, on: receiver)
     }
 
     @_documentation(visibility: internal)
@@ -367,91 +313,6 @@ struct ClaimReview {
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var begin: _SystemCall_begin<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .begin = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var observedGoal: _SystemCall_observedGoal<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .observedGoal = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var safety: _SystemCall_safety<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .safety = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var probed: SwiftTLA.SystemAction<Action> {
-            .init(Action.probed)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var begin: Self {
-            Self()
-        }
-        public static var observedGoal: Self {
-            Self()
-        }
-        public static var safety: Self {
-            Self()
-        }
-    }
-
-    /// `begin` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_begin<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(excluded _a0: SwiftTLA.TLAValue.BooleanLiteralType, redirected _a1: SwiftTLA.TLAValue.BooleanLiteralType, violations _a2: SwiftTLA.TLAValue.BooleanLiteralType, goals _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.begin(excluded: _a0, redirected: _a1, violations: _a2, goals: _a3))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_begin<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `observedGoal` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_observedGoal<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.observedGoal(found: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_observedGoal<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `safety` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_safety<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.safety(violation: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_safety<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
         ["begin": .init(file: "ClaimReview.swift", line: 16, column: 5, endLine: 21, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
@@ -805,21 +666,17 @@ struct ClaimReview {
         }
 
         public typealias OwnAction = ClaimReview.Action
-        public typealias OwnEffect = ClaimReview.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) { _own in
-            if case .begin = _own {
-                try _visit(.`_input_begin`(_own))
-            }
-            if case .observedGoal = _own {
-                try _visit(.`_input_observedGoal`(_own))
-            }
-            if case .safety = _own {
-                try _visit(.`_input_safety`(_own))
-            }
-            if case .probed = _own {
-                try _visit(.`_input_probed`(_own))
-            }
+        try Model._visitActionCandidates(model: model) {
+            try _visit(._input($0))
+        }
+        }
+        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+            switch action {
+        case ._input(let input):
+            return Model._admits(input, on: model)
+        default:
+            return false
         }
         }
 
@@ -834,25 +691,7 @@ struct ClaimReview {
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
             switch action {
-            case .`_input_begin`(let value):
-            guard case .begin = value else {
-                return nil
-            };
-            return value
-        case .`_input_observedGoal`(let value):
-            guard case .observedGoal = value else {
-                return nil
-            };
-            return value
-        case .`_input_safety`(let value):
-            guard case .safety = value else {
-                return nil
-            };
-            return value
-        case .`_input_probed`(let value):
-            guard case .probed = value else {
-                return nil
-            };
+            case ._input(let value):
             return value
             default:
             return nil
@@ -879,172 +718,39 @@ struct ClaimReview {
 
         public typealias SystemEffects = Model.SystemEffects
 
-        /// What leaves the model, as an application receives it: one case for each own output and each
-        /// passed-through output, by its public name, with the output's values (one value is itself, more are a
-        /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
-        /// leaves it out.
+        /// A holder publishes its own authored outputs. Its handlers consume member outputs.
         public typealias Output = OutputRequests.Declaration
         public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
             try OutputRequests._output(_request)
         }
 
-            /// One action for each passed-through action, by its public name, the deliveries of the wires,
-        /// and the inside steps of each member. A member's other actions are not the system's.
-        public enum Action: Hashable, Sendable, CustomStringConvertible {
-            case `_inside_self`(ClaimReview.Action)
+        /// Authored inputs, queue deliveries and internal turns.
+    public enum Action: Hashable, Sendable, CustomStringConvertible {
+        case `_inside_self`(ClaimReview.Action)
         case `_inside_inspection`(SwiftTLA._CheckedSubject<ClaimInspection>.Action)
-        case `_input_begin`(ClaimReview.Action)
-        public static var `begin`: ClaimReview._SystemCall_begin<Action> {
-            SystemActions().`begin`._value
+        case _input(OwnAction)
+        public static func begin(excluded _a0: SwiftTLA.TLAValue.BooleanLiteralType, redirected _a1: SwiftTLA.TLAValue.BooleanLiteralType, violations _a2: SwiftTLA.TLAValue.BooleanLiteralType, goals _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+            ._input(.begin(excluded: _a0, redirected: _a1, violations: _a2, goals: _a3))
         }
-        case `_input_observedGoal`(ClaimReview.Action)
-        public static var `observedGoal`: ClaimReview._SystemCall_observedGoal<Action> {
-            SystemActions().`observedGoal`._value
+        public static func observedGoal(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+            ._input(.observedGoal(found: _a0))
         }
-        case `_input_safety`(ClaimReview.Action)
-        public static var `safety`: ClaimReview._SystemCall_safety<Action> {
-            SystemActions().`safety`._value
+        public static func safety(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+            ._input(.safety(violation: _a0))
         }
-        case `_input_probed`(ClaimReview.Action)
-        public static var `probed`: Action {
-            SystemActions().`probed`._value
+        public static var probed: Self {
+            ._input(.probed)
         }
-        case `_input_reachability`(ClaimReview.Action)
-        public static let `reachability` = SystemActions().`reachability`._value
-        case `_input_invariants`(ClaimReview.Action)
-        public static let `invariants` = SystemActions().`invariants`._value
-        case `_input_temporal`(ClaimReview.Action)
-        public static let `temporal` = SystemActions().`temporal`._value
-        case `_input_violation`(ClaimReview.Action)
-        public static let `violation` = SystemActions().`violation`._value
-        case `_input_goal`(ClaimReview.Action)
-        public static let `goal` = SystemActions().`goal`._value
-        case `_input_keepGoing`(ClaimReview.Action)
-        public static let `keepGoing` = SystemActions().`keepGoing`._value
 
-            /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
-            public var description: SwiftTLA.TLAValue.StringLiteralType {
-                switch self {
-                case .`_inside_self`(let action):
+        public var description: SwiftTLA.TLAValue.StringLiteralType {
+            switch self {
+            case .`_inside_self`(let action):
                 "_inside_self(\(action))"
             case .`_inside_inspection`(let action):
                 "_inside_inspection(\(action))"
-            case .`_input_begin`(let action):
-                SwiftTLA._systemPassthroughDescription("begin", action)
-            case .`_input_observedGoal`(let action):
-                SwiftTLA._systemPassthroughDescription("observedGoal", action)
-            case .`_input_safety`(let action):
-                SwiftTLA._systemPassthroughDescription("safety", action)
-            case .`_input_probed`(let action):
-                SwiftTLA._systemPassthroughDescription("probed", action)
-            case .`_input_reachability`(let action):
-                SwiftTLA._systemPassthroughDescription("reachability", action)
-            case .`_input_invariants`(let action):
-                SwiftTLA._systemPassthroughDescription("invariants", action)
-            case .`_input_temporal`(let action):
-                SwiftTLA._systemPassthroughDescription("temporal", action)
-            case .`_input_violation`(let action):
-                SwiftTLA._systemPassthroughDescription("violation", action)
-            case .`_input_goal`(let action):
-                SwiftTLA._systemPassthroughDescription("goal", action)
-            case .`_input_keepGoing`(let action):
-                SwiftTLA._systemPassthroughDescription("keepGoing", action)
-                }
+            case ._input(let action):
+                SwiftTLA._reportValue(action)
             }
-        }
-
-        /// The system's passed-through actions, as a model holding the system names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-        }
-            public let `begin` = ClaimReview.SystemActions().`begin`._lifted(Action.`_input_begin`, {
-                if case .`_input_begin`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static var `begin`: Self {
-            Self()
-        }
-        public let `observedGoal` = ClaimReview.SystemActions().`observedGoal`._lifted(Action.`_input_observedGoal`, {
-                if case .`_input_observedGoal`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static var `observedGoal`: Self {
-            Self()
-        }
-        public let `safety` = ClaimReview.SystemActions().`safety`._lifted(Action.`_input_safety`, {
-                if case .`_input_safety`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static var `safety`: Self {
-            Self()
-        }
-        public let `probed` = ClaimReview.SystemActions().`probed`._lifted(Action.`_input_probed`, {
-                if case .`_input_probed`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public let `reachability` = ClaimReview.SystemActions().`reachability`._lifted(Action.`_input_reachability`, {
-                if case .`_input_reachability`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `reachability` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`reachability`)
-        public let `invariants` = ClaimReview.SystemActions().`invariants`._lifted(Action.`_input_invariants`, {
-                if case .`_input_invariants`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `invariants` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`invariants`)
-        public let `temporal` = ClaimReview.SystemActions().`temporal`._lifted(Action.`_input_temporal`, {
-                if case .`_input_temporal`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `temporal` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`temporal`)
-        public let `violation` = ClaimReview.SystemActions().`violation`._lifted(Action.`_input_violation`, {
-                if case .`_input_violation`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `violation` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`violation`)
-        public let `goal` = ClaimReview.SystemActions().`goal`._lifted(Action.`_input_goal`, {
-                if case .`_input_goal`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `goal` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`goal`)
-        public let `keepGoing` = ClaimReview.SystemActions().`keepGoing`._lifted(Action.`_input_keepGoing`, {
-                if case .`_input_keepGoing`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `keepGoing` = SwiftTLA._systemActionName(Self(), ClaimReview.SystemActions().`keepGoing`)
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
         }
         }
 
@@ -1112,21 +818,8 @@ struct ClaimReview {
             ClaimReview._swiftTLAValueSymmetry
         }
 
-        public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = []
 
-        /// Every effect of `self` is taken: by a method that handles its outputs, or as an output of the model's own.
-    private enum `_EveryEffectOf_self`: ClaimReview.SystemEffects._EveryEffect {
-        typealias `begin` = SwiftTLA.SystemNamed
-        typealias `observedGoal` = SwiftTLA.SystemNamed
-        typealias `safety` = SwiftTLA.SystemNamed
-        typealias `probed` = SwiftTLA.SystemNamed
-        typealias `reachability` = SwiftTLA.SystemNamed
-        typealias `invariants` = SwiftTLA.SystemNamed
-        typealias `temporal` = SwiftTLA.SystemNamed
-        typealias `violation` = SwiftTLA.SystemNamed
-        typealias `goal` = SwiftTLA.SystemNamed
-        typealias `keepGoing` = SwiftTLA.SystemNamed
-        }
+
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`beginsWithoutAnswers`, name: "beginsWithoutAnswers", swiftName: "beginsWithoutAnswers", observesSystem: .fields) {
@@ -1242,17 +935,8 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_begin`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
-        }
-        if case .`_input_observedGoal`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
-        }
-        if case .`_input_safety`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
-        }
-        if case .`_input_probed`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
+        if case ._input(let _own) = _input, let _request = Self._stepInput(_own) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -1301,11 +985,6 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _turn.box >= 1
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
                                services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
@@ -1324,19 +1003,15 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch _input {
-        case .`_input_begin`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own), .`_input_probed`(let _own):
-            guard _admitted || Self._admits(_own, on: self),
-                  let _request = Self._stepInput(_own) else {
+        guard case ._input(let _own) = _input,
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          let _request = Self._stepInput(_own) else {
             return false
         }
-            return SwiftTLA._stepInPlace {
-                _ = try self._performStep(_request)
-                return true
-            } == true
-        default:
-            return false
-        }
+        return SwiftTLA._stepInPlace {
+            _ = try self._performStep(_request)
+            return true
+        } == true
     }
 
     @_documentation(visibility: internal)
@@ -1346,24 +1021,6 @@ struct ClaimReview {
             _turn.name("inspection", SwiftTLA._ownedTurnName(ClaimInspection.self, _turn))
         default:
             "\(_turn)"
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _own in
-        if case .`begin` = _own {
-            try _visit(.`_input_begin`(_own))
-        }
-        if case .`observedGoal` = _own {
-            try _visit(.`_input_observedGoal`(_own))
-        }
-        if case .`safety` = _own {
-            try _visit(.`_input_safety`(_own))
-        }
-        if case .`probed` = _own {
-            try _visit(.`_input_probed`(_own))
-        }
         }
     }
 
@@ -1452,7 +1109,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("1e7acdd6d2286466aa96bf3e0f6f693fec0887d37ec3243f14e3a374139d22a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("0e1d450b151460c6c46a5e9ef1877b969a71598482dbe85f35ecd0933392427d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

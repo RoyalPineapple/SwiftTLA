@@ -1086,10 +1086,7 @@ package struct ReplayControl {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .answerShape(hasAction: let _hasAction_1):
         return try Self._visitSuccessors0(from: self, _hasAction_1: _hasAction_1, configuration: configuration, visit)
         case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
@@ -1123,6 +1120,9 @@ package struct ReplayControl {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -1150,13 +1150,24 @@ package struct ReplayControl {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -1185,6 +1196,11 @@ package struct ReplayControl {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1469,136 +1485,6 @@ package struct ReplayControl {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var answerShape: _SystemCall_answerShape<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerShape = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var answerBranch: _SystemCall_answerBranch<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerBranch = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var answerDispatch: _SystemCall_answerDispatch<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerDispatch = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var answerConfiguration: _SystemCall_answerConfiguration<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerConfiguration = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var answerSnapshot: _SystemCall_answerSnapshot<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerSnapshot = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var answerShape: Self {
-            Self()
-        }
-        public static var answerBranch: Self {
-            Self()
-        }
-        public static var answerDispatch: Self {
-            Self()
-        }
-        public static var answerConfiguration: Self {
-            Self()
-        }
-        public static var answerSnapshot: Self {
-            Self()
-        }
-    }
-
-    /// `answerShape` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerShape<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(hasAction _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerShape(hasAction: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerShape<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `answerBranch` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerBranch<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(hasEvidence _a0: SwiftTLA.TLAValue.BooleanLiteralType, matchesArm _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerBranch(hasEvidence: _a0, matchesArm: _a1))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerBranch<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `answerDispatch` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerDispatch<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(succeeded _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerDispatch(succeeded: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerDispatch<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `answerConfiguration` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerConfiguration<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(matches _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerConfiguration(matches: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerConfiguration<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `answerSnapshot` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerSnapshot<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(matches _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerSnapshot(matches: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerSnapshot<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1895,11 +1781,6 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -2076,14 +1957,6 @@ package struct ReplayControl {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -2246,7 +2119,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("6348e4304b4508b345726c4a3d10153e9901f5fb683cd28d82bd041d745c5d07", _build, [])
+        return ("47b1231e9f99334508067e8cc99d7c2cef7cf78184933a01593ed617ab762735", _build, [])
     }
 
     @_documentation(visibility: internal)

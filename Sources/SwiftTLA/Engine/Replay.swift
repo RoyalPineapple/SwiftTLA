@@ -11,45 +11,14 @@ struct Replay {
         case diverged(at: Int)
     }
 
-    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+    nonisolated struct OutputRequests {
         init() {
         }
-        /// The family's effects, as a wire of a system names one: `.name`.
-        struct Effect: Sendable {
-            private init() {
-            }
-            static var `confirm`: Effect {
-                Effect()
-            }
-            static var `confirmed`: Effect {
-                Effect()
-            }
-            static var `diverged`: Effect {
-                Effect()
-            }
-        }
-        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-        /// Swift names an effect the wiring leaves out.
+        /// A holder without an @Outputs handler has to conform without naming a case.
         protocol _EveryEffect {
             associatedtype `confirm`: SwiftTLA.SystemNameMark
             associatedtype `confirmed`: SwiftTLA.SystemNameMark
             associatedtype `diverged`: SwiftTLA.SystemNameMark
-        }
-        /// The values each effect carries, in order, for the wires of a system.
-        @dynamicMemberLookup
-        struct _Payload {
-            init() {
-            }
-            func `confirm`(_: StateID, _: StateID, _: Int) {
-            }
-            func `confirmed`(_: Trace) {
-            }
-            func `diverged`(_: Int) {
-            }
-            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                SwiftTLA.SystemNoPayload()
-            }
         }
         typealias Declaration = Output
         /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
@@ -92,7 +61,7 @@ struct Replay {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "56f53708edce0fe5a52953cf64c34f4915f674663389f004988ef9db627f398a"
+            "30d2c9d1c3283879ea191febec0801fff8a16fa49841310ca3e1b19fe4822939"
         }
     }
 
@@ -593,10 +562,7 @@ struct Replay {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .replay(trace: let ___binder_4_1_4_0_4_0_1_0_s0_0):
         return try Self._visitSuccessors0(from: self, ___binder_4_1_4_0_4_0_1_0_s0_0: ___binder_4_1_4_0_4_0_1_0_s0_0, visit)
         case .retire:
@@ -626,6 +592,9 @@ struct Replay {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -653,13 +622,24 @@ struct Replay {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -686,6 +666,11 @@ struct Replay {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
@@ -927,67 +912,6 @@ struct Replay {
         try _formalCall(for: action)
     }
 
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var replay: _SystemCall_replay<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .replay = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var retire: SwiftTLA.SystemAction<Action> {
-            .init(Action.retire)
-        }
-        public var stepped: _SystemCall_stepped<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .stepped = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var replay: Self {
-            Self()
-        }
-        public static var stepped: Self {
-            Self()
-        }
-    }
-
-    /// `replay` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_replay<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(trace _a0: Trace) -> Result {
-            _lift.wrap(Action.replay(trace: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_replay<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `stepped` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_stepped<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(taken _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.stepped(taken: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_stepped<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
         (Self._binding(_value: self, _value__swiftTLA_effects_3: []), Self._effectObservations(in: self))
@@ -1167,11 +1091,6 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1301,14 +1220,6 @@ struct Replay {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1376,7 +1287,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("1d0bede55584ba680238cb0f062391718bbd84c8948e58635abbb7458998b2a0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("da10f19891ad897945270ff6dfc2bda98374adb14a36f6f796d48a5643eb5b79", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1316,10 +1316,7 @@ package struct ProjectionReview {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .scanInitial:
         return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
         case .scanEdge:
@@ -1355,6 +1352,9 @@ package struct ProjectionReview {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -1382,13 +1382,24 @@ package struct ProjectionReview {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -1417,6 +1428,11 @@ package struct ProjectionReview {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1806,97 +1822,6 @@ package struct ProjectionReview {
         try _formalCall(for: action)
     }
 
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var scanInitial: SwiftTLA.SystemAction<Action> {
-            .init(Action.scanInitial)
-        }
-        public var scanEdge: SwiftTLA.SystemAction<Action> {
-            .init(Action.scanEdge)
-        }
-        public var answerTransition: _SystemCall_answerTransition<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerTransition = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var answerFairness: _SystemCall_answerFairness<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerFairness = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var answerFairBehavior: _SystemCall_answerFairBehavior<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .answerFairBehavior = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var Terminating: SwiftTLA.SystemAction<Action> {
-            .init(Action.Terminating)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var answerTransition: Self {
-            Self()
-        }
-        public static var answerFairness: Self {
-            Self()
-        }
-        public static var answerFairBehavior: Self {
-            Self()
-        }
-    }
-
-    /// `answerTransition` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerTransition<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(allowed _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerTransition(allowed: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerTransition<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `answerFairness` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerFairness<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(holds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerFairness(holds: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerFairness<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `answerFairBehavior` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_answerFairBehavior<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(exists _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.answerFairBehavior(exists: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerFairBehavior<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
         (self, [])
@@ -2220,11 +2145,6 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -2473,14 +2393,6 @@ package struct ProjectionReview {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -2646,7 +2558,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("3598cc104deec8c661f9d5ac0d8c1f9dd29aa03b9ea541dd7c9702001078b647", _build, [])
+        return ("04dca143a81e5a62ac1d8edc914571bb50001d750c4cc56fe9a202034c67d6c8", _build, [])
     }
 
     @_documentation(visibility: internal)

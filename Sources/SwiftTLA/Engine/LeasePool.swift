@@ -660,10 +660,7 @@ public struct LeasePool {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .reserve(ticket: let _ticket_4, for: let _caller_6):
         return try Self._visitSuccessors0(from: self, _ticket_4: _ticket_4, _caller_6: _caller_6, configuration: configuration, visit)
         case .retire(caller: let _caller_11):
@@ -695,6 +692,9 @@ public struct LeasePool {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -722,13 +722,24 @@ public struct LeasePool {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -757,6 +768,11 @@ public struct LeasePool {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -893,91 +909,6 @@ public struct LeasePool {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var reserve: _SystemCall_reserve<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .reserve = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var retire: _SystemCall_retire<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .retire = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var close: SwiftTLA.SystemAction<Action> {
-            .init(Action.close)
-        }
-        public var consume: _SystemCall_consume<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .consume = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var reserve: Self {
-            Self()
-        }
-        public static var retire: Self {
-            Self()
-        }
-        public static var consume: Self {
-            Self()
-        }
-    }
-
-    /// `reserve` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_reserve<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(ticket _a0: SwiftTLA.TLAValue.IntegerLiteralType, `for` _a1: LeasePool.Caller) -> Result {
-            _lift.wrap(Action.reserve(ticket: _a0, for: _a1))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_reserve<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `retire` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_retire<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(caller _a0: LeasePool.Caller) -> Result {
-            _lift.wrap(Action.retire(caller: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_retire<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `consume` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_consume<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(endpoint _a0: SwiftTLA.TLAValue.IntegerLiteralType, ticket _a1: SwiftTLA.TLAValue.IntegerLiteralType, caller _a2: LeasePool.Caller) -> Result {
-            _lift.wrap(Action.consume(endpoint: _a0, ticket: _a1, caller: _a2))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_consume<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1218,11 +1149,6 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         switch reply {
@@ -1347,14 +1273,6 @@ public struct LeasePool {
         switch _turn {
         default:
             "\(_turn)"
-        }
-    }
-
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
         }
     }
 
@@ -1493,7 +1411,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("c8456f004d3744873e2239015b6e4410795255ea319e41f6e927193aa5a9f3ef", _build, [])
+        return ("e17d23b3fb4edcc9cc40879a80f0587a3444f709897e57e091cd3753e0ecad7d", _build, [])
     }
 
     @_documentation(visibility: internal)

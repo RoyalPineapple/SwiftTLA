@@ -10,45 +10,14 @@ struct TemporalJudge {
         case answer(result: TemporalResult)
     }
 
-    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+    nonisolated struct OutputRequests {
         init() {
         }
-        /// The family's effects, as a wire of a system names one: `.name`.
-        struct Effect: Sendable {
-            private init() {
-            }
-            static var `evaluate`: Effect {
-                Effect()
-            }
-            static var `trigger`: Effect {
-                Effect()
-            }
-            static var `answer`: Effect {
-                Effect()
-            }
-        }
-        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-        /// Swift names an effect the wiring leaves out.
+        /// A holder without an @Outputs handler has to conform without naming a case.
         protocol _EveryEffect {
             associatedtype `evaluate`: SwiftTLA.SystemNameMark
             associatedtype `trigger`: SwiftTLA.SystemNameMark
             associatedtype `answer`: SwiftTLA.SystemNameMark
-        }
-        /// The values each effect carries, in order, for the wires of a system.
-        @dynamicMemberLookup
-        struct _Payload {
-            init() {
-            }
-            func `evaluate`(_: Int, _: StateSet, _: Bool) {
-            }
-            func `trigger`(_: Int, _: StateSet) {
-            }
-            func `answer`(_: TemporalResult) {
-            }
-            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                SwiftTLA.SystemNoPayload()
-            }
         }
         typealias Declaration = Output
         /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
@@ -91,7 +60,7 @@ struct TemporalJudge {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "11665342b50bc5b278e374c215ac5d1b643e02724a7ebd8aaab534e4dfbb434a"
+            "f24989be7fc18da16457b07c93e43a9ca7cf1d9d9bc332220694aaeaf4ca03d5"
         }
     }
 
@@ -1203,20 +1172,12 @@ struct TemporalJudge {
     public static func _deliveryAction(_ input: StepInput) throws -> Interleaving.Action {
         switch input {
         case .judge(let _v0, let _v1, let _v2, let _v3):
-            return .`_input_judge`(.judge(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3))
+            return ._input(.judge(input: _v0, formula: _v1, safetyPrefixes: _v2, fairnessAvailable: _v3))
         case .collected(let _v0):
-            return .`_input_collected`(.collected(prefix: _v0))
+            return ._input(.collected(prefix: _v0))
         case .evaluated(let _v0):
-            return .`_input_evaluated`(.evaluated(node: _v0))
+            return ._input(.evaluated(node: _v0))
         }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Interleaving.Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard let own = _SwiftTLASystem._ownAction(action) else {
-            return false
-        }
-        return Self._admits(own, on: receiver)
     }
 
     @_documentation(visibility: internal)
@@ -1231,88 +1192,6 @@ struct TemporalJudge {
     public typealias Effects = OutputRequests.Declaration
 
     public typealias SystemEffects = OutputRequests
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var judge: _SystemCall_judge<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .judge = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var collected: _SystemCall_collected<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .collected = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var evaluated: _SystemCall_evaluated<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .evaluated = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var judge: Self {
-            Self()
-        }
-        public static var collected: Self {
-            Self()
-        }
-        public static var evaluated: Self {
-            Self()
-        }
-    }
-
-    /// `judge` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_judge<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.judge(input: _a0, formula: _a1, safetyPrefixes: _a2, fairnessAvailable: _a3))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_judge<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `collected` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_collected<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(prefix _a0: Trace) -> Result {
-            _lift.wrap(Action.collected(prefix: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_collected<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `evaluated` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_evaluated<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(node _a0: TemporalNode) -> Result {
-            _lift.wrap(Action.evaluated(node: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_evaluated<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
         ["advance": .init(file: "TemporalJudge.swift", line: 81, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
@@ -1475,10 +1354,6 @@ struct TemporalJudge {
             for ___binder_4_1_44_0_4_0_1_0_s0_22 in ([] as [TemporalNode]) {
                 try visit(.evaluated(node: ___binder_4_1_44_0_4_0_1_0_s0_22))
             }
-        }
-
-        do {
-            try visit(.advance)
         }
 
     }
@@ -2475,19 +2350,13 @@ struct TemporalJudge {
         }
 
         public typealias OwnAction = TemporalJudge.Action
-        public typealias OwnEffect = TemporalJudge.SystemEffects.Effect
         public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) { _own in
-            if case .judge = _own {
-                try _visit(.`_input_judge`(_own))
-            }
-            if case .collected = _own {
-                try _visit(.`_input_collected`(_own))
-            }
-            if case .evaluated = _own {
-                try _visit(.`_input_evaluated`(_own))
-            }
+        try Model._visitActionCandidates(model: model) {
+            try _visit(._input($0))
         }
+        }
+        public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+            return false
         }
         public static func _ownerFinished(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model._swiftTLAPosition == .finished
@@ -2503,21 +2372,13 @@ struct TemporalJudge {
         }
         public static func _ownAction(_ action: Action) -> OwnAction? {
             switch action {
-            case .`_input_judge`(let value):
-            guard case .judge = value else {
+            case ._input(let value):
+            switch value {
+            case .judge, .collected, .evaluated:
+                return value;
+            default:
                 return nil
-            };
-            return value
-        case .`_input_collected`(let value):
-            guard case .collected = value else {
-                return nil
-            };
-            return value
-        case .`_input_evaluated`(let value):
-            guard case .evaluated = value else {
-                return nil
-            };
-            return value
+            }
         case .`_inside_self`(let value):
             switch value {
             case .advance:
@@ -2553,45 +2414,32 @@ struct TemporalJudge {
 
         public typealias SystemEffects = Model.SystemEffects
 
-        /// What leaves the model, as an application receives it: one case for each own output and each
-        /// passed-through output, by its public name, with the output's values (one value is itself, more are a
-        /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
-        /// leaves it out.
+        /// A holder publishes its own authored outputs. Its handlers consume member outputs.
         public typealias Output = OutputRequests.Declaration
         public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
             try OutputRequests._output(_request)
         }
 
-            /// One action for each passed-through action, by its public name, the deliveries of the wires,
-        /// and the inside steps of each member. A member's other actions are not the system's.
-        public enum Action: Hashable, Sendable, CustomStringConvertible {
-            case `_inside_self`(TemporalJudge.Action)
+        /// Authored inputs, queue deliveries and internal turns.
+    public enum Action: Hashable, Sendable, CustomStringConvertible {
+        case `_inside_self`(TemporalJudge.Action)
         case `_inside_paths`(SwiftTLA._CheckedSubject<PathSearch>.Action)
         case `_inside_loops`(SwiftTLA._CheckedSubject<FairLoopSearch>.Action)
         case `_inside_lassos`(SwiftTLA._CheckedSubject<LassoSearch>.Action)
-        case `_input_judge`(TemporalJudge.Action)
-        public static var `judge`: TemporalJudge._SystemCall_judge<Action> {
-            SystemActions().`judge`._value
+        case _input(OwnAction)
+        public static func judge(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+            ._input(.judge(input: _a0, formula: _a1, safetyPrefixes: _a2, fairnessAvailable: _a3))
         }
-        case `_input_collected`(TemporalJudge.Action)
-        public static var `collected`: TemporalJudge._SystemCall_collected<Action> {
-            SystemActions().`collected`._value
+        public static func collected(prefix _a0: Trace) -> Self {
+            ._input(.collected(prefix: _a0))
         }
-        case `_input_evaluated`(TemporalJudge.Action)
-        public static var `evaluated`: TemporalJudge._SystemCall_evaluated<Action> {
-            SystemActions().`evaluated`._value
+        public static func evaluated(node _a0: TemporalNode) -> Self {
+            ._input(.evaluated(node: _a0))
         }
-        case `_input_answer`(TemporalJudge.Action)
-        public static let `answer` = SystemActions().`answer`._value
-        case `_input_evaluate`(TemporalJudge.Action)
-        public static let `evaluate` = SystemActions().`evaluate`._value
-        case `_input_trigger`(TemporalJudge.Action)
-        public static let `trigger` = SystemActions().`trigger`._value
 
-            /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
-            public var description: SwiftTLA.TLAValue.StringLiteralType {
-                switch self {
-                case .`_inside_self`(let action):
+        public var description: SwiftTLA.TLAValue.StringLiteralType {
+            switch self {
+            case .`_inside_self`(let action):
                 "_inside_self(\(action))"
             case .`_inside_paths`(let action):
                 "_inside_paths(\(action))"
@@ -2599,83 +2447,9 @@ struct TemporalJudge {
                 "_inside_loops(\(action))"
             case .`_inside_lassos`(let action):
                 "_inside_lassos(\(action))"
-            case .`_input_judge`(let action):
-                SwiftTLA._systemPassthroughDescription("judge", action)
-            case .`_input_collected`(let action):
-                SwiftTLA._systemPassthroughDescription("collected", action)
-            case .`_input_evaluated`(let action):
-                SwiftTLA._systemPassthroughDescription("evaluated", action)
-            case .`_input_answer`(let action):
-                SwiftTLA._systemPassthroughDescription("answer", action)
-            case .`_input_evaluate`(let action):
-                SwiftTLA._systemPassthroughDescription("evaluate", action)
-            case .`_input_trigger`(let action):
-                SwiftTLA._systemPassthroughDescription("trigger", action)
-                }
+            case ._input(let action):
+                SwiftTLA._reportValue(action)
             }
-        }
-
-        /// The system's passed-through actions, as a model holding the system names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-        }
-            public let `judge` = TemporalJudge.SystemActions().`judge`._lifted(Action.`_input_judge`, {
-                if case .`_input_judge`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static var `judge`: Self {
-            Self()
-        }
-        public let `collected` = TemporalJudge.SystemActions().`collected`._lifted(Action.`_input_collected`, {
-                if case .`_input_collected`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static var `collected`: Self {
-            Self()
-        }
-        public let `evaluated` = TemporalJudge.SystemActions().`evaluated`._lifted(Action.`_input_evaluated`, {
-                if case .`_input_evaluated`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static var `evaluated`: Self {
-            Self()
-        }
-        public let `answer` = TemporalJudge.SystemActions().`answer`._lifted(Action.`_input_answer`, {
-                if case .`_input_answer`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `answer` = SwiftTLA._systemActionName(Self(), TemporalJudge.SystemActions().`answer`)
-        public let `evaluate` = TemporalJudge.SystemActions().`evaluate`._lifted(Action.`_input_evaluate`, {
-                if case .`_input_evaluate`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `evaluate` = SwiftTLA._systemActionName(Self(), TemporalJudge.SystemActions().`evaluate`)
-        public let `trigger` = TemporalJudge.SystemActions().`trigger`._lifted(Action.`_input_trigger`, {
-                if case .`_input_trigger`(let action) = $0 {
-                    action
-                } else {
-                    nil
-                }
-            })
-        public static let `trigger` = SwiftTLA._systemActionName(Self(), TemporalJudge.SystemActions().`trigger`)
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
         }
         }
 
@@ -2801,17 +2575,8 @@ struct TemporalJudge {
             TemporalJudge._swiftTLAValueSymmetry
         }
 
-        public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = []
 
-        /// Every effect of `self` is taken: by a method that handles its outputs, or as an output of the model's own.
-    private enum `_EveryEffectOf_self`: TemporalJudge.SystemEffects._EveryEffect {
-        typealias `judge` = SwiftTLA.SystemNamed
-        typealias `collected` = SwiftTLA.SystemNamed
-        typealias `evaluated` = SwiftTLA.SystemNamed
-        typealias `answer` = SwiftTLA.SystemNamed
-        typealias `evaluate` = SwiftTLA.SystemNamed
-        typealias `trigger` = SwiftTLA.SystemNamed
-        }
+
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`verdictHasEvidence`, name: "verdictHasEvidence", swiftName: "verdictHasEvidence", observesSystem: .fields) {
@@ -3012,14 +2777,8 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`_input_judge`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
-        }
-        if case .`_input_collected`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
-        }
-        if case .`_input_evaluated`(let _own) = _input, let _request = Self._stepInput(_own) {
-            return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
+        if case ._input(let _own) = _input, let _request = Self._stepInput(_own) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
@@ -3085,11 +2844,6 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _turn.box >= 1
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
                                services _services: SwiftTLA.ServiceCalls?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         do {
@@ -3118,19 +2872,15 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch _input {
-        case .`_input_judge`(let _own), .`_input_collected`(let _own), .`_input_evaluated`(let _own):
-            guard _admitted || Self._admits(_own, on: self),
-                  let _request = Self._stepInput(_own) else {
+        guard case ._input(let _own) = _input,
+          _admitted || _SwiftTLASystem._acceptsArguments(_input, on: self),
+          let _request = Self._stepInput(_own) else {
             return false
         }
-            return SwiftTLA._stepInPlace {
-                _ = try self._performStep(_request)
-                return true
-            } == true
-        default:
-            return false
-        }
+        return SwiftTLA._stepInPlace {
+            _ = try self._performStep(_request)
+            return true
+        } == true
     }
 
     @_documentation(visibility: internal)
@@ -3152,21 +2902,6 @@ struct TemporalJudge {
             _turn.name("lassos", SwiftTLA._ownedTurnName(LassoSearch.self, _turn))
         default:
             "\(_turn)"
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _own in
-        if case .`judge` = _own {
-            try _visit(.`_input_judge`(_own))
-        }
-        if case .`collected` = _own {
-            try _visit(.`_input_collected`(_own))
-        }
-        if case .`evaluated` = _own {
-            try _visit(.`_input_evaluated`(_own))
-        }
         }
     }
 
@@ -3434,7 +3169,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("b6f0455021c1b8bd3411b3045a85a4f94dfcf66e12da27d2e167b2f86ce11cd7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("68cfb63c13045d16893fc6808ba85a6626d2fd15ff8d041da29f96898e696ec3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -774,10 +774,7 @@ struct Scheduler {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .join(turn: let _turn_3):
         return try Self._visitSuccessors0(from: self, _turn_3: _turn_3, configuration: configuration, visit)
         case .leave(turn: let _turn_12):
@@ -813,6 +810,9 @@ struct Scheduler {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -840,13 +840,24 @@ struct Scheduler {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -875,6 +886,11 @@ struct Scheduler {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1075,118 +1091,6 @@ struct Scheduler {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var join: _SystemCall_join<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .join = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var leave: _SystemCall_leave<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .leave = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var offer: _SystemCall_offer<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .offer = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var withdraw: _SystemCall_withdraw<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .withdraw = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var park: SwiftTLA.SystemAction<Action> {
-            .init(Action.park)
-        }
-        public var pick: SwiftTLA.SystemAction<Action> {
-            .init(Action.pick)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var join: Self {
-            Self()
-        }
-        public static var leave: Self {
-            Self()
-        }
-        public static var offer: Self {
-            Self()
-        }
-        public static var withdraw: Self {
-            Self()
-        }
-    }
-
-    /// `join` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_join<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(turn _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-            _lift.wrap(Action.join(turn: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_join<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `leave` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_leave<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(turn _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-            _lift.wrap(Action.leave(turn: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_leave<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `offer` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_offer<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(turn _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-            _lift.wrap(Action.offer(turn: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_offer<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `withdraw` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_withdraw<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(turn _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-            _lift.wrap(Action.withdraw(turn: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_withdraw<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1393,11 +1297,6 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1542,14 +1441,6 @@ struct Scheduler {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1656,7 +1547,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("4b317319dcbb28ea372152de23a63be6a4edc45ec4bfbc7426ad43f21af6e612", _build, [])
+        return ("1cb096b00f77dca862d7eac249985c53d9712ac98b3e66cd9284c05f6f37ea47", _build, [])
     }
 
     @_documentation(visibility: internal)

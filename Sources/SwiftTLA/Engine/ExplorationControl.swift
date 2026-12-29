@@ -1241,10 +1241,7 @@ struct ExplorationControl {
 
     private func _visitOutcomes(for action: Action,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-        guard Self._admits(action, on: self) else {
-            return
-        }
-                switch action {
+        switch action {
             case .admitInitial:
         return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
         case .initialOverBudget:
@@ -1302,6 +1299,9 @@ struct ExplorationControl {
                 }
                 var callbackFailed = false
                 do {
+                    guard selected == nil || Self._admits(action, on: self) else {
+                        return
+                    }
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -1329,13 +1329,24 @@ struct ExplorationControl {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+        guard Self._admits(action, on: self) else {
+            return .none
+        }
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -1364,6 +1375,11 @@ struct ExplorationControl {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1681,88 +1697,6 @@ struct ExplorationControl {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var admitInitial: SwiftTLA.SystemAction<Action> {
-            .init(Action.admitInitial)
-        }
-        public var initialOverBudget: SwiftTLA.SystemAction<Action> {
-            .init(Action.initialOverBudget)
-        }
-        public var initialViolation: SwiftTLA.SystemAction<Action> {
-            .init(Action.initialViolation)
-        }
-        public var initialReachability: SwiftTLA.SystemAction<Action> {
-            .init(Action.initialReachability)
-        }
-        public var finishAdmission: SwiftTLA.SystemAction<Action> {
-            .init(Action.finishAdmission)
-        }
-        public var noInitialStates: SwiftTLA.SystemAction<Action> {
-            .init(Action.noInitialStates)
-        }
-        public var startLayer: SwiftTLA.SystemAction<Action> {
-            .init(Action.startLayer)
-        }
-        public var takeSource: SwiftTLA.SystemAction<Action> {
-            .init(Action.takeSource)
-        }
-        public var discoverSuccessor: SwiftTLA.SystemAction<Action> {
-            .init(Action.discoverSuccessor)
-        }
-        public var successorOverBudget: SwiftTLA.SystemAction<Action> {
-            .init(Action.successorOverBudget)
-        }
-        public var successorViolation: SwiftTLA.SystemAction<Action> {
-            .init(Action.successorViolation)
-        }
-        public var arrivalViolation: _SystemCall_arrivalViolation<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .arrivalViolation = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var noStop: SwiftTLA.SystemAction<Action> {
-            .init(Action.noStop)
-        }
-        public var successorReachability: SwiftTLA.SystemAction<Action> {
-            .init(Action.successorReachability)
-        }
-        public var evaluationFailed: SwiftTLA.SystemAction<Action> {
-            .init(Action.evaluationFailed)
-        }
-        public var finishSource: SwiftTLA.SystemAction<Action> {
-            .init(Action.finishSource)
-        }
-        public var exhaust: SwiftTLA.SystemAction<Action> {
-            .init(Action.exhaust)
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var arrivalViolation: Self {
-            Self()
-        }
-    }
-
-    /// `arrivalViolation` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_arrivalViolation<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(lookForShorterStop _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-            _lift.wrap(Action.arrivalViolation(lookForShorterStop: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_arrivalViolation<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -2090,11 +2024,6 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -2295,14 +2224,6 @@ struct ExplorationControl {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -2415,7 +2336,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("376b62d1a7b89f160b12bc44c9d1d3b867a8e0e97f6ac017c2b0a0582ea8cd0f", _build, [])
+        return ("759c9b242dc3b54599a1462b4444f8b5e0993d2212257a5acdabaf51f142191a", _build, [])
     }
 
     @_documentation(visibility: internal)

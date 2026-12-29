@@ -12,45 +12,14 @@ struct GroupJudge {
         case retry(group: Set<Int>, with: Set<Int>)
     }
 
-    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+    nonisolated struct OutputRequests {
         init() {
         }
-        /// The family's effects, as a wire of a system names one: `.name`.
-        struct Effect: Sendable {
-            private init() {
-            }
-            static var `fair`: Effect {
-                Effect()
-            }
-            static var `unfair`: Effect {
-                Effect()
-            }
-            static var `retry`: Effect {
-                Effect()
-            }
-        }
-        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-        /// Swift names an effect the wiring leaves out.
+        /// A holder without an @Outputs handler has to conform without naming a case.
         protocol _EveryEffect {
             associatedtype `fair`: SwiftTLA.SystemNameMark
             associatedtype `unfair`: SwiftTLA.SystemNameMark
             associatedtype `retry`: SwiftTLA.SystemNameMark
-        }
-        /// The values each effect carries, in order, for the wires of a system.
-        @dynamicMemberLookup
-        struct _Payload {
-            init() {
-            }
-            func `fair`(_: Set<Int>) {
-            }
-            func `unfair`(_: Set<Int>) {
-            }
-            func `retry`(_: Set<Int>, _: Set<Int>) {
-            }
-            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                SwiftTLA.SystemNoPayload()
-            }
         }
         typealias Declaration = Output
         /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
@@ -93,7 +62,7 @@ struct GroupJudge {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "2dab76f32e5c77f661cf379d760b3825d1d291d3f889c5210166495c839667ad"
+            "478f67fa67254ec123ffc718bebfd7d5d3dcaf15d516a76a020fe61b82fc0fe0"
         }
     }
     private(set) var graph: StateGraph {
@@ -550,6 +519,7 @@ struct GroupJudge {
                 }
                 var callbackFailed = false
                 do {
+
                     try _visitOutcomes(for: action, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
@@ -577,13 +547,22 @@ struct GroupJudge {
     }
 
     public func enabledActions() throws -> [Action] {
-        try SwiftTLA._nativeFilter(actionCandidates()) {
-            try isEnabled($0)
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            var accepted = false
+            try _visitOutcomes(for: action) { _, _ in
+                accepted = true
+            }
+            if accepted {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
         }
+        return result
     }
 
     private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-        try SwiftTLA._nativeCollectSendOutcome { visit in
+
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
             try _visitOutcomes(for: action, visit)
         }
     }
@@ -610,6 +589,11 @@ struct GroupJudge {
     @_documentation(visibility: internal)
     public var _liveState: Self {
         self
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
@@ -783,64 +767,6 @@ struct GroupJudge {
     @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
-    }
-
-    /// The model's actions, as a model holding it names them.
-    @dynamicMemberLookup
-    public struct SystemActions: Sendable {
-        public init() {
-        }
-        public var load: _SystemCall_load<Action> {
-        .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .load = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public var judge: _SystemCall_judge<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                    if case .judge = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }))
-        }
-        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-            SwiftTLA.SystemNoAction()
-        }
-        public static var load: Self {
-            Self()
-        }
-        public static var judge: Self {
-            Self()
-        }
-    }
-
-    /// `load` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_load<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(graph _a0: StateGraph, fairness _a1: Fairness) -> Result {
-            _lift.wrap(Action.load(graph: _a0, fairness: _a1))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_load<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
-    }
-
-    /// `judge` with its arguments, as the action of a model that holds this one.
-    public struct _SystemCall_judge<Result>: SwiftTLA.SystemActionCall {
-        public let _lift: SwiftTLA.SystemLift<Action, Result>
-        public func callAsFunction(group _a0: Set<SwiftTLA.TLAValue.IntegerLiteralType>) -> Result {
-            _lift.wrap(Action.judge(group: _a0))
-        }
-        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_judge<Outer> {
-            .init(_lift: _lift.lifted(wrap, unwrap))
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1049,11 +975,6 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _deliveryAdmits(_ action: Action, on receiver: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Self._admits(action, on: receiver)
-    }
-
-    @_documentation(visibility: internal)
     public static func _stepResponse(_ reply: StepReply, matching requested: SwiftTLA.TLAValue.StringLiteralType?, recording: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> SwiftTLA.TransitionEffectObservation? {
         guard requested == nil else {
@@ -1155,14 +1076,6 @@ struct GroupJudge {
         }
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Self._visitActionCandidates(model: self) { _candidate in
-        if Self._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
@@ -1214,7 +1127,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("67deb1b7834ae3a4d4681e3e0112b23a724d63bd86518dbe3fed2047c1111f29", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1752cc6133785413ca3bcee34f856d32c300348363a3ac2758563e428e10a6b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
