@@ -293,7 +293,7 @@ def main():
              "/// Every shape whose Swift compiles, with the machine the checker explores and the gap it has, if any.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
-        args = [f'{e["name"]}.Machine.self', f'"{e["name"]}"']
+        args = [f'{e["name"]}.Subject.self', f'"{e["name"]}"']
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
@@ -304,9 +304,9 @@ def main():
         g = composer_gap(s)
         if e["copies"]:
             # Copies are named by ids from a pool of two, as the TLC graphs' `#check(copies:)` bound has them.
-            inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Machine.Action.add(id: $0) }}'
+            inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Subject.Action.add(id: $0) }}'
         else:
-            inputs = "[]" if n.startswith("AW_") else f"[{n}.Machine.Action.ring]"
+            inputs = "[]" if n.startswith("AW_") else f"[{n}.Subject.Action.ring]"
         gap_arg = f", gap: .{g}" if g else ""
         lines.append(f'    .init("{n}"{gap_arg}) {{ ({n}(), {inputs}) }},')
     lines += ["]", ""]
