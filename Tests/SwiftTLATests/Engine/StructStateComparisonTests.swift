@@ -16,7 +16,8 @@ struct StructStateComparisonTests {
         #expect(groups.count == 8)
         for group in groups {
             var next = judge
-            try #require(next._apply(.judge(group: group)))
+            let admitted = next._apply(.judge(group: group))
+            try #require(admitted)
             #expect(next._said.count == 1)
             next._said.removeAll()
             #expect(next.structuralIdentity == judge.structuralIdentity)

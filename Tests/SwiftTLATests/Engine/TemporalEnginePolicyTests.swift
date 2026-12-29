@@ -130,7 +130,7 @@ struct TemporalEnginePolicyTests {
 }
 
 private extension SwiftTLAEngineModels.TemporalObservationsSelfCheck {
-    func replacing(decision decisionValue: TemporalDecision? = nil) -> Self {
+    func replacing(decision decisionValue: SwiftTLAEngineModels.TemporalDecision? = nil) -> Self {
         Self(traversal: traversal, viewOmitted: viewOmitted, fingerprintOmitted: fingerprintOmitted,
             hasBoundary: hasBoundary, boundaryLength: boundaryLength, hasRetainedSafety: hasRetainedSafety,
             retainedLength: retainedLength, satisfiedOrVacuous: satisfiedOrVacuous,
