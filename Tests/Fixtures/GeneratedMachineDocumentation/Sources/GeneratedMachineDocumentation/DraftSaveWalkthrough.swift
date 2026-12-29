@@ -35,7 +35,7 @@ public enum DraftSaveWalkthrough {
         try Task.checkCancellation()
         let scope = report.coverage.oneLineSummary
         if !repaired, case .counterexample(let witness) = report.outcome {
-            guard let arrival = witness.transitions.last?.after.state else {
+            guard let arrival = witness.transitions.last?.after else {
                 return "\(scope)\nThe counterexample had no steps."
             }
             let steps = describe(witness.transitions.compactMap(\.action))
@@ -49,7 +49,7 @@ public enum DraftSaveWalkthrough {
             for step in steps {
                 try editor.send(step)
             }
-            if !editor.state.looksSaved {
+            if !editor.looksSaved {
                 return "\(scope)\n\(describe(steps))\nThe old acknowledgment leaves the newer edit unsaved."
             }
         }

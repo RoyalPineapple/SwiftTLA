@@ -51,7 +51,7 @@ struct GeneratedMachineDocumentationTests {
             let successors = try clock.successors()
             guard successors.count == 1, let tick = successors.first, tick.action == .tick,
                   snapshots.contains(tick.machine.snapshot) else {
-                Issue.record("Missing, additional, or non-closed tick at \(clock.state)")
+                Issue.record("Missing, additional, or non-closed tick at \(clock)")
                 return
             }
             let source = try clock.formalProjection(of: clock.snapshot)
@@ -81,7 +81,7 @@ struct GeneratedMachineDocumentationTests {
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])
         for hour in 0...23 {
             try clock.step(.tick)
-            #expect(clock.state.hour == hour)
+            #expect(clock.hour == hour)
             #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1).isEmpty)
         }
         let report = try clock.checkReport(properties: [.ValidHour], checkDeadlock: false, maximumStates: 2)
@@ -97,7 +97,7 @@ struct GeneratedMachineDocumentationTests {
         }
         #expect(witness.violations == [.invariant(.ValidHour)])
         #expect(witness.trace.map(\.action) == [nil, .tick])
-        #expect(witness.trace.last?.state.state.hour == 24)
+        #expect(witness.trace.last?.state.hour == 24)
 
         let location = try #require(witness.invariantLocation(for: .ValidHour))
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HourRangeFixture.swift")
@@ -106,7 +106,7 @@ struct GeneratedMachineDocumentationTests {
         let line = try #require(lines.firstIndex { $0.contains("@TLAName(\"ValidHour\") @Invariant") })
         #expect(location.line == line + 1)
         #expect(report.description.contains("Authored invariant (at build): \(location)"))
-        #expect(clock.state.hour == 23)
+        #expect(clock.hour == 23)
     }
 
     @Test("the README clock holds validTime from every start, and a ten-state limit decides nothing")
@@ -131,12 +131,12 @@ struct GeneratedMachineDocumentationTests {
     func ticksAcrossMidnight() throws {
         var clock = try ClockModel.makeMachine(.init(hour: 23, minute: 59, second: 59))
         try clock.step(.tick)
-        let midnightAfter = clock.state
+        let midnightAfter = clock
         #expect(midnightAfter == .init(hour: 0, minute: 0, second: 0))
-        let nextBefore = clock.state
+        let nextBefore = clock
         try clock.step(.tick)
         #expect(nextBefore == midnightAfter)
-        #expect(clock.state == .init(hour: 0, minute: 0, second: 1))
+        #expect(clock == .init(hour: 0, minute: 0, second: 1))
     }
 
     @Test("guarded alternatives retain overlapping successors and skip later guards of a disabled alternative")
@@ -145,7 +145,7 @@ struct GeneratedMachineDocumentationTests {
             var machine = try OverlappingGuards.makeMachine(.init(value: input))
             let before = machine.snapshot
             let successors = try machine.successors(for: .pick)
-            #expect(successors.map(\.state.value).sorted() == expected)
+            #expect(successors.map(\.value).sorted() == expected)
             let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor(reason: "value < 2 does not hold; value == 0 does not hold; value == 1 does not hold") : .ambiguousAction
             #expect(throws: error) { try machine._step(.pick) }
             #expect(machine.snapshot == before)
@@ -181,14 +181,14 @@ struct GeneratedMachineDocumentationTests {
         #expect(sequential.snapshot == atStart)
         try independent.send(.advance)
         try sequential.step(.advance)
-        #expect(independent.state.value == 1)
-        #expect(sequential.state.value == 1)
+        #expect(independent.value == 1)
+        #expect(sequential.value == 1)
         #expect(try independent.isEnabled(.advance))
         #expect(try !sequential.isEnabled(.advance))
 
         for expected in 2...5 {
             try independent.send(.advance)
-            #expect(independent.state.value == expected)
+            #expect(independent.value == expected)
         }
         let atGuard = independent.snapshot
         let atStop = sequential.snapshot

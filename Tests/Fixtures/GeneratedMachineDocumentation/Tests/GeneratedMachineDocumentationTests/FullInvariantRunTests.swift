@@ -57,8 +57,8 @@ func requireDraftSaveInvariants(_ report: CheckReport<DraftSave>,
                                       line: source.line, column: source.column)
         }
         if let arrival = witness.transitions.last {
-            let previous = arrival.before.state
-            let current = arrival.after.state
+            let previous = arrival.before
+            let current = arrival.after
             if previous.looksSaved != current.looksSaved {
                 message += " \(String(describing: arrival.action)) changed looksSaved from \(previous.looksSaved) to \(current.looksSaved)."
             }

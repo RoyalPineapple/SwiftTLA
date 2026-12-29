@@ -19,12 +19,12 @@ struct AuthoredActionPayloadTests {
                 try live.send(action)
                 let successor = try #require(transitions.first { $0.action == action })
                 #expect(successor.machine.snapshot == live.snapshot)
-                #expect(live.state.lastAttempt == 7)
+                #expect(live.lastAttempt == 7)
                 let call = try live.formalCall(for: action)
                 #expect(call == FormalActionCall(name: "Submit", arguments: [
                     .record(["kind": .string(kind.rawValue), "attempt": .int(7)])
                 ]))
-                edges.insert("\(source)\t\(call)\t\(live.state.lastAttempt)")
+                edges.insert("\(source)\t\(call)\t\(live.lastAttempt)")
             }
         }
         Attachment.record(Array(edges.sorted().joined(separator: "\n").utf8), named: "Submission-edges.tsv")

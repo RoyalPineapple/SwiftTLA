@@ -33,7 +33,7 @@ struct DraftSaveTests {
     func publicDraftSaveSurface() async throws {
         let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
         let start = try DraftSave.makeMachine(configuration: configuration)
-        let state: DraftSave = start.state
+        let state: DraftSave = start
         let restored = try DraftSave.makeMachine(state, configuration: configuration)
         #expect(restored.snapshot == start.snapshot)
 
@@ -62,16 +62,21 @@ struct DraftSaveTests {
     func configurationChangesBehaviorWithTheSameStartingState() throws {
         var broken = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
         var repaired = try DraftSave.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
-        try #require(broken.state == repaired.state)
+        try #require(broken.acknowledgeEveryEdit != repaired.acknowledgeEveryEdit)
+        try #require(broken.looksSaved == repaired.looksSaved)
+        for key in [\DraftSave.revision, \.savedRevision, \.nextRequest, \.firstRequest,
+                    \.firstRevision, \.secondRequest, \.secondRevision] {
+            try #require(broken[keyPath: key] == repaired[keyPath: key])
+        }
 
         for action in [DraftSave.Action.edit, .save, .edit, .acknowledged(request: 1)] {
             try broken.send(action)
             try repaired.send(action)
         }
-        #expect(broken.state.revision == repaired.state.revision)
-        #expect(broken.state.savedRevision == repaired.state.savedRevision)
-        #expect(broken.state.looksSaved)
-        #expect(!repaired.state.looksSaved)
+        #expect(broken.revision == repaired.revision)
+        #expect(broken.savedRevision == repaired.savedRevision)
+        #expect(broken.looksSaved)
+        #expect(!repaired.looksSaved)
     }
 
     @Test("The installed walkthrough reports the same action order and scope before and after repair")
@@ -112,7 +117,7 @@ struct DraftSaveTests {
         let transitions = witness.transitions
         #expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
         #expect(witness.invariantLocation(for: .truthfulBadge) != nil)
-        let arrival = try #require(transitions.last?.after.state)
+        let arrival = try #require(transitions.last?.after)
         #expect(arrival.revision == 2)
         #expect(arrival.savedRevision == 1)
         #expect(arrival.looksSaved)
@@ -128,9 +133,9 @@ struct DraftSaveTests {
         for action in [DraftSave.Action.edit, .save, .edit, .acknowledged(request: 1)] {
             try editor.send(action)
         }
-        #expect(editor.state.savedRevision == 1)
-        #expect(editor.state.revision == 2)
-        #expect(!editor.state.looksSaved)
+        #expect(editor.savedRevision == 1)
+        #expect(editor.revision == 2)
+        #expect(!editor.looksSaved)
 
         let capped = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 1)
         #expect(capped.coverage.stopReason != .exhausted)

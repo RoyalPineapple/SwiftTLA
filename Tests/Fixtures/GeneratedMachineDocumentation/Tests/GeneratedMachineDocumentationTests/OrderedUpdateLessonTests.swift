@@ -7,12 +7,12 @@ struct OrderedUpdateLessonTests {
         let start = try OrderedUpdateLesson.makeMachine()
         var copy = start
         try copy.send(.copy)
-        #expect(copy.state.left == 2 && copy.state.right == 2)
+        #expect(copy.left == 2 && copy.right == 2)
 
         for action in [OrderedUpdateLesson.Action.swapSavingLeft, .swapSavingRight] {
             var swap = start
             try swap.send(action)
-            #expect(swap.state.left == 2 && swap.state.right == 1)
+            #expect(swap.left == 2 && swap.right == 1)
         }
     }
 
