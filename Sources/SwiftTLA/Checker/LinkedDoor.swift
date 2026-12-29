@@ -110,8 +110,6 @@ enum LinkedDoorSend {
 public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     private(set) var doors: [MemberID<Member>: LinkedDoor<Member>]
     private(set) var role: String
-    /// The ids this step removed. A copy inserted again under one of them starts fresh.
-    private(set) var removed: Set<MemberID<Member>> = []
 
     @_documentation(visibility: internal)
     public init(_ models: [MemberID<Member>: Member], role: String) {
@@ -145,7 +143,6 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     /// Removing a copy retires its outstanding calls, and a copy inserted again starts fresh (GateCore's `CopyLifetime`).
     public mutating func removeValue(forKey id: MemberID<Member>) {
         guard doors.removeValue(forKey: id) != nil else { return }
-        removed.insert(id)
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
         reset.copyNumber = id.number

@@ -58,6 +58,23 @@ struct LinkedRunTests {
             precondition(copies.count == 1 && copies[0].number == 1)
             let actual = try copies[0].machine._systemModelForStep()
             precondition(actual.value == 17)
+
+            let current = SystemModels(members: [installed], configuration: context.configuration)
+            var retained = try current._doors(0, of: Element.self, role: "lamps")
+            retained.insert(Element(value: 3), forKey: id)
+            let same = try current.storedCopies(0, as: Element.Subject.self, retained)
+            let previous = try same.copies(as: Element.Subject.self)[0].machine._systemModelForStep()
+            precondition(previous.value == 17)
+            let log = _AuthoredEffectLog()
+            _AuthoredEffectLog.$current.withValue(log) {
+                retained.removeValue(forKey: id)
+                retained.insert(Element(value: -4), forKey: id)
+            }
+            let resets = log.takeRequests()
+            precondition(resets.count == 1 && resets[0].output.copyNumber == id.number)
+            let replaced = try current.storedCopies(0, as: Element.Subject.self, retained)
+            let replacement = try replaced.copies(as: Element.Subject.self)[0].machine._systemModelForStep()
+            precondition(replacement.value == -4)
         }
     }
 

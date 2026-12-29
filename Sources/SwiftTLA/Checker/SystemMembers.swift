@@ -1006,25 +1006,24 @@ extension SystemModels {
     public func storedCopies<Member: SystemMemberModel & Sendable>(
         _ index: Int, as type: Member.Subject.Type, _ doors: LinkedCopies<Member>, bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState where Member.Subject: UnconfiguredSystemMemberMachine {
-        var retained: [SystemMemberCopy] = []
-        var new: [MemberID<Member>: Member] = [:]
-        for (id, door) in doors.doors {
+        guard members.isEmpty || members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
+        return try SystemMemberState(copies: doors.doors.map { id, door in
+            let machine: Member.Subject
             switch door.binding {
-            case .bound(let subject): retained.append(SystemMemberCopy(number: id.number, machine: subject))
-            case .fresh(let member): new[id] = member
+            case .bound(let subject): machine = subject
+            case .fresh(let member):
+                machine = members.isEmpty
+                    ? try project(index, copy: id.number, as: type, member)
+                    : try install(member, as: type, at: index, bindings: bindings)
             case .required: throw SystemMachineError.memberMismatch
             }
-        }
-        if !new.isEmpty {
-            retained += try storedCopies(index, as: type, new, replacing: doors.removed, bindings: bindings).copies
-        }
-        return SystemMemberState(copies: retained)
+            return SystemMemberCopy(number: id.number, machine: machine)
+        })
     }
 
-    /// A copy whose id is in `replacing` was removed in this step, so the copy under that id now is a new one.
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
         _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel],
-        replacing: Set<MemberID<Machine.SystemModel>> = [], bindings: [SystemLinkReference] = []
+        bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
         if members.isEmpty {
             return SystemMemberState(copies: try models.map { id, model in
@@ -1032,8 +1031,7 @@ extension SystemModels {
             })
         }
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
-        let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self)
-            .filter { !replacing.contains(MemberID(number: $0.number)) }.map { ($0.number, $0.machine) })
+        let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self).map { ($0.number, $0.machine) })
         return SystemMemberState(copies: try models.map { id, model in
             let machine = try before[id.number]?._systemStored(model)
                 ?? install(model, as: Machine.self, at: index, bindings: bindings)
