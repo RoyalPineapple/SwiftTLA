@@ -52,15 +52,31 @@ struct SimulationCheckingTests {
                 (name: "choose", isStrong: false, matches: { _ in true },
                  changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })
             ]
+        // A fault in the first occurrence is reached before the invariant decision.
+        for stopping in [false, true] {
+            #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
+                _ = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
+                    checking: .init(properties: [.NonZero], checkDeadlock: false),
+                    stopOnViolation: stopping, fairness: fairness) { _ in }
+            }
+        }
+        // Only a continuing run can ask about the second occurrence.
+        let later: [MachineFairnessCondition<CandidateSafetySimulationModel,
+            CandidateSafetySimulationModel.Action>] = [
+                (name: "choose", isStrong: false, matches: { _ in true }, changes: { _, target in
+                    if target.value == 1 { throw NativeMachineEvaluationError.noMatchingCase }
+                    return false
+                })
+            ]
         let partial = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [.NonZero], checkDeadlock: false),
-            stopOnViolation: true, fairness: fairness) { _ in }
+            stopOnViolation: true, fairness: later) { _ in }
         #expect(partial.completion == .decisiveViolation)
         #expect(partial.fairnessEnabledness == nil)
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             _ = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
                 checking: .init(properties: [.NonZero], checkDeadlock: false),
-                stopOnViolation: false, fairness: fairness) { _ in }
+                stopOnViolation: false, fairness: later) { _ in }
         }
     }
 

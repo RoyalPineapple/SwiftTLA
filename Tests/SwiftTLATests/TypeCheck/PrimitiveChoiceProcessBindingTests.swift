@@ -116,7 +116,12 @@ struct PrimitiveChoiceProcessBindingTests {
                 try #require(successors.count == 1)
                 try machine.step(.compare)
                 #expect(machine.snapshot == successors[0].snapshot)
-                #expect(machine == before)
+                #expect(machine.snapshot != before.snapshot)
+                #expect(machine.items == before.items)
+                #expect(machine.output == before.output)
+                #expect(machine.width == before.width)
+                #expect(machine.low == before.low && machine.middle == before.middle && machine.high == before.high)
+                #expect(machine.left == before.left && machine.right == before.right && machine.copied == before.copied)
                 #expect(try machine.enabledActions() == [next])
                 if next != .copyBack { try machine.step(next) }
             }
