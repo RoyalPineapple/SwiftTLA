@@ -80,4 +80,38 @@ struct CopyActionConstraintTests {
         try live.step(.flip(id: second))
         #expect(try lowered.satisfiesActionConstraint(to: live))
     }
+
+    @Test("An excluded flip of a live copy still witnesses its lifted invariant")
+    func excludedCopyArrival() throws {
+        typealias Machine = RawBank.Interleaving
+        var live = try #require(try Machine.initialMachines(copies: ["latches": 2]).first)
+        let id = MemberID<RawLatch>(number: 1)
+        let safe = try #require(Machine.claimSwiftNames.first { $0.value == "latches.safe" }?.key)
+        let report = try live.checkReport(properties: [safe], checkDeadlock: false, maximumStates: 6)
+        guard case .counterexample(let witness) = report.outcome else {
+            Issue.record("Expected an excluded flip violating latches.safe: \(report)")
+            return
+        }
+        #expect(witness.admission == .excludedByActionConstraint)
+        #expect(report.coverage.counterexampleAdmission == .excludedByActionConstraint)
+        #expect(report.coverage.propertyResults[safe]?.observed == .violated)
+        let empty = live.snapshot
+        try live.step(.add(id: id))
+        let off = live.snapshot
+        try live.step(.flip(id: id))
+        #expect(witness.trace.map(\.state) == [empty, off, live.snapshot])
+        #expect(witness.trace.last?.action == .flip(id: id))
+    }
+
+    @Test("An empty roster cannot hide the holder's false assumption", arguments: [0, 1, 2])
+    func emptyRosterAdmission(width: Int) throws {
+        typealias Machine = FixedBank.Interleaving
+        let copies = ["latches": width]
+        #expect(throws: ExplorationError.assumptionViolated) {
+            try Machine.initialMachines(configuration: .init(count: 0), copies: copies)
+        }
+        let admitted = try Machine.initialMachines(configuration: .init(count: 1), copies: copies)
+        try #require(admitted.count == 1)
+        #expect(try admitted[0]._liveState.latches.isEmpty)
+    }
 }
