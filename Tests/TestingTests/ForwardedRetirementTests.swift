@@ -97,7 +97,19 @@ struct ForwardedRetirementTests {
         #expect(Machine.capacities == [2, 2])
 
         try take(.add(id: id), on: &machine, recording: &turns)
+        let beforeRequest = machine.snapshot
         try takeInside(&machine, recording: &turns) { self.messages($0, replies: false).count == 1 }
+
+        // The shop is owned, but its buyer is linked. The buyer's frame
+        // changes independently of the holder's fields and the outer FIFO.
+        let suspended = machine.snapshot
+        var reset = suspended
+        reset.members = beforeRequest.members
+        #expect(reset.owner == suspended.owner)
+        #expect(reset.queues == suspended.queues)
+        #expect(Set([reset, suspended]).count == 2)
+        reset.members = suspended.members
+        #expect(Set([reset, suspended]).count == 1)
 
         let sent = try #require(messages(machine, replies: false).first?.address)
         #expect(sent.path == ["shop", "buyers"])

@@ -944,11 +944,10 @@ public struct SystemModels: Sendable {
 
     /// The author's struct of the box at `index`, whose machine is `Machine`.
     public func model<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws -> Machine.SystemModel {
-        try _project(index, as: Machine.self, load)
+        try project(index, as: Machine.self, load)
     }
 
-    @_documentation(visibility: internal)
-    public func _project<Machine: SystemMemberMachine, Value>(
+    private func project<Machine: SystemMemberMachine, Value>(
         _ index: Int, as _: Machine.Type, _ read: (Machine) throws -> Value
     ) throws -> Value {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
@@ -966,7 +965,7 @@ public struct SystemModels: Sendable {
     public func _door<Member: SystemMemberModel & Model>(
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedDoor<Member> {
-        try _project(index, as: _CheckedSubject<Member>.self) {
+        try project(index, as: _CheckedSubject<Member>.self) {
             try LinkedDoor(bound: $0, role: role, queues: installing[.init(index: index, copy: nil)],
                            current: members[index].driver)
         }
@@ -1049,13 +1048,6 @@ extension SystemModels {
     public func _linkedCopies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
         -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
         try mapCopies(index, as: Machine.self) { _, machine in try load(machine) }
-    }
-
-    @_documentation(visibility: internal)
-    public func _projectCopies<Machine: SystemMemberMachine, Value>(
-        _ index: Int, as _: Machine.Type, _ read: (Machine) throws -> Value
-    ) throws -> [MemberID<Machine.SystemModel>: Value] {
-        try mapCopies(index, as: Machine.self) { _, machine in try read(machine) }
     }
 
     private func mapCopies<Machine: SystemMemberMachine, Value>(
@@ -1305,6 +1297,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// any member it holds.
     let hasFixedShape: Bool
     let provider: (any LinkedProvider.Type)?
+    /// A supplied port leaves its transport with the enclosing owner.
+    var hasTransport: Bool { isLinked || provider?.hasTransport == true }
     /// Starts of a new, addressed machine, before the owning dictionary stores it.
     let copyStarts: (@Sendable () throws -> [SystemMemberState])?
     /// The dictionary members inside the box, at any depth, by their path from the box (`role`, or `role.cooks` for

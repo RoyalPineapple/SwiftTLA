@@ -10,6 +10,17 @@ struct DirectedCallsTests {
         let starts = try start.steps()
         try #require(starts.count == 2)
         for send in starts {
+            // Keep the installed service and physical request fixed. Only
+            // the owned caller's suspended process distinguishes these keys.
+            let suspended = send.machine.snapshot
+            var reset = suspended
+            reset.members = start.snapshot.members
+            #expect(reset.queues == suspended.queues)
+            #expect(reset.owner != suspended.owner)
+            #expect(Set([reset, suspended]).count == 2)
+            let restored = try send.machine._systemStored(send.machine._systemModelForStep())
+            #expect(Set([suspended, restored.snapshot]).count == 1)
+
             let choices = try send.machine.steps()
             let served = try #require(choices.first { !$0.machine.snapshot.queues[1].pending.isEmpty })
             #expect(served.machine.snapshot.queues.map(\.pending.count) == [0, 1])

@@ -122,6 +122,7 @@ struct LinkedNode: Sendable {
 }
 
 protocol LinkedProvider: Sendable {
+    static var hasTransport: Bool { get }
     var transport: WireStorage { get }
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
@@ -136,6 +137,9 @@ protocol LinkedProvider: Sendable {
 }
 
 extension SystemMachine: LinkedProvider {
+    static var hasTransport: Bool {
+        Spec._hasLinkedMembers && Spec.members.contains(where: \.hasTransport)
+    }
     var transport: WireStorage { snapshot.transport }
 
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine {

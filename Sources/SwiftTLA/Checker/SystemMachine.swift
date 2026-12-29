@@ -94,6 +94,14 @@ extension SystemSpecification {
         return projected
     }
 
+    /// The owner's typed field walk already includes each owned value, its
+    /// process frames and copy IDs. Only a linked receiver or a subtree
+    /// mounting its own links carries additional state beyond that walk.
+    fileprivate static func linkedParts(_ parts: [SystemMemberState]) -> some Sequence<SystemMemberState> {
+        let roles = members
+        return parts.indices.lazy.filter { roles[$0].hasTransport }.map { parts[$0] }
+    }
+
     fileprivate static func labels(_ parts: [SystemMemberState], _ storage: WireStorage) -> [WireLabels] {
         let wires = SystemMachine<Self>.wires(for: parts)
         let queues = queues(parts)
@@ -209,7 +217,7 @@ public struct SystemSnapshot: Hashable, Sendable {
         guard linked == rhs.specification._hasLinkedMembers, lhs.owner == rhs.owner else { return false }
         if !linked { return true }
         let left = lhs.members, right = rhs.members
-        guard left == right else { return false }
+        guard lhs.specification.linkedParts(left).elementsEqual(rhs.specification.linkedParts(right)) else { return false }
         return lhs.labels(left).elementsEqual(rhs.labels(right)) {
             $0.capacity == $1.capacity && $0.pending.elementsEqual($1.pending)
         }
@@ -219,7 +227,7 @@ public struct SystemSnapshot: Hashable, Sendable {
         hasher.combine(owner)
         if specification._hasLinkedMembers {
             let parts = members
-            hasher.combine(parts)
+            for part in specification.linkedParts(parts) { hasher.combine(part) }
             let queues = labels(parts)
             hasher.combine(queues.count)
             for queue in queues {
