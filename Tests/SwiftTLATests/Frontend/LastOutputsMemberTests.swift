@@ -68,7 +68,7 @@ struct LastOutputsMemberTests {
 
     @Test("a model with members has an unavailable lastOutputs and names each member's model")
     func holderHasNoLastOutputs() throws {
-        let (expanded, diagnostics) = try Self.expand("""
+        let holder = """
             @TLAModel
             struct HolderL {
                 @Outputs enum Output: Hashable, Sendable { case heard }
@@ -84,8 +84,13 @@ struct LastOutputsMemberTests {
                     outputs.heard()
                 }
             }
-            """)
-        #expect(diagnostics.isEmpty, "\(diagnostics)")
+            """
+        let sources = ["HolderL.swift": holder, "Lamp.swift": Self.lamp]
+        let target = try MacroExpansionHost.EngineTarget(names: Array(sources.keys)) { name in
+            Parser.parse(source: try #require(sources[name]))
+        }
+        let source = try #require(target.expand(only: "HolderL.swift").first)
+        let expanded = source.source.filter { !$0.isWhitespace }
         #expect(expanded.contains("""
             @available(*,unavailable,message:"Amodelwithmemberskeepsnooutputsinitsstate,soaclaimcannotreadthem.")\
             varlastOutputs:[Output]{[]}

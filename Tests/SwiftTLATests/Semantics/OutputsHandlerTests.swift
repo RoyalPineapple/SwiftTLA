@@ -105,7 +105,7 @@ extension OutputsHandlerTests {
     func liveExecution() async throws {
         typealias Machine = HandledLinkedDoorbell.Machine
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
-        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<([SystemBoxState], [SystemBoxRequest])>.size)
+        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<(NetworkOwner?, [SystemBoxState], [SystemBoxRequest])>.size)
 
         let observer = _AuthoredEffectLog()
         try await _AuthoredEffectLog.$current.withValue(observer) {
