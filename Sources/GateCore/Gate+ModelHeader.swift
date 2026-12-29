@@ -31,12 +31,13 @@ extension Gate {
         package func suppliedType(at index: Int) -> IdentifierTypeSyntax? { members.supplied[index] }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
-        /// A detached expansion can prove the holder contributes no fairness
-        /// conditions even when it cannot read the bodies of its members.
-        package var hasNoLocalFairness: Bool {
-            nextFairness == .none && processes.isEmpty
-                && inputs.actions.values.allSatisfy { $0.fairness == .none }
-                && checks.values.allSatisfy { $0.fairness == nil }
+        /// While a sibling model is out of scope, the checked declaration
+        /// still supplies every local mark on a process-free holder. Groups
+        /// and projections need their resolved operations.
+        package var inputFairness: [(name: Name, fairness: Model.Fairness)]? {
+            guard processes.isEmpty, inputs.actions.values.allSatisfy({ $0.projection == nil }),
+                  checks.values.allSatisfy({ $0.fairness == nil }) else { return nil }
+            return inputs.actions.sorted { $0.key < $1.key }.map { ($0.value.name, $0.value.fairness) }
         }
         package let parameters: TypeParameters
         package var modelParameters: [String] { parameters.models }
