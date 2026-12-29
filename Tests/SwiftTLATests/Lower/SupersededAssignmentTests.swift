@@ -14,14 +14,14 @@ struct SupersededAssignmentTests {
         #expect(starts.map(\.limit).sorted() == [Int.max - 1, Int.max])
         let success = try #require(starts.first { $0.limit == Int.max - 1 })
         let failure = try #require(starts.first { $0.limit == Int.max })
-        #expect(success.state == Model(count: 0, note: 0, flagged: false, limit: Int.max - 1))
-        #expect(failure.state == Model(count: 0, note: 0, flagged: false, limit: Int.max))
+        #expect(success.snapshot == Model(count: 0, note: 0, flagged: false, limit: Int.max - 1).snapshot)
+        #expect(failure.snapshot == Model(count: 0, note: 0, flagged: false, limit: Int.max).snapshot)
 
         let target = Model(count: 6, note: 7, flagged: true, limit: Int.max - 1)
-        #expect(try success.successors(for: .advance).map(\.state) == [target])
+        #expect(try success.successors(for: .advance).map(\.snapshot) == [target.snapshot])
         var committed = success
         try committed.send(.advance)
-        #expect(committed.state == target)
+        #expect(committed.snapshot == target.snapshot)
     }
 
     #if os(macOS) || os(Linux)

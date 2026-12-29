@@ -60,13 +60,13 @@ struct ElementWriteBeforeBranchTests {
 
         var stepped = start
         var plain = PlainTally(width: width)
-        #expect(PlainTally(stepped.state) == plain)
+        #expect(PlainTally(stepped) == plain)
         var finished = true
         for value in input {
             let before = stepped.snapshot
             switch plain.tally(value, limit: limit) {
             case let next?:
-                #expect(try stepped.successors(for: .tally).map { PlainTally($0.state) } == [next])
+                #expect(try stepped.successors(for: .tally).map(PlainTally.init) == [next])
                 try stepped.step(.tally)
                 plain = next
             case nil:
@@ -74,7 +74,7 @@ struct ElementWriteBeforeBranchTests {
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor] - 1] + 1 <= limit does not hold")) { try stepped.step(.tally) }
                 finished = false
             }
-            #expect(PlainTally(stepped.state) == plain)
+            #expect(PlainTally(stepped) == plain)
             if !finished {
                 // A disabled step leaves every variable, the written array included, as it was.
                 #expect(stepped.snapshot == before)
@@ -88,7 +88,7 @@ struct ElementWriteBeforeBranchTests {
         } else {
             #expect(throws: RunToCompletionError.deadlock(location: "tally")) { _ = try run.runToCompletion(maximumSteps: input.count + 3) }
         }
-        #expect(PlainTally(run.state) == plain)
+        #expect(PlainTally(run) == plain)
     }
 
     @Test("A disabled step leaves the element and a Swift copy that shares its buffer as they were")
