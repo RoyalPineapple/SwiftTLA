@@ -453,7 +453,7 @@ extension SystemSpecification {
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
     static func route(_ requests: [SystemBoxRequest], onto queues: [any WireMailbox],
-                      wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
+                      states: [SystemMemberState], wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
         -> (queues: [any WireMailbox], outputs: [TransitionEffectObservation], posts: [_WirePost])? {
         guard !requests.isEmpty else { return (queues, [], []) }
         let members = Self.members
@@ -506,17 +506,17 @@ extension SystemSpecification {
                     if wires[index].copyNumber != nil { return nil }
                     throw SystemMachineError.exceededQueueBound
                 }
+                let wire = wires[index]
+                let other = wire.counterpart(in: wires)
                 if let address = request.address {
-                    let wire = wires[index]
                     if wire.carried != nil {
                         guard request.lease == nil,
                               let boxes = SystemMachine<Self>.recipient(address.hops[...], service: address.service,
                                                                         from: members[wire.linkedMember].role),
-                              let outbox = wires.first(where: { $0.linkedMember == wire.linkedMember &&
-                                  $0.copyNumber == wire.copyNumber && $0.carried == nil }) else {
+                              let other else {
                             throw SystemMachineError.memberMismatch
                         }
-                        let (slots, overflow) = wire.capacity.addingReportingOverflow(outbox.capacity)
+                        let (slots, overflow) = wire.capacity.addingReportingOverflow(wires[other].capacity)
                         guard !overflow else { throw SystemMachineError.exceededQueueBound }
                         request.lease = try leases.reserve(address, on: wire.endpoint, through: boxes, capacity: slots)
                     } else {
@@ -524,7 +524,8 @@ extension SystemSpecification {
                     }
                 }
                 request.copyNumber = nil
-                try wires[index].post(request, &queues[index])
+                queues[index] = try wire.transfer(states[wire.linkedMember], wire.copyNumber, queues[index],
+                                                  other.map { queues[$0] }, .post(request))
                 if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
@@ -1069,6 +1070,7 @@ struct SystemBoxStep: Sendable {
     var inbox: (any WireMailbox)?
     var outbox: (any WireMailbox)?
     var published: [TransitionEffectObservation] = []
+    var acknowledging: (LeasePool.Call, LinkedReturnAddress)?
     /// Nil for a member-only change. The holder is never a member slot.
     var owner: NetworkOwner?
     var reply: TransitionEffectObservation?
@@ -1682,25 +1684,36 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
     private typealias Make = @Sendable (Int) -> any WireMailbox
-    fileprivate typealias Post = @Sendable (TransitionEffectObservation, inout any WireMailbox) throws -> Void
+    enum Transfer {
+        case post(TransitionEffectObservation)
+        case drain
+    }
+    typealias TransferStep = @Sendable (SystemMemberState, Int?, any WireMailbox, (any WireMailbox)?, Transfer) throws -> any WireMailbox
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
 
     private let make: Make
-    fileprivate let post: Post
+    let transfer: TransferStep
     private let label: Label
 
     /// A receiver process may also publish without taking an input.
     /// Both paths use the same typed outbox, including directed results.
     private static func publications<M: Model>(
         of _: M.Type, reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?
-    ) -> (Make, Post, Label) {
+    ) -> (Make, TransferStep, Label) {
         let make: Make = { Mailbox<Driver<M>.Publication>(capacity: $0) }
-        let post: Post = { message, queue in
-            guard var outbox = queue as? Mailbox<Driver<M>.Publication>, message.address == nil else {
-                throw SystemMachineError.memberMismatch
+        let transfer: TransferStep = { state, copy, queue, inbox, operation in
+            switch operation {
+            case .post(let message):
+                guard var outbox = queue as? Mailbox<Driver<M>.Publication>, message.address == nil else {
+                    throw SystemMachineError.memberMismatch
+                }
+                outbox.append(.event(try message.value(as: M.Output.self)))
+                return outbox
+            case .drain:
+                var driver = try Driver<M>(state, copy: copy, inbox: inbox, outbox: queue)
+                _ = try driver.drain()
+                return driver.outbox
             }
-            outbox.append(.event(try message.value(as: M.Output.self)))
-            queue = outbox
         }
         let label: Label = { queue, index, endpoint, leases in
             guard let outbox = queue as? Mailbox<Driver<M>.Publication> else { throw SystemMachineError.memberMismatch }
@@ -1715,7 +1728,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 return message
             }
         }
-        return (make, post, label)
+        return (make, transfer, label)
+    }
+
+    func counterpart(in wires: [Self]) -> Int? {
+        wires.firstIndex {
+            $0.linkedMember == linkedMember && $0.copyNumber == copyNumber && ($0.carried == nil) != (carried == nil)
+        }
     }
 
     func empty() -> any WireMailbox { make(capacity) }
@@ -1802,8 +1821,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                        dropping omitted: Set<String>, _ visit: SystemBoxVisitor) throws {
         guard queue.count > 0 else { return }
         let front = try read(queue, 0, models.leases)
-        if front.address != nil {
-            if carried == nil { return try visit(.step(answer(models, front: front))) }
+        if let address = front.address {
+            if carried == nil {
+                guard let call = front.lease else { throw SystemMachineError.memberMismatch }
+                var step = try answer(models, front: front)
+                step.acknowledging = (call, address)
+                return try visit(.step(step))
+            }
             try models.leases.check(front, on: endpoint)
         }
         try deliver(models, queue, front, outbox, omitted) { event in
@@ -1828,7 +1852,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        (make, post, label) = Self.publications(of: receiver, reply: reply)
+        (make, transfer, label) = Self.publications(of: receiver, reply: reply)
         deliver = { _, _, _, _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
@@ -1846,13 +1870,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.sender = sender
         self.port = copy == nil ? port : nil
         make = { Mailbox<Driver<M>.Request>(capacity: $0) }
-        post = { message, queue in
-            guard var inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
+        transfer = { state, copy, queue, outbox, operation in
+            guard case .post(let message) = operation else { throw SystemMachineError.memberMismatch }
             let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
-            let request = try Driver<M>.Request(ticket: message.lease?.address.ticket, input: input(sent))
-            guard try action(request.input) == sent else { throw SystemMachineError.memberMismatch }
-            inbox.append(request)
-            queue = inbox
+            let bound = try input(sent)
+            guard try action(bound) == sent else { throw SystemMachineError.memberMismatch }
+            var driver = try Driver<M>(state, copy: copy, inbox: queue, outbox: outbox)
+            try driver.post(bound, ticket: message.lease?.address.ticket)
+            return driver.inbox
         }
         label = { queue, index, endpoint, leases in
             guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
@@ -1909,7 +1934,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         outputs: @escaping @Sendable (Sender, Int) throws -> Int
     ) where Sender.SystemModel == M {
         self.sender = sender
-        (make, post, label) = Self.publications(of: receiver, reply: reply)
+        (make, transfer, label) = Self.publications(of: receiver, reply: reply)
         turnOutputs = { instance, number in
             guard let machine = instance as? Sender else { throw SystemMachineError.memberMismatch }
             return try outputs(machine, number)

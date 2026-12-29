@@ -54,7 +54,6 @@ protocol WireMailbox: Sendable {
     var count: Int { get }
     var capacity: Int { get }
     func hasRoom(for count: Int) -> Bool
-    mutating func removeFirst()
     func resized(to capacity: Int) -> any WireMailbox
 }
 
@@ -606,8 +605,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return
         }
-        let target = wire.carried == nil || SystemRoom.ignored
-            ? nil : outputWire(for: wire.linkedMember, copy: wire.copyNumber, in: wires)
+        let other = wire.counterpart(in: wires)
+        let target = wire.carried == nil || SystemRoom.ignored ? nil : other
         try evaluating(wire.delivery) {
             try wire.visitReceiver(models, from: queue, publishingTo: target.map { snapshot.physicalQueues[$0] },
                                    dropping: target.map { wires[$0].dropped } ?? []) { event in
@@ -615,7 +614,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 var rest = snapshot.physicalQueues
                 if case .step(let step, _, _, _) = event {
                     if wire.carried == nil {
-                        rest[index].removeFirst()
+                        rest[index] = try wire.transfer(models.members[wire.linkedMember], wire.copyNumber, queue,
+                                                        other.map { snapshot.physicalQueues[$0] }, .drain)
                     } else {
                         guard let remaining = step.inbox else { throw SystemMachineError.memberMismatch }
                         rest[index] = remaining
@@ -646,12 +646,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     guard let site, site <= wires.count else { throw SystemMachineError.memberMismatch }
                     try leases.complete(reply, on: wires[site - 1].endpoint)
                 }
-                if let site, site <= wires.count, wires[site - 1].carried == nil {
-                    let front = try wires[site - 1].read(snapshot.physicalQueues[site - 1], 0, leases)
-                    if let call = front.lease {
-                        guard let address = front.address else { throw SystemMachineError.memberMismatch }
-                        try leases.consume(call, at: address)
-                    }
+                if let (call, address) = step.acknowledging {
+                    try leases.consume(call, at: address)
                 }
                 try sending(step, from: models, on: wires, onto: queues, leases: leases) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
@@ -698,7 +694,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let wires = Self.hasFixedShape ? original : Self.wires(for: members)
         let before = Self.aligned(queues, from: original, to: wires)
         var leases = leases
-        guard let routed = try Spec.route(settled.requests, onto: before, wires: wires, leases: &leases) else {
+        guard let routed = try Spec.route(settled.requests, onto: before, states: members, wires: wires, leases: &leases) else {
             RefusalReasons.note("A copy's inbox has no room")
             return nil
         }

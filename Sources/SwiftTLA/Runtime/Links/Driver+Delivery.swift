@@ -1,4 +1,24 @@
 extension Driver {
+    /// Bind one physical recipient. A missing direction has zero capacity.
+    /// The installed receiver includes its current process and member state.
+    init(_ state: SystemMemberState, copy: Int?, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
+        func mailbox<T: Sendable>(_ queue: (any WireMailbox)?) throws -> Mailbox<T> {
+            guard let queue else { return Mailbox(capacity: 0) }
+            guard let typed = queue as? Mailbox<T> else { throw SystemMachineError.memberMismatch }
+            return typed
+        }
+        let subject: (any SystemMemberMachine)?
+        if let copy {
+            subject = state.copies.first { $0.number == copy }?.machine
+        } else {
+            subject = state.base
+        }
+        guard let subject, let receiver = try subject._systemModelForStep() as? M else {
+            throw SystemMachineError.memberMismatch
+        }
+        try self.init(receiver: receiver, inbox: mailbox(inbox), outbox: mailbox(outbox), offers: [], tickets: [])
+    }
+
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
