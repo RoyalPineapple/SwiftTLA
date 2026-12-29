@@ -137,10 +137,6 @@ extension Gate {
         package var effects: OperationEffects?
         /// Methods selected by the same library read that checked the model, including transitive calls.
         package var libraryBodies: [String: String] = [:]
-        /// The model read with calls on types from other files as placeholders (`ExprReader.opaqueTypeCalls`), when
-        /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
-        /// `stillSteps`. The module gate, which sees every file, checks the real model.
-        fileprivate var shapeModel: Model?
         /// Storage compatibility alone is safe to retain for an awaiting
         /// continuation. It supplies neither an action body nor a write proof.
         fileprivate var continuationFits = false
@@ -162,7 +158,7 @@ extension Gate {
         /// Any input may be called synchronously by a holder. Unlike pickingSteps,
         /// this must include bodies whose writes need isolation on refusal.
         package var choosingInputs: Set<String>? {
-            guard let checked = model ?? resolvedOwner ?? shapeModel else { return nil }
+            guard let checked = model ?? resolvedOwner else { return nil }
             let turns = Set(processes.flatMap(\.steps))
             return Set(checked.actions.indices.compactMap { index in
                 let action = checked.actions[index]
@@ -173,14 +169,14 @@ extension Gate {
         /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
         /// that make none.
         private func stepsInPlace(picking: Bool) -> Set<String> {
-            guard let model = model ?? resolvedOwner ?? shapeModel else { return [] }
+            guard let model = model ?? resolvedOwner else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let authored = Gate.authoredSteps(of: model)
             return Set(methods.compactMap { name, actions in
                 actions.contains { StmtReader.picks($0.body) } == picking
                     && actions.allSatisfy { action in
                         let body = authored(action.body)
-                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil && resolvedOwner == nil)
+                        return StmtReader.canRunInPlace(body, allowingPicks: picking)
                     } ? name : nil
             })
         }
@@ -189,9 +185,9 @@ extension Gate {
         /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
         /// stutter, no step: it changes nothing a check can see.
         package var stillSteps: Set<String> {
-            guard let model = model ?? resolvedOwner ?? shapeModel else { return [] }
+            guard let model = model ?? resolvedOwner else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            let authored = Gate.authoredSteps(of: model)
             let positions = Set(model.fields.indices.filter { model.fields[$0].storage == .position }.map(FieldID.init))
             func still(_ body: [Stmt]) -> Bool {
                 body.allSatisfy { statement in
@@ -204,10 +200,6 @@ extension Gate {
                     }
                 }
             }
-            func authored(_ body: [Stmt]) -> [Stmt] {
-                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
-                return Array(body.dropFirst())
-            }
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
@@ -218,7 +210,7 @@ extension Gate {
         package var writtenFields: [String: Set<String>] {
             guard let model = model ?? resolvedOwner else { return [:] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            let authored = Gate.authoredSteps(of: model)
             func writes(_ body: [Stmt]) -> Set<FieldID>? {
                 var fields: Set<FieldID> = []
                 for statement in body {
@@ -232,10 +224,6 @@ extension Gate {
                     }
                 }
                 return fields
-            }
-            func authored(_ body: [Stmt]) -> [Stmt] {
-                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
-                return Array(body.dropFirst())
             }
             return methods.reduce(into: [:]) { written, method in
                 var names: Set<String> = []
@@ -417,14 +405,6 @@ extension Gate {
         var checked = reader.declarationResult(header: header, result: result,
             receivers: receivers, definite: definite, unresolved: unresolved)
         checked.continuationFits = reader.resolvedStorage
-        // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
-        if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ $0.evidence == .unresolved }) {
-            var shape = ModelReader(file: declaration.name.text, shared: libraries)
-            shape.declarationOnly = true
-            shape.imports = reader.imports
-            shape.opaqueTypeCalls = true
-            if let read = readNested(folded, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
-        }
         return checked
     }
 
@@ -480,7 +460,6 @@ extension Gate {
             var child = ModelReader(file: reader.file, shared: reader.shared)
             child.declarationOnly = reader.declarationOnly
             child.imports = reader.imports
-            child.opaqueTypeCalls = reader.opaqueTypeCalls
             guard let result = readNested(nested, header: header, into: &child) else { continue }
             reader.members[nested.name.text] = result.member
             reader.targets[nested.name.text] = result.model

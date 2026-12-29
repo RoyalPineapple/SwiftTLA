@@ -9,8 +9,6 @@ import SwiftTLAFormalStrings
 struct ModelReader {
     let file: String
     var declarationOnly = false
-    /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
-    var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
     /// What an accepted model will do that its author may not mean, where it is.
     private(set) var warnings: [Refusal] = []
@@ -79,7 +77,6 @@ struct ModelReader {
         var queriedTurns = Set<Int>()
         expressions.recordTurnSelection = { queriedTurns.insert($0) }
         expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
-        expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         for parameter in header.valueParameters {
             guard let actual = boundValues[parameter] else {

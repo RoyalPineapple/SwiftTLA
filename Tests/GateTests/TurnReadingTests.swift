@@ -260,12 +260,11 @@ struct TurnReadingTests {
         let checked = Gate.check(declaration: model)
         // The one-declaration read can't see `Rules`, so it has no model; the module gate checks the real one.
         #expect(checked.model == nil)
-        // A placeholder of the expected type stands for each untried call; a tried one may refuse, so it stays unread.
         #expect(checked.choosingInputs == nil)
     }
 
-    @Test("A step that calls a type another file declares runs in place when every such call is untried")
-    func untriedHelperCallsKeepTheShape() throws {
+    @Test("Unresolved helpers cannot authorize in-place dispatch, even when the caller uses no try")
+    func unknownHelpersNeedIsolation() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var count = 0
@@ -282,11 +281,13 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.model == nil)
-        #expect(checked.choosingInputs != nil)
-        #expect(checked.inPlaceSteps == ["bump", "toggle"])
+        #expect(checked.choosingInputs == nil)
+        #expect(checked.inPlaceSteps.isEmpty)
+        #expect(checked.pickingSteps.isEmpty)
+        #expect(checked.stillSteps.isEmpty)
     }
 
-    @Test("An untried array helper contributes only the shape of the write")
+    @Test("An array helper must resolve before its caller can run in place")
     func externalArrayResultPreservesTheTurnBoundary() throws {
         let source = """
             @TLAModel struct History {
@@ -302,8 +303,8 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.model == nil)
-        #expect(checked.choosingInputs != nil)
-        #expect(checked.inPlaceSteps == ["finish"])
+        #expect(checked.choosingInputs == nil)
+        #expect(checked.inPlaceSteps.isEmpty)
         #expect(checked.writtenFields.isEmpty)
         #expect(!checked.stillSteps.contains("finish"))
         #expect(Gate.check(source: source, file: "History.swift").models.isEmpty)
@@ -314,6 +315,10 @@ struct TurnReadingTests {
         #expect(linked.diagnostics.isEmpty, "\(linked.diagnostics)")
         let resolved = try #require(linked.models.first)
         #expect(resolved.helpers.map(\.name.swift) == ["Rules.save"])
+        let bound = Gate.$linkedShared.withValue([library]) { Gate.check(declaration: model) }
+        #expect(bound.inPlaceSteps == ["finish"])
+        #expect(bound.choosingInputs?.isEmpty == true)
+        #expect(bound.writtenFields["finish"] == ["done", "entries"])
     }
 
     @Test("A late guard on an array write can refuse even when the external helper is resolved")
@@ -336,7 +341,7 @@ struct TurnReadingTests {
         #expect(linked.diagnostics.contains { $0.message.hasPrefix("`try #when` comes before the first assignment") })
     }
 
-    @Test("A shape cannot prove a repeated guard, or ignore a throwing or nested array argument")
+    @Test("Only a fully resolved helper can prove a repeated guard")
     func externalArrayShapeRequiresPlainReads() throws {
         let source = """
             @TLAModel struct History {
@@ -352,7 +357,7 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.model == nil)
-        #expect(checked.choosingInputs?.isEmpty == true)
+        #expect(checked.choosingInputs == nil)
         #expect(checked.inPlaceSteps.isEmpty)
         let library = "@TLALibrary enum Rules { static func save(_ entries: [Int]) -> [Int] { entries } }"
         let linked = Gate.check(source: library + "\n" + source, file: "History.swift")
@@ -367,8 +372,8 @@ struct TurnReadingTests {
         #expect(Gate.check(declaration: wrapped).choosingInputs == nil)
     }
 
-    @Test("Two calls on other files' types read as one placeholder, so neither proves the other: a late test is not in place")
-    func placeholdersProveNothing() throws {
+    @Test("Two unresolved calls cannot prove each other")
+    func unresolvedGuardsProveNothing() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var count = 0
@@ -383,7 +388,7 @@ struct TurnReadingTests {
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
-        #expect(checked.choosingInputs != nil)
+        #expect(checked.choosingInputs == nil)
         #expect(checked.inPlaceSteps.isEmpty)
     }
 

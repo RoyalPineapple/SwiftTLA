@@ -87,12 +87,8 @@ struct StmtReader {
 
     /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.
     /// Use the same write ordering as carried calls, including inlined helpers.
-    /// `strict` reads a model whose calls on types from other files are placeholders (`ExprReader.opaqueTypeCalls`):
-    /// two different calls can read as the same placeholder, so no test proves a later one, and a `#when` after a write
-    /// is never in place there, even in a target the module gate does not check.
-    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false, strict: Bool = false) -> Bool {
+    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false) -> Bool {
         var progress = Progress()
-        progress.strict = strict
         return lateWhen(body, &progress, inPlace: true, allowingPicks: allowingPicks) == nil
     }
 
@@ -163,13 +159,11 @@ struct StmtReader {
         /// writes its holder's field as a whole record with one property replaced, and its place is that property.
         var written: Set<[Int]> = []
         var tested: [Expr] = []
-        /// No test proves another (`canRunInPlace(_:strict:)`).
-        var strict = false
         /// The `#when(false)` a process turn's `return .pending` reads as: a wait, not a refusal, so it may follow a write.
         var waits: Set<SourceSpan> = []
 
         func proves(_ test: Expr) -> Bool {
-            !strict && test.calledHelpers.isEmpty && !Self.readsLocal(test)
+            test.calledHelpers.isEmpty && !Self.readsLocal(test)
                 && Self.places(read: test).allSatisfy { read in
                     written.allSatisfy { !$0.starts(with: read) && !read.starts(with: $0) }
                 }
@@ -237,7 +231,7 @@ struct StmtReader {
             case .when(let test, let at):
                 // An inlined call binds its arguments before the guard. Those bindings
                 // cannot invalidate the enclosing branch condition. A field write can.
-                if !progress.strict, let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
+                if let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
                     if case .local = $0 { return true }
                     return false
                 }) { continue }
