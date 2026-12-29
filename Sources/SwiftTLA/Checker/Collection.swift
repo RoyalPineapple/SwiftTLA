@@ -89,6 +89,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         let discovery: Discovery
         let values: [M.Identity]
         let actions: [M.Action]
+        let receipts: [Int: TurnReceipt]
     }
 
     private(set) var rows: Rows?
@@ -96,6 +97,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
     private(set) var turns: [Site] = []
     private var additional: [M] = []
     private var extra: [Turn] = []
+    private var extraReceipts: [Int: TurnReceipt] = [:]
     private var ids: [M.Identity: Int] = [:]
     private var startAnswers: [M.Identity: Bool] = [:]
     private var redirected: [Int: M] = [:]
@@ -154,6 +156,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
                 let target = intern(actual)
                 sources[target].permitted = true
                 extra.append(.init(action: rows.actions[site.slot - 1], target: target, permitted: true))
+                extraReceipts[extra.count] = rows.receipts[site.slot]
                 turns[index] = Site(inside: site.inside, slot: -extra.count)
             }
             redirected = [:]
@@ -165,6 +168,11 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         if slot < 0 { return extra[-slot - 1] }
         guard slot > 0, let rows else { return nil }
         return Turn(action: rows.actions[slot - 1], target: rows.graph.targets[slot - 1] - 1, permitted: true)
+    }
+
+    func receipt(at position: Int) -> TurnReceipt? {
+        let slot = turns[position].slot
+        return slot < 0 ? extraReceipts[-slot] : rows?.receipts[slot]
     }
 
     /// Different swap groups can supply additional concrete sources. An
@@ -181,6 +189,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
                 let inside = other.turns[slot].inside
                 if let turn = other.move(at: slot) {
                     extra.append(.init(action: turn.action, target: mapped[turn.target], permitted: turn.permitted))
+                    extraReceipts[extra.count] = other.receipt(at: slot)
                     turns.append(.init(inside: inside, slot: -extra.count))
                 } else {
                     turns.append(.init(inside: inside, slot: 0))
@@ -279,6 +288,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         } else {
             let target = intern(step.successor)
             extra.append(.init(action: step.action, target: target, permitted: permitted))
+            extraReceipts[extra.count] = step.recordedReceipt()
             turns.append(.init(inside: site, slot: -extra.count))
         }
         sources[source].turns = sources[source].turns.lowerBound..<turns.count
@@ -425,18 +435,19 @@ private struct ActorTurns<Machine: LiveMachine> {
             let site = evidence.turns[slot]
             let turn: Int?
             if active == false && site.inside != nil { continue }
-            guard let physical = evidence.move(at: slot) else {
-                if site.inside != nil { leavesScope = true }
-                continue
-            }
             if let step = site.inside {
                 let number = turns[step] ?? turns.count
                 turns[step] = number
                 turn = number
             } else {
-                if ownBusy || physical.target == id { continue }
+                if ownBusy { continue }
                 turn = nil
             }
+            guard let physical = evidence.move(at: slot) else {
+                if turn != nil { leavesScope = true }
+                continue
+            }
+            if turn == nil && physical.target == id { continue }
             let allowed: Bool
             if !Machine.hasActionConstraint {
                 allowed = true

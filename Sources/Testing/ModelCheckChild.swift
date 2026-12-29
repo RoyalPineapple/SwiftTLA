@@ -102,13 +102,19 @@ private func settling<Running: ActorMachine, Subject: StateMachine>(
     guard machines.count == starts.count, var captured = evidence.take() as? RunEvidence<Running> else {
         throw ExplorationError.configurationMismatch
     }
-    defer { evidence = captured as? RunEvidence<Subject> }
-    func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
-        CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
-                          cycleStart: cycleStart)
+    func trace(_ path: _SettleVerdict<Running>.Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        var receipts: [Int: TurnReceipt] = [:]
+        let steps = path.enumerated().map { index, step in
+            if let receipt = step.receipt { receipts[index] = receipt }
+            return (action: step.action, state: step.machine.snapshot)
+        }
+        return try SearchTraces<Running>.trace(steps, receipts: receipts, cycleStart: cycleStart, describedBy: first)
     }
     var report = report
-    switch try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured) {
+    let verdict = try TurnReceipt.recording {
+        try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured)
+    }
+    switch verdict {
     case .settles(let longest):
         report.longestRun = longest
     case .takesNoInput:

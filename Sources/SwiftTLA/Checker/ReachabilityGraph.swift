@@ -520,7 +520,8 @@ package final class CheckedGraph<Machine: StateMachine> {
 
     package var topology: StateGraph { evidence.topology }
     var actorRows: RunEvidence<Machine>.Rows {
-        .init(graph: evidence.topology, discovery: evidence.discovery, values: evidence.snapshots, actions: evidence.actions)
+        .init(graph: evidence.topology, discovery: evidence.discovery, values: evidence.snapshots,
+              actions: evidence.actions, receipts: evidence.turnReceipts)
     }
     package var confirmedStarts: Set<Machine.Property> { evidence.confirmedStarts }
 
