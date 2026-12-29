@@ -12,6 +12,7 @@ extension SwiftBackend {
               inputs.count == binding.actionMethods.count else {
             throw SourceParseDiagnostic(message: "Resolve all input domains before binding this holder.", source: binding.declaration)
         }
+        var declarations: [String] = []
         var entries: [String] = []
         var admission: [String] = []
         var apply: [String] = []
@@ -76,6 +77,7 @@ extension SwiftBackend {
             let actual = names.map { $0 + ".tlaValue" }.joined(separator: ", ")
             let labels = header.parameters.map { String(reflecting: $0.label) }.joined(separator: ", ")
             let label = String(reflecting: input.name.tla ?? name)
+            declarations.append("\(label): \(String(reflecting: name))")
             calls.append("case \(exposed(pattern)): return (.init(name: \(label), arguments: [\(actual)]), [\(labels)])")
         }
         let exhaustive = binding.receivers.isEmpty && binding.owner.sites.isEmpty
@@ -93,6 +95,9 @@ extension SwiftBackend {
             """
         if !binding.owner.sites.isEmpty { perform.append(unmatched) }
         return """
+            public static var _ownerInputs: [Swift.String: Swift.String] {
+                [\(declarations.isEmpty ? ":" : declarations.joined(separator: ", "))]
+            }
             public static func _acceptsArguments(_ _action: Action, on _model: Model) -> Swift.Bool {
                 switch _action {
                 \(admission.joined(separator: "\n"))
