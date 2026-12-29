@@ -15,6 +15,11 @@ public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject:
 /// defaults below give it the rest. A model with a `@Process` has one inside step for each turn of its process, which
 /// its generated machine declares. A wired model (`SystemMachine`) has its deliveries and its members' inside steps.
 public protocol SystemMemberMachine: StateMachine {
+    associatedtype Configuration: GeneratedModelConfiguration
+    /// Process obligations exist before a dictionary has any live copies.
+    /// Only projection predicates read the concrete before/after values.
+    @_documentation(visibility: internal)
+    static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Identity, Action>]
     /// Names in the flat formal projection, available even if no live value exists.
     @_documentation(visibility: internal)
     static var _formalFieldNames: [String] { get }
@@ -182,7 +187,7 @@ extension SystemMemberMachine {
 
 /// The machine of a member without a Configuration: its starts need nothing from the model holding it. A member with
 /// a Configuration supplies `_ConfiguredStarts`, and the model holding it builds that Configuration from its own.
-public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
+public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine where Configuration == EmptyModelConfiguration {
     static func initialMachines() throws -> [Self]
     static func _memberStarts(binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?) throws -> [Self]
 }
@@ -260,7 +265,7 @@ public protocol SystemSpecification: Sendable {
     static func _ownerLabels(_ action: OwnAction) -> [String]
     static func _ownerReplies(_ action: OwnAction) -> Bool
     static func _ownerLocation(_ name: String) -> AuthoredBranchLocation?
-    static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>]
+    static func _ownerFairness(_ configuration: Configuration) throws -> [MachineFairnessCondition<SystemSnapshot, Action>]
     static func _ownerFields(_ model: Model) -> [(name: String, value: String)]
     static var _ownerFieldNames: [String] { get }
     static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection
@@ -337,7 +342,7 @@ extension SystemSpecification {
     public static func _ownerLabels(_ action: OwnAction) -> [String] { [] }
     public static func _ownerReplies(_ action: OwnAction) -> Bool { false }
     public static func _ownerLocation(_ name: String) -> AuthoredBranchLocation? { nil }
-    public static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] { [] }
+    public static func _ownerFairness(_ configuration: Configuration) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] { [] }
     public static func _ownerFields(_ model: Model) -> [(name: String, value: String)] { [] }
     public static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection { try _nativeFormalProjection([]) }
     public static var _ownerPosition: (field: String, constant: String?)? { nil }
@@ -1275,7 +1280,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>]
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
-    let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
+    let fairness: @Sendable (Spec.Configuration, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
     let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
     let describe: @Sendable (SystemMemberState, String) throws -> [String]
@@ -1332,16 +1337,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         isCopies = true
         hasFixedShape = false
         machineType = Machine.self
-        // A template for an empty family is requested after the owner has started.
-        // Resolve only the declared role's bindings and the current check's ID pools.
-        @Sendable func starts() throws -> [Machine] {
-            guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
-                throw SystemMachineError.memberMismatch
-            }
-            let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            var checking: _FixedConfiguration?
-            return try Machine._memberStarts(binding: .init(supplied: supplied, pools: MemberIDPools.current), checking: &checking)
-        }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
         readInsideStepCount = { Machine._systemInsideStepCount }
@@ -1413,17 +1408,19 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         temporal = { _, checking, _ in
             let selected = own(checking)
-            guard try selected.isEmpty || (starts().first?._temporalBindings(checking: selected).isEmpty ?? true) else {
+            // Classify the checked declaration without binding predicates to
+            // an invented copy. Move and temporal claims still require IDs.
+            guard selected.isEmpty || selected.isSubset(of:
+                Machine.invariantProperties + Machine.reachabilityProperties + Machine.refinementProperties) else {
                 throw SystemMachineError.copiesNotBuilt(role, "temporal claims of copies")
             }
             return [:]
         }
         temporalIds = { _, _ in [:] }
         // A fair turn of one copy does not discharge another copy's obligation.
-        fairness = { state, index in
+        fairness = { _, index in
             guard Machine._systemInsideStepCount > 0 else { return [] }
-            guard let template = try state.copies(as: Machine.self).first?.machine ?? starts().first else { return [] }
-            let conditions = try template.fairnessConditions()
+            let conditions = try Machine._memberFairness(configuration: EmptyModelConfiguration())
             return _memberIDPool(MemberID<Machine.SystemModel>.self).flatMap { id in
                 conditions.map { condition -> MachineFairnessCondition<SystemSnapshot, Spec.Action> in
                     let matches = condition.matches
@@ -1524,7 +1521,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { _, binding, checking in
+        self.init(Machine.self, role: role, configuration: { _ in EmptyModelConfiguration() }, starts: { _, binding, checking in
             try Machine._memberStarts(binding: binding, checking: &checking)
         }, linked: linked, action: action, memberAction: memberAction, property: property)
     }
@@ -1538,15 +1535,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { settings, binding, checking in
-                try Machine._memberStarts(configuration: configuration(settings), binding: binding, checking: &checking)
+        self.init(Machine.self, role: role, configuration: configuration, starts: { settings, binding, checking in
+                try Machine._memberStarts(configuration: settings, binding: binding, checking: &checking)
             },
             linked: linked, action: action, memberAction: memberAction, property: property)
     }
 
     private init<Machine: SystemMemberMachine>(
         _: Machine.Type, role: String,
-        starts: @escaping @Sendable (Spec.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [Machine], linked: Bool,
+        configuration: @escaping @Sendable (Spec.Configuration) throws -> Machine.Configuration,
+        starts: @escaping @Sendable (Machine.Configuration, SystemLinkReference.Start, inout _FixedConfiguration?) throws -> [Machine], linked: Bool,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -1569,8 +1567,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
-        initial = { configuration, binding, checking in
-            let alternatives = try starts(configuration, binding, &checking)
+        initial = { settings, binding, checking in
+            let alternatives = try starts(configuration(settings), binding, &checking)
             try checking?.checkLeaf(alternatives)
             return try alternatives.map { SystemMemberState(try $0._systemStep().member) }
         }
@@ -1615,7 +1613,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let ids = try state.machine(as: Machine.self).temporalPropertyIds(checking: own(checking))
             return Dictionary(ids.map { (property($0.key), $0.value) }) { first, _ in first }
         }
-        fairness = { state, index in
+        fairness = { settings, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
             /// The member's action that the system's action takes: one of the member's inside steps, or the action
             /// the system's action passes through.
@@ -1624,7 +1622,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 return Spec.passthroughs.lazy.filter { $0.member == index }
                     .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
             }
-            return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
+            return try Machine._memberFairness(configuration: configuration(settings)).map { condition -> Condition in
                 let matches = condition.matches
                 // Without a projection of its own, a step makes progress when it changes any variable of the system,
                 // as the export's WF_vars says: an owned member or a queued output counts as well as this member.

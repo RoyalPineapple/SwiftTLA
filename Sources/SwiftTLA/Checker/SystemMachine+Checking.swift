@@ -455,13 +455,18 @@ extension SystemMachine {
     /// Each wire is weakly fair: a message its receiver can take is delivered.
     /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
     public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
+        try withIDPools { try Self._memberFairness(configuration: configuration) }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _memberFairness(configuration: Spec.Configuration) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
         let members = Spec.members
         let all = Spec.wires.flatMap { wire -> [SystemWire<Spec>] in
             guard let bind = wire.bind else { return [wire] }
             // The copies in one dictionary are the ids of their model's pool, whichever path bounded it.
             let role = members[wire.linkedMember].role
             let model = Self._systemCopyRoles.first { $0.role == role }?.model
-            let count = model.flatMap { snapshot.configuration.pools.sizes[$0] } ?? 0
+            let count = model.flatMap { MemberIDPools.current.sizes[$0] } ?? 0
             return (0..<count).map { bind($0 + 1) }
         }
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = all.map { wire in
@@ -470,10 +475,9 @@ extension SystemMachine {
                 + (wire.carried != nil ? wire.copyValue.map { "[\($0)]" } ?? "" : "")
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
-        conditions += try withIDPools { try Spec._ownerFairness(_systemModelForStep()) }
-        let states = snapshot.members
+        conditions += try Spec._ownerFairness(configuration)
         for (index, member) in members.enumerated() {
-            conditions += try withIDPools { try member.fairness(states[index], index) }
+            conditions += try member.fairness(configuration, index)
         }
         return conditions
     }
