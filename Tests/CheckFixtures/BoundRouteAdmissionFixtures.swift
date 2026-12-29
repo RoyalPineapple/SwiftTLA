@@ -185,3 +185,29 @@ struct OwnedRoom {
     @Action mutating func ring() { hall.ring() }
     @Action mutating func post() throws { try entry.post() }
 }
+
+@TLAModel
+struct RoomChime {
+    @Outputs enum Output: Hashable, Sendable { case wake }
+
+    @Process private static func submit() async throws {
+        try await first()
+        try await second()
+    }
+
+    @Step private mutating func first() { outputs.wake() }
+    @Step private mutating func second() { outputs.wake() }
+}
+
+@TLAModel
+struct SiblingRoom {
+    @Owned private(set) var chime = RoomChime()
+    @Owned private(set) var entry = RoomBeforeCall()
+
+    @Outputs(of: \Self.chime)
+    private mutating func got(_ event: RoomChime.Output) throws {
+        switch event {
+        case .wake: try entry.post()
+        }
+    }
+}

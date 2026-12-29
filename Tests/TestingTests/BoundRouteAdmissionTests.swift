@@ -28,6 +28,25 @@ struct BoundRouteAdmissionTests {
         }
     }
 
+    @Test("An owned turn reserves its sibling's one-slot inbox exactly once through the handler")
+    func siblingRoom() throws {
+        var machine = try SiblingRoom.Interleaving.makeMachine()
+        try machine.step(._inside_chime(.first))
+        let assertions = _AuthoredAssertions(sites: [])
+        try _checkingAssertions(assertions) {
+            let actions = try machine.successors().map(\.action)
+            #expect(actions == [._inside_entry(.deliver_self__send_sink)])
+        }
+        try machine.step(._inside_entry(.deliver_self__send_sink))
+        #expect(try machine._systemModelForStep().entry.$sink.member.received == 1)
+        do {
+            try _checkingAssertions(assertions) { try machine.step(._inside_chime(.second)) }
+            Issue.record("The second turn must reach the sibling's assertion after the drain")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
+        }
+    }
+
     @Test("Direct and forwarded calls share the FIFO in the order the owner made them")
     func interleavedSenders() throws {
         var subject = try InterleavedDeliveries.Interleaving.makeMachine()

@@ -425,6 +425,11 @@ struct Holding {
         reservation == .operation && !active.isEmpty
     }
 
+    /// The handler bound includes its nested sends. A queued delivery reserves its own body.
+    func alreadyReserved(_ value: Expr) -> Bool {
+        coveredByResponse || (reservation != .delivery && value.reservation == .covered)
+    }
+
     /// The fields that hold members: changed only through the member's own actions.
     var memberFields: Set<Int> {
         Set(owned.values.flatMap { [$0.field.index] + [$0.queues?.inbox?.index, $0.queues?.outbox?.index].compactMap { $0 } })
@@ -1009,7 +1014,7 @@ extension StmtReader {
     /// Keep a required send in source order until the enclosing owner supplies the physical queue.
     private func route(_ message: Expr, door: String, to held: Held?, at: SourceSpan) throws(Refusal) -> Stmt {
         let role = String(door.dropFirst())
-        let covered = holding.coveredByResponse || (holding.reservation != .delivery && message.reservation == .covered)
+        let covered = holding.alreadyReserved(message)
         if let required = holding.requiredLinks[role], message.type == .enumeration(required.inputs) {
             var sent = message
             sent.reservation = covered ? .covered : nil
@@ -1162,7 +1167,7 @@ extension StmtReader {
                 do {
                     let state = held.state(at: at)
                     var stored = try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at)
-                    if holding.reservation != .delivery, value.reservation == .covered { stored.reservation = .covered }
+                    if holding.alreadyReserved(value) { stored.reservation = .covered }
                     result.append(.assign(held.field, stored, at))
                 } catch {
                     throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
