@@ -131,7 +131,8 @@ extension SystemMachine {
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
             let bind = services?.gateway != nil ? Root._bindServices : nil
             try replay?.beginRecordedAttempt()
-            let script = replay ?? ChoiceScript(picker: enabled == nil ? ChoicePicker.picking : nil)
+            let script = replay ?? ChoiceScript(picker: enabled == nil ? ChoicePicker.picking : nil,
+                                                 single: enabled == nil && ChoiceScript.current?.single == true)
             var ready = false
 
             func observe() throws {
@@ -248,6 +249,7 @@ extension SystemMachine {
                                     }
                                 }
                                 if let failure { throw failure }
+                                if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
                                 took = accepted
                             } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
                                 guard let action else { throw reason }

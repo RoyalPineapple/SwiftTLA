@@ -76,6 +76,16 @@ struct LiveReadinessTests {
         #expect(machine.snapshot == armed)
     }
 
+    @Test func directLeafEnablednessStopsAtTheFirstSuccess() throws {
+        var member = try ReadinessWitness.makeMachine()
+        try member.step(.arm(failAt: 1))
+        #expect(try member.isEnabled(.poll))
+        #expect(try member.enabledActions().contains(.poll))
+        expectAssertion { _ = try member.successors() }
+        try member.step(.arm(failAt: 0))
+        expectAssertion { _ = try member.isEnabled(.poll) }
+    }
+
     @Test func aSilentWitnessEndsTheLiveProbeButCheckingFindsTheLaterFault() throws {
         var machine = try ReadinessTree.Interleaving.makeMachine()
         try machine.step(.arm(failAt: 1))

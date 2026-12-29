@@ -18,7 +18,7 @@ func forEachSuccessor<Model>(
     // A nested enabledness probe has its own choices, outside the recorded outer action.
     let selected = picker == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
     try selected?.beginRecordedAttempt()
-    let script = sender ?? selected ?? ChoiceScript(picker: picker)
+    let script = sender ?? selected ?? ChoiceScript(picker: picker, single: ChoiceScript.current?.single == true)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
@@ -32,10 +32,12 @@ func forEachSuccessor<Model>(
                     try ChoicePicker.$current.withValue(ChoicePicker.never) { try body(&copy) }
                 }
             } catch let refusal as Refusal {
+                if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
                 RefusalReasons.note(refusal.reason)
                 running = script.advance(after: prefix)
                 continue
             }
+            if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
             try selected?.verifyRecordedAttempt()
             try visit(copy)
             running = picker?.selection != .immediate && script.advance(after: prefix)

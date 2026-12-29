@@ -64,6 +64,19 @@ struct MixedOwnedChoiceTests {
     }
 
     @Test(arguments: [false, true])
+    func aStrictDeliveryRejectsTheChoiceBeforeSelectingAMove(_ moving: Bool) throws {
+        var machine = try QueuedOffer.Interleaving.makeMachine()
+        let inbox = try #require(machine.wires.first { $0.carried != nil })
+        var committed = 0
+        #expect(throws: GeneratedMachineError.ambiguousAction) {
+            try MachineRun.run(&machine, input: .begin(moving: moving), committed: &committed) { _, _ in }
+        }
+        let child: MixedOffer = try machine.snapshot.models.model(inbox.linkedMember, as: MixedOffer.self)
+        #expect(child.phase == 1 && child.mayFinish == moving)
+        #expect(committed == 2)
+    }
+
+    @Test(arguments: [false, true])
     func queuedOfferCommitsOnlyAMovingBinding(_ moving: Bool) throws {
         typealias Owner = QueuedOffer.Interleaving
         let start = try Owner.makeMachine()

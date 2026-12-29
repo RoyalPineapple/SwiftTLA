@@ -137,10 +137,15 @@ struct MachineRun<Machine: LiveMachine> {
             }
         } else {
             try withoutPicking {
-                try produce { step in
-                    guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
-                    selected = step
-                    return true
+                // A strict run rejects the choice point even if only one
+                // alternative would have moved. Replay supplies its own script.
+                let cursor = ChoiceScript.selected == nil ? ChoiceScript(single: true) : nil
+                try ChoiceScript.$current.withValue(cursor) {
+                    try produce { step in
+                        guard selected == nil else { throw GeneratedMachineError.ambiguousAction }
+                        selected = step
+                        return true
+                    }
                 }
             }
         }

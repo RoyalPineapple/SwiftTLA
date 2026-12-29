@@ -103,7 +103,7 @@ final class ChoiceScript: Sendable {
     @usableFromInline let single: Bool
 
     /// A strict run only retains the width of the choice it refused.
-    var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
+    @usableFromInline var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
