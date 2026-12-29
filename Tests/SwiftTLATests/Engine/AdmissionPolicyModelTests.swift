@@ -80,14 +80,21 @@ struct AdmissionPolicyModelTests {
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
         var model = try AdmissionPolicy.makeMachine(configuration: config)
         try model.step(.decide)
-        var wrongFinding = model.state
-        wrongFinding.finding = .reachability
-        let finding = AdmissionPolicy._machineForRefinement(wrongFinding, configuration: config)
+        let finding = model.replacing(finding: .reachability)
         #expect(try finding.violatedInvariants(checking: [.violationPrecedesReachability], atLevel: 1) == [.violationPrecedesReachability])
-        var wrongRedirect = model.state
-        wrongRedirect.afterIdentity = .retain
-        let redirect = AdmissionPolicy._machineForRefinement(wrongRedirect, configuration: config)
+        let redirect = model.replacing(afterIdentity: .retain)
         #expect(try redirect.violatedInvariants(checking: [.knownViewCollisionOnlyProbes], atLevel: 1) == [.knownViewCollisionOnlyProbes])
     }
 
+}
+
+private extension AdmissionPolicy {
+    func replacing(afterIdentity afterIdentityValue: AfterIdentity? = nil, finding findingValue: Finding? = nil) -> Self {
+        Self(usesView: usesView, actionPermitted: actionPermitted, stateAdmitted: stateAdmitted,
+            knownIdentity: knownIdentity, redirected: redirected, failed: failed, reached: reached,
+            stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, generated: generated,
+            word64: word64, requestedExact: requestedExact, viewFirst: viewFirst, checkInitial: checkInitial,
+            beforeIdentity: beforeIdentity, afterIdentity: afterIdentityValue ?? afterIdentity, claims: claims,
+            finding: findingValue ?? finding, sampled: sampled, fingerprint: fingerprint, finished: finished)
+    }
 }

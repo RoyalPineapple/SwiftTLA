@@ -100,10 +100,9 @@ struct ValueNumberingModelTests {
         let configuration = ValueNumbering.Configuration(code: [1, 0], children: [[], []], roots: [1])
         var machine = try ValueNumbering.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        var wrong = machine
-        wrong.visited[1] = true
-        let corrupted = try ValueNumbering._machineForRefinement(
-            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        var wrongVisited = machine.visited
+        wrongVisited[1] = true
+        let corrupted = try machine.replacing(visited: wrongVisited)
         #expect(try corrupted.violatedInvariants(checking: [.finishedVisitsExactlyTheRootClosure], atLevel: 1)
             == [.finishedVisitsExactlyTheRootClosure])
     }
@@ -136,24 +135,21 @@ struct ValueNumberingModelTests {
         let state = machine
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
-        var mispriced = state
-        mispriced.costs[2] = 2
-        let wrongCost = try ValueNumbering._machineForRefinement(
-            mispriced, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        var mispricedCosts = state.costs
+        mispricedCosts[2] = 2
+        let wrongCost = try state.replacing(costs: mispricedCosts)
         #expect(try wrongCost.violatedInvariants(checking: [.costsAreTheCostsOfTheKeys], atLevel: 1)
             == [.costsAreTheCostsOfTheKeys])
 
-        var missingUse = state
-        missingUse.counts[0] -= 1
-        let wrongCount = try ValueNumbering._machineForRefinement(
-            missingUse, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        var missingUseCounts = state.counts
+        missingUseCounts[0] -= 1
+        let wrongCount = try state.replacing(counts: missingUseCounts)
         #expect(try wrongCount.violatedInvariants(checking: [.finishedRunCountsEveryUse], atLevel: 1)
             == [.finishedRunCountsEveryUse])
 
-        var merged = state
-        merged.classes[[3]] = 1
-        let wrongClasses = try ValueNumbering._machineForRefinement(
-            merged, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        var mergedClasses = state.classes
+        mergedClasses[[3]] = 1
+        let wrongClasses = try state.replacing(classes: mergedClasses)
         #expect(try wrongClasses.violatedInvariants(checking: [.classesHaveDistinctKeys], atLevel: 1)
             == [.classesHaveDistinctKeys])
     }
@@ -163,5 +159,16 @@ struct ValueNumberingModelTests {
         let dag = NumberedDAG(code: [1, 1, 1], children: [[2], [1], []], roots: [1, 3])
         #expect(try violation(dag) == nil)
         #expect(try generatedNumbering(dag).value == [0, 0, 1])
+    }
+}
+
+private extension ValueNumbering {
+    func replacing(visited visitedValue: [Bool]? = nil, classes classesValue: [[Int]: Int]? = nil,
+        counts countsValue: [Int]? = nil, costs costsValue: [Int]? = nil) throws -> Self {
+        let altered = Self(count: count, code: code, offsets: offsets, targets: targets, roots: roots,
+            visited: visitedValue ?? visited, value: value, frames: frames, cursors: cursors, admitted: admitted,
+            classes: classesValue ?? classes, counts: countsValue ?? counts, costs: costsValue ?? costs,
+            order: order, node: node, number: number, edge: edge)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

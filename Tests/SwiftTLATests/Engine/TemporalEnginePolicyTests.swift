@@ -109,9 +109,7 @@ struct TemporalEnginePolicyTests {
         #expect(reached.temporalResults[.terminates]?.status == .satisfied)
         var machine = try Model.Subject.makeMachine(configuration: config)
         try machine.step(.decide)
-        var broken = machine
-        broken.decision = .retainResult
-        let corrupted = Model.Subject._machineForRefinement(broken, configuration: config)
+        let corrupted = machine.replacing(decision: .retainResult)
         #expect(try corrupted.violatedInvariants(checking: [.omittedSnapshotsWithholdProof], atLevel: 1) == [.omittedSnapshotsWithholdProof])
     }
 
@@ -128,5 +126,16 @@ struct TemporalEnginePolicyTests {
             checking: Set(FormalEvidence.Subject.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(evidence, declaration: "SelfChecks/TemporalObservationsSelfCheck", id: "temporal-evidence",
             importing: ["TemporalObservations"])
+    }
+}
+
+private extension SwiftTLAEngineModels.TemporalObservationsSelfCheck {
+    func replacing(decision decisionValue: TemporalDecision? = nil) -> Self {
+        Self(traversal: traversal, viewOmitted: viewOmitted, fingerprintOmitted: fingerprintOmitted,
+            hasBoundary: hasBoundary, boundaryLength: boundaryLength, hasRetainedSafety: hasRetainedSafety,
+            retainedLength: retainedLength, satisfiedOrVacuous: satisfiedOrVacuous,
+            requiresIdentity: requiresIdentity, identityAvailable: identityAvailable, missing: missing,
+            request: request, decision: decisionValue ?? decision, validIdentity: validIdentity,
+            finished: finished)
     }
 }

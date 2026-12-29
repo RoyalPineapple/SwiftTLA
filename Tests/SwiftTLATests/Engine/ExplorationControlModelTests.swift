@@ -42,9 +42,7 @@ struct ExplorationControlModelTests {
     func rejectsOpenFault() throws {
         let configuration = Control.Configuration(budget: 1)
         let machine = try Control.Subject.makeMachine(configuration: configuration)
-        var corrupted = machine
-        corrupted.outcome = .evaluationFailure
-        let changed = Control.Subject._machineForRefinement(corrupted, configuration: configuration)
+        let changed = machine.replacing(outcome: .evaluationFailure)
         #expect(try changed.violatedInvariants(checking: [.failureClosesTheSearch], atLevel: 1) == [.failureClosesTheSearch])
     }
 
@@ -52,13 +50,8 @@ struct ExplorationControlModelTests {
     func rejectsStalledExpansion() throws {
         let configuration = Control.Configuration(budget: 2)
         let initial = try Control.Subject.makeMachine(configuration: configuration)
-        var state = initial.state
-        state.phase = .expanding
-        state.discovered = 1
-        state.layerEnd = 1
-        state.head = 2
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
-        let stalled = Control.Subject._machineForRefinement(state, configuration: configuration)
+        let stalled = initial.replacing(phase: .expanding, discovered: 1, head: 2, layerEnd: 1)
         let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())
         let driver = try Driver._ownedProjection(holder)
         #expect(try driver._systemModelForStep().control.head == 2)
@@ -72,19 +65,25 @@ struct ExplorationControlModelTests {
         let configuration = Control.Configuration(budget: 2)
         var machine = try Control.Subject.makeMachine(configuration: configuration)
         try machine.step(.admitInitial)
-        var premature = machine
-        premature.phase = .done
-        premature.outcome = .stateLimit
-        let budget = Control.Subject._machineForRefinement(premature, configuration: configuration)
+        let budget = machine.replacing(phase: .done, outcome: .stateLimit)
         #expect(try budget.violatedInvariants(checking: [.stateLimitRequiresFullBudget], atLevel: 1) == [.stateLimitRequiresFullBudget])
 
         try machine.step(.finishAdmission)
         try machine.step(.startLayer)
         try machine.step(.takeSource)
-        var wrongSource = machine
-        wrongSource.layerStart = wrongSource.head
-        let layer = Control.Subject._machineForRefinement(wrongSource, configuration: configuration)
+        let layer = machine.replacing(layerStart: machine.head)
         #expect(try layer.violatedInvariants(checking: [.visitingOnlyWhileExpanding], atLevel: 1) == [.visitingOnlyWhileExpanding])
     }
 
+}
+
+private extension SwiftTLAEngineModels.ExplorationControl {
+    func replacing(phase phaseValue: Phase? = nil, outcome outcomeValue: ExplorationOutcome? = nil,
+        discovered discoveredValue: Int? = nil, head headValue: Int? = nil,
+        layerStart layerStartValue: Int? = nil, layerEnd layerEndValue: Int? = nil) -> Self {
+        Self(budget: budget, phase: phaseValue ?? phase, outcome: outcomeValue ?? outcome,
+            discovered: discoveredValue ?? discovered, head: headValue ?? head,
+            layerStart: layerStartValue ?? layerStart, layerEnd: layerEndValue ?? layerEnd, level: level,
+            visiting: visiting, violationHeld: violationHeld)
+    }
 }

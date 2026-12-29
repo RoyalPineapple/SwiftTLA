@@ -29,10 +29,7 @@ struct DependencyOrderModelTests {
         var machine = try DependencyOrder.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(machine.cycle == [2, 3, 2])
-        var wrong = machine
-        wrong.cycle = [3, 2, 3]
-        let corrupted = try DependencyOrder._machineForRefinement(
-            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        let corrupted = try machine.replacing(cycle: [3, 2, 3])
         #expect(try corrupted.violatedInvariants(checking: [.cycleIsFirstRepeatedPathSuffix], atLevel: 1)
             == [.cycleIsFirstRepeatedPathSuffix])
     }
@@ -71,5 +68,14 @@ struct DependencyOrderModelTests {
     func refusesOffsetsThatGoBack() throws {
         let machine = try DependencyOrder.makeMachine(configuration: .init(count: 2, offsets: [0, 5, 0], targets: []))
         #expect(try !machine.assumptionsHold())
+    }
+}
+
+private extension DependencyOrder {
+    func replacing(cycle cycleValue: [Int]? = nil) throws -> Self {
+        let altered = Self(count: count, offsets: offsets, targets: targets, rank: rank, onPath: onPath,
+            order: order, lowest: lowest, candidate: candidate, edge: edge, path: path, cursor: cursor,
+            cycle: cycleValue ?? cycle)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

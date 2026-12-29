@@ -83,15 +83,15 @@ struct ChoiceEnumerationModelTests {
         }
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
-        var repeated = machine
-        repeated.ended[1] = 2
-        let duplicate = ChoiceEnumeration._machineForRefinement(repeated, configuration: configuration)
+        var repeatedEnded = machine.ended
+        repeatedEnded[1] = 2
+        let duplicate = machine.replacing(ended: repeatedEnded)
         #expect(try duplicate.violatedInvariants(checking: [.noCombinationRunsTwice], atLevel: 1)
             == [.noCombinationRunsTwice])
 
-        var skipped = machine
-        skipped.ended[2] = 0
-        let premature = ChoiceEnumeration._machineForRefinement(skipped, configuration: configuration)
+        var skippedEnded = machine.ended
+        skippedEnded[2] = 0
+        let premature = machine.replacing(ended: skippedEnded)
         #expect(try premature.violatedInvariants(checking: [.everyCombinationRuns], atLevel: 1)
             == [.everyCombinationRuns])
     }
@@ -104,14 +104,11 @@ struct ChoiceEnumerationModelTests {
         try machine.send(.ask)
         try machine.send(.endRun)
         #expect(machine.script == [1] && machine.orderNodes == [1])
-        var stale = machine
-        stale.orderNodes[0] = 2
-        let staleCache = ChoiceEnumeration._machineForRefinement(stale, configuration: configuration)
+        var staleOrderNodes = machine.orderNodes
+        staleOrderNodes[0] = 2
+        let staleCache = machine.replacing(orderNodes: staleOrderNodes)
         #expect(try staleCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
-        var missing = machine
-        missing.orderCount = 0
-        missing.orderNodes = []
-        let droppedCache = ChoiceEnumeration._machineForRefinement(missing, configuration: configuration)
+        let droppedCache = machine.replacing(orderCount: 0, orderNodes: [])
         #expect(try droppedCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
     }
 
@@ -129,5 +126,14 @@ struct ChoiceEnumerationModelTests {
             }
             #expect(reached.temporalResults[.terminates]?.status == .satisfied, "\(tree)")
         }
+    }
+}
+
+private extension ChoiceEnumeration {
+    func replacing(orderCount orderCountValue: Int? = nil, orderNodes orderNodesValue: [Int]? = nil,
+        ended endedValue: [Int]? = nil) -> Self {
+        Self(offered: offered, first: first, script: script, taken: taken, sizes: sizes,
+            orderCount: orderCountValue ?? orderCount, orderNodes: orderNodesValue ?? orderNodes, node: node,
+            ended: endedValue ?? ended, phase: phase)
     }
 }

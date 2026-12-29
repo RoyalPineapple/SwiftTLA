@@ -36,9 +36,7 @@ struct GlobalFreezePolicyModelTests {
         var model = try GlobalFreezePolicy.makeMachine(configuration: config)
         try model.step(.decide)
         #expect(!model.admitted && model.result == [0, 1])
-        var corrupted = model.state
-        corrupted.result = [2, 1]
-        let mutant = GlobalFreezePolicy._machineForRefinement(corrupted, configuration: config)
+        let mutant = model.replacing(result: [2, 1])
         #expect(try mutant.violatedInvariants(checking: [.rejectedMoveRecordsNoHits], atLevel: 1) == [.rejectedMoveRecordsNoHits])
     }
 
@@ -48,9 +46,9 @@ struct GlobalFreezePolicyModelTests {
             changed: [true], containsGoal: [true])
         var model = try GlobalFreezePolicy.makeMachine(configuration: config)
         try model.step(.decide)
-        var corrupted = model.state
-        corrupted.result.append(0)
-        let mutant = GlobalFreezePolicy._machineForRefinement(corrupted, configuration: config)
+        var corruptedResult = model.result
+        corruptedResult.append(0)
+        let mutant = model.replacing(result: corruptedResult)
         #expect(try mutant.violatedInvariants(checking: [.eachFieldRetainsOneHitLevel], atLevel: 1) == [.eachFieldRetainsOneHitLevel])
     }
 
@@ -69,5 +67,12 @@ extension GlobalFreezePolicyModelTests {
         let repeated = GlobalFreezePolicy._heldApply(.decide, on: &value)
         #expect(!repeated)
         #expect(value.result == [2, 1])
+    }
+}
+
+private extension GlobalFreezePolicy {
+    func replacing(result resultValue: [Int]? = nil) -> Self {
+        Self(firstHits: firstHits, successorLevel: successorLevel, changed: changed, containsGoal: containsGoal,
+            admitted: admitted, result: resultValue ?? result, finished: finished)
     }
 }

@@ -11,7 +11,7 @@ struct NumericFoldModelTests {
                 checking: Set(NumericFold.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
-            let done = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }.map(\.key.state)
+            let done = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }.map(\.key)
             let expected = operands.reduce(0, +)
             #expect(done.count == 1)
             #expect(done.first?.overflow == !(-5...5).contains(expected))
@@ -31,21 +31,15 @@ struct NumericFoldModelTests {
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
             let end = try #require(graph.transitions.first { $0.value.contains { $0.action == .Terminating } }?.key)
-            let finished = end.state
+            let finished = end
             #expect(finished.overflow == (result == nil))
             if let result { #expect(finished.total == result) }
-            var wrong = finished
-            wrong.overflow.toggle()
-            let corrupted = try NumericFold._machineForRefinement(
-                wrong, carrying: end._swiftTLACarried, configuration: configuration)
+            let corrupted = try finished.replacing(overflow: !finished.overflow)
             #expect(try corrupted.violatedInvariants(checking: [.resultMatchesMathematicalSum], atLevel: 1) == [.resultMatchesMathematicalSum])
         }
         let configuration = NumericFold.Configuration(operands: [Int.max, Int.min, 5], minimum: Int.min, maximum: Int.max)
         let start = try NumericFold.makeMachine(configuration: configuration)
-        var state = start.state
-        state.negative.removeAll()
-        let lost = try NumericFold._machineForRefinement(
-            state, carrying: start.snapshot._swiftTLACarried, configuration: configuration)
+        let lost = try start.replacing(negative: [])
         #expect(try lost.violatedInvariants(checking: [.cancellationConservesExactSum], atLevel: 1) == [.cancellationConservesExactSum])
     }
 
@@ -61,5 +55,14 @@ struct NumericFoldModelTests {
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.summation, operands: [Int.min, Int.min, Int.max])) {
             try _NativeMachineOperations.sum([Int.min, Int.min, Int.max])
         }
+    }
+}
+
+private extension NumericFold {
+    func replacing(negative negativeValue: [Int]? = nil, overflow overflowValue: Bool? = nil) throws -> Self {
+        let altered = Self(operands: operands, minimum: minimum, maximum: maximum,
+            negative: negativeValue ?? negative, nonnegative: nonnegative, total: total,
+            accumulated: accumulated, overflow: overflowValue ?? overflow)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

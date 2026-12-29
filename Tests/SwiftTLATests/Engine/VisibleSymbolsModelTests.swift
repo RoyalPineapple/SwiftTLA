@@ -118,11 +118,11 @@ struct VisibleSymbolsModelTests {
         var machine = try VisibleSymbols.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var missing = machine
-        missing.members.removeLast()
-        missing.start[missing.module] -= 1
-        let missingSymbol = try VisibleSymbols._machineForRefinement(
-            missing, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        var missingMembers = machine.members
+        missingMembers.removeLast()
+        var missingStart = machine.start
+        missingStart[machine.module] -= 1
+        let missingSymbol = try machine.replacing(start: missingStart, members: missingMembers)
         #expect(try missingSymbol.violatedInvariants(checking: [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols], atLevel: 1)
             == [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols])
 
@@ -133,10 +133,7 @@ struct VisibleSymbolsModelTests {
         var conflict = try VisibleSymbols.makeMachine(configuration: clashing)
         _ = try conflict.runToCompletion(maximumSteps: clashing.stepBound)
         #expect(try conflict.violatedInvariants(atLevel: 1).isEmpty)
-        var wrongOrigin = conflict.state
-        wrongOrigin.fromEdge = false
-        let wrongClash = try VisibleSymbols._machineForRefinement(
-            wrongOrigin, carrying: conflict.snapshot._swiftTLACarried, configuration: clashing)
+        let wrongClash = try conflict.replacing(fromEdge: false)
         #expect(try wrongClash.violatedInvariants(checking: [.clashIsFirstDuplicate], atLevel: 1)
             == [.clashIsFirstDuplicate])
     }
@@ -167,5 +164,18 @@ struct VisibleSymbolsModelTests {
             locals: [[1]] + Array(repeating: [], count: modules - 1),
             edges: [[]] + (2...modules).map { module in [(module: module - 1, chain: 1), (module: module - 1, chain: 1)] })
         #expect(configuration.stepBound == .max)
+    }
+}
+
+private extension VisibleSymbols {
+    func replacing(start startValue: [Int]? = nil, members membersValue: [Int]? = nil,
+        fromEdge fromEdgeValue: Bool? = nil) throws -> Self {
+        let altered = Self(atomCount: atomCount, chainOffsets: chainOffsets, chainAtoms: chainAtoms,
+            moduleCount: moduleCount, localOffsets: localOffsets, locals: locals, edgeOffsets: edgeOffsets,
+            edgeTargets: edgeTargets, edgeChains: edgeChains, start: startValue ?? start,
+            members: membersValue ?? members, pairAtoms: pairAtoms, pairSymbols: pairSymbols, module: module,
+            local: local, edge: edge, member: member, fromEdge: fromEdgeValue ?? fromEdge, value: value,
+            high: high, low: low, clash: clash)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

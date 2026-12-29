@@ -40,8 +40,8 @@ struct OutcomeDispatchModelTests {
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: false))
         let stopped = machine.snapshot
-        #expect(stopped.state.phase == .failed)
-        #expect(stopped.state.observations == [true, true, false])
+        #expect(stopped.phase == .failed)
+        #expect(stopped.observations == [true, true, false])
         for late in [true, false] {
             #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.visit(succeeds: late)) }
         }
@@ -49,9 +49,9 @@ struct OutcomeDispatchModelTests {
         #expect(machine.snapshot == stopped)
 
         // Saturation hides this extra success from the counter. The observed prefix still exposes it.
-        var wrong = machine
-        wrong.observations.append(true)
-        let corrupted = OutcomeDispatch._machineForRefinement(wrong, configuration: configuration)
+        var wrongObservations = machine.observations
+        wrongObservations.append(true)
+        let corrupted = machine.replacing(observations: wrongObservations)
         #expect(try corrupted.violatedInvariants(checking: [.firstFaultEndsTheScan], atLevel: 1) == [.firstFaultEndsTheScan])
     }
 
@@ -89,5 +89,12 @@ struct OutcomeDispatchModelTests {
             try _singleNativeOutcome([1, 2], missing: missing, ambiguous: .ambiguousAction)
         }
         #expect(try _singleNativeOutcome([1], missing: missing, ambiguous: .ambiguousAction) == 1)
+    }
+}
+
+private extension OutcomeDispatch {
+    func replacing(observations observationsValue: [Bool]? = nil) -> Self {
+        Self(alternatives: alternatives, observations: observationsValue ?? observations, successes: successes,
+            outcome: outcome, phase: phase)
     }
 }

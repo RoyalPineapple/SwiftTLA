@@ -8,7 +8,7 @@ struct LiveExecutionModelTests {
             checking: Set(LiveExecution.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty)
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         #expect(states.contains { $0.failed && $0.committed == 0 && $0.phase == .idle })
         #expect(states.contains { $0.failed && $0.committed == 1 && $0.phase == .stopped })
         #expect(states.contains { $0.committed == 3 && $0.phase == .idle })
@@ -19,11 +19,7 @@ struct LiveExecutionModelTests {
         }
         #expect(reached.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
         let stopped = try #require(states.first { $0.phase == .stopped })
-        var restarted = stopped
-        restarted.phase = .idle
-        restarted.failed = false
-        restarted.committed = 0
-        let corrupted = LiveExecution._machineForRefinement(restarted, configuration: .init(stepLimit: 3))
+        let corrupted = stopped.replacing(phase: .idle, committed: 0, failed: false)
         #expect(try corrupted.violatedInvariants(checking: [.stoppingIsPermanent], atLevel: 1) == [.stoppingIsPermanent])
     }
 
@@ -47,5 +43,13 @@ struct LiveExecutionModelTests {
                 #expect(LiveExecution.stepAdmission(steps: steps, limit: 3, cancelled: cancelled) == expected)
             }
         }
+    }
+}
+
+private extension LiveExecution {
+    func replacing(phase phaseValue: Phase? = nil, committed committedValue: Int? = nil,
+        failed failedValue: Bool? = nil) -> Self {
+        Self(stepLimit: stepLimit, phase: phaseValue ?? phase, committed: committedValue ?? committed,
+            failed: failedValue ?? failed, everStopped: everStopped)
     }
 }

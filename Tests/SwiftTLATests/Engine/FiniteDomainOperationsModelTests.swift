@@ -21,7 +21,7 @@ struct FiniteDomainOperationsModelTests {
             checking: Set(FiniteDomainOperations.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
-        let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+        let terminal = graph.transitions.keys.filter { $0.phase == .done }
         #expect(terminal.count == 1 && terminal.first?.points == expected)
     }
 
@@ -32,7 +32,7 @@ struct FiniteDomainOperationsModelTests {
             checking: Set(FiniteDomainOperations.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
-        let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+        let terminal = graph.transitions.keys.filter { $0.phase == .done }
         #expect(!terminal.isEmpty && terminal.allSatisfy { $0.points.count + $0.picked.count == min(requested, 4) })
     }
 
@@ -42,15 +42,12 @@ struct FiniteDomainOperationsModelTests {
         var machine = try FiniteDomainOperations.makeMachine(configuration: configuration)
         try machine.send(.begin)
         try machine.send(.enumerate)
-        var state = machine
-        state.phase = .done
-        let incomplete = FiniteDomainOperations._machineForRefinement(state, configuration: configuration)
+        let incomplete = machine.replacing(phase: .done)
         #expect(try incomplete.violatedInvariants(checking: [.completedEnumerationHasEveryPoint], atLevel: 1)
             == [.completedEnumerationHasEveryPoint])
         let sample = FiniteDomainOperations.Configuration(dimensions: 2, radix: 2, bound: 100, requested: 2, sample: true)
-        var empty = try FiniteDomainOperations.makeMachine(configuration: sample).state
-        empty.phase = .done
-        let undersized = FiniteDomainOperations._machineForRefinement(empty, configuration: sample)
+        let empty = try FiniteDomainOperations.makeMachine(configuration: sample)
+        let undersized = empty.replacing(phase: .done)
         #expect(try undersized.violatedInvariants(checking: [.sampleHasRequestedCardinality], atLevel: 1)
             == [.sampleHasRequestedCardinality])
     }
@@ -83,5 +80,12 @@ struct FiniteDomainOperationsModelTests {
         #expect(FiniteDomainOperations.rangeDisposition(lower: Int.min, upper: Int.min + 1, maximum: Int.max) == .finite)
         #expect(FiniteDomainOperations.rangeDisposition(lower: -1, upper: Int.max - 1, maximum: Int.max) == .overflow)
         #expect(FiniteDomainOperations.rangeDisposition(lower: -1, upper: Int.max - 2, maximum: Int.max) == .finite)
+    }
+}
+
+private extension FiniteDomainOperations {
+    func replacing(phase phaseValue: Phase? = nil) -> Self {
+        Self(dimensions: dimensions, radix: radix, bound: bound, requested: requested, sample: sample,
+            phase: phaseValue ?? phase, rank: rank, points: points, picked: picked)
     }
 }

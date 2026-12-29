@@ -37,10 +37,7 @@ struct PostOrderClosureModelTests {
         var machine = try PostOrderClosure.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(machine.cycle == [2, 3, 2])
-        var wrong = machine
-        wrong.cycle = [3, 2, 3]
-        let corrupted = try PostOrderClosure._machineForRefinement(
-            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        let corrupted = try machine.replacing(cycle: [3, 2, 3])
         #expect(try corrupted.violatedInvariants(checking: [.cycleIsClosingEdgeAndStackSuffix], atLevel: 1)
             == [.cycleIsClosingEdgeAndStackSuffix])
     }
@@ -99,5 +96,15 @@ struct PostOrderClosureModelTests {
                 "malformed", configuration: configuration, checking: Set(PostOrderClosure.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
+    }
+}
+
+private extension PostOrderClosure {
+    func replacing(cycle cycleValue: [Int]? = nil) throws -> Self {
+        let altered = Self(count: count, offsets: offsets, targets: targets, roots: roots,
+            discovered: discovered, onStack: onStack, cursor: cursor, foundBy: foundBy, stack: stack,
+            depth: depth, preorder: preorder, order: order, edges: edges, rootsRead: rootsRead,
+            candidate: candidate, copied: copied, cycle: cycleValue ?? cycle)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

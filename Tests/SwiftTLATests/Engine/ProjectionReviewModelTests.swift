@@ -34,7 +34,7 @@ struct ProjectionReviewModelTests {
             return
         }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
-        let verdicts = Set(graph.transitions.keys.map(\.state.verdict))
+        let verdicts = Set(graph.transitions.keys.map(\.verdict))
         #expect(verdicts.contains(.transitionFailure))
         #expect(verdicts.contains(.pending))
         if scope == .traversal {
@@ -59,7 +59,7 @@ struct ProjectionReviewModelTests {
             return
         }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
-        let finished = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+        let finished = graph.transitions.keys.filter { $0.phase == .done }
         #expect(finished.count == 1)
         #expect(finished.first?.verdict == .initialFailure)
         #expect(finished.first?.initial == 1)
@@ -92,14 +92,10 @@ struct ProjectionReviewModelTests {
         }
         #expect(machine.verdict == .satisfied)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var skipped = machine
-        skipped.approvedEdges = 0
-        let noApproval = Search.Subject._machineForRefinement(skipped, configuration: config)
+        let noApproval = machine.replacing(approvedEdges: 0)
         #expect(try noApproval.violatedInvariants(checking: [.everyPreviousEdgeWasApproved], atLevel: 1)
             == [.everyPreviousEdgeWasApproved])
-        var premature = machine
-        premature.initial = 0
-        let noInitialApproval = Search.Subject._machineForRefinement(premature, configuration: config)
+        let noInitialApproval = machine.replacing(initial: 0)
         #expect(try noInitialApproval.violatedInvariants(checking: [.satisfiedExhaustsEveryCheck], atLevel: 1)
             == [.satisfiedExhaustsEveryCheck])
     }
@@ -132,11 +128,9 @@ struct ProjectionReviewModelTests {
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
         // All cursors are exhausted, so omission alone must invalidate a forged full proof.
-        var forged = machine
-        forged.verdict = .satisfied
         let full = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
-            redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        let falsePass = Search.Subject._machineForRefinement(forged, configuration: full)
+        redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
+        let falsePass = machine.replacing(settings: full, verdict: .satisfied)
         #expect(try falsePass.violatedInvariants(checking: [.satisfiedExhaustsEveryCheck], atLevel: 1)
             == [.satisfiedExhaustsEveryCheck])
     }
@@ -191,5 +185,21 @@ struct ProjectionReviewModelTests {
         #expect(run.model.review.verdict == .transitionFailure)
         #expect(run.model.review.rejectedEdge == 2)
         #expect(run.model.review.approvedProbes == 0)
+    }
+}
+
+private extension ProjectionReview {
+    func replacing(settings settingsValue: Configuration? = nil, verdict verdictValue: Verdict? = nil,
+        initial initialValue: Int? = nil, approvedEdges approvedEdgesValue: Int? = nil) -> Self {
+        Self(initialAllowed: settingsValue?.initialAllowed ?? initialAllowed,
+            offsets: settingsValue?.offsets ?? offsets, targets: settingsValue?.targets ?? targets,
+            redirects: settingsValue?.redirects ?? redirects,
+            projections: settingsValue?.projections ?? projections,
+            fairnessCount: settingsValue?.fairnessCount ?? fairnessCount, scope: settingsValue?.scope ?? scope,
+            fairnessUnavailable: settingsValue?.fairnessUnavailable ?? fairnessUnavailable, phase: phase,
+            verdict: verdictValue ?? verdict, initial: initialValue ?? initial, source: source, edge: edge,
+            condition: condition, approvedEdges: approvedEdgesValue ?? approvedEdges,
+            approvedConditions: approvedConditions, approvedProbes: approvedProbes, rejectedEdge: rejectedEdge,
+            rejectedCondition: rejectedCondition, behaviorAnswer: behaviorAnswer)
     }
 }

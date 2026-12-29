@@ -65,13 +65,10 @@ struct CheckVerdictModelTests {
         #expect(machine.lastClaim == .notReached)
         #expect(machine.selectedRequirements == 0)
         try machine.send(.finish)
-        var wrong = machine
-        #expect(try machine.satisfies(.firstFindingIsSelectedInNameOrder))
-        #expect(try machine.snapshot.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
-        wrong.firstViolation = 1
-        #expect(!wrong.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
-        #expect(!wrong.satisfiesAll(configuration: configuration))
-        let corrupted = CheckVerdict._machineForRefinement(wrong, configuration: configuration)
+        #expect(machine.satisfies(.firstFindingIsSelectedInNameOrder))
+        let corrupted = machine.replacing(firstViolation: 1)
+        #expect(!corrupted.satisfies(.firstFindingIsSelectedInNameOrder))
+        #expect(!corrupted.satisfiesAll)
         #expect(try corrupted.violatedInvariants(checking: [.firstFindingIsSelectedInNameOrder], atLevel: 1)
             == [.firstFindingIsSelectedInNameOrder])
     }
@@ -88,5 +85,16 @@ struct CheckVerdictModelTests {
         #expect(CheckVerdict.expectedObservation(goal: true, explicit: .undetermined) == .undetermined)
         #expect(CheckVerdict.expectedObservation(goal: false, explicit: .undetermined) == .satisfied)
         #expect(CheckVerdict.expectedObservation(goal: true, explicit: .violated) == .violated)
+    }
+}
+
+private extension CheckVerdict {
+    func replacing(firstViolation firstViolationValue: Int? = nil) -> Self {
+        Self(maximumRequirements: maximumRequirements, claims: claims, deadlock: deadlock,
+            stateLimit: stateLimit, recorded: recorded, selectedRequirements: selectedRequirements,
+            lastObservation: lastObservation, lastExplicit: lastExplicit, lastWasGoal: lastWasGoal,
+            lastExpectation: lastExpectation, lastClaim: lastClaim,
+            firstViolation: firstViolationValue ?? firstViolation, firstUndetermined: firstUndetermined,
+            mismatches: mismatches, unknown: unknown, summary: summary, report: report)
     }
 }

@@ -11,7 +11,7 @@ struct ReplayControlModelTests {
             checking: Set(Replay.Property.allCases), deadlock: nil).checkReport(maximumStates: 20_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("Replay verification failed: \(report)"); return }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
-        let verdicts = Set(graph.transitions.keys.map(\.state.verdict))
+        let verdicts = Set(graph.transitions.keys.map(\.verdict))
         if count == 0 {
             #expect(verdicts == [.pending, .malformed])
         } else {
@@ -60,10 +60,7 @@ struct ReplayControlModelTests {
         try model.step(.answerShape(hasAction: false))
         try model.step(.answerConfiguration(matches: true))
         try model.step(.answerSnapshot(matches: true))
-        var state = model.state
-        state.phase = .done
-        state.verdict = .succeeded
-        let premature = Replay._machineForRefinement(state, configuration: config)
+        let premature = model.replacing(phase: .done, verdict: .succeeded)
         #expect(try premature.violatedInvariants(checking: [.successMatchesWholeTrace], atLevel: 1) == [.successMatchesWholeTrace])
     }
 
@@ -74,18 +71,29 @@ struct ReplayControlModelTests {
         var model = try Replay.makeMachine(configuration: config)
         try model.step(.answerShape(hasAction: false))
         try model.step(.answerConfiguration(matches: true))
-        var skipped = model.state
-        skipped.configurationsAccepted = 0
-        let unchecked = Replay._machineForRefinement(skipped, configuration: config)
+        let unchecked = model.replacing(configurationsAccepted: 0)
         #expect(try unchecked.violatedInvariants(checking: [.acceptedChecksFollowTraceOrder], atLevel: 1)
             == [.acceptedChecksFollowTraceOrder])
 
         try model.step(.answerSnapshot(matches: false))
-        var invented = model.state
-        invented.observedSnapshot = true
-        let contradicted = Replay._machineForRefinement(invented, configuration: config)
+        let contradicted = model.replacing(observedSnapshot: true)
         #expect(try contradicted.violatedInvariants(checking: [.failureReasonsMatchObservations], atLevel: 1)
             == [.failureReasonsMatchObservations])
     }
 
+}
+
+private extension ReplayControl {
+    func replacing(phase phaseValue: Phase? = nil, verdict verdictValue: Verdict? = nil,
+        configurationsAccepted configurationsAcceptedValue: Int? = nil,
+        observedSnapshot observedSnapshotValue: Bool? = nil) -> Self {
+        Self(traceCount: traceCount, phase: phaseValue ?? phase, verdict: verdictValue ?? verdict, step: step,
+            dispatched: dispatched, matched: matched, shapesAccepted: shapesAccepted,
+            branchesAccepted: branchesAccepted,
+            configurationsAccepted: configurationsAcceptedValue ?? configurationsAccepted,
+            observedAction: observedAction, observedBranchEvidence: observedBranchEvidence,
+            observedBranchMatch: observedBranchMatch, observedDispatch: observedDispatch,
+            observedConfiguration: observedConfiguration,
+            observedSnapshot: observedSnapshotValue ?? observedSnapshot)
+    }
 }
