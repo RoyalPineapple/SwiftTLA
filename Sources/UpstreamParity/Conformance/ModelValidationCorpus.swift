@@ -71,8 +71,7 @@ package struct CorpusRenderBatch {
         registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
     }
 
-    private func registeredURL(_ name: String) -> URL? {
-        let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
+    private func registeredURL(_ declaration: String) -> URL? {
         let file = registrations.first { $0.declaration == declaration }?.file
             ?? fixtureRefinementSources[declaration]
             ?? catalog.refinements[declaration]
