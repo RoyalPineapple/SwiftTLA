@@ -25,6 +25,42 @@ struct NestedChangedBehaviorTests {
         return changed
     }
 
+    @Test("Restoring a bound relay preserves the nested FIFO and its installed receiver")
+    func boundRelay() throws {
+        let root = try start(debugLimit: 2, reply: 2)
+        let beginnings = try root.steps()
+        try #require(beginnings.count == 1)
+        let sent = try beginnings[0].machine.steps()
+        try #require(sent.count == 2)
+        var choices: Set<Int> = []
+        for step in sent {
+            let model = try step.machine._systemModelForStep()
+            guard case .bound(let relay) = model.$relay.binding else {
+                Issue.record("The installed relay lost its subject")
+                return
+            }
+            choices.insert(try relay._systemModelForStep().debug)
+            let pending = relay.snapshot.physicalQueues.flatMap(\.pending)
+            try #require(pending.count == 1)
+            let request = try pending[0].request(for: ConfiguredBoundaryChime.self)
+            #expect(try ConfiguredBoundaryChime._deliveryAction(request.input) == .ring)
+            let restored = try step.machine._systemStored(model)
+            #expect(restored.snapshot == step.machine.snapshot)
+            let chimes = try restored.steps()
+            try #require(chimes.count == 3)
+            for chime in chimes {
+                let forwarded = try chime.machine.steps()
+                try #require(forwarded.count == 1)
+                let received = try forwarded[0].machine.steps()
+                try #require(received.count == 1)
+                let finished = received[0].machine
+                #expect(try finished._systemModelForStep().answer == 2)
+                #expect(try finished.steps().isEmpty)
+            }
+        }
+        #expect(choices == [0, 1])
+    }
+
     private func check(_ root: Machine, plan: LinkedSearch, request: CheckRequest<Machine>, expected: Int) throws {
         let concrete = try request.checkReport(initial: [root], maximumStates: 500)
         let reduced = try request.checkReport(initial: [root], maximumStates: 500, plan: plan)
