@@ -34,6 +34,15 @@ struct ModelMacroDiscoveryTests {
         #expect(result.diagnostics.contains { $0.span.file == "Models.swift" && $0.message.contains("private(set)") })
     }
 
+    @Test func aSpellingAloneNeverRegistersAModel() {
+        let source = "@PortModel struct Counter { private(set) var value = 0; @Action mutating func tick() { value += 1 } }"
+        let other = #"macro PortModel() = #externalMacro(module: "Unrelated", type: "Models.ModelMacro")"#
+        let result = Gate.check(sources: [("Counter.swift", source), ("Macro.swift", other)],
+            libraries: ["ModelTools": [("Plugin.swift", plugin)]])
+        #expect(result.declarations.isEmpty)
+        #expect(result.models.isEmpty)
+    }
+
     @Test func aSimilarMacroFromAnotherPluginDoesNotMarkAModel() {
         let sources = [("Models.swift", model), ("Macro.swift", macro)]
         for (module, source) in [

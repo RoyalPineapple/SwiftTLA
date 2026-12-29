@@ -2,11 +2,7 @@ import AccessoryPolicy
 import SwiftTLA
 import SwiftTLAMacros
 
-// The model macro of this module's plugin, which links `ResetPolicy`. It names the conformances `@TLAModel` names: a
-// model with members gets them from it.
-// Workaround: the member macros (@Outputs, @Invariant, @Reachable) recognise a model only by the attribute names
-// `TLAModel` and `PortModel` (`ModelSourceCompiler.modelAttribute`), so the plugin's macro must take one of them
-// until that check accepts a plugin's own model macro.
+// This target links ResetPolicy into the model compiler.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
@@ -16,13 +12,13 @@ import SwiftTLAMacros
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
-macro PortModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
+macro TLAModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
 /// A hub and an accessory, checked together: one model that holds both as members.
 ///
 /// A hub reset can leave the accessory connected to a hub that has no power. The fix is the reset notice: once it is
 /// installed, every reset tells the accessory that its link is lost.
-@PortModel
+@TLAModel
 struct AccessoryResetPair {
     @TLAModel
     struct Hub {

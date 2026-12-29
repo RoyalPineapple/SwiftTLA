@@ -3421,7 +3421,7 @@
       {
         "id": "L07",
         "family": "Linkage",
-        "placement": "Compiler-introduced _TLA macro roles, PortModel and legacy formal engine operations",
+        "placement": "Compiler-introduced _TLA macro roles and legacy formal engine operations",
         "entryDisposition": "excluded",
         "entryRule": "Internals and repository fixtures keep specialized delegates and representations. Their visibility in source must not be used as evidence of supported client authoring.",
         "sources": [

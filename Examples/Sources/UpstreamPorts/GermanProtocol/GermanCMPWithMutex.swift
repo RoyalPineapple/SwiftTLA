@@ -5,7 +5,7 @@ import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAName("GermanCMPWithMutex") @PortModel
+@TLAName("GermanCMPWithMutex") @TLAModel
 package struct GermanCMPWithMutexModel {
     package let nodes: Set<Node>
     package let noNode: Node

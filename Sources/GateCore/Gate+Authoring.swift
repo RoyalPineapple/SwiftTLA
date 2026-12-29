@@ -2,7 +2,7 @@ import SwiftDiagnostics
 import SwiftSyntax
 
 extension Gate {
-    package static let builtInModels: Set<String> = [Vocabulary.model, "PortModel"]
+    package static let builtInModels: Set<String> = [Vocabulary.model]
     package static let modelHostMessage = "@TLAModel requires a struct."
 
     package static func modelAttribute(

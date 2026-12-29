@@ -11,9 +11,9 @@ import SwiftTLAMacros
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
-private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
+private macro TLAModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
 
-@PortModel
+@TLAModel
 struct LibraryCounterModel {
     private(set) var count = 0
 
@@ -21,14 +21,14 @@ struct LibraryCounterModel {
 }
 
 /// A model with an owned member under the plugin's own macro: it gets the same output graph as under @TLAModel.
-@PortModel
+@TLAModel
 struct LibraryHoldingModel {
     @Owned private(set) var counter = LibraryCounterModel()
 
     @Action mutating func advance() { counter.advance() }
 }
 
-@PortModel
+@TLAModel
 struct NestedLibraryModel {
     private(set) var flag = false
 
@@ -38,7 +38,7 @@ struct NestedLibraryModel {
     }
 }
 
-@PortModel
+@TLAModel
 struct ConfiguredLibraryModel {
     let amount: Int
     private(set) var count = 0

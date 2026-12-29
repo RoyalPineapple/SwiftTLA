@@ -12,4 +12,4 @@ import SwiftTLA
           ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
           _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
           names: named(init), named(_heldFields))
-macro PortModel() = #externalMacro(module: "UpstreamModelPlugin", type: "UpstreamModelPlugin.ModelMacro")
+macro TLAModel() = #externalMacro(module: "UpstreamModelPlugin", type: "UpstreamModelPlugin.ModelMacro")

@@ -3,7 +3,7 @@ import SwiftTLAGateCore
 import Testing
 
 @Suite struct AuthoringGateTests {
-    @Test(arguments: ["@TLAModel enum Wrong {}", "@SwiftTLAMacros.TLAModel class Wrong {}", "@PortModel actor Wrong {}"])
+    @Test(arguments: ["@TLAModel enum Wrong {}", "@SwiftTLAMacros.TLAModel class Wrong {}", "@TLAModel actor Wrong {}"])
     func aWrongHostCannotReceiveASuccessRecord(_ source: String) {
         let result = Gate.check(source: source, file: "Wrong.swift")
         #expect(result.diagnostics.map(\.message) == ["@TLAModel requires a struct."])
