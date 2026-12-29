@@ -130,6 +130,42 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2, 1])
     }
 
+    @Test("A copied roster reuses every completed nested poll, including a refused site")
+    func copiedPolls() throws {
+        typealias Owner = SystemMachine<CopiedPolling>
+        let first = try start(), last = try start()
+        let left = try first._systemModelForStep(), right = try last._systemModelForStep()
+        func family(_ copies: [SystemMemberCopy]) -> Owner {
+            let parts = [SystemMemberState(copies: copies)]
+            return Owner(members: parts, configuration: first.snapshot.configuration,
+                         owner: NetworkOwner(SerialSites(parts)))
+        }
+        #expect(try family([]).isIdle)
+        let owner = family([.init(number: 1, machine: first), .init(number: 3, machine: last)])
+        let source = PendingSource(owner)
+        let idle = try source.collect { try owner.isIdle }
+        #expect(!idle)
+        #expect(left.attempts == [1, 1, 2])
+        #expect(right.attempts == [1, 1, 2])
+        var actions: [Int] = []
+        try source.visit { event in
+            if case .step(let step) = event { actions.append(step.action) }
+            return true
+        }
+        #expect(actions == [11, 11, 31, 31])
+        #expect(left.attempts == [1, 1, 2])
+        #expect(right.attempts == [1, 1, 2])
+
+        // A live read can decide after one silent witness. It does not
+        // supply a complete row to a subsequent exhaustive check.
+        _ = try owner._liveState
+        #expect(left.attempts == [1, 1, 2, 1])
+        #expect(right.attempts == [1, 1, 2])
+        #expect(try !owner.isIdle)
+        #expect(left.attempts == [1, 1, 2, 1, 1, 1, 2])
+        #expect(right.attempts == [1, 1, 2, 1, 1, 2])
+    }
+
     @Test("A linked report projects each member once and never retries a disabled site")
     func renderLinkedPolls() throws {
         typealias Owner = SystemMachine<LinkedPolling>
@@ -398,20 +434,28 @@ private enum Polling: SystemSpecification {
 }
 
 /// Reuse the same counted receiver through the actual linked member route.
-private enum LinkedPolling: SystemSpecification {
-    typealias Model = SerialSites
-    typealias Action = Int
-    typealias Output = Never
-    typealias Property = Polling.Property
-    typealias SystemEffects = NoWiredEffects
-    typealias SystemActions = Never
-    static var _ownerFieldNames: [String] { [] }
-    static var name: String { "LinkedPolling" }
-    static var _hasLinkedMembers: Bool { true }
+private enum LinkedPolling: PollingNetwork {
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
+}
+
+private enum CopiedPolling: PollingNetwork {
+    static var members: [SystemMember<Self>] {
+        [SystemMember(copiesOf: SystemMachine<Polling>.self, role: "worker", linked: true,
+                      action: { $0.number * 10 + $1 },
+                      memberAction: { $0 > 10 ? (MemberID(number: $0 / 10), $0 % 10) : nil }, property: { $0 })]
+    }
+}
+
+private protocol PollingNetwork: SystemSpecification where Model == SerialSites, Action == Int, Output == Never,
+    Property == Polling.Property, SystemEffects == NoWiredEffects, SystemActions == Never {}
+
+extension PollingNetwork {
+    static var _ownerFieldNames: [String] { [] }
+    static var name: String { "LinkedPolling" }
+    static var _hasLinkedMembers: Bool { true }
     static var _links: [SystemLink] { [] }
     static func _insideAction(_ action: Int) -> (Int, any Hashable & Sendable)? { (0, action) }
     static var wires: [SystemWire<Self>] { [] }

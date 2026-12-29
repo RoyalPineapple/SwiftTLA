@@ -861,6 +861,16 @@ public struct SystemMemberState: Hashable, Sendable {
         }
     }
 
+    /// Local turns settle idleness for a leaf or an entirely owned subtree.
+    /// A nested network also owes a check of its own queues.
+    var turnsDecideIdleness: Bool {
+        func local(_ member: any SystemMemberMachine) -> Bool {
+            member is any ModelDefinition || (member.snapshot as? SystemSnapshot)?.owned != nil
+        }
+        if let base { return local(base) }
+        return copies.allSatisfy { local($0.machine) }
+    }
+
     var machines: [any SystemMemberMachine] { base.map { [$0] } ?? copies.map(\.machine) }
 }
 

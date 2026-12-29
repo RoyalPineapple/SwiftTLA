@@ -241,8 +241,8 @@ struct SerialSites: _HeldFields, Sendable {
         }
         try visitor.field(_nativeFormalProjectionToken(validating: "sites")!, { $0.members }) { members, sink in
             try sink.projected(.tuple(try members.map {
-                guard let member = $0.base else { throw SystemMachineError.memberMismatch }
-                return try record(member)
+                if let member = $0.base { return try record(member) }
+                return .tuple(try $0.copies.map { .tuple([.int($0.number), try record($0.machine)]) })
             }))
         }
     }

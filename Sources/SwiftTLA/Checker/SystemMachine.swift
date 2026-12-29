@@ -860,11 +860,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let members = Spec.members
         let membersIdle = try members.indices.allSatisfy { box in
             let state = models.members[box]
-            // A whole scalar member with no network answered every raw site
-            // above, including silent successes. Local queues and sites skipped
-            // by the holder's admission policy have distinct idle obligations.
-            if let child = state.base, seen[box] == shape.layout.memberCounts[box],
-               child is any ModelDefinition || (child.snapshot as? SystemSnapshot)?.owned != nil {
+            // Every raw site must have returned, including refusals. An
+            // enclosing capacity check can skip a site's local evaluation.
+            if seen[box] == shape.layout.memberCounts[box], state.turnsDecideIdleness {
                 return !ready.contains(box)
             }
             return try members[box].idle(state)
