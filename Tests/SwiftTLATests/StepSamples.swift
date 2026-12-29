@@ -27,7 +27,7 @@ extension SystemMemberMachine {
 extension SystemWire {
     func receiverBindings(_ models: SystemModels, front: TransitionEffectObservation?) throws -> [SystemBoxStep] {
         var results: [SystemBoxStep] = []
-        try visitReceiver(models, front: front) { event in
+        try visitReceiver(models, front: front, room: LinkSlots.uncountable) { event in
             if case .step(let step, _, _, _) = event { results.append(step) }
         }
         return results

@@ -1629,10 +1629,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
-    /// The receiving operation's bound on the return wire. The directed reply
-    /// shares this mailbox with ordinary outputs and reserves a separate slot.
     private(set) var post: (@Sendable (inout TransitionEffectObservation) throws -> Void)?
-    private(set) var receiverOutputs: (@Sendable (TransitionEffectObservation) throws -> Int)?
     private(set) var turnOutputs: (@Sendable (any SystemMemberMachine, Int) throws -> Int)?
     /// The statically bound destination. Copy addresses resolve in the individual request.
     private(set) var port: Int?
@@ -1688,11 +1685,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let capacity: Int
     let delivery: Spec.Action
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
-    let deliver: @Sendable (SystemModels, TransitionEffectObservation, SystemBoxVisitor) throws -> Void
+    let deliver: @Sendable (SystemModels, TransitionEffectObservation, Int, SystemBoxVisitor) throws -> Void
 
     /// The receiver's steps that take the message at the front of the queue, `front`. None when the queue is empty or
     /// the receiver refuses the message.
-    func visitReceiver(_ models: SystemModels, front: TransitionEffectObservation?,
+    func visitReceiver(_ models: SystemModels, front: TransitionEffectObservation?, room: Int,
                        _ visit: SystemBoxVisitor) throws {
         guard let front else { return }
         if front.address != nil { try models.leases.check(front, on: endpoint) }
@@ -1708,7 +1705,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 return try visit(.step(SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], models: models)))
             }
         }
-        try deliver(models, front) { event in
+        try deliver(models, front, room) { event in
             guard let address = front.address, case .step(let result, let branch, let taken, let nested) = event else { return try visit(event) }
             var requests = result.requests
             guard let last = requests.popLast(), last.request.baseName == "_return_" + address.operation else {
@@ -1732,7 +1729,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { _, _, _ in throw SystemMachineError.memberMismatch }
+        deliver = { _, _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
@@ -1740,7 +1737,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     public init<Receiver: SystemMemberMachine, M: Model>(
         sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, port: Int, capacity: Int,
         copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action,
-        outputs: @escaping @Sendable (Receiver.Action) -> Int, receiver _: M.Type,
+        receiver _: M.Type,
         input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
         action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
         reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?
@@ -1753,26 +1750,23 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             guard try action(request.input) == sent else { throw SystemMachineError.memberMismatch }
             message.post(request, action: action)
         }
-        receiverOutputs = { message in
-            try outputs(action(message.request(for: M.self).input))
-        }
         carried = LinkedDoorSend.effectName(role)
         dropped = []
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, message, visit in
+        deliver = { models, message, room, visit in
             let states = models.members
             let request = try message.request(for: M.self)
             if let copy {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try Driver<M>.visitDelivery(machine, box: receiver, request: request, capacity: capacity,
+                return try Driver<M>.visitDelivery(machine, box: receiver, request: request, room: room,
                     action: action, reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            try Driver<M>.visitDelivery(machine, box: receiver, request: request, capacity: capacity,
+            try Driver<M>.visitDelivery(machine, box: receiver, request: request, room: room,
                 action: action, reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }
@@ -1796,7 +1790,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, message, visit in
+        deliver = { models, message, _, visit in
             let output = try Sender._liveOutput(message)
             try Spec.visitOwn(models, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,

@@ -2,17 +2,25 @@ extension Driver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, request: Request, capacity: Int,
+        _ machine: Receiver, box: Int, request: Request, room: Int,
         action: (M.StepInput) throws -> Receiver.Action,
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
+        // The driver may see only the available suffix of the physical outbox.
+        // Already committed publications remain in their original FIFO.
+        let bound = M.plan(of: request.input).toHolder
+        guard bound < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+        let outbox = Mailbox<Publication>(capacity: room)
+        guard outbox.admits(bound, reserving: request.ticket == nil ? 0 : 1) else {
+            return try visit(.capacityRejected)
+        }
         let selected = try action(request.input)
         guard try machine.actionCandidates().contains(selected) else { return }
         let receiver = try machine._systemModelForStep()
-        let start = Self(receiver: receiver, inbox: .init(capacity: capacity, pending: [request]),
-                         outbox: .init(capacity: capacity), offers: [], tickets: [])
+        let start = Self(receiver: receiver, inbox: .init(capacity: 1, pending: [request]),
+                         outbox: outbox, offers: [], tickets: [])
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, { driver in

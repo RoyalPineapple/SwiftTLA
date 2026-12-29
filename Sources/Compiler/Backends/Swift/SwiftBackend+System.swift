@@ -814,7 +814,7 @@ extension SwiftBackend {
                     SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName).Subject.self, from: \(parent),
                         role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.capacity),
                         \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""),
-                        outputs: { \(member.typeName)._returnSlots($0) }, receiver: \(member.typeName).self,
+                        receiver: \(member.typeName).self,
                         input: { try \(member.typeName)._deliveryInput($0) },
                         action: { try \(member.typeName)._deliveryAction($0) },
                         reply: { try \(member.typeName)._stepResponse($0) })
@@ -864,10 +864,6 @@ extension SwiftBackend {
             }
             """
         let networkReturns = system.holdsOnlyOwned ? "" : """
-            @_documentation(visibility: internal)
-            public static func _returnSlots(_ action: \(specification).Action) -> Swift.Int {
-                \(specification)._sends(action)[0]
-            }
             @_documentation(visibility: internal)
             public static func _returnSlots(_ machine: \(systemMachineName), _ site: Swift.Int) throws -> Swift.Int {
                 try machine._returnSlots(site)

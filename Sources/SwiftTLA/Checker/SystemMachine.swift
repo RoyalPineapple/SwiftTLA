@@ -494,16 +494,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return
         }
-        if !SystemRoom.ignored, let outputs = wire.receiverOutputs,
-           let outbox = outputWire(for: wire.linkedMember, copy: wire.copyNumber),
-           try !snapshot.physicalQueues[outbox].admits(outputs(front), reserving: front.address == nil ? 0 : 1) {
-            if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
-            return
+        let room: Int
+        if let outbox = outputWire(for: wire.linkedMember, copy: wire.copyNumber), !SystemRoom.ignored {
+            let committed = snapshot.physicalQueues[outbox]
+            room = committed.capacity - committed.pending.count
+        } else {
+            // No physical return wire, or a refusal-only query.
+            room = LinkSlots.uncountable
         }
         var rest = snapshot.physicalQueues
         rest[index].removeFirst()
         try evaluating(wire.delivery) {
-            try wire.visitReceiver(snapshot.models, front: front) { event in
+            try wire.visitReceiver(snapshot.models, front: front, room: room) { event in
                 if case .attempt = event { return }
                 try publish(event, onto: rest, as: wire.delivery, site: index + 1, visit)
             }
@@ -609,7 +611,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             // that policy directly instead of executing a disabled delivery twice.
             var accepted = false
             try SystemRoom.$ignored.withValue(true) {
-                try wires[index].visitReceiver(snapshot.models, front: message) { event in
+                try wires[index].visitReceiver(snapshot.models, front: message, room: LinkSlots.uncountable) { event in
                     if case .step = event { accepted = true }
                 }
             }
