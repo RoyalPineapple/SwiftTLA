@@ -1046,7 +1046,7 @@ extension ModelExpansion {
         members.append("""
             public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
                 \(inputs.isEmpty ? "" : """
-                try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+                try Machine._visitActionCandidates(model: self) { _candidate in
                     if Machine._isInput(_candidate) { try _visit(_candidate) }
                 }
                 """)

@@ -163,7 +163,7 @@ extension SwiftEmitter {
             let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property.swiftName)`)"
             let body = authoredModelRead(read, needsEnabledness: property.needsEnabledness, configurationArguments: arguments)
             viewDeclarations.append("""
-            private static func _readView\(index)(_ state: Snapshot\(parameters)) throws -> \(try swiftType(view.resultType)) {
+            private static func _readView\(index)(_ state: Self\(parameters)) throws -> \(try swiftType(view.resultType)) {
                 \(body)
             }
             """)
@@ -231,7 +231,7 @@ extension SwiftEmitter {
             hooks.append("""
             public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
             public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(profiles.map(\.name)) }
-            public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Snapshot, Action>] {
+            public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Self, Action>] {
                 switch group {
                 \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))
                 default: throw SwiftTLA.ExplorationError.configurationMismatch
@@ -252,7 +252,7 @@ extension SwiftEmitter {
                 default: throw SwiftTLA.ExplorationError.configurationMismatch
                 }
             }
-            public func _viewProjection(_ view: \(nativeIntType), of snapshot: Snapshot, atLevel level: \(nativeIntType))
+            public func _viewProjection(_ view: \(nativeIntType), of snapshot: Self, atLevel level: \(nativeIntType))
                 throws -> SwiftTLA.TLAStateProjection {
                 switch view {
                 \(viewProjections.joined(separator: "\n"))

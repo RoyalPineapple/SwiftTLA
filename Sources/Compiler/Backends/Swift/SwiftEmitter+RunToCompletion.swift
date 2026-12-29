@@ -212,7 +212,7 @@ extension SwiftEmitter {
         public mutating func runToCompletion(maximumSteps: \(nativeIntType)) throws -> \(nativeIntType) {
             var steps: \(nativeIntType) = 0
             while true {
-                switch \(try stateValue(plan.counter, prefix: "_execution.")) {
+                switch \(try stateValue(plan.counter, prefix: "self.")) {
                 \(cases.joined(separator: "\n"))
                 }
                 steps += 1
@@ -389,19 +389,13 @@ extension SwiftEmitter {
         }
         guard let authored = model.surface.authoredStruct else { return [] }
         let configuration = machineArguments.isEmpty ? "" : ", " + machineArguments
-        let load = "_model = try Self._authoredModel(_execution\(configuration))"
+        let load = "_model = _value"
         let hidden = stateMemberNames[plan.counter] == nil
-        let position = try hidden ? stateValue(plan.counter, prefix: "_execution.") : ""
-        func snapshot(emptying: Bool) -> String {
-            let fields = model.api.variables.map { field in
-                let empty = emptying ? authored.emptyValues[field.argumentLabel] : nil
-                return "\(field.argumentLabel): \(empty ?? "_model.\(field.swiftIdentifier)")"
-            }.joined(separator: ", ")
-            return "Snapshot(state: State(\(fields))\(hidden ? ", \(variable(plan.counter)): _at" : ""))"
-        }
-        let store = "_execution = " + snapshot(emptying: false)
-        let releases = model.api.variables.contains { authored.emptyValues[$0.argumentLabel] != nil }
-        let release = releases ? "_execution = " + snapshot(emptying: true) : ""
+        let position = try hidden ? stateValue(plan.counter, prefix: "self.") : ""
+        let store = "self = Self(_value: _model\(hidden ? ", \(variable(plan.counter)): _at" : "")\(configuration))"
+        let release = model.api.variables.compactMap { field in
+            authored.emptyValues[field.argumentLabel].map { "_value.\(field.swiftIdentifier) = \($0)" }
+        }.joined(separator: "\n")
         var usesSend = false
         var cases: [String] = []
         for location in plan.locations {
@@ -442,7 +436,7 @@ extension SwiftEmitter {
                 _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
             """)
         }
-        let setup = ["var _model = try Self._authoredModel(_execution\(configuration))", hidden ? "var _at = \(position)" : "",
+        let setup = ["var _model = _value", hidden ? "var _at = \(position)" : "",
             release, "defer { \(store) }"].filter { !$0.isEmpty }
         let counter = model.api.variables.first { $0.id == plan.counter }
         let selector = hidden ? "_at" : "_model.\(counter?.swiftIdentifier ?? variable(plan.counter))"
@@ -548,23 +542,19 @@ extension SwiftEmitter {
               counters[0].declaration.origin == .programCounter, program.variableTypes[counters[0].id] == .controlLocation
         else { return "" }
         let counter = counters[0].id
-        func snapshot(emptying: Bool) -> String {
-            let fields = model.api.variables.map { field in
-                let empty = emptying ? authored.emptyValues[field.argumentLabel] : nil
-                return "\(field.argumentLabel): \(empty ?? "_model.\(field.swiftIdentifier)")"
-            }.joined(separator: ", ")
-            let rest = hidden.map { ", \(variable($0.id)): " + ($0.id == slot ? "[]" : "_at") }.joined()
-            return "Snapshot(state: State(\(fields))\(rest))"
-        }
+        let release = model.api.variables.compactMap { field in
+            authored.emptyValues[field.argumentLabel].map { "_value.\(field.swiftIdentifier) = \($0)" }
+        }.joined(separator: "\n")
+        let rest = hidden.map { ", \(variable($0.id)): " + ($0.id == slot ? "[]" : "_at") }.joined()
         let cases = try inPlace.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
             let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
             return """
             case \(number):
                 guard case .location\(entry.ordinal) = _at else { return false }
-                var _model = try Self._authoredModel(_execution\(configured))
-                _execution = \(snapshot(emptying: true))
-                defer { _execution = \(snapshot(emptying: false)) }
+                var _model = _value
+                \(release)
+                defer { self = Self(_value: _model\(rest)\(configured)) }
                 \(take)
                 _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
@@ -573,7 +563,7 @@ extension SwiftEmitter {
         return """
         @_documentation(visibility: internal)
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = \(try stateValue(counter, prefix: "_execution."))
+            var _at = \(try stateValue(counter, prefix: "self."))
             switch number {
             \(cases.joined(separator: "\n"))
             default: return nil

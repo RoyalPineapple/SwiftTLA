@@ -159,7 +159,7 @@ extension ModelExpansion {
         }
         // The source supplies its hidden fields without exposing them as public API. A target
         // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.
-        let storage = carriesStorage ? "@escaping (_Source) -> Machine.Snapshot._Carried" : "(_Source) -> _Storage"
+        let storage = carriesStorage ? "@escaping (_Source) -> Machine._Carried" : "(_Source) -> _Storage"
         let generic = carriesStorage ? "" : ", _Storage"
         let attempt = fields.contains { !$0.setting } ? "try " : ""
         return """

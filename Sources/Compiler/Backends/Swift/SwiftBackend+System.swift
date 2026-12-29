@@ -642,7 +642,7 @@ extension SwiftBackend {
         }
         let visit = dispatch.isEmpty ? "" : """
             public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-                try Model._visitActionCandidates(model: .success(model)) { _own in
+                try Model._visitActionCandidates(model: model) { _own in
                     \(dispatch.joined(separator: "\n"))
                 }
             }
@@ -1781,7 +1781,7 @@ extension SwiftBackend {
             return "if case .`\(action)` = _own { try _visit(Self._linkedInput(.`\(input)`(_own))) }"
         }
         let body = actions.isEmpty ? "" : """
-            try Self._visitActionCandidates(model: .success(self)) { _own in
+            try Self._visitActionCandidates(model: self) { _own in
                 \(cases.joined(separator: "\n"))
             }
             """

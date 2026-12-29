@@ -31,7 +31,7 @@ extension SwiftEmitter {
                 \(finished)
                 return try _location($0.rawValue)
             }
-            return Self(execution: Snapshot(state: state, \(variable(pc.id)): places))
+            return Self(state: state, \(variable(pc.id)): places)
         }
         """)
     }
@@ -153,7 +153,7 @@ extension SwiftEmitter {
                 return "\(binding.fieldName): { state in \(value) }"
             }.joined(separator: ", ")
             let arguments = inputs.isEmpty ? "" : ", " + inputs
-            let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
+            let storage = model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }" : "{ (_: Self) in () }"
             // A trailing closure can bind to an omitted field. Keep the checker inside the
             // argument list so Swift diagnoses the missing field by its label.
             checks.append("""

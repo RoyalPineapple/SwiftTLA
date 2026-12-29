@@ -160,11 +160,11 @@ extension SwiftEmitter {
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let answer = try assertionHolds(turn: .init(process: process, index: index), site: site, binding: binding?.binder,
             configurationArguments: configurationArguments)
-        let model = "let _model = try Self._authoredModel(state\(configurationArguments))"
+        let model = "let _model = state._value"
         let waiting = waits.joined(separator: ", ")
         guard let binding else {
             return """
-            private static func \(function)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
+            private static func \(function)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { return true }")
                 \(model)
                 return \(answer)
@@ -172,7 +172,7 @@ extension SwiftEmitter {
             """
         }
         return """
-        private static func \(function)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
+        private static func \(function)(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
             \(model)
             for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "_model").values) {
                 \(waits.isEmpty ? "" : "guard \(waiting) else { continue }")

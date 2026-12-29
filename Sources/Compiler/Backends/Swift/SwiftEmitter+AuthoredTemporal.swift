@@ -48,7 +48,7 @@ extension SwiftEmitter {
         let select = declared.flatMap({ authored.temporalSelections[$0] }) ?? authored.temporalSelections[property.name]
         if moves {
             observation = """
-            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { try Self._authoredModel($0\(arguments)) }) {
+            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0._value }) {
                 $0.`\(name)`
             })
             """
@@ -58,8 +58,8 @@ extension SwiftEmitter {
             if state == nextState {
                 \(body)
             }
-            let _next = try Self._authoredModel(nextState\(arguments))
-            return try SwiftTLA._withTemporalSelections(\(values)) {
+            let _next = nextState._value
+            return \(enabled.isEmpty ? "" : "try ")SwiftTLA._withTemporalSelections(\(values)) {
                 \(body)
             }
             """
@@ -67,7 +67,7 @@ extension SwiftEmitter {
             observation = body
         }
         let declaration = """
-        private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \
+        private static func \(function)(in state: Self, nextState: Self\(configurationParameters)\(boundParameters)) \
         throws -> TemporalCondition<\(nativeBoolType)> {
             \(observation)
         }
@@ -79,7 +79,7 @@ extension SwiftEmitter {
             if case .stutteringStep = leaf.expression.computation.operation { return ".move" }
             return ".state"
         })
-        let condition = "SwiftTLA._TemporalPredicate<Snapshot>.bind(\(shape)) { \(captureList)state, nextState in "
+        let condition = "SwiftTLA._TemporalPredicate<Self>.bind(\(shape)) { \(captureList)state, nextState in "
             + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }"
         let propertyCase = propertyCases[property.id]!
         guard !property.bindings.isEmpty else {
@@ -91,7 +91,7 @@ extension SwiftEmitter {
         }.joined(separator: "\n")
         let check = """
         if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
-        var \(members): [TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = []
+        var \(members): [TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = []
         \(loops)
         \(members).append(\(condition))
         \(String(repeating: "}\n", count: property.bindings.count))

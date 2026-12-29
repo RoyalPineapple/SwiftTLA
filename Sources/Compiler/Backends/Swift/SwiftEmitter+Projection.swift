@@ -41,13 +41,13 @@ extension SwiftEmitter {
         while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
         let walk = DeclSyntax(stringLiteral: """
         public func _visitFormalProjection<\(sinkType): SwiftTLA._NativeProjectionSink>(
-            of snapshot: Snapshot, into sink: inout \(sinkType)) throws -> \(nativeBoolType) {
+            of snapshot: Self, into sink: inout \(sinkType)) throws -> \(nativeBoolType) {
             \(visits.joined(separator: "\n"))
             return true
         }
         """)
         let projection = DeclSyntax(stringLiteral: """
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
             return try sink.projection()

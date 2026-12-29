@@ -100,7 +100,6 @@ extension SwiftEmitter {
         let owner = model.surface.typeName
         let configured = !program.layout.parameters.isEmpty
         let configuration = configured ? ", configuration: Configuration" : ""
-        let arguments = configured ? ", configuration: configuration" : ""
         let complete = entries.count == authored.invariants.count
         let access = entries.allSatisfy { $0.query.access == "public " } ? "public "
             : entries.allSatisfy { !$0.query.access.isEmpty } ? "package " : ""
@@ -144,9 +143,12 @@ extension SwiftEmitter {
             output.state = methods(name, simple, loading: load)
             output.owner += methods(name, simple, loading: "self", onModel: true) + "\n"
         }
-        if !stored.isEmpty {
+        if configured, !stored.isEmpty {
             let name = selector("SnapshotInvariant", for: stored)
-            output.snapshot = methods(name, stored, loading: "try Machine._authoredModel(self\(arguments))", throwing: true)
+            // The caller can explicitly choose settings other than the subject's.
+            let controls = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
+                .map { ", \(variable($0.id)): self.\(variable($0.id))" }.joined()
+            output.snapshot = methods(name, stored, loading: "Self(state: state\(controls), configuration: configuration)._value", throwing: true)
         }
         let name = selector("MachineInvariant", for: entries)
         output.machine = """

@@ -374,7 +374,7 @@ extension SwiftEmitter {
             """
     }
 
-    func heldSource(fields: String, stored: String, turns: Int) -> String {
+    func heldSource(stored: String, turns: Int) -> String {
         let flag = nativeBoolType
         let type = model.typeName
         // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
@@ -427,7 +427,7 @@ extension SwiftEmitter {
         let unmoved = arriving == nil ? "" : "unmoved: { Self._heldUnmoved($0) }, "
         let unmovedSource = arriving == nil ? "" : """
             private static func _heldUnmoved(_ _model: \(type)) -> Self {
-                Self(execution: Snapshot(state: State(\(fields))\(arriving ?? ""))\(configuration))
+                Self(_value: _model\(arriving ?? "")\(configuration))
             }
             """
         let running = model.api.actions.isEmpty ? "" : """
@@ -449,7 +449,7 @@ extension SwiftEmitter {
             \(heldTurnSource(turns: turns))
             @_documentation(visibility: internal)
             public static func _heldMachine(_ _model: \(type)) -> Self {
-                Self(execution: Snapshot(state: State(\(fields))\(stored))\(configuration))
+                Self(_value: _model\(stored)\(configuration))
             }
             @_documentation(visibility: internal)
             public static func _heldApply(_ _input: Action, on _model: inout \(type), admitted _admitted: \(flag) = false) -> \(flag) {

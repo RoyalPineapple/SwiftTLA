@@ -774,7 +774,7 @@ package enum SwiftBackend {
             if !compilation.surface.isOwnPart { conformance += ", SwiftTLA._HeldFields" }
             if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldMachine" }
         }
-        let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
+        let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): Hashable, \(raw: conformance)") {
             // The expansion host reparses the unformatted declaration. Each parsed
             // fragment can start directly with a keyword, even after a typealias.
             for member in aliases + members {
