@@ -29,6 +29,28 @@ struct QuietMemberTests {
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
     }
 
+    @Test func busyShelfDefersButEmptySettledShelfRefuses() throws {
+        typealias Machine = StartupCustomer.Interleaving
+        var customer = try Machine.makeMachine()
+        try customer.step(.request)
+        let take = try #require(customer.wires.first { $0.carried != nil }?.delivery)
+        let queued = customer.snapshot.queues
+        #expect(queued.map(\.pending.count) == [1])
+        for level in 1...2 {
+            #expect(try customer.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: level).isEmpty)
+            #expect(try !customer.isEnabled(take))
+            let successors = try customer.successors()
+            try #require(successors.count == 1)
+            customer = successors[0].machine
+            #expect(customer.snapshot.queues == queued)
+        }
+        try customer.step(take)
+        try customer.step(.request)
+        #expect(customer.snapshot.queues == queued)
+        #expect(try !customer.isEnabled(take))
+        #expect(try customer.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5) == [.NoUnacceptedMessage])
+    }
+
     @Test func quietnessChecksTheShelfWithoutStoringTrialMachines() throws {
         let start = try StartupStore.Interleaving.makeMachine()
         var machine = start
