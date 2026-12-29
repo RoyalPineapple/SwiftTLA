@@ -9,11 +9,16 @@ struct AuthoredStorageTests {
 
     @Test("Generated code computes with the authored records and enum-keyed dictionary, without projection")
     func generatedCodeComputesWithTheAuthoredTypes() throws {
-        let members = try generatedMemberSources(of: "AuthoredStorageModel", in: "AuthoredStorageFixtures.swift")
-        #expect(!members.isEmpty)
-        for (name, source) in members {
-            #expect(!source.contains("NativeRecord"), "\(name) declares or uses a mirror record")
+        let model = try fixtureDeclaration(of: "AuthoredStorageModel", in: "AuthoredStorageFixtures.swift")
+        let declarations = try fixtureMachineMembers(model)
+        let authored = recordShapes(in: model)
+        let generatedShapes = declarations.flatMap { recordShapes(in: $0) }
+        for shape: Set<String> in [["label", "count"], ["name"]] {
+            try #require(authored.contains(shape))
+            #expect(!generatedShapes.contains(shape))
         }
+        let members = generatedMemberSources(declarations)
+        #expect(!members.isEmpty)
         // `mark` writes the note. Its successor is built from the model value the author's method returned (`_next`),
         // so it carries the stored dictionaries themselves.
         let mark = try #require(members["_visitSuccessors2"])
@@ -47,6 +52,9 @@ struct AuthoredStorageTests {
         equivalentState.label = decomposed
         #expect(machine.state == equivalentState)
         #expect(Set([machine.state, equivalentState]).count == 1)
+        let raw = AuthoredStringModel.Machine._machineForRefinement(equivalentState, configuration: configuration)
+        let label = try #require(TLAStateProjection.Token(validating: "label"))
+        #expect(try raw.formalProjection(of: raw.snapshot).value(for: label) == .string(composed))
         var formal = Hasher(), equivalentFormal = Hasher()
         String._formalHash(composed, into: &formal)
         String._formalHash(decomposed, into: &equivalentFormal)
@@ -58,6 +66,8 @@ struct AuthoredStorageTests {
         #expect(selected.state.label.utf8.elementsEqual(composed.utf8))
         try machine.send(.advance)
         #expect(machine.state.advanced)
+        let other = try AuthoredStringModel.Machine.makeMachine(configuration: .init(needle: "e"))
+        #expect(try other.successors(for: .advance).isEmpty)
     }
 
     private func state(_ label: String, _ count: Int, a: Set<Model.Node>, b: Set<Model.Node>) -> Model.State {
@@ -66,7 +76,7 @@ struct AuthoredStorageTests {
                     links: [.a: a, .b: b])
     }
 
-    @Test("The reachable states are the hand-derived ones")
+    @Test("The hand-derived states are all reached and have distinct snapshot hashes")
     func reachableStates() throws {
         // Hand-derived: one write of x or y (each counted once) or one mark with t, which counts nothing,
         // and each node may link to b once.
@@ -92,21 +102,11 @@ struct AuthoredStorageTests {
         for state in expected {
             #expect(reached.contains { $0.state == state }, "missing \(state)")
         }
+        #expect(Set(reached.map(\.snapshot.hashValue)).count == reached.count)
     }
 
-    @Test("Distinct reachable states, and distinct tuples of formal dictionaries, hash apart")
-    func seenStateKeysHashApart() throws {
-        // A seen-state set probes by hash; equal hashes for distinct keys make each probe compare in full.
-        var reached = [try Model.Machine.makeMachine()]
-        var index = 0
-        while index < reached.count {
-            let machine = reached[index]
-            index += 1
-            for (_, successor) in try machine.successors() where !reached.contains(where: { $0.state == successor.state }) {
-                reached.append(successor)
-            }
-        }
-        #expect(Set(reached.map(\.snapshot.hashValue)).count == reached.count)
+    @Test("Distinct ledger views hash apart")
+    func ledgerViewKeysHashApart() {
         // A VIEW of two ledgers is a Pair of formal dictionaries (nano-medium's seen-state key).
         let keys = (0..<64).map { value in
             Pair<FormalDictionary<Int, Int>, FormalDictionary<Int, Int>>(

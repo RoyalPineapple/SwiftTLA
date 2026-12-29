@@ -23,7 +23,9 @@ struct ConfigurationInDomainTests {
 
     @Test("a configuration value outside @In is refused; a field without @In takes any given value")
     func refusesValueOutsideDomain() {
-        #expect(throws: (any Error).self) { _ = try InRouteCounter.Configuration(route: 3) }
+        #expect(throws: GeneratedMachineStateDiagnostic.typeMismatch(
+            path: "configuration.route", expected: "a member of the declared parameter domain", actual: "3"
+        )) { _ = try InRouteCounter.Configuration(route: 3) }
         #expect(PlainRouteCounter.Configuration(route: 3).route == 3)
     }
 
@@ -79,7 +81,9 @@ struct ConfigurationInDomainTests {
         let report = try machine.checkReport(properties: [.leaderIsANode], checkDeadlock: false, maximumStates: 10)
         // UNVERIFIED: not elected, then elected.
         #expect(report.context.traversal?.distinctStates == 2)
-        #expect(throws: (any Error).self) { _ = try InLeaderElection.Configuration(nodes: [1, 2], leader: 3) }
+        #expect(throws: GeneratedMachineStateDiagnostic.typeMismatch(
+            path: "configuration.leader", expected: "a member of the declared parameter domain", actual: "3"
+        )) { _ = try InLeaderElection.Configuration(nodes: [1, 2], leader: 3) }
     }
 
     @Test("the reader names what is wrong with @In on a model field", arguments: [

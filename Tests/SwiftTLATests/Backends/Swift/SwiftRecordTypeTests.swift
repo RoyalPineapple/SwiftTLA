@@ -90,9 +90,10 @@ struct SwiftRecordTypeTests {
         ]
         for value in invalid {
             let compiled = CompiledValue(formal: value)
-            #expect(throws: (any Error).self) { try emitter.literal(compiled, as: record) }
-            #expect(throws: (any Error).self) {
-                try emitter.literal(.tuple([compiled]), as: .array(record))
+            for (literal, shape) in [(compiled, record), (.tuple([compiled]), .array(record))] {
+                #expect { try emitter.literal(literal, as: shape) } throws: { error in
+                    (error as? CompilationDiagnostic)?.code == .unsupportedGeneratedValueShape
+                }
             }
         }
         let valid = CompiledValue(formal: .record(["value": .int(1)]))
@@ -110,10 +111,12 @@ struct SwiftRecordTypeTests {
         let value = CompiledValue(formal: .record(["value": .int(1), "extra": .bool(true)]))
         #expect(try emitter.literal(value, as: .oneOf(small, large)) ==
             "(OneOf<Model.Small, Model.Large>.second(Model.Large(value: 1, extra: true)) as OneOf<Model.Small, Model.Large>)")
-        #expect(throws: (any Error).self) {
+        #expect {
             try emitter.literal(
                 CompiledValue(formal: .record(["value": .int(1), "extra": .bool(true), "unknown": .int(3)])),
                 as: .oneOf(small, large))
+        } throws: { error in
+            (error as? CompilationDiagnostic)?.actual == "literal outside union"
         }
     }
 

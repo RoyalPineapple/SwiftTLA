@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 
@@ -177,12 +178,12 @@ struct CollectionCheckingTests {
     #if os(macOS) || os(Linux)
     @Test("a prefix longer than its sequence stops the process")
     func outOfRangePrefixStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard var machine = (try? FallibleSequenceAppendMachine.Machine.initialMachines())?
+        expectTrap(.prefix, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard var machine = try FallibleSequenceAppendMachine.Machine.initialMachines()
                 .first(where: { $0.state.length == 2 }) else { return }
-            _ = try? machine.step(.append)
-        }
+            guard machine.state.values.count == 1 else { return }
+            try atTrap { try machine.step(.append) }
+        })
     }
     #endif
 }

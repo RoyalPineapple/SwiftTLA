@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLA
 import Testing
 
@@ -6,7 +7,7 @@ import Testing
 struct LiveMachineTests {
     @Test("Send on a model with members returns the outputs that leave it, in the order its steps made them")
     func wiredSendReturnsTopOutputsInOrder() throws {
-        var machine = try Doorbell.Machine.makeMachine()
+        var machine = try LiveDoorbell.Machine.makeMachine()
         // The press clicks (the input step), then the chime takes the ring at its door and rings (an inside step),
         // and the doorbell passes its answer out (another).
         #expect(try machine.send(.press) == [.clicked, .rang(count: 1)])
@@ -17,8 +18,8 @@ struct LiveMachineTests {
     @MainActor
     @Test("Connect delivers each output after its step, with the state of that step")
     func connectDeliversPerStep() throws {
-        var received: [(output: Doorbell.Machine.Output, rings: Int)] = []
-        let session = try Doorbell.Machine.makeMachine().connect { output, state in
+        var received: [(output: LiveDoorbell.Machine.Output, rings: Int)] = []
+        let session = try LiveDoorbell.Machine.makeMachine().connect { output, state in
             received.append((output: output, rings: state.$chime.member.rings))
         }
         try session.send(.press)
@@ -83,7 +84,7 @@ struct LiveMachineTests {
 
     @Test("A full door refuses the input that would write to it, and nothing changes")
     func fullWireRefuses() throws {
-        var machine = try Doorbell.Machine.makeMachine()
+        var machine = try LiveDoorbell.Machine.makeMachine()
         try machine.send(.mute)
         // The muted chime refuses the ring, so the message waits and fills the door.
         #expect(try machine.send(.press) == [.clicked])

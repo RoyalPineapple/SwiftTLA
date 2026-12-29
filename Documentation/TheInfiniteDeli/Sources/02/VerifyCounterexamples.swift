@@ -4,11 +4,14 @@ import Testing
 
 @Test func numberCheck() async throws {
     var failure: CheckReport?
-    await withKnownIssue {
+    try await withKnownIssue {
         failure = try await #check(PileDeli.self, configuration: .init(menu: [.blt, .grilledCheese]))
+    } matching: { issue in
+        issue.comments.contains { $0.rawValue.hasPrefix("PileDeli violated kitchen.firstInFirstOut.") }
     }
     let bad = try #require(failure)
-    #expect(bad.claims.values.contains(.violated))
+    #expect(bad.outcome == .violated("kitchen.firstInFirstOut"))
+    #expect(bad.claims["kitchen.firstInFirstOut"] == .violated)
     print("BEGIN number\n\(bad)\nEND number")
 }
 

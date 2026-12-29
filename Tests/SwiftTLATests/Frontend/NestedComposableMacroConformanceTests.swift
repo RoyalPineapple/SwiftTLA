@@ -1,4 +1,3 @@
-import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -70,27 +69,13 @@ struct NestedComposableMacroConformanceTests {
         try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
     }
 
-    @Test("Generated application surfaces are structurally Sendable without unchecked conformance")
+    @Test("Generated application surfaces satisfy Sendable")
     @MainActor
-    func generatedApplicationSurfacesAreSendable() throws {
+    func generatedApplicationSurfacesAreSendable() {
         requireSendable(NestedComposedCounter.self)
         requireSendable(NestedComposedCounter.Machine.Actor.self)
         requireSendable(NestedComposedCounter.Action.self)
         requireSendable(ConfiguredLocalFamilyModel.self)
-
-        for ownedDirectory in ["Sources", "Tests"] {
-            let directory = packageRoot().appendingPathComponent(ownedDirectory)
-            let sourceFiles = try #require(FileManager.default.enumerator(
-                at: directory,
-                includingPropertiesForKeys: nil
-            ))
-            for case let sourceFile as URL in sourceFiles
-                where sourceFile.pathExtension == "swift" && !sourceFile.pathComponents.contains(".build") {
-                let source = try String(contentsOf: sourceFile, encoding: .utf8)
-                let uncheckedAttribute = "@un" + "checked"
-                #expect(!source.contains(uncheckedAttribute))
-            }
-        }
     }
 
     @Test("@TLAModel rejects reference-typed state")

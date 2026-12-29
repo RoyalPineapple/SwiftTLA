@@ -240,7 +240,7 @@ if hasPorts {
         .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Examples/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
-            "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore", "SwiftTLAExport",
+            "ModelRunSupport", "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore", "SwiftTLAExport",
             "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
@@ -258,7 +258,12 @@ if hasPorts {
 if Context.environment["SWIFTTLA_TEMPORAL_TESTS_ONLY"] == "1" {
     package.targets.removeAll { $0.type == .test && $0.name != "LinkedCompositionTests" }
 } else if Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] == "1" {
-    package.targets.removeAll { $0.type == .test && $0.name != "SwiftTLAParityTests" }
+    // SwiftPM also builds non-test fixture targets left in the manifest. These
+    // belong exclusively to the ordinary products and compete with UpstreamPorts.
+    package.targets.removeAll {
+        ($0.type == .test && $0.name != "SwiftTLAParityTests")
+            || $0.name == "CheckFixtures" || $0.name == "GateRecordFixtures"
+    }
 }
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
    Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1",

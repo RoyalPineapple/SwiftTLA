@@ -71,6 +71,8 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     static func _moves(from before: Snapshot, to after: Snapshot) -> Bool
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>]
+    @_documentation(visibility: internal)
+    func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Snapshot>>]
     /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
     func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
     /// `level` is the behavior length: 1 for an initial state, then one per transition.
@@ -160,6 +162,13 @@ extension StateMachine {
     /// A machine the compiler wrote no facts for swaps nothing.
     @_documentation(visibility: internal)
     public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> { .unknown }
+
+    /// Hand-written machines already supply independent closures. Macro-generated
+    /// machines preserve the common getter and give the judge its checked selectors.
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Snapshot>>] {
+        try temporalProperties(checking: checking).mapValues { $0.bound() }
+    }
 
     /// A machine whose claims are each made once.
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
@@ -265,8 +274,6 @@ public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
     public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
-    /// The most each own action of a model can send on each link, by record key, action and link.
-    public subscript(dynamicMember module: String) -> [String: [String: [String: Int]]] { [:] }
     /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
     /// read has judged it, so it does not build.
     @available(*, unavailable, message: """
@@ -274,35 +281,6 @@ public struct SwiftTLAGateRecord: Sendable {
         Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
         """)
     public static subscript(dynamicMember model: String) -> Bool { false }
-}
-
-/// A known gate gap's stand-in count of what an owned member sends on a link its holder gives it: the compiler can't
-/// name it alone, so the model stops rather than reserve too little room. Moving the model to a target the gate
-/// plugin reads gives it a count.
-@_documentation(visibility: internal)
-// swiftlint:disable:next unavailable_function
-public func _noStandInCount(_ action: String) -> Int {
-    preconditionFailure("No gate counted the sends of `\(action)`, and its stand-in count depends on another model's.")
-}
-
-/// What own step `action` sends on each link, as the gate counted it (`_swiftTLAMostSends`), by the link's property name.
-/// The gate writes a count for every own step of a model with links, zero included, so a step it did not count stops
-/// the program: a missing count must never reserve no room.
-@_documentation(visibility: internal)
-public func _gateMostSends(_ table: [String: [String: Int]], _ action: String) -> [String: Int] {
-    guard let sends = table[action] else {
-        preconditionFailure("The gate counted no sends for `\(action)`: build the model's target with the SwiftTLAGate plugin.")
-    }
-    return sends
-}
-
-/// The most own step `action` sends on `link`, as the gate counted it (`_gateMostSends`).
-@_documentation(visibility: internal)
-public func _gateMostSends(_ table: [String: [String: Int]], _ action: String, on link: String) -> Int {
-    guard let count = _gateMostSends(table, action)[link] else {
-        preconditionFailure("The gate counted no sends of `\(action)` on `\(link)`.")
-    }
-    return count
 }
 
 /// The public types chosen by an executable model declaration.
@@ -357,6 +335,7 @@ public protocol _PublicActionChecking: PublicDispatchMachine where State: Sendab
 public protocol _ConfiguredStarts: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
     static func initialMachines(configuration: Configuration) throws -> [Self]
+    static func _memberStarts(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Self]
 }
 
 /// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
@@ -379,6 +358,9 @@ extension StateMachine {
 }
 
 extension _ConfiguredStarts {
+    public static func _memberStarts(configuration: Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
+        try initialMachines(configuration: configuration)
+    }
     @_documentation(visibility: internal)
     public static func _recordedInitial(_ projection: TLAStateProjection, configuration: Configuration) throws -> Self? { nil }
 }
@@ -651,11 +633,20 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     fileprivate var finiteReceipts: [Machine.Property: FiniteSafetyReceipt] = [:]
     private var rejected: [(property: Machine.Property, leaf: Int, move: Bool)] = []
 
+    private var siblings: [(Machine.Property, TemporalReadings)] = []
+
+    mutating func retainSiblings(_ readings: TemporalReadings, of property: Machine.Property) {
+        siblings.append((property, readings))
+    }
+
     mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
         rejected.append((property, leaf, move))
     }
 
     private mutating func bindFinite(state: Int, slot: Int?) {
+        for (claim, readings) in siblings {
+            finiteReceipts[claim, default: .init()].readings.admit(readings, state: state, move: slot)
+        }
         for failure in rejected {
             finiteReceipts[failure.property, default: .init()].record(
                 leaf: failure.leaf, state: state, move: failure.move ? slot : nil)
@@ -667,7 +658,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     private var firstBoundary: [Machine.Property: Int] = [:]
     func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
     var claims: [Machine.Property] = []
-    var conditions: [Machine.Property: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>] = [:]
+    var conditions: [Machine.Property: TemporalCondition<_TemporalPredicate<Machine.Snapshot>>] = [:]
     private(set) var confirmedStarts: Set<Machine.Property> = []
 
     func excludedStart(for property: Machine.Property) -> Machine.Snapshot? {
@@ -696,6 +687,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     mutating func beginArrival(_ ordinal: Int, host: Int, receipt: TurnReceipt? = nil) {
         incomingReceipt = receipt
         rejected.removeAll(keepingCapacity: true)
+        siblings.removeAll(keepingCapacity: true)
         currentVisit = host
         pendingMove = ordinal
         currentArrival = nil
@@ -1075,7 +1067,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search,
         observation: CheckObservation? = nil) throws -> Ending {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
-        guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
+        let initialMachine = try _FixedConfiguration.firstStart(initialMachines)
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
         var scopes: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = []
         var fairnessFailure: (any Error)?
@@ -1397,11 +1389,11 @@ extension ReachabilityGraph {
         initialMachines: [Abstract], abstractBehavior: ModelBehavior,
         mapping: (Machine.Snapshot) throws -> Abstract, rejectedSlot: inout Int?
     ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
-        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
+        let initial = try _FixedConfiguration.firstStart(initialMachines)
         let fairness = abstractBehavior == .specification ? try initial.fairnessConditions() : []
-        for machine in initialMachines {
+        for (index, machine) in initialMachines.enumerated() {
             guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
-            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            try _FixedConfiguration.checkStart(machine, first: index == 0)
         }
         let abstractInitial = Set(initialMachines.map(\.snapshot))
         let mapped = try snapshots.map { state in
@@ -1556,7 +1548,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
     typealias Report = TemporalAnalysis<Machine.Snapshot, Machine.Action?>
-    typealias Condition = TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>
+    typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
 
     mutating func evaluateClaim(
         _ condition: Condition, prior: Report? = nil, safety: FiniteSafety<Machine.Snapshot>? = nil,
@@ -1566,7 +1558,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
         let boundary = prior?.safetyPrefix
         let empty = Trace(path: [], loop: [], edges: [])
         let requested = TemporalObservations.request(traversal: traversalDependent, hasBoundary: boundary != nil)
-        let selected: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>
+        let selected: TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
         switch requested {
         case .preserveBoundary: return (prior, empty)
         case .unavailable:
@@ -1580,13 +1572,13 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
         guard let checker else { throw ExplorationError.configurationMismatch }
         let snapshots = self.snapshots
         let breadcrumbs = CheckBreadcrumbs.current
-        let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
-            { source, target in
+        let indexed = selected.map { predicate -> _TemporalPredicate<Int> in
+            predicate.project { source, target in
                 breadcrumbs?.source(source)
-                return try predicate(snapshots[source], snapshots[target])
+                return (snapshots[source], snapshots[target])
             }
         }
-        let answer = try checker.evaluate(indexed, initialStates: topology.initial.map { $0 - 1 },
+        let answer = try checker.evaluate(bound: indexed, initialStates: topology.initial.map { $0 - 1 },
                                           checkSafetyPrefixes: true, finiteSafety: receipt,
             fairnessAvailable: fairnessAvailable, renderScope: { fairness[$0].name })
         let trace = answer.trace

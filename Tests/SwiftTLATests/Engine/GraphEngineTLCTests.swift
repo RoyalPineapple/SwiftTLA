@@ -76,14 +76,27 @@ struct GraphEngineTLCTests {
             importing: ["TemporalObservations"])
     }
 
-    @Test("Physical slots survive redirection and the owned projection answers", .enabled(if: pinnedTLCIsInstalled))
-    func ownedClaims() throws {
+    private func retainedClaims() -> CheckRequest<SwiftTLAEngineModels.RetainedClaims.Machine> {
         typealias Model = SwiftTLAEngineModels.RetainedClaims
-        let scenario = CheckRequest<Model.Machine>("projection", configuration: .init(
+        return CheckRequest<Model.Machine>("projection", configuration: .init(
             initialAllowed: [true], offsets: [0, 3, 3], targets: [2, 1, 2], redirects: [0], projections: [0, 1],
             fairnessCount: 1, scope: .view, fairnessUnavailable: false),
             checking: Set(Model.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "RetainedClaims", id: "retained-claims",
+    }
+
+    @Test("A constant position adds no stored field and a transient output cannot stand in for it")
+    func retainedClaimIdentity() throws {
+        let scenario = retainedClaims()
+        _ = try checkedScenario(scenario, in: "../../Sources/EngineModels/RetainedClaims.swift",
+            importing: ["TemporalObservations", "ProjectionReview"].map { "../../Sources/EngineModels/\($0).swift" })
+        let machine = try #require(scenario.initialMachines().first)
+        let fields = try scenario.formalIdentityProjection(of: machine.snapshot, using: machine, atLevel: 0)
+        #expect(fields.entries.map(\.token.description).sorted() == ["published", "review"])
+    }
+
+    @Test("Physical slots survive redirection and the owned projection answers", .enabled(if: pinnedTLCIsInstalled))
+    func ownedClaims() throws {
+        try compareEngineWithTLC(retainedClaims(), declaration: "RetainedClaims", id: "retained-claims",
             importing: ["TemporalObservations", "ProjectionReview"])
     }
 

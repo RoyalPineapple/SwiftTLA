@@ -106,7 +106,7 @@ struct LinkedSiteClaimTests {
                 if role == "second" && observeSecondBit {
                     #expect(site.state.debug == 1)
                 }
-                let witness = Machine(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
+                let witness = Machine(snapshot: snapshot)
                 let matched = try witness.matchedReachabilityProperties(checking: selected)
                 #expect(Set(matched) == [goal])
             }

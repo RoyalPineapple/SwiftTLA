@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntaxMacroExpansion
 import SwiftTLA
+import SwiftTLAGateCore
 import SwiftTLAMacros
 import Testing
 @testable import SwiftTLAModelExpansion
@@ -30,6 +31,56 @@ struct InvariantQueryHostTests {
         #expect(valid.satisfiesAll)
         #expect(!invalid.satisfies(.balanceNeverExceedsTheEntries))
         #expect(invalid.satisfies(.parityIsDecided))
+    }
+
+    @Test func ownedQueriesCarryTheAuthoredSource() throws {
+        let leaf = Parser.parse(source: """
+            @TLAModel struct Clock {
+                private(set) var rang = false
+                @Process private static func run() async throws { try await ring() }
+                @Step private mutating func ring() { rang = true }
+            }
+            """)
+        let rack = Parser.parse(source: """
+            @TLAModel struct Rack {
+                @Owned private(set) var clock = Clock()
+            }
+            """)
+        func expand(_ queries: String) throws -> String {
+            let file = Parser.parse(source: """
+                @TLAModel struct Panel {
+                    @Owned private(set) var rack = Rack()
+                    private(set) var seen = false
+                    @Action mutating func press() throws {
+                        try #when(!seen)
+                        seen = true
+                    }
+                    \(queries)
+                }
+                """)
+            let checked = Gate.engineDeclarations(in: [("Clock.swift", leaf), ("Rack.swift", rack), ("Panel.swift", file)])
+            try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+            let owner = try #require(checked.declarations["Panel.swift"])
+            let context = BasicMacroExpansionContext(sourceFiles: [
+                file: .init(moduleName: "SwiftTLA", fullFilePath: "Panel.swift")
+            ])
+            let generated = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: owner)
+            try #require(context.diagnostics.isEmpty, "\(context.diagnostics)")
+            return generated
+        }
+
+        let source = try expand("""
+            @Constraint var admitted: Bool { canPress }
+            private var canPress: Bool { isEnabled(.action(.press)) }
+            @Invariant var ready: Bool { seen || isEnabled(.action(.ring)) }
+            """)
+        #expect(source.contains("try Machine._ownedEnabled(_selected, on: _model)"))
+        #expect(source.contains("try Machine._ownedEnabled(_selected, on: self)"))
+        #expect(source.contains("_operation.selected"))
+        #expect(!source.contains("Machine._ownedProjection("))
+
+        let fields = try expand("@Constraint var admitted: Bool { !rack.clock.rang }")
+        #expect(!fields.contains("Machine._ownedEnabled("))
     }
 
     @Test func standaloneHostSharesOneGetter() throws {

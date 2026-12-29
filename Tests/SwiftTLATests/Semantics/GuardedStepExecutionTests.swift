@@ -1,6 +1,7 @@
 import SwiftTLACheckedModel
 import SwiftTLAGateCore
 import Foundation
+import ModelRunSupport
 import Testing
 import SwiftTLAExport
 @testable import UpstreamParity
@@ -388,15 +389,15 @@ struct GuardedStepExecutionTests {
 }
 
 // An overflow in the author's guard stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension GuardedStepExecutionTests {
     @Test("A step guard that overflows stops the process")
     func guardOverflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            let machine = try? CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
-            _ = try? machine?.successors(for: .advance)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
+            guard machine.state.count == .max else { return }
+            try atTrap { try machine.successors(for: .advance) }
+        })
     }
 }
 #endif

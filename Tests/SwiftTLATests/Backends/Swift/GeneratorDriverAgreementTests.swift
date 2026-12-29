@@ -1,3 +1,5 @@
+@testable import CheckFixtures
+@_spi(Checking) import SwiftTLA
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -37,13 +39,18 @@ struct GeneratorDriverAgreementTests {
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
         let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        // The stock in-process expander can lose the enclosing name on a synthesized State.
-        // Require the real generator to target the nested State and correct only the simulated host.
-        let target = "extension \(model.name.text).State: SwiftTLA._AuthoredModelState"
-        #expect(generated.components(separatedBy: target).count == 2)
-        let compiler = expand(file, uniqueNamePrefix: compilerNames)
-            .replacingOccurrences(of: "extension State: SwiftTLA._AuthoredModelState", with: target)
+        let decl = try #require(Parser.parse(source: generated).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        let state = try #require(decl.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }.first {
+            $0.name.text == "State"
+        })
+        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
+        // SwiftSyntax lacks the compiler's type inference for accessors.
+        // Supply the authored literal types independently of the generated storage.
+        var compiler = expand(file, uniqueNamePrefix: compilerNames)
+        for (field, type) in [("on", "Boolean"), ("cursor", "Integer"), ("total", "Integer")] {
+            compiler = compiler.replacingOccurrences(of: "private(set) var \(field) {",
+                with: "private(set) var \(field): SwiftTLA.TLAValue.\(type)LiteralType {")
+        }
         return (generated, compiler)
     }
 
@@ -131,12 +138,81 @@ struct GeneratorDriverAgreementTests {
             // Written once, in one generated domain that guarding a sent action, guarding it in place (`_admits`) and
             // enumerating action candidates all read.
             #expect(generated.components(separatedBy: expected).count == 2)
-            #expect(generated.components(separatedBy: "Self._domain_inferred_0").count == 4)
+            #expect(generated.components(separatedBy: "Self._domain_inferred_0").count == 3)
+            #expect(generated.components(separatedBy: "_swiftTLADomain_explicitArray_0(contains:").count == 2)
+            #expect(generated.components(separatedBy: "_swiftTLADomain_explicitSet_0(contains:").count == 2)
+            #expect(generated.contains("guard try Self._admits(action,"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Signal.allCases)"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Set(Signal.allCases))"))
             expansions.append(generated)
         }
         #expect(Set(expansions).count == 1)
+    }
+
+    @Test("A holder enumerates and admits the same configured keys and Boolean flags")
+    func holderAdmission() throws {
+        typealias Holder = AdmissionHolder<Int>
+        let start = try Holder.Machine.makeMachine(configuration: .init(keys: [2, 5]))
+        let initial = try start._systemModel()
+        let smaller = try Holder.Machine.makeMachine(configuration: .init(keys: [2]))._systemModel()
+        #expect(initial._linkedKey != smaller._linkedKey)
+        #expect(try _heldFormal(Holder.self, initial) == _heldFormal(Holder.self, smaller))
+
+        let candidates = try start.actionCandidates()
+        let expected: [Holder.Machine.Action: Bool] = [
+            .begin(key: 2, flag: false): false, .begin(key: 2, flag: true): true,
+            .begin(key: 5, flag: false): false, .begin(key: 5, flag: true): true
+        ]
+        #expect(candidates.count == expected.count && Set(candidates) == Set(expected.keys))
+        let outside = Holder.Machine.Action.begin(key: 3, flag: true)
+        #expect(try start.successors(for: outside).isEmpty)
+        var refused = initial
+        let admitted = refused._apply(outside)
+        #expect(!admitted)
+        #expect(refused._linkedKey == initial._linkedKey)
+
+        let started = try #require(TLAStateProjection.Token(validating: "self_started"))
+        #expect(try _heldFormal(Holder.self, initial).value(for: started) == .bool(false))
+        for (action, flag) in expected {
+            var held = initial
+            let took = held._apply(action)
+            try #require(took)
+            var checked = start
+            try checked.step(action)
+            #expect(try start._systemStored(held).snapshot == checked.snapshot)
+            let after = try checked._systemModel()
+            #expect(after.child.entered)
+            // With a false flag only the child changed. The holder must still have a distinct key.
+            #expect(after._linkedKey != initial._linkedKey)
+            #expect(after.ran == flag)
+            #expect(try _heldFormal(Holder.self, held).value(for: started) == .bool(flag))
+            #expect(try !checked.isEnabled(action))
+        }
+    }
+
+    @Test("A holder's process position survives each snapshot and agrees with the formal state")
+    func holderProcessProjection() throws {
+        var machine = try TallyDesk.Machine.makeMachine()
+        var held = try machine._systemModel()
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        for (ticks, label) in ["tick", "tock", "Done"].enumerated() {
+            let loaded = try machine._systemModel()
+            #expect(loaded.ticks == ticks && held.ticks == ticks)
+            #expect(!loaded.lamp.on)
+            #expect(loaded.position == held.position)
+            let projection = try _heldFormal(TallyDesk.self, held)
+            #expect(projection.value(for: pc) == .string(label))
+            #expect(try _heldFormal(TallyDesk.self, loaded) == projection)
+            #expect(try machine._systemStored(held).snapshot == machine.snapshot)
+            if ticks < 2 {
+                let step = try #require(try machine.successors().first)
+                let turns = held._turnList
+                let moved = turns.contains { held._take($0) }
+                try #require(moved)
+                machine = step.machine
+            }
+        }
+        #expect(held.position == .finished)
     }
 
     @Test("The generator retains an authored name that resembles a generated-member marker")
@@ -156,11 +232,6 @@ struct GeneratorDriverAgreementTests {
         let fixture = testSourceFile("GeneratorDriverAgreementFixtures.swift")
         let (generator, compiler) = try Self.expansions(try String(contentsOf: fixture, encoding: .utf8))
         #expect(generator.contains("_swiftTLAStateDefault_count()"))
-        let tokens = Self.tokens(Parser.parse(source: generator))
-        #expect(!tokens.contains("Fields"))
-        #expect(!tokens.contains("InitialDomains"))
-        #expect(!tokens.contains("initially"))
-        #expect(!tokens.contains("_fields"))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
         // The plugin compiled the same helpers into this test target.

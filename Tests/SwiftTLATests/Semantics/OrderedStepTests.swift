@@ -3,6 +3,7 @@ import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Foundation
+import ModelRunSupport
 import Testing
 import SwiftBasicFormat
 import SwiftParser
@@ -111,10 +112,11 @@ import SwiftSyntax
     #if os(macOS) || os(Linux)
     @Test("A nested addition that overflows in the author's turn stops the process")
     func nestedAdditionStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? NestedAdditionOverflowModel.Machine.makeMachine().successors(for: .advance)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try NestedAdditionOverflowModel.Machine.makeMachine()
+            guard machine.state.count == .max - 1 else { return }
+            try atTrap { try machine.successors(for: .advance) }
+        })
     }
     #endif
 

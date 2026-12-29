@@ -1,6 +1,7 @@
 import Foundation
 @_spi(Checking) import SwiftTLA
 import SwiftTLAMacros
+import ModelRunSupport
 import Testing
 
 @TLAModel
@@ -62,9 +63,10 @@ struct InvariantQueryTests {
 
     #if os(macOS) || os(Linux)
     @Test func selectingThePartialGetterStillTraps() async {
-        await #expect(processExitsWith: .failure) {
-            _ = PartialQuery.State(denominator: 0).satisfies(.partial)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let state = PartialQuery.State(denominator: 0)
+            atTrap { state.satisfies(.partial) }
+        })
     }
     #endif
 
@@ -149,7 +151,16 @@ struct InvariantQueryTests {
     }
 
     @Test func wrongReceiversAndWrongKindsDoNotCompile() throws {
-        let source = #"""
+        let invalid = [
+            ("_ = state.satisfies(.below)", "missing argument for parameter 'configuration'"),
+            ("_ = state.satisfies(.ready, configuration: config)", "has no member 'ready'"),
+            ("_ = state.satisfies(.goal, configuration: config)", "has no member 'goal'"),
+            ("_ = state.satisfies(.live, configuration: config)", "has no member 'live'"),
+            ("_ = state.satisfies(Other.Invariant.below, configuration: config)", "cannot convert value of type 'Other.Invariant'"),
+            ("_ = state.satisfiesAll(configuration: config)", "has no member 'satisfiesAll'"),
+            ("_ = Worker.State().satisfies(.complete)", "has no member 'complete'")
+        ]
+        let setup = #"""
             @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
             @TLAModel struct Configured {
@@ -176,20 +187,15 @@ struct InvariantQueryTests {
                 static func main() {
                     let state = Configured.State()
                     let config = Configured.Configuration(maximum: 1)
-                    _ = state.satisfies(.below)
-                    _ = state.satisfies(.ready, configuration: config)
-                    _ = state.satisfies(.goal, configuration: config)
-                    _ = state.satisfies(.live, configuration: config)
-                    _ = state.satisfies(Other.Invariant.below, configuration: config)
-                    _ = state.satisfiesAll(configuration: config)
-                    _ = Worker.State().satisfies(.complete)
-                }
-            }
             """#
+        let lines = setup.components(separatedBy: "\n")
+        let source = (lines + invalid.map { $0.0 } + ["}", "}"]).joined(separator: "\n")
         let build = try runExternalGeneratedConsumer(files: [("InvalidQueries.swift", source)], run: false)
         try #require(build.status != 0)
-        for (index, line) in source.components(separatedBy: "\n").enumerated() where line.contains("_ = ") {
-            #expect(build.output.contains("InvalidQueries.swift:\(index + 1):"), "\(line)\n\(build.output)")
+        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+        for (index, item) in invalid.enumerated() {
+            let atSite = errors.filter { $0.contains("InvalidQueries.swift:\(lines.count + index + 1):") }
+            #expect(atSite.contains { $0.contains(item.1) }, "\(item.0) expected \(item.1), got \(atSite)")
         }
     }
 }

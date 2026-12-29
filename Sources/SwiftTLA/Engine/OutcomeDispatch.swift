@@ -148,11 +148,51 @@ package struct OutcomeDispatch {
     }
 
     let alternatives: Int
-    private(set) var observations: [Bool] = []
-    private(set) var successes = 0
+    private(set) var observations: [Bool] {
+        get {
+            _swiftTLAState_observations
+        }
+        set {
+            _swiftTLAState_observations = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observations
+        }
+    }
+    private(set) var successes: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_successes
+        }
+        set {
+            _swiftTLAState_successes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_successes
+        }
+    }
     /// Only a completed scan publishes a selection.
-    private(set) var outcome: Verdict = .missing
-    private(set) var phase: Phase = .visiting
+    private(set) var outcome: Verdict {
+        get {
+            _swiftTLAState_outcome
+        }
+        set {
+            _swiftTLAState_outcome = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_outcome
+        }
+    }
+    private(set) var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
 
     var validAlternatives: Bool { alternatives >= 0 }
 
@@ -211,11 +251,24 @@ package struct OutcomeDispatch {
 
     var terminates: TemporalProperty { .eventually(phase != .visiting) }
 
-    package struct State {
-        var observations: [Bool] = []
-        var successes = 0
-        var outcome: Verdict = .missing
-        var phase: Phase = .visiting
+    package struct State : SwiftTLA._AuthoredModelState {
+        var observations: [Bool]
+        var successes : SwiftTLA.TLAValue.IntegerLiteralType
+        var outcome: Verdict
+        var phase: Phase
+        public init(observations: [Bool] = [], successes: SwiftTLA.TLAValue.IntegerLiteralType = 0, outcome: Verdict = .missing, phase: Phase = .visiting) {
+            self.observations = observations
+            self.successes = successes
+            self.outcome = outcome
+            self.phase = phase
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.observations: .init(swiftName: "observations", formalName: "observations"), \State.successes: .init(swiftName: "successes", formalName: "successes"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.observations: "observations", \State.successes: "successes", \State.outcome: "outcome", \State.phase: "phase"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = OutcomeDispatch(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -239,23 +292,6 @@ package struct OutcomeDispatch {
                 _all = false
             }
             return _all
-        }
-
-        public init(observations: [Bool] = [], successes: SwiftTLA.TLAValue.IntegerLiteralType = 0, outcome: Verdict = .missing, phase: Phase = .visiting) {
-            self.observations = observations
-            self.successes = successes
-            self.outcome = outcome
-            self.phase = phase
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.observations: .init(swiftName: "observations", formalName: "observations"), \State.successes: .init(swiftName: "successes", formalName: "successes"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.observations: "observations", \State.successes: "successes", \State.outcome: "outcome", \State.phase: "phase"]
         }
     }
 
@@ -306,7 +342,7 @@ package struct OutcomeDispatch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = OutcomeDispatch.State
         public typealias Action = OutcomeDispatch.Action
         public typealias Configuration = OutcomeDispatch.Configuration
@@ -464,10 +500,9 @@ package struct OutcomeDispatch {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "observations")!, SwiftTLA._nativeFormalProjectionToken(validating: "successes")!, SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, SwiftTLA._nativeFormalProjectionToken(validating: "phase")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.observations)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.successes)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue1(snapshot.state.outcome)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue2(snapshot.state.phase))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -479,7 +514,8 @@ package struct OutcomeDispatch {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: OutcomeDispatch, _ right: OutcomeDispatch, into visitor: inout Visitor) throws {
+            _ left: OutcomeDispatch, _ right: OutcomeDispatch, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.observations, right.observations, OutcomeDispatch.Machine._nativeFormalVisit4)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.outcome, right.outcome, OutcomeDispatch.Machine._nativeFormalVisit8)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.phase, right.phase, OutcomeDispatch.Machine._nativeFormalVisit12)
@@ -646,52 +682,20 @@ package struct OutcomeDispatch {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<OutcomeDispatch>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .visit(succeeds: let _succeeds_2):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
-                SwiftTLA._noteRefusal("succeeds is not one of its @In values")
-                return ()
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
             }
+                    switch action {
+                case .visit(succeeds: let _succeeds_2):
             return try Self._visitSuccessors0(from: _execution, _succeeds_2: _succeeds_2, configuration: configuration, model: _loaded, visit)
             case .finish:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .visit(succeeds: let _succeeds_2) = _input {
-                guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
-                    SwiftTLA._noteRefusal("succeeds is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<OutcomeDispatch>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                for _succeeds_2 in _model._swiftTLADomain_visit_0() {
-                    try visit(.visit(succeeds: _succeeds_2))
-                }
-            }
-
-            do {
-                try visit(.finish)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -879,28 +883,36 @@ package struct OutcomeDispatch {
             return []
         }
         private static func _temporal5(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal5(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validAlternatives"
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1056,18 +1068,18 @@ package struct OutcomeDispatch {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: OutcomeDispatch) -> Self {
-            Self(execution: Snapshot(state: State(observations: _model.observations, successes: _model.successes, outcome: _model.outcome, phase: _model.phase)), configuration: Configuration(alternatives: _model.`alternatives`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OutcomeDispatch,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: OutcomeDispatch) -> Self {
+            Self(execution: Snapshot(state: State(observations: _model.observations, successes: _model.successes, outcome: _model.outcome, phase: _model.phase)), configuration: Configuration(alternatives: _model.`alternatives`))
+        }
+        @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = OutcomeDispatch._stepInput(_input) else {
@@ -1141,6 +1153,39 @@ package struct OutcomeDispatch {
         }
         private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> OutcomeDispatch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .visit(succeeds: let _succeeds_2):
+                let _model = try _load()
+                guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
+                    SwiftTLA._noteRefusal("succeeds is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<OutcomeDispatch>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                for _succeeds_2 in _model._swiftTLADomain_visit_0() {
+                    try visit(.visit(succeeds: _succeeds_2))
+                }
+            }
+
+            do {
+                try visit(.finish)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
         }
     }
 
@@ -1242,18 +1287,6 @@ package struct OutcomeDispatch {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_visit: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1284,39 +1317,23 @@ package struct OutcomeDispatch {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`visit` = _input {
-            return SwiftTLA.LinkSlots([1])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finish` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "visit":
-            1
-        case "finish":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1389,28 +1406,6 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validAlternatives", .assumption, holds: {
-                    $0.`validAlternatives`
-                }),
-            SwiftTLA._LinkedClaim("saturatedCountIsCorrect", .invariant, holds: {
-                    $0.`saturatedCountIsCorrect`
-                }),
-            SwiftTLA._LinkedClaim("firstFaultEndsTheScan", .invariant, holds: {
-                    $0.`firstFaultEndsTheScan`
-                }),
-            SwiftTLA._LinkedClaim("onlyCompleteSuccessesAreClassified", .invariant, holds: {
-                    $0.`onlyCompleteSuccessesAreClassified`
-                }),
-            SwiftTLA._LinkedClaim("onlyOneSuccessIsSelected", .invariant, holds: {
-                    $0.`onlyOneSuccessIsSelected`
-                }),
-            SwiftTLA._LinkedClaim("emptyOrAmbiguousAreDistinguished", .invariant, holds: {
-                    $0.`emptyOrAmbiguousAreDistinguished`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1427,6 +1422,38 @@ package struct OutcomeDispatch {
     }
 
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    init(alternatives: Int, observations: [Bool] = OutcomeDispatch._swiftTLAStart_observations, successes: SwiftTLA.TLAValue.IntegerLiteralType = OutcomeDispatch._swiftTLAStart_successes, outcome: Verdict = OutcomeDispatch._swiftTLAStart_outcome, phase: Phase = OutcomeDispatch._swiftTLAStart_phase) {
+        self.alternatives = alternatives
+        self._swiftTLAState_observations = observations
+        self._swiftTLAState_successes = successes
+        self._swiftTLAState_outcome = outcome
+        self._swiftTLAState_phase = phase
+    }
+
+    private var _swiftTLAState_observations: [Bool]
+
+    private static var _swiftTLAStart_observations: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_successes: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_successes: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_outcome: Verdict
+
+    private static var _swiftTLAStart_outcome: Verdict {
+        .missing
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .visiting
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1456,7 +1483,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("ee6151f38ceaef25de4e75cb2ca96e34835e29733b82951709467ebcf3ae994d", _build, [])
+        return ("2c928ab4f552ec6b7701a01a6801e88906dccaec7a7186ae4468e6ff84c7a3b8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1497,9 +1524,6 @@ extension OutcomeDispatch.Selection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.For
 extension OutcomeDispatch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension OutcomeDispatch.State: SwiftTLA._AuthoredModelState {
-}
-
 extension OutcomeDispatch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1508,10 +1532,10 @@ extension OutcomeDispatch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel 
 
 extension OutcomeDispatch {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`observations` = _swiftTLAState.`observations`
-        self.`successes` = _swiftTLAState.`successes`
-        self.`outcome` = _swiftTLAState.`outcome`
-        self.`phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_observations` = _swiftTLAState.`observations`
+        self.`_swiftTLAState_successes` = _swiftTLAState.`successes`
+        self.`_swiftTLAState_outcome` = _swiftTLAState.`outcome`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
         self.`alternatives` = _swiftTLAConfiguration.`alternatives`
     }
 }

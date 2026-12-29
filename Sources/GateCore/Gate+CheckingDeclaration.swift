@@ -84,6 +84,7 @@ extension Gate {
     package struct CheckingDeclaration: Sendable {
         package let member: Int
         package let role: CheckingRole
+        package let readsPrevious: Bool
         package let name: Name
         package let fairness: FairnessSelection?
         /// `@LeadsTo(from: \Self.name)`: the name of the Bool property of the same model the claim starts from, where
@@ -159,6 +160,7 @@ extension Gate {
             let identifier = try checkingIdentifier(member.decl, role: role)
             let names = try spellings(attributes, acceptsLabel: member.decl.is(VariableDeclSyntax.self) || role == .temporal)
             result[index] = CheckingDeclaration(member: index, role: role,
+                readsPrevious: Gate.readsPrevious(member.decl),
                 name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
                 fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil, source: source)
         }

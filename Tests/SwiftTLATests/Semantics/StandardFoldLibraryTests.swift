@@ -4,6 +4,7 @@ import SwiftTLAMacros
 import SwiftTLAExport
 import SwiftTLAGateCore
 import SwiftTLAIntegerEncoding
+import ModelRunSupport
 import Testing
 
 struct StandardFoldLibraryTests {
@@ -113,15 +114,15 @@ struct StandardFoldLibraryTests {
 }
 
 // An overflow in the fold's mapping stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension StandardFoldLibraryTests {
     @Test("a fold whose mapping overflows stops the process")
     func overflowingFoldStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? StandardFoldLibraryModel.Machine.makeMachine()
-            _ = try? machine?.send(.overflow)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try StandardFoldLibraryModel.Machine.makeMachine()
+            guard machine.state.elements == [1, 2, 3] else { return }
+            try atTrap { try machine.send(.overflow) }
+        })
     }
 }
 #endif

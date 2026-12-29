@@ -64,6 +64,24 @@ struct CheckingMachinesTogetherTests {
         #expect(together.description.contains("heldBookNeedsLoan"))
     }
 
+    @Test("A pending recall returns the book even with two opens waiting at the desk")
+    func recallNeedsNoInboxSlot() throws {
+        var counter = try LendingCounter.Interleaving.makeMachine()
+        try counter.step(.ask)
+        try counter.step(.open)
+        try counter.step(.received)
+        try counter.step(.deliver_self__send_desk)
+        try counter.step(.open)
+        // The borrower can only say dropOff during a recall. Its unrelated
+        // request handler would send to the full inbox.
+        #expect(counter.snapshot.queues.map(\.count) == [1, 2])
+        #expect(try counter._systemModel().borrower.phase == .holding)
+        #expect(try counter.isEnabled(.deliver_desk_outputs))
+        try counter.step(.deliver_desk_outputs)
+        #expect(counter.snapshot.queues.map(\.count) == [0, 2])
+        #expect(try counter._systemModel().borrower.phase == .idle)
+    }
+
     @Test("a waiting delivery does happen: a recall always arrives, because every wire is weakly fair")
     func deliveryIsFair() throws {
         let report = try LendingCounter.Interleaving.makeMachine().checkReport(

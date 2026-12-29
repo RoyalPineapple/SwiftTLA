@@ -7,7 +7,7 @@ import Testing
 extension CheckedOutputTLCTests {
     @Test func framedLinkedProcedureResumesBeforeItsCallerFinishes() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Frontend/FramedLinkedProcedureFixtures.swift")
+            .appendingPathComponent("CheckFixtures/FramedLinkedProcedureFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         func checked(_ input: String) throws -> Model {
             let result = Gate.check(source: input, file: file.path)

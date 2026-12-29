@@ -65,11 +65,17 @@ struct FormalStringRenderingTests {
         #expect(try _NativeMachineOperations.authoredStringKeyedDictionary(stored) == source)
     }
 
-    @Test("authored dictionary storage rejects a lone formal key whose bytes it cannot preserve")
+    @Test("Authored string storage rejects a formal value or key whose bytes it cannot preserve")
     func rejectsLossyAuthoredDictionaryKey() throws {
         let composed = _NativeString(formalString: "é")
         let decomposed = _NativeString(formalString: "e\u{301}")
         #expect(composed != decomposed)
+        #expect(_nativeAuthoredStringsEqual(composed.formalString, decomposed.formalString))
+        #expect(!_nativeAuthoredStringsEqual(composed.formalString, "e"))
+        #expect(try _nativeAuthoredString(composed).utf8.elementsEqual(composed.formalString.utf8))
+        #expect(throws: TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")) {
+            try _nativeAuthoredString(decomposed)
+        }
         let accepted = try _NativeMachineOperations.authoredStringKeyedDictionary([composed: 10])
         #expect(accepted == ["é": 10])
         #expect(throws: TLAStateProjectionDiagnostic.self) {

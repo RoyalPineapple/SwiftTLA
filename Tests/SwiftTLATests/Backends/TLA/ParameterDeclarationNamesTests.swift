@@ -168,15 +168,4 @@ import Testing
         #expect(parameters.map(\.name) == ["first", "second"])
         #expect(parameters.map(\.displayLabel) == ["Shared label", "Shared label"])
     }
-
-    @Test("invalid parameter labels fail in an external Swift consumer")
-    func rejectsInvalidSwiftParameterLabel() throws {
-        let build = try buildExternalConsumer("InvalidParameterDisplayLabel")
-        #expect(build.status != 0)
-        let diagnostics = build.output.split(separator: "\n").filter {
-            $0.contains("Use a nonempty literal display label.")
-        }
-        #expect(!diagnostics.isEmpty, "Expected a parameter-label diagnostic: \(build.output)")
-        #expect(build.output.contains("InvalidParameterDisplayLabel.swift:6:"))
-    }
 }

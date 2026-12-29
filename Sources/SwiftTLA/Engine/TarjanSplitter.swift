@@ -70,30 +70,180 @@ struct TarjanSplitter {
             "113195264f6e3ac88f993e2ed05183874ac60df24406e4d588b426ca84900e87"
         }
     }
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-    private(set) var asked = false
-    private(set) var nodes: Set<Int> = []
+    private(set) var graph: StateGraph {
+        get {
+            _swiftTLAState_graph
+        }
+        set {
+            _swiftTLAState_graph = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_graph
+        }
+    }
+    private(set) var asked: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_asked
+        }
+        set {
+            _swiftTLAState_asked = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_asked
+        }
+    }
+    private(set) var nodes: Set<Int> {
+        get {
+            _swiftTLAState_nodes
+        }
+        set {
+            _swiftTLAState_nodes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_nodes
+        }
+    }
     /// Per state, the order the walk reached it in, counted over every request; reached in this request when above
     /// `base`. A request never clears the tables, so it costs the states it asks about, not every state.
-    private(set) var index: [Int] = []
-    private(set) var lowlink: [Int] = []
+    private(set) var index: [Int] {
+        get {
+            _swiftTLAState_index
+        }
+        set {
+            _swiftTLAState_index = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_index
+        }
+    }
+    private(set) var lowlink: [Int] {
+        get {
+            _swiftTLAState_lowlink
+        }
+        set {
+            _swiftTLAState_lowlink = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lowlink
+        }
+    }
     /// Per state, the next edge it will read.
-    private(set) var next: [Int] = []
+    private(set) var next: [Int] {
+        get {
+            _swiftTLAState_next
+        }
+        set {
+            _swiftTLAState_next = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_next
+        }
+    }
     /// Per state, its slot on the stack when the walk reached it.
-    private(set) var slot: [Int] = []
-    private(set) var reached = 0
+    private(set) var slot: [Int] {
+        get {
+            _swiftTLAState_slot
+        }
+        set {
+            _swiftTLAState_slot = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_slot
+        }
+    }
+    private(set) var reached: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_reached
+        }
+        set {
+            _swiftTLAState_reached = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_reached
+        }
+    }
     /// `reached` when the request came.
-    private(set) var base = 0
+    private(set) var base: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_base
+        }
+        set {
+            _swiftTLAState_base = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_base
+        }
+    }
     /// The request's states in state order, and how many of them a walk has been tried from.
-    private(set) var order: [Int] = []
-    private(set) var tried = 0
+    private(set) var order: [Int] {
+        get {
+            _swiftTLAState_order
+        }
+        set {
+            _swiftTLAState_order = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_order
+        }
+    }
+    private(set) var tried: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_tried
+        }
+        set {
+            _swiftTLAState_tried = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_tried
+        }
+    }
     /// The states of groups not yet done, in the order they were reached, are the first `height` of `stack`; the
     /// slots above are left over and get written again.
-    private(set) var stack: [Int] = []
-    private(set) var height = 0
+    private(set) var stack: [Int] {
+        get {
+            _swiftTLAState_stack
+        }
+        set {
+            _swiftTLAState_stack = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_stack
+        }
+    }
+    private(set) var height: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_height
+        }
+        set {
+            _swiftTLAState_height = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_height
+        }
+    }
     /// The walk from its start to the state it is at.
-    private(set) var path: [Int] = []
-    private(set) var groups: [Set<Int>] = []
+    private(set) var path: [Int] {
+        get {
+            _swiftTLAState_path
+        }
+        set {
+            _swiftTLAState_path = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_path
+        }
+    }
+    private(set) var groups: [Set<Int>] {
+        get {
+            _swiftTLAState_groups
+        }
+        set {
+            _swiftTLAState_groups = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_groups
+        }
+    }
 
     /// Asks for the groups of `nodes` in `graph`; edges to states outside `nodes` are not walked. Only the holder
     /// asks, one request at a time; a new request starts over, so it never refuses. The tables are kept while the
@@ -240,22 +390,46 @@ struct TarjanSplitter {
             && groups.reduce(0) { total, group in total + group.count } == nodes.count)
     }
 
-    struct State {
-        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var asked = false
-        var nodes: Set<Int> = []
-        var index: [Int] = []
-        var lowlink: [Int] = []
-        var next: [Int] = []
-        var slot: [Int] = []
-        var reached = 0
-        var base = 0
-        var order: [Int] = []
-        var tried = 0
-        var stack: [Int] = []
-        var height = 0
-        var path: [Int] = []
-        var groups: [Set<Int>] = []
+    struct State : SwiftTLA._AuthoredModelState {
+        var graph : StateGraph
+        var asked : SwiftTLA.TLAValue.BooleanLiteralType
+        var nodes: Set<Int>
+        var index: [Int]
+        var lowlink: [Int]
+        var next: [Int]
+        var slot: [Int]
+        var reached : SwiftTLA.TLAValue.IntegerLiteralType
+        var base : SwiftTLA.TLAValue.IntegerLiteralType
+        var order: [Int]
+        var tried : SwiftTLA.TLAValue.IntegerLiteralType
+        var stack: [Int]
+        var height : SwiftTLA.TLAValue.IntegerLiteralType
+        var path: [Int]
+        var groups: [Set<Int>]
+        public init(graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), asked: SwiftTLA.TLAValue.BooleanLiteralType = false, nodes: Set<Int> = [], index: [Int] = [], lowlink: [Int] = [], next: [Int] = [], slot: [Int] = [], reached: SwiftTLA.TLAValue.IntegerLiteralType = 0, base: SwiftTLA.TLAValue.IntegerLiteralType = 0, order: [Int] = [], tried: SwiftTLA.TLAValue.IntegerLiteralType = 0, stack: [Int] = [], height: SwiftTLA.TLAValue.IntegerLiteralType = 0, path: [Int] = [], groups: [Set<Int>] = []) {
+            self.graph = graph
+            self.asked = asked
+            self.nodes = nodes
+            self.index = index
+            self.lowlink = lowlink
+            self.next = next
+            self.slot = slot
+            self.reached = reached
+            self.base = base
+            self.order = order
+            self.tried = tried
+            self.stack = stack
+            self.height = height
+            self.path = path
+            self.groups = groups
+        }
+        public typealias Effects = OutputRequests
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.graph: .init(swiftName: "graph", formalName: "graph"), \State.asked: .init(swiftName: "asked", formalName: "asked"), \State.nodes: .init(swiftName: "nodes", formalName: "nodes"), \State.index: .init(swiftName: "index", formalName: "index"), \State.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"), \State.next: .init(swiftName: "next", formalName: "next"), \State.slot: .init(swiftName: "slot", formalName: "slot"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.base: .init(swiftName: "base", formalName: "base"), \State.order: .init(swiftName: "order", formalName: "order"), \State.tried: .init(swiftName: "tried", formalName: "tried"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.height: .init(swiftName: "height", formalName: "height"), \State.path: .init(swiftName: "path", formalName: "path"), \State.groups: .init(swiftName: "groups", formalName: "groups")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.graph: "graph", \State.asked: "asked", \State.nodes: "nodes", \State.index: "index", \State.lowlink: "lowlink", \State.next: "next", \State.slot: "slot", \State.reached: "reached", \State.base: "base", \State.order: "order", \State.tried: "tried", \State.stack: "stack", \State.height: "height", \State.path: "path", \State.groups: "groups"]
+        }
         public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = TarjanSplitter(_swiftTLALoading: self)
             return invariant._read(_value)
@@ -276,34 +450,6 @@ struct TarjanSplitter {
                 _all = false
             }
             return _all
-        }
-
-        public init(graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), asked: SwiftTLA.TLAValue.BooleanLiteralType = false, nodes: Set<Int> = [], index: [Int] = [], lowlink: [Int] = [], next: [Int] = [], slot: [Int] = [], reached: SwiftTLA.TLAValue.IntegerLiteralType = 0, base: SwiftTLA.TLAValue.IntegerLiteralType = 0, order: [Int] = [], tried: SwiftTLA.TLAValue.IntegerLiteralType = 0, stack: [Int] = [], height: SwiftTLA.TLAValue.IntegerLiteralType = 0, path: [Int] = [], groups: [Set<Int>] = []) {
-            self.graph = graph
-            self.asked = asked
-            self.nodes = nodes
-            self.index = index
-            self.lowlink = lowlink
-            self.next = next
-            self.slot = slot
-            self.reached = reached
-            self.base = base
-            self.order = order
-            self.tried = tried
-            self.stack = stack
-            self.height = height
-            self.path = path
-            self.groups = groups
-        }
-
-        public typealias Effects = OutputRequests
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.graph: .init(swiftName: "graph", formalName: "graph"), \State.asked: .init(swiftName: "asked", formalName: "asked"), \State.nodes: .init(swiftName: "nodes", formalName: "nodes"), \State.index: .init(swiftName: "index", formalName: "index"), \State.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"), \State.next: .init(swiftName: "next", formalName: "next"), \State.slot: .init(swiftName: "slot", formalName: "slot"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.base: .init(swiftName: "base", formalName: "base"), \State.order: .init(swiftName: "order", formalName: "order"), \State.tried: .init(swiftName: "tried", formalName: "tried"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.height: .init(swiftName: "height", formalName: "height"), \State.path: .init(swiftName: "path", formalName: "path"), \State.groups: .init(swiftName: "groups", formalName: "groups")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.graph: "graph", \State.asked: "asked", \State.nodes: "nodes", \State.index: "index", \State.lowlink: "lowlink", \State.next: "next", \State.slot: "slot", \State.reached: "reached", \State.base: "base", \State.order: "order", \State.tried: "tried", \State.stack: "stack", \State.height: "height", \State.path: "path", \State.groups: "groups"]
         }
     }
 
@@ -396,7 +542,7 @@ struct TarjanSplitter {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = TarjanSplitter.State
         public typealias Action = TarjanSplitter.Action
         public typealias Effects = TarjanSplitter.Effects
@@ -606,7 +752,8 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: TarjanSplitter, _ right: TarjanSplitter, into visitor: inout Visitor) throws {
+            _ left: TarjanSplitter, _ right: TarjanSplitter, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.asked, right.asked, TarjanSplitter.Machine._nativeFormalVisit4)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.base, right.base, TarjanSplitter.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.graph, right.graph, TarjanSplitter.Machine._nativeFormalVisit8)
@@ -926,64 +1073,21 @@ struct TarjanSplitter {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, model: _loaded, visit)
             case .takeRequest:
-
                 return try Self._visitSuccessors1(from: _execution, model: _loaded, visit)
             case .startWalk:
-
                 return try Self._visitSuccessors2(from: _execution, model: _loaded, visit)
             case .walk:
-
                 return try Self._visitSuccessors3(from: _execution, model: _loaded, visit)
             case .answer:
-
                 return try Self._visitSuccessors4(from: _execution, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors5(from: _execution, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
-                        try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
-                    }
-                }
-            }
-
-            do {
-                try visit(.takeRequest)
-            }
-
-            do {
-                try visit(.startWalk)
-            }
-
-            do {
-                try visit(.walk)
-            }
-
-            do {
-                try visit(.answer)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1279,11 +1383,18 @@ struct TarjanSplitter {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
                         if case .takeRequest = action {
                             return true
                         };
@@ -1305,6 +1416,9 @@ struct TarjanSplitter {
         }
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || before._value_pc_16 != after._value_pc_16 || !after._value__swiftTLA_effects_15.isEmpty)
+        }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1359,7 +1473,8 @@ struct TarjanSplitter {
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
         }
-        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+        @_documentation(visibility: internal)
+        public static func _ownedModel(_ state: State) -> SystemModel {
             SystemModel(_swiftTLALoading: state)
         }
 
@@ -1586,10 +1701,6 @@ struct TarjanSplitter {
             .init(1 ... 4)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
-            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1600,8 +1711,12 @@ struct TarjanSplitter {
             }
         }
         @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
+            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
+        }
+        @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = TarjanSplitter._stepInput(_input) else {
@@ -1612,8 +1727,6 @@ struct TarjanSplitter {
                 return true
             } == true
         }
-        static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-        static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1686,6 +1799,45 @@ struct TarjanSplitter {
                 try out.literal(TarjanSplitter.Machine._nativeFormalLiteral16)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> TarjanSplitter) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
+                        try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
+                    }
+                }
+            }
+
+            do {
+                try visit(.takeRequest)
+            }
+
+            do {
+                try visit(.startWalk)
+            }
+
+            do {
+                try visit(.walk)
+            }
+
+            do {
+                try visit(.answer)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
+        static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
     }
 
     public enum StepInput: Sendable {
@@ -1779,10 +1931,6 @@ struct TarjanSplitter {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_split: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1813,18 +1961,21 @@ struct TarjanSplitter {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([2])
-        case 3:
-            SwiftTLA.LinkSlots([3])
-        case 4:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                    if _turn == 1 {
+                        return 0
+                    }
+                    if _turn == 2 {
+                        return 0
+                    }
+                    if _turn == 3 {
+                        return 0
+                    }
+                    if _turn == 4 {
+                        return 1
+                    }
+                    return SwiftTLA.LinkSlots.uncountable
+                }()])
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1836,15 +1987,6 @@ struct TarjanSplitter {
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
         0
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "split":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1933,22 +2075,6 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("stackHoldsOpenStates", .invariant, holds: {
-                    $0.`stackHoldsOpenStates`
-                }),
-            SwiftTLA._LinkedClaim("groupsAreComponents", .invariant, holds: {
-                    $0.`groupsAreComponents`
-                }),
-            SwiftTLA._LinkedClaim("pathIsInDiscoveryOrder", .invariant, holds: {
-                    $0.`pathIsInDiscoveryOrder`
-                }),
-            SwiftTLA._LinkedClaim("answerCoversTheRequest", .invariant, holds: {
-                    $0.`answerCoversTheRequest`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -1975,6 +2101,114 @@ struct TarjanSplitter {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init(graph: StateGraph = TarjanSplitter._swiftTLAStart_graph, asked: SwiftTLA.TLAValue.BooleanLiteralType = TarjanSplitter._swiftTLAStart_asked, nodes: Set<Int> = TarjanSplitter._swiftTLAStart_nodes, index: [Int] = TarjanSplitter._swiftTLAStart_index, lowlink: [Int] = TarjanSplitter._swiftTLAStart_lowlink, next: [Int] = TarjanSplitter._swiftTLAStart_next, slot: [Int] = TarjanSplitter._swiftTLAStart_slot, reached: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_reached, base: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_base, order: [Int] = TarjanSplitter._swiftTLAStart_order, tried: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_tried, stack: [Int] = TarjanSplitter._swiftTLAStart_stack, height: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_height, path: [Int] = TarjanSplitter._swiftTLAStart_path, groups: [Set<Int>] = TarjanSplitter._swiftTLAStart_groups) {
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_asked = asked
+        self._swiftTLAState_nodes = nodes
+        self._swiftTLAState_index = index
+        self._swiftTLAState_lowlink = lowlink
+        self._swiftTLAState_next = next
+        self._swiftTLAState_slot = slot
+        self._swiftTLAState_reached = reached
+        self._swiftTLAState_base = base
+        self._swiftTLAState_order = order
+        self._swiftTLAState_tried = tried
+        self._swiftTLAState_stack = stack
+        self._swiftTLAState_height = height
+        self._swiftTLAState_path = path
+        self._swiftTLAState_groups = groups
+    }
+
+    private var _swiftTLAState_graph: StateGraph
+
+    private static var _swiftTLAStart_graph: StateGraph {
+        StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    }
+
+    private var _swiftTLAState_asked: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_asked: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_nodes: Set<Int>
+
+    private static var _swiftTLAStart_nodes: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_index: [Int]
+
+    private static var _swiftTLAStart_index: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_lowlink: [Int]
+
+    private static var _swiftTLAStart_lowlink: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_next: [Int]
+
+    private static var _swiftTLAStart_next: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_slot: [Int]
+
+    private static var _swiftTLAStart_slot: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_reached: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_reached: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_base: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_base: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_order: [Int]
+
+    private static var _swiftTLAStart_order: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_tried: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_tried: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_stack: [Int]
+
+    private static var _swiftTLAStart_stack: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_height: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_height: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    private var _swiftTLAState_path: [Int]
+
+    private static var _swiftTLAStart_path: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_groups: [Set<Int>]
+
+    private static var _swiftTLAStart_groups: [Set<Int>] {
+        []
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, asked _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, nodes _field2: @escaping (_Source) throws -> Set<Int>, index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], slot _field6: @escaping (_Source) throws -> [Int], reached _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, base _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, order _field9: @escaping (_Source) throws -> [Int], tried _field10: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, stack _field11: @escaping (_Source) throws -> [Int], height _field12: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, path _field13: @escaping (_Source) throws -> [Int], groups _field14: @escaping (_Source) throws -> [Set<Int>],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1999,7 +2233,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b38ae4251424c9d98db10726bf44b469f5b2a806679a70a1a3213ebc1129a64a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4375d4f36275b4dc0528197f656bed12a0b529ca4cfa96624a87b2b7cbf858a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2031,29 +2265,26 @@ struct TarjanSplitter {
     }
 }
 
-extension TarjanSplitter.State: SwiftTLA._AuthoredModelState {
-}
-
 extension TarjanSplitter: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension TarjanSplitter {
     private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`graph` = _swiftTLAState.`graph`
-        self.`asked` = _swiftTLAState.`asked`
-        self.`nodes` = _swiftTLAState.`nodes`
-        self.`index` = _swiftTLAState.`index`
-        self.`lowlink` = _swiftTLAState.`lowlink`
-        self.`next` = _swiftTLAState.`next`
-        self.`slot` = _swiftTLAState.`slot`
-        self.`reached` = _swiftTLAState.`reached`
-        self.`base` = _swiftTLAState.`base`
-        self.`order` = _swiftTLAState.`order`
-        self.`tried` = _swiftTLAState.`tried`
-        self.`stack` = _swiftTLAState.`stack`
-        self.`height` = _swiftTLAState.`height`
-        self.`path` = _swiftTLAState.`path`
-        self.`groups` = _swiftTLAState.`groups`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_asked` = _swiftTLAState.`asked`
+        self.`_swiftTLAState_nodes` = _swiftTLAState.`nodes`
+        self.`_swiftTLAState_index` = _swiftTLAState.`index`
+        self.`_swiftTLAState_lowlink` = _swiftTLAState.`lowlink`
+        self.`_swiftTLAState_next` = _swiftTLAState.`next`
+        self.`_swiftTLAState_slot` = _swiftTLAState.`slot`
+        self.`_swiftTLAState_reached` = _swiftTLAState.`reached`
+        self.`_swiftTLAState_base` = _swiftTLAState.`base`
+        self.`_swiftTLAState_order` = _swiftTLAState.`order`
+        self.`_swiftTLAState_tried` = _swiftTLAState.`tried`
+        self.`_swiftTLAState_stack` = _swiftTLAState.`stack`
+        self.`_swiftTLAState_height` = _swiftTLAState.`height`
+        self.`_swiftTLAState_path` = _swiftTLAState.`path`
+        self.`_swiftTLAState_groups` = _swiftTLAState.`groups`
         if let _swiftTLALoadedPosition {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }

@@ -30,6 +30,14 @@ extension Gate {
         package var isSystem: Bool { members.isSystem }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
+        /// While a sibling model is out of scope, the checked declaration
+        /// still supplies every local mark on a process-free holder. Groups
+        /// and projections need their resolved operations.
+        package var inputFairness: [(name: Name, fairness: Model.Fairness)]? {
+            guard processes.isEmpty, inputs.actions.values.allSatisfy({ $0.projection == nil }),
+                  checks.values.allSatisfy({ $0.fairness == nil }) else { return nil }
+            return inputs.actions.sorted { $0.key < $1.key }.map { ($0.value.name, $0.value.fairness) }
+        }
         package let keyParameters: [String]
     }
 

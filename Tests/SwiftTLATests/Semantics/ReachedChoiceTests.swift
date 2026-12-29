@@ -1,6 +1,7 @@
 import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import ModelRunSupport
 import Testing
 import UpstreamParity
 
@@ -71,17 +72,15 @@ struct ReachedChoiceTests {
     }
 }
 
-// With a divisor of zero the else-if condition divides by zero: the author's method stops the program, as it does in
-// the app. Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the
-// child.
 #if os(macOS) || os(Linux)
 extension ReachedChoiceTests {
     @Test func elseIfConditionThatDividesByZeroStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ChainedChoiceModel.Machine.makeMachine()
-            _ = try? machine?.send(.prepare(prefer: false, input: 0, firstSize: 0, populateSecond: false))
-            _ = try? machine?.successors(for: .step)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ChainedChoiceModel.Machine.makeMachine()
+            _ = try machine.send(.prepare(prefer: false, input: 0, firstSize: 0, populateSecond: false))
+            guard !machine.state.preferred, machine.state.divisor == 0, machine.state.first.isEmpty else { return }
+            try atTrap { try machine.successors(for: .step) }
+        })
     }
 }
 #endif

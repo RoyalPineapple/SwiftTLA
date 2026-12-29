@@ -181,7 +181,9 @@ struct InPlacePickTests {
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
             var sent = full
-            #expect(throws: (any Error).self) { try sent.send(.go, using: &generator) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A wire this step can send on is full")) {
+                try sent.send(.go, using: &generator)
+            }
             #expect(sent.snapshot == full.snapshot)
         }
     }

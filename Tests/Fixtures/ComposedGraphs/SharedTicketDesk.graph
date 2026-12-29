@@ -1,0 +1,4 @@
+north=[code|->0],receipt=0,seen=0,south=[code|->0],tape=0
+north=[code|->0],receipt=0,seen=0,south=[code|->0],tape=0 -issue-> north=[code|->6],receipt=14393,seen=14280,south=[code|->0],tape=1955
+north=[code|->0],receipt=0,seen=0,south=[code|->0],tape=0 -issue-> north=[code|->3],receipt=7253,seen=7140,south=[code|->0],tape=2855
+north=[code|->0],receipt=0,seen=0,south=[code|->0],tape=0 -issue-> north=[code|->0],receipt=2493,seen=2380,south=[code|->1],tape=2955

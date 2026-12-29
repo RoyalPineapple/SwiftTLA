@@ -1,4 +1,5 @@
 import Testing
+@testable import CheckFixtures
 @testable import SwiftTLA
 
 struct LinkedKeywordTests {

@@ -338,8 +338,9 @@ extension SwiftEmitter {
             if case .holder = check {
                 let key = "SwiftTLA._HeldKey<\(model.typeName)>(_model)"
                 before += "let _wasHolder = \(key)\n"
-                before += "let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount\n"
-                same += ", \(key) == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent"
+                let effects = holderSends("_model")
+                before += "let _sent = \(effects)\n"
+                same += ", \(key) == _wasHolder, \(effects) == _sent"
             } else if model.effectsType != nil, case .compare = check {
                 before += "let _said = _model._swiftTLAOutputs._said.count\n"
                 same += ", _model._swiftTLAOutputs._said.count == _said"
@@ -438,7 +439,7 @@ extension SwiftEmitter {
             \(pattern)
                 \(admit)
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
             """)
         }
         let setup = ["var _model = try Self._authoredModel(_execution\(configuration))", hidden ? "var _at = \(position)" : "",
@@ -471,7 +472,8 @@ extension SwiftEmitter {
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index,
               !quiet || (authored.quietSteps.contains(name) && !model.surface.memberSteps.contains(name)),
-              !asksEnabledness(action.compiledAction) else { return nil }
+              !asksEnabledness(action.compiledAction) || (!quiet && model.directOwner)
+        else { return nil }
         // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script.
         let picks = !authored.inPlaceSteps.contains(name)
         guard !picks || (!quiet && authored.pickingSteps.contains(name)) else { return nil }
@@ -512,7 +514,6 @@ extension SwiftEmitter {
         }
         // The own view blanks a step that uses a member. Its writes include the member's and those of output handlers.
         if model.surface.memberSteps.contains(name) {
-            guard model.surface.hasHolderKey else { return nil }
             return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .holder)
         }
         if authored.stillSteps.contains(name) {
@@ -565,7 +566,7 @@ extension SwiftEmitter {
                 _execution = \(snapshot(emptying: true))
                 defer { _execution = \(snapshot(emptying: false)) }
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """
         }
@@ -581,24 +582,8 @@ extension SwiftEmitter {
         """
     }
 
-    /// `_authoredTurn(_:on:)` of a system member: each turn of its process that runs in place, taken on the author's
-    /// struct `_model` that a running model holds, where the struct's own position says which turn it is at. Unlike
-    /// `_systemTakeInPlace(_:)`, a turn here may make requests: the holder's `@Owned` accessor takes them to its
-    /// `@Outputs` method inside the same step, and nothing is routed after it that could refuse the step. Nil for a turn
-    /// that runs on a copy, false when the process is not at the turn or the turn refuses.
-    /// The turns of the process that do not run in place on the struct (`memberInPlaceTurn`), each named by the step
-    /// that takes it, or by its number when no step does. A model whose steps use a member must run every turn in
-    /// place, since the own part's machine holds such a step with an empty body (`SwiftBackend.systemMembers`).
-    func turnsNotInPlace() -> [String] {
-        let turns = model.insideTurnActions.enumerated()
-        let named = turns.map { index, action in authoredMethod(of: action.compiledAction)?.name ?? "turn \(index + 1)" }
-        if usesCheckedHeldTurns { return [] }
-        guard model.surface.authoredStruct?.processes.count == 1, authoredProcesses.first?.family == nil, locatesPosition else {
-            return named
-        }
-        return turns.compactMap { index, action in memberInPlaceTurn(action, index: index, quiet: false) == nil ? named[index] : nil }
-    }
-
+    /// Each site uses the checked continuation or a direct call with a checked
+    /// position advance. A holder must be able to dispatch every declared turn.
     func authoredTurnSource() throws -> (source: String, complete: Bool) {
         // A turn on the struct moves the struct's `position`, which its machine reads back: only a struct that tells
         // every place apart can say where the process stands (`locatesPosition`).
@@ -616,15 +601,18 @@ extension SwiftEmitter {
         }
         let cases = try framed ?? direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
-            let take = try inPlaceTake(step, authored: true) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
+            let take = try inPlaceTake(step, authored: true) { operation in
+                let body = heldCall(operation, action: turns[number - 1].compiledAction)
+                return "guard try SwiftTLA._takeMemberTurnInPlace({ \(body) }) else { return false }"
+            }
             return """
             case \(number):
-                guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
+                guard _model._swiftTLAPosition == \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
                     return false
                 }
                 var _at = _ControlLocation.location\(entry.ordinal)
                 \(take)
-                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """
         }

@@ -107,6 +107,7 @@ package final class ParserSession {
     let sourceModelTypeName: String?
     let structActions: [Gate.ActionHeader]
     let structProcesses: [StructModelSyntax.ProcessMethod]
+    let selectedTurns: [Gate.EnabledSite]
     private let primitiveBindings: ModelPrimitiveBindings
     /// The comparison tool can observe evaluated values in a module of assumptions alone.
     var recordsEvaluations = false
@@ -472,6 +473,7 @@ package final class ParserSession {
         self.configurationFields = configurationFields
         self.authoredState = authoredState
         structProcesses = structModel?.processes ?? []
+        selectedTurns = structModel?.enabledSites ?? []
         structActions = structModel?.actions.compactMap(\.input) ?? []
         primitiveBindings = ModelPrimitiveBindings(model: structModel?.model)
         self.armLocation = armLocation
@@ -2383,7 +2385,7 @@ package final class ParserSession {
 
     private func decodeStepEnabledness(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         let call = expression.as(FunctionCallExprSyntax.self)
-        if !structActions.isEmpty, let call, let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+        if !structActions.isEmpty || !selectedTurns.isEmpty, let call, let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
            reference.baseName.sourceIdentifierName == "isEnabled", !scope.containsBinding(named: "isEnabled") {
             return decodeStructEnabledness(call, scope: scope)
         }

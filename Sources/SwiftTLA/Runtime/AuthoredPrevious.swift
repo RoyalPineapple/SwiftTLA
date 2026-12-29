@@ -9,7 +9,7 @@ enum _AuthoredPrevious {
     @TaskLocal static var model: (any Sendable)?
 }
 
-extension ModelDefinition {
+extension CheckableModel where Self: Sendable {
     /// The model one move ago, for a check about moves:
     /// `@Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }`.
     ///
@@ -28,7 +28,7 @@ extension ModelDefinition {
 /// The truth of a check about moves on the move from `state` to `nextState`. A step that leaves the state as it was
 /// holds without calling the check, as `[][P]_vars` does in TLA+. `load` loads a state into the author's struct.
 @_documentation(visibility: internal)
-public func _authoredMove<Snapshot: Equatable, Model: ModelDefinition>(
+public func _authoredMove<Snapshot: Equatable, Model: Sendable>(
     from state: Snapshot, to nextState: Snapshot, load: (Snapshot) throws -> Model, _ holds: (Model) throws -> Bool
 ) throws -> Bool {
     guard state != nextState else { return true }

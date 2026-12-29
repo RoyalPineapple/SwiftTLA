@@ -48,7 +48,9 @@ struct LiveMachineReviewTests {
         let start = try ReviewPanel.Machine.makeMachine()
         let states = try reachable(from: start)
         var machine = start
-        #expect(throws: (any Error).self) { try machine.send(.press) }
+        #expect(throws: MachineRunError.stillRunning(steps: SystemScheduling.maximumInsideSteps())) {
+            try machine.send(.press)
+        }
         #expect(states.contains(machine.snapshot))
         #expect(try machine._systemModel().n == 0)
     }
@@ -57,9 +59,21 @@ struct LiveMachineReviewTests {
     func refusedAfterSilentTurns() throws {
         let start = try ReviewWalkHall.Machine.makeMachine()
         let states = try reachable(from: start)
-        var machine = start
-        #expect(throws: (any Error).self) { try machine.send(.press) }
+        // The input's own guard already refuses at startup. No turn may be committed here.
+        var early = start
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "w.s == 1 does not hold")) {
+            try early.send(.press)
+        }
+        #expect(early.snapshot == start.snapshot)
+
+        // After a, the guard passes. The busy walker must take b first, then the input must refuse.
+        var machine = try #require(try start.successors().first { try $0.machine._systemModel().w.s == 1 }).machine
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "w.s == 1 does not hold")) {
+            try machine.send(.press)
+        }
         #expect(states.contains(machine.snapshot))
-        #expect(try machine._systemModel().n == 0)
+        let after = try machine._systemModel()
+        #expect(after.w.s == 2)
+        #expect(after.n == 0)
     }
 }

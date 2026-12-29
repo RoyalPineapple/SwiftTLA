@@ -1,4 +1,5 @@
 import Foundation
+import ModelRunSupport
 import Testing
 import SwiftTLAExport
 import SwiftParser
@@ -233,59 +234,59 @@ extension ArrayValueTests {
     }
 }
 
-// A trap in the author's method (an index outside the array, a division by zero, an overflow) stops the program, as
-// it does in the app. Each check runs in a child process. A thrown error returns normally, so only a stop of the
-// process fails the child.
 #if os(macOS) || os(Linux)
 extension ArrayValueTests {
     @Test("reading or editing outside an array stops the process")
     func outsideArrayStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ArrayReadOutsideDomainMachine.Machine.makeMachine()
-            _ = try? machine?.send(.read)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? EmptySequenceReadMachine.Machine.makeMachine()
-            _ = try? machine?.send(.readHead)
-        }
-        await #expect(processExitsWith: .failure) {
-            let invalid = try? SequenceEditBoundsMachine.Machine.initialMachines().first { $0.state.position == 2 }
-            _ = try? invalid?.successors(for: .remove)
-        }
-        await #expect(processExitsWith: .failure) {
-            let invalid = try? SequenceEditBoundsMachine.Machine.initialMachines().first { $0.state.position == 2 }
-            _ = try? invalid?.successors(for: .prefix)
-        }
+        expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ArrayReadOutsideDomainMachine.Machine.makeMachine()
+            guard machine.state.sequence.isEmpty else { return }
+            try atTrap { try machine.send(.read) }
+        })
+        expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard let invalid = try SequenceEditBoundsMachine.Machine.initialMachines()
+                .first(where: { $0.state.position == 2 }) else { return }
+            guard invalid.state.row.count == 2 else { return }
+            try atTrap { try invalid.successors(for: .remove) }
+        })
+        expectTrap(.prefix, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            guard let invalid = try SequenceEditBoundsMachine.Machine.initialMachines()
+                .first(where: { $0.state.position == 2 }) else { return }
+            guard invalid.state.row.count == 2 else { return }
+            try atTrap { try invalid.successors(for: .prefix) }
+        })
     }
 
     @Test("a predicate that divides by a zero element stops the process")
     func zeroDivisorStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [2, 0, -1, 1]))
-            _ = try? machine?.send(.search)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
-            _ = try? machine?.send(.filter)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
-            _ = try? machine?.send(.map)
-        }
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [2, 0, -1, 1]))
+            try atTrap { try machine.send(.search) }
+        })
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
+            try atTrap { try machine.send(.filter) }
+        })
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
+            try atTrap { try machine.send(.map) }
+        })
     }
 
     @Test("a fold that overflows in its own traversal order stops the process")
     func foldOverflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? SequenceDirectionMachine.Machine.makeMachine()
-            _ = try? machine?.send(.prepareOverflow)
-            _ = try? machine?.send(.sumLeft)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? SequenceDirectionMachine.Machine.makeMachine()
-            _ = try? machine?.send(.prepareReversedOverflow)
-            _ = try? machine?.send(.sumRight)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try SequenceDirectionMachine.Machine.makeMachine()
+            _ = try machine.send(.prepareOverflow)
+            guard machine.state.values == [Int.max, 1, -1] else { return }
+            try atTrap { try machine.send(.sumLeft) }
+        })
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try SequenceDirectionMachine.Machine.makeMachine()
+            _ = try machine.send(.prepareReversedOverflow)
+            guard machine.state.values == [-1, 1, Int.max] else { return }
+            try atTrap { try machine.send(.sumRight) }
+        })
     }
 }
 #endif

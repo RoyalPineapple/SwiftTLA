@@ -5,7 +5,7 @@ extension Gate {
     /// `@Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }`.
     package static let previous = "previous"
 
-    static let previousOnlyInChecks = "`previous` is the model one move ago. Read it only in an @Invariant: a step "
+    package static let previousOnlyInChecks = "`previous` is the model one move ago. Read it only in an @Invariant: a step "
         + "that depends on its own history keeps what it needs in state."
 
     /// Whether a claim's body reads `previous`, the model before the move, and so is a claim about moves. A closure

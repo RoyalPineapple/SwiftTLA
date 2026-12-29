@@ -60,7 +60,7 @@ struct GraphRunRecordsTests {
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
     let sentinel = url.appendingPathComponent("keep")
     try Data("existing content".utf8).write(to: sentinel)
-    #expect(throws: (any Error).self) { try GraphRunRecords.write(run, to: url) }
+    #expect(throws: POSIXError(.EISDIR)) { try GraphRunRecords.write(run, to: url) }
     #expect(try Data(contentsOf: sentinel) == Data("existing content".utf8))
     #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["graph.jsonl"])
   }

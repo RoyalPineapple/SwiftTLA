@@ -46,8 +46,7 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
-    /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
-    /// model's `Machine`.
+    /// The checked operations belong to the value that holds the children.
     package var isOwnPart = false
     /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
     /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
@@ -56,7 +55,6 @@ package struct GeneratedSurface: Sendable {
     package var memberSteps: Set<String> = []
     /// Own actions whose bodies are absent from this view because they use owned members.
     package var memberActions: Set<String> = []
-    package var hasHolderKey = false
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -117,10 +115,6 @@ package struct GeneratedSurface: Sendable {
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
         /// the collection, so that the struct is the buffer's only holder.
         package var emptyValues: [String: String] = [:]
-        /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
-        /// the struct, the loading one too, so the machine gives it a value to choose.
-        package var defaultsChoose: Bool { defaultOfferCount > 0 }
-        package var defaultOfferCount = 0
         /// Parameter labels of the checked author initializer, and the order Swift consumes its choices.
         package var startParameters: [String] = []
         package var startChoices: [String] = []
@@ -155,6 +149,9 @@ package struct GeneratedSurface: Sendable {
         package var claimSwiftNames: [String: String] = [:]
         /// The argument label of each parameter of each `@Temporal` method, `nil` for `_`, by formal name. A `@Temporal`
         /// property has no entry.
+        /// Typed successor selections for an authored step. The condition
+        /// itself always comes from the original Swift declaration.
+        package var temporalSelections: [String: String] = [:]
         package var temporalLabels: [String: [String?]] = [:]
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.
@@ -609,8 +606,9 @@ package final class MacroCompilation: Sendable {
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
+    var directOwner: Bool { surface.isOwnPart }
     var machineTypeName: String {
-        namespace && hasMachine ? typeName + "." + machineName : typeName
+        namespace && !directOwner && hasMachine ? typeName + "." + machineName : typeName
     }
     /// Whether the model has a machine: state, steps or outputs. A model with none is a stateless assumption module.
     /// Only actual snapshot storage travels through a refinement. A single
@@ -626,21 +624,23 @@ package final class MacroCompilation: Sendable {
     package var hasMachine: Bool {
         !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
-    /// The own part of a model with members runs inside the model's `Machine`.
-    var machineName: String {
-        surface.isOwnPart ? SwiftBackend.ownMachineName : "Machine"
+    var machineName: String { "Machine" }
+
+    /// Use the registered type of the authored actions. A holder's Machine.Action
+    /// also carries deliveries and member turns.
+    var inputActionType: String {
+        if surface.isOwnPart, let actions = authoredHeader?.actions { return actions }
+        return directOwner ? "Action" : "\(machineName).Action"
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>,
-                         hasKey: Bool, valueStep: Bool) throws -> MacroCompilation {
+    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
-        surface.emitsValueStep = valueStep
+        surface.emitsValueStep = true
         surface.ownedMembers = members
         surface.memberSteps = Set(memberSteps)
         surface.memberActions = memberActions
-        surface.hasHolderKey = hasKey
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
@@ -662,7 +662,7 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The TLA+ name the compiler gave each State field whose name differs from its Swift name, such as `Init__2` for
-    /// a field `Init`. The State macro writes these into `fieldIdentities`, so the export and the State agree.
+    /// a field `Init`. The state record writes these into `fieldIdentities`, so the export and the State agree.
     package var authoredStateFormalNames: [(field: String, formal: String)] {
         api.variables.compactMap { field in
             let formal = program.layout.variables[field.id.ordinal].formalName
@@ -722,10 +722,13 @@ package enum SwiftBackend {
         if !compilation.hasMachine {
             return try emitter.assumptionMembers()
         }
-        var members = try emitter.machineMembers()
+        var domains: [DeclSyntax] = []
+        var members = try emitter.machineMembers(domains: &domains)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
+        if !compilation.surface.isOwnPart { members += domains }
         guard compilation.namespace else { return members }
         var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
+        if compilation.surface.isOwnPart { declarations += domains }
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
         if compilation.isSystemMember, !compilation.surface.isOwnPart {
@@ -768,7 +771,8 @@ package enum SwiftBackend {
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            conformance += emitter.heldStored() == nil ? ", SwiftTLA._HeldFields" : ", SwiftTLA._HeldMachine"
+            if !compilation.surface.isOwnPart { conformance += ", SwiftTLA._HeldFields" }
+            if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldMachine" }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             // The expansion host reparses the unformatted declaration. Each parsed

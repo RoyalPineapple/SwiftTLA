@@ -17,6 +17,9 @@ public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMac
 public protocol SystemMemberMachine: StateMachine {
     /// The author's model struct.
     associatedtype SystemModel
+    /// The first fixed predicate that requires an actual generated leaf value, if any.
+    @_documentation(visibility: internal)
+    static var _firstFixedAssumption: String? { get }
     /// The model's effect family, as `@Outputs` writes it, `NoWiredEffects`, or a wired model's passed-through
     /// effects. A wire names its effects here.
     associatedtype SystemEffects: WiredEffects
@@ -34,8 +37,6 @@ public protocol SystemMemberMachine: StateMachine {
     /// record (`_LinkedFormal.message`).
     @_documentation(visibility: internal)
     static func _systemFormalLabels(for action: Action) -> [String]
-    /// Deliver only to a checked wait slot of this particular machine.
-    func _systemReceiving(_ response: TransitionEffectObservation, address: LinkedReturnAddress) throws -> Self
     /// Generated identities and typed bindings for reusable checker evidence.
     /// A machine without the complete binding is always checked locally.
     @_documentation(visibility: internal)
@@ -141,11 +142,6 @@ extension SystemMemberMachine {
     public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
     public static func _ownedProjection(_: SystemModel) throws -> Self { throw SystemMachineError.memberMismatch }
 
-    /// The action `action` as a wire's delivery names it. A model whose actions a holding model cannot name has none.
-    @_documentation(visibility: internal)
-    public func _systemReceiving(_: TransitionEffectObservation, address _: LinkedReturnAddress) throws -> Self {
-        throw SystemMachineError.memberMismatch
-    }
     public static var _inputNames: [String: String] { [:] }
     public static var _embeddedPosition: (field: String, constant: String?)? { nil }
     public static var _embeddedLocals: [String: Bool] { [:] }
@@ -236,6 +232,13 @@ extension SystemMemberMachine {
 /// a Configuration supplies `_ConfiguredStarts`, and the model holding it builds that Configuration from its own.
 public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
     static func initialMachines() throws -> [Self]
+    static func _memberStarts(checking: inout _FixedConfiguration?) throws -> [Self]
+}
+
+extension UnconfiguredSystemMemberMachine {
+    public static func _memberStarts(checking _: inout _FixedConfiguration?) throws -> [Self] {
+        try initialMachines()
+    }
 }
 
 /// A process binding that must execute on the holder to reach its members.
@@ -244,10 +247,27 @@ public typealias SystemWholeTurn<Spec: SystemSpecification> = (
     binding: _BoundTurn<Spec.Action>, take: @Sendable (inout Spec.Model) throws -> Bool?
 )
 
+/// A configuration predicate of the holder itself. The checked declaration
+/// binds its getter to the holder, never to the box storing its own fields.
+@_documentation(visibility: internal)
+public typealias SystemAssumption<Model> = (name: String, holds: @Sendable (Model) -> Bool)
+
+/// A system's state filter is read on the whole authored value, independently of property selection.
+@_documentation(visibility: internal)
+public typealias SystemStateConstraint<Model> = (
+    name: String, observesSystem: Bool, holds: @Sendable (Model) throws -> Bool
+)
+
+/// A check on both endpoints of a complete step, after synchronous handlers finish.
+@_documentation(visibility: internal)
+public typealias SystemActionConstraint<Model> = (
+    name: String, observesSystem: Bool, allows: @Sendable (Model, Model) throws -> Bool
+)
+
 /// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
 public protocol SystemSpecification: Sendable {
     /// The author's system struct.
-    associatedtype Model
+    associatedtype Model: _HeldFields & Sendable where Model.HeldModel == Model
     /// The system's effects: one for each passed-through effect. A model holding the system wires them.
     associatedtype SystemEffects: WiredEffects
     /// The system's passed-through actions, as a model holding the system names them.
@@ -270,11 +290,29 @@ public protocol SystemSpecification: Sendable {
     static var name: String { get }
     /// The output of a request that left the system: `request`'s public name and values as a case of `Output`.
     static func output(_ request: TransitionEffectObservation) throws -> Output
+    /// Operations and fields on the enclosing value have no member slot.
+    static func _networkRoots(_ parts: SystemModels) throws -> [Model]
+    static func _receive(_ response: TransitionEffectObservation, address: LinkedReturnAddress, on model: inout Model) throws
+    static func _visitOwnerInputs(_ model: Model, _ visit: (Action) throws -> Void) throws
+    static func _ownerFinished(_ model: Model) -> Bool
+    static var _ownerInputs: [String: String] { get }
+    static var _ownerTurnCount: Int { get }
+    static var _ownerChecksDeadlock: Bool { get }
+    static func _ownAction(_ action: Action) -> OwnAction?
+    static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall
+    static func _ownerLabels(_ action: OwnAction) -> [String]
+    static func _ownerReplies(_ action: OwnAction) -> Bool
+    static func _ownerLocation(_ name: String) -> AuthoredBranchLocation?
+    static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>]
+    static func _ownerFields(_ model: Model) -> [(name: String, value: String)]
+    static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection
+    static var _ownerPosition: (field: String, constant: String?)? { get }
+    static var _ownerLocals: [String: Bool] { get }
     static var members: [SystemMember<Self>] { get }
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
-    /// Nil for a standalone own box. An empty family has a site but no binding.
+    /// An empty family has a site but no binding.
     static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { get }
     static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
@@ -295,6 +333,9 @@ public protocol SystemSpecification: Sendable {
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
     static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
+    static var _assumptions: [SystemAssumption<Model>] { get }
+    static var _stateConstraints: [SystemStateConstraint<Model>] { get }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { get }
     /// The built-in check that no queue holds more than its capacity, when the system has a wire.
     static var queueOverfill: Property? { get }
     /// The built-in check that every receiver takes the message at the front of its queue, when the system has a wire.
@@ -304,14 +345,14 @@ public protocol SystemSpecification: Sendable {
     /// Whether this declaration or any of its children needs network startup, even when a family is empty.
     static var _hasLinkedMembers: Bool { get }
     /// The complete owned start set. An empty set means that no start is possible.
-    static func _ownedInitialValues(configuration: Configuration) throws -> [Model]
+    static func _ownedInitialValues(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Model]
     /// The fixed settings of a target constructed by a refinement.
     static func _refinementConfiguration(of model: Model) -> Configuration
     /// A dictionary client may use the links supplied by its holder.
     static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>)
     /// Runs the author's method of the own action `action` on `model`.
     static func perform(_ action: OwnAction, on model: inout Model) throws
-    /// Each box's machine at the state that `model` holds: the own part, then each member, as `members` has the rest.
+    /// Each member's machine in declaration order.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model.
     static func _said(_ model: inout Model) -> [TransitionEffectObservation]
@@ -320,9 +361,28 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
+    public static func _networkRoots(_: SystemModels) throws -> [Model] { throw SystemMachineError.memberMismatch }
+    public static func _receive(_: TransitionEffectObservation, address _: LinkedReturnAddress, on _: inout Model) throws {
+        throw SystemMachineError.memberMismatch
+    }
+    public static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+    public static func _ownerFinished(_: Model) -> Bool { true }
+    public static var _ownerInputs: [String: String] { [:] }
+    public static var _ownerTurnCount: Int { 0 }
+    public static var _ownerChecksDeadlock: Bool { true }
+    public static func _ownAction(_ action: Action) -> OwnAction? { nil }
+    public static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall { throw SystemMachineError.memberMismatch }
+    public static func _ownerLabels(_ action: OwnAction) -> [String] { [] }
+    public static func _ownerReplies(_ action: OwnAction) -> Bool { false }
+    public static func _ownerLocation(_ name: String) -> AuthoredBranchLocation? { nil }
+    public static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] { [] }
+    public static func _ownerFields(_ model: Model) -> [(name: String, value: String)] { [] }
+    public static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection { try _nativeFormalProjection([]) }
+    public static var _ownerPosition: (field: String, constant: String?)? { nil }
+    public static var _ownerLocals: [String: Bool] { [:] }
     public static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>) {}
     public static var _hasLinkedMembers: Bool { false }
-    public static func _ownedInitialValues(configuration _: Configuration) throws -> [Model] {
+    public static func _ownedInitialValues(configuration _: Configuration, checking _: inout _FixedConfiguration?) throws -> [Model] {
         throw SystemMachineError.memberMismatch
     }
     public static func _mostSends(_: Action) -> [String: Int]? { nil }
@@ -336,7 +396,6 @@ extension SystemSpecification {
         if _AuthoredAssertions.live {
             result = try take(&model)
         } else {
-            // The own box has an empty body for a step that uses a member, so it has no assertion sites.
             // Report the first failing assertion at its authored line, including during handler replay.
             try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model) }
         }
@@ -353,20 +412,24 @@ extension SystemSpecification {
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
-    /// The public order is passthrough order, then argument order within each passthrough.
-    static func mapInputs<Value>(at states: [SystemMemberState],
-                                 _ value: (SystemPassthrough<Self>.Input, Action) -> Value) throws -> [Value] {
-        var result: [Value] = []
-        for passthrough in passthroughs {
-            guard let input = passthrough.input else { continue }
-            for action in try input.candidates(states[passthrough.member]) { result.append(value(input, action)) }
-        }
-        return result
-    }
-
-    static func visitInputs(at states: [SystemMemberState], configuration: SystemConfiguration,
-                            selected: Action? = nil, supplied: Bool = false,
+    /// Offer the holder's authored inputs before its members' passthroughs.
+    static func visitInputs(at models: SystemModels, selected: Action? = nil, supplied: Bool = false,
                             _ visit: (Action, SystemBoxEvent) throws -> Void) throws {
+        func offer(_ action: Action) throws {
+            guard let own = _ownAction(action) else { throw SystemMachineError.memberMismatch }
+            do {
+                try visitOwn(models, { try perform(own, on: &$0) }) { try visit(action, $0) }
+            } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                throw MachineActionEvaluationFailure(action: action, reason: reason)
+            }
+        }
+        if let selected, _ownAction(selected) != nil {
+            if supplied { return try offer(selected) }
+            return try _visitOwnerInputs(load(models)) { action in
+                if selected == action { try offer(action) }
+            }
+        }
+        if selected == nil, !_ownerInputs.isEmpty { try _visitOwnerInputs(load(models), offer) }
         for passthrough in passthroughs {
             guard let input = passthrough.input else { continue }
             if let selected, input.memberAction(selected) == nil { continue }
@@ -374,11 +437,11 @@ extension SystemSpecification {
             if supplied, let selected {
                 candidates = [selected]
             } else {
-                candidates = try input.candidates(states[passthrough.member])
+                candidates = try input.candidates(models.members[passthrough.member])
             }
             for action in candidates where selected == nil || action == selected {
                 do {
-                    try input.send(states, configuration, action) { try visit(action, $0) }
+                    try input.send(models.members, action) { try visit(action, $0) }
                 } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
                     throw MachineActionEvaluationFailure(action: action, reason: reason)
                 }
@@ -403,7 +466,7 @@ extension SystemSpecification {
                     try retireCopy(request, wires: wires, queues: &queues, outputs: &outputs)
                     continue
                 }
-                if let binding = _bindings.first(where: {
+                if made.box != members.count, let binding = _bindings.first(where: {
                     $0.box == made.box && request.baseName == LinkedDoorSend.effectName($0.requirement)
                 }) {
                     request = request.renamed(LinkedDoorSend.effectName(binding.target))
@@ -412,12 +475,16 @@ extension SystemSpecification {
                     request.address?.hops.insert(hop, at: 0)
                     request.retirement?.insert(hop, at: 0)
                     request.copyNumber = nil
-                    sender = members.firstIndex { $0.role == "self" } ?? members.count
+                    sender = members.count
                 }
                 if _requirements.contains(where: { request.baseName == LinkedDoorSend.effectName($0) }) {
                     outputs.append(request)
                     continue
                 }
+            }
+            if made.box == members.count && !LinkedDoorSend.isDoorMessage(request) {
+                outputs.append(request)
+                continue
             }
             let effect = request.baseName
             if let path = request.retirement {
@@ -452,12 +519,16 @@ extension SystemSpecification {
         return (queues, outputs)
     }
 
+    /// Rebind child storage on the holder that committed, including changes to child copies.
+    static func updatedOwner(_ owner: NetworkOwner?, _ members: [SystemMemberState],
+                             _ configuration: SystemConfiguration) throws -> NetworkOwner {
+        try NetworkOwner(load(SystemModels(members: members, configuration: configuration, owner: owner)))
+    }
+
     /// One run per choice on the whole authored value, with sends from the
     /// checked door that issued them. A refusal discards the entire attempt.
-    static func visitOwn(_ states: [SystemMemberState], _ configuration: SystemConfiguration,
-                         continuingOutput: Bool = false, _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
-        // The struct is built from the model's own Configuration too: its `let` fields and the members built from them.
-        let models = SystemModels(members: states, configuration: configuration)
+    static func visitOwn(_ models: SystemModels, continuingOutput: Bool = false,
+                         _ body: (inout Model) throws -> Void, _ visit: SystemBoxVisitor) throws {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: load(models), continuingOutput: continuingOutput, { model in
             try visit(.attempt)
@@ -474,8 +545,10 @@ extension SystemSpecification {
     @inline(__always)
     static func visitStored(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, _ visit: SystemBoxVisitor) throws {
         let stored = try store(next, into: models)
-        try absorb(made, into: stored) {
-            try visit($0.map { .step($0) } ?? .capacityRejected)
+        try absorb(made, into: stored) { step in
+            guard var step else { return try visit(.capacityRejected) }
+            step.owner = NetworkOwner(next)
+            try visit(.step(step))
         }
     }
 
@@ -494,13 +567,8 @@ extension SystemSpecification {
                 inside[box, default: []].append(.init(owner: request.owner.dropFirst(),
                                                     callerCopy: request.callerCopy, output: request.output))
             } else {
-                // A stateless parent can send from a handler without occupying a stored box.
-                let box = boxes.firstIndex { $0.role == "self" } ?? stored.count
-                guard request.callerCopy == nil, stored.indices.contains(box) || wires.contains(where: { $0.sender == box })
-                    || _requirements.contains(where: { request.output.baseName == LinkedDoorSend.effectName($0) }) else {
-                    throw SystemMachineError.requestInsideWiredMember
-                }
-                requests.append(SystemBoxRequest(box: box, request: request.output))
+                guard request.callerCopy == nil else { throw SystemMachineError.requestInsideWiredMember }
+                requests.append(SystemBoxRequest(box: boxes.count, request: request.output))
             }
         }
         let groups = inside.sorted { $0.key < $1.key }
@@ -521,18 +589,18 @@ extension SystemSpecification {
         try combine(0, stored, requests)
     }
 
-    /// `step` from `states` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
+    /// `step` from `models` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
     /// oldest first, also those the methods make in turn, or dropped when the method's case only breaks. One step for
     /// each way the methods run; none when a method refuses. What is left is the step's requests to route.
-    static func settle(_ step: SystemBoxStep, from states: [SystemMemberState], configuration: SystemConfiguration,
+    static func settle(_ step: SystemBoxStep, from models: SystemModels,
                        _ visit: SystemBoxVisitor) throws {
         let handlers = Self.handlers
         guard !handlers.isEmpty else { return try visit(.step(step)) }
-        try settle(step, from: states, configuration, handlers, [], visit)
+        try settle(step, from: models, handlers, [], visit)
     }
 
-    private static func settle(_ step: SystemBoxStep, from states: [SystemMemberState],
-                               _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>],
+    private static func settle(_ step: SystemBoxStep, from models: SystemModels,
+                               _ handlers: [SystemHandler<Self>],
                                _ taken: [HandlerInvocation], _ visit: SystemBoxVisitor) throws {
         var requests = step.requests
         guard let index = requests.firstIndex(where: { request in
@@ -543,32 +611,33 @@ extension SystemSpecification {
         guard !handler.dropped.contains(String(request.baseName)) else {
             var remaining = step
             remaining.requests = requests
-            return try settle(remaining, from: states, configuration, handlers, taken, visit)
+            return try settle(remaining, from: models, handlers, taken, visit)
         }
-        var current = states
+        var current = models.members
         for box in step.members { current[box.box] = box.member }
-        try handler.run(current, configuration, request) { event in
+        let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
+        try handler.run(parts, request) { event in
             guard case .step(let handled, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
                 return
             }
-            var changed = Dictionary(step.members.map { ($0.box, $0.member) }, uniquingKeysWith: { $1 })
-            for box in handled.members { changed[box.box] = box.member }
-            let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
-                requests: requests + handled.requests)
+            // A handler executes on the whole holder. Its store already includes
+            // every preceding change, including member insertions and removals.
+            var next = handled
+            next.requests = requests + handled.requests
             let observed = consumed.isEmpty ? taken : taken + consumed
-            try settle(next, from: states, configuration, handlers, observed, visit)
+            try settle(next, from: models, handlers, observed, visit)
         }
     }
 }
 
 /// The `@Outputs` method of an `@Owned` member: it takes each output of the member at `sender` inside the step that
-/// makes it, as a step of the model's own (box 0) on the whole model.
+/// makes it, on the whole holder.
 public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let sender: Int
     /// The outputs whose case of the method only breaks: they are dropped.
     let dropped: Set<String>
-    let run: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation, SystemBoxVisitor) throws -> Void
+    let run: @Sendable (SystemModels, TransitionEffectObservation, SystemBoxVisitor) throws -> Void
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
         copiesFrom sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
@@ -577,11 +646,11 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { states, configuration, message, visit in
+        run = { models, message, visit in
             guard let number = message.copyNumber else { throw SystemMachineError.memberMismatch }
             let output = try Sender._liveOutput(message)
             let id = MemberID<Sender.SystemModel>(number: number)
-            try Spec.visitOwn(states, configuration, continuingOutput: true, {
+            try Spec.visitOwn(models, continuingOutput: true, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location, copy: id.description)
                 try handler(&$0, output, id)
@@ -596,9 +665,9 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { states, configuration, message, visit in
+        run = { models, message, visit in
             let output = try Sender._liveOutput(message)
-            try Spec.visitOwn(states, configuration, continuingOutput: true, {
+            try Spec.visitOwn(models, continuingOutput: true, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location)
                 try handler(&$0, output)
@@ -610,6 +679,8 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
 public enum SystemMachineError: Error, Equatable, Sendable {
     /// A member's state is not of the member's model. A system always stores each member's own machine.
     case memberMismatch
+    /// No complete value exists on which to ask this authored fixed getter.
+    case noAssumptionReceiver(model: String, name: String)
     case unresolvedLink(String)
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
@@ -728,22 +799,26 @@ public struct SystemModels: Sendable {
     let members: [SystemMemberState]
     /// The model's own Configuration, which the author's struct holds in its `let` fields.
     let configuration: SystemConfiguration
+    let owner: NetworkOwner?
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
     let observed: (queues: [[TransitionEffectObservation]], wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
-    init(members: [SystemMemberState], configuration: SystemConfiguration) {
+    init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil) {
         self.members = members
         self.configuration = configuration
+        self.owner = owner
         observed = nil
     }
 
     /// The boxes and what a claim reads beside them.
-    init(members: [SystemMemberState], configuration: SystemConfiguration, queues: [[TransitionEffectObservation]],
+    init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
+         queues: [[TransitionEffectObservation]],
          wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool) {
         self.members = members
         self.configuration = configuration
+        self.owner = owner
         observed = (queues: queues, wires: wires, isIdle: isIdle)
     }
 
@@ -786,11 +861,11 @@ public struct SystemModels: Sendable {
         return try read(members[index].machine(as: Machine.self))
     }
 
-    /// The configured owner loads its own state and its members together, without rerunning its initializer.
+    /// The enclosing value retains its own control and settings while child machines advance.
     @_documentation(visibility: internal)
-    public func _ownMachine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
-        guard let owner = members.first else { throw SystemMachineError.memberMismatch }
-        return try owner.machine(as: Machine.self)
+    public func _root<Model>(as _: Model.Type) throws -> Model {
+        guard let model = owner?.value as? Model else { throw SystemMachineError.memberMismatch }
+        return model
     }
 
     /// Only the system loader can turn a linked door back into member storage.
@@ -819,6 +894,14 @@ extension SystemModels {
             Machine._bindCaller(&model, id: id)
             return model
         }
+    }
+
+    /// A linked copy takes its own step. Its enclosing box addresses the
+    /// outputs of that step with the copy's ID, including any supplied sends.
+    @_documentation(visibility: internal)
+    public func _linkedCopies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
+        -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
+        try mapCopies(index, as: Machine.self) { _, machine in try load(machine) }
     }
 
     @_documentation(visibility: internal)
@@ -909,6 +992,8 @@ struct SystemBoxRequest: Sendable {
 /// What one step of a system does to its boxes: the boxes after it, and the requests they made, in order. A member's
 /// step changes the member; a step of an own action changes the own part and the members it read or called.
 struct SystemBoxStep: Sendable {
+    /// Nil for a member-only change. The holder is never a member slot.
+    var owner: NetworkOwner?
     let members: [SystemBoxState]
     var requests: [SystemBoxRequest]
 
@@ -946,18 +1031,6 @@ extension MachineStep where M: SystemMemberMachine {
         if let reply { requests.append(reply) }
         return (try successor._systemStep().member, requests)
     }
-}
-
-private func visitBox<Spec: SystemSpecification, Machine: SystemMemberMachine>(
-    _: Spec.Type, _ states: [SystemMemberState], _ configuration: SystemConfiguration, box: Int, _: Machine.Type,
-    for action: Machine.Action, _ visit: SystemBoxVisitor
-) throws {
-    if let own = action as? Spec.OwnAction {
-        return try Spec.visitOwn(states, configuration, { try Spec.perform(own, on: &$0) }, visit)
-    }
-    try states[box].machine(as: Machine.self).visitInputBox(action, box: box, replacing: {
-        SystemMemberStep(member: SystemMemberState($0), requests: $1)
-    }, visit)
 }
 
 extension SystemMemberMachine {
@@ -1018,12 +1091,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member's claims by their Swift names under its role: `phone.paired`.
     let claimSwiftNames: [Spec.Property: String]
     /// The member's starts, for the Configuration of the model holding it.
-    let initial: @Sendable (Spec.Configuration) throws -> [SystemMemberState]
+    let initial: @Sendable (Spec.Configuration, inout _FixedConfiguration?) throws -> [SystemMemberState]
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
+    let stateConstraintNames: [String]
+    let actionConstraintNames: [String]
+    let allowsStep: (@Sendable (SystemMemberState, SystemMemberState) throws -> Bool)?
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
-        -> [Spec.Property: TemporalCondition<TemporalPredicate>]
+        -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>]
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
@@ -1138,7 +1214,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
-        initial = { _ in
+        initial = { _, _ in
             // The empty dictionary still declares the type the holder can insert.
             if boundClient(SystemLinkReference.supplied) {
                 _ = try starts()
@@ -1165,14 +1241,35 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return Machine.Property.allCases.filter(reached.contains).map(property)
         }
+        stateConstraintNames = Machine.stateConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        if Machine.hasActionConstraint {
+            allowsStep = { before, after in
+                // The two rosters are sorted by ID. Only a surviving copy has a pair of endpoints.
+                var next = 0
+                for old in before.copies {
+                    while next < after.copies.count && after.copies[next].number < old.number { next += 1 }
+                    guard next < after.copies.count else { break }
+                    guard old.number == after.copies[next].number else { continue }
+                    guard let source = old.machine as? Machine, let target = after.copies[next].machine as? Machine else {
+                        throw SystemMachineError.memberMismatch
+                    }
+                    if try !source.satisfiesActionConstraint(to: target) { return false }
+                    next += 1
+                }
+                return true
+            }
+        } else {
+            allowsStep = nil
+        }
         holdsConstraints = { state in
             try state.copies(as: Machine.self).allSatisfy {
-                try $0.machine.assumptionsHold() && $0.machine.satisfiesStateConstraint()
+                try $0.machine.satisfiesStateConstraint()
             }
         }
         temporal = { _, checking, _ in
             let selected = own(checking)
-            guard try selected.isEmpty || (starts().first?.temporalProperties(checking: selected).isEmpty ?? true) else {
+            guard try selected.isEmpty || (starts().first?._temporalBindings(checking: selected).isEmpty ?? true) else {
                 throw SystemMachineError.copiesNotBuilt(role, "temporal claims of copies")
             }
             return [:]
@@ -1322,7 +1419,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { _ in try Machine.initialMachines() }, linked: linked,
+        self.init(Machine.self, role: role, starts: { _, checking in try Machine._memberStarts(checking: &checking) }, linked: linked,
             action: action, memberAction: memberAction, property: property)
     }
 
@@ -1335,13 +1432,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { try Machine.initialMachines(configuration: configuration($0)) },
+        self.init(Machine.self, role: role, starts: { settings, checking in
+                try Machine._memberStarts(configuration: configuration(settings), checking: &checking)
+            },
             linked: linked, action: action, memberAction: memberAction, property: property)
     }
 
     private init<Machine: SystemMemberMachine>(
         _: Machine.Type, role: String,
-        starts: @escaping @Sendable (Spec.Configuration) throws -> [Machine], linked: Bool,
+        starts: @escaping @Sendable (Spec.Configuration, inout _FixedConfiguration?) throws -> [Machine], linked: Bool,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -1385,8 +1484,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
-        initial = { configuration in
-            try starts(configuration).map { SystemMemberState(try $0._systemStep().member) }
+        initial = { configuration, checking in
+            let alternatives = try starts(configuration, &checking)
+            try checking?.checkLeaf(alternatives)
+            return try alternatives.map { SystemMemberState(try $0._systemStep().member) }
         }
         violated = { state, checking, level in
             let selected = own(checking)
@@ -1398,19 +1499,28 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             guard !selected.isEmpty else { return [] }
             return try state.machine(as: Machine.self).matchedReachabilityProperties(checking: selected).map(property)
         }
+        stateConstraintNames = Machine.stateConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        if Machine.hasActionConstraint {
+            allowsStep = { before, after in
+                try before.machine(as: Machine.self).satisfiesActionConstraint(to: after.machine(as: Machine.self))
+            }
+        } else {
+            allowsStep = nil
+        }
         holdsConstraints = { state in
             let machine = try state.machine(as: Machine.self)
-            return try machine.assumptionsHold() && machine.satisfiesStateConstraint()
+            return try machine.satisfiesStateConstraint()
         }
         temporal = { state, checking, index in
             let selected = own(checking)
             guard !selected.isEmpty else { return [:] }
-            var result: [Spec.Property: TemporalCondition<TemporalPredicate>] = [:]
-            for (claim, condition) in try state.machine(as: Machine.self).temporalProperties(checking: selected) {
-                result[property(claim)] = condition.map { predicate -> TemporalPredicate in
-                    { current, next in
-                        try predicate(current.members[index].machine(as: Machine.self).snapshot,
-                            next.members[index].machine(as: Machine.self).snapshot)
+            var result: [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
+            for (claim, condition) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
+                result[property(claim)] = condition.map { leaf -> _TemporalPredicate<SystemSnapshot> in
+                    leaf.project { start, end in
+                        (try start.members[index].machine(as: Machine.self).snapshot,
+                         try end.members[index].machine(as: Machine.self).snapshot)
                     }
                 }
             }
@@ -1449,21 +1559,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         projection = { state, layout in
             let machine = try state.machine(as: Machine.self)
             if layout != .flat {
-                if role == "self" {
-                    if layout == .exported {
-                        // Keep the root's native counters and locals. The composed export
-                        // stores the holder's outputs only in their destinations.
-                        if Machine.SystemEffects.self != NoWiredEffects.self {
-                            var sink = _NativeProjectionCollector(omittingHolderOutputs: true)
-                            if try machine._visitFormalProjection(of: machine.snapshot, into: &sink) {
-                                return try sink.projection().entries
-                            }
-                        }
-                        return try machine.exportedProjection(of: machine.snapshot).entries
-                    }
-                    guard case .record(let own) = try machine.embeddedFields() else { throw SystemMachineError.memberMismatch }
-                    return try own.fields.map { try layout.entry($0.name, value: $0.value) }
-                }
                 return [try layout.entry(role, value: machine.exportedRecord())]
             }
             return try machine.formalProjection(of: machine.snapshot).entries.map { entry in
@@ -1550,11 +1645,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let capacity: Int
     let delivery: Spec.Action
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
-    let deliver: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation, SystemBoxVisitor) throws -> Void
+    let deliver: @Sendable (SystemModels, TransitionEffectObservation, SystemBoxVisitor) throws -> Void
 
     /// The receiver's steps that take the message at the front of the queue, `front`. None when the queue is empty or
     /// the receiver refuses the message.
-    func visitReceiver(_ members: [SystemMemberState], configuration: SystemConfiguration, front: TransitionEffectObservation?,
+    func visitReceiver(_ models: SystemModels, front: TransitionEffectObservation?,
                        _ visit: SystemBoxVisitor) throws {
         guard let front else { return }
         if carried == nil, let address = front.address {
@@ -1566,10 +1661,10 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             case .retire: return try visit(.step(SystemBoxStep(members: [], requests: [])))
             case .resume:
                 guard let boxes else { throw SystemMachineError.memberMismatch }
-                return try visit(.step(SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], members: members)))
+                return try visit(.step(SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], models: models)))
             }
         }
-        try deliver(members, configuration, front) { event in
+        try deliver(models, front) { event in
             guard let address = front.address, case .step(let result, let branch, let taken, let nested) = event else { return try visit(event) }
             var requests = result.requests
             guard let last = requests.popLast(), last.request.baseName == "_return_" + address.operation else {
@@ -1592,10 +1687,10 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { _, _, _, _ in throw SystemMachineError.memberMismatch }
+        deliver = { _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
-    /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
+    /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
         sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action
@@ -1606,7 +1701,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { states, configuration, message, visit in
+        deliver = { models, message, visit in
+            let states = models.members
             let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             _ = try Receiver._systemFormalCall(for: action)
             if let copy {
@@ -1620,12 +1716,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             }
             let machine = try states[receiver].machine(as: Receiver.self)
             guard try machine.actionCandidates().contains(action) else { return }
-            try visitBox(Spec.self, states, configuration, box: receiver, Receiver.self, for: action, visit)
+            try machine.visitInputBox(action, box: receiver, replacing: {
+                SystemMemberStep(member: SystemMemberState($0), requests: $1)
+            }, visit)
         }
     }
 
     /// The wire from every output of the member at `sender` to the model's `@Outputs` method: `handler` runs the
-    /// method on the whole model with the output as the member's typed `Output`, as a step of the model's own (box 0).
+    /// method on the whole model with the output as the member's typed `Output`, inside the same authored turn.
     public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
@@ -1637,9 +1735,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { states, configuration, message, visit in
+        deliver = { models, message, visit in
             let output = try Sender._liveOutput(message)
-            try Spec.visitOwn(states, configuration, {
+            try Spec.visitOwn(models, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,
                                      location: location)
                 try handler(&$0, output)
@@ -1652,7 +1750,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 /// a member that leaves the system. Neither waits in a queue.
 public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
     struct Input: Sendable {
-        let send: @Sendable ([SystemMemberState], SystemConfiguration, Spec.Action, SystemBoxVisitor) throws -> Void
+        let send: @Sendable ([SystemMemberState], Spec.Action, SystemBoxVisitor) throws -> Void
         let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
         let memberAction: @Sendable (Spec.Action) -> (any Hashable & Sendable)?
         /// The member's arguments of the system's action, for its formal call. Nil for another action.
@@ -1685,9 +1783,11 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         effect = nil
         let own = entry.action, system = action(own)
         let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0) == own ? own : nil }
-        input = Input(send: { states, configuration, action, visit in
+        input = Input(send: { states, action, visit in
             guard selected(action) != nil else { throw SystemMachineError.memberMismatch }
-            try visitBox(Spec.self, states, configuration, box: member, Machine.self, for: own, visit)
+            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, replacing: {
+                SystemMemberStep(member: SystemMemberState($0), requests: $1)
+            }, visit)
         }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
             sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
             sentLabels: { action in selected(action).map(Machine._systemFormalLabels) },
@@ -1709,9 +1809,11 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             try machine.actionCandidates().filter(matches)
         }
         let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0).flatMap { matches($0) ? $0 : nil } }
-        input = Input(send: { states, configuration, sent, visit in
+        input = Input(send: { states, sent, visit in
             guard let own = selected(sent) else { throw SystemMachineError.memberMismatch }
-            try visitBox(Spec.self, states, configuration, box: member, Machine.self, for: own, visit)
+            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, replacing: {
+                SystemMemberStep(member: SystemMemberState($0), requests: $1)
+            }, visit)
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)
         }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
@@ -1747,10 +1849,13 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
+        case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
-        case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
-        /// One formula for each id. The model gives the ids, as a report shows them, and they never change.
-        case temporalPerId(@Sendable (Spec.Model) throws -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
+        case temporal(TemporalCondition<_TemporalScope>, (@Sendable (Spec.Model) -> [any Sendable])?,
+                      @Sendable (Spec.Model) throws -> TemporalProperty)
+        /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
+        case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model) throws
+            -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
         case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, any _RefinementVisitor<SystemMachine<Spec>>) throws -> Void)
     }
 
@@ -1764,23 +1869,37 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds), observesSystem: observesSystem)
     }
 
+    /// The getter reads the destination with the complete source bound as `previous`. A field read
+    /// does not probe any other enabled turn at either end of the move.
+    public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: Bool,
+                            _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self where Spec.Model: Sendable {
+        Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after in
+            try _authoredMove(from: before, to: after, load: { snapshot in
+                try SystemMachine<Spec>.model(at: snapshot, observing: observesSystem)
+            }, holds)
+        }, observesSystem: observesSystem)
+    }
+
     public static func reachable(_ property: Spec.Property, name: String, observesSystem: Bool = true,
                                  _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .reachable(holds), observesSystem: observesSystem)
     }
 
-    /// The formula's shape must be the same at every state; its conditions read the state.
-    public static func temporal(_ property: Spec.Property, name: String,
+    /// The checked shape binds the getter without asking it for an initial truth value.
+    public static func temporal(_ property: Spec.Property, name: String, observesSystem: Bool = true,
+                                shape: TemporalCondition<_TemporalScope>,
+                                selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil,
                                 _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
-        Self(property: property, name: name, kind: .temporal(formula))
+        Self(property: property, name: name, kind: .temporal(shape, selections, formula), observesSystem: observesSystem)
     }
 
     /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.
     public static func temporal<Key: Hashable & Sendable>(
-        _ property: Spec.Property, name: String, eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
+        _ property: Spec.Property, name: String, observesSystem: Bool = true,
+        eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
         _ holds: @escaping @Sendable (Spec.Model) throws -> TotalMap<Key, Bool>
     ) -> Self {
-        Self(property: property, name: name, kind: .temporalPerId { model in
+        Self(property: property, name: name, kind: .temporalPerId(word(false).map { _ in .state }, { model in
             let keys = try holds(model).keys
             return _claimIds(keys).map { key in
                 (id: _reportValue(key), formula: { model in
@@ -1789,6 +1908,6 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
                     return word(current[key])
                 })
             }
-        })
+        }), observesSystem: observesSystem)
     }
 }

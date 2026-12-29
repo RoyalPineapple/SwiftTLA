@@ -25,6 +25,7 @@ struct SwiftEmitter {
     let stateMemberNames: [VariableID: String]
     let zeroBasedStateFields: Set<VariableID>
 
+    let ownerQueries: Bool
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]
@@ -44,6 +45,8 @@ struct SwiftEmitter {
     private final class SharedFunctions {
         var names: [String: String] = [:]
         var declarations: [String] = []
+        var ownerWriters: [String] = []
+        var declarationCount: Int { declarations.count + ownerWriters.count }
         var plans: [ResolvedFunctionID: SwiftLowering] = [:]
         var requestedOperators: Set<ResolvedFunctionID> = []
         var pendingOperators: [ResolvedFunctionID] = []
@@ -82,15 +85,16 @@ struct SwiftEmitter {
         "\(model.machineTypeName).\(sharedFunctionName(prefix, signature: signature))"
     }
 
-    private func sharedFunctionName(_ prefix: String, signature: String) -> String {
+    private func sharedFunctionName(_ prefix: String, signature: String, writer: Bool = false) -> String {
         if let name = shared.names[signature] { return name }
-        let name = "\(prefix)\(shared.declarations.count)"
+        let name = "\(prefix)\(shared.declarationCount)"
         shared.names[signature] = name
-        shared.declarations.append("private static func \(name)\(signature)")
+        let function = "private static func \(name)\(signature)"
+        if writer { appendWriter(function) } else { shared.declarations.append(function) }
         return name
     }
 
-    func formalValue(_ value: String, type: CompiledValueType, receiver: String? = nil) throws -> String {
+    func formalValue(_ value: String, type: CompiledValueType) throws -> String {
         switch type {
         // The initialization verifier reads the control-location switch at the failure site.
         case .int, .bool, .string, .modelValue, .controlLocation, .unknown:
@@ -103,41 +107,48 @@ struct SwiftEmitter {
         } else {
             let body = try formalValueExpression("value", type: type)
             project = try sharedFunctionName("_nativeFormalValue", signature:
-                "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }")
+                "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }", writer: true)
             shared.projections[type] = project
         }
-        return "try \(receiver ?? model.machineTypeName).\(project)(\(value))"
+        return "try \(writerHome).\(project)(\(value))"
+    }
+
+    /// One set of typed sink functions for the model and its snapshot.
+    private var writerHome: String { model.surface.isOwnPart ? model.typeName : model.machineTypeName }
+
+    private func appendWriter(_ declaration: String) {
+        if model.surface.isOwnPart { shared.ownerWriters.append(declaration) } else { shared.declarations.append(declaration) }
     }
 
     /// The generated formal visit of one type, shared by the state walk and VIEW values.
     /// `body` reads `value` and writes to `out`; it may request visits of component types first.
     func sharedFormalVisit(_ type: CompiledValueType, body: () throws -> String) throws -> String {
-        if let prior = shared.formalVisits[type] { return "\(model.machineTypeName).\(prior)" }
+        if let prior = shared.formalVisits[type] { return "\(writerHome).\(prior)" }
         let content = try body()
         let input = try swiftType(type)
         var sink = "__SwiftTLAProjectionSink"
         while input.contains(sink) { sink += "_" }
-        let name = "_nativeFormalVisit\(shared.declarations.count)"
+        let name = "_nativeFormalVisit\(shared.declarationCount)"
         shared.formalVisits[type] = name
-        shared.declarations.append("""
+        appendWriter("""
         private static func \(name)<\(sink): SwiftTLA._NativeProjectionSink>(_ value: \(input), _ out: inout \(sink)) throws {
         \(content)
         }
         """)
-        return "\(model.machineTypeName).\(name)"
+        return "\(writerHome).\(name)"
     }
 
-    /// A private static constant of the machine, shared by every use of the same initializer.
+    /// A private static constant of the projection, shared by every use of the same initializer.
     func sharedConstant(_ prefix: String, type: String, value: String) -> String {
         let signature = "let: \(type) = \(value)"
-        if let name = shared.names[signature] { return "\(model.machineTypeName).\(name)" }
-        let name = "\(prefix)\(shared.declarations.count)"
+        if let name = shared.names[signature] { return "\(writerHome).\(name)" }
+        let name = "\(prefix)\(shared.declarationCount)"
         shared.names[signature] = name
-        // A generic type has no static stored properties; a generic machine computes its constants.
-        shared.declarations.append(program.typeParameters.isEmpty
+        // A generic type has no static stored properties; a generic declaration computes its constants.
+        appendWriter(program.typeParameters.isEmpty
             ? "private static let \(name): \(type) = \(value)"
             : "private static var \(name): \(type) { \(value) }")
-        return "\(model.machineTypeName).\(name)"
+        return "\(writerHome).\(name)"
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
@@ -170,7 +181,8 @@ struct SwiftEmitter {
     private var nextMembershipPredicate = 0
     var sourceNominalPrefix: String?
 
-    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) {
+    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil, ownerQueries: Bool = false) {
+        self.ownerQueries = ownerQueries
         self.model = model
         let program = model.program
         let properties = program.layout.properties
@@ -390,28 +402,30 @@ struct SwiftEmitter {
         }
     }
 
-    func materializedSnapshotValue(_ id: VariableID, type: CompiledValueType) throws -> String {
-        guard case .stringKeyedDictionary = stateProjection(id), let field = stateMemberNames[id],
-              case .dictionary(_, let element) = type else {
-            return try formalValue(stateValue(id, prefix: "snapshot."), type: type, receiver: "Self")
-        }
-        // The typed state read is useful for computation. A materialized projection can apply the
-        // same NFC conversion as it builds the formal function, skipping the intermediate dictionary.
-        let key = "SwiftTLA._nativeFormalString(SwiftTLA._NativeString(sourceString: entry.key).formalString)"
-        let body = try formalDictionaryValueExpression("value", key: key, element: element)
-        let valueType = try swiftType(element)
-        let project = sharedFunctionName("_nativeFormalValue", signature:
-            "(_ value: [\(nativeStringType): \(valueType)]) throws -> SwiftTLA.TLAValue { return \(body) }")
-        return "try Self.\(project)(snapshot.state.\(field))"
-    }
+    /// Owned conditions read the holder's authored fields and continuation directly.
+    var readsOwnedValue: Bool { model.directOwner }
 
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
-        guard !prefix.isEmpty, let field = stateMemberNames[id] else { return prefix + variable(id) }
+        guard !prefix.isEmpty else { return variable(id) }
+        guard let field = stateMemberNames[id] else {
+            if readsOwnedValue {
+                guard let value = heldControl(program.layout.variables[id.ordinal], on: String(prefix.dropLast())) else {
+                    throw unsupported("a projected holder variable without authored storage")
+                }
+                return value
+            }
+            return prefix + variable(id)
+        }
         if let scope = stateProjectionScopes.last(where: { $0.snapshot == prefix }), needsStateProjection(id) {
             scope.reads.insert(id)
             return "(try \(scope.name)\(id.ordinal)())"
         }
-        return try nativeStateValue(id, from: prefix + "state." + field)
+        return try projectedField(id, field: field, prefix: prefix)
+    }
+
+    private func projectedField(_ id: VariableID, field: String, prefix: String) throws -> String {
+        let enclosingState = readsOwnedValue ? prefix : prefix + "state."
+        return try nativeStateValue(id, from: enclosingState + field)
     }
 
     /// The projected state variables one evaluation of one immutable snapshot reads.
@@ -443,7 +457,7 @@ struct SwiftEmitter {
     func stateProjectionDeclarations(_ scope: StateProjectionScope) throws -> [String] {
         try scope.reads.sorted { $0.ordinal < $1.ordinal }.map { id in
             try cachedBinding(named: scope.name + String(id.ordinal), type: program.variableTypes[id]!,
-                value: nativeStateValue(id, from: scope.snapshot + "state." + stateMemberNames[id]!))
+                value: projectedField(id, field: stateMemberNames[id]!, prefix: scope.snapshot))
         }
     }
 
@@ -1246,6 +1260,10 @@ struct SwiftEmitter {
             return fragments.insert(source)
         }
         return source
+    }
+
+    func ownerWriterDeclarations() throws -> [DeclSyntax] {
+        try shared.ownerWriters.flatMap(nativeDeclarations)
     }
 
     func sharedHelperDeclarations() throws -> [DeclSyntax] {

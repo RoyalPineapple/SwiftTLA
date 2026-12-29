@@ -5,27 +5,126 @@ import SwiftTLACheckedModel
 import SwiftTLACompilerStack
 
 extension Gate {
-    /// An attached macro receives one declaration. Swift does not supply the declarations of
-    /// adjacent types, sibling models, output enums or imported libraries to that callback.
+    /// The closed owner includes synchronous calls and the handlers they trigger.
+    /// A stored assertion can fail after Swift has returned. Keep the whole attempt
+    /// private whenever the selected operation could produce one.
+    static func inputCommitments(_ model: Model) -> [(name: String, inPlace: Bool)] {
+        func local(_ field: Model.Field.Storage) -> Bool {
+            switch field {
+            case .linked, .queue: false
+            case .owned(let parts): parts.allSatisfy(local)
+            case .state, .position, .carried, .effects: true
+            }
+        }
+        let closed = model.pools.isEmpty && model.fields.allSatisfy { local($0.storage) }
+        let authored = authoredSteps(of: model)
+        let turns = Set(model.processes.flatMap(\.steps))
+        var order: [String] = []
+        var safe: [String: Bool] = [:]
+        for index in model.actions.indices where !turns.contains(index) {
+            let action = model.actions[index]
+            let name = action.name.unescapedSwift
+            if safe[name] == nil { order.append(name) }
+            safe[name] = (safe[name] ?? closed)
+                && action.body.allSatisfy { $0.assertionSites.isEmpty }
+                && StmtReader.firstRequest(in: action.body) == nil
+                && !StmtReader.picks(action.body)
+                && StmtReader.canRunInPlace(authored(action.body))
+        }
+        return order.map { ($0, safe[$0] == true) }
+    }
+
+    private static func authoredSteps(of model: Model) -> ([Stmt]) -> [Stmt] {
+        // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
+        // the author's struct's, so a refusal after it still leaves the struct unchanged.
+        let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+        func authored(_ body: [Stmt]) -> [Stmt] {
+            guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+            return Array(body.dropFirst())
+        }
+        return authored
+    }
+
+    /// The process and site ordinals are local to the defining role. The action
+    /// index addresses the checked body, including calls and synchronous handlers.
+    package struct OwnerSite: Sendable {
+        package let path: [Int]
+        package let process: Int
+        package let ordinal: Int
+        package let action: Int
+    }
+
+    /// The checked step spelling is used only for source selection and for
+    /// emitting a Swift case. The site and path uniquely identify the operation.
+    package struct EnabledSite: Sendable {
+        package let name: String
+        package let site: OwnerSite
+        package let handles: [String]
+        package let ownBox: Bool
+
+        package var qualified: String { (handles + [name]).joined(separator: ".") }
+    }
+
+    /// Only a resolved owner carries operation addresses. A detached storage
+    /// signature cannot supply an executable site.
     package struct DeclarationResult: Sendable {
+        fileprivate var inputs: Range<Int>?
+        package fileprivate(set) var sites: [OwnerSite] = []
+        package fileprivate(set) var enabledSites: [EnabledSite] = []
+
+        mutating func bindSites(of member: Member, local: [OwnerSite]) {
+            inputs = 0..<member.authored
+            sites = local
+            enabledSites = member.enabledSites
+            queriedSites = member.queriedSites
+        }
+
+        /// The owner presentation excludes a method that reads an owned site,
+        /// just as it excludes a method that reads the corresponding member.
+        package var heldQueryUsers: Set<String> {
+            guard let body = resolvedOwner ?? model else { return [] }
+            let carried = Set(queriedSites.filter { !$0.site.path.isEmpty }.map { $0.site.action })
+            guard !carried.isEmpty else { return [] }
+            let inputs = authoredInputs ?? []
+            let helpers = body.helpers.filter { !$0.value.queriedActions.isDisjoint(with: carried) }
+            let operations = (inputs + turnActions.map { body.actions[$0] }).filter {
+                !$0.queriedActions.isDisjoint(with: carried)
+            }
+            return Set(operations.map { $0.name.unescapedSwift } + helpers.map { $0.name.unescapedSwift })
+        }
+
+        package fileprivate(set) var queriedSites: [EnabledSite] = []
+
+        /// Preserve the process reader's order, even when two sites use one method.
+        package var turnActions: [Int] { sites.map(\.action) }
+
+        /// Only declared inputs belong to the owner. Appended child operations
+        /// keep their own domains and do not supply a public overload here.
+        package var authoredInputs: [Model.Action]? {
+            guard let body = resolvedOwner ?? model, let inputs else { return nil }
+            return inputs.map { body.actions[$0] }
+        }
         package let header: ModelHeader?
         package let model: Model?
+        package var inputCommitments: [(name: String, inPlace: Bool)] = []
+        package var effects: OperationEffects?
         /// Methods selected by the same library read that checked the model, including transitive calls.
         package var libraryBodies: [String: String] = [:]
         /// The model read with calls on types from other files as placeholders (`ExprReader.opaqueTypeCalls`), when
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
         fileprivate var shapeModel: Model?
-        /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
-        fileprivate var shapeIsWhole = false
-        /// The most each step sends on each link, when the read judged the model (`ModelReader.Read.mostSends`).
-        package var mostSends: [String: [String: Int]] = [:]
+        /// Storage compatibility alone is safe to retain for an awaiting
+        /// continuation. It supplies neither an action body nor a write proof.
+        fileprivate var continuationFits = false
+        /// A local storage surface keeps the checked owner's operation and field IDs.
+        /// Its own storage ordinals belong only to the generated layout.
+        package private(set) var resolvedOwner: Model?
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
         package var inPlaceSteps: Set<String> {
-            if let ownPartSteps { return ownPartSteps.inPlace }
-            return stepsInPlace(picking: false)
+            stepsInPlace(picking: false)
         }
 
         /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
@@ -36,7 +135,7 @@ extension Gate {
         /// Any input may be called synchronously by a holder. Unlike pickingSteps,
         /// this must include bodies whose writes need isolation on refusal.
         package var choosingInputs: Set<String>? {
-            guard let checked = model ?? shapeModel else { return nil }
+            guard let checked = model ?? resolvedOwner ?? shapeModel else { return nil }
             let turns = Set(processes.flatMap(\.steps))
             return Set(checked.actions.indices.compactMap { index in
                 let action = checked.actions[index]
@@ -47,20 +146,14 @@ extension Gate {
         /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
         /// that make none.
         private func stepsInPlace(picking: Bool) -> Set<String> {
-            guard let model = model ?? shapeModel else { return [] }
+            guard let model = model ?? resolvedOwner ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
-            // the author's struct's, so a refusal after it still leaves the struct unchanged.
-            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
-            func authored(_ body: [Stmt]) -> [Stmt] {
-                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
-                return Array(body.dropFirst())
-            }
+            let authored = Gate.authoredSteps(of: model)
             return Set(methods.compactMap { name, actions in
                 actions.contains { StmtReader.picks($0.body) } == picking
                     && actions.allSatisfy { action in
                         let body = authored(action.body)
-                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil)
+                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil && resolvedOwner == nil)
                     } ? name : nil
             })
         }
@@ -69,8 +162,7 @@ extension Gate {
         /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
         /// stutter, no step: it changes nothing a check can see.
         package var stillSteps: Set<String> {
-            if let ownPartSteps { return ownPartSteps.still }
-            guard let model = model ?? shapeModel else { return [] }
+            guard let model = model ?? resolvedOwner ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
             let positions = Set(model.fields.indices.filter { model.fields[$0].storage == .position }.map(FieldID.init))
@@ -92,16 +184,12 @@ extension Gate {
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
-        /// The own part of a model with members takes the steps of its process from the whole model, which reads them
-        /// with their member calls: a step that calls a member runs in place on the whole struct, as the whole model's
-        /// reading says (`forOwnPart`).
-        package var ownPartSteps: (inPlace: Set<String>, still: Set<String>)?
         /// For each method that sends nothing and writes only the author's own stored fields and its outputs, the names of
         /// the fields it may write. A turn of one that leaves its process where it stood is a stutter exactly when those
         /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
         /// said (`stillSteps` need no comparison).
         package var writtenFields: [String: Set<String>] {
-            guard let model = model ?? (shapeIsWhole ? shapeModel : nil) else { return [:] }
+            guard let model = model ?? resolvedOwner else { return [:] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
             func writes(_ body: [Stmt]) -> Set<FieldID>? {
@@ -141,7 +229,19 @@ extension Gate {
         /// The model's own processes in reading order.
         package var processes: [Model.Process]
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
-        package let receivers: [SyntaxIdentifier: String]
+        let receivers: [Int: String]
+
+        /// Rebind only the exact receivers checked by the authoring pass, never every use of a service name.
+        package func receiverIDs(in declaration: StructDeclSyntax) -> Set<SyntaxIdentifier> {
+            let start = declaration.positionAfterSkippingLeadingTrivia
+            return Set(receivers.compactMap { offset, spelling in
+                let location = start.advanced(by: offset)
+                guard let token = declaration.token(at: location), token.positionAfterSkippingLeadingTrivia == location,
+                      (token.identifier?.name ?? token.text) == spelling else { return nil }
+                return token.id
+            })
+        }
+
         package var witnessServices: Set<String> { Set(receivers.values) }
         package let procedureNames: Set<String>
         /// Header spellings for the async twins, even when a step body refers to a sibling.
@@ -157,35 +257,62 @@ extension Gate {
         /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
         package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 
-        /// The own view omits member declarations and system claims. Preserve the
-        /// process resolved against the complete host, but use the view's own
-        /// declaration ordinals and storage layout.
-        package func forOwnPart(_ view: StructDeclSyntax, memberSteps: [String] = []) throws(HeaderError) -> Self? {
-            guard header?.processes.isEmpty == false else { return nil }
-            var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
-                procedureNames: procedureNames,
-                stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
-                diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
-            own.serviceSteps = serviceSteps
-            // The whole model is often not read alone (its members' types are in other files), so the view's reading
-            // says which steps run in place. A step that calls a member is empty in the view: it runs in place on the
-            // whole struct, and it is still only where the whole model's reading says so.
-            let reading = Gate.check(declaration: view)
-            let blanked = Set(memberSteps)
-            // The whole model's reading leaves a step that calls a member unresolved, so it takes the step to ask whether
-            // an action is enabled. Such a step cannot (`WiredSystemSyntax`, which refuses `isEnabled` beside it).
-            for process in own.processes.indices {
-                guard var plan = own.processes[process].plan else { continue }
-                for turn in plan.turns.indices where blanked.contains(plan.turns[turn].name) {
-                    plan.turns[turn].asksEnabledness = false
-                }
-                own.processes[process].plan = plan
+        /// Rebind the native field layout to the checked owner. Removed members shift property
+        /// ordinals and a generated return in a placeholder step can shift subsequent method keys.
+        /// The original action domains, process plans and facts about writes stay on the owner.
+        package func nativeSurface(
+            of declaration: StructDeclSyntax, keeping ordinals: [Int], in view: StructDeclSyntax, memberSteps: [String]
+        ) throws(HeaderError) -> Self {
+            guard let header else {
+                throw HeaderError(message: "Resolve the holder with its members before generating its storage.", source: declaration.name)
             }
-            own.ownPartSteps = (inPlaceSteps.union(reading.inPlaceSteps),
-                                stillSteps.union(reading.stillSteps.subtracting(blanked)))
-            own.shapeModel = reading.model ?? reading.shapeModel
-            own.shapeIsWhole = reading.model != nil
-            return own
+            let original = Array(declaration.memberBlock.members)
+            guard ordinals.count == view.memberBlock.members.count else {
+                throw HeaderError(message: "The holder's storage layout lost its declaration map.", source: declaration.name)
+            }
+            var inputs = header.inputs
+            inputs.actions = [:]
+            inputs.otherParameters = [:]
+            var checks: [Int: CheckingDeclaration] = [:]
+            var indices: [Int: Int] = [:]
+            var refinements: [Int: RefinementDeclaration] = [:]
+            for (index, pair) in zip(ordinals, view.memberBlock.members).enumerated() {
+                let (ordinal, item) = pair
+                checks[index] = header.checks[ordinal]
+                indices[index] = claimIndices[ordinal]
+                refinements[index] = header.refinements[ordinal]
+                guard let projected = item.decl.as(FunctionDeclSyntax.self),
+                      let method = original[ordinal].decl.as(FunctionDeclSyntax.self) else { continue }
+                let source = Inputs.key(method, in: declaration)
+                let target = Inputs.key(projected, in: view)
+                inputs.actions[target] = header.inputs.actions[source]
+                inputs.otherParameters[target] = header.inputs.otherParameters[source]
+            }
+            let signature = ModelHeader(name: header.name, output: header.output, processes: header.processes,
+                initializer: nil, checks: checks, refinements: refinements, members: .init(), inputs: inputs,
+                nextFairness: header.nextFairness, keyParameters: header.keyParameters)
+            var result = Self(header: signature, model: nil, claimIndices: indices, processes: processes, receivers: receivers,
+                procedureNames: procedureNames, stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
+                diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
+            // A detached caller retains its continuation even if Swift hides a sibling.
+            // A member step runs on the whole holder, never on this storage view.
+            if model == nil, !memberSteps.isEmpty {
+                for index in result.processes.indices {
+                    guard var plan = result.processes[index].plan else { continue }
+                    for turn in plan.turns.indices where memberSteps.contains(plan.turns[turn].name) {
+                        plan.turns[turn].asksEnabledness = false
+                    }
+                    result.processes[index].plan = plan
+                }
+            }
+            result.resolvedOwner = model
+            result.sites = sites
+            result.enabledSites = enabledSites.filter { $0.site.path.isEmpty }
+            result.queriedSites = queriedSites.filter { $0.site.path.isEmpty }
+            result.inputs = self.inputs
+            result.libraryBodies = libraryBodies
+            result.serviceSteps = serviceSteps
+            return result
         }
     }
 
@@ -214,19 +341,13 @@ extension Gate {
         // The compiler stack runs on its own thread, which does not inherit task-local values.
         let shared = declarations()
         return CompilerStack.run {
-            read(declaration: declaration, nestedInModel: nestedInModel, linksGiven: false, sharedSources: shared)
+            read(declaration: declaration, nestedInModel: nestedInModel, sharedSources: shared)
         }
     }
 
-    /// `check(declaration:)` of a model's own part that keeps the links its holder gives it and its process awaits:
-    /// the linked models' declarations are out of sight, so the gate takes the links as given (its holder checks them).
-    package static func check(ownPartAwaitingGivenLinks declaration: StructDeclSyntax) -> DeclarationResult {
-        let shared = declarations()
-        return CompilerStack.run { read(declaration: declaration, nestedInModel: false, linksGiven: true, sharedSources: shared) }
-    }
-
     private static func read(
-        declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool, sharedSources declarations: [DeclSyntax]
+        declaration: StructDeclSyntax, nestedInModel: Bool,
+        sharedSources declarations: [DeclSyntax]
     ) -> DeclarationResult {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
@@ -249,7 +370,6 @@ extension Gate {
         let shared = declarations.filter { $0.as(EnumDeclSyntax.self)?.attributes.has(Vocabulary.library) != true }
         var reader = ModelReader(file: declaration.name.text, shared: libraries)
         reader.declarationOnly = true
-        reader.linksGiven = linksGiven
         if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
@@ -267,14 +387,17 @@ extension Gate {
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, bodyErrors: definite)
+        if let result {
+            checked.effects = result.effects
+            checked.bindSites(of: result.member, local: reader.resolvedSites)
+        }
         checked.libraryBodies = reader.libraryBodies
         checked.serviceSteps = reader.serviceSteps
-        checked.mostSends = result?.mostSends ?? [:]
+        checked.continuationFits = reader.resolvedStorage
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
         if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ $0.evidence == .unresolved }) {
             var shape = ModelReader(file: declaration.name.text, shared: libraries)
             shape.declarationOnly = true
-            shape.linksGiven = reader.linksGiven
             shape.imports = reader.imports
             shape.opaqueTypeCalls = true
             if let read = readNested(folded, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
@@ -346,5 +469,41 @@ extension Gate {
         let message: String
         var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: "model-body") }
         var severity: DiagnosticSeverity { .error }
+    }
+}
+
+extension Gate.DeclarationResult {
+    /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
+    /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
+    /// the process stands at one case of its `Position`, the requests of the last step, and the values the process
+    /// keeps between its turns: its locals, procedure slots, stack and waiting flag (`SwiftEmitter.keptFields`).
+    /// Forwarded results and process families still require other storage.
+    package var loadsFromStruct: Bool {
+        guard diagnostics.isEmpty else { return false }
+        guard let model else { return continuationFits }
+        return Self.canStoreFields(model.fields, processes: processes, system: header?.isSystem == true)
+    }
+
+    static func canStoreFields(_ fields: [Model.Field], processes: [Model.Process], system: Bool) -> Bool {
+        for field in fields {
+            switch field.storage {
+            case .state, .position, .carried, .effects: continue
+            case .queue, .linked, .owned: if !system { return false }
+            }
+        }
+        let carried = Set(fields.indices.filter { fields[$0].storage == .carried })
+        if !carried.isEmpty {
+            let plans = processes.compactMap(\.plan)
+            guard plans.count == processes.count,
+                  plans.allSatisfy({ plan in plan.locals.allSatisfy {
+                      $0.start != nil || $0.storedAsArray || fields[$0.field.index].type.isOptional
+                  } }),
+                  Set(plans.flatMap { $0.locals.map(\.field.index) + ($0.waiting.map { [$0.index] } ?? []) }) == carried
+            else { return false }
+        }
+        return processes.allSatisfy { process in
+            let names = process.positions.cases.map(\.text)
+            return Set(names).count == names.count
+        }
     }
 }

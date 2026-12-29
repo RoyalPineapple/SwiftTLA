@@ -135,10 +135,10 @@ struct PileDeli {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func kitchenSaid(_ call: PileKitchen.Call) throws {
+    private mutating func kitchenSaid(_ call: PileKitchen.Call) {
         switch call {
         case .ready(let number, let ordered, let made):
-            try counter.bag(number: number, ordered: ordered, made: made)
+            counter.bag(number: number, ordered: ordered, made: made)
         }
     }
 

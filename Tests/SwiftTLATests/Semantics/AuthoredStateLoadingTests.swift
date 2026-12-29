@@ -1,11 +1,5 @@
-import Foundation
-import SwiftParser
-import SwiftSyntax
-import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
-@testable import SwiftTLAModelExpansion
 
 /// The machine loads each state it holds into the author's struct without running the author's `init`: `init` only says
 /// where the model starts.
@@ -47,6 +41,48 @@ struct AuthoredStateLoadingTests {
             AuthoredStateLoadingTests.stepProcessFromDividingStart()
         }
     }
+    @Test("Supplying a saved value bypasses the default in both the record and the loaded model")
+    func suppliedValueSkipsDefault() async {
+        await #expect(processExitsWith: .success) {
+            for value in [17, -4] {
+                let state = MissingStartPair.MissingStartElement.State(value: value)
+                precondition(state.satisfies(.nonnegative) == (value >= 0))
+                var restored = MissingStartPair.MissingStartElement.Machine._ownedModel(state)
+                precondition(restored.value == value && restored.nonnegative == (value >= 0))
+                restored.clear()
+                precondition(restored.value == 0 && restored.nonnegative)
+            }
+        }
+    }
+
+    @Test("A saved holder loads each occurrence of a trapping leaf without running either constructor")
+    func ownedValuesSkipDefaults() async {
+        await #expect(processExitsWith: .success) {
+            let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
+            let restored = MissingStartPair.Machine._ownedModel(state)
+            precondition(restored.first.value == 17 && restored.second.value == -4)
+            let saved = MissingStartPair.Machine._ownedState(restored)
+            precondition(saved.first.value == 17 && saved.second.value == -4)
+        }
+    }
+
+    @Test("A real holder start still constructs its trapping child")
+    func ownedInitialDefaultFault() async throws {
+        let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = MissingStartPair()
+        }
+        let output = String(decoding: child.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("Index out of range"))
+    }
+
+    @Test("Actual construction still evaluates the invalid default")
+    func initialDefaultFault() async throws {
+        let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = MissingStartPair.MissingStartElement()
+        }
+        let output = String(decoding: child.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("Index out of range"))
+    }
     #endif
 
     /// Steps from the good start and reads its claims. Any thrown error or wrong value stops the process.
@@ -82,55 +118,5 @@ struct AuthoredStateLoadingTests {
         } catch {
             preconditionFailure("\(error)")
         }
-    }
-
-    @Test("The machine builds the author's struct with the loading initializer, which only stores the state")
-    func loadingInitializerOnlyStores() throws {
-        let members = try compiledFixture(DividingStartModel.self, in: "AuthoredStateLoadingFixtures.swift")
-            .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(members.contains("DividingStartModel(_swiftTLALoading: state.state)"))
-        #expect(members.components(separatedBy: "DividingStartModel()").count == 2)
-        #expect(members.contains("_withInitialBindings"))
-        #expect(!members.contains("_nativeIntDivide("))
-
-        #expect(try Self.expandedInitializer(of: "DividingStartModel") == Self.tokens(of: """
-            init(_swiftTLALoading _swiftTLAState: State) {
-                self.`divisor` = _swiftTLAState.`divisor`
-                self.`quotient` = _swiftTLAState.`quotient`
-                self.`steps` = _swiftTLAState.`steps`
-            }
-            """))
-        #expect(try Self.expandedInitializer(of: "DividingStartProcessModel") == Self.tokens(of: """
-            private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
-                self.`divisor` = _swiftTLAState.`divisor`
-                self.`quotient` = _swiftTLAState.`quotient`
-                self.`visits` = _swiftTLAState.`visits`
-                if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }
-            }
-            """))
-    }
-
-    /// The tokens of the initializer that `@TLAModel`'s extension role gives the fixture model `name`.
-    private static func expandedInitializer(of name: String) throws -> [String] {
-        let fixture = try String(contentsOf: testSourceFile("AuthoredStateLoadingFixtures.swift"), encoding: .utf8)
-        let model = try #require(Parser.parse(source: fixture).statements.lazy
-            .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == name })
-        let file = Parser.parse(source: "import SwiftTLA\n" + model.description)
-        let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_",
-            sourceFiles: [file: .init(moduleName: "Model", fullFilePath: "/Model/Model.swift")])
-        let expanded = file.expand(macroSpecs: MacroExpansionHost.macros, contextGenerator: { node in
-            BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
-        }, indentationWidth: .spaces(4))
-        #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        let initializers = Parser.parse(source: expanded.description).statements
-            .compactMap { $0.item.as(ExtensionDeclSyntax.self) }
-            .filter { $0.extendedType.trimmedDescription == name }
-            .flatMap { $0.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) } }
-        let initializer = try #require(initializers.count == 1 ? initializers.first : nil)
-        return initializer.tokens(viewMode: .sourceAccurate).map(\.text)
-    }
-
-    private static func tokens(of source: String) -> [String] {
-        Parser.parse(source: source).tokens(viewMode: .sourceAccurate).map(\.text).filter { !$0.isEmpty }
     }
 }

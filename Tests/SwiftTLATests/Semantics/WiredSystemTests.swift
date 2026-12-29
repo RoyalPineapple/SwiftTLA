@@ -167,7 +167,9 @@ struct WiredSystemTests {
             }
             """, WiredSystemSourceFixture.deviceSaid].joined(separator: "\n")))
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error:") && result.output.contains("sleep"), "\(result.output)")
+        #expect(result.output.split(separator: "\n").contains {
+            $0.contains(": error:") && $0.contains("has no member 'sleep'")
+        }, "\(result.output)")
     }
 
     @Test("Checked by Swift: a member declared elsewhere with a Configuration is built with its fields")
@@ -212,11 +214,15 @@ struct WiredSystemTests {
 
     /// The tap, tested at the top: the device must not be checking already, which is the one way the step it starts
     /// could say no after the phone writes.
-    private static let orderedBody = """
+    private static let orderedTap = """
         @Action mutating func tapPair() throws {
             try #when(!device.checking)
             try phone.tapPair()
         }
+        """
+
+    private static let orderedBody = """
+        \(orderedTap)
         \(WiredSystemSourceFixture.phoneSaid)
         @Outputs(of: \\Self.device)
         private mutating func deviceSaid(_ output: Device.Output) {
@@ -254,7 +260,7 @@ struct WiredSystemTests {
 
     @Test("Checked by Swift: an @Outputs method's switch names every output, also of a member in another file")
     func forgottenEffect() throws {
-        let result = try typeCheckAcrossFiles(body: [WiredSystemSourceFixture.tapPair, WiredSystemSourceFixture.phoneSaid,
+        let result = try typeCheckAcrossFiles(body: [Self.orderedTap, WiredSystemSourceFixture.phoneSaid,
             """
             @Outputs(of: \\Self.device)
             private mutating func deviceSaid(_ output: Device.Output) {
@@ -263,15 +269,21 @@ struct WiredSystemTests {
             }
             """].joined(separator: "\n"))
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error:") && result.output.contains("accepted"), "\(result.output)")
+        #expect(result.output.contains("error: switch must be exhaustive"), "\(result.output)")
+        #expect(result.output.contains("note: add missing case: '.accepted'"), "\(result.output)")
     }
 
     @Test("Checked by Swift: a member with outputs has an @Outputs method, reported at the member")
     func memberWithoutHandler() throws {
-        let result = try typeCheck(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
-            WiredSystemSourceFixture.phoneSaid].joined(separator: "\n")))
+        let source = WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
+            WiredSystemSourceFixture.phoneSaid].joined(separator: "\n"))
+        let gate = try runGateOnly(files: [("System.swift", source)])
+        #expect(gate.status != 0)
+        #expect(gate.output.contains("error: `device` has outputs: take them in an `@Outputs(of: \\Self.device)` method."), "\(gate.output)")
+        let result = try typeCheck(source)
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("System.swift:") && result.output.contains("accepted"), "\(result.output)")
+        #expect(result.output.contains("does not conform to protocol"), "\(result.output)")
+        #expect(result.output.contains("note: protocol requires nested type 'accepted'"), "\(result.output)")
     }
 
     @Test("Checked by Swift: only the model's own actions are its inputs")
@@ -286,7 +298,9 @@ struct WiredSystemTests {
             try system.step(.paired)
             """)
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error:") && result.output.contains("paired"), "\(result.output)")
+        #expect(result.output.split(separator: "\n").contains {
+            $0.contains(": error:") && $0.contains("has no member 'paired'")
+        }, "\(result.output)")
     }
 
     @Test("A member has one @Outputs method")

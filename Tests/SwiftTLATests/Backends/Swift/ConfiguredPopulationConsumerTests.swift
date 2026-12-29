@@ -15,12 +15,4 @@ struct ConfiguredPopulationConsumerTests {
         #expect(module.identifiers.module.text == "Devices")
         #expect(module.configuration.contains(#"CONSTANT devices = {"east", "west"}"#))
     }
-
-    @Test("mutable state cannot determine a generated process population")
-    func rejectsMutableProcessPopulation() throws {
-        let build = try buildExternalConsumer("InvalidMutableProcessPopulation")
-        #expect(build.status != 0)
-        #expect(build.output.contains("InvalidMutableProcessPopulation.swift:9:31: error:"))
-        #expect(build.output.contains("A process family's members come from constants and settings, not state."))
-    }
 }

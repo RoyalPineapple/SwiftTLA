@@ -213,6 +213,10 @@ to find the broken result and refused message in the mutated services.
   - `LinkedBoundaryTests` checks the reduced nested relay in TLC.
     `PublicActionExpectationTests` checks configured overflow, the fold
     outcomes and operand order with the same exports as the native tests.
+  - `CheckerSharingTests` exports the pre-topology Checker fixture and checks
+    bounded exploration and the failing receipt under the pinned heap limit.
+    `OwnerSharingTests` checks ordered deliveries and lazy evaluation of the
+    selected handler branch, including an invalid subscript in the other arm.
   - `NestedInitialChoicePortTests` compares the nested owned starts, labels and
     transitions with pinned TLC. A negative control removes one initial tuple and
     preserves the reachable graph.

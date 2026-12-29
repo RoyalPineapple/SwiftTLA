@@ -4,6 +4,7 @@ import SortAlgorithmsExampleModel
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -139,16 +140,14 @@ struct PrimitiveChoiceProcessBindingTests {
         }
     }
 
-    // A reached missing key unwraps nil in the author's step, which stops the program, as in the app. The check runs in a
-    // child process. A thrown error returns normally, so only a stop of the process fails the child.
     #if os(macOS) || os(Linux)
     @Test("A reached missing key stops the process")
     func missingOptionalLookupStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? OptionalLookupTurn.Machine.makeMachine(.init(
+        expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
                 key: 3, flags: [1: true, 2: false], choices: 0, total: 0))
-            _ = try? machine?.step(.choose)
-        }
+            try atTrap { try machine.step(.choose) }
+        })
     }
     #endif
 

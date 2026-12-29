@@ -7,7 +7,7 @@ import Testing
 struct LinkedCopiesExportTests {
     static func read(_ count: Int, replacing original: String = "", with mutant: String = "") throws -> Gate.Result {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/LinkedHubFixtures.swift")
+            .appendingPathComponent("CheckFixtures/LinkedHubFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let input = original.isEmpty ? source : source.replacingOccurrences(of: original, with: mutant)
         try #require(original.isEmpty || input != source)

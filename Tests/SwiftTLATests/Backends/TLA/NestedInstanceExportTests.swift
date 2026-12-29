@@ -23,14 +23,11 @@ struct NestedInstanceExportTests {
         }
     }
 
-    @Test("An invalid instance name cannot enter a typed substitution", arguments: [
-        ("bad alias", "Reference", "Operand"),
-        ("Ref", "bad module", "Operand"),
-        ("Ref", "Reference", "IF")
-    ])
-    func rejectsInvalidResolvedInstanceNames(alias: String, module: String, parameter: String) {
-        #expect(TLAName(alias) == nil || TLAName(module) == nil || TLAName(parameter) == nil)
-        #expect([alias, module, parameter].compactMap { TLAName($0) }.count == 2)
+    @Test("Instance aliases, modules and operands preserve valid names and reject malformed names and keywords",
+          arguments: [("Ref", "bad alias"), ("Reference", "bad module"), ("Operand", "IF")])
+    func rejectsInvalidResolvedInstanceNames(valid: String, invalid: String) {
+        #expect(TLAName(valid)?.text == valid)
+        #expect(TLAName(invalid) == nil)
     }
 
     @Test("An external formal bundle preserves the original files and records their origin")

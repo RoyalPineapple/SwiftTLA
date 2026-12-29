@@ -1,5 +1,6 @@
 import Foundation
 import SharedTypeFixtures
+import ModelRunSupport
 import Testing
 import SwiftTLA
 import SwiftTLACheckedModel
@@ -149,13 +150,13 @@ struct ProcessTurnContractTests {
     /// process: the check catches the stop in a child process.
     @Test("The transfer turn's overflow stops the process")
     func transferOverflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard var machine = try? ProcessTransfer.Machine.makeMachine(.init(credit: .max)) else { return }
-            _ = try? machine.step(.prepare)
-            _ = try? machine.step(.prepare)
-            _ = try? machine.step(.transfer)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ProcessTransfer.Machine.makeMachine(.init(credit: .max))
+            try machine.step(.prepare)
+            try machine.step(.prepare)
+            guard machine.state.prepared == 2, machine.state.credit == .max else { return }
+            try atTrap { try machine.step(.transfer) }
+        })
     }
     #endif
 

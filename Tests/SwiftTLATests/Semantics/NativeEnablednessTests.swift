@@ -1,5 +1,6 @@
 import SwiftTLACheckedModel
 import SwiftTLAExport
+import ModelRunSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -185,15 +186,14 @@ extension BoundStepEnabledness {
 }
 
 // `divide` divides by zero from the first state: the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension NativeEnablednessTests {
     @Test("the action that divides by zero stops the process when it is asked for its successors")
     func divisionStops() async {
-        await #expect(processExitsWith: .failure) {
-            let machine = try? GuardedEnabledness.Machine.makeMachine()
-            _ = try? machine?.successors(for: .divide)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try GuardedEnabledness.Machine.makeMachine()
+            try atTrap { try machine.successors(for: .divide) }
+        })
     }
 }
 #endif

@@ -2,6 +2,7 @@ import SwiftTLACompilerSupport
 import SwiftTLAGateCore
 import SwiftTLAExport
 import Foundation
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
@@ -64,11 +65,9 @@ struct InitialBranchFailureTests {
     #if os(macOS) || os(Linux)
     @Test("The authored addition traps before it can return a starting state")
     func checksFailureOnlyInitialOutcome() async {
-        await #expect(processExitsWith: .failure) {
-            do {
-                _ = try CheckedAdditionPrefixInitialModel.Machine.initialMachines()
-            } catch { return }
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            try atTrap { try CheckedAdditionPrefixInitialModel.Machine.initialMachines() }
+        })
     }
     #endif
 

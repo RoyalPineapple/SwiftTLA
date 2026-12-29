@@ -358,29 +358,30 @@ extension SequenceFoldExportTests {
 }
 
 // A remainder by zero in the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 struct SequenceFoldExportTrapTests {
     @Test("a remainder fold that reaches a zero accumulator stops the process")
     func remainderFoldStops() async {
-        await #expect(processExitsWith: .failure) {
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(SequenceModuloDirectionMachine())
-            _ = try? machine.send(.prepareForward)
-            _ = try? machine.send(.foldRight)
-        }
-        await #expect(processExitsWith: .failure) {
+            _ = try machine.send(.prepareForward)
+            guard machine.state.values == [2, 3, 4] else { return }
+            try atTrap { try machine.send(.foldRight) }
+        })
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(SequenceModuloDirectionMachine())
-            _ = try? machine.send(.prepareBackward)
-            _ = try? machine.send(.foldLeft)
-        }
-        await #expect(processExitsWith: .failure) {
+            _ = try machine.send(.prepareBackward)
+            guard machine.state.values == [4, 3, 2] else { return }
+            try atTrap { try machine.send(.foldLeft) }
+        })
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(CheckedSequenceFoldMachine(input: [11, 9]))
-            _ = try? machine.send(.direct)
-        }
-        await #expect(processExitsWith: .failure) {
+            try atTrap { try machine.send(.direct) }
+        })
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(CheckedSequenceFoldMachine(input: [11, 9]))
-            _ = try? machine.send(.captured)
-        }
+            try atTrap { try machine.send(.captured) }
+        })
     }
 }
 #endif

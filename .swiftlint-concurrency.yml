@@ -1,0 +1,12 @@
+# A repository rule for product code and tests, independent of the style baseline.
+only_rules: [custom_rules]
+custom_rules:
+  unchecked_conformance:
+    name: Unchecked conformance
+    regex: '@unchecked\b'
+    match_kinds: [attribute.builtin]
+    message: Require compiler-checked conformances.
+    severity: error
+excluded:
+  - "**/.build/**"
+  - "**/.swiftpm/**"

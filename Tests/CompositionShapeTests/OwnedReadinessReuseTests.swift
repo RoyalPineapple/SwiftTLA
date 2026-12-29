@@ -5,10 +5,10 @@ struct OwnedReadinessReuseTests {
     private typealias Machine = SystemMachine<Polling>
     private typealias Claim = Polling.Property
 
-    private func start(failAt: Int = 2) throws -> Machine {
+    private func start(failAt: Int = 2, excluded: Bool = false) throws -> Machine {
         var tree = ReadinessTree()
         tree.arm(failAt: failAt)
-        return try Machine._ownedProjection(CountedTree(tree: tree))
+        return try Machine._ownedProjection(CountedTree(tree: tree, excluded: excluded))
     }
 
     private func binding(_ index: Int) -> RecordedChoice {
@@ -126,6 +126,21 @@ struct OwnedReadinessReuseTests {
         #expect(faults == (connected && lateFault ? [1] : []))
     }
 
+    @Test func anExcludedCandidatePublishesNothingAndNeverResumes() throws {
+        let machine = try start(failAt: 1, excluded: true)
+        let root = try machine._systemModelForStep()
+        var published = 0
+        #expect(throws: ExplorationError.noInitialStates) {
+            _ = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+                checking: .init(properties: [.twice], checkDeadlock: false), stopOnViolation: true) { _ in
+                published += 1
+            }
+        }
+        #expect(published == 0)
+        #expect(root.attempts == [1])
+        #expect(root.answers == [true, true])
+    }
+
     @Test func exhaustiveIdleFailsBeforeAdmissionOrExpansion() throws {
         let machine = try start(failAt: 1)
         let root = try machine._systemModelForStep()
@@ -158,7 +173,12 @@ struct OwnedReadinessReuseTests {
 
 /// Log actual turn entries on the generated tree. Setup supplies its fields.
 /// The checked run has no further inputs. The log stays outside state identity.
-private struct CountedTree: _LinkedComposable {
+private struct CountedTree: _LinkedComposable, _HeldFields {
+    static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {
+        try ReadinessTree._heldFields(left.tree, right.tree, into: &visitor)
+        try visitor.setting(left.excluded, right.excluded)
+    }
+
     var tree: ReadinessTree
     private let calls = Locked<[Int]>([])
     var attempts: [Int] { calls.withLock { $0 } }
@@ -168,9 +188,11 @@ private struct CountedTree: _LinkedComposable {
 
     private let reads = Locked<[Bool]>([])
     var answers: [Bool] { reads.withLock { $0 } }
+    let excluded: Bool
 
-    init(tree: ReadinessTree) {
+    init(tree: ReadinessTree, excluded: Bool) {
         self.tree = tree
+        self.excluded = excluded
     }
 
     func answer(_ result: Bool) -> Bool {
@@ -259,6 +281,12 @@ private enum Polling: SystemSpecification {
         .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])
     }
     static var passthroughs: [SystemPassthrough<Self>] { [] }
+    static var _assumptions: [SystemAssumption<Model>] { [] }
+    static var _stateConstraints: [SystemStateConstraint<Model>] {
+        // The rejected root still owes its selected safety predicate.
+        [("admit", false, { !$0.excluded })]
+    }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }

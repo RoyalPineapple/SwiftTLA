@@ -29,19 +29,63 @@ struct Scheduler {
     var turns: ClosedRange<Int> { 1...count }
 
     /// The turns, the one that ran longest ago first.
-    private(set) var order: [Int] = []
+    private(set) var order: [Int] {
+        get {
+            _swiftTLAState_order
+        }
+        set {
+            _swiftTLAState_order = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_order
+        }
+    }
 
     /// The turns that exist now. Environment.
-    private(set) var present: Set<Int> = []
+    private(set) var present: Set<Int> {
+        get {
+            _swiftTLAState_present
+        }
+        set {
+            _swiftTLAState_present = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_present
+        }
+    }
     /// The turns that can run now. Environment.
-    private(set) var ready: Set<Int> = []
+    private(set) var ready: Set<Int> {
+        get {
+            _swiftTLAState_ready
+        }
+        set {
+            _swiftTLAState_ready = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ready
+        }
+    }
     /// The turn the last pick ran, or zero before the first.
-    private(set) var ran = 0
+    private(set) var ran: SwiftTLA.TLAValue.IntegerLiteralType {
+        get {
+            _swiftTLAState_ran
+        }
+        set {
+            _swiftTLAState_ran = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ran
+        }
+    }
     /// For each turn, the picks since it last ran at which it was ready and another turn ran, across its leaving and
     /// joining again.
     private(set) var overtaken: [Int]
 
     init(count: Int) {
+        self._swiftTLAState_order = Self._swiftTLAStart_order
+        self._swiftTLAState_present = Self._swiftTLAStart_present
+        self._swiftTLAState_ready = Self._swiftTLAStart_ready
+        self._swiftTLAState_ran = Self._swiftTLAStart_ran
         self.count = count
         overtaken = Array(repeating: 0, count: count)
     }
@@ -122,12 +166,26 @@ struct Scheduler {
         (0..<order.count).allSatisfy { place in overtaken[order[place] - 1] + place < count }
     }
 
-    struct State {
-        var order: [Int] = []
-        var present: Set<Int> = []
-        var ready: Set<Int> = []
-        var ran = 0
+    struct State : SwiftTLA._AuthoredModelState {
+        var order: [Int]
+        var present: Set<Int>
+        var ready: Set<Int>
+        var ran : SwiftTLA.TLAValue.IntegerLiteralType
         var overtaken: [Int]
+        public init(order: [Int] = [], present: Set<Int> = [], ready: Set<Int> = [], ran: SwiftTLA.TLAValue.IntegerLiteralType = 0, overtaken: [Int]) {
+            self.order = order
+            self.present = present
+            self.ready = ready
+            self.ran = ran
+            self.overtaken = overtaken
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.order: .init(swiftName: "order", formalName: "order"), \State.present: .init(swiftName: "present", formalName: "present"), \State.ready: .init(swiftName: "ready", formalName: "ready"), \State.ran: .init(swiftName: "ran", formalName: "ran"), \State.overtaken: .init(swiftName: "overtaken", formalName: "overtaken")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.order: "order", \State.present: "present", \State.ready: "ready", \State.ran: "ran", \State.overtaken: "overtaken"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = Scheduler(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -145,24 +203,6 @@ struct Scheduler {
                 _all = false
             }
             return _all
-        }
-
-        public init(order: [Int] = [], present: Set<Int> = [], ready: Set<Int> = [], ran: SwiftTLA.TLAValue.IntegerLiteralType = 0, overtaken: [Int]) {
-            self.order = order
-            self.present = present
-            self.ready = ready
-            self.ran = ran
-            self.overtaken = overtaken
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.order: .init(swiftName: "order", formalName: "order"), \State.present: .init(swiftName: "present", formalName: "present"), \State.ready: .init(swiftName: "ready", formalName: "ready"), \State.ran: .init(swiftName: "ran", formalName: "ran"), \State.overtaken: .init(swiftName: "overtaken", formalName: "overtaken")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.order: "order", \State.present: "present", \State.ready: "ready", \State.ran: "ran", \State.overtaken: "overtaken"]
         }
     }
 
@@ -217,7 +257,7 @@ struct Scheduler {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = Scheduler.State
         public typealias Action = Scheduler.Action
         public typealias Configuration = Scheduler.Configuration
@@ -347,11 +387,9 @@ struct Scheduler {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "present")!, SwiftTLA._nativeFormalProjectionToken(validating: "ready")!, SwiftTLA._nativeFormalProjectionToken(validating: "ran")!, SwiftTLA._nativeFormalProjectionToken(validating: "overtaken")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.order)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue1(snapshot.state.present)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue1(snapshot.state.ready)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.ran)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Self._nativeFormalValue0(snapshot.state.overtaken))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -364,7 +402,8 @@ struct Scheduler {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: Scheduler, _ right: Scheduler, into visitor: inout Visitor) throws {
+            _ left: Scheduler, _ right: Scheduler, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.order, right.order, Scheduler.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overtaken, right.overtaken, Scheduler.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.present, right.present, Scheduler.Machine._nativeFormalVisit4)
@@ -577,102 +616,24 @@ struct Scheduler {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<Scheduler>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .join(turn: let _turn_3):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return ()
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
             }
+                    switch action {
+                case .join(turn: let _turn_3):
             return try Self._visitSuccessors0(from: _execution, _turn_3: _turn_3, configuration: configuration, model: _loaded, visit)
             case .leave(turn: let _turn_5):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors1(from: _execution, _turn_5: _turn_5, configuration: configuration, model: _loaded, visit)
             case .offer(turn: let _turn_8):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors2(from: _execution, _turn_8: _turn_8, configuration: configuration, model: _loaded, visit)
             case .withdraw(turn: let _turn_10):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return ()
-            }
                 return try Self._visitSuccessors3(from: _execution, _turn_10: _turn_10, configuration: configuration, model: _loaded, visit)
             case .pick:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .join(turn: let _turn_3) = _input {
-                guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            if case .leave(turn: let _turn_5) = _input {
-                guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            if case .offer(turn: let _turn_8) = _input {
-                guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            if case .withdraw(turn: let _turn_10) = _input {
-                guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Scheduler>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                for _turn_3 in _model._swiftTLADomain_join_0() {
-                    try visit(.join(turn: _turn_3))
-                }
-            }
-
-            do {
-                for _turn_5 in _model._swiftTLADomain_leave_0() {
-                    try visit(.leave(turn: _turn_5))
-                }
-            }
-
-            do {
-                for _turn_8 in _model._swiftTLADomain_offer_0() {
-                    try visit(.offer(turn: _turn_8))
-                }
-            }
-
-            do {
-                for _turn_10 in _model._swiftTLADomain_withdraw_0() {
-                    try visit(.withdraw(turn: _turn_10))
-                }
-            }
-
-            do {
-                try visit(.pick)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -839,11 +800,18 @@ struct Scheduler {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "pick", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "pick", isStrong: false, matches: { action in
                         if case .pick = action {
                             return true
                         };
@@ -853,6 +821,9 @@ struct Scheduler {
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1078,18 +1049,18 @@ struct Scheduler {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: Scheduler) -> Self {
-            Self(execution: Snapshot(state: State(order: _model.order, present: _model.present, ready: _model.ready, ran: _model.ran, overtaken: _model.overtaken)), configuration: Configuration(count: _model.`count`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Scheduler,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: Scheduler) -> Self {
+            Self(execution: Snapshot(state: State(order: _model.order, present: _model.present, ready: _model.ready, ran: _model.ran, overtaken: _model.overtaken)), configuration: Configuration(count: _model.`count`))
+        }
+        @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout Scheduler, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = Scheduler._stepInput(_input) else {
@@ -1118,6 +1089,74 @@ struct Scheduler {
         }
         private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.members(value, Scheduler.Machine._nativeFormalVisit2)
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> Scheduler) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .join(turn: let _turn_3):
+                let _model = try _load()
+                guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            case .leave(turn: let _turn_5):
+                let _model = try _load()
+                guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            case .offer(turn: let _turn_8):
+                let _model = try _load()
+                guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            case .withdraw(turn: let _turn_10):
+                let _model = try _load()
+                guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Scheduler>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                for _turn_3 in _model._swiftTLADomain_join_0() {
+                    try visit(.join(turn: _turn_3))
+                }
+            }
+
+            do {
+                for _turn_5 in _model._swiftTLADomain_leave_0() {
+                    try visit(.leave(turn: _turn_5))
+                }
+            }
+
+            do {
+                for _turn_8 in _model._swiftTLADomain_offer_0() {
+                    try visit(.offer(turn: _turn_8))
+                }
+            }
+
+            do {
+                for _turn_10 in _model._swiftTLADomain_withdraw_0() {
+                    try visit(.withdraw(turn: _turn_10))
+                }
+            }
+
+            do {
+                try visit(.pick)
+            }
+
         }
     }
 
@@ -1211,26 +1250,6 @@ struct Scheduler {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_join: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_leave: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_offer: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_withdraw: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_pick: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1261,49 +1280,29 @@ struct Scheduler {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`join` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`leave` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`offer` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`withdraw` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`pick` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "join":
-            0
-        case "leave":
-            0
-        case "offer":
-            0
-        case "withdraw":
-            0
-        case "pick":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1376,19 +1375,6 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("orderHoldsEachTurnOnce", .invariant, holds: {
-                    $0.`orderHoldsEachTurnOnce`
-                }),
-            SwiftTLA._LinkedClaim("lastToRunEndsTheOrder", .invariant, holds: {
-                    $0.`lastToRunEndsTheOrder`
-                }),
-            SwiftTLA._LinkedClaim("overtakingUsesEarlierPlaces", .invariant, holds: {
-                    $0.`overtakingUsesEarlierPlaces`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1415,11 +1401,35 @@ struct Scheduler {
 
     init(count: Int, order: [Int], present: Set<Int>, ready: Set<Int>, ran: SwiftTLA.TLAValue.IntegerLiteralType, overtaken: [Int]) {
         self.count = count
-        self.order = order
-        self.present = present
-        self.ready = ready
-        self.ran = ran
+        self._swiftTLAState_order = order
+        self._swiftTLAState_present = present
+        self._swiftTLAState_ready = ready
+        self._swiftTLAState_ran = ran
         self.overtaken = overtaken
+    }
+
+    private var _swiftTLAState_order: [Int]
+
+    private static var _swiftTLAStart_order: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_present: Set<Int>
+
+    private static var _swiftTLAStart_present: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_ready: Set<Int>
+
+    private static var _swiftTLAStart_ready: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_ran: SwiftTLA.TLAValue.IntegerLiteralType
+
+    private static var _swiftTLAStart_ran: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1473,7 +1483,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("68226e83819f8485ec8dc5c559d421b20c7c584ea80daf6a3b86add826547912", _build, [])
+        return ("e3414c06f9e13317f2e617db71538f0bde66c7346dfc429203b394b25948d727", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1505,9 +1515,6 @@ struct Scheduler {
     }
 }
 
-extension Scheduler.State: SwiftTLA._AuthoredModelState {
-}
-
 extension Scheduler.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1516,10 +1523,10 @@ extension Scheduler: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension Scheduler {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`order` = _swiftTLAState.`order`
-        self.`present` = _swiftTLAState.`present`
-        self.`ready` = _swiftTLAState.`ready`
-        self.`ran` = _swiftTLAState.`ran`
+        self.`_swiftTLAState_order` = _swiftTLAState.`order`
+        self.`_swiftTLAState_present` = _swiftTLAState.`present`
+        self.`_swiftTLAState_ready` = _swiftTLAState.`ready`
+        self.`_swiftTLAState_ran` = _swiftTLAState.`ran`
         self.`overtaken` = _swiftTLAState.`overtaken`
         self.`count` = _swiftTLAConfiguration.`count`
     }

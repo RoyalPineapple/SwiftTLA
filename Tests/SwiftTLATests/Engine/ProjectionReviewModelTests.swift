@@ -184,7 +184,7 @@ struct ProjectionReviewModelTests {
         }
         try settle()
         #expect(replies == [.transition(source: 0, slot: 3)])
-        #expect(throws: (any Error).self) { try run.model.answerCondition(holds: true) }
+        #expect(throws: Refusal.self) { try run.model.answerCondition(holds: true) }
         try run.model.answerTransition(allowed: false)
         try settle()
         #expect(replies == [.transition(source: 0, slot: 3), .finished])

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLACheckedModel
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -299,82 +300,87 @@ struct TypedSelectionTests {
 }
 
 // `#choose(from:) { }` with no passing member, and an addition past `Int.max`, stop the program in the author's Swift.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension TypedSelectionTests {
     @Test("A selection with no member above the position stops the process")
     func selectionWithoutMatchStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? IncreasingSelection.Machine.makeMachine()
-            for _ in 0..<4 { _ = try? machine?.step(.advance) }
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try IncreasingSelection.Machine.makeMachine()
+            for expected in 1...3 {
+                try machine.step(.advance)
+                guard machine.state.cursor == expected else { return }
+            }
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("An empty selection stops the process when the machine takes the step")
     func closedMissingSelectionStopsOnSend() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ClosedMissingSelection.Machine.makeMachine()
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ClosedMissingSelection.Machine.makeMachine()
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("An empty selection stops the process when a check explores the step")
     func closedMissingSelectionStopsDuringChecking() async {
-        await #expect(processExitsWith: .failure) {
-            guard let machine = try? ClosedMissingSelection.Machine.makeMachine() else { return }
-            _ = try? CheckerRun.run(initialMachines: [machine], maximumStates: 2,
-                checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try ClosedMissingSelection.Machine.makeMachine()
+            try atTrap {
+                try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+            }
+        })
     }
 
     @Test("A missing String selection stops the process")
     func missingStringSelectionStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? MissingStringSelection.Machine.makeMachine()
-            _ = try? machine?.step(.select)
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try MissingStringSelection.Machine.makeMachine()
+            try atTrap { try machine.step(.select) }
+        })
     }
 
     @Test("A nested empty selection stops the process")
     func nestedMissingSelectionStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? NestedMissingSelection.Machine.makeMachine()
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try NestedMissingSelection.Machine.makeMachine()
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("An empty choice inside a sequence stops the process")
     func aggregateMissingSelectionStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? AggregateMissingSelection.Machine.makeMachine()
-            _ = try? machine?.step(.select)
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try AggregateMissingSelection.Machine.makeMachine()
+            try atTrap { try machine.step(.select) }
+        })
     }
 
     @Test("An addition past Int.max after a successful selection stops the process")
     func nestedSelectionOverflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? NestedOverflowSelection.Machine.makeMachine()
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try NestedOverflowSelection.Machine.makeMachine()
+            guard machine.state.cursor == 0 else { return }
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("The branch that reaches an empty choice stops the process")
     func conditionalSelectionFailureStops() async {
-        await #expect(processExitsWith: .failure) {
-            let machines = (try? ConditionalSelectionFailure.Machine.initialMachines()) ?? []
-            for var machine in machines where machine.state.attempt {
-                _ = try? machine.step(.select)
-            }
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let starts = try ConditionalSelectionFailure.Machine.initialMachines()
+            guard var machine = starts.first(where: { $0.state.attempt }) else { return }
+            try atTrap { try machine.step(.select) }
+        })
     }
 
     @Test("An empty choice in an If condition stops the process")
     func conditionalChoiceConditionFailureStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ConditionalChoiceConditionFailure.Machine.makeMachine()
-            _ = try? machine?.step(.select)
-        }
+        expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ConditionalChoiceConditionFailure.Machine.makeMachine()
+            try atTrap { try machine.step(.select) }
+        })
     }
 }
 #endif

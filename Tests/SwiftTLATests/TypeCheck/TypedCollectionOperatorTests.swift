@@ -6,6 +6,7 @@ import SwiftTLAMacros
 import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
+import ModelRunSupport
 import Testing
 import Foundation
 
@@ -478,23 +479,22 @@ extension TypedCollectionOperatorTests {
 }
 
 // A division by zero in the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension TypedCollectionOperatorTests {
     @Test("a membership test, a quantifier or a fold that divides by zero stops the process")
     func divisionByZeroStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? TypedCollectionGeneratedModel.Machine.makeMachine()
-            _ = try? machine?.send(.emptyMembership)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? TypedQuantifierGeneratedModel.Machine.makeMachine()
-            _ = try? machine?.send(.firstError)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? FoldGeneratedModel.Machine.makeMachine()
-            _ = try? machine?.send(.maskedFailure)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try TypedCollectionGeneratedModel.Machine.makeMachine()
+            try atTrap { try machine.send(.emptyMembership) }
+        })
+        expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try TypedQuantifierGeneratedModel.Machine.makeMachine()
+            try atTrap { try machine.send(.firstError) }
+        })
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try FoldGeneratedModel.Machine.makeMachine()
+            try atTrap { try machine.send(.maskedFailure) }
+        })
     }
 }
 #endif

@@ -33,7 +33,7 @@ struct StateDeclarationNamesTests {
             let program = model.program
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.variables.first?.argumentLabel == name)
-            // The compiler passes the formal name to the State macro (`@_TLAState(formalNames:)`), which writes the field identity.
+            // The generated state record carries the same formal identity as the export.
             let file = try AuthoredSwiftSource.parse(source)
             let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
                 file: .init(moduleName: "GeneratedConsumer", fullFilePath: "BoundStateNames.swift")
@@ -72,7 +72,7 @@ struct StateDeclarationNamesTests {
         #expect(names.allSatisfy { !$0.contains("`") })
         let scenario = try #require(EscapedStateNamesModel.scenarios().first)
         #expect(EscapedStateNamesModel.Machine.formalPropertyNames[.`defer`] == "defer")
-        #expect(EscapedStateNamesModel._linkedClaims.map(\.name) == ["defer"])
+        #expect(EscapedStateNamesModel.Machine.claimSwiftNames == [.`defer`: "defer"])
         #expect(EscapedStateNamesModel.State.displayNames[\EscapedStateNamesModel.State.`repeat`] == "repeat")
         let initial = try #require(scenario.initialMachines().first)
         #expect(initial.state.`repeat` == "payload")
@@ -112,17 +112,6 @@ struct StateDeclarationNamesTests {
                 #expect(diagnostic.message.contains("display label") || diagnostic.message.contains("attribute"))
             }
         }
-    }
-
-    @Test("invalid state labels fail in an external Swift consumer")
-    func rejectsInvalidSwiftStateLabels() throws {
-        let build = try buildExternalConsumer("InvalidStateDisplayLabel")
-        #expect(build.status != 0)
-        let diagnostics = build.output.split(separator: "\n").filter {
-            $0.contains("Use a nonempty literal display label.")
-        }
-        #expect(!diagnostics.isEmpty, "Expected a state-label diagnostic: \(build.output)")
-        #expect(build.output.contains("InvalidStateDisplayLabel.swift:6:"))
     }
 
     @Test("state names and display labels derive from the Swift declarations")

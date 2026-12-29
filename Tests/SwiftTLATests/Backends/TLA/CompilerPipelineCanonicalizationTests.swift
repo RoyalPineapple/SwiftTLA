@@ -2042,6 +2042,41 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(try renderedInitialValue(named: "derived", in: compilation) == .int(4))
     }
 
+    @Test("A recursive call outside a quantifier cannot capture its member", arguments: [false, true])
+    func recursiveCallAfterQuantifier(throughLambda: Bool) throws {
+        // Find the last member of {1, 3} at or below the input, using 0 for no match.
+        func call(_ name: String, _ argument: StateExpr) -> StateExpr {
+            .operatorApplication(.reference(name, arity: 1), [.value(argument)])
+        }
+        func apply(_ body: StateExpr, to argument: StateExpr) -> StateExpr {
+            .operatorApplication(.reference("Apply", arity: 2), [
+                .operator(.lambda(.init(parameters: ["x"], body: body))), .value(argument)
+            ])
+        }
+        let applyOperator = FormalOperatorDefinition(name: "Apply", parameters: [
+            .operator("operation", arity: 1), .value("input")
+        ], body: call("operation", .variable("input")))
+        let candidate = StateExpr.variable("n")
+        let same = StateExpr.equal(.variable("x"), .variable("member"))
+        let matches = throughLambda ? apply(same, to: candidate) : .letIn([
+            .init("Same", parameters: ["x"], body: same)
+        ], apply(call("Same", .variable("x")), to: candidate))
+        let previous = StateExpr.subtract(candidate, .int(1))
+        let next = throughLambda ? apply(call("Find", .variable("x")), to: previous) : call("Find", previous)
+        let find = LocalOperator("Find", parameters: ["n"], body: .ifThenElse(
+            .lessOrEqual(candidate, .int(0)), .int(0),
+            .ifThenElse(.exists(.setLiteral([.int(1), .int(3)]), "member", matches), candidate, next)))
+        for (start, expected) in [(4, 3), (2, 1), (0, 0)] {
+            let compiled = try TLASpec(name: "ScopedSearch", variables: [
+                .init(name: "answer", initialization: .expression(.letIn([find], call("Find", .variable("start")))),
+                      generatedSwiftType: "Int", origin: .source),
+                .init(name: "start", initial: .int(start))
+            ], actions: [], invariants: [], formalOperatorDefinitions: [applyOperator]).compile()
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+            #expect(try renderedInitialValue(named: "answer", in: compiled) == .int(expected))
+        }
+    }
+
     @Test("recursive operator demands reach every rotated parameter")
     func recursiveOperatorDemandsReachEveryRotatedParameter() throws {
         let constantZero = FormalOperator.lambda(.init(parameters: ["ignored"], body: .int(0)))

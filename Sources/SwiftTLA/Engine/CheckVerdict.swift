@@ -282,19 +282,149 @@ package struct CheckVerdict {
     package let claims: [Claim]
     package let deadlock: Deadlock
     package let stateLimit: Bool
-    private(set) package var recorded: Int = 0
-    private(set) package var selectedRequirements: Int = 0
-    private(set) var lastObservation: Observation = .undetermined
-    private(set) var lastExplicit: Observation = .undetermined
-    private(set) var lastWasGoal: Bool = false
-    private(set) package var lastExpectation: Observation = .undetermined
-    private(set) package var lastClaim: Claim = .undetermined
-    private(set) package var firstViolation: Int = -1
-    private(set) package var firstUndetermined: Int = -1
-    private(set) var mismatches: Int = 0
-    private(set) var unknown: Int = 0
-    private(set) package var summary: Summary = .noRequirements
-    private(set) package var report: Report = .pending
+    private(set) package var recorded: Int {
+        get {
+            _swiftTLAState_recorded
+        }
+        set {
+            _swiftTLAState_recorded = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_recorded
+        }
+    }
+    private(set) package var selectedRequirements: Int {
+        get {
+            _swiftTLAState_selectedRequirements
+        }
+        set {
+            _swiftTLAState_selectedRequirements = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_selectedRequirements
+        }
+    }
+    private(set) var lastObservation: Observation {
+        get {
+            _swiftTLAState_lastObservation
+        }
+        set {
+            _swiftTLAState_lastObservation = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lastObservation
+        }
+    }
+    private(set) var lastExplicit: Observation {
+        get {
+            _swiftTLAState_lastExplicit
+        }
+        set {
+            _swiftTLAState_lastExplicit = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lastExplicit
+        }
+    }
+    private(set) var lastWasGoal: Bool {
+        get {
+            _swiftTLAState_lastWasGoal
+        }
+        set {
+            _swiftTLAState_lastWasGoal = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lastWasGoal
+        }
+    }
+    private(set) package var lastExpectation: Observation {
+        get {
+            _swiftTLAState_lastExpectation
+        }
+        set {
+            _swiftTLAState_lastExpectation = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lastExpectation
+        }
+    }
+    private(set) package var lastClaim: Claim {
+        get {
+            _swiftTLAState_lastClaim
+        }
+        set {
+            _swiftTLAState_lastClaim = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lastClaim
+        }
+    }
+    private(set) package var firstViolation: Int {
+        get {
+            _swiftTLAState_firstViolation
+        }
+        set {
+            _swiftTLAState_firstViolation = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_firstViolation
+        }
+    }
+    private(set) package var firstUndetermined: Int {
+        get {
+            _swiftTLAState_firstUndetermined
+        }
+        set {
+            _swiftTLAState_firstUndetermined = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_firstUndetermined
+        }
+    }
+    private(set) var mismatches: Int {
+        get {
+            _swiftTLAState_mismatches
+        }
+        set {
+            _swiftTLAState_mismatches = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_mismatches
+        }
+    }
+    private(set) var unknown: Int {
+        get {
+            _swiftTLAState_unknown
+        }
+        set {
+            _swiftTLAState_unknown = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_unknown
+        }
+    }
+    private(set) package var summary: Summary {
+        get {
+            _swiftTLAState_summary
+        }
+        set {
+            _swiftTLAState_summary = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_summary
+        }
+    }
+    private(set) package var report: Report {
+        get {
+            _swiftTLAState_report
+        }
+        set {
+            _swiftTLAState_report = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_report
+        }
+    }
 
     var validBound: Bool { maximumRequirements >= 0 }
 
@@ -432,20 +562,42 @@ package struct CheckVerdict {
     }
     var terminates: TemporalProperty { .eventually(report != .pending) }
 
-    package struct State {
-        package var recorded: Int = 0
-        package var selectedRequirements: Int = 0
-        var lastObservation: Observation = .undetermined
-        var lastExplicit: Observation = .undetermined
-        var lastWasGoal: Bool = false
-        package var lastExpectation: Observation = .undetermined
-        package var lastClaim: Claim = .undetermined
-        package var firstViolation: Int = -1
-        package var firstUndetermined: Int = -1
-        var mismatches: Int = 0
-        var unknown: Int = 0
-        package var summary: Summary = .noRequirements
-        package var report: Report = .pending
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var recorded: Int
+        package var selectedRequirements: Int
+        var lastObservation: Observation
+        var lastExplicit: Observation
+        var lastWasGoal: Bool
+        package var lastExpectation: Observation
+        package var lastClaim: Claim
+        package var firstViolation: Int
+        package var firstUndetermined: Int
+        var mismatches: Int
+        var unknown: Int
+        package var summary: Summary
+        package var report: Report
+        public init(recorded: Int = 0, selectedRequirements: Int = 0, lastObservation: Observation = .undetermined, lastExplicit: Observation = .undetermined, lastWasGoal: Bool = false, lastExpectation: Observation = .undetermined, lastClaim: Claim = .undetermined, firstViolation: Int = -1, firstUndetermined: Int = -1, mismatches: Int = 0, unknown: Int = 0, summary: Summary = .noRequirements, report: Report = .pending) {
+            self.recorded = recorded
+            self.selectedRequirements = selectedRequirements
+            self.lastObservation = lastObservation
+            self.lastExplicit = lastExplicit
+            self.lastWasGoal = lastWasGoal
+            self.lastExpectation = lastExpectation
+            self.lastClaim = lastClaim
+            self.firstViolation = firstViolation
+            self.firstUndetermined = firstUndetermined
+            self.mismatches = mismatches
+            self.unknown = unknown
+            self.summary = summary
+            self.report = report
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.recorded: .init(swiftName: "recorded", formalName: "recorded"), \State.selectedRequirements: .init(swiftName: "selectedRequirements", formalName: "selectedRequirements"), \State.lastObservation: .init(swiftName: "lastObservation", formalName: "lastObservation"), \State.lastExplicit: .init(swiftName: "lastExplicit", formalName: "lastExplicit"), \State.lastWasGoal: .init(swiftName: "lastWasGoal", formalName: "lastWasGoal"), \State.lastExpectation: .init(swiftName: "lastExpectation", formalName: "lastExpectation"), \State.lastClaim: .init(swiftName: "lastClaim", formalName: "lastClaim"), \State.firstViolation: .init(swiftName: "firstViolation", formalName: "firstViolation"), \State.firstUndetermined: .init(swiftName: "firstUndetermined", formalName: "firstUndetermined"), \State.mismatches: .init(swiftName: "mismatches", formalName: "mismatches"), \State.unknown: .init(swiftName: "unknown", formalName: "unknown"), \State.summary: .init(swiftName: "summary", formalName: "summary"), \State.report: .init(swiftName: "report", formalName: "report")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.recorded: "recorded", \State.selectedRequirements: "selectedRequirements", \State.lastObservation: "lastObservation", \State.lastExplicit: "lastExplicit", \State.lastWasGoal: "lastWasGoal", \State.lastExpectation: "lastExpectation", \State.lastClaim: "lastClaim", \State.firstViolation: "firstViolation", \State.firstUndetermined: "firstUndetermined", \State.mismatches: "mismatches", \State.unknown: "unknown", \State.summary: "summary", \State.report: "report"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = CheckVerdict(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -478,32 +630,6 @@ package struct CheckVerdict {
                 _all = false
             }
             return _all
-        }
-
-        public init(recorded: Int = 0, selectedRequirements: Int = 0, lastObservation: Observation = .undetermined, lastExplicit: Observation = .undetermined, lastWasGoal: Bool = false, lastExpectation: Observation = .undetermined, lastClaim: Claim = .undetermined, firstViolation: Int = -1, firstUndetermined: Int = -1, mismatches: Int = 0, unknown: Int = 0, summary: Summary = .noRequirements, report: Report = .pending) {
-            self.recorded = recorded
-            self.selectedRequirements = selectedRequirements
-            self.lastObservation = lastObservation
-            self.lastExplicit = lastExplicit
-            self.lastWasGoal = lastWasGoal
-            self.lastExpectation = lastExpectation
-            self.lastClaim = lastClaim
-            self.firstViolation = firstViolation
-            self.firstUndetermined = firstUndetermined
-            self.mismatches = mismatches
-            self.unknown = unknown
-            self.summary = summary
-            self.report = report
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.recorded: .init(swiftName: "recorded", formalName: "recorded"), \State.selectedRequirements: .init(swiftName: "selectedRequirements", formalName: "selectedRequirements"), \State.lastObservation: .init(swiftName: "lastObservation", formalName: "lastObservation"), \State.lastExplicit: .init(swiftName: "lastExplicit", formalName: "lastExplicit"), \State.lastWasGoal: .init(swiftName: "lastWasGoal", formalName: "lastWasGoal"), \State.lastExpectation: .init(swiftName: "lastExpectation", formalName: "lastExpectation"), \State.lastClaim: .init(swiftName: "lastClaim", formalName: "lastClaim"), \State.firstViolation: .init(swiftName: "firstViolation", formalName: "firstViolation"), \State.firstUndetermined: .init(swiftName: "firstUndetermined", formalName: "firstUndetermined"), \State.mismatches: .init(swiftName: "mismatches", formalName: "mismatches"), \State.unknown: .init(swiftName: "unknown", formalName: "unknown"), \State.summary: .init(swiftName: "summary", formalName: "summary"), \State.report: .init(swiftName: "report", formalName: "report")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.recorded: "recorded", \State.selectedRequirements: "selectedRequirements", \State.lastObservation: "lastObservation", \State.lastExplicit: "lastExplicit", \State.lastWasGoal: "lastWasGoal", \State.lastExpectation: "lastExpectation", \State.lastClaim: "lastClaim", \State.firstViolation: "firstViolation", \State.firstUndetermined: "firstUndetermined", \State.mismatches: "mismatches", \State.unknown: "unknown", \State.summary: "summary", \State.report: "report"]
         }
     }
 
@@ -560,7 +686,7 @@ package struct CheckVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = CheckVerdict.State
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
@@ -772,19 +898,9 @@ package struct CheckVerdict {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "recorded")!, SwiftTLA._nativeFormalProjectionToken(validating: "selectedRequirements")!, SwiftTLA._nativeFormalProjectionToken(validating: "lastObservation")!, SwiftTLA._nativeFormalProjectionToken(validating: "lastExplicit")!, SwiftTLA._nativeFormalProjectionToken(validating: "lastWasGoal")!, SwiftTLA._nativeFormalProjectionToken(validating: "lastExpectation")!, SwiftTLA._nativeFormalProjectionToken(validating: "lastClaim")!, SwiftTLA._nativeFormalProjectionToken(validating: "firstViolation")!, SwiftTLA._nativeFormalProjectionToken(validating: "firstUndetermined")!, SwiftTLA._nativeFormalProjectionToken(validating: "mismatches")!, SwiftTLA._nativeFormalProjectionToken(validating: "unknown")!, SwiftTLA._nativeFormalProjectionToken(validating: "summary")!, SwiftTLA._nativeFormalProjectionToken(validating: "report")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA._nativeFormalInt(snapshot.state.recorded)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.selectedRequirements)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue3(snapshot.state.lastObservation)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue3(snapshot.state.lastExplicit)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA.TLAValue.bool(snapshot.state.lastWasGoal)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue3(snapshot.state.lastExpectation)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue0(snapshot.state.lastClaim)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(snapshot.state.firstViolation)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(snapshot.state.firstUndetermined)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(snapshot.state.mismatches)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(snapshot.state.unknown)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try Self._nativeFormalValue4(snapshot.state.summary)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try Self._nativeFormalValue5(snapshot.state.report))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -805,7 +921,8 @@ package struct CheckVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: CheckVerdict, _ right: CheckVerdict, into visitor: inout Visitor) throws {
+            _ left: CheckVerdict, _ right: CheckVerdict, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.firstUndetermined, right.firstUndetermined, CheckVerdict.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.firstViolation, right.firstViolation, CheckVerdict.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.lastClaim, right.lastClaim, CheckVerdict.Machine._nativeFormalVisit12)
@@ -1011,71 +1128,20 @@ package struct CheckVerdict {
 
         private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<CheckVerdict>,
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return
+            }
+                    switch action {
                 case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-            guard Self._domain_record_0.contains(_observed_4) else {
-            SwiftTLA._noteRefusal("observed is not one of its @In values")
-            return ()
-            }
-            guard Self._domain_record_1.contains(_explicit_5) else {
-                SwiftTLA._noteRefusal("explicit is not one of its @In values")
-                return ()
-            }
-            guard Self._domain_record_2.contains(_goal_6) else {
-                SwiftTLA._noteRefusal("goal is not one of its @In values")
-                return ()
-            }
             return try Self._visitSuccessors0(from: _execution, _observed_4: _observed_4, _explicit_5: _explicit_5, _goal_6: _goal_6, configuration: configuration, model: _loaded, visit)
             case .finish:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6) = _input {
-                guard Self._domain_record_0.contains(_observed_4) else {
-                    SwiftTLA._noteRefusal("observed is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_record_1.contains(_explicit_5) else {
-                    SwiftTLA._noteRefusal("explicit is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_record_2.contains(_goal_6) else {
-                    SwiftTLA._noteRefusal("goal is not one of its @In values")
-                    return false
-                }
-            }
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CheckVerdict>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for _observed_4 in Self._domain_record_0 {
-                    for _explicit_5 in Self._domain_record_1 {
-                        for _goal_6 in Self._domain_record_2 {
-                            try visit(.record(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
-                        }
-                    }
-                }
-            }
-
-            do {
-                try visit(.finish)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1293,28 +1359,36 @@ package struct CheckVerdict {
             return []
         }
         private static func _temporal8(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal8(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validBound"
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1494,18 +1568,18 @@ package struct CheckVerdict {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: CheckVerdict) -> Self {
-            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(maximumRequirements: _model.`maximumRequirements`, claims: _model.`claims`, deadlock: _model.`deadlock`, stateLimit: _model.`stateLimit`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CheckVerdict,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: CheckVerdict) -> Self {
+            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(maximumRequirements: _model.`maximumRequirements`, claims: _model.`claims`, deadlock: _model.`deadlock`, stateLimit: _model.`stateLimit`))
+        }
+        @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CheckVerdict, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = CheckVerdict._stepInput(_input) else {
@@ -1516,9 +1590,6 @@ package struct CheckVerdict {
                 return true
             } == true
         }
-        static let _domain_record_0: [Observation] = SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation])
-        static let _domain_record_1: [Observation] = SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation])
-        static let _domain_record_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: Claim) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1674,6 +1745,53 @@ package struct CheckVerdict {
                 try out.literal(CheckVerdict.Machine._nativeFormalLiteral10)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> CheckVerdict) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
+                guard Self._domain_record_0.contains(_observed_4) else {
+                    SwiftTLA._noteRefusal("observed is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_record_1.contains(_explicit_5) else {
+                    SwiftTLA._noteRefusal("explicit is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_record_2.contains(_goal_6) else {
+                    SwiftTLA._noteRefusal("goal is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CheckVerdict>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                for _observed_4 in Self._domain_record_0 {
+                    for _explicit_5 in Self._domain_record_1 {
+                        for _goal_6 in Self._domain_record_2 {
+                            try visit(.record(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
+                        }
+                    }
+                }
+            }
+
+            do {
+                try visit(.finish)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_record_0: [Observation] = SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation])
+        static let _domain_record_1: [Observation] = SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation])
+        static let _domain_record_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
     }
 
     public typealias StepInput = Machine.Action
@@ -1798,18 +1916,6 @@ package struct CheckVerdict {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_record: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1840,39 +1946,23 @@ package struct CheckVerdict {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`record` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finish` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "record":
-            0
-        case "finish":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1945,37 +2035,6 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validBound", .assumption, holds: {
-                    $0.`validBound`
-                }),
-            SwiftTLA._LinkedClaim("failedRequirementDecidesSummary", .invariant, holds: {
-                    $0.`failedRequirementDecidesSummary`
-                }),
-            SwiftTLA._LinkedClaim("missingObservationDecidesUnfailedSummary", .invariant, holds: {
-                    $0.`missingObservationDecidesUnfailedSummary`
-                }),
-            SwiftTLA._LinkedClaim("matchedRequirementsDecideSummary", .invariant, holds: {
-                    $0.`matchedRequirementsDecideSummary`
-                }),
-            SwiftTLA._LinkedClaim("explicitExpectationsAndGoalObservations", .invariant, holds: {
-                    $0.`explicitExpectationsAndGoalObservations`
-                }),
-            SwiftTLA._LinkedClaim("firstFindingIsSelectedInNameOrder", .invariant, holds: {
-                    $0.`firstFindingIsSelectedInNameOrder`
-                }),
-            SwiftTLA._LinkedClaim("omittedSnapshotsWithholdSafetyProof", .invariant, holds: {
-                    $0.`omittedSnapshotsWithholdSafetyProof`
-                }),
-            SwiftTLA._LinkedClaim("missingReachabilityWithholdsProof", .invariant, holds: {
-                    $0.`missingReachabilityWithholdsProof`
-                }),
-            SwiftTLA._LinkedClaim("completedReportHasPriority", .invariant, holds: {
-                    $0.`completedReportHasPriority`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1995,6 +2054,19 @@ package struct CheckVerdict {
     }
 
     package init(maximumRequirements: Int, claims: [Claim], deadlock: Deadlock, stateLimit: Bool) {
+        self._swiftTLAState_recorded = Self._swiftTLAStart_recorded
+        self._swiftTLAState_selectedRequirements = Self._swiftTLAStart_selectedRequirements
+        self._swiftTLAState_lastObservation = Self._swiftTLAStart_lastObservation
+        self._swiftTLAState_lastExplicit = Self._swiftTLAStart_lastExplicit
+        self._swiftTLAState_lastWasGoal = Self._swiftTLAStart_lastWasGoal
+        self._swiftTLAState_lastExpectation = Self._swiftTLAStart_lastExpectation
+        self._swiftTLAState_lastClaim = Self._swiftTLAStart_lastClaim
+        self._swiftTLAState_firstViolation = Self._swiftTLAStart_firstViolation
+        self._swiftTLAState_firstUndetermined = Self._swiftTLAStart_firstUndetermined
+        self._swiftTLAState_mismatches = Self._swiftTLAStart_mismatches
+        self._swiftTLAState_unknown = Self._swiftTLAStart_unknown
+        self._swiftTLAState_summary = Self._swiftTLAStart_summary
+        self._swiftTLAState_report = Self._swiftTLAStart_report
         self.maximumRequirements = maximumRequirements
         self.claims = claims
         self.deadlock = deadlock
@@ -2006,19 +2078,97 @@ package struct CheckVerdict {
         self.claims = claims
         self.deadlock = deadlock
         self.stateLimit = stateLimit
-        self.recorded = recorded
-        self.selectedRequirements = selectedRequirements
-        self.lastObservation = lastObservation
-        self.lastExplicit = lastExplicit
-        self.lastWasGoal = lastWasGoal
-        self.lastExpectation = lastExpectation
-        self.lastClaim = lastClaim
-        self.firstViolation = firstViolation
-        self.firstUndetermined = firstUndetermined
-        self.mismatches = mismatches
-        self.unknown = unknown
-        self.summary = summary
-        self.report = report
+        self._swiftTLAState_recorded = recorded
+        self._swiftTLAState_selectedRequirements = selectedRequirements
+        self._swiftTLAState_lastObservation = lastObservation
+        self._swiftTLAState_lastExplicit = lastExplicit
+        self._swiftTLAState_lastWasGoal = lastWasGoal
+        self._swiftTLAState_lastExpectation = lastExpectation
+        self._swiftTLAState_lastClaim = lastClaim
+        self._swiftTLAState_firstViolation = firstViolation
+        self._swiftTLAState_firstUndetermined = firstUndetermined
+        self._swiftTLAState_mismatches = mismatches
+        self._swiftTLAState_unknown = unknown
+        self._swiftTLAState_summary = summary
+        self._swiftTLAState_report = report
+    }
+
+    private var _swiftTLAState_recorded: Int
+
+    private static var _swiftTLAStart_recorded: Int {
+        0
+    }
+
+    private var _swiftTLAState_selectedRequirements: Int
+
+    private static var _swiftTLAStart_selectedRequirements: Int {
+        0
+    }
+
+    private var _swiftTLAState_lastObservation: Observation
+
+    private static var _swiftTLAStart_lastObservation: Observation {
+        .undetermined
+    }
+
+    private var _swiftTLAState_lastExplicit: Observation
+
+    private static var _swiftTLAStart_lastExplicit: Observation {
+        .undetermined
+    }
+
+    private var _swiftTLAState_lastWasGoal: Bool
+
+    private static var _swiftTLAStart_lastWasGoal: Bool {
+        false
+    }
+
+    private var _swiftTLAState_lastExpectation: Observation
+
+    private static var _swiftTLAStart_lastExpectation: Observation {
+        .undetermined
+    }
+
+    private var _swiftTLAState_lastClaim: Claim
+
+    private static var _swiftTLAStart_lastClaim: Claim {
+        .undetermined
+    }
+
+    private var _swiftTLAState_firstViolation: Int
+
+    private static var _swiftTLAStart_firstViolation: Int {
+        -1
+    }
+
+    private var _swiftTLAState_firstUndetermined: Int
+
+    private static var _swiftTLAStart_firstUndetermined: Int {
+        -1
+    }
+
+    private var _swiftTLAState_mismatches: Int
+
+    private static var _swiftTLAStart_mismatches: Int {
+        0
+    }
+
+    private var _swiftTLAState_unknown: Int
+
+    private static var _swiftTLAStart_unknown: Int {
+        0
+    }
+
+    private var _swiftTLAState_summary: Summary
+
+    private static var _swiftTLAStart_summary: Summary {
+        .noRequirements
+    }
+
+    private var _swiftTLAState_report: Report
+
+    private static var _swiftTLAStart_report: Report {
+        .pending
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2040,7 +2190,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("225afb3e4b5687e00f11e670a9bdb7673af8ad61ab1cbaef2196e3aa308459cd", _build, [])
+        return ("7a83803f9626c79822d98abbd83fed9eb64a8203fec1b84437dae3f470607d46", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2087,9 +2237,6 @@ extension CheckVerdict.Deadlock: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalC
 extension CheckVerdict.Report: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension CheckVerdict.State: SwiftTLA._AuthoredModelState {
-}
-
 extension CheckVerdict.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -2098,19 +2245,19 @@ extension CheckVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension CheckVerdict {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`recorded` = _swiftTLAState.`recorded`
-        self.`selectedRequirements` = _swiftTLAState.`selectedRequirements`
-        self.`lastObservation` = _swiftTLAState.`lastObservation`
-        self.`lastExplicit` = _swiftTLAState.`lastExplicit`
-        self.`lastWasGoal` = _swiftTLAState.`lastWasGoal`
-        self.`lastExpectation` = _swiftTLAState.`lastExpectation`
-        self.`lastClaim` = _swiftTLAState.`lastClaim`
-        self.`firstViolation` = _swiftTLAState.`firstViolation`
-        self.`firstUndetermined` = _swiftTLAState.`firstUndetermined`
-        self.`mismatches` = _swiftTLAState.`mismatches`
-        self.`unknown` = _swiftTLAState.`unknown`
-        self.`summary` = _swiftTLAState.`summary`
-        self.`report` = _swiftTLAState.`report`
+        self.`_swiftTLAState_recorded` = _swiftTLAState.`recorded`
+        self.`_swiftTLAState_selectedRequirements` = _swiftTLAState.`selectedRequirements`
+        self.`_swiftTLAState_lastObservation` = _swiftTLAState.`lastObservation`
+        self.`_swiftTLAState_lastExplicit` = _swiftTLAState.`lastExplicit`
+        self.`_swiftTLAState_lastWasGoal` = _swiftTLAState.`lastWasGoal`
+        self.`_swiftTLAState_lastExpectation` = _swiftTLAState.`lastExpectation`
+        self.`_swiftTLAState_lastClaim` = _swiftTLAState.`lastClaim`
+        self.`_swiftTLAState_firstViolation` = _swiftTLAState.`firstViolation`
+        self.`_swiftTLAState_firstUndetermined` = _swiftTLAState.`firstUndetermined`
+        self.`_swiftTLAState_mismatches` = _swiftTLAState.`mismatches`
+        self.`_swiftTLAState_unknown` = _swiftTLAState.`unknown`
+        self.`_swiftTLAState_summary` = _swiftTLAState.`summary`
+        self.`_swiftTLAState_report` = _swiftTLAState.`report`
         self.`maximumRequirements` = _swiftTLAConfiguration.`maximumRequirements`
         self.`claims` = _swiftTLAConfiguration.`claims`
         self.`deadlock` = _swiftTLAConfiguration.`deadlock`

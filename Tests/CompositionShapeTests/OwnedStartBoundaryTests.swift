@@ -23,6 +23,9 @@ private extension ManualRoot {
     static var _valueSymmetry: ValueSymmetryRecord? { nil }
     static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }
+    static var _assumptions: [SystemAssumption<Model>] { [] }
+    static var _stateConstraints: [SystemStateConstraint<Model>] { [] }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
@@ -32,19 +35,29 @@ private extension ManualRoot {
 }
 
 private enum MissingOwnedStart: ManualRoot { typealias Model = LampRoom }
-private enum UnsupportedOwner: ManualRoot { typealias Model = Int }
+private enum UnsupportedOwner: ManualRoot {
+    // This value has a structural identity but no executable turns.
+    struct Model: _HeldFields, Sendable {
+        static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {}
+    }
+}
 private enum NoAlternatives: ManualRoot {
     typealias Model = LampRoom
-    static func _ownedInitialValues(configuration _: EmptyModelConfiguration) throws -> [Model] { [] }
+    static func _ownedInitialValues(configuration _: EmptyModelConfiguration, checking _: inout _FixedConfiguration?) throws -> [Model] {
+        []
+    }
 }
 private enum DeclaredNetwork: ManualRoot {
     typealias Model = LampRoom
     static var _hasLinkedMembers: Bool { true }
+    static func _networkRoots(_ parts: SystemModels) throws -> [Model] { [LampRoom()] }
 }
 private enum BadInitializer: ManualRoot {
     typealias Model = LampRoom
     enum Failure: Error { case refused }
-    static func _ownedInitialValues(configuration _: EmptyModelConfiguration) throws -> [Model] { throw Failure.refused }
+    static func _ownedInitialValues(configuration _: EmptyModelConfiguration, checking _: inout _FixedConfiguration?) throws -> [Model] {
+        throw Failure.refused
+    }
 }
 
 struct OwnedStartBoundaryTests {

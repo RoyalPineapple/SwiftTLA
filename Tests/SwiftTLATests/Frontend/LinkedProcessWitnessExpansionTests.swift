@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLA
+import SwiftTLACheckedModel
 import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
@@ -25,6 +26,106 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(witness.body?.statements.first?.item.as(ReturnStmtSyntax.self)?.expression != nil)
         #expect(items.last?.trimmedDescription == "SwiftTLA._unavailableProcessCall()")
         #expect(context.diagnostics.isEmpty)
+    }
+
+    @Test("Projecting a process keeps its awaited endpoint without treating the own view as another holder")
+    func linkedReceiverSurvivesOwnSurfaceProjection() throws {
+        let source = Parser.parse(source: """
+            @TLAModel
+            struct StockObserver {
+                @Linked var stock = Inventory()
+                private(set) var finished = false
+
+                @Process private mutating func inspect() async throws {
+                    let available = try await stock.reserve()
+                    guard available else { return }
+                    try await commit()
+                }
+
+                @Step private mutating func commit() { finished = true }
+            }
+            """)
+        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: holder)
+        let continuation = try #require(checked.processes.first?.plan)
+        let sibling = try #require(checked.unresolved.first { $0.message.contains("Inventory") })
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        let own = try #require(system.own)
+        #expect(own.storage.processes.first?.plan == continuation)
+        #expect(own.storage.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
+        #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["stock"])
+        _ = try ModelSourceCompiler.parseForExpansion(own.view, ownPart: true, checked: own.storage)
+
+        // The complete declaration is still where the closed-world rule applies.
+        let invalid = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
+            of: "finished = true", with: "finished = undeclared()"))
+        let missing = try #require(invalid.statements.first?.item.as(StructDeclSyntax.self))
+        let refusal = try #require(throws: SourceParseDiagnostic.self) { _ = try WiredSystemSyntax.read(missing) }
+        #expect(refusal.message.contains("'undeclared' is not declared in 'StockObserver'"))
+    }
+
+    @Test("An awaited link supplied by the holder keeps its stored continuation without certifying the action")
+    func requiredEndpoint() throws {
+        let source = Parser.parse(source: """
+            @Fair @TLAModel struct Caller {
+                @Linked var stock: Inventory
+                private(set) var supplied = false
+                private(set) var finished = false
+                @Process private mutating func inspect() async throws {
+                    supplied = try await stock.reserve()
+                    finished = true
+                }
+            }
+            """)
+        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let system = try #require(try WiredSystemSyntax.read(holder))
+        let own = try #require(system.own)
+        #expect(system.holdsOnlyLinked)
+        #expect(own.checked.loadsFromStruct)
+        #expect(own.checked.model == nil)
+        #expect(own.checked.inPlaceSteps.isEmpty)
+        #expect(own.checked.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["stock"])
+    }
+
+    @Test func configuredEndpointsBelongToTheHolderInitializer() throws {
+        let source = Parser.parse(source: """
+            @TLAModel struct ConfiguredObserver {
+                let depth: Int
+                @Linked var near: Inventory
+                @Linked var far: Inventory
+                private(set) var supplied = 0
+
+                init(depth: Int) {
+                    self.depth = depth
+                    near = Inventory(depth: depth)
+                    far = Inventory(depth: 2)
+                }
+
+                @Process private mutating func inspect() async throws {
+                    supplied = try await far.reserve()
+                    supplied = try await near.reserve()
+                }
+            }
+            """)
+        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: holder)
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        let own = try #require(system.own)
+        let header = try #require(own.storage.header)
+        #expect(!header.isSystem)
+        #expect(own.checked.model == nil)
+        #expect(own.storage.model == nil)
+        #expect(own.checked.inPlaceSteps.isEmpty)
+        #expect(own.storage.inPlaceSteps.isEmpty)
+        #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["far", "near"])
+        _ = try ModelSourceCompiler.parseForExpansion(own.view, ownPart: true, checked: own.storage)
+
+        let missing = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
+            of: "self.depth = depth", with: ""))
+        let invalid = try #require(missing.statements.first?.item.as(StructDeclSyntax.self))
+        let rejected = Gate.check(declaration: invalid)
+        #expect(rejected.header == nil)
+        #expect(rejected.diagnostics.contains { $0.message.contains("Store the setting") })
     }
 
     // Swift diagnoses statements following return. Keep the original program
@@ -55,7 +156,10 @@ struct LinkedProcessWitnessExpansionTests {
         let plan = try #require(checked.processes.first?.plan)
         #expect(plan.turns.compactMap { $0.call?.role } == ["inventory"])
 
-        let context = BasicMacroExpansionContext()
+        // The macro sees the holder alone. Its turn capacity comes from the
+        // target gate's named receipt, keyed by the declaring module and file.
+        let context = BasicMacroExpansionContext(
+            sourceFiles: [source: .init(moduleName: "Fixtures", fullFilePath: "WitnessStore.swift")])
         let buy = try #require(model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.first)
         let process = try #require(buy.attributes.first?.as(AttributeSyntax.self))
         let items = try MacroExpansionHost.ProcessMacro.expansion(of: process, providingBodyFor: buy, in: context)
@@ -70,6 +174,9 @@ struct LinkedProcessWitnessExpansionTests {
         let expansion = members.map(\.trimmedDescription).joined(separator: "\n")
         #expect(context.diagnostics.isEmpty)
         #expect(expansion.contains("_SwiftTLAService_spare"))
+        let record = Gate.Record(model, file: "Fixtures/WitnessStore.swift", enclosing: [])
+        let demand = record.demandName(module: "Fixtures", operation: nil, link: "inventory")
+        #expect(expansion.contains("SwiftTLAGateRecord.\(demand)(1)"))
         #expect(expansion.contains("_awaits_inventory"))
         #expect(!expansion.contains("_awaits_spare"))
         #expect(expansion.components(separatedBy: "returningFrom:").count == 2)

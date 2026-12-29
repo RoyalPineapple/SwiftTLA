@@ -15,6 +15,12 @@ extension LinkedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         let (name, _, binding) = try linkedProperty(declaration)
+        if binding.initializer != nil {
+            return ["""
+                @available(*, unavailable, message: "Use the linked door $\(raw: name)")
+                get { fatalError() }
+                """]
+        }
         if let model = Gate.copyModel(in: binding) {
             return [
                 """
@@ -67,7 +73,36 @@ extension LinkedExpansion {
 
 extension ModelExpansion {
     static func linkedStorage(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
-        (system.members + system.requirements).compactMap { member in
+        var defaults: [DeclSyntax] = []
+        let fields = system.members.map { member in
+            let type = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
+            return "let _\(member.handle): \(type)"
+        }
+        defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        for member in system.members {
+            let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value.trimmed
+            let name = member.handle
+            let type = member.typeName
+            // The chosen value is the actual member. Use the same typed door
+            // and declaration role for checked and ordinary construction.
+            let value = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
+            let selected = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(name)"
+            if let expression {
+                let storage: String, build: String
+                if member.isLinked {
+                    let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
+                    storage = "SwiftTLA.\(wrapper)<\(type)>"
+                    build = ".init(\(selected) ?? \(expression), role: \(String(reflecting: name)))"
+                } else {
+                    storage = value
+                    build = "\(selected) ?? \(expression)"
+                }
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: storage) { \(raw: build) }")
+            } else {
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: value)? { \(raw: selected) }")
+            }
+        }
+        return defaults + (system.members + system.requirements).compactMap { member in
             guard member.isLinked, !member.isCopies,
                   let variable = member.site.as(VariableDeclSyntax.self),
                   variable.bindings.first?.initializer == nil else { return nil }
@@ -111,7 +146,7 @@ extension OwnedExpansion {
         let (name, _, binding) = try ownedProperty(declaration)
         let copy = Gate.copyModel(in: binding)
         let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
-        return [
+        var accessors: [AccessorDeclSyntax] = [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             "get { _\(raw: name) }",
             // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
@@ -127,6 +162,8 @@ extension OwnedExpansion {
             }
             """
         ]
+        if binding.initializer != nil { accessors.removeFirst() }
+        return accessors
     }
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
@@ -150,5 +187,82 @@ extension OwnedExpansion {
         }
         throw SourceParseDiagnostic(message: "Give '\(name)' its model's type: `@Owned private(set) var \(name): Bell`.",
             source: binding)
+    }
+}
+
+/// Only a real start needs inline member defaults. Swift would otherwise evaluate them
+/// before every initializer body, even one restoring a complete state.
+public protocol StartMembersExpansion: BodyMacro {}
+extension StartMembersExpansion {
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingBodyFor declaration: some DeclSyntaxProtocol & WithOptionalCodeBlockSyntax,
+        in context: some MacroExpansionContext
+    ) throws -> [CodeBlockItemSyntax] {
+        guard let original = declaration.body else { return [] }
+        guard let entries = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
+            .as(DictionaryExprSyntax.self)?.content.as(DictionaryElementListSyntax.self) else { return [] }
+        var storage: [String: String] = [:]
+        var supplied: Set<String> = []
+        var defaults: [CodeBlockItemSyntax] = []
+        for entry in entries {
+            guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                  let field = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return [] }
+            if field.isEmpty { supplied.insert(name); continue }
+            defaults.append("self.\(raw: field) = Self._swiftTLAStart_\(raw: name)")
+            if field.hasPrefix("_swiftTLAState_") { storage[name] = field }
+        }
+        let fields = StartReads(storage)
+        return defaults + original.statements.map { item -> CodeBlockItemSyntax in
+            let read = fields.visit(item)
+            guard !supplied.isEmpty,
+                  let expression = read.item.as(ExprSyntax.self) ?? read.item.as(ExpressionStmtSyntax.self)?.expression,
+                  let assignment = Gate.splitAssignment(expression),
+                  let role = Gate.explicitField(assignment.target) ?? assignment.target.as(DeclReferenceExprSyntax.self)?.baseName,
+                  supplied.contains(role.sourceIdentifierName) else { return read }
+            return """
+            if let _selected = Self._swiftTLAStart_\(raw: role.sourceIdentifierName) {
+                \(assignment.target) = _selected
+            } else {
+                \(read)
+            }
+            """
+        }
+    }
+}
+
+/// An initializer can read a default before it sets its last field. Access the
+/// backing slot directly while Swift still forbids a computed getter on self.
+/// Gate admits only field assignments and parameters named for settings here.
+private final class StartReads: SyntaxRewriter {
+    let names: [String: String]
+
+    init(_ names: [String: String]) {
+        self.names = names
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {
+        let field = node.baseName.sourceIdentifierName
+        guard let storage = names[field], node.argumentNames == nil else { return ExprSyntax(node) }
+        if let parent = node.parent?.as(MemberAccessExprSyntax.self), parent.declName.id == node.id,
+           Gate.explicitField(ExprSyntax(parent)) == nil { return ExprSyntax(node) }
+        return ExprSyntax(node.with(\.baseName, .identifier(storage,
+            leadingTrivia: node.baseName.leadingTrivia, trailingTrivia: node.baseName.trailingTrivia)))
+    }
+}
+
+/// Move a stored default to the start initializer. Even a simple Swift property
+/// initializer would otherwise run before the first assignment of a snapshot.
+public protocol StateFieldExpansion: AccessorMacro {}
+extension StateFieldExpansion {
+    public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
+                                 in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
+        guard let field = Gate.StoredProperty(MemberBlockItemSyntax(decl: declaration)) else { return [] }
+        return [
+            "get { \(raw: field.backingName) }",
+            "set { \(raw: field.backingName) = newValue }",
+            "_modify { yield &\(raw: field.backingName) }"
+        ]
     }
 }

@@ -11,6 +11,8 @@ struct ExprReader {
     var recordsEvaluations = false
     /// The authored actions a claim or another action can ask about.
     var selectedActions: [Gate.ActionHeader] = []
+    var selectedTurns: [Gate.EnabledSite] = []
+    var recordTurnSelection: ((Int) -> Void)?
     /// In an action constraint, parameter i is field i after the turn.
     var readsNext = false
     /// In an `@Invariant` about moves, `previous.name` reads stored property `name` before the move, as parameter i for
@@ -147,6 +149,9 @@ struct ExprReader {
                 if name == Gate.previous {
                     throw refuse(node, readsPrevious ? "Read a stored state property through `previous`, as `previous.name`."
                         : Gate.previousOnlyInChecks)
+                }
+                if Name.unescaped(name) == "isIdle", scope.pendingDeliveryQueues != nil {
+                    return try idleOnWires(node, &scope)
                 }
                 if Name.unescaped(name) == "pendingDeliveries" {
                     throw refuse(node, Self.pendingDeliveryForm)
@@ -400,53 +405,166 @@ struct ExprReader {
 
     private func pendingDeliveryReceiver(_ base: ExprSyntax, scope: Scope) -> Bool {
         if let reference = base.as(DeclReferenceExprSyntax.self), Name.unescaped(reference.baseName.text) == "pendingDeliveries" {
-            return scope.reference(reference.baseName.text, at: span(base)) == nil
+            return scope.reference("pendingDeliveries", at: span(base)) == nil
+                && scope.reference(reference.baseName.text, at: span(base)) == nil
         }
         guard let member = base.as(MemberAccessExprSyntax.self), Name.unescaped(member.declName.baseName.text) == "pendingDeliveries",
               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return false }
-        return scope.member(member.declName.baseName.text, at: span(base)) == nil
+        return scope.member("pendingDeliveries", at: span(base)) == nil
+            && scope.member(member.declName.baseName.text, at: span(base)) == nil
     }
 
-    /// Count each actual queue, including each live copy's queue. No message
-    /// payload, linked state or synthetic Delivery value becomes a source value.
+    private func idleOnWires(_ node: some SyntaxProtocol, _ scope: inout Scope) throws(Refusal) -> Expr {
+        guard scope.onlyLocalDeliveries, let wires = scope.pendingDeliveryQueues else {
+            throw refuse(node, "Checking isIdle here also requires the enabled process turns or nested queues.")
+        }
+        let at = span(node)
+        var idle = Expr.bool(true, at: at)
+        for wire in wires {
+            let count = try deliveryLength(wire.field, node, &scope)
+            let empty = try apply(.equal, [count, .int(0, at: at)], node, at)
+            idle = try apply(.and, [idle, empty], node, at)
+        }
+        return idle
+    }
+
+    /// Length of one physical FIFO, or the sum across its live copies.
+    private func deliveryLength(_ field: FieldID, _ access: some SyntaxProtocol, _ scope: inout Scope) throws(Refusal) -> Expr {
+        let at = span(access)
+        guard scope.fields.indices.contains(field.index) else {
+            throw refuse(access, "The checked wire is not in scope.")
+        }
+        let queue = Expr.field(field, scope.fields[field.index].type, at: at)
+        switch queue.type {
+        case .array:
+            return try apply(.arrayCount, [queue], access, at)
+        case .dictionary(let key, .array(_)):
+            // A map of counts over the same live keys, so equal-sized
+            // queues belonging to different copies contribute separately.
+            let keys = try apply(.dictKeys, [queue], access, at)
+            let id = scope.block { $0.bind("deliveryCopy", key, at: at) }
+            let list = try apply(.dictValue, [queue, .local(id, key, at: at)], access, at)
+            let count = try apply(.arrayCount, [list], access, at)
+            let counts = try malformed(access) { () throws(Expr.Malformed) in
+                try .dictionaryFrom(id, over: keys, value: count, at: at)
+            }
+            return try apply(.mapSum, [counts, keys], access, at)
+        default:
+            throw refuse(access, "The checked wire has no message queue.")
+        }
+    }
+
     private func pendingDeliveryObservation(_ access: MemberAccessExprSyntax, scope: inout Scope) throws(Refusal) -> Expr {
         let name = Name.unescaped(access.declName.baseName.text)
-        guard ["count", "isEmpty"].contains(name), let fields = scope.pendingDeliveryQueues, !fields.isEmpty else {
+        guard ["count", "isEmpty"].contains(name), let wires = scope.pendingDeliveryQueues, let first = wires.first else {
             throw refuse(access, Self.pendingDeliveryForm)
         }
         let at = span(access)
-        var total: Expr?
-        for field in fields {
-            guard scope.fields.indices.contains(field.index) else {
-                throw refuse(access, "The checked wire is not in scope.")
-            }
-            let queue = Expr.field(field, scope.fields[field.index].type, at: at)
-            let length: Expr
-            switch queue.type {
-            case .array:
-                length = try apply(.arrayCount, [queue], access, at)
-            case .dictionary(let key, .array(_)):
-                // A map of counts over the same live keys, so equal-sized
-                // queues belonging to different copies contribute separately.
-                let keys = try apply(.dictKeys, [queue], access, at)
-                let id = scope.block { $0.bind("deliveryCopy", key, at: at) }
-                let list = try apply(.dictValue, [queue, .local(id, key, at: at)], access, at)
-                let count = try apply(.arrayCount, [list], access, at)
-                let counts = try malformed(access) { () throws(Expr.Malformed) in
-                    try .dictionaryFrom(id, over: keys, value: count, at: at)
-                }
-                length = try apply(.mapSum, [counts, keys], access, at)
-            default:
-                throw refuse(access, "The checked wire has no message queue.")
-            }
-            if let previous = total {
-                total = try apply(.intAdd, [previous, length], access, at)
-            } else {
-                total = length
+        var total = try deliveryLength(first.field, access, &scope)
+        for wire in wires.dropFirst() {
+            let count = try deliveryLength(wire.field, access, &scope)
+            total = try apply(.intAdd, [total, count], access, at)
+        }
+        return name == "count" ? total : try apply(.equal, [total, .int(0, at: at)], access, at)
+    }
+
+    /// One copy door has one delivery tag carrying the copy id. Multiple messages
+    /// at the same address have the same Delivery, so one witness per nonempty FIFO suffices.
+    private func pendingCopyContains(
+        _ closure: ClosureExprSyntax, _ call: FunctionCallExprSyntax, _ scope: inout Scope
+    ) throws(Refusal) -> Expr {
+        guard let wires = scope.pendingDeliveryQueues, wires.count == 1, let wire = wires.first,
+              scope.fields.indices.contains(wire.field.index),
+              case .dictionary(let key, .array(_)) = scope.fields[wire.field.index].type else {
+            throw refuse(call, "A `pendingDeliveries.contains` predicate needs a single linked-copy queue.")
+        }
+        let at = span(call)
+        let queues = Expr.field(wire.field, scope.fields[wire.field.index].type, at: at)
+        let keys = try apply(.dictKeys, [queues], call, at)
+        let copy = scope.block { $0.bind("deliveryCopy", key, at: at) }
+        let address = Expr.local(copy, key, at: at)
+        let list = try apply(.dictValue, [queues, address], call, at)
+        let count = try apply(.arrayCount, [list], call, at)
+        let nonempty = try apply(.intLess, [.int(0, at: at), count], call, at)
+
+        let tag = wire.route.deliveryCase
+        let delivery = ModelType.Enumeration(name: "Delivery", cases: [
+            .init(name: tag, text: tag, fields: [.init(name: "value0", type: key)])
+        ])
+        let parameter = try closureParameter(closure)
+        return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+            let id = inner.bind(parameter, .enumeration(delivery), at: span(closure))
+            let predicate = try HelperReader(expressions: self).value(of: closure.statements, &inner, giving: .bool, at: closure)
+            return try malformed(call) { () throws(Expr.Malformed) in
+                let event = try Expr.enumCase(delivery, 0, values: [address], at: at)
+                let matches = Expr.binding(id, value: event, body: predicate, at: at)
+                let condition = try Expr.apply(.and, [nonempty, matches], at: at)
+                return try .quantified(.containsWhere, copy, over: keys, body: condition, at: at)
             }
         }
-        guard let total else { throw refuse(access, Self.pendingDeliveryForm) }
-        return name == "count" ? total : try apply(.equal, [total, .int(0, at: at)], access, at)
+    }
+
+    /// A tag identifies an actual endpoint of this owner, not a payload enum or a member's state.
+    private func deliveryIndex(_ value: ExprSyntax, in wires: [Holding.Wire], _ scope: Scope) throws(Refusal) -> Int {
+        guard let tag = value.as(MemberAccessExprSyntax.self), tag.base == nil, tag.declName.argumentNames == nil else {
+            throw refuse(value, "Name a pending delivery by its case without a copy id, such as `.serviceOutput`.")
+        }
+        let name = Name.unescaped(tag.declName.baseName.text)
+        let matches = wires.indices.filter { wires[$0].route.deliveryCase == name }
+        guard matches.count == 1, let index = matches.first else {
+            throw refuse(tag, "`.\(name)` must name exactly one of this model's wires.")
+        }
+        let field = wires[index].field
+        guard scope.fields.indices.contains(field.index), case .array = scope.fields[field.index].type else {
+            throw refuse(tag, "A delivery case for a linked copy carries an id. Read `pendingDeliveries.count` across copies.")
+        }
+        return index
+    }
+
+    /// Every element of one concrete queue has the same Delivery case.
+    private func pendingDeliveryCount(
+        _ closure: ClosureExprSyntax, _ access: MemberAccessExprSyntax, _ scope: inout Scope
+    ) throws(Refusal) -> Expr {
+        let argument = try closureParameter(closure)
+        guard let wires = scope.pendingDeliveryQueues, !wires.isEmpty else { throw refuse(access, Self.pendingDeliveryForm) }
+        guard closure.statements.count == 1, let comparison = closure.statements.first?.item.as(InfixOperatorExprSyntax.self),
+              comparison.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "==",
+              let parameter = comparison.leftOperand.as(DeclReferenceExprSyntax.self), parameter.argumentNames == nil,
+              parameter.baseName.text == argument, argument != "_" else {
+            throw refuse(closure, "Count a pending delivery with `pendingDeliveries.filter { $0 == .serviceOutput }.count`.")
+        }
+        let index = try deliveryIndex(comparison.rightOperand, in: wires, scope)
+        return try deliveryLength(wires[index].field, access, &scope)
+    }
+
+    /// Delivery drops the payload, so a literal is an ordered run of identical
+    /// cases per queue. Check every length, including zero on omitted wires.
+    private func pendingDeliveryOrder(_ list: ArrayExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+        guard let wires = scope.pendingDeliveryQueues, !wires.isEmpty, !list.elements.isEmpty else {
+            throw refuse(list, Self.pendingDeliveryForm)
+        }
+        var counts = Array(repeating: 0, count: wires.count)
+        var previous = 0, ordered = true
+        for item in list.elements {
+            let index = try deliveryIndex(item.expression, in: wires, scope)
+            if index < previous { ordered = false }
+            previous = index
+            counts[index] += 1
+        }
+        let at = span(list)
+        guard ordered else { return .bool(false, at: at) }
+        var matches: Expr?
+        for (wire, count) in zip(wires, counts) {
+            let length = try deliveryLength(wire.field, list, &scope)
+            let equal = try apply(.equal, [length, .int(count, at: at)], list, at)
+            if let prior = matches {
+                matches = try apply(.and, [prior, equal], list, at)
+            } else {
+                matches = equal
+            }
+        }
+        guard let matches else { throw refuse(list, Self.pendingDeliveryForm) }
+        return matches
     }
 
     /// With several processes, `position.coordinator` is where the process `coordinator` waits.
@@ -533,6 +651,9 @@ struct ExprReader {
         if let owner = base.as(DeclReferenceExprSyntax.self), ["self", "Self"].contains(owner.baseName.text) || namesModel(base, scope) {
             try refuseDoorRead(name, in: scope, at: access)
             guard let value = scope.member(name, at: span(access)) else {
+                if Name.unescaped(name) == "isIdle", scope.pendingDeliveryQueues != nil {
+                    return try idleOnWires(access, &scope)
+                }
                 if Name.unescaped(name) == "pendingDeliveries" { throw refuse(access, Self.pendingDeliveryForm) }
                 throw refuse(access, "`\(name)` is not a property of this model.")
             }
@@ -551,8 +672,11 @@ struct ExprReader {
         if name == "count", let filter = base.as(FunctionCallExprSyntax.self), filter.arguments.isEmpty,
             filter.additionalTrailingClosures.isEmpty, let closure = filter.trailingClosure,
             let named = filter.calledExpression.as(MemberAccessExprSyntax.self), named.declName.baseName.text == "filter",
-            let valuesNode = named.base, let counted = try countedValues(valuesNode, closure, &scope, whole: access) {
-            return counted
+            let valuesNode = named.base {
+            if pendingDeliveryReceiver(valuesNode, scope: scope) {
+                return try pendingDeliveryCount(closure, access, &scope)
+            }
+            if let counted = try countedValues(valuesNode, closure, &scope, whole: access) { return counted }
         }
         var value = try read(base, &scope)
         if name == "rawValue", case .enumeration(let family) = value.type {
@@ -623,6 +747,10 @@ struct ExprReader {
             throw refuse(node.operator, "An assignment is a statement here, not a value.")
         }
         let at = span(node)
+        if token.text == "==", let entries = node.rightOperand.as(ArrayExprSyntax.self),
+           pendingDeliveryReceiver(node.leftOperand, scope: scope) {
+            return try pendingDeliveryOrder(entries, &scope)
+        }
         // `x == nil` and `x != nil` ask whether an optional holds a value.
         if ["==", "!="].contains(token.text), node.rightOperand.is(NilLiteralExprSyntax.self) {
             // The owner knows which ids exist. Do not expose the optional member
@@ -730,7 +858,7 @@ struct ExprReader {
             let qualified = scope.library.map { "\($0).\(name)" } ?? name
             if scope.specializations.templates[qualified] != nil { return try helperCall(qualified, call, &scope) }
         }
-        if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
+        if !selectedActions.isEmpty || !selectedTurns.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {
             return try enabled(call, &scope)
         }
@@ -941,6 +1069,10 @@ struct ExprReader {
                 throw refuse(access.declName, Self.valuesAreAsked)
             }
             return try apply(.setContains, [values, try read(only.expression, &scope, expecting: values.type.element)], call, at)
+        }
+        if name == "contains", call.arguments.isEmpty, let closure = call.trailingClosure,
+           pendingDeliveryReceiver(base, scope: scope) {
+            return try pendingCopyContains(closure, call, &scope)
         }
         let receiver = try read(base, &scope)
         if name == "foldRight" || name == "reduce", case .array = receiver.type {

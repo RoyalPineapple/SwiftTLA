@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLATesting
@@ -7,17 +8,6 @@ import Testing
 // holder claim reads an owned member's `lastOutputs` in a spelling the macro does not refuse, and a holder keeps none
 // of its members' outputs, so without the gate the check used to report each false claim as held. This target runs no
 // gate plugin: every check below must stop with no report.
-
-@TLAModel
-struct BypassLamp {
-    @Outputs enum Output: Hashable, Sendable { case lit }
-    private(set) var on = false
-    @Action mutating func turnOn() throws {
-        try #when(!on)
-        on = true
-        outputs.lit()
-    }
-}
 
 /// B1 to B3: `self.lamp`, backticks, a key path and parentheses. Truth: each is violated, since `press` lights the lamp.
 @TLAModel
@@ -48,19 +38,6 @@ struct BypassOuter {
     }
     @Outputs(of: \Self.inner) private mutating func innerSaid(_ output: BypassInner.Output) {}
     @Invariant var nested: Bool { inner.lamp.lastOutputs != [.lit] }
-}
-
-@TLAModel
-struct BypassInner {
-    @Outputs enum Output: Hashable, Sendable { case heard }
-    @Owned private(set) var lamp = BypassLamp()
-    private(set) var pressed = false
-    @Action mutating func press() throws {
-        try #when(!pressed)
-        pressed = true
-        try lamp.turnOn()
-    }
-    @Outputs(of: \Self.lamp) private mutating func lampSaid(_ output: BypassLamp.Output) { outputs.heard() }
 }
 
 /// B5: copies, each read through a closure parameter.

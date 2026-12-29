@@ -442,13 +442,13 @@ struct TurnReadingTests {
         #expect(!checked.inPlaceSteps.contains("enter"))
     }
 
-    @Test("The own part of a holder with its own process reads which of its steps run in place from its view")
-    func ownPartWithAProcessRunsInPlace() throws {
+    @Test("A holder's actual send and process turn retain separate write sets")
+    func holderWithAProcessRunsInPlace() throws {
         let source = """
             @TLAModel struct Desk {
                 @Outputs enum Output: Hashable, Sendable { case done }
                 private(set) var rung = false
-                @Linked var bell: Bell
+                @Linked var bell = Bell()
                 @Action mutating func ring() throws {
                     try $bell.send(.ring)
                     rung = true
@@ -460,27 +460,114 @@ struct TurnReadingTests {
                 }
             }
             """
-        // The own part's view, as `WiredSystemSyntax` writes it: no member, and an action that reaches one is empty.
-        let view = """
-            @TLAModel struct Desk {
-                @Outputs enum Output: Hashable, Sendable { case done }
-                private(set) var rung = false
-                @Action mutating func ring() throws {}
-                @Process private static func run() async throws { try await finish() }
-                @Step private mutating func finish() throws {
-                    try #when(rung)
-                    outputs.done()
-                }
+        let bell = """
+            @TLAModel struct Bell {
+                private(set) var rang = false
+                @Action mutating func ring() { rang = true }
             }
             """
-        func parsed(_ text: String) throws -> StructDeclSyntax {
-            try #require(Parser.parse(source: text).statements.first?.item.as(StructDeclSyntax.self))
-        }
-        let own = try #require(try Gate.check(declaration: parsed(source)).forOwnPart(parsed(view)))
+        let accepted = Gate.engineDeclarations(in: [
+            ("Desk.swift", Parser.parse(source: source)),
+            ("Bell.swift", Parser.parse(source: bell))
+        ])
+        #expect(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let own = try #require(accepted.declarations["Desk.swift"])
+        let model = try #require(own.model)
+        let turn = try #require(own.processes.first?.steps.first)
+        #expect(model.actions[turn].name.unescapedSwift == "finish")
+        #expect(!own.stillSteps.contains("ring"))
+        #expect(own.writtenFields["ring"] == nil)
         #expect(own.inPlaceSteps.contains("finish"))
         #expect(own.inPlaceSteps.contains("ring"))
         // `finish` writes nothing but its output: a turn of it that stayed put would compare what it said.
         #expect(own.writtenFields["finish"] == [])
+    }
+
+    @Test func aComposedQueryKeepsTheJudgedOwnerAndRole() throws {
+        let leaf = """
+            @TLAModel struct Receiver {
+                private(set) var finished = false
+                @Action mutating func clear() { finished = false }
+                @Process private static func run() async throws { try await deliver() }
+                @Step private mutating func deliver() { finished = true }
+            }
+            """
+        let holder = """
+            @TLAModel struct Control {
+                @Owned private(set) var room = Receiver()
+                private(set) var seen = false
+                @Action mutating func observe() throws {
+                    try #when(isEnabled(.action(.deliver)))
+                    seen = true
+                }
+                @Process private static func run() async throws { try await clear() }
+                @Step private mutating func clear() { seen = false }
+                @Invariant var prior: Bool { previous.room.finished || !seen }
+            }
+            """
+        let result = Gate.engineDeclarations(in: [
+            ("Control.swift", Parser.parse(source: holder)),
+            ("Receiver.swift", Parser.parse(source: leaf))
+        ])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let owner = try #require(result.declarations["Control.swift"])
+        let body = try #require(owner.model)
+        let site = try #require(owner.queriedSites.first)
+        #expect(site.handles == ["room"])
+        #expect(site.site.path.count == 1)
+        #expect(owner.heldQueryUsers == ["observe"])
+        let inputs = try #require(owner.authoredInputs)
+        #expect(inputs.map { $0.name.unescapedSwift } == ["observe"])
+        #expect(inputs.first?.queriedActions == [site.site.action])
+        #expect(body.actions[site.site.action].name.unescapedSwift == "room.deliver")
+        #expect(owner.turnActions.map { body.actions[$0].name.unescapedSwift } == ["clear"])
+        #expect(owner.header?.checks.values.contains { $0.readsPrevious } == true)
+        #expect(body.claims.contains { $0.name.swift == "prior" && $0.role == .step })
+    }
+
+    @Test("Only synchronous callees and their handlers can disqualify an otherwise safe reply")
+    func inputCommitScopes() throws {
+        for site in ["unused", "before", "after", "handler"] {
+            let member = """
+                @TLAModel struct Bell {
+                    @Outputs enum Output: Hashable, Sendable { case rang }
+                    private(set) var struck = false
+                    @Action mutating func ring() {
+                        \(site == "before" ? "assert(!struck)" : "")
+                        struck = true
+                        outputs.rang()
+                        \(site == "after" ? "assert(!struck)" : "")
+                    }
+                    @Action mutating func unused() { assert(!struck) }
+                }
+                """
+            let owner = """
+                @TLAModel struct Desk {
+                    @Owned private(set) var bell = Bell()
+                    private(set) var heard = false
+                    @Action mutating func notify() { bell.ring() }
+                    @Action mutating func reset() { heard = false }
+                    @Outputs(of: \\Self.bell)
+                    private mutating func handle(_ output: Bell.Output) {
+                        switch output {
+                        case .rang:
+                            \(site == "handler" ? "assert(!heard)" : "")
+                            heard = true
+                        }
+                    }
+                }
+                """
+            let bound = Gate.engineDeclarations(in: [
+                ("Desk.swift", Parser.parse(source: owner)),
+                ("Bell.swift", Parser.parse(source: member))
+            ])
+            try #require(bound.diagnostics.isEmpty, "\(bound.diagnostics)")
+            let desk = try #require(bound.declarations["Desk.swift"])
+            #expect(desk.inputCommitments.map(\.name) == ["notify", "reset"])
+            #expect(desk.inputCommitments.map(\.inPlace) == [site == "unused", true])
+            let child = try #require(bound.declarations["Bell.swift"])
+            #expect(child.inputCommitments.map(\.inPlace) == [site != "before" && site != "after", false])
+        }
     }
 
     @Test("`Swift.assert` in a model is refused: the model's `assert` is the one the check sees")

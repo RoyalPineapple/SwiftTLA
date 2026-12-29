@@ -27,11 +27,15 @@ struct AssertionPathTests {
     }
 
     @Test("A run to completion takes an asserting step in place and stops the program at the false assertion")
-    func runToCompletionStopsAtTheAssertion() async {
-        await #expect(processExitsWith: .failure) {
+    func runToCompletionStopsAtTheAssertion() async throws {
+        let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try InPlaceAssertion.Machine.makeMachine()
             _ = try? machine.runToCompletion(maximumSteps: 4)
         }
+        let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
+        #expect(stderr.split(separator: "\n").contains {
+            $0.contains("AssertionPathFixtures.swift:") && $0.contains("assert failed")
+        }, "\(stderr)")
     }
 
     @Test("A run to completion takes an asserting step whose assertion holds in place, to its end")

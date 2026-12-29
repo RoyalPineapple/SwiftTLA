@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 import SwiftParser
 import SwiftSyntax
@@ -292,28 +293,29 @@ struct SequentialRunToCompletionTests {
 }
 
 // A read before the start of the input in the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension SequentialRunToCompletionTests {
     @Test("a read before the start of a one-element input stops the process")
     func capturedCollectionReadStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: [3]))
-            _ = try? machine?.step(.advance)
-        }
+        expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: [3]))
+            try atTrap { try machine.step(.advance) }
+        })
     }
 
     @Test("an overflow in a step stops the process, whether the run or a step takes it")
     func overflowStops() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
-            _ = try? machine?.runToCompletion(maximumSteps: 10)
-        }
-        await #expect(processExitsWith: .failure) {
-            var machine = try? SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
-            _ = try? machine?.step(.grow)
-            _ = try? machine?.step(.grow)
-        }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            guard machine.state.rounds == 0, machine.state.value == 1 << 61 else { return }
+            try atTrap { try machine.runToCompletion(maximumSteps: 10) }
+        })
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            _ = try machine.step(.grow)
+            guard machine.state.rounds == 1, machine.state.value == 1 << 62 else { return }
+            try atTrap { try machine.step(.grow) }
+        })
     }
 }
 #endif

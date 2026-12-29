@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -95,15 +96,14 @@ struct FunctionSpaceMembershipTests {
 }
 
 // A division by zero in the author's method stops the program, as it does in the app.
-// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension FunctionSpaceMembershipTests {
     @Test("a function-space candidate that divides by zero stops the process")
     func generatedMembershipPreservesFailure() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try? FunctionSpaceMembershipModel.Machine.makeMachine()
-            _ = try? machine?.send(.candidateFailure)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            var machine = try FunctionSpaceMembershipModel.Machine.makeMachine()
+            try atTrap { try machine.send(.candidateFailure) }
+        })
     }
 }
 #endif

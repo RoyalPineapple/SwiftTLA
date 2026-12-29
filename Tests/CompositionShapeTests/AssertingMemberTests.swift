@@ -19,26 +19,15 @@ struct AssertingMemberTests {
 
     #if os(macOS) || os(Linux)
     /// The third turn writes 3 and then asserts `count < 3`: the program stops there, in place, in every build.
-    @Test func falseAssertionStops() async {
-        await #expect(processExitsWith: .failure) {
+    @Test func falseAssertionStops() async throws {
+        let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var model = HoldsAsserter()
             for _ in 0..<3 { _ = model._turnList.contains { model._take($0) } }
         }
-    }
-
-    /// A run to completion takes the asserting turn in place: the assertion holds, and the run ends.
-    @Test func runToCompletionPassesATrueAssertion() throws {
-        var machine = try SoloTrueAsserter.Machine.makeMachine()
-        _ = try machine.runToCompletion(maximumSteps: 4)
-        #expect(machine.state.log == [1])
-    }
-
-    /// Where the assertion is false, the run stops the program, where the machine path refused the step before.
-    @Test func runToCompletionStopsAtAFalseAssertion() async {
-        await #expect(processExitsWith: .failure) {
-            var machine = try SoloFalseAsserter.Machine.makeMachine()
-            _ = try? machine.runToCompletion(maximumSteps: 4)
-        }
+        let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
+        #expect(stderr.split(separator: "\n").contains {
+            $0.contains("AssertingMemberFixtures.swift:") && $0.contains("assert failed")
+        }, "\(stderr)")
     }
 
     /// The check stops at `slots[2] = 1`, after the false assertion; the assertion was written out first, so the
@@ -132,11 +121,15 @@ struct AssertingMemberTests {
     }
 
     /// An app that sends the action past its false assert stops there, on the machine's own path too.
-    @Test func appStopsAtAFalseActionAssert() async {
-        await #expect(processExitsWith: .failure) {
+    @Test func appStopsAtAFalseActionAssert() async throws {
+        let exit = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try AssertInAction.Machine.makeMachine()
             for _ in 0..<3 { _ = try? machine.send(.up) }
         }
+        let stderr = String(decoding: exit.standardErrorContent, as: UTF8.self)
+        #expect(stderr.split(separator: "\n").contains {
+            $0.contains("AssertingMemberFixtures.swift:") && $0.contains("assert failed")
+        }, "\(stderr)")
     }
 
     /// The check reports the assertion at the state the third turn starts from, as it does for the member alone.

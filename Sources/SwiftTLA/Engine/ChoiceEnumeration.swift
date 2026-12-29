@@ -82,21 +82,98 @@ package struct ChoiceEnumeration {
     package let first: [Int]
 
     /// The script of the run in progress.
-    private(set) package var script: [Int] = []
+    private(set) package var script: [Int] {
+        get {
+            _swiftTLAState_script
+        }
+        set {
+            _swiftTLAState_script = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_script
+        }
+    }
     /// The indices the run in progress has taken, in order.
-    private(set) package var taken: [Int] = []
+    private(set) package var taken: [Int] {
+        get {
+            _swiftTLAState_taken
+        }
+        set {
+            _swiftTLAState_taken = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_taken
+        }
+    }
     /// The number of values each choice of the run in progress offered.
-    private(set) package var sizes: [Int] = []
+    private(set) package var sizes: [Int] {
+        get {
+            _swiftTLAState_sizes
+        }
+        set {
+            _swiftTLAState_sizes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_sizes
+        }
+    }
     /// Number of cached choice-order slots. A cache entry survives only while the choices before it stay the same.
-    private(set) package var orderCount: Int = 0
-    private(set) package var orderNodes: [Int] = []
+    private(set) package var orderCount: Int {
+        get {
+            _swiftTLAState_orderCount
+        }
+        set {
+            _swiftTLAState_orderCount = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_orderCount
+        }
+    }
+    private(set) package var orderNodes: [Int] {
+        get {
+            _swiftTLAState_orderNodes
+        }
+        set {
+            _swiftTLAState_orderNodes = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_orderNodes
+        }
+    }
     /// The node the run in progress has reached.
-    private(set) package var node: Int = 1
+    private(set) package var node: Int {
+        get {
+            _swiftTLAState_node
+        }
+        set {
+            _swiftTLAState_node = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_node
+        }
+    }
     /// For each node, the number of runs that ended there.
     private(set) package var ended: [Int]
-    private(set) package var phase: Phase = .running
+    private(set) package var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
 
     init(offered: [Int], first: [Int]) {
+        self._swiftTLAState_script = Self._swiftTLAStart_script
+        self._swiftTLAState_taken = Self._swiftTLAStart_taken
+        self._swiftTLAState_sizes = Self._swiftTLAStart_sizes
+        self._swiftTLAState_orderCount = Self._swiftTLAStart_orderCount
+        self._swiftTLAState_orderNodes = Self._swiftTLAStart_orderNodes
+        self._swiftTLAState_node = Self._swiftTLAStart_node
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
         self.offered = offered
         self.first = first
         ended = Array(repeating: 0, count: offered.count)
@@ -225,15 +302,32 @@ package struct ChoiceEnumeration {
 
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    package struct State {
-        package var script: [Int] = []
-        package var taken: [Int] = []
-        package var sizes: [Int] = []
-        package var orderCount: Int = 0
-        package var orderNodes: [Int] = []
-        package var node: Int = 1
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var script: [Int]
+        package var taken: [Int]
+        package var sizes: [Int]
+        package var orderCount: Int
+        package var orderNodes: [Int]
+        package var node: Int
         package var ended: [Int]
-        package var phase: Phase = .running
+        package var phase: Phase
+        public init(script: [Int] = [], taken: [Int] = [], sizes: [Int] = [], orderCount: Int = 0, orderNodes: [Int] = [], node: Int = 1, ended: [Int], phase: Phase = .running) {
+            self.script = script
+            self.taken = taken
+            self.sizes = sizes
+            self.orderCount = orderCount
+            self.orderNodes = orderNodes
+            self.node = node
+            self.ended = ended
+            self.phase = phase
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.script: .init(swiftName: "script", formalName: "script"), \State.taken: .init(swiftName: "taken", formalName: "taken"), \State.sizes: .init(swiftName: "sizes", formalName: "sizes"), \State.orderCount: .init(swiftName: "orderCount", formalName: "orderCount"), \State.orderNodes: .init(swiftName: "orderNodes", formalName: "orderNodes"), \State.node: .init(swiftName: "node", formalName: "node"), \State.ended: .init(swiftName: "ended", formalName: "ended"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.script: "script", \State.taken: "taken", \State.sizes: "sizes", \State.orderCount: "orderCount", \State.orderNodes: "orderNodes", \State.node: "node", \State.ended: "ended", \State.phase: "phase"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ChoiceEnumeration(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -254,27 +348,6 @@ package struct ChoiceEnumeration {
                 _all = false
             }
             return _all
-        }
-
-        public init(script: [Int] = [], taken: [Int] = [], sizes: [Int] = [], orderCount: Int = 0, orderNodes: [Int] = [], node: Int = 1, ended: [Int], phase: Phase = .running) {
-            self.script = script
-            self.taken = taken
-            self.sizes = sizes
-            self.orderCount = orderCount
-            self.orderNodes = orderNodes
-            self.node = node
-            self.ended = ended
-            self.phase = phase
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.script: .init(swiftName: "script", formalName: "script"), \State.taken: .init(swiftName: "taken", formalName: "taken"), \State.sizes: .init(swiftName: "sizes", formalName: "sizes"), \State.orderCount: .init(swiftName: "orderCount", formalName: "orderCount"), \State.orderNodes: .init(swiftName: "orderNodes", formalName: "orderNodes"), \State.node: .init(swiftName: "node", formalName: "node"), \State.ended: .init(swiftName: "ended", formalName: "ended"), \State.phase: .init(swiftName: "phase", formalName: "phase")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.script: "script", \State.taken: "taken", \State.sizes: "sizes", \State.orderCount: "orderCount", \State.orderNodes: "orderNodes", \State.node: "node", \State.ended: "ended", \State.phase: "phase"]
         }
     }
 
@@ -321,7 +394,7 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ChoiceEnumeration.State
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
@@ -472,14 +545,9 @@ package struct ChoiceEnumeration {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "script")!, SwiftTLA._nativeFormalProjectionToken(validating: "taken")!, SwiftTLA._nativeFormalProjectionToken(validating: "sizes")!, SwiftTLA._nativeFormalProjectionToken(validating: "orderCount")!, SwiftTLA._nativeFormalProjectionToken(validating: "orderNodes")!, SwiftTLA._nativeFormalProjectionToken(validating: "node")!, SwiftTLA._nativeFormalProjectionToken(validating: "ended")!, SwiftTLA._nativeFormalProjectionToken(validating: "phase")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.script)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.taken)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.sizes)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.orderCount)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Self._nativeFormalValue0(snapshot.state.orderNodes)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.node)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue0(snapshot.state.ended)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try Self._nativeFormalValue1(snapshot.state.phase))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -495,7 +563,8 @@ package struct ChoiceEnumeration {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ChoiceEnumeration, _ right: ChoiceEnumeration, into visitor: inout Visitor) throws {
+            _ left: ChoiceEnumeration, _ right: ChoiceEnumeration, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.ended, right.ended, ChoiceEnumeration.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.node, right.node, ChoiceEnumeration.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.orderCount, right.orderCount, ChoiceEnumeration.Machine._nativeFormalVisit2)
@@ -681,39 +750,15 @@ package struct ChoiceEnumeration {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .ask:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .endRun:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ChoiceEnumeration>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.ask)
-            }
-
-            do {
-                try visit(.endRun)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -891,28 +936,36 @@ package struct ChoiceEnumeration {
             return []
         }
         private static func _temporal4(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal4(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1066,18 +1119,18 @@ package struct ChoiceEnumeration {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: ChoiceEnumeration) -> Self {
-            Self(execution: Snapshot(state: State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)), configuration: Configuration(offered: _model.`offered`, first: _model.`first`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ChoiceEnumeration,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: ChoiceEnumeration) -> Self {
+            Self(execution: Snapshot(state: State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)), configuration: Configuration(offered: _model.`offered`, first: _model.`first`))
+        }
+        @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = ChoiceEnumeration._stepInput(_input) else {
@@ -1118,6 +1171,27 @@ package struct ChoiceEnumeration {
             case .`running`:
                 try out.literal(ChoiceEnumeration.Machine._nativeFormalLiteral5)
             }
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ChoiceEnumeration) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ChoiceEnumeration>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.ask)
+            }
+
+            do {
+                try visit(.endRun)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
         }
     }
 
@@ -1211,18 +1285,6 @@ package struct ChoiceEnumeration {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_ask: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_endRun: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1253,39 +1315,23 @@ package struct ChoiceEnumeration {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`ask` = _input {
-            return SwiftTLA.LinkSlots([3])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`endRun` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "ask":
-            3
-        case "endRun":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1358,25 +1404,6 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("scriptNamesOfferedValues", .invariant, holds: {
-                    $0.`scriptNamesOfferedValues`
-                }),
-            SwiftTLA._LinkedClaim("cachedOrdersFollowTheScript", .invariant, holds: {
-                    $0.`cachedOrdersFollowTheScript`
-                }),
-            SwiftTLA._LinkedClaim("noCombinationRunsTwice", .invariant, holds: {
-                    $0.`noCombinationRunsTwice`
-                }),
-            SwiftTLA._LinkedClaim("everyCombinationRuns", .invariant, holds: {
-                    $0.`everyCombinationRuns`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1398,14 +1425,56 @@ package struct ChoiceEnumeration {
     init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {
         self.offered = offered
         self.first = first
-        self.script = script
-        self.taken = taken
-        self.sizes = sizes
-        self.orderCount = orderCount
-        self.orderNodes = orderNodes
-        self.node = node
+        self._swiftTLAState_script = script
+        self._swiftTLAState_taken = taken
+        self._swiftTLAState_sizes = sizes
+        self._swiftTLAState_orderCount = orderCount
+        self._swiftTLAState_orderNodes = orderNodes
+        self._swiftTLAState_node = node
         self.ended = ended
-        self.phase = phase
+        self._swiftTLAState_phase = phase
+    }
+
+    private var _swiftTLAState_script: [Int]
+
+    private static var _swiftTLAStart_script: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_taken: [Int]
+
+    private static var _swiftTLAStart_taken: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_sizes: [Int]
+
+    private static var _swiftTLAStart_sizes: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_orderCount: Int
+
+    private static var _swiftTLAStart_orderCount: Int {
+        0
+    }
+
+    private var _swiftTLAState_orderNodes: [Int]
+
+    private static var _swiftTLAStart_orderNodes: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_node: Int
+
+    private static var _swiftTLAStart_node: Int {
+        1
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .running
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1427,7 +1496,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("56b232d7dad5a1724b4ab4456a3143e854e223fffa4dc506a2454e94410be557", _build, [])
+        return ("180278bcabf20df8873e095d6b2956f909b809f909d1fa53159cdc09221237c1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1462,9 +1531,6 @@ package struct ChoiceEnumeration {
 extension ChoiceEnumeration.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ChoiceEnumeration.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ChoiceEnumeration.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1473,14 +1539,14 @@ extension ChoiceEnumeration: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberMode
 
 extension ChoiceEnumeration {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`script` = _swiftTLAState.`script`
-        self.`taken` = _swiftTLAState.`taken`
-        self.`sizes` = _swiftTLAState.`sizes`
-        self.`orderCount` = _swiftTLAState.`orderCount`
-        self.`orderNodes` = _swiftTLAState.`orderNodes`
-        self.`node` = _swiftTLAState.`node`
+        self.`_swiftTLAState_script` = _swiftTLAState.`script`
+        self.`_swiftTLAState_taken` = _swiftTLAState.`taken`
+        self.`_swiftTLAState_sizes` = _swiftTLAState.`sizes`
+        self.`_swiftTLAState_orderCount` = _swiftTLAState.`orderCount`
+        self.`_swiftTLAState_orderNodes` = _swiftTLAState.`orderNodes`
+        self.`_swiftTLAState_node` = _swiftTLAState.`node`
         self.`ended` = _swiftTLAState.`ended`
-        self.`phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
         self.`offered` = _swiftTLAConfiguration.`offered`
         self.`first` = _swiftTLAConfiguration.`first`
     }

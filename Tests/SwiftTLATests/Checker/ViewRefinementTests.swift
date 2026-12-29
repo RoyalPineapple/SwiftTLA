@@ -120,7 +120,7 @@ struct ViewRefinementTests {
         let abstractStart = try #require(initial.first)
         var abstractNext = abstractStart
         try abstractNext.send(.advance)
-        try #require(throws: (any Error).self) {
+        try #require(throws: ExplorationError.refinementUnavailable(.viewOmittedSnapshots)) {
             try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
                 snapshot.state.history == 0 ? abstractStart : abstractNext
             }

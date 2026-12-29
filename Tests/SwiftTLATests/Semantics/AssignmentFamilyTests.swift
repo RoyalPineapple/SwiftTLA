@@ -68,8 +68,11 @@ struct AssignmentFamilyTests {
         let initialization = try expand(AssignmentFamilyFixtures.initialization, fileName: "Initialization.swift")
         let output = try runExternalGeneratedConsumer(files: [
             ("Initialization.swift", initialization), ("Client.swift", """
+            import Foundation
+
             @main struct Client {
                 static func main() {
+                    FileHandle.standardError.write(Data("starting overflowing initializer\\n".utf8))
                     do {
                         _ = try AssignmentFamilyInitialization.Machine.initialMachines(configuration: .init(overflow: 1))
                     } catch { return }
@@ -77,6 +80,8 @@ struct AssignmentFamilyTests {
             }
             """)
         ])
+        try #require(output.output.split(whereSeparator: \.isNewline).contains("starting overflowing initializer"),
+                     "\(output.output)")
         #expect(output.status != 0, "\(output.output)")
     }
 

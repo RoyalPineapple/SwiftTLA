@@ -11,6 +11,16 @@ package enum LinkedWire: Equatable, Sendable {
         }
     }
 
+    /// One Delivery tag per physical wire. The gate stores the projected role
+    /// ($service), while the native owner names the same endpoint service.
+    package var deliveryCase: String {
+        let handle = role.hasPrefix("$") ? String(role.dropFirst()) : role
+        switch self {
+        case .input: return "sentTo_" + handle
+        case .output, .reply: return handle + "Output"
+        }
+    }
+
     /// One resolved initializer argument. A declaration macro can bind a
     /// sibling by name but only Swift can read its generated requirement usage.
     package struct Binding {

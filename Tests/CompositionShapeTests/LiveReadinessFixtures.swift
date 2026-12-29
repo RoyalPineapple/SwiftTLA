@@ -47,3 +47,27 @@ struct ReadinessTree {
         right.arm(failAt: 0)
     }
 }
+
+@TLAModel
+struct ReadinessClaims {
+    @Owned private(set) var worker = ReadinessWitness()
+
+    @Action mutating func arm() { worker.arm(failAt: 0) }
+
+    @Temporal var armed: TemporalProperty { .eventually(worker.armed) }
+    @Eventually var marked: Bool { worker.armed }
+
+    @AlwaysEventually var byID: TotalMap<Int, Bool> {
+        TotalMap(keys: 1...2) { id in worker.failAt == id }
+    }
+}
+
+@TLAModel
+struct ReadinessQuestions {
+    @Owned private(set) var worker = ReadinessWitness()
+
+    @Action mutating func arm(@In(0...2) failAt: Int) { worker.arm(failAt: failAt) }
+
+    @Invariant var guarded: Bool { worker.failAt == 0 || isEnabled(.action(.poll)) }
+    @Invariant var twice: Bool { isEnabled(.action(.poll)) && isEnabled(.action(.poll)) }
+}

@@ -1,5 +1,6 @@
 import SwiftTLACheckedModel
 import SwiftTLAExport
+import ModelRunSupport
 import Testing
 @_spi(Checking) @testable import SwiftTLA
 
@@ -119,10 +120,11 @@ struct ActionConstraintCheckingTests {
     #if os(macOS) || os(Linux)
     @Test("With room for the earlier successor, the later branch's division by zero stops the process")
     func laterBranchTrapStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? ReachabilityGraph(initialMachines: [ActionConstrainedMixedOutcomeModel.Machine.makeMachine()], maximumStates: 100)
-        }
+        expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let start = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+            guard start.state.result == 0, start.state.divisor == 0 else { return }
+            try atTrap { try ReachabilityGraph(initialMachines: [start], maximumStates: 100) }
+        })
     }
 
     @Test("An enabled action constraint preserves the earlier state cutoff")

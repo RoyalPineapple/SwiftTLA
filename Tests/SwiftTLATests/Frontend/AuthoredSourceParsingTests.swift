@@ -37,7 +37,7 @@ struct AuthoredSourceParsingTests {
             try IsolatedHost.expansion(of: attribute, attachedTo: declaration,
                 providingAttributesFor: member.decl, in: context)
         }
-        #expect(attributes.map(\.trimmedDescription) == ["@_TLAFiniteEnum", "@_TLAVariantValue"])
+        #expect(attributes.map(\.trimmedDescription) == ["@_TLAFiniteEnum", "@_TLAVariantValue", "@_TLAStateField"])
         #expect(context.diagnostics.isEmpty)
     }
 

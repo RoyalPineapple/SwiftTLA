@@ -126,7 +126,7 @@ struct CheckedOutputTLCTests {
 
     func sender(_ name: String, replacing original: String = "", with mutant: String = "") throws -> Model {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/CheckedPayloadFixtures.swift")
+            .appendingPathComponent("CheckFixtures/CheckedPayloadFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let input = original.isEmpty ? source : source.replacingOccurrences(of: original, with: mutant)
         // The file also holds models only the Swift checker runs (owned and linked arrays), which the

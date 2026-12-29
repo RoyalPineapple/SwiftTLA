@@ -111,6 +111,16 @@ struct OwnedShape: Sendable, CustomTestStringConvertible {
     }
 }
 
+extension LinkedComposition {
+    /// These fixtures take no arguments except a copy ID from the checked pool,
+    /// so the holder already lists every outside input at its start.
+    init?<Top: _LinkedComposable>(offering top: Top) throws {
+        var inputs: [Top._Input] = []
+        try top._visitLinkedInputs { inputs.append($0) }
+        self.init(composing: top, inputs: inputs)
+    }
+}
+
 /// The composer's graph of one model holding members, composed from the generated
 /// `_LinkedComposable` alone: each state observed as the composer writes it (`_linkedFormal`).
 enum ComposedShape<Spec: SystemSpecification>
@@ -124,26 +134,24 @@ where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.A
             for role in SystemMachine<Spec>._systemCopyRoles where role.role == path { pools.sizes[role.model] = count }
             pools.bounds[path] = count
         }
-        let composition: LinkedComposition
+        let placement: LinkedComposition?
         if let start {
-            // The inputs at the start are every input there is: the shapes' actions take no arguments but a copy's id,
-            // which ranges over the check's pool. Each is an own action, a candidate of the own part (box 0).
-            let own = try SystemLinkReference.$enclosing.withValue(.init(supplied: [], pools: pools)) {
-                try #require(try Spec.members[0].initial(EmptyModelConfiguration()).first)
+            // The action's ID ranges over the same pool as the check. The holder
+            // enumerates its own outside inputs directly, including nested calls.
+            placement = try MemberIDPools.$current.withValue(pools) {
+                try LinkedComposition(offering: start)
             }
-            let inputs = try MemberIDPools.$current.withValue(pools) {
-                try Spec.passthroughs.compactMap(\.input).flatMap { try $0.candidates(own) }.map(Spec.Model._linkedInput)
-            }
-            composition = try #require(LinkedComposition(composing: start, inputs: inputs))
         } else {
-            // A holder of single members starts from the system machine, which every input of it ranges over.
             let machine = try #require(try SystemMachine<Spec>.initialMachines(copies: copies).first)
-            let inputs = try machine.withIDPools {
-                try machine.offeredInputs()
+            placement = try machine.withIDPools {
+                try LinkedComposition(offering: machine._systemModel())
             }
-            composition = try #require(LinkedComposition(composing: try machine._systemModel(), inputs: inputs.map(Spec.Model._linkedInput)))
         }
+        let composition = try #require(placement)
         let explored = try composition.explore()
+        // A returned answer only resumes its caller. A queued request on a
+        // different port must not make that delivery demand unbounded room.
+        #expect(explored.uncountable.isEmpty)
         let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
         return ShapeGraph(states: states, starts: Set(explored.starts), edges: explored.edges.map { ($0.from, $0.to) })
     }

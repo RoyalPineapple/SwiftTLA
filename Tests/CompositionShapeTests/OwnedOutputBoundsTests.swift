@@ -1,61 +1,49 @@
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 import Testing
 
 struct OwnedOutputBoundsTests {
-    private func counts(_ source: String) throws -> (action: String, turn: String) {
-        let file = Parser.parse(source: source)
-        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let methods = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        func method(_ name: String) -> FunctionDeclSyntax? { methods.first { $0.name.text == name } }
-        let start = try #require(method("start"))
-        let count = OwnedSaidCount(members: [("a", "A", method("aSaid")), ("b", "B", method("bSaid"))], in: model)
-        return (count.most(in: start), count.mostOfTurn(of: "a"))
+    @Test func aCopiedHoldersOwnTurnKeepsItsPhysicalOutputBound() throws {
+        let ids = MemberID<M_PON>.pool(2)
+        var panel = P_WL_OC_PON()
+        for id in ids {
+            let added = panel._apply(.add(id: id))
+            try #require(added)
+        }
+        let turns = panel._turnList
+        try #require(turns.count == 2)
+        #expect(turns.map(\.copy) == [1, 2])
+        for turn in turns {
+            // M_PON owns Bell, but finish belongs to M_PON's own part.
+            let site = try #require(turn.inner.first)
+            #expect(site.box == 0 && site.inner.isEmpty)
+            #expect(P_WL_OC_PON._sends(turn) == LinkSlots([1]))
+        }
+        // Removing the holder's own box is an unsupported site. An ordinal match
+        // alone cannot establish its bound, even for the first copy.
+        let first = turns[0]
+        let short = _OwnedTurn(number: first.number, box: first.box, turn: first.turn, copy: first.copy)
+        #expect(P_WL_OC_PON._sends(short)[0] == LinkSlots.uncountable)
+        let answered = panel._take(turns[1])
+        #expect(answered)
+        #expect(panel.heard == [ids[1]])
+        #expect(panel._said.count == 1)
     }
 
-    @Test func silentCycleLeavesTheStepsOwnOutput() throws {
-        let result = try counts("""
-            struct Pair {
-                mutating func start() { outputs.ready(); a.go() }
-                mutating func aSaid(_ output: A.Output) { b.go() }
-                mutating func bSaid(_ output: B.Output) { a.go() }
-            }
-            """)
-        #expect(result.action == "1")
-        #expect(result.turn == "0")
-    }
-
-    @Test func aCycleThatEmitsNeedsUnboundedRoomForEachIncomingOutput() throws {
-        let result = try counts("""
-            struct Pair {
-                mutating func start() { a.go() }
-                mutating func aSaid(_ output: A.Output) { sendAgain(); outputs.done() }
-                mutating func sendAgain() { self.b.go() }
-                mutating func bSaid(_ output: B.Output) { a.go() }
-            }
-            """)
-        let again = #"SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: A.self, action: "go"), SwiftTLA._unboundedSaid)"#
-        let cycle = "SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: B.self, action: \"go\"), \(again))"
-        let handler = "SwiftTLA._saidSum(\(cycle), 1)"
-        #expect(result.action == "SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: A.self, action: \"go\"), \(handler))")
-        #expect(result.turn == "SwiftTLA._saidTimes(SwiftTLA._ownedTurnSaid(A.self, _turn), \(handler))")
-    }
-
-    @Test func aRequestThatYieldsNoImmediateOutputCanRestartTheSearch() throws {
-        let result = try counts("""
-            struct Search {
-                mutating func start() { a.find() }
-                mutating func aSaid(_ output: A.Output) {
-                    if first { a.find() } else if second { finish() } else { a.find() }
-                }
-                mutating func finish() { outputs.done() }
-            }
-            """)
-        let restart = #"SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: A.self, action: "find"), SwiftTLA._unboundedSaid)"#
-        let handler = "SwiftTLA._saidLargest(\(restart), SwiftTLA._saidLargest(1, \(restart)))"
-        #expect(result.turn == "SwiftTLA._saidTimes(SwiftTLA._ownedTurnSaid(A.self, _turn), \(handler))")
+    @Test func aMixedMembersFinishReservesOnlyItsHoldersOutput() throws {
+        var top = T_O1_POS()
+        let started = top._apply(._action(.ring))
+        try #require(started)
+        try #require(top._said.count == 1)
+        var turns: [T_O1_POS._Turn] = []
+        top._turns { turns.append($0) }
+        let finish = try #require(turns.first { T_O1_POS._linkedName($0) == "m_finish" })
+        // Releasing the owned member sends one message through its handler.
+        // The ping already in the service door needs no more space.
+        #expect(T_O1_POS._sends(finish) == LinkSlots([1, 0]))
+        let completed = top._take(finish)
+        #expect(completed)
+        #expect(top.heard)
+        #expect(top._said.count == 2)
     }
 
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
@@ -76,16 +64,5 @@ struct OwnedOutputBoundsTests {
         let finished = driver._take(turn)
         #expect(finished)
         #expect(driver._said.count == 1)
-    }
-
-    @Test func separateCallsOfTheSameHandlerBothCount() throws {
-        let result = try counts("""
-            struct Pair {
-                mutating func start() { a.go(); a.go() }
-                mutating func aSaid(_ output: A.Output) { outputs.done() }
-            }
-            """)
-        #expect(result.action == #"SwiftTLA._saidSum(SwiftTLA._ownedSaid(by: A.self, action: "go"), SwiftTLA._ownedSaid(by: A.self, action: "go"))"#)
-        #expect(result.turn == "SwiftTLA._ownedTurnSaid(A.self, _turn)")
     }
 }

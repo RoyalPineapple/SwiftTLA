@@ -291,15 +291,105 @@ package struct AdmissionPolicy {
     package let word64: Bool
     package let requestedExact: Bool
 
-    private(set) package var viewFirst: Bool = false
-    private(set) package var checkInitial: Bool = false
-    private(set) package var beforeIdentity: BeforeIdentity = .lookup
-    private(set) package var afterIdentity: AfterIdentity = .inspect
-    private(set) package var claims: [Claim] = []
-    private(set) package var finding: Finding = .keepGoing
-    private(set) package var sampled: Sampled = .stateConstraint
-    private(set) package var fingerprint: Bool = false
-    private(set) package var finished: Bool = false
+    private(set) package var viewFirst: Bool {
+        get {
+            _swiftTLAState_viewFirst
+        }
+        set {
+            _swiftTLAState_viewFirst = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_viewFirst
+        }
+    }
+    private(set) package var checkInitial: Bool {
+        get {
+            _swiftTLAState_checkInitial
+        }
+        set {
+            _swiftTLAState_checkInitial = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_checkInitial
+        }
+    }
+    private(set) package var beforeIdentity: BeforeIdentity {
+        get {
+            _swiftTLAState_beforeIdentity
+        }
+        set {
+            _swiftTLAState_beforeIdentity = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_beforeIdentity
+        }
+    }
+    private(set) package var afterIdentity: AfterIdentity {
+        get {
+            _swiftTLAState_afterIdentity
+        }
+        set {
+            _swiftTLAState_afterIdentity = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_afterIdentity
+        }
+    }
+    private(set) package var claims: [Claim] {
+        get {
+            _swiftTLAState_claims
+        }
+        set {
+            _swiftTLAState_claims = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_claims
+        }
+    }
+    private(set) package var finding: Finding {
+        get {
+            _swiftTLAState_finding
+        }
+        set {
+            _swiftTLAState_finding = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_finding
+        }
+    }
+    private(set) package var sampled: Sampled {
+        get {
+            _swiftTLAState_sampled
+        }
+        set {
+            _swiftTLAState_sampled = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_sampled
+        }
+    }
+    private(set) package var fingerprint: Bool {
+        get {
+            _swiftTLAState_fingerprint
+        }
+        set {
+            _swiftTLAState_fingerprint = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_fingerprint
+        }
+    }
+    private(set) package var finished: Bool {
+        get {
+            _swiftTLAState_finished
+        }
+        set {
+            _swiftTLAState_finished = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_finished
+        }
+    }
 
     static func identityBeforeInitialClaims(view: Bool) -> Bool { view }
 
@@ -411,16 +501,34 @@ package struct AdmissionPolicy {
 
     var terminates: TemporalProperty { .eventually(finished) }
 
-    package struct State {
-        package var viewFirst: Bool = false
-        package var checkInitial: Bool = false
-        package var beforeIdentity: BeforeIdentity = .lookup
-        package var afterIdentity: AfterIdentity = .inspect
-        package var claims: [Claim] = []
-        package var finding: Finding = .keepGoing
-        package var sampled: Sampled = .stateConstraint
-        package var fingerprint: Bool = false
-        package var finished: Bool = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var viewFirst: Bool
+        package var checkInitial: Bool
+        package var beforeIdentity: BeforeIdentity
+        package var afterIdentity: AfterIdentity
+        package var claims: [Claim]
+        package var finding: Finding
+        package var sampled: Sampled
+        package var fingerprint: Bool
+        package var finished: Bool
+        public init(viewFirst: Bool = false, checkInitial: Bool = false, beforeIdentity: BeforeIdentity = .lookup, afterIdentity: AfterIdentity = .inspect, claims: [Claim] = [], finding: Finding = .keepGoing, sampled: Sampled = .stateConstraint, fingerprint: Bool = false, finished: Bool = false) {
+            self.viewFirst = viewFirst
+            self.checkInitial = checkInitial
+            self.beforeIdentity = beforeIdentity
+            self.afterIdentity = afterIdentity
+            self.claims = claims
+            self.finding = finding
+            self.sampled = sampled
+            self.fingerprint = fingerprint
+            self.finished = finished
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.viewFirst: .init(swiftName: "viewFirst", formalName: "viewFirst"), \State.checkInitial: .init(swiftName: "checkInitial", formalName: "checkInitial"), \State.beforeIdentity: .init(swiftName: "beforeIdentity", formalName: "beforeIdentity"), \State.afterIdentity: .init(swiftName: "afterIdentity", formalName: "afterIdentity"), \State.claims: .init(swiftName: "claims", formalName: "claims"), \State.finding: .init(swiftName: "finding", formalName: "finding"), \State.sampled: .init(swiftName: "sampled", formalName: "sampled"), \State.fingerprint: .init(swiftName: "fingerprint", formalName: "fingerprint"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.viewFirst: "viewFirst", \State.checkInitial: "checkInitial", \State.beforeIdentity: "beforeIdentity", \State.afterIdentity: "afterIdentity", \State.claims: "claims", \State.finding: "finding", \State.sampled: "sampled", \State.fingerprint: "fingerprint", \State.finished: "finished"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = AdmissionPolicy(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -453,28 +561,6 @@ package struct AdmissionPolicy {
                 _all = false
             }
             return _all
-        }
-
-        public init(viewFirst: Bool = false, checkInitial: Bool = false, beforeIdentity: BeforeIdentity = .lookup, afterIdentity: AfterIdentity = .inspect, claims: [Claim] = [], finding: Finding = .keepGoing, sampled: Sampled = .stateConstraint, fingerprint: Bool = false, finished: Bool = false) {
-            self.viewFirst = viewFirst
-            self.checkInitial = checkInitial
-            self.beforeIdentity = beforeIdentity
-            self.afterIdentity = afterIdentity
-            self.claims = claims
-            self.finding = finding
-            self.sampled = sampled
-            self.fingerprint = fingerprint
-            self.finished = finished
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.viewFirst: .init(swiftName: "viewFirst", formalName: "viewFirst"), \State.checkInitial: .init(swiftName: "checkInitial", formalName: "checkInitial"), \State.beforeIdentity: .init(swiftName: "beforeIdentity", formalName: "beforeIdentity"), \State.afterIdentity: .init(swiftName: "afterIdentity", formalName: "afterIdentity"), \State.claims: .init(swiftName: "claims", formalName: "claims"), \State.finding: .init(swiftName: "finding", formalName: "finding"), \State.sampled: .init(swiftName: "sampled", formalName: "sampled"), \State.fingerprint: .init(swiftName: "fingerprint", formalName: "fingerprint"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.viewFirst: "viewFirst", \State.checkInitial: "checkInitial", \State.beforeIdentity: "beforeIdentity", \State.afterIdentity: "afterIdentity", \State.claims: "claims", \State.finding: "finding", \State.sampled: "sampled", \State.fingerprint: "fingerprint", \State.finished: "finished"]
         }
     }
 
@@ -539,12 +625,12 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "8114064d39413c043f7beef36c7eb1ab804e9e190162d23930ac92b513ac8a48"
+            "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -664,7 +750,7 @@ package struct AdmissionPolicy {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "8114064d39413c043f7beef36c7eb1ab804e9e190162d23930ac92b513ac8a48"
+            "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -763,15 +849,9 @@ package struct AdmissionPolicy {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "viewFirst")!, SwiftTLA._nativeFormalProjectionToken(validating: "checkInitial")!, SwiftTLA._nativeFormalProjectionToken(validating: "beforeIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "afterIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, SwiftTLA._nativeFormalProjectionToken(validating: "finding")!, SwiftTLA._nativeFormalProjectionToken(validating: "sampled")!, SwiftTLA._nativeFormalProjectionToken(validating: "fingerprint")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(snapshot.state.viewFirst)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(snapshot.state.checkInitial)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.beforeIdentity)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue1(snapshot.state.afterIdentity)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Self._nativeFormalValue3(snapshot.state.claims)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue4(snapshot.state.finding)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue5(snapshot.state.sampled)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA.TLAValue.bool(snapshot.state.fingerprint)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.finished))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -788,7 +868,8 @@ package struct AdmissionPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: AdmissionPolicy, _ right: AdmissionPolicy, into visitor: inout Visitor) throws {
+            _ left: AdmissionPolicy, _ right: AdmissionPolicy, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.afterIdentity, right.afterIdentity, AdmissionPolicy.Machine._nativeFormalVisit9)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.beforeIdentity, right.beforeIdentity, AdmissionPolicy.Machine._nativeFormalVisit13)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.checkInitial, right.checkInitial, AdmissionPolicy.Machine._nativeFormalVisit14)
@@ -946,25 +1027,11 @@ package struct AdmissionPolicy {
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .decide:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.decide)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1182,28 +1249,36 @@ package struct AdmissionPolicy {
             return []
         }
         private static func _temporal8(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal8(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1344,18 +1419,18 @@ package struct AdmissionPolicy {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
-            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(usesView: _model.`usesView`, actionPermitted: _model.`actionPermitted`, stateAdmitted: _model.`stateAdmitted`, knownIdentity: _model.`knownIdentity`, redirected: _model.`redirected`, failed: _model.`failed`, reached: _model.`reached`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, generated: _model.`generated`, word64: _model.`word64`, requestedExact: _model.`requestedExact`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
+            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(usesView: _model.`usesView`, actionPermitted: _model.`actionPermitted`, stateAdmitted: _model.`stateAdmitted`, knownIdentity: _model.`knownIdentity`, redirected: _model.`redirected`, failed: _model.`failed`, reached: _model.`reached`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, generated: _model.`generated`, word64: _model.`word64`, requestedExact: _model.`requestedExact`))
+        }
+        @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = AdmissionPolicy._stepInput(_input) else {
@@ -1498,6 +1573,19 @@ package struct AdmissionPolicy {
                 try out.literal(AdmissionPolicy.Machine._nativeFormalLiteral21)
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> AdmissionPolicy) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.decide)
+            }
+
+        }
     }
 
     public typealias StepInput = Machine.Action
@@ -1614,10 +1702,6 @@ package struct AdmissionPolicy {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1648,29 +1732,17 @@ package struct AdmissionPolicy {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`decide` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "decide":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1743,34 +1815,6 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("initialOrderAndChecksAreComplete", .invariant, holds: {
-                    $0.`initialOrderAndChecksAreComplete`
-                }),
-            SwiftTLA._LinkedClaim("actionBoundaryPrecedesOtherChecks", .invariant, holds: {
-                    $0.`actionBoundaryPrecedesOtherChecks`
-                }),
-            SwiftTLA._LinkedClaim("knownViewCollisionOnlyProbes", .invariant, holds: {
-                    $0.`knownViewCollisionOnlyProbes`
-                }),
-            SwiftTLA._LinkedClaim("claimsKeepTheirOrderAndBoundaryProbe", .invariant, holds: {
-                    $0.`claimsKeepTheirOrderAndBoundaryProbe`
-                }),
-            SwiftTLA._LinkedClaim("violationPrecedesReachability", .invariant, holds: {
-                    $0.`violationPrecedesReachability`
-                }),
-            SwiftTLA._LinkedClaim("rawSampleFailurePrecedesAdmission", .invariant, holds: {
-                    $0.`rawSampleFailurePrecedesAdmission`
-                }),
-            SwiftTLA._LinkedClaim("fingerprintRequiresCompatibleIdentity", .invariant, holds: {
-                    $0.`fingerprintRequiresCompatibleIdentity`
-                }),
-            SwiftTLA._LinkedClaim("probesAndAdmissionsAreIndependent", .invariant, holds: {
-                    $0.`probesAndAdmissionsAreIndependent`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1790,6 +1834,15 @@ package struct AdmissionPolicy {
     }
 
     package init(usesView: Bool, actionPermitted: Bool, stateAdmitted: Bool, knownIdentity: Bool, redirected: Bool, failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool, generated: Bool, word64: Bool, requestedExact: Bool) {
+        self._swiftTLAState_viewFirst = Self._swiftTLAStart_viewFirst
+        self._swiftTLAState_checkInitial = Self._swiftTLAStart_checkInitial
+        self._swiftTLAState_beforeIdentity = Self._swiftTLAStart_beforeIdentity
+        self._swiftTLAState_afterIdentity = Self._swiftTLAStart_afterIdentity
+        self._swiftTLAState_claims = Self._swiftTLAStart_claims
+        self._swiftTLAState_finding = Self._swiftTLAStart_finding
+        self._swiftTLAState_sampled = Self._swiftTLAStart_sampled
+        self._swiftTLAState_fingerprint = Self._swiftTLAStart_fingerprint
+        self._swiftTLAState_finished = Self._swiftTLAStart_finished
         self.usesView = usesView
         self.actionPermitted = actionPermitted
         self.stateAdmitted = stateAdmitted
@@ -1817,15 +1870,69 @@ package struct AdmissionPolicy {
         self.generated = generated
         self.word64 = word64
         self.requestedExact = requestedExact
-        self.viewFirst = viewFirst
-        self.checkInitial = checkInitial
-        self.beforeIdentity = beforeIdentity
-        self.afterIdentity = afterIdentity
-        self.claims = claims
-        self.finding = finding
-        self.sampled = sampled
-        self.fingerprint = fingerprint
-        self.finished = finished
+        self._swiftTLAState_viewFirst = viewFirst
+        self._swiftTLAState_checkInitial = checkInitial
+        self._swiftTLAState_beforeIdentity = beforeIdentity
+        self._swiftTLAState_afterIdentity = afterIdentity
+        self._swiftTLAState_claims = claims
+        self._swiftTLAState_finding = finding
+        self._swiftTLAState_sampled = sampled
+        self._swiftTLAState_fingerprint = fingerprint
+        self._swiftTLAState_finished = finished
+    }
+
+    private var _swiftTLAState_viewFirst: Bool
+
+    private static var _swiftTLAStart_viewFirst: Bool {
+        false
+    }
+
+    private var _swiftTLAState_checkInitial: Bool
+
+    private static var _swiftTLAStart_checkInitial: Bool {
+        false
+    }
+
+    private var _swiftTLAState_beforeIdentity: BeforeIdentity
+
+    private static var _swiftTLAStart_beforeIdentity: BeforeIdentity {
+        .lookup
+    }
+
+    private var _swiftTLAState_afterIdentity: AfterIdentity
+
+    private static var _swiftTLAStart_afterIdentity: AfterIdentity {
+        .inspect
+    }
+
+    private var _swiftTLAState_claims: [Claim]
+
+    private static var _swiftTLAStart_claims: [Claim] {
+        []
+    }
+
+    private var _swiftTLAState_finding: Finding
+
+    private static var _swiftTLAStart_finding: Finding {
+        .keepGoing
+    }
+
+    private var _swiftTLAState_sampled: Sampled
+
+    private static var _swiftTLAStart_sampled: Sampled {
+        .stateConstraint
+    }
+
+    private var _swiftTLAState_fingerprint: Bool
+
+    private static var _swiftTLAStart_fingerprint: Bool {
+        false
+    }
+
+    private var _swiftTLAState_finished: Bool
+
+    private static var _swiftTLAStart_finished: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1847,7 +1954,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("eca9f3dd9cd1ad96d77687fa9b9980beffbe9f7abf1a8b869cbb8187aa586ca6", _build, [])
+        return ("a253ccc59f333df0004328dfefeb09e81365b0bf7f3bfe3d67c170fbd9ef6437", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1894,9 +2001,6 @@ extension AdmissionPolicy.Finding: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Forma
 extension AdmissionPolicy.Sampled: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension AdmissionPolicy.State: SwiftTLA._AuthoredModelState {
-}
-
 extension AdmissionPolicy.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1905,15 +2009,15 @@ extension AdmissionPolicy: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel 
 
 extension AdmissionPolicy {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`viewFirst` = _swiftTLAState.`viewFirst`
-        self.`checkInitial` = _swiftTLAState.`checkInitial`
-        self.`beforeIdentity` = _swiftTLAState.`beforeIdentity`
-        self.`afterIdentity` = _swiftTLAState.`afterIdentity`
-        self.`claims` = _swiftTLAState.`claims`
-        self.`finding` = _swiftTLAState.`finding`
-        self.`sampled` = _swiftTLAState.`sampled`
-        self.`fingerprint` = _swiftTLAState.`fingerprint`
-        self.`finished` = _swiftTLAState.`finished`
+        self.`_swiftTLAState_viewFirst` = _swiftTLAState.`viewFirst`
+        self.`_swiftTLAState_checkInitial` = _swiftTLAState.`checkInitial`
+        self.`_swiftTLAState_beforeIdentity` = _swiftTLAState.`beforeIdentity`
+        self.`_swiftTLAState_afterIdentity` = _swiftTLAState.`afterIdentity`
+        self.`_swiftTLAState_claims` = _swiftTLAState.`claims`
+        self.`_swiftTLAState_finding` = _swiftTLAState.`finding`
+        self.`_swiftTLAState_sampled` = _swiftTLAState.`sampled`
+        self.`_swiftTLAState_fingerprint` = _swiftTLAState.`fingerprint`
+        self.`_swiftTLAState_finished` = _swiftTLAState.`finished`
         self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`actionPermitted` = _swiftTLAConfiguration.`actionPermitted`
         self.`stateAdmitted` = _swiftTLAConfiguration.`stateAdmitted`

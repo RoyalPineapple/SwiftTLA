@@ -27,14 +27,14 @@ struct AuthoredBranchWitnessTests {
         @main struct Client {
             static func main() throws {
                 let machine = try SameLine.Machine.makeMachine()
-                let source = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
                 let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
                 guard case .counterexample(let witness) = report.outcome, let rule = witness.invariantLocation(for: .Safe)
                 else { fatalError(report.description) }
-                precondition(source[rule.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix(#"@TLAName("Safe") @Invariant"#))
+                guard let action = SameLine.Machine._actionLocations["choose"] else { fatalError("Missing action site") }
+                precondition(action.fileID == #fileID)
                 precondition(report.description.contains(rule.description))
                 precondition(!report.description.contains(#filePath) && rule.fileID == #fileID)
-                print(rule.line)
+                print(action.line, rule.line)
                 print(rule)
             }
         }
@@ -51,8 +51,12 @@ struct AuthoredBranchWitnessTests {
         try #require(relocated.status == 0, "\(relocated.output)")
         let originalLines = try #require(one.output.split(separator: "\n").first).split(separator: " ").compactMap { Int($0) }
         let relocatedLines = try #require(relocated.output.split(separator: "\n").first).split(separator: " ").compactMap { Int($0) }
-        try #require(originalLines.count == 1)
-        #expect(relocatedLines == originalLines.map { $0 + 2 })
+        let declarations = client.components(separatedBy: "\n")
+        let action = try #require(declarations.firstIndex { $0.contains("@Action mutating func choose") })
+        let invariant = try #require(declarations.firstIndex { $0.contains(#"@TLAName("Safe") @Invariant"#) })
+        let original = [action + 1, invariant + 1]
+        #expect(originalLines == original)
+        #expect(relocatedLines == [original[0], original[1] + 2])
     }
 
     @Test("checking retains each yield while dispatch distinguishes complete snapshots")
@@ -160,17 +164,16 @@ struct AuthoredBranchWitnessTests {
         let movedBundle = try checkedModel(source: moved, declaration: "MovedClock", file: "Clock.swift").exported()
         #expect(brokenBundle.tla == movedBundle.tla)
         #expect(brokenBundle.configuration == movedBundle.configuration)
-        let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
+        let declarations = [broken, moved, clock].joined(separator: "\n")
+        let client = try runExternalGeneratedConsumer([declarations, #"""
         import Foundation
         @_spi(Checking) import SwiftTLA
         @main struct Client {
             static func main() throws {
-                let source = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
                 func verify<M: StateMachine>(_ machine: M, property: M.Property) throws -> Int {
                     let report = try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome, witness.trace.count == 2,
                           let location = witness.invariantLocation(for: property) else { fatalError(report.description) }
-                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix(#"@Invariant var validTime"#))
                     precondition(location.file == #filePath && location.fileID == #fileID)
                     precondition(report.description.contains(location.description) && !report.description.contains(#filePath))
                     precondition(report.description.contains(".tick → hour: 24, minute: 0, second: 0"))
@@ -181,7 +184,7 @@ struct AuthoredBranchWitnessTests {
                 let moved = try MovedClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let oldLine = try verify(broken, property: .validTime)
                 let newLine = try verify(moved, property: .validTime)
-                precondition(newLine > oldLine)
+                print("locations", oldLine, newLine)
                 let clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
                 guard case .incomplete = report.outcome else { fatalError(report.description) }
@@ -190,6 +193,10 @@ struct AuthoredBranchWitnessTests {
         }
         """#].joined(separator: "\n"))
         try #require(client.status == 0, "\(client.output)")
+        let lines = declarations.components(separatedBy: "\n")
+        let sites = lines.indices.filter { lines[$0].trimmingCharacters(in: .whitespaces).hasPrefix(rule) }
+        try #require(sites.count == 3)
+        #expect(client.output.split(separator: "\n").contains("locations \(sites[0] + 1) \(sites[1] + 1)"))
         #expect(client.output.contains("COUNTEREXAMPLE"))
         #expect(client.output.contains("INCOMPLETE"))
     }

@@ -1,4 +1,5 @@
 import Foundation
+import ModelRunSupport
 import Testing
 import SwiftTLA
 import SwiftTLACompiler
@@ -88,13 +89,16 @@ struct PublicActionExpectationTests {
                 preconditionFailure("\(error)")
             }
         }
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            guard let machine = try? Model.Machine.makeMachine() else { return }
+        expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let machine = try Model.Machine.makeMachine()
             let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
                 from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-            _ = expected._check(make: { try Model.Machine.makeMachine($0) }, send: { try $0.step($1) }, state: { $0.state })
-        }
+            guard machine.state.count == .max - 1 else { return }
+            atTrap {
+                expected._check(make: { try Model.Machine.makeMachine($0) },
+                    send: { try $0.step($1) }, state: { $0.state })
+            }
+        })
     }
     #endif
 

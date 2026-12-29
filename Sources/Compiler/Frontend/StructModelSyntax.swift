@@ -70,7 +70,12 @@ package struct StructModelSyntax {
     let processes: [ProcessMethod]
     /// The model's one process, when it has exactly one. Its claims read `position` itself.
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
+    let enabledSites: [Gate.EnabledSite]
     let checkedModel: SwiftTLACheckedModel.Model?
+    /// A storage projection blanks member-reaching bodies. Their queries still
+    /// belong to the checked holder, whose field IDs do not describe this view.
+    let actionOwner: SwiftTLACheckedModel.Model?
+    let checkedInputs: [SwiftTLACheckedModel.Model.Action]?
     let libraryBodies: [String: String]
     /// Ties each compiled turn to the declaration whose method it calls.
     let turnIdentity: String?
@@ -98,7 +103,7 @@ package struct StructModelSyntax {
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
         let methods = actions.compactMap { action -> (String, GeneratedSurface.AuthoredStruct.Method)? in
             guard let input = action.input else { return nil }
-            let checked = checkedModel?.actions.first { $0.name.unescapedSwift == input.name.unescapedSwift }
+            let checked = checkedInputs?.first { $0.name.unescapedSwift == input.name.unescapedSwift }
             let sent = Set(checked?.parameters.indices.filter { checked?.parameters[$0].domain == .sentByHolder } ?? [])
             return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
@@ -194,11 +199,15 @@ package struct StructModelSyntax {
             guard property.declaration.is(FunctionDeclSyntax.self) else { return nil }
             return (property.name, property.parameters.map(\.callLabel))
         }) { first, _ in first }
+        for property in properties where property.role == .temporal {
+            if let selection = property.temporalSelection {
+                facts.temporalSelections[property.name] = selection.name
+            }
+        }
         let entry = model.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
             ?? settings.map(\.name)
         let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
-        facts.defaultOfferCount = defaults.count
         // Default property values run in declaration order before Swift enters the initializer body.
         facts.startChoices = defaults.map(\.name) + initialValues.filter { initialDomains[$0.key] != nil }
             .sorted { $0.value.position < $1.value.position }.map(\.key)
@@ -526,7 +535,10 @@ package struct StructModelSyntax {
             : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: checked.libraryBodies)
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
-            checkedModel: checked.model, libraryBodies: checked.libraryBodies, turnIdentity: identity,
+            enabledSites: checked.enabledSites,
+            checkedModel: checked.model, actionOwner: checked.resolvedOwner ?? checked.model,
+            checkedInputs: checked.authoredInputs,
+            libraryBodies: checked.libraryBodies, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
@@ -547,7 +559,7 @@ package struct StructModelSyntax {
             variable = variable.with(\.modifiers, kept).with(\.leadingTrivia, variable.leadingTrivia)
         }
         var binding = field.binding
-        // The nested State macro sees only this declaration. Carry the checked
+        // Carry the checked
         // type when its initializer is not an integer or Boolean literal.
         if !field.setting, binding.typeAnnotation == nil,
            let checked = checkedModel?.fields.first(where: { $0.name.swift == field.identifier.text }),
@@ -670,6 +682,9 @@ package struct StructModelSyntax {
         for process in processes {
             source += process.declarations(actions.filter(\.isProcessTurn), procedures: procedures,
                 throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1)
+        }
+        for property in properties where property.role == .temporal {
+            if let selector = property.temporalSelection { source += "\n" + selector.declaration + "\n" }
         }
         if processes.count > 1 { source += positionsDeclaration }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
@@ -854,5 +869,60 @@ private final class InPlaceRequestRewriter: SyntaxRewriter {
         }
         return ExprSyntax("try #oneOf(\(raw: replies))").with(\.leadingTrivia, node.leadingTrivia)
             .with(\.trailingTrivia, node.trailingTrivia)
+    }
+}
+
+extension StructModelSyntax.CheckingProperty {
+    /// A step reads just the argument of 'on:' at the other endpoint. Bind
+    /// that expression in the same lexical receiver and method parameters.
+    var temporalSelection: (name: String, declaration: String)? {
+        guard let expression = ParserSession.singleExpression(in: body) else { return nil }
+        guard let selections = TemporalSyntax(expression)?.selections else { return nil }
+        guard !selections.isEmpty else { return nil }
+        let name = "_swiftTLASelection_" + check.name.unescapedSwift
+        let inputs = parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
+        return (name, """
+            fileprivate func \(name)(\(inputs.joined(separator: ", "))) -> [any Sendable] {
+                [\(selections.joined(separator: ", "))]
+            }
+            """)
+    }
+}
+
+/// Native binding facts of a checked getter. Keep only the temporal words,
+/// their nesting, and successor selections. The author's predicate, including
+/// every step relation and conditional test, stays in the getter.
+package struct TemporalSyntax: Sendable {
+    package let shape: String
+    package let selections: [String]
+
+    package init?(_ expression: ExprSyntax) {
+        var selected: [String] = []
+        func layout(_ expression: ExprSyntax) -> String? {
+            guard let call = expression.as(FunctionCallExprSyntax.self),
+                  let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
+            let word = member.declName.baseName.text
+            if member.base != nil { return ".leadsTo(.state, .state)" }
+            let values = Array(call.arguments)
+            switch word {
+            case "alwaysStep":
+                guard let value = values.first else { return nil }
+                selected.append(value.expression.trimmedDescription)
+                return ".always(.move)"
+            case "conditional":
+                guard values.count == 3, let yes = layout(values[1].expression), let no = layout(values[2].expression) else { return nil }
+                return ".conditional(.state, then: \(yes), else: \(no))"
+            case "all":
+                guard let list = values.first?.expression.as(ArrayExprSyntax.self) else { return nil }
+                let children = list.elements.compactMap { layout($0.expression) }
+                guard children.count == list.elements.count else { return nil }
+                return ".all([\(children.joined(separator: ", "))])"
+            case "leadsTo", "eventuallyIfEver": return ".\(word)(.state, .state)"
+            default: return ".\(word)(.state)"
+            }
+        }
+        guard let shape = layout(expression) else { return nil }
+        self.shape = shape
+        self.selections = selected
     }
 }

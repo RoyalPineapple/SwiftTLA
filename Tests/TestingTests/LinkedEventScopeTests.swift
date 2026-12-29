@@ -72,7 +72,7 @@ struct LinkedEventScopeTests {
         var queued: Set<TLAValue> = []
         var delivered: Set<TLAValue> = []
         for (source, edges) in full.transitions {
-            let machine = Machine(members: source.members, queues: source.queues, configuration: source.configuration)
+            let machine = Machine(snapshot: source)
             let bindings = try machine.observedTurns()
             try #require(bindings.count == edges.count)
             for (step, edge) in zip(bindings, edges) {

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 import Testing
 
@@ -104,7 +105,10 @@ extension OutputsHandlerTests {
     func liveExecution() async throws {
         typealias Machine = HandledLinkedDoorbell.Machine
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
-        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<([SystemBoxState], [SystemBoxRequest])>.size)
+        // The holder's new value travels beside the member writes and sends.
+        // Branch choices and handler receipts belong to the occurrence.
+        typealias Changes = (NetworkOwner?, [SystemBoxState], [SystemBoxRequest])
+        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<Changes>.size)
 
         let observer = _AuthoredEffectLog()
         try await _AuthoredEffectLog.$current.withValue(observer) {

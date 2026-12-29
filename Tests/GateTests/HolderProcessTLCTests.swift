@@ -7,7 +7,7 @@ extension CheckedOutputTLCTests {
     /// counts for the same fixtures are in `ProcessMemberModelTests.holderRunsItsOwnProcess`.
     @Test func aHolderRunsItsOwnProcess() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics")
+            .appendingPathComponent("CheckFixtures")
         let file = folder.appendingPathComponent("HolderProcessFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         for (name, states, edges) in [("HolderImplicitOwnField", 2, 1), ("HolderLinkedAwait", 5, 4)] {

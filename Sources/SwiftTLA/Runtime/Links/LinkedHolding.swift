@@ -67,6 +67,13 @@ public enum _LinkedHolding {
     }
 }
 
+/// The checked path of one turn through a holder that owns members while
+/// also holding links. The holder resolves the role before dispatch erases its type.
+@_documentation(visibility: internal)
+public protocol _OwnedTurnPath {
+    var _ownedSite: _OwnedTurn? { get }
+}
+
 /// A turn of a holder's owned member, as the holder lists it among its own (`_LinkedModel._Turn`): the member's own
 /// turn, whatever its type. The holder's generated code is the same for every member; the member's own type decides,
 /// through the overloads below, whether the one model protocol can drive it.
@@ -78,6 +85,15 @@ public struct _MemberTurn: Equatable, Sendable, CustomStringConvertible {
     @inlinable init<Turn: Equatable & Sendable>(_ turn: Turn) {
         self.turn = turn
         same = { ($0 as? Turn) == turn }
+    }
+
+    /// A mixed holder carries the member's turn erased for dispatch. Restore only its
+    /// position for the holder's checked selector. No bound is read from the member.
+    @_documentation(visibility: internal)
+    public func _ownedPosition(box: Int) -> _OwnedTurn? {
+        if let site = turn as? Int { return _OwnedTurn(number: site, box: box, turn: site) }
+        guard let nested = (turn as? _OwnedTurn) ?? (turn as? any _OwnedTurnPath)?._ownedSite else { return nil }
+        return _OwnedTurn(number: nested.number, box: box, turn: nested.number, inner: [nested])
     }
 
     public var description: String { "\(turn)" }
@@ -127,16 +143,3 @@ public func _memberTurnName<Member: _LinkedComposable>(_ turn: _MemberTurn, of _
 @_documentation(visibility: internal)
 @inlinable
 public func _memberTurnName<Member>(_ turn: _MemberTurn, of _: Member.Type) -> String { "\(turn)" }
-
-/// The most a member's `turn` sends on each of its links, port 0 its outputs.
-@_documentation(visibility: internal)
-@inlinable
-public func _memberSends<Member: _LinkedModel>(_ turn: _MemberTurn, of _: Member.Type) -> LinkSlots {
-    guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
-    return Member._sends(turn)
-}
-
-/// A member that is no `_LinkedModel` has no turns (`_memberTurns`).
-@_documentation(visibility: internal)
-@inlinable
-public func _memberSends<Member>(_: _MemberTurn, of _: Member.Type) -> LinkSlots { LinkSlots([]) }

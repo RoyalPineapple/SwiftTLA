@@ -29,37 +29,6 @@ struct HoldsAsserter {
     }
 }
 
-/// A model alone whose one turn writes, then asserts on what it wrote, and the assertion holds: a run to completion
-/// takes the turn on the struct it holds.
-@TLAModel
-struct SoloTrueAsserter {
-    private(set) var log: [Int] = []
-
-    @Process private static func run() async throws {
-        try await write()
-    }
-
-    @Step private mutating func write() {
-        log.append(1)
-        assert(log == [1])
-    }
-}
-
-/// The same, with an assertion that fails.
-@TLAModel
-struct SoloFalseAsserter {
-    private(set) var log: [Int] = []
-
-    @Process private static func run() async throws {
-        try await write()
-    }
-
-    @Step private mutating func write() {
-        log.append(1)
-        assert(log.isEmpty)
-    }
-}
-
 /// The way people use `assert`: it guards the index the next line writes. Under the check, the turn runs on past a
 /// false assertion, and the write traps.
 @TLAModel

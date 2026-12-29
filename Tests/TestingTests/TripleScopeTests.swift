@@ -99,7 +99,7 @@ struct TripleScopeTests {
                 Issue.record("All three independent callers must win")
                 continue
             }
-            let witness = Machine(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
+            let witness = Machine(snapshot: snapshot)
             let matched = try witness.matchedReachabilityProperties(checking: selected)
             #expect(Set(matched) == [goal])
             for role in ["firstStock", "secondStock", "damagedStock"] {
