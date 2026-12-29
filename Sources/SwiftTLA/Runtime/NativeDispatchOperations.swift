@@ -26,11 +26,6 @@ public func _nativeCollectSendOutcome<Snapshot: Sendable & Equatable>(
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeSendIsEnabled<Snapshot: Sendable>(_ outcome: _NativeSendOutcome<Snapshot>) -> Bool {
-    outcome.isEnabled
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeSelectedSendOutcome<Snapshot: Sendable>(
     _ outcome: @autoclosure () throws -> _NativeSendOutcome<Snapshot>
 ) throws -> Snapshot {

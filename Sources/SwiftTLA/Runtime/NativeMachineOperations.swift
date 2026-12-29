@@ -227,11 +227,6 @@ public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
 public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     case none, one(Snapshot), many
 
-    public var isEnabled: Bool {
-        if case .none = self { return false }
-        return true
-    }
-
     /// The one successor. `reason` says why the step was refused, for the error when there is none.
     public func selected(reason: String) throws -> Snapshot {
         switch self {
