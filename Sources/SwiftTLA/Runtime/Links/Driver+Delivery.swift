@@ -2,18 +2,17 @@ extension Driver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, request: M.StepInput, ticket: Int?, capacity: Int,
+        _ machine: Receiver, box: Int, request: Request, capacity: Int,
         action: (M.StepInput) throws -> Receiver.Action,
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
-        let selected = try action(request)
+        let selected = try action(request.input)
         guard try machine.actionCandidates().contains(selected) else { return }
         let receiver = try machine._systemModelForStep()
-        var start = Self(receiver: receiver, inbox: .init(capacity: capacity), outbox: .init(capacity: capacity),
-                         offers: [], tickets: [])
-        try start.post(request, ticket: ticket)
+        let start = Self(receiver: receiver, inbox: .init(capacity: capacity, pending: [request]),
+                         outbox: .init(capacity: capacity), offers: [], tickets: [])
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, { driver in
@@ -37,7 +36,7 @@ extension Driver {
                 case .event(let event):
                     publications.append(M._Outputs._observation(event))
                 case .reply(let issued, let result):
-                    guard ticket == issued, let answer = try reply(result) else { throw SystemMachineError.memberMismatch }
+                    guard request.ticket == issued, let answer = try reply(result) else { throw SystemMachineError.memberMismatch }
                     publications.append(answer)
                 }
             }

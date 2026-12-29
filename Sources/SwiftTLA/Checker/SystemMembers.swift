@@ -531,6 +531,7 @@ extension SystemSpecification {
                     }
                 }
                 request.copyNumber = nil
+                if let post = wires[index].post { try post(&request) }
                 queues[index].append(request)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
@@ -1630,6 +1631,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
     /// The receiving operation's bound on the return wire. The directed reply
     /// shares this mailbox with ordinary outputs and reserves a separate slot.
+    private(set) var post: (@Sendable (inout TransitionEffectObservation) throws -> Void)?
     private(set) var receiverOutputs: (@Sendable (TransitionEffectObservation) throws -> Int)?
     private(set) var turnOutputs: (@Sendable (any SystemMemberMachine, Int) throws -> Int)?
     /// The statically bound destination. Copy addresses resolve in the individual request.
@@ -1745,9 +1747,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) where Receiver.SystemModel == M {
         self.sender = sender
         self.port = copy == nil ? port : nil
+        post = { message in
+            let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
+            let request = try Driver<M>.Request(ticket: message.lease?.address.ticket, input: input(sent))
+            guard try action(request.input) == sent else { throw SystemMachineError.memberMismatch }
+            message.post(request, action: action)
+        }
         receiverOutputs = { message in
-            let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
-            return outputs(action)
+            try outputs(action(message.request(for: M.self).input))
         }
         carried = LinkedDoorSend.effectName(role)
         dropped = []
@@ -1756,19 +1763,16 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.delivery = delivery
         deliver = { models, message, visit in
             let states = models.members
-            let issued = try LinkedDoorSend.action(message, as: Receiver.Action.self)
-            _ = try Receiver._systemFormalCall(for: issued)
-            let request = try input(issued)
-            let ticket = message.lease?.address.ticket
+            let request = try message.request(for: M.self)
             if let copy {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try Driver<M>.visitDelivery(machine, box: receiver, request: request, ticket: ticket, capacity: capacity,
+                return try Driver<M>.visitDelivery(machine, box: receiver, request: request, capacity: capacity,
                     action: action, reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            try Driver<M>.visitDelivery(machine, box: receiver, request: request, ticket: ticket, capacity: capacity,
+            try Driver<M>.visitDelivery(machine, box: receiver, request: request, capacity: capacity,
                 action: action, reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }
