@@ -48,6 +48,7 @@ public enum Gate {
             package let modules: [String]
         }
         package var importedModels: [ImportedModel] = []
+        package var siblingFiles: [SourceFileSyntax] = []
         package var importedFiles: [String: [SourceFileSyntax]] = [:]
         /// A witness belongs to the local receiver, independent of how many
         /// aliases hold it or the parameter under which it is held.
@@ -450,7 +451,7 @@ public enum Gate {
                     effects[declaration.id] = result.effects
                     members[declaration.id] = result.member
                     if !ServiceProperty.all(in: declaration).isEmpty { serviceClients.insert(declaration.id) }
-                    let usesImports = !reader.usedModules.isEmpty
+                    let usesImports = reader.usesTargetDeclarations
                     if accepted != nil || usesImports {
                         let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
                         if !nested, result.member.requirements.isEmpty,
@@ -660,6 +661,9 @@ public enum Gate {
             }
         }
         result.importedModels = order.compactMap { id, _ in members[id] == nil ? nil : importedModels[id] }
+        if !result.importedModels.isEmpty {
+            result.siblingFiles = inputs.map(\.1)
+        }
         for model in result.importedModels {
             for module in model.modules { result.importedFiles[module] = libraryFiles[module] }
         }

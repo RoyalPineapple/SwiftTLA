@@ -37,6 +37,7 @@ struct ModelReader {
     var imports: [SharedTypes] = []
     var libraryModules: [SyntaxIdentifier: String] = [:]
     private(set) var usedModules: Set<String> = []
+    private(set) var usesTargetDeclarations = false
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
     var boundValues: [String: ModelType] = [:]
@@ -76,7 +77,11 @@ struct ModelReader {
         // A composed body also contains generated priority tests and carried
         // child queries. Only this declaration's own selections need Swift cases.
         var importedModules = Set<String>()
-        defer { usedModules = importedModules }
+        var usesSibling = false
+        defer {
+            usedModules = importedModules
+            usesTargetDeclarations = usesSibling || !importedModules.isEmpty
+        }
         var queriedTurns = Set<Int>()
         expressions.recordTurnSelection = { queriedTurns.insert($0) }
         expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
@@ -149,13 +154,14 @@ struct ModelReader {
         let ownNames = Set(nested.map(\.name.text) + ownStructs.map(\.name.text) + aliases.map { Name.unescaped($0.name.text) })
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) && !ownNames.contains($0.name.text) } + nested
         let sharedStructs = sharedStructs.filter { !ownNames.contains($0.name.text) }
-        if !imports.isEmpty {
-            let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
-            let sources = SharedTypes.install(imports, hiding: Set(local), in: &expressions)
-            if !sources.isEmpty {
-                expressions.recordType = { name in
-                    if let module = sources[name] { importedModules.insert(module) }
-                }
+        let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
+        let sources = SharedTypes.install(imports, hiding: Set(local), in: &expressions)
+        let siblings = Set(shared.filter { $0.attributes.has(Vocabulary.shared) }.map(\.name.text)
+            + sharedStructs.filter { $0.attributes.has(Vocabulary.shared) }.map(\.name.text)).subtracting(ownNames)
+        if !sources.isEmpty || !siblings.isEmpty {
+            expressions.recordType = { name in
+                if let module = sources[name] { importedModules.insert(module) }
+                if siblings.contains(name) { usesSibling = true }
             }
         }
         // Both Void and SwiftTLA.Progress<Void> name control results with no stored payload.
@@ -909,7 +915,11 @@ struct ModelReader {
         var owners: [SyntaxIdentifier: String] = [:]
         for method in libraries {
             owners[method.function.id] = method.owner
-            if let module = libraryModules[method.function.root.id] { importedModules.insert(module) }
+            if let module = libraryModules[method.function.root.id] {
+                importedModules.insert(module)
+            } else if shared.contains(where: { $0.root.id == method.function.root.id }) {
+                usesSibling = true
+            }
             // The engine's complete owner and an attached declaration both
             // emit Swift calls to these exact, transitively reached helpers.
             libraryBodies[method.name] = method.function.trimmedDescription

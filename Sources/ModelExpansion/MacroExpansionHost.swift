@@ -162,7 +162,7 @@ extension MacroExpansionHost {
     /// macro declares storage and initializers, which need private field access.
     package static func importedMembers(
         _ models: [Gate.Result.ImportedModel], module: String,
-        libraries: [String: [SourceFileSyntax]]
+        libraries: [String: [SourceFileSyntax]], siblings: [SourceFileSyntax]
     ) throws -> String {
         guard !models.isEmpty else { return "" }
         var output = ["import SwiftTLAMacros"] + Set(models.flatMap(\.modules)).sorted().map { "import " + $0 }
@@ -174,7 +174,7 @@ extension MacroExpansionHost {
                                             source: model.name)
             }
             if declarations[binding.modules] == nil {
-                let files = binding.modules.flatMap { libraries[$0] ?? [] }
+                let files = siblings + binding.modules.flatMap { libraries[$0] ?? [] }
                 declarations[binding.modules] = try sourceDeclarations(in: files)
             }
             let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: binding.file)])
@@ -194,6 +194,7 @@ extension MacroExpansionHost {
                     providingExtensionsOf: IdentifierTypeSyntax(name: model.name), systemMember: true,
                     linkedModel: true, executable: true, prepared: binding.owner)
                 output += extensions.map(\.trimmedDescription)
+                output.append("extension \(binding.record.name): SwiftTLA.CheckableModel, SwiftTLA._AuthoredStepAssertions {}")
             }
             if emitsStep, binding.owner.header?.output == nil {
                 output.append("extension \(binding.record.name): SwiftTLA._SaysOutputs { public typealias _Outputs = SwiftTLA._SilentOutputs }")

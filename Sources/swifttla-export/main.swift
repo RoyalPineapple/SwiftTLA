@@ -213,7 +213,8 @@ if let bindings, let module {
     }.joined(separator: "\n")
     let imported: String
     do {
-        imported = try MacroExpansionHost.importedMembers(result.importedModels, module: module, libraries: result.importedFiles)
+        imported = try MacroExpansionHost.importedMembers(result.importedModels, module: module,
+                                                          libraries: result.importedFiles, siblings: result.siblingFiles)
     } catch { fail("cannot bind imported declarations in \(module): \(error)") }
     let keyed = result.declarations.compactMap { model, owner -> String? in
         guard !model.keyParameters.isEmpty, owner.canExtend else { return nil }
