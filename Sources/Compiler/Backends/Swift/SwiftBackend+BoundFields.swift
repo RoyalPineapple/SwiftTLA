@@ -81,9 +81,6 @@ extension SwiftBackend {
         let walk = binding.receivers.isEmpty ? ""
             : holderFields("Self", read: visits, settings: settings, members: members)
         let identity = """
-            public var _linkedKey: SwiftTLA._LinkedKey {
-                SwiftTLA._LinkedKey(structuralIdentity)
-            }
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), members: [
                     \(children.joined(separator: ",\n"))

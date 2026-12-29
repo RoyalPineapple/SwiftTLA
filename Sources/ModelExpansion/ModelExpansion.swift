@@ -1021,7 +1021,6 @@ extension ModelExpansion {
                 Self._heldApply(_input, on: &self, admitted: _admitted)
             }
             """,
-            "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(self.structuralIdentity) }",
             projection,
             """
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {

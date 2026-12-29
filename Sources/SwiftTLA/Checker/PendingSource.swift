@@ -51,7 +51,7 @@ extension SystemMachine: CollectingOwner {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
         if let source = OwnedSource<Spec>.current, source.machine.configuration == configuration,
-           source.machine.snapshot.owned?.value._linkedKey == root._linkedKey {
+           source.machine.snapshot.owned?.matches(model) == true {
             return try source.machine._ownedEnabled(action)
         }
         let machine = Self(owned: root, configuration: SystemConfiguration(value: configuration))

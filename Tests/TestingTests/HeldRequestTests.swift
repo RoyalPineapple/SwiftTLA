@@ -60,7 +60,7 @@ struct HeldRequestTests {
         let root = try WideBudgetOwner.Interleaving.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
         let first = try #require(client._turnList.first)
-        let ready = client._linkedKey
+        let ready = _ownedIdentity(client)
         let started = client._take(first)
         try #require(started)
         let messages = client._said
@@ -70,24 +70,24 @@ struct HeldRequestTests {
             return
         }
         client._said = []
-        let pending = client._linkedKey
+        let pending = _ownedIdentity(client)
         #expect(pending != ready)
         #expect(address.service == "service")
         #expect(address.operation == "ask")
         let blocked = client._take(first)
         #expect(!blocked)
         #expect(client._said.isEmpty)
-        #expect(client._linkedKey == pending)
+        #expect(_ownedIdentity(client) == pending)
         let reply = try _linkedResult(answer, operation: address.operation)
         let input = WideBudgetClient._Input._answer(reply, address)
         let accepted = client._apply(input)
         try #require(accepted)
         #expect(client._said.isEmpty)
-        let resumed = client._linkedKey
+        let resumed = _ownedIdentity(client)
         #expect(resumed != pending)
         let stale = client._apply(input)
         #expect(!stale)
-        #expect(client._linkedKey == resumed)
+        #expect(_ownedIdentity(client) == resumed)
         #expect(client._said.isEmpty)
         if !client.finished {
             let turns = client._turnList
@@ -110,10 +110,10 @@ struct HeldRequestTests {
             Issue.record("Expected one request to the service")
             return
         }
-        let pending = client._linkedKey
+        let pending = _ownedIdentity(client)
         let retry = client._take(site)
         #expect(!retry)
-        #expect(client._linkedKey == pending)
+        #expect(_ownedIdentity(client) == pending)
         try #require(client._said.count == 1)
         guard case ._ask_service(.ask, let original) = client._said[0] else {
             Issue.record("A blocked turn must leave the pending request intact")

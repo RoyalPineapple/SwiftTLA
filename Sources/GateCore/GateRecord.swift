@@ -148,8 +148,8 @@ extension Gate.Result.Binding {
         let constraints = demands.sorted().map { "\($0): Swift.Hashable & SwiftTLA.TLAValueType" }
         let holder = module + "." + template.name
         let requirement = payloads.isEmpty
-            ? "SwiftTLA.Model, SwiftTLA.SystemMemberModel, SwiftTLA._LinkedComposable, "
-                + "SwiftTLA._HeldFields" + (constraints.isEmpty ? "" : " where " + constraints.joined(separator: ", "))
+            ? "SwiftTLA.Model, SwiftTLA.SystemMemberModel, SwiftTLA._LinkedComposable"
+                + (constraints.isEmpty ? "" : " where " + constraints.joined(separator: ", "))
             : "Swift.Hashable, SwiftTLA.TLAValueType"
         // A plan's Model must already have a field witness. The field walk
         // depends only on the checked receiver's storage constraints. Making

@@ -81,7 +81,7 @@ private func verify<M: SwiftTLA.Model>(
     _ initial: Courier<M>, _ offer: Offer,
     stock: (M) -> Int, take: (Int) -> M.Input, requested: (M.Input) -> Int,
     event: (M.Output) -> Int, reply: (M.Reply) -> Int
-) throws where Courier<M>: _LinkedComposable & _HeldFields {
+) throws where Courier<M>: _LinkedComposable {
     var room = initial
     let turn = try #require(room._turnList.first { Courier<M>._linkedName($0) == "deliver" })
 

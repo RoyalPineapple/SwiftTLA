@@ -6,9 +6,7 @@ public typealias _NoOutput = Never
 
 /// Model identity, embedded formal fields and typed operations used by the shared collector.
 @_documentation(visibility: internal)
-public protocol _LinkedComposable: _LinkedModel {
-    /// The model's state, for telling states apart: two values with the same key are the same state.
-    var _linkedKey: AnyHashable { get }
+public protocol _LinkedComposable: _LinkedModel, _HeldFields {
     /// The model's own state as the export writes it: a record of its fields, without its linked members.
     var _linkedFormal: TLAValue { get }
     /// The export's name of a step that takes `input` from outside the system.

@@ -1861,10 +1861,6 @@ extension SwiftBackend {
                 \(cases.apply)
             }
             @_documentation(visibility: internal)
-            public var _linkedKey: SwiftTLA._LinkedKey {
-                SwiftTLA._LinkedKey(structuralIdentity)
-            }
-            @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
                 \(ownTurnNames(compiled))\(memberTurnNames(system))
             }
@@ -2106,8 +2102,6 @@ extension SwiftBackend {
                 \(record)
                 return true
             }
-            @_documentation(visibility: internal)
-            public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Self>(self)) }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
                 switch _input {

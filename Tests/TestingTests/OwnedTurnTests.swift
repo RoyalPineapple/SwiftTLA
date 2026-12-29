@@ -64,7 +64,7 @@ struct OwnedTurnTests {
             let ran = dispatch(&copy)
             let events: [Outer.Output] = copy._said
             if !ran {
-                #expect(copy._linkedKey == source._linkedKey)
+                #expect(copy.structuralIdentity == source.structuralIdentity)
                 #expect(copy._linkedFormal == source._linkedFormal)
                 #expect(events.isEmpty)
                 #expect(operation != name)
@@ -77,11 +77,11 @@ struct OwnedTurnTests {
                 var retry = copy
                 let repeated = dispatch(&retry)
                 #expect(!repeated)
-                #expect(retry._linkedKey == copy._linkedKey)
+                #expect(retry.structuralIdentity == copy.structuralIdentity)
                 #expect(retry._said == events)
             }
             copy._said.removeAll()
-            #expect(copy._linkedKey == destination._linkedKey)
+            #expect(copy.structuralIdentity == destination.structuralIdentity)
             #expect(copy._linkedFormal == destination._linkedFormal)
             let label = operation.replacingOccurrences(of: "_", with: ".")
             accepted.append(Row(operation: label, events: events, destination: fields(destination)))

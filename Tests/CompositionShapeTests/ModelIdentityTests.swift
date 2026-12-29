@@ -56,8 +56,12 @@ struct ModelIdentityTests {
         var changed = original
         try changed.step(.flip)
         #expect(distinct([original, changed]) == 2)
-        #expect(changed._linkedKey == AnyHashable(changed.structuralIdentity))
-        #expect(changed._sameTurnState(as: original) == (changed.structuralIdentity == original.structuralIdentity))
+        let start = try LampRoom.Interleaving.makeMachine()
+        let after = try start._systemStored(changed)
+        let same = try after._systemStored(LampRoom())
+        #expect(Set([start.snapshot, after.snapshot, same.snapshot]).count == 2)
+        #expect(start.snapshot == same.snapshot)
+        #expect(!changed._sameTurnState(as: original))
     }
 
     @Test func copiesAreKeyedByIDAndIndependentOfInsertionOrder() throws {

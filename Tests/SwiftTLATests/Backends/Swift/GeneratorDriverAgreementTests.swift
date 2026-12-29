@@ -159,7 +159,7 @@ struct GeneratorDriverAgreementTests {
         let start = try Holder.makeMachine(configuration: .init(keys: [2, 5]))
         let initial = try start._systemModel()
         let smaller = try Holder.makeMachine(configuration: .init(keys: [2]))._systemModel()
-        #expect(initial._linkedKey != smaller._linkedKey)
+        #expect(initial.structuralIdentity != smaller.structuralIdentity)
         #expect(try _heldFormal(Holder.self, initial) == _heldFormal(Holder.self, smaller))
 
         let candidates = try start.actionCandidates()
@@ -173,7 +173,7 @@ struct GeneratorDriverAgreementTests {
         var refused = initial
         let admitted = refused._apply(outside)
         #expect(!admitted)
-        #expect(refused._linkedKey == initial._linkedKey)
+        #expect(refused.structuralIdentity == initial.structuralIdentity)
 
         let started = try #require(TLAStateProjection.Token(validating: "self_started"))
         #expect(try _heldFormal(Holder.self, initial).value(for: started) == .bool(false))
@@ -187,7 +187,7 @@ struct GeneratorDriverAgreementTests {
             let after = try checked._systemModel()
             #expect(after.child.entered)
             // With a false flag only the child changed. The holder must still have a distinct key.
-            #expect(after._linkedKey != initial._linkedKey)
+            #expect(after.structuralIdentity != initial.structuralIdentity)
             #expect(after.ran == flag)
             #expect(try _heldFormal(Holder.self, held).value(for: started) == .bool(flag))
             #expect(try !checked.isEnabled(action))

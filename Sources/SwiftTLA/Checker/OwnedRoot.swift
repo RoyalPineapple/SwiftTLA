@@ -4,9 +4,17 @@ struct OwnedRoot: Hashable, Sendable {
     let value: any _LinkedComposable
     let report: @Sendable (any _LinkedComposable, SystemConfiguration) throws -> [SystemMemberState]
 
-    static func == (left: Self, right: Self) -> Bool { left.value._linkedKey == right.value._linkedKey }
+    func matches<Model: _HeldFields>(_ model: Model) -> Bool {
+        guard let stored = value as? Model else { return false }
+        return _HeldKey(stored) == _HeldKey(model)
+    }
 
-    func hash(into hasher: inout Hasher) { hasher.combine(value._linkedKey) }
+    static func == (left: Self, right: Self) -> Bool { left.matches(right.value) }
+
+    func hash(into hasher: inout Hasher) {
+        func combine<Model: _HeldFields>(_ model: Model) { hasher.combine(_HeldKey(model)) }
+        combine(value)
+    }
 }
 
 extension SystemSnapshot {
