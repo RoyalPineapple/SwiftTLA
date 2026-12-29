@@ -1479,17 +1479,6 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("OutcomeDispatch.swift:OutcomeDispatch:bf42049aec68b291")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["OutcomeDispatch.swift:OutcomeDispatch:bf42049aec68b291"]
-    }
-
-    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OutcomeDispatch", "bf42049aec68b291")
     }

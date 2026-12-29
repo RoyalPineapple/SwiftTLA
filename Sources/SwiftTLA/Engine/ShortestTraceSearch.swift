@@ -2623,17 +2623,6 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189"]
-    }
-
-    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ShortestTraceSearch", "bf6659daf6257189")
     }

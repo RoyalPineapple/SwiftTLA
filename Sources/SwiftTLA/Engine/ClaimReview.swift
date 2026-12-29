@@ -1458,18 +1458,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("6340305f2737e986ea5a1a891edbbd0bf5b7f25c90051344794988d0a4e21cb0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:6155021984f2829f")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ClaimReview.swift:ClaimReview:6155021984f2829f"]
+        return ("5fbcbe85732ea832496da0205f5190c63ddd6ffe904e09cd55332babbfdc3d8c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

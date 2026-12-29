@@ -2484,18 +2484,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("7bd2ec7173be338f70b245e1fc155481fd5a854756cbff0c3e6c3eb74af12d6b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:afd0911655d396f1")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LassoSearch.swift:LassoSearch:afd0911655d396f1"]
+        return ("59707b0996a9517053f1e1beaf5c315fda61c143ccb809123abaf4e9120e2467", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

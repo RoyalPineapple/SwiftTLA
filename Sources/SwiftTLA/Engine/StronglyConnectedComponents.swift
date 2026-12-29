@@ -2111,17 +2111,6 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9"]
-    }
-
-    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("StronglyConnectedComponents", "bec74d42b245bfa9")
     }

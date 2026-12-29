@@ -2375,18 +2375,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("25ff7471c698661cd5ecf11b2b362bdae677eaa757d5db94b38d7537be325a5d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ArrivalReview.swift:ArrivalReview:632710772c133f02")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ArrivalReview.swift:ArrivalReview:632710772c133f02"]
+        return ("18cb13c2d2ec3e477c3108cfefb8d9bbd7be2a1f1ee39a6c7a39f660bccc33e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

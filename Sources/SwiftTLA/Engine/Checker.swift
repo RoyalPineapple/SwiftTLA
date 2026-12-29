@@ -4159,18 +4159,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("172e1e2b3ea6d2c27d4dd0db73815ba96703af58fb2b4f220738460ce9a975f0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:e72d0d4f4e8cc354")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Checker.swift:Checker:e72d0d4f4e8cc354"]
+        return ("e79026bb9f92e5924868e391a3c0752737f1dc6075de4995ae8dce1ff707e81b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     @_documentation(visibility: internal)

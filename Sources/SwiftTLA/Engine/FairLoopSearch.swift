@@ -1680,18 +1680,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("cc1988e117bb898c40333bc419b116c96f4f9e6726bf96cf5434e063e7675860", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairLoopSearch.swift:FairLoopSearch:cf1b9f143badaea8")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["FairLoopSearch.swift:FairLoopSearch:cf1b9f143badaea8"]
+        return ("d21c93e6dbf61d12497a59791af239b5e6918c0fdeb274aaa4a1d11f0b0ece62", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

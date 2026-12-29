@@ -1523,18 +1523,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("b0ca88e61399302dea1eed0571e5c5ecf42f098fc801cc51c161497a1c1d48f4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("RetainedClaims.swift:RetainedClaims:d26386bb21f01f29")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["RetainedClaims.swift:RetainedClaims:d26386bb21f01f29"]
+        return ("8b35091c56009fa88a55d7e97c0afb817fef3e8dde17bd7cd34e08d2121120bb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

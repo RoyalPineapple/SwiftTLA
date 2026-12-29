@@ -4,9 +4,9 @@
 /// The last three questions are also used by refinement on a finished graph.
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver
-    case all, conditional, fairBehavior, weakPromise, strongPromise
+    case all, conditional, collected, fairBehavior, weakPromise, strongPromise
 
-    package static let _tlaSource: Swift.String = "enum TemporalKind: String, CaseIterable, Hashable, Sendable {\n    case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver\n    case all, conditional, fairBehavior, weakPromise, strongPromise\n}"
+    package static let _tlaSource: Swift.String = "enum TemporalKind: String, CaseIterable, Hashable, Sendable {\n    case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver\n    case all, conditional, collected, fairBehavior, weakPromise, strongPromise\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -26,12 +26,14 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
             return 6
         case .conditional:
             return 7
-        case .fairBehavior:
+        case .collected:
             return 8
-        case .weakPromise:
+        case .fairBehavior:
             return 9
-        case .strongPromise:
+        case .weakPromise:
             return 10
+        case .strongPromise:
+            return 11
         }
     }
 
@@ -52,7 +54,7 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     }
 
     private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-        SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .fairBehavior, .weakPromise, .strongPromise] as [Self])
+        SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .collected, .fairBehavior, .weakPromise, .strongPromise] as [Self])
 
     public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -63,7 +65,7 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     }
 
     public static var finiteValues: [Self] {
-        [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .fairBehavior, .weakPromise, .strongPromise]
+        [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .collected, .fairBehavior, .weakPromise, .strongPromise]
     }
 }
 
@@ -195,12 +197,20 @@ package enum TemporalOrder {
                                    (best.path + best.loop).map { node in states[node - 1] }))))
     }
 
+    /// Arrival review has already seen the other candidates in this breadth-first layer.
+    /// Declaration order takes priority over length, then the judge's source and move order.
+    package static func prefersArrival(leaf: Int, level: Int, source: Int, overLeaf: Int, overLevel: Int,
+                                       overSource: Int, earlierMove: Bool) -> Bool {
+        leaf != overLeaf ? leaf < overLeaf : (level != overLevel ? level < overLevel
+            : (source != overSource ? source < overSource : earlierMove))
+    }
+
     /// Report traces break equal lengths by their rendered text.
     package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {
         length < previous || (length == previous && earlier)
     }
 
-    private static let _tlaSource: Swift.String = "enum TemporalOrder {\n    package static func graphFailure(complete: Bool, initials: Bool, topology: Bool, actions: Bool) -> TemporalGraphFailure {\n        !complete ? .incomplete : (!initials ? .initials : (!topology ? .topology : (!actions ? .actions : .none)))\n    }\n    package static func difference(_ lhs: [Int], _ rhs: [Int], from: Int, to: Int) -> Int {\n        let middle = from + (to - from) / 2\n        let left = from + 1 < to ? Self.difference(lhs, rhs, from: from, to: middle) : to\n        return from == to ? to : (from + 1 == to ? (lhs[from] == rhs[from] ? to : from) : (left < middle ? left : Self.difference(lhs, rhs, from: middle, to: to)))\n    }\n    package static func earlier(_ lhs: [Int], _ rhs: [Int]) -> Bool {\n        let first = Self.difference(lhs, rhs, from: 0, to: lhs.count)\n        return first < lhs.count && lhs[first] < rhs[first]\n    }\n    package static func prefers(_ candidate: Trace, over best: Trace, states: [Int], actions: [Int]) -> Bool {\n        let sameStates = candidate.path == best.path && candidate.loop == best.loop\n        return best.path.isEmpty || (candidate.path.count != best.path.count ? candidate.path.count < best.path.count : (candidate.loop.count != best.loop.count ? candidate.loop.count < best.loop.count : (sameStates ? Self.earlier(candidate.edges.map { edge in\n                            actions[edge]\n                        }, best.edges.map { edge in\n                            actions[edge]\n                        }) : Self.earlier((candidate.path + candidate.loop).map { node in\n                            states[node - 1]\n                        }, (best.path + best.loop).map { node in\n                            states[node - 1]\n                        }))))\n    }\n    package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {\n        length < previous || (length == previous && earlier)\n    }\n}"
+    private static let _tlaSource: Swift.String = "enum TemporalOrder {\n    package static func graphFailure(complete: Bool, initials: Bool, topology: Bool, actions: Bool) -> TemporalGraphFailure {\n        !complete ? .incomplete : (!initials ? .initials : (!topology ? .topology : (!actions ? .actions : .none)))\n    }\n    package static func difference(_ lhs: [Int], _ rhs: [Int], from: Int, to: Int) -> Int {\n        let middle = from + (to - from) / 2\n        let left = from + 1 < to ? Self.difference(lhs, rhs, from: from, to: middle) : to\n        return from == to ? to : (from + 1 == to ? (lhs[from] == rhs[from] ? to : from) : (left < middle ? left : Self.difference(lhs, rhs, from: middle, to: to)))\n    }\n    package static func earlier(_ lhs: [Int], _ rhs: [Int]) -> Bool {\n        let first = Self.difference(lhs, rhs, from: 0, to: lhs.count)\n        return first < lhs.count && lhs[first] < rhs[first]\n    }\n    package static func prefers(_ candidate: Trace, over best: Trace, states: [Int], actions: [Int]) -> Bool {\n        let sameStates = candidate.path == best.path && candidate.loop == best.loop\n        return best.path.isEmpty || (candidate.path.count != best.path.count ? candidate.path.count < best.path.count : (candidate.loop.count != best.loop.count ? candidate.loop.count < best.loop.count : (sameStates ? Self.earlier(candidate.edges.map { edge in\n                            actions[edge]\n                        }, best.edges.map { edge in\n                            actions[edge]\n                        }) : Self.earlier((candidate.path + candidate.loop).map { node in\n                            states[node - 1]\n                        }, (best.path + best.loop).map { node in\n                            states[node - 1]\n                        }))))\n    }\n    package static func prefersArrival(leaf: Int, level: Int, source: Int, overLeaf: Int, overLevel: Int, overSource: Int, earlierMove: Bool) -> Bool {\n        leaf != overLeaf ? leaf < overLeaf : (level != overLevel ? level < overLevel : (source != overSource ? source < overSource : earlierMove))\n    }\n    package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {\n        length < previous || (length == previous && earlier)\n    }\n}"
 
     @_disfavoredOverload
     package static func graphFailure(complete: some SwiftTLA.TypedExpression<Bool>, initials: some SwiftTLA.TypedExpression<Bool>, topology: some SwiftTLA.TypedExpression<Bool>, actions: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalGraphFailure> {
@@ -220,6 +230,11 @@ package enum TemporalOrder {
     @_disfavoredOverload
     package static func prefers(_ candidate: some SwiftTLA.TypedExpression<Trace>, over best: some SwiftTLA.TypedExpression<Trace>, states: some SwiftTLA.TypedExpression<[Int]>, actions: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Bool> {
         SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefers", arity: 4), [.value(candidate.stateExpr), .value(best.stateExpr), .value(states.stateExpr), .value(actions.stateExpr)]))
+    }
+
+    @_disfavoredOverload
+    package static func prefersArrival(leaf: some SwiftTLA.TypedExpression<Int>, level: some SwiftTLA.TypedExpression<Int>, source: some SwiftTLA.TypedExpression<Int>, overLeaf: some SwiftTLA.TypedExpression<Int>, overLevel: some SwiftTLA.TypedExpression<Int>, overSource: some SwiftTLA.TypedExpression<Int>, earlierMove: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
+        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefersArrival", arity: 7), [.value(leaf.stateExpr), .value(level.stateExpr), .value(source.stateExpr), .value(overLeaf.stateExpr), .value(overLevel.stateExpr), .value(overSource.stateExpr), .value(earlierMove.stateExpr)]))
     }
 
     @_disfavoredOverload
