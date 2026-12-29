@@ -1,6 +1,8 @@
 import Foundation
 import enum SwiftTLAGateCore.Gate
 import SharedTypeFixtures
+import SwiftTLAMacros
+@testable import LinkedLibraryFixtures
 import Testing
 @testable import UpstreamParity
 @testable import SwiftTLA
@@ -32,7 +34,7 @@ struct LibraryDeclarationTests {
         let name: String
 
         init(_ name: String, counter: any TLALinked.Type = CounterLibrary.self) throws {
-            let file = testSourceFile("LibraryDeclarationFixtures.swift")
+            let file = testSourceFile("../LinkedLibraryFixtures/LibraryDeclarationFixtures.swift")
             let plugin = testSourceFile("../LibraryFixturePlugin/Plugin.swift")
             let linked: [any TLALinked.Type] = [counter, NestedOuterLibrary.self, NestedInnerLibrary.self]
             self.name = name
@@ -407,5 +409,22 @@ struct LibraryDeclarationTests {
             #expect(without == withLinks)
             #expect(try plain.nativeMembers().map(\.description) == linked.nativeMembers().map(\.description))
         }
+    }
+}
+
+// Alternative linked definitions belong only to the wrong-body and ambiguity controls.
+public enum FirstLibraryNamespace {
+    @TLALibrary
+    public enum CounterLibrary {
+        public static func advance(_ value: Int) -> Int { value + 101 }
+        public static func contains(_ value: Int) -> Bool { value == 1 }
+    }
+}
+
+public enum SecondLibraryNamespace {
+    @TLALibrary
+    public enum CounterLibrary {
+        public static func advance(_ value: Int) -> Int { value + 202 }
+        public static func contains(_ value: Int) -> Bool { value == 2 }
     }
 }

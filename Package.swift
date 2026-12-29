@@ -287,13 +287,16 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
     ], path: "Tests/LibraryFixturePlugin", swiftSettings: settings))
+    package.targets.append(.target(name: "LinkedLibraryFixtures", dependencies: [
+        "SwiftTLA", "SwiftTLAMacros", "SharedTypeFixtures", "LibraryFixturePlugin"
+    ], path: "Tests/LinkedLibraryFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]))
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA", "SwiftTLATesting",
             "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
-            "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
+            "SharedTypeFixtures", "LinkedLibraryFixtures", "AccessoryPolicy", "AccessoryModelPlugin",
             // Holders of owned members, checked with the gate plugin's record.
             "CheckFixtures",
             "SwiftTLACompiler",
