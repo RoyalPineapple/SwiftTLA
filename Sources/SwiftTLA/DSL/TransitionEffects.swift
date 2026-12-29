@@ -42,6 +42,9 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     /// Address of a linked copy while routing. Its queue carries the address after routing.
     var copyNumber: Int?
     var address: LinkedReturnAddress?
+    /// The physical ticket follows the message, including a change from
+    /// request to answer. Its opaque number is not part of the public effect.
+    var lease: LeasePool.Call?
     /// A removal follows the same bindings as a request, within the removing turn only.
     var retirement: [LinkedReturnAddress.Hop]?
     public let arguments: [OutputField]
@@ -57,6 +60,7 @@ public struct TransitionEffectObservation: Hashable, Sendable {
         var changed = Self(output, named: name, fields: arguments)
         changed.copyNumber = copyNumber
         changed.address = address
+        changed.lease = lease
         changed.retirement = retirement
         return changed
     }

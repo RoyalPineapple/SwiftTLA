@@ -460,7 +460,8 @@ extension SystemSpecification {
     /// passed-through requests, under their public names, as the step's outputs. A request no line carries is an
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
-    static func route(_ requests: [SystemBoxRequest], onto queues: [Mailbox<TransitionEffectObservation>], wires: [SystemWire<Self>]) throws
+    static func route(_ requests: [SystemBoxRequest], onto queues: [Mailbox<TransitionEffectObservation>],
+                      wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
         -> (queues: [Mailbox<TransitionEffectObservation>], outputs: [TransitionEffectObservation])? {
         var queues = queues, outputs: [TransitionEffectObservation] = []
         let passthroughs = Self.passthroughs
@@ -469,7 +470,7 @@ extension SystemSpecification {
             var sender = made.box
             if LinkedDoorSend.isDoorMessage(request) {
                 if request.arguments.isEmpty, request.retirement == nil {
-                    try retireCopy(request, wires: wires, queues: &queues, outputs: &outputs)
+                    try retireCopy(request, wires: wires, queues: &queues, leases: &leases, outputs: &outputs)
                     continue
                 }
                 if made.box != members.count, let binding = _bindings.first(where: {
@@ -494,7 +495,7 @@ extension SystemSpecification {
             }
             let effect = request.baseName
             if let path = request.retirement {
-                retire(path, in: &queues)
+                leases.retire(path)
                 continue
             }
             let destination = SystemScheduling.requestRoute(
@@ -502,16 +503,6 @@ extension SystemSpecification {
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
                 let index = destination - 1
-                if let caller = request.address, !caller.retired {
-                    let collisions: [Bool] = queues.lazy.flatMap(\.pending).compactMap(\.address).map { pending in
-                        AdmissionRules.collides(retired: pending.retired,
-                            sameCaller: pending.path == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy),
-                            sameProcess: pending.process == caller.process, sameFamily: pending.family == caller.family)
-                    }
-                    // A caller waits for its answer before it calls again, and a copy's removal retires its calls
-                    // (`LinkedCopies.removeValue`), so a second live call from one caller is a checker defect, not a step.
-                    guard SystemScheduling.admitsCaller(collisions: collisions) else { throw SystemMachineError.memberMismatch }
-                }
                 guard queues[index].hasRoom(for: 1) else {
                     // A refusal probe observes acceptance alone and publishes no successor.
                     if SystemRoom.ignored { continue }
@@ -519,6 +510,22 @@ extension SystemSpecification {
                     // destination the producer has already promised this space.
                     if wires[index].copyNumber != nil { return nil }
                     throw SystemMachineError.exceededQueueBound
+                }
+                if let address = request.address {
+                    let wire = wires[index]
+                    if wire.carried != nil {
+                        guard request.lease == nil,
+                              let boxes = SystemMachine<Self>.recipient(address.hops[...], service: address.service,
+                                                                        from: members[wire.linkedMember].role),
+                              let outbox = wires.first(where: { $0.linkedMember == wire.linkedMember &&
+                                  $0.copyNumber == wire.copyNumber && $0.carried == nil }) else {
+                            throw SystemMachineError.memberMismatch
+                        }
+                        request.lease = try leases.reserve(address, on: wire.linkedMember, through: boxes,
+                                                           capacity: wire.capacity + outbox.capacity)
+                    } else {
+                        try leases.check(request, on: wire.linkedMember)
+                    }
                 }
                 request.copyNumber = nil
                 queues[index].append(request)
@@ -812,15 +819,18 @@ public struct SystemModels: Sendable {
     /// The model's own Configuration, which the author's struct holds in its `let` fields.
     let configuration: SystemConfiguration
     let owner: NetworkOwner?
+    let leases: LinkedLeases
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
     let observed: (queues: [[TransitionEffectObservation]], wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
-    init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil) {
+    init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
+         leases: LinkedLeases = LinkedLeases()) {
         self.members = members
         self.configuration = configuration
         self.owner = owner
+        self.leases = leases
         observed = nil
     }
 
@@ -831,6 +841,7 @@ public struct SystemModels: Sendable {
         self.members = members
         self.configuration = configuration
         self.owner = owner
+        leases = LinkedLeases()
         observed = (queues: queues, wires: wires, isIdle: isIdle)
     }
 
@@ -1672,15 +1683,16 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     func visitReceiver(_ models: SystemModels, front: TransitionEffectObservation?,
                        _ visit: SystemBoxVisitor) throws {
         guard let front else { return }
+        if front.address != nil { try models.leases.check(front, on: linkedMember) }
         if carried == nil, let address = front.address {
             let role = Spec.members[sender].role
             let boxes = SystemMachine<Spec>.recipient(address.hops[...], service: address.service, from: role)
-            switch SystemScheduling.returnRoute(retired: address.retired, operationMatches: front.baseName == "_return_" + address.operation,
-                                                recipientMatches: boxes != nil) {
+            guard let call = front.lease, front.baseName == "_return_" + address.operation, let boxes,
+                  boxes == call.caller.path else { throw SystemMachineError.memberMismatch }
+            switch models.leases.disposition(call) {
             case .invalid: throw SystemMachineError.memberMismatch
             case .retire: return try visit(.step(SystemBoxStep(members: [], requests: [])))
             case .resume:
-                guard let boxes else { throw SystemMachineError.memberMismatch }
                 return try visit(.step(SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], models: models)))
             }
         }
@@ -1692,6 +1704,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             }
             var answer = last.request
             answer.address = address
+            answer.lease = front.lease
             requests.append(SystemBoxRequest(box: last.box, request: answer))
             var bound = result
             bound.requests = requests

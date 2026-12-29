@@ -87,10 +87,10 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
             guard let slot = actual.firstIndex(where: {
                 $0.declaration == wires[wire.declaration] && $0.copyNumber == wire.copyNumber
             }) else { throw SystemMachineError.memberMismatch }
-            return Mailbox(capacity: wire.capacity, pending: source.queues[slot].pending)
+            return Mailbox(capacity: wire.capacity, pending: source.physicalQueues[slot].pending)
         }
         return SystemMachine<Target>(members: stored, queues: queues,
-            configuration: start.snapshot.configuration, owner: owner)
+            configuration: start.snapshot.configuration, owner: owner, leases: source.leases)
     }
 
     private func checkConfiguration<Member: SystemMemberMachine>(_ member: Member, against target: any SystemMemberMachine) throws {

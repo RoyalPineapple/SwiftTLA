@@ -48,8 +48,8 @@ extension SystemMachine {
         let step = try Self.returnStep(message, to: address, through: boxes, models: snapshot.models)
         var members = snapshot.members
         for change in step.members { members[change.box] = change.member }
-        return Self(members: members, queues: snapshot.queues, configuration: snapshot.configuration,
-                    owner: try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration))
+        return Self(members: members, queues: snapshot.physicalQueues, configuration: snapshot.configuration,
+                    owner: try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration), leases: snapshot.leases)
     }
 }
 
@@ -57,7 +57,8 @@ extension SystemSpecification {
     /// A removed copy may have no inbox, or its wires may already have disappeared.
     /// Its declaration still names every service to which it could have sent a call.
     static func retireCopy(_ reset: TransitionEffectObservation, wires: [SystemWire<Self>],
-                           queues: inout [Mailbox<TransitionEffectObservation>], outputs: inout [TransitionEffectObservation]) throws {
+                           queues: inout [Mailbox<TransitionEffectObservation>], leases: inout LinkedLeases,
+                           outputs: inout [TransitionEffectObservation]) throws {
         guard let number = reset.copyNumber,
               let box = members.firstIndex(where: { $0.isCopies && reset.baseName == LinkedDoorSend.effectName($0.role) })
         else { throw SystemMachineError.memberMismatch }
@@ -72,26 +73,8 @@ extension SystemSpecification {
                 forwarded.retirement = path
                 outputs.append(forwarded)
             } else {
-                retire(path, in: &queues)
+                leases.retire(path)
             }
-        }
-    }
-
-    /// Retire the entire removed subtree, including a request still awaiting service.
-    static func retire(_ path: [LinkedReturnAddress.Hop], in queues: inout [Mailbox<TransitionEffectObservation>]) {
-        guard let removed = path.last else { return }
-        for position in queues.indices {
-            var messages = queues[position].pending
-            for slot in messages.indices {
-                guard let hops = messages[slot].address?.hops, hops.count >= path.count else { continue }
-                let candidate = hops[path.count - 1]
-                if AdmissionRules.retiresCaller(
-                    sameRole: hops.starts(with: path.dropLast()) && candidate.role == removed.role && candidate.requirement == removed.requirement,
-                    sameCopy: candidate.copy == removed.copy) {
-                    messages[slot].address?.retired = true
-                }
-            }
-            queues[position] = Mailbox(capacity: queues[position].capacity, pending: messages)
         }
     }
 }

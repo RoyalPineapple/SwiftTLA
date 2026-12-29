@@ -59,7 +59,8 @@ struct SystemFollowsSchedulingModelTests {
         return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
             let taken = try insideSteps(system, number)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
-            let routed = try #require(try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires))
+            var leases = system.snapshot.leases
+            let routed = try #require(try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires, leases: &leases))
             let sent = routed.queues.map(\.pending.count)
             try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
             return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)

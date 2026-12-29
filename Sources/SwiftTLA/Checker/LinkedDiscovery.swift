@@ -104,7 +104,8 @@ package struct LinkedSearch: Sendable {
             }
         }
         guard let owner = snapshot.owner else { throw LinkedPlanError.outsideDomain }
-        return SystemSnapshot(members: members, queues: snapshot.queues, configuration: snapshot.configuration, owner: owner)
+        return SystemSnapshot(members: members, queues: snapshot.physicalQueues, configuration: snapshot.configuration,
+                              owner: owner, leases: snapshot.leases)
     }
 
     func project(_ state: SystemMemberState) throws -> SystemMemberState {

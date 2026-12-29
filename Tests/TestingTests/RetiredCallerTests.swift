@@ -52,6 +52,8 @@ struct RetiredCallerTests {
         try take(.add(id: id), on: &machine, recording: &turns)
         try takeInside(&machine, recording: &turns) { self.messages($0, replies: false).count == 1 }
         let sent = try #require(messages(machine, replies: false).first?.address)
+        let original = try #require(messages(machine, replies: false).first?.lease)
+        #expect(machine.snapshot.leases.disposition(original) == .resume)
         #expect(sent.copy == id.number)
         #expect(!sent.retired)
 
@@ -64,6 +66,7 @@ struct RetiredCallerTests {
         try take(.remove(id: id), on: &machine, recording: &turns)
         #expect(machine.snapshot.members.flatMap(\.copies).isEmpty)
         let surviving = try #require(messages(machine, replies: servedBeforeRemoval).first?.address)
+        #expect(machine.snapshot.leases.disposition(original) == .retire)
         #expect(surviving.retired)
         #expect(surviving.copy == id.number)
         #expect(surviving.hops == sent.hops)
@@ -77,6 +80,10 @@ struct RetiredCallerTests {
         }
         let waiting = try caller(machine, id: id).snapshot
         let live = try #require(messages(machine, replies: false).first { $0.address?.retired == false }?.address)
+        let current = try #require(messages(machine, replies: false).first { $0.address?.retired == false }?.lease)
+        #expect(current.address.endpoint == original.address.endpoint)
+        #expect(current.address.ticket != original.address.ticket)
+        #expect(machine.snapshot.leases.disposition(current) == .resume)
         #expect(live.hops == sent.hops)
         #expect(live.site == sent.site)
         #expect(!live.retired)
@@ -88,6 +95,7 @@ struct RetiredCallerTests {
             #expect(try inventory(machine).state.available == false)
         }
         let oldReply = try #require(messages(machine, replies: true).first)
+        #expect(oldReply.lease == original)
         #expect(oldReply.address?.retired == true)
         #expect(try oldReply.value(as: Bool.self))
         #expect(messages(machine, replies: false).first?.address == live)
@@ -100,6 +108,11 @@ struct RetiredCallerTests {
         let originalHop = try #require(oldReply.address?.hops.first)
         let validRetirement = try outbox.receiverBindings(machine.snapshot.models, front: oldReply)
         try #require(validRetirement.count == 1)
+        var switched = oldReply
+        switched.lease = current
+        #expect(throws: SystemMachineError.memberMismatch) {
+            _ = try outbox.receiverBindings(machine.snapshot.models, front: switched)
+        }
         var forged = oldReply
         forged.address?.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
         #expect(forged.address?.retired == true)
@@ -111,6 +124,8 @@ struct RetiredCallerTests {
         try takeInside(&machine, recording: &turns) {
             self.messages($0, replies: true).isEmpty && self.messages($0, replies: false).first?.address == live
         }
+        #expect(machine.snapshot.leases.disposition(original) == .invalid)
+        #expect(machine.snapshot.leases.disposition(current) == .resume)
         #expect(try caller(machine, id: id).snapshot == waiting)
         #expect(try !caller(machine, id: id)._systemModel().answered)
         #expect(try inventory(machine).state.available == false)
@@ -126,6 +141,7 @@ struct RetiredCallerTests {
         try takeInside(&machine, recording: &turns) { try self.caller($0, id: id)._systemModel().answered }
         #expect(try caller(machine, id: id)._systemModel().answered)
         #expect(try !caller(machine, id: id)._systemModel().reserved)
+        #expect(machine.snapshot.leases.disposition(current) == .invalid)
         #expect(try machine.isIdle)
 
         // Replay the complete hand-selected interleaving against the concrete bounded machine.
