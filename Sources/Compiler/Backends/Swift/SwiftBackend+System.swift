@@ -599,7 +599,7 @@ extension SwiftBackend {
     }
 
     private static let noOwnerInputs = """
-        public static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+        public static func _visitOwnerInputs(_: Model, pools _: SwiftTLA.MemberIDPools, _: (Action) throws -> Void) throws {}
         public static func _acceptsArguments(_: Action, on _: Model) -> Swift.Bool { false }
         """
 
@@ -677,8 +677,8 @@ extension SwiftBackend {
                 """
         }
         let visit = inputs.isEmpty ? noOwnerInputs : """
-            public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-                try Model._visitActionCandidates(model: model) { try _visit(._input($0)) }
+            public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+                try Model._visitActionCandidates(model: model, pools: pools) { try _visit(._input($0)) }
             }
             public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
                 \(accepts)

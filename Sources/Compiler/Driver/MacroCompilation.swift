@@ -61,12 +61,16 @@ package struct GeneratedSurface: Sendable {
     package var authoredStruct: AuthoredStruct?
 
     package struct AuthoredStruct: Sendable {
+        package enum Domain: Sendable {
+            case authored(String)
+            case copyID(String)
+        }
+
         package struct Method: Sendable {
             /// The argument label of each parameter, `nil` for `_`.
             package var labels: [String?]
-            /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
-            /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
-            package var domains: [String?] = []
+            /// Implicit finite types have no explicit domain. Copy IDs use the check's bound by type.
+            package var domains: [Domain?] = []
             /// The parameters without `@In` that take what the model's holder sends: none is tried alone, and the holder's
             /// value is never refused for not being one.
             package var sentByHolder: Set<Int> = []

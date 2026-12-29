@@ -1459,7 +1459,14 @@ extension SwiftEmitter {
                 let element = program.bindingTypes[binding.binder]!
                 return AuthoredDomain(values: "([] as [\(try swiftType(element))])", membership: nil, readsModel: false)
             }
-            function = method.domains[index]
+            switch method.domains[index] {
+            case .copyID(let type):
+                // Only a holder declares a finite roster. A live call can supply any ID.
+                let pools = model.directOwner ? "_pools" : "SwiftTLA.MemberIDPools.unbounded"
+                return AuthoredDomain(values: "\(pools).ids(of: \(type).self)", membership: nil, readsModel: false)
+            case .authored(let name): function = name
+            case nil: function = nil
+            }
         }
         if let function {
             return AuthoredDomain(values: "\(loaded).\(function)()",
@@ -2109,6 +2116,7 @@ extension SwiftEmitter {
         let uniqueCalls = recordedCases.filter { frequencies[$0.name]?.count == 1 }.map(\.body)
         let routedModel = candidatesLoadModel || model.api.actions.contains { authoredMethod(of: $0.compiledAction) != nil }
             ? "model _model: \(model.surface.typeName), " : ""
+        let poolParameter = model.directOwner ? "pools _pools: SwiftTLA.MemberIDPools, " : ""
         let walkedModel = routedModel.isEmpty ? "" : "model: self, "
         let sentByHolder = sentByHolderCases.isEmpty ? "" : """
         /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
@@ -2158,7 +2166,7 @@ extension SwiftEmitter {
                                     on _load: @autoclosure () throws -> \(model.typeName)) rethrows -> \(nativeBoolType) {
             \(allowed)
         }
-        fileprivate static func _visitActionCandidates(\(routedModel)_ visit: (\(input)) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(\(routedModel)\(poolParameter)_ visit: (\(input)) throws -> Void) throws {
             \(candidateEnumeration.joined(separator: "\n"))
         }
         """)
@@ -2679,11 +2687,11 @@ extension SwiftEmitter {
             signature = "fileprivate static func \(methodName)(configuration: \(SwiftBackend.systemSpecificationName).Configuration)"
         } else if member {
             let settingType = program.layout.parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
-            signature = "public static func _memberFairness(configuration: \(settingType))"
+            signature = "public static func _memberFairness(configuration: \(settingType), pools _: SwiftTLA.MemberIDPools)"
             let settings = program.layout.parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration()" : "configuration"
             declarations += try fragments.declarations("""
             public func fairnessConditions() throws -> [\(conditionType)] {
-                try Self._memberFairness(configuration: \(settings))
+                try Self._memberFairness(configuration: \(settings), pools: .unbounded)
             }
             """)
         } else {

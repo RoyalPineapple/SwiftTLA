@@ -104,7 +104,7 @@ extension SwiftBackend {
                 \(missed)
                 }
             }
-            public static func _visitOwnerInputs(_ _model: Model, _ _visit: (Action) throws -> Void) throws {
+            public static func _visitOwnerInputs(_ _model: Model, pools _: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
                 \(entries.joined(separator: "\n"))
             }
             public static func _apply(_ _action: Action, on _model: inout Model, admitted _admitted: Swift.Bool) -> Swift.Bool {

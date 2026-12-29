@@ -107,8 +107,11 @@ package struct StructModelSyntax {
             let sent = Set(checked?.parameters.indices.filter { checked?.parameters[$0].domain == .sentByHolder } ?? [])
             return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
-                    action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
-                        : Self.domainFunctionName(method: action.swiftName, parameter: $0)
+                    let parameter = action.parameters[$0]
+                    if parameter.domain != nil {
+                        return .authored(Self.domainFunctionName(method: action.swiftName, parameter: $0))
+                    }
+                    return parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil
                 }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(
@@ -273,19 +276,6 @@ package struct StructModelSyntax {
         })
         // Each method is its own string: one string is parsed as one declaration.
         func function(_ name: String, _ parameter: Parameter) -> [String] {
-            // An id parameter without `@In` ranges over the check's pool of ids. The app may send any id it made.
-            if parameter.domain == nil, parameter.isMemberID {
-                let type = parameter.type.trimmedDescription
-                return ["""
-                private func \(name)() -> [\(type)] {
-                    SwiftTLA._memberIDPool(\(type).self)
-                }
-                """, """
-                private func \(name)(contains _: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                    true
-                }
-                """]
-            }
             guard let domain = parameter.domain else { return [] }
             // The author may name a `static let` constant bare, `@In(ballots)`; in an instance method Swift wants `Self.`.
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
