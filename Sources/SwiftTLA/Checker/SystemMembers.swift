@@ -56,8 +56,6 @@ public protocol SystemMemberMachine: StateMachine {
     static var _embeddedLocals: [String: Bool] { get }
     @_documentation(visibility: internal)
     func _reductionConfiguration() throws -> TLAStateProjection?
-    @_documentation(visibility: internal)
-    func _restoringReductionState(_ state: TLAStateProjection) throws -> Self?
     static var _hasReplies: Bool { get }
     static func _hasReply(_ action: Action) -> Bool
     /// The machine after a step without the requests the step made, and those requests, in order.
@@ -127,7 +125,6 @@ extension SystemMemberMachine {
     public static var _embeddedLocals: [String: Bool] { [:] }
     public static var _compiledSwiftDigest: String? { ReductionIdentity.digest(SystemModel.self) }
     public func _reductionConfiguration() throws -> TLAStateProjection? { nil }
-    public func _restoringReductionState(_ state: TLAStateProjection) throws -> Self? { nil }
     public static var _hasReplies: Bool { false }
     public static func _hasReply(_: Action) -> Bool { false }
 

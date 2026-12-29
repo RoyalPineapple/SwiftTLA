@@ -271,7 +271,7 @@ package struct LinkedSearch: Sendable {
         let relation = try graph.partition(budget: budget)
         do {
             guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
-            let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
+            let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated().evidence
             return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
         } catch is CancellationError {
             throw CancellationError()
@@ -409,14 +409,9 @@ func discoverMember<M: SystemMemberMachine>(
         try LaneCancellation.check()
         guard !probe, source == rows.count, states.indices.contains(source) else { throw LinkedPlanError.invalid }
         let state = states[source]
-        let machine = try state.machine(as: M.self)
-        var observation = try node.observe(state)
-        var edges = [LinkedGraph.Edge]()
-        try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
-                        names: &names, refused: &observation.refused) { label, next in
-            edges.append(.init(label: label, target: try admit(next)))
-        }
-        rows.append(.init(observation: observation, edges: edges))
+        rows.append(try memberRow(state, node: node, as: M.self, names: &names) { label, next in
+            .init(label: label, target: try admit(next))
+        })
         return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
     })
     guard case .finished(.exhausted) = end else { throw LinkedPlanError.incomplete }
@@ -424,18 +419,19 @@ func discoverMember<M: SystemMemberMachine>(
 }
 
 /// Binding a stored witness and exploring an open graph use the same typed transitions.
-func visitMember<M: SystemMemberMachine>(
-    _ machine: M, input: (FormalActionCall) -> Bool, inside: (Int) -> Bool,
-    names: inout [FormalActionCall: M.Action], refused: inout Set<FormalActionCall>,
-    visit: (LinkedInteraction, SystemMemberState) throws -> Void
-) throws {
+func memberRow<M: SystemMemberMachine>(
+    _ state: SystemMemberState, node: LinkedNode, as _: M.Type, names: inout [FormalActionCall: M.Action],
+    edge: (LinkedInteraction, SystemMemberState) throws -> LinkedGraph.Edge
+) throws -> LinkedGraph.Row {
+    let machine = try state.machine(as: M.self)
+    var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
     for action in try machine.actionCandidates() {
         let call: FormalActionCall
         do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
             // Scheduled deliveries are not external inputs. Enumerate them below.
             continue
         }
-        guard input(call) else { continue }
+        guard node.route?.operations?.contains(call.name) != false else { continue }
         if let other = names[call], other != action { throw LinkedPlanError.unsupported }
         names[call] = action
         try LaneCancellation.check()
@@ -445,13 +441,13 @@ func visitMember<M: SystemMemberMachine>(
             try LaneCancellation.check()
             let outcome = try step.memberResult()
             let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
-            try visit(label, SystemMemberState(outcome.member))
+            row.edges.append(try edge(label, SystemMemberState(outcome.member)))
             accepted = true
             return true
         }
-        if !accepted { refused.insert(call) }
+        if !accepted { row.observation.refused.insert(call) }
     }
-    for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
+    for number in 1..<(M._systemInsideStepCount + 1) {
         try LaneCancellation.check()
         try machine._visitSystemInside(number, for: nil, services: nil) { event in
             guard case .step(let step) = event else { return true }
@@ -459,10 +455,11 @@ func visitMember<M: SystemMemberMachine>(
             let outcome = try step.memberResult()
             let call = try machine.formalCall(for: step.action)
             let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
-            try visit(label, SystemMemberState(outcome.member))
+            row.edges.append(try edge(label, SystemMemberState(outcome.member)))
             return true
         }
     }
+    return row
 }
 
 /// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.

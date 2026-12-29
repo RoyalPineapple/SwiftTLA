@@ -109,64 +109,11 @@ struct LinkedScope: Sendable {
         guard decoded.key == key, archive.rows.count <= limit, let first = node.starts.first?.base else {
             throw LinkedPlanError.invalid
         }
-        let evidence = try archive.validated()
         if let captured {
+            let evidence = try archive.validated().evidence
             let order = try evidence.checkedOrder(graph: captured.graph, keys: captured.keys.map(children.archiveKey))
             return try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping, evidence: evidence)
         }
-        let projections = evidence.projections
-        let keys: [SystemMemberState]
-        if first is any LinkedProvider {
-            keys = try archive.rebind(node: node, keys: projections, children: children)
-        } else {
-            keys = try restoreKeys(first, projections)
-        }
-        guard Set(try node.starts.map(children.project)) == Set(archive.starts.map { keys[$0] }) else {
-            throw LinkedPlanError.invalid
-        }
-        // Every row is explored again on the running code: its refusals, its observations and every edge it
-        // has now must be the stored ones. An edge the archive lacks or a refusal it invents refuses the entry.
-        let positions = Dictionary(projections.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
-        guard positions.count == keys.count else { throw LinkedPlanError.invalid }
-        for (index, state) in keys.enumerated() {
-            try LaneCancellation.check()
-            let row = try explore(state, node: node, children: children, positions: positions)
-            let stored = archive.rows[index]
-            guard row.observation == stored.observation, Set(row.edges) == Set(stored.edges) else { throw LinkedPlanError.invalid }
-        }
-        return try LinkedSearch.bind(keys: keys, mapping: archive.mapping, evidence: evidence)
-    }
-
-    /// The archive row of `state` as discovery records it on the running code, with each successor named by its
-    /// stored position.
-    private func explore(_ state: SystemMemberState, node: LinkedNode, children: LinkedSearch,
-                         positions: [TLAStateProjection: Int]) throws -> LinkedArchive.Row {
-        guard let machine = state.base else { throw LinkedPlanError.invalid }
-        return try explore(machine, state: state, node: node, children: children, positions: positions)
-    }
-
-    private func explore<M: SystemMemberMachine>(_ machine: M, state: SystemMemberState, node: LinkedNode, children: LinkedSearch,
-                                                 positions: [TLAStateProjection: Int]) throws -> LinkedArchive.Row {
-        var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
-        var names: [FormalActionCall: M.Action] = [:]
-        var seen = Set<LinkedGraph.Edge>()
-        try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
-                        names: &names, refused: &row.observation.refused) { label, next in
-            guard let target = positions[try children.archiveKey(children.project(next))] else { throw LinkedPlanError.invalid }
-            let visible = LinkedInteraction(role: label.role, copy: label.copy, move: label.move, outputs: node.visible(label.outputs))
-            let edge = LinkedGraph.Edge(label: visible, target: target)
-            if seen.insert(edge).inserted { row.edges.append(edge) }
-        }
-        return try LinkedArchive.Row(row)
-    }
-
-    private func restoreKeys<M: SystemMemberMachine>(_ first: M, _ states: [TLAStateProjection]) throws -> [SystemMemberState] {
-        try states.map { state in
-            try LaneCancellation.check()
-            guard let restored = try first._restoringReductionState(state),
-                  restored.hasSameConfiguration(as: first),
-                  try restored.formalProjection(of: restored.snapshot) == state else { throw LinkedPlanError.invalid }
-            return SystemMemberState(restored)
-        }
+        return try archive.rebind(first, node: node, children: children)
     }
 }

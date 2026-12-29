@@ -230,8 +230,6 @@ extension SwiftEmitter {
     /// claims read.
     private func systemMemberDeclarations() throws -> [DeclSyntax] {
         let step: String
-        // A member with a Configuration keeps it in each machine it makes.
-        let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
         let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
         let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectCall.root }
         // Retain other controls such as the member’s process position.
@@ -243,6 +241,11 @@ extension SwiftEmitter {
         } else {
             step = "(self, [])"
         }
+        let settings = program.layout.parameters.isEmpty ? "SwiftTLA.TLAStateProjection(validating: [])" : "configuration.formalParameters()"
+        let reduction = !model.surface.isOwnPart && hidden.allSatisfy({ $0.id == slot?.id }) ? """
+            @_documentation(visibility: internal)
+            public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? { try \(settings) }
+            """ : ""
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
         // Save process positions and suspended frames directly on the member.
         let stored = hidden.map { field -> String in
@@ -305,7 +308,7 @@ extension SwiftEmitter {
         public static var _inputNames: [\(nativeStringType): \(nativeStringType)] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
         \(embeddedPositionDeclaration())
         \(embeddedLocalDeclaration())
-        \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
+        \(reduction)
         \(formalCall)
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
