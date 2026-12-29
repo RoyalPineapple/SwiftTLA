@@ -31,9 +31,9 @@ struct _ModelRun<Model: _LinkedModel> {
     /// Whether the run has taken a step.
     var moved = false
 
-    /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
-    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
-    /// something or the stored state differs.
+    /// Judge the settled root after routing. A child can move and have its
+    /// output consumed without changing the enclosing model. Reading a
+    /// service reply still counts even when the value is unchanged.
     func isQuiet(_ turns: [Model._Turn], taking take: (inout Model, Model._Turn) throws -> Bool = {
         try $0._take($1, includeStutters: false)
     }) throws -> Bool {
