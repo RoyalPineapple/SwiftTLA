@@ -24,8 +24,9 @@ struct PublishedAssumptionClauseTests {
             #expect(lines.contains("ASSUME \(name)"))
             #expect(lines.contains("\(name) == \(predicate)"))
         }
-        let start = try TokenRingModel.makeMachine(.init(counters: TotalMap(keys: 0..<6,
-            repeating: 0)), configuration: .init(nodeCount: 6, counterModulus: 6))
+        let start = try TokenRingModel.makeMachine(
+            .init(nodeCount: 6, counterModulus: 6, counters: TotalMap(keys: 0..<6, repeating: 0)),
+            configuration: .init(nodeCount: 6, counterModulus: 6))
         #expect(try start.assumptionsHold())
         // M = 1 gives exactly one starting assignment to the counters for either node count.
         for (nodes, legal) in [(2, true), (3, false)] {

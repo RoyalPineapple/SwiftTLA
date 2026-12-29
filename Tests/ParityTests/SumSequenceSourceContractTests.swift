@@ -12,7 +12,7 @@ struct SumSequenceSourceContractTests {
         let configuration = SumSequenceModel.Configuration(values: [-2, 1])
         for input in [[], [1, -2, 1], [-2, -2, 1]] {
             var machine = try SumSequenceModel.makeMachine(
-                .init(seq: input, sum: 0, n: 1), configuration: configuration)
+                .init(values: configuration.values, seq: input, sum: 0, n: 1), configuration: configuration)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for _ in 0...input.count {
                 try machine.step(.accumulate)
@@ -24,7 +24,7 @@ struct SumSequenceSourceContractTests {
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
             try SumSequenceModel.makeMachine(
-                .init(seq: [3], sum: 0, n: 1), configuration: configuration)
+                .init(values: configuration.values, seq: [3], sum: 0, n: 1), configuration: configuration)
         }
     }
 

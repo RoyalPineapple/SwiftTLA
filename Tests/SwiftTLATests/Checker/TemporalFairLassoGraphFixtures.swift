@@ -60,7 +60,7 @@ struct FairnessTestGraph {
     func initialMachine(at start: Int) throws -> EdgeListWalk {
         let numbered = SearchGraph(successors: rows.map { $0.map(\.target) }, initial: [start])
         let search = numbered.configuration(goal: nil)
-        return try EdgeListWalk.makeMachine(.init(node: start + 1), configuration: .init(
+        return try EdgeListWalk.selected(node: start + 1, configuration: .init(
             stateCount: rows.count, offsets: search.offsets, targets: search.targets))
     }
 

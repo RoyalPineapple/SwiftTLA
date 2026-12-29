@@ -306,7 +306,7 @@ struct ChildProcessCheckTests {
     func firstFaultAtStart() async throws {
         for order in [[0, 1], [1, 0], [1, 0, 2]] {
             let selected = try BranchingStart.makeMachine(
-                .init(divisor: 1, quotient: 1), configuration: .init(order: order))
+                .init(order: order, divisor: 1, quotient: 1), configuration: .init(order: order))
             #expect(selected.divisor == 1 && selected.quotient == 1)
         }
         let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))

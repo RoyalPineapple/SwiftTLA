@@ -60,7 +60,8 @@ struct UpstreamParityTests {
             #expect(exploration.initialStates.contains(try ChannelModel.makeMachine(configuration: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try ChannelModel.makeMachine(.init(chan: .init(ack: 1, rdy: 0, val: datum)),
+                try ChannelModel.makeMachine(
+                    .init(dataValues: configuration.dataValues, chan: .init(ack: 1, rdy: 0, val: datum)),
                     configuration: configuration)
             }
             let actions = configuration.dataValues.map { ChannelModel.Action.send(d: $0) } + [.receive]
@@ -119,7 +120,8 @@ struct UpstreamParityTests {
                 try AsynchInterfaceModel.makeMachine(configuration: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try AsynchInterfaceModel.makeMachine(.init(value: datum, ready: 0, acknowledged: 1),
+                try AsynchInterfaceModel.makeMachine(
+                    .init(dataValues: configuration.dataValues, value: datum, ready: 0, acknowledged: 1),
                     configuration: configuration)
             }
             var states: Set<AsynchInterfaceModel> = []

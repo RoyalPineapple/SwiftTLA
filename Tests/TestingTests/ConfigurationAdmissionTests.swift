@@ -83,7 +83,9 @@ extension ConfigurationAdmissionTests {
     func leafFaultPrecedesAdmission() throws {
         typealias Machine = StandaloneAdmission
         let configuration = StandaloneAdmission.Configuration(order: [0, Int.max, -1], bound: 0)
-        let selected = try Machine.makeMachine(.init(prefix: 0, value: 2), configuration: configuration)
+        let selected = try Machine.makeMachine(
+            .init(order: configuration.order, bound: configuration.bound, prefix: 0, value: 2),
+            configuration: configuration)
         #expect(selected.value == 2)
         #expect(try !selected.assumptionsHold())
         #expect(throws: ExplorationError.assumptionViolated) {

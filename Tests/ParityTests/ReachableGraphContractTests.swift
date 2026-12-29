@@ -34,8 +34,9 @@ import UpstreamParity
       (1...4).map { machine.chameneoses[$0].color } == colors
         && (1...4).allSatisfy { machine.chameneoses[$0].meetings == 0 }
     })
-    let native = try ChameneosModel.makeMachine(.init(chameneoses: start.chameneoses,
-      meetingPlace: .vacant, numMeetings: 0), configuration: configuration)
+    #expect(start.meetingPlace == .vacant)
+    #expect(start.numMeetings == 0)
+    let native = try ChameneosModel.makeMachine(start, configuration: configuration)
     #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
     #expect(try native.enabledActions().count == 1)
     #expect(try native.successors().count == 4)
