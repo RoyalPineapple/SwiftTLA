@@ -848,7 +848,9 @@ struct RetainedClaims {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any RetainedClaims.Services
         public typealias Configuration = RetainedClaims.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -1523,7 +1525,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("8bb9d923db898b9276bd5e076dccff84189bf853245c7654eaec87b65b3e7814", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("056cb95a36735c61810b3b70528d49ac4b2213fbe78d734435cd7964fc4429b4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

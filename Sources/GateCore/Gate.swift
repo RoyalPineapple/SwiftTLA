@@ -93,16 +93,13 @@ public enum Gate {
         in files: [(file: String, tree: SourceFileSyntax)]
     ) -> (diagnostics: [Diagnostic], declarations: [String: DeclarationResult]) {
         CompilerStack.run {
-            var owners: [SourceSpan: DeclarationResult] = [:]
-            let result = read(trees: files, values: [:], copies: [:], libraries: [:], unread: []) { model, checked in
-                owners[model.span] = checked
+            // EngineTarget permits one top-level model per file. A template contributes
+            // only its declaration header until a client supplies the concrete roles.
+            var accepted: [String: DeclarationResult] = [:]
+            let result = read(trees: files, values: [:], copies: [:], libraries: [:], unread: []) { file, checked in
+                accepted[file] = checked
             }
             guard result.diagnostics.isEmpty else { return (result.diagnostics, [:]) }
-            // EngineTarget enforces one top-level model per file. Do not select a nested model by name.
-            var accepted: [String: DeclarationResult] = [:]
-            for (model, _) in result.declarations {
-                accepted[model.span.file] = owners[model.span]
-            }
             return ([], accepted)
         }
     }
@@ -137,7 +134,7 @@ public enum Gate {
     private static func read(
         trees inputs: [(file: String, tree: SourceFileSyntax)], values: [String: String],
         copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>,
-        accepted: ((Model, DeclarationResult) -> Void)? = nil
+        accepted: ((String, DeclarationResult) -> Void)? = nil
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
@@ -347,10 +344,7 @@ public enum Gate {
                 diagnostics.append(Diagnostic(refusal, locations[file]))
                 continue
             }
-            let supplied = headers[declaration.id]?.members.supplied.values.compactMap { type in
-                type.genericArgumentClause == nil ? nil : type.name.text
-            } ?? []
-            for name in heldTypes(declaration).union(supplied) {
+            for name in heldTypes(declaration) {
                 let path = name.split(separator: ".").map(String.init)
                 guard let first = path.first else { continue }
                 var scope: SyntaxIdentifier? = declaration.id
@@ -411,7 +405,10 @@ public enum Gate {
                             continue
                         }
                     }
-                    if valid { deferred.append(record) }
+                    if valid {
+                        deferred.append(record)
+                        if !nested { accepted?(file, .template(header, receivers: receivers)) }
+                    }
                     continue
                 }
                 if issues.isEmpty, let result = reader.read(declaration, header: header), reader.refusals.isEmpty {
@@ -423,7 +420,7 @@ public enum Gate {
                         let held = dependencies[declaration.id, default: [:]].values
                         if !nested, held.allSatisfy({ read[$0] != nil }) {
                             let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
-                            accepted(result.model, checked)
+                            accepted(file, checked)
                         }
                     }
                 }
@@ -702,7 +699,12 @@ extension Gate {
     /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name
     /// them, and of the models its refinements return.
     package static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
+        let parameters = Set(declaration.genericParameterClause?.parameters.map { $0.name.text } ?? [])
         var result: Set<String> = []
+        func add(_ type: TypeSyntax) {
+            let name = type.as(IdentifierTypeSyntax.self)?.name.text ?? type.trimmedDescription
+            if !parameters.contains(name) { result.insert(name) }
+        }
         for member in declaration.memberBlock.members {
             if let variable = member.decl.as(VariableDeclSyntax.self), variable.attributes.has(Vocabulary.refinement),
                 let resultType = variable.bindings.first?.typeAnnotation?.type, let type = refinementTarget(resultType) {
@@ -713,11 +715,11 @@ extension Gate {
                 variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked),
                 let binding = variable.bindings.first else { continue }
             if let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self) {
-                result.insert(dictionary.value.trimmedDescription)
+                add(dictionary.value)
                 continue
             }
             if let annotation = binding.typeAnnotation?.type, binding.initializer == nil {
-                result.insert(annotation.trimmedDescription)
+                add(annotation)
                 continue
             }
             guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),

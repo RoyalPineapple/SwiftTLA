@@ -63,3 +63,16 @@ struct RoomSplitHall {
     @Owned private(set) var board = RoomSwitchboard(left: \Self.$first, right: \Self.$second)
     @Action mutating func ring() { board.ring() }
 }
+
+/// Only an admitted call may reach the assertion. Draining the inbox makes the next call unsafe.
+@TLAModel
+struct RoomBeforeCall {
+    @Linked(capacity: 1) var sink = RoomSink()
+    private(set) var posted = false
+
+    @Action mutating func post() throws {
+        assert(!posted)
+        try $sink.send(.accept)
+        posted = true
+    }
+}

@@ -2448,7 +2448,9 @@ struct Checker {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any Checker.Services
         public typealias Configuration = Checker.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -4159,7 +4161,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("489ac75b41ba2b2b99351da6d1c69814625bac13322aa92b7a0ea54560c38cd2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("8f4e23cde86c821ec173f3f1535148ca54ee23ead15373a023467031686909d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

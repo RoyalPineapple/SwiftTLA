@@ -1981,7 +1981,9 @@ struct Explore {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any Explore.Services
         public typealias Configuration = Explore.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
@@ -3314,7 +3316,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("8edcec68e1c39668527b46775fb1fd0b88badc29928ed1a40b948f5654ab6609", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("2f1e93ed4d1b5feaa28372736ee3d463d63119bdc6743841e449a86ca164e56d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

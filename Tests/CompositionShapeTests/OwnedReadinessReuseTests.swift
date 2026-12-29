@@ -276,6 +276,7 @@ private enum Polling: SystemSpecification {
     static var _outputSites: [SystemOutputSite<Self>] { [] }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)? { (action, action) }
     static var wires: [SystemWire<Self>] { [] }
+    static func _sends(_: Int) -> LinkSlots { .none }
     static var handlers: [SystemHandler<Self>] { [] }
     static var ownedOutputGraph: OwnedOutputGraph {
         .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])

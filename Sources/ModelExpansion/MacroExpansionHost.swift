@@ -202,8 +202,12 @@ extension MacroExpansionHost {
             owners = target.declarations
             var registry = linkedDeclarationsSource(index.names)
             for (file, _) in clients {
-                guard let owner = target.declarations[file], let model = owner.model else {
+                guard let owner = target.declarations[file] else {
                     throw EngineExpansionError.expansion("Missing checked engine declaration in \(file).")
+                }
+                if owner.header?.parameters.isTemplate == true { continue }
+                guard let model = owner.model else {
+                    throw EngineExpansionError.expansion("Missing checked engine body in \(file).")
                 }
                 guard !owner.inputCommitments.isEmpty else { continue }
                 let cases = owner.inputCommitments.map { input in

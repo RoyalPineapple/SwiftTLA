@@ -201,7 +201,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
                 try Spec.visitInputs(at: snapshot.models,
-                                     selected: selected, supplied: supplied) { action, event in
+                                     selected: selected, supplied: supplied, admits: admits) { action, event in
                     try publish(event, onto: snapshot.queues, as: action, site: nil, visit)
                 }
             }
@@ -346,6 +346,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             for turn in turns(try _systemModelForStep()) where turn.binding.site == rest {
                 let action = turn.binding.action
                 guard selected == nil || selected == action else { continue }
+                guard admits(action) else {
+                    if try !visit(.capacityRejected(action)) { throw EndOfNetwork.stop }
+                    continue
+                }
                 try evaluating(action) {
                     try Spec.visitOwn(snapshot.models, { try Spec.takeWholeTurn(turn, on: &$0) }) {
                         try publish($0, onto: snapshot.queues, as: action, site: number, visit)
@@ -418,19 +422,39 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
+    /// Reserve against the pre-state. All branches of an operation share the same
+    /// bound, including a handler that happens to say nothing on this occurrence.
+    private func admits(_ action: Action) -> Bool {
+        guard !SystemRoom.ignored else { return true }
+        let demand = Spec._sends(action)
+        if demand.sendsNothing { return true }
+        for (index, wire) in wires.enumerated() {
+            guard let port = wire.port else { continue }
+            let count = demand[port]
+            let occupied = snapshot.queues[index].count
+            guard count < LinkSlots.uncountable,
+                  AdmissionRules.admitsBatch(before: occupied, after: occupied + count, capacity: wire.capacity) else {
+                RefusalReasons.note("A wire this step can send on is full")
+                return false
+            }
+        }
+        return true
+    }
+
     private func delivery(on index: Int, wire: SystemWire<Spec>, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let queue = snapshot.queues[index]
         let front = SystemScheduling.frontIndex(queued: queue.count)
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         guard front != 0 else { return }
+        guard admits(wire.delivery) else {
+            if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
+            return
+        }
         var rest = snapshot.queues
         rest[index].remove(at: front - 1)
         try evaluating(wire.delivery) {
             try wire.visitReceiver(snapshot.models, front: queue[front - 1]) { event in
                 if case .attempt = event { return }
-                if case .step = event {
-                    guard case .deliver = SystemScheduling.delivery(queued: queue.count, accepted: true) else { return }
-                }
                 try publish(event, onto: rest, as: wire.delivery, site: index + 1, visit)
             }
         }
@@ -446,7 +470,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case .capacityRejected: try yield(.capacityRejected(action))
         case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
-                try sending(step, onto: queues, as: action) { routed, consumed in
+                try sending(step, onto: queues) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
@@ -463,39 +487,24 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Settle each handler binding and admit its complete batch before asking for the next binding.
-    func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
+    func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]],
                  _ visit: (((member: Self, outputs: [TransitionEffectObservation])?, [HandlerInvocation]) throws -> Void)) throws {
-        let most = Spec._mostSends(action)
         try Spec.settle(step, from: snapshot.models) { event in
             switch event {
             case .attempt: break
             case .capacityRejected: try visit(nil, [])
-            case .step(let settled, _, let taken, _): try visit(routing(settled, onto: queues, reserving: most), taken)
+            case .step(let settled, _, let taken, _): try visit(routing(settled, onto: queues), taken)
             }
         }
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
-    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int]? = nil) throws
+    private func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]]) throws
         -> (member: Self, outputs: [TransitionEffectObservation])? {
         var members = snapshot.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.wires(for: members)
         let before = aligned(queues, to: wires)
-        // A step runs only once each link it can send on has room for the most it can send there, whatever it sends
-        // this time: the linked actor waits for that room before the step (`LinkedActor.hasRoom`), and the export
-        // writes the same guard.
-        for (index, wire) in wires.enumerated() where !SystemRoom.ignored && wire.sender == Spec.members.count && wire.copyNumber == nil {
-            guard let most, let carried = wire.carried, carried.hasPrefix(LinkedDoorSend.effectName("")) else { continue }
-            let link = String(carried.dropFirst(LinkedDoorSend.effectName("").count))
-            // Every link of a step the gate counted has a count, zero included: a missing one would reserve no room.
-            guard let count = most[link] else { preconditionFailure("No count of what this step sends on `\(link)`.") }
-            guard AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
-                                             capacity: wire.capacity) else {
-                RefusalReasons.note("A wire this step can send on is full")
-                return nil
-            }
-        }
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
         // While room is `ignored` the question is only whether the receiver takes the message: the gate refuses a step
         // that needs more than a link holds, so what it would send there is no refusal.

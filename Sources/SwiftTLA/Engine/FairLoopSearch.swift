@@ -987,7 +987,9 @@ struct FairLoopSearch {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any FairLoopSearch.Services
 
 
@@ -1680,7 +1682,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("99282c3b39ba3db7e0cdef85ea105433d96f5df56b75751fbfa6d4e5a6ecda36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("20ec5495e4ebd7c5585401670e6c310598da46ff7971d28c9273150b0631dd8b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

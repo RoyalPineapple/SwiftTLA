@@ -1600,7 +1600,9 @@ struct LassoSearch {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any LassoSearch.Services
 
 
@@ -2484,7 +2486,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("8705b31b5bd39e70402eab9d46c5dcf65e50a0a8124e4f9752bda4dd52c5091e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("663550ea58236e5c9eba46f8d78e50426bcc5bdb827d12e4efb7e4affa73b551", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

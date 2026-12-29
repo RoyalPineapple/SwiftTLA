@@ -738,7 +738,9 @@ struct ClaimReview {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any ClaimReview.Services
 
 
@@ -1458,7 +1460,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("3e695d4d7174e7ee38b6e5fa928cb33bd498c65e174b0a546e69ebe223313cc6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("e41be018494da9a1597161b0535215e937d9e3a4f81ba731194c24693ac4f7e1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

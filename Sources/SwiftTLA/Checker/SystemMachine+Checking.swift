@@ -797,14 +797,8 @@ extension SystemMachine: SystemMemberMachine {
                                  _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws {
         try Spec.absorb(made, into: snapshot.members) { step in
             guard let step else { return try visit(nil, []) }
-            try Spec.settle(step, from: snapshot.models) { event in
-                switch event {
-                case .attempt: break
-                case .capacityRejected: try visit(nil, [])
-                case .step(let settled, _, _, _):
-                    let result = try routing(settled, onto: snapshot.queues)
-                    try visit(result?.member, result?.outputs ?? [])
-                }
+            try sending(step, onto: snapshot.queues) { result, _ in
+                try visit(result?.member, result?.outputs ?? [])
             }
         }
     }

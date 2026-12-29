@@ -322,10 +322,8 @@ public protocol SystemSpecification: Sendable {
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
-    /// The most the model's own step `action` can send on each of its links, by the link's name, as the gate counts it
-    /// (`Stmt.mostMessages`), zero included. The step runs only once each link has room for that much. Nil for a step
-    /// of a member.
-    static func _mostSends(_ action: Action) -> [String: Int]?
+    /// Counts in checked port order. Port zero belongs to the enclosing holder.
+    static func _sends(_ action: Action) -> LinkSlots
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }
@@ -398,7 +396,6 @@ extension SystemSpecification {
     public static func _ownedInitialValues(configuration _: Configuration, checking _: inout _FixedConfiguration?) throws -> [Model] {
         throw SystemMachineError.memberMismatch
     }
-    public static func _mostSends(_: Action) -> [String: Int]? { nil }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> [TransitionEffectObservation] { [] }
     public static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { nil }
@@ -426,10 +423,11 @@ extension SystemSpecification {
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
     /// Offer the holder's authored inputs before its members' passthroughs.
-    static func visitInputs(at models: SystemModels, selected: Action? = nil, supplied: Bool = false,
+    static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, admits: (Action) -> Bool,
                             _ visit: (Action, SystemBoxEvent) throws -> Void) throws {
         func offer(_ action: Action) throws {
             guard let own = _ownAction(action) else { throw SystemMachineError.memberMismatch }
+            guard admits(action) else { return try visit(action, .capacityRejected) }
             do {
                 try visitOwn(models, { try perform(own, on: &$0) }) { try visit(action, $0) }
             } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
@@ -1618,6 +1616,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
+    /// The statically bound destination. Copy addresses resolve in the individual request.
+    private(set) var port: Int?
     var copyNumber: Int?
     var copyValue: TLAValue?
     var bind: (@Sendable (Int) -> Self)?
@@ -1706,9 +1706,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
-        sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action
+        sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, port: Int, capacity: Int,
+        copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action
     ) {
         self.sender = sender
+        self.port = copy == nil ? port : nil
         carried = LinkedDoorSend.effectName(role)
         dropped = []
         linkedMember = receiver

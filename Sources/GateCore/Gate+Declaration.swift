@@ -89,6 +89,12 @@ extension Gate {
     /// Only a resolved owner carries operation addresses. A detached storage
     /// signature cannot supply an executable site.
     package struct DeclarationResult: Sendable {
+        static func template(_ header: ModelHeader, receivers: [Int: String]) -> Self {
+            .init(header: header, model: nil, claimIndices: [:], processes: [],
+                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
+                diagnostics: [], unresolved: [])
+        }
+
         fileprivate var inputs: Range<Int>?
         package fileprivate(set) var sites: [OwnerSite] = []
         package fileprivate(set) var enabledSites: [EnabledSite] = []
@@ -386,9 +392,7 @@ extension Gate {
         // Swift type-checks open declarations in the defining module. Only the
         // consuming alias can supply a checked field layout and operation bodies.
         if header.parameters.isTemplate {
-            return .init(header: header, model: nil, claimIndices: [:], processes: [],
-                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
-                diagnostics: [], unresolved: [])
+            return .template(header, receivers: receivers)
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
