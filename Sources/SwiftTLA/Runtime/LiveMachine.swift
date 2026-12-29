@@ -123,7 +123,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// The inside steps the run has taken.
     var taken: Int { execution.committed }
     /// The inside steps this run leaves alone: for an inbox run, the deferred deliveries.
-    var held: Set<Int>
+    let held: Set<Int>
     /// Where the run's random picks come from. Nil: a step with several outcomes throws
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
@@ -172,17 +172,29 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// Visit sites in the model's order and choose one physical move at the first ready site.
-    mutating func take(_ machine: Machine) throws -> (number: Int, taken: Outcome)? {
-        let sites = try machine._liveSites()
-        let held = held, picker = picker, services = services
+    mutating func take(_ machine: Machine, deferringLinked: Bool = false) throws -> (number: Int, taken: Outcome)? {
+        let picker = picker, services = services
         let previous = taken
         let oldest = Machine._requiresOldestFirst
-        if oldest, let system = machine as? any ScheduledSystem, !type(of: system).hasFixedShape {
-            try schedule.reconcile(sites.map { try system.routingSite($0.number) })
+        let bindings: [(number: Int, binding: Machine.Action?)]?
+        let count: Int
+        var deferred = held
+        if let system = machine as? any ScheduledSystem {
+            // The same layout supplies the roles, addresses and physical site count.
+            let changing = oldest && !type(of: system).hasFixedShape
+            let roster = system.schedulingLayout(identifying: changing)
+            if changing { schedule.reconcile(roster.addresses) }
+            if deferringLinked { for runner in roster.runners { deferred.formUnion(runner.steps) } }
+            count = roster.count
+            bindings = nil
+        } else {
+            let sites = try machine._liveSites()
+            count = sites.count
+            bindings = sites
         }
-        return try execution.next(count: sites.count, order: &schedule.positions, oldestFirst: oldest) { position, admitted -> Outcome? in
-            let (number, binding) = sites[position - 1]
-            guard !held.contains(number) else { return nil }
+        return try execution.next(count: count, order: &schedule.positions, oldestFirst: oldest) { position, admitted -> Outcome? in
+            let (number, binding) = bindings?[position - 1] ?? (position, nil)
+            guard !deferred.contains(number) else { return nil }
             let before = machine.snapshot
             func outcomes() throws -> [Outcome] {
                 try Self.live(picking: nil) {
@@ -255,11 +267,7 @@ struct MachineRun<Machine: LiveMachine> {
                 return .quiet
             }
         } turn: { _ in
-            // A commit can replace a copy without changing the number of sites.
-            if admitted, let system = machine as? any ScheduledSystem {
-                run.held = Set(system.layout.runners.flatMap(\.steps))
-            }
-            guard let step = try run.take(machine) else { return .quiet }
+            guard let step = try run.take(machine, deferringLinked: admitted) else { return .quiet }
             install(step.taken)
             return .moved
         } publish: {

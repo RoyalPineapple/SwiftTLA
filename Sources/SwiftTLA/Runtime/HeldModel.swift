@@ -175,13 +175,7 @@ struct _ModelRun<Model: _LinkedModel> {
                 try settled()
                 throw MachineRunError.stillRunning(steps: execution.committed)
             }
-            if oldest, !roster.fixed, Model._Turn.self == _OwnedTurn.self {
-                var sites = [_OwnedTurn?](repeating: nil, count: roster.count)
-                for case let turn as _OwnedTurn in roster.turns where sites[turn.number - 1] == nil {
-                    sites[turn.number - 1] = turn
-                }
-                active.reconcile(sites)
-            }
+            if let addresses = roster.addresses { active.reconcile(addresses) }
             let selected = try execution.next(count: roster.count, order: &active.positions,
                                               oldestFirst: oldest) { position, _ -> Void? in
                 try turn(position) ? () : nil
@@ -212,6 +206,15 @@ public func _isMove(changed: Bool, said: Bool) -> Bool {
     SystemScheduling.isMove(changed: changed, said: said)
 }
 
+extension _OwnedTurn {
+    /// A process family can have no bindings, or many bindings at the one site.
+    func record(in addresses: inout [_OwnedTurn?]) {
+        guard number > addresses.count else { return }
+        while number > addresses.count + 1 { addresses.append(nil) }
+        addresses.append(self)
+    }
+}
+
 /// The scheduler rotates sites. Bindings of one site are alternatives, including
 /// when the site is reached through several owned members or has no instances.
 struct TurnRoster<Model: _LinkedModel> {
@@ -219,6 +222,7 @@ struct TurnRoster<Model: _LinkedModel> {
     let turns: [Model._Turn]
     private let offsets: [Int]
     let fixed: Bool
+    let addresses: [_OwnedTurn?]?
 
     init(_ model: borrowing Model, fixed sites: [Model._Turn]?) {
         if let sites {
@@ -226,14 +230,18 @@ struct TurnRoster<Model: _LinkedModel> {
             count = sites.count
             offsets = []
             fixed = true
+            addresses = nil
             return
         }
         fixed = false
+        let identifying = Model._requiresOldestFirst && Model._Turn.self == _OwnedTurn.self
+        var sites: [_OwnedTurn?] = []
         var list: [Model._Turn] = []
         var starts: [Int] = []
         let width = model._turnSites { turn in
             let index = list.count
             if Model._Turn.self == _OwnedTurn.self, let owned = turn as? _OwnedTurn {
+                if identifying { owned.record(in: &sites) }
                 let position = owned.number - 1
                 if position != index || !starts.isEmpty {
                     if starts.isEmpty { starts = Array(0...index) }
@@ -247,6 +255,8 @@ struct TurnRoster<Model: _LinkedModel> {
             }
             list.append(turn)
         }
+        if identifying { while sites.count < width { sites.append(nil) } }
+        addresses = identifying ? sites : nil
         count = width
         turns = list
         offsets = starts

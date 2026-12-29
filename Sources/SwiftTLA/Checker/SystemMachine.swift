@@ -250,9 +250,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     public internal(set) var snapshot: SystemSnapshot
     var wires: [SystemWire<Spec>] { snapshot.owned == nil ? shape(for: snapshot.members).wires : [] }
-    var layout: SystemStepLayout {
-        if let root = snapshot.owned { return SystemStepLayout.owned(root) }
-        return shape(for: snapshot.members).layout
+    var layout: SystemStepLayout { schedulingLayout(identifying: false) }
+
+    func schedulingLayout(identifying: Bool) -> SystemStepLayout {
+        if let root = snapshot.owned { return SystemStepLayout.owned(root, identifying: identifying) }
+        guard identifying else { return shape(for: snapshot.members).layout }
+        let members = snapshot.members
+        return Self.layout(members, Self.wires(for: members), identifying: true)
     }
 
     /// The system's wires and step numbering in this state. A system without copies has one shape in every state, so
@@ -447,10 +451,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var _systemInsideStepCount: Int { initialLayout.count }
     public static var _systemLinkedRunners: [Set<Int>] { initialLayout.runners.map(\.steps) }
 
-    static func layout(_ states: [SystemMemberState], _ wires: [SystemWire<Spec>]) -> SystemStepLayout {
+    static func layout(_ states: [SystemMemberState], _ wires: [SystemWire<Spec>], identifying: Bool = false) -> SystemStepLayout {
         var result = SystemStepLayout(count: wires.count + Spec._ownerTurnCount)
         for (index, wire) in wires.enumerated() {
+            if identifying { result.addresses.append(wire.address(index + 1)) }
             if wire.carried == nil { result.answers.insert(index + 1) }
+        }
+        if identifying {
+            for turn in 0..<Spec._ownerTurnCount {
+                result.addresses.append(.init(number: wires.count + turn + 1, box: 0, turn: turn + 1))
+            }
         }
         for (box, member) in Spec.members.enumerated() {
             let state = states.isEmpty ? nil : states[box]
@@ -459,9 +469,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 ? state?.copies.map { ($0.number, $0.machine) } ?? [] : [(nil, state?.base)]
             for (number, instance) in instances {
                 let key = [box] + (number.map { [$0] } ?? [])
-                let nested = (instance as? any ScheduledSystem)?.layout
+                let nested = (instance as? any ScheduledSystem)?.schedulingLayout(identifying: identifying)
                 let count = nested?.count ?? member.insideStepCount
                 let offset = result.count
+                if identifying {
+                    for site in 0..<count {
+                        let inner = nested?.addresses[site]
+                        let address = _OwnedTurn(number: offset + site + 1, box: box + 1, turn: site + 1,
+                                                 copy: number, inner: inner.map { [$0] } ?? [])
+                        result.addresses.append(nested != nil && inner == nil ? nil : address)
+                    }
+                }
                 let runners = nested?.runners ?? member.linkedRunners.enumerated().map { ([$0.offset], $0.element) }
                 let children = runners.map { (key + $0.key, Set($0.steps.map { offset + $0 })) }
                 if member.isLinked {
@@ -955,20 +973,28 @@ struct SystemStepLayout: Sendable {
     var holding: [Int] = []
     var dependencies: [Int: [Int]] = [:]
 
-    static func owned<Root: _LinkedComposable>(_ root: Root) -> Self {
+    /// Only requested for a changing roster with a strong promise.
+    var addresses: [_OwnedTurn?] = []
+
+    static func owned<Root: _LinkedComposable>(_ root: Root, identifying: Bool) -> Self {
         var holding: [Int] = []
+        var addresses: [_OwnedTurn?] = []
         let count = root._turnSites { turn in
-            if Root._holdsActions(turn), let site = turn as? _OwnedTurn, holding.last != site.number {
+            guard let site = turn as? _OwnedTurn else { return }
+            if identifying { site.record(in: &addresses) }
+            if Root._holdsActions(turn), holding.last != site.number {
                 holding.append(site.number)
             }
         }
-        return Self(count: count, holding: holding)
+        if identifying { while addresses.count < count { addresses.append(nil) } }
+        return Self(count: count, holding: holding, addresses: addresses)
     }
 }
 
 protocol ScheduledSystem {
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
+    func schedulingLayout(identifying: Bool) -> SystemStepLayout
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
@@ -989,6 +1015,12 @@ private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {
     static var declaresInput: Bool { !Spec._ownerInputs.isEmpty || Spec.passthroughs.contains { $0.input != nil } }
+}
+
+private extension SystemWire {
+    func address(_ site: Int) -> _OwnedTurn {
+        _OwnedTurn(number: site, box: -1, turn: declaration + 1, copy: copyNumber)
+    }
 }
 
 /// A live copy selects the actual value at its physical site. The checked
@@ -1030,15 +1062,13 @@ extension SystemMachine {
             }
             return selected
         }
-        if site <= wires.count {
-            let wire = wires[site - 1]
-            return .init(number: site, box: -1, turn: wire.declaration + 1, copy: wire.copyNumber)
-        }
+        let parts = snapshot.members
+        let (wires, layout) = shape(for: parts)
+        if site <= wires.count { return wires[site - 1].address(site) }
         var rest = site - wires.count
         if rest <= Spec._ownerTurnCount { return .init(number: site, box: 0, turn: rest) }
         rest -= Spec._ownerTurnCount
-        let parts = snapshot.members
-        for (box, width) in shape(for: parts).layout.memberCounts.enumerated() {
+        for (box, width) in layout.memberCounts.enumerated() {
             if rest > width { rest -= width; continue }
             return try memberSite(box: box, offset: rest, in: parts).address(site, box: box)
         }
