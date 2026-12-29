@@ -218,7 +218,7 @@ struct ReviewUpDown {
     @Step private mutating func down() { x = 0 }
 }
 
-/// The check never lets `press` run, because the member is never idle.
+/// Even while the member cycles, accepting press must expose the failed invariant.
 @TLAModel
 struct ReviewPanel {
     @Owned private(set) var u = ReviewUpDown()

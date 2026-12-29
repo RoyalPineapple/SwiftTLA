@@ -43,7 +43,7 @@ struct LiveMachineReviewTests {
         }
     }
 
-    @Test("A holder's input waits while a member cycles without saying anything, as the check does")
+    @Test("The accepted input survives a silent member cycle that exceeds the step limit")
     func silentMemberCycleIsNotQuiet() throws {
         let start = try ReviewPanel.Interleaving.makeMachine()
         let states = try reachable(from: start)
@@ -52,13 +52,13 @@ struct LiveMachineReviewTests {
             try machine.send(.press)
         }
         #expect(states.contains(machine.snapshot))
-        #expect(try machine._systemModel().n == 0)
+        #expect(try machine._systemModel().n == 1)
+        #expect(try machine.violatedInvariants(checking: [.neverPressed], atLevel: 1) == [.neverPressed])
     }
 
-    @Test("A holder's input refused after silent member turns is refused once, at the state after the turns")
-    func refusedAfterSilentTurns() throws {
+    @Test("Only the gap between a and b admits press, and a send commits it exactly once")
+    func pressBetweenSilentTurns() throws {
         let start = try ReviewWalkHall.Interleaving.makeMachine()
-        let states = try reachable(from: start)
         // The input's own guard already refuses at startup. No turn may be committed here.
         var early = start
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "w.s == 1 does not hold")) {
@@ -66,14 +66,18 @@ struct LiveMachineReviewTests {
         }
         #expect(early.snapshot == start.snapshot)
 
-        // After a, the guard passes. The busy walker must take b first, then the input must refuse.
+        // Repeating press before b is legal, so the complete graph is unbounded.
+        // Match the exact checked path a → press → b, including the final frame.
         var machine = try #require(try start.successors().first { try $0.machine._systemModel().w.s == 1 }).machine
+        let accepted = try #require(try machine.successors().first { $0.action == .press }).machine
+        let expected = try #require(try accepted.successors().first { try $0.machine._systemModel().w.s == 2 }).machine
+        try machine.send(.press)
+        #expect(machine.snapshot == expected.snapshot)
+        let after = try machine._systemModel()
+        #expect(after.w.s == 2 && after.n == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "w.s == 1 does not hold")) {
             try machine.send(.press)
         }
-        #expect(states.contains(machine.snapshot))
-        let after = try machine._systemModel()
-        #expect(after.w.s == 2)
-        #expect(after.n == 0)
+        #expect(machine.snapshot == expected.snapshot)
     }
 }
