@@ -57,16 +57,17 @@ struct NestedComposableMacroConformanceTests {
         let first = EndToEndThreeParameterActionMachine.Action.transfer(source: 1, destination: 10, amount: 100)
         let selected = EndToEndThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
         let available = try EndToEndThreeParameterActionMachine.makeMachine().enabledActions()
-        let actor = try await ThreeParameterActionMachine.Actor()
+        let actor = try await EndToEndThreeParameterActionMachine.Actor()
 
         #expect(first != selected)
         #expect(Set(available).count == 8)
         #expect(available.contains(first))
         #expect(available.contains(selected))
         var machine = try EndToEndThreeParameterActionMachine.makeMachine()
-        try machine.send(.transfer(source: 2, destination: 20, amount: 200))
+        try machine.send(selected)
         #expect(machine.value == 222)
-        try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
+        try await actor.send(selected)
+        #expect(await actor.state == machine)
     }
 
     @Test("Generated application surfaces satisfy Sendable")

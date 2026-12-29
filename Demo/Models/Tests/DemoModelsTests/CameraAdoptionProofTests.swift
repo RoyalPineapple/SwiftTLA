@@ -79,7 +79,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         try camera.send(.start)
         try camera.send(.ready)
 
-        XCTAssertEqual(camera.state.phase, .live)
+        XCTAssertEqual(camera.phase, .live)
         XCTAssertFalse(try camera.isEnabled(.record))
         XCTAssertFalse(try camera.isEnabled(.preview(item: 1)))
         XCTAssertFalse(try camera.isEnabled(.deleteItem(item: 1)))
@@ -93,10 +93,10 @@ final class CameraAdoptionProofTests: XCTestCase {
         try camera.send(.preview(item: 2))
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["showPreview(item: 2)"])
         try camera.send(.deleteItem(item: 1))
-        XCTAssertEqual(camera.state.previewedItem, 2)
+        XCTAssertEqual(camera.previewedItem, 2)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["removeItem(item: 1)"])
         try camera.send(.deleteItem(item: 2))
-        XCTAssertEqual(camera.state.phase, .live)
+        XCTAssertEqual(camera.phase, .live)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["dismissPreview", "removeItem(item: 2)"])
     }
 

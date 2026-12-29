@@ -175,11 +175,11 @@ final class LiveConfigurationSessionTests: XCTestCase {
         private var messages: [Message] = []
 
         init() throws {
-            central = try BluetoothLink.Central.live().connect { [unowned self] effect, _ in
+            central = try BluetoothLink.Central.makeMachine().connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .connectionsLost { self.messages.append(.device(.disconnect)) }
             }
-            device = try BluetoothLink.Device.live().connect { [unowned self] effect, _ in
+            device = try BluetoothLink.Device.makeMachine().connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .requestLink { self.messages.append(.central(.linkRequested)) }
             }
@@ -281,7 +281,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         }
         // Nine picks, six appends, the pick that leaves the loop, and finish.
         XCTAssertEqual(session.status, .finished(steps: 17))
-        XCTAssertEqual(session.machine?.state.merged, [1, 2, 3, 5, 8, 9])
+        XCTAssertEqual(session.machine?.merged, [1, 2, 3, 5, 8, 9])
         XCTAssertEqual(session.steps.prefix(4).map(\.action), [.pick, .append, .pick, .append])
         XCTAssertEqual(session.steps.last?.action, .finish)
         XCTAssertEqual(session.steps.last?.next, .Terminating)
@@ -315,7 +315,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
 
         // One pick for each input value, one append for each distinct value, the pick that leaves the loop, and finish.
         XCTAssertEqual(session.status, .finished(steps: 2 * count + expected.count + 2))
-        XCTAssertEqual(session.machine?.state.merged, expected)
+        XCTAssertEqual(session.machine?.merged, expected)
         // About 650,000 steps: 1.4 seconds in a debug build on a Linux container. A step that reads or copies a
         // whole list would take hours.
         XCTAssertLessThan(elapsed, .seconds(60))

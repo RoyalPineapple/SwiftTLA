@@ -61,7 +61,7 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public static func open() throws -> Bluetooth {
-        try Bluetooth(machine: BluetoothLink.Central.live())
+        try Bluetooth(machine: BluetoothLink.Central.makeMachine())
     }
 
     public var phase: BluetoothLink.Central.Phase { session.machine.phase }
@@ -72,9 +72,9 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
         for await _ in radioUpdates.values {
             let radio = session.machine
             if try radio.isEnabled(.startScan) { return }
-            switch radio.state.phase {
+            switch radio.phase {
             case .unknown, .resetting: continue
-            default: throw BluetoothUnavailable(phase: radio.state.phase)
+            default: throw BluetoothUnavailable(phase: radio.phase)
             }
         }
         throw CancellationError()

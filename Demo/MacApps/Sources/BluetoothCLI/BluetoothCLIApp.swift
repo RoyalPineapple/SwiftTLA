@@ -2,21 +2,22 @@ import Bluetooth
 import BluetoothCentral
 import Combine
 import Foundation
+import SwiftTLA
 
 @main
 struct BluetoothCLI {
     @MainActor static func main() async throws {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.contains("--exercise") {
-            var central = try BluetoothLink.Central.live()
+            var central = try BluetoothLink.Central.makeMachine()
             for action: BluetoothLink.Central.Action in [.poweredOn, .startScan, .stopScan] {
                 let requests = try central.send(action)
-                print("\(action) → \(central.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
+                print("\(action) → \(central.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
-            var device = try BluetoothLink.Device.live()
+            var device = try BluetoothLink.Device.makeMachine()
             for action: BluetoothLink.Device.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
                 let requests = try device.send(action)
-                print("\(action) → \(device.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
+                print("\(action) → \(device.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
             // The two machines together. What one says to the other happens inside the same send; only the calls on
             // CoreBluetooth leave the model. Connect is enabled again once the device is disconnected.
