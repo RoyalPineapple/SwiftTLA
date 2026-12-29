@@ -79,6 +79,44 @@ struct ServiceReplyFairnessTests {
         #expect(report.claims == ["eventuallyDone": .held])
     }
 
+    @Test("An unrelated write survives a suspended service and the gateway runs once", .timeLimit(.minutes(1)))
+    func writeWhileSuspended() async throws {
+        struct Delayed: ReplyWithNoise.Services {
+            let entered: AsyncStream<CheckedContinuation<Void, Never>>.Continuation
+            let calls = Locked(0)
+
+            func wait() async {
+                let first = calls.withLock { count in
+                    count += 1
+                    return count == 1
+                }
+                if first {
+                    await withCheckedContinuation { ticket in _ = entered.yield(ticket) }
+                }
+            }
+        }
+
+        let (entered, signal) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
+        let (completed, finish) = AsyncStream<Void>.makeStream()
+        let gateway = Delayed(entered: signal)
+        let actor = try await ReplyWithNoise.Actor(machine: ReplyWithNoise.makeMachine(), gateway: gateway, observer: { step in
+            if step.after.finished { finish.yield(()) }
+        }, handler: nil)
+        var calls = entered.makeAsyncIterator()
+        let ticket = try #require(await calls.next())
+        do {
+            defer { ticket.resume() }
+            try await actor.send(.toggle)
+            let pending = try await actor.model
+            #expect(pending.noisy && !pending.finished)
+        }
+        var completions = completed.makeAsyncIterator()
+        try #require(await completions.next() != nil)
+        let final = try await actor.model
+        #expect(final.noisy && final.finished)
+        #expect(gateway.calls.withLock { $0 } == 1)
+    }
+
     @Test("An omitted finish cannot erase the retained negative cycle")
     func stateBoundary() async throws {
         let report = try await #check(ReplyStateBoundary.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
