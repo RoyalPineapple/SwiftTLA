@@ -135,7 +135,7 @@ struct DependencyOrderTests {
         var start = try Machine.makeMachine()
         #expect(try start.violatedInvariants(checking: [.empty], atLevel: 0).isEmpty)
         do {
-            _ = try start.violatedInvariants(checking: [.settled], atLevel: 0)
+            _ = try start.isIdle
             Issue.record("An idle observation should reach the failing poll")
         } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
             #expect(failure.action == ._inside_self(.poll))

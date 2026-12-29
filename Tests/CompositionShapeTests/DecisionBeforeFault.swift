@@ -46,7 +46,6 @@ struct PendingBeforeFault {
 
     private var waiting: Int { pendingDeliveries.count }
     @Invariant var empty: Bool { waiting == 0 }
-    @Invariant var settled: Bool { isIdle }
 
     @Process private static func run() async throws { try await poll() }
     @Step private mutating func poll() { assert(ready) }
