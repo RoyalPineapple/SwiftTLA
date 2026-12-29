@@ -15,10 +15,10 @@ struct NativeAuthoredStateStorageTests {
         #expect(subject.values[.first] == 2)
         #expect(subject.members[.first] == [.first])
         #expect(Set([original, subject.snapshot]).count == 2)
-        #expect(try original.satisfies(.bounded))
-        #expect(try original.satisfies(.membersKnown))
-        #expect(try subject.satisfies(.bounded))
-        #expect(try subject.satisfies(.membersKnown))
+        #expect(original.satisfies(.bounded))
+        #expect(original.satisfies(.membersKnown))
+        #expect(subject.satisfies(.bounded))
+        #expect(subject.satisfies(.membersKnown))
     }
 
     private typealias Model = SharedIdentityStateModel

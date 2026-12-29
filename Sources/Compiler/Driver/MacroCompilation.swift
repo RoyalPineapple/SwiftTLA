@@ -731,7 +731,7 @@ package enum SwiftBackend {
         if compilation.authoredHeader?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
             declarations.append("public typealias Gateway = any \(raw: compilation.typeName).Services")
         }
-        let queries = emitter.queries.owner
+        let queries = emitter.invariantQueries
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }
         let kept = emitter.keptDeclarations()
         if !kept.isEmpty { declarations += try nativeDeclarations(kept) }

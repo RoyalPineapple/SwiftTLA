@@ -28,12 +28,12 @@ struct InvariantQueryCollisionTests {
     @Test(arguments: [
         ("Invariant", "typealias Invariant = Int", "@Invariant var available: Bool { !booked }"),
         ("satisfiesAll", "private(set) var satisfiesAll = true", "@Invariant var available: Bool { !booked }"),
-        ("SnapshotInvariant", "typealias SnapshotInvariant = Int", """
+        ("CheckedInvariant", "typealias CheckedInvariant = Int", """
             @Process private static func run() async throws { try await sell() }
             @Step private mutating func sell() { booked = true }
             @Invariant var consistent: Bool { (position == .finished) == booked }
             """),
-        ("MachineInvariant", "typealias MachineInvariant = Int", """
+        ("CheckedInvariant", "typealias CheckedInvariant = Int", """
             @Action mutating func sell() throws { try #when(!booked); booked = true }
             @Invariant var canSell: Bool { isEnabled(.action(.sell)) }
             """)
@@ -45,11 +45,11 @@ struct InvariantQueryCollisionTests {
         #expect(diagnostic.message == "Rename '\(name)'. SwiftTLA generates this name for invariant queries.")
     }
 
-    @Test func noReservationForQueriesOnOtherReceivers() throws {
+    @Test func onlyGeneratedSelectorsReserveNames() throws {
         let context = try expansion("""
             typealias Invariant = Int
             typealias SnapshotInvariant = Int
-            private(set) var satisfiesAll = true
+            typealias MachineInvariant = Int
             @Action mutating func sell() throws { try #when(!booked); booked = true }
             @Invariant var canSell: Bool { isEnabled(.action(.sell)) }
             """)
@@ -61,6 +61,7 @@ struct InvariantQueryCollisionTests {
         let method = try #require(receiver.memberBlock.members.last?.decl)
         let unrelated = try model("""
             func satisfies(_ n: Int) -> Bool { n > 0 }
+            func satisfies(_ value: CheckedInvariant) throws -> Bool { true }
             func satisfies(value: Invariant) -> Bool { true }
             static func satisfies(_ value: Invariant) -> Bool { true }
             """)

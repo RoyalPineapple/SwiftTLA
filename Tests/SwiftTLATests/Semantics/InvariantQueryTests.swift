@@ -56,8 +56,7 @@ struct InvariantQueryTests {
     @Test func selectedGetterDoesNotEvaluateAnotherClaim() throws {
         let machine = try PartialQuery.makeMachine()
         #expect(PartialQuery().satisfies(.zero))
-        #expect(try machine.snapshot.satisfies(.zero))
-        #expect(try machine.satisfies(.zero))
+        #expect(machine.satisfies(.zero))
     }
 
     #if os(macOS) || os(Linux)
@@ -103,7 +102,7 @@ struct InvariantQueryTests {
                     precondition(model.satisfies(.oneSeat) && !model.satisfiesAll)
                     var machine = try BookableSeat.makeMachine()
                     try machine.send(.book)
-                    guard try machine.snapshot.satisfies(.oneSeat), try machine.satisfiesAll else { fatalError() }
+                    precondition(machine.satisfies(.oneSeat) && machine.satisfiesAll)
                     let state = CapacityLimit(capacity: 1, booked: [1, 2])
                     precondition(!state.satisfies(.withinCapacity))
                     precondition(CapacityLimit(capacity: 2, booked: [1, 2]).satisfies(.withinCapacity))
@@ -133,7 +132,7 @@ struct InvariantQueryTests {
                     var machine = try Booking.makeMachine()
                     let report = try machine.checkReport(properties: [.OnlyOne], checkDeadlock: false, maximumStates: 4)
                     try machine.send(.sell)
-                    guard try machine.satisfies(.one) == expected, try machine.snapshot.satisfies(.one) == expected else { fatalError() }
+                    precondition(machine.satisfies(.one) == expected && machine == model)
                     if expected {
                         guard case .exhausted = report.outcome else { fatalError(report.description) }
                     } else {

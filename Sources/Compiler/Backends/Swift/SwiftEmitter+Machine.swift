@@ -89,7 +89,6 @@ extension SwiftEmitter {
         \(arrivalEvaluation)
         \(fields)
         \(storage?.snapshot ?? "")
-        \(queries.snapshot)
         private static func _binding(_value: Self\(controls)) -> Self {
             \(binding)
         }
@@ -147,8 +146,6 @@ extension SwiftEmitter {
     mutating func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         try verifyAuthoredRecordFields()
         var declarations = try machineBody(domains: &domains)
-        let invariantQueries = queries.machine
-        if !invariantQueries.isEmpty { declarations += try nativeDeclarations(invariantQueries) }
         declarations += actorMembers()
         declarations += try controlDeclarations()
         declarations += try valueTypeDeclarations()
@@ -2439,7 +2436,7 @@ extension SwiftEmitter {
                 }
                 let getter = "_model.`\(claim.getter)`"
                 let value: String
-                if !model.surface.isOwnPart, let query = claim.query, query.context != .machine {
+                if !model.surface.isOwnPart, let query = claim.query, !query.checked {
                     declarations += try fragments.declarations("""
                     fileprivate static func _readInvariant\(ordinal)(_ _model: \(model.surface.typeName)) -> \(nativeBoolType) {
                         return \(getter)

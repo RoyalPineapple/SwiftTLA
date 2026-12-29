@@ -1,45 +1,46 @@
 import SwiftSyntax
 import SwiftTLACompilerSupport
 
-/// Both expansion hosts provide the final owner declarations here. A query on
-/// State, Snapshot or Machine alone does not occupy a name on the model.
+/// Reserve only the selectors and queries actually generated for this owner.
 enum InvariantQueryCollision {
     static func first(in model: StructDeclSyntax, generated: [DeclSyntax]) -> TokenSyntax? {
-        let names = Set(generated.compactMap { member($0, owner: model.name.sourceIdentifierName)?.sourceIdentifierName })
+        let owner = model.name.sourceIdentifierName
+        let names = Set(generated.compactMap { member($0, owner: owner)?.key })
         guard !names.isEmpty else { return nil }
         for parameter in model.genericParameterClause?.parameters ?? [] where names.contains(parameter.name.sourceIdentifierName) {
             if isType(parameter.name.sourceIdentifierName) { return parameter.name }
         }
         for item in model.memberBlock.members {
-            if let token = member(item.decl, owner: model.name.sourceIdentifierName),
-               names.contains(token.sourceIdentifierName) { return token }
+            if let match = member(item.decl, owner: owner), names.contains(match.key) { return match.token }
         }
         return nil
     }
 
     private static func isType(_ name: String) -> Bool {
-        ["Invariant", "SnapshotInvariant", "MachineInvariant", "OwnedState"].contains(name)
+        ["Invariant", "CheckedInvariant", "MachineInvariant", "OwnedState"].contains(name)
     }
 
-    private static func member(_ declaration: DeclSyntax, owner: String) -> TokenSyntax? {
+    private static func member(_ declaration: DeclSyntax, owner: String) -> (key: String, token: TokenSyntax)? {
         if let variable = declaration.as(VariableDeclSyntax.self) {
             guard !variable.modifiers.contains(where: { $0.name.text == "static" }) else { return nil }
             return variable.bindings.lazy.compactMap { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier }
-                .first { $0.sourceIdentifierName == "satisfiesAll" }
+                .first { $0.sourceIdentifierName == "satisfiesAll" }.map { ("satisfiesAll", $0) }
         }
         if let method = declaration.as(FunctionDeclSyntax.self) {
             guard !method.modifiers.contains(where: { $0.name.text == "static" }),
                   method.genericParameterClause == nil, method.signature.effectSpecifiers?.asyncSpecifier == nil else { return nil }
             let parameters = method.signature.parameterClause.parameters
-            if method.name.sourceIdentifierName == "satisfiesAll", parameters.isEmpty { return method.name }
+            if method.name.sourceIdentifierName == "satisfiesAll", parameters.isEmpty { return ("satisfiesAll", method.name) }
             guard method.name.sourceIdentifierName == "satisfies", parameters.count == 1, let argument = parameters.first,
                   argument.firstName.text == "_", argument.ellipsis == nil,
-                  ["Invariant", "Self.Invariant", "\(owner).Invariant"].contains(argument.type.trimmedDescription),
+                  let selector = ["Invariant", "CheckedInvariant", "MachineInvariant"].first(where: { name in
+                      [name, "Self.\(name)", "\(owner).\(name)"].contains(argument.type.trimmedDescription)
+                  }),
                   let result = method.signature.returnClause?.type.trimmedDescription,
                   ["Bool", "Swift.Bool", "SwiftTLA.TLAValue.BooleanLiteralType"].contains(result) else { return nil }
-            return method.name
+            return ("satisfies(\(selector))", method.name)
         }
         guard let token = declaration.asProtocol(NamedDeclSyntax.self)?.name, isType(token.sourceIdentifierName) else { return nil }
-        return token
+        return (token.sourceIdentifierName, token)
     }
 }
