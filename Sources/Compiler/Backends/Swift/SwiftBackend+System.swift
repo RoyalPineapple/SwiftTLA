@@ -837,6 +837,12 @@ extension SwiftBackend {
                     + "return \(try capacity.ownerTurn(offset + 1)) }")
             }
         }
+        // A linked receiver can also send to another member through a supplied
+        // door. Its checked receive row resolves aliases in the enclosing system.
+        for wire in wires where !wire.output && roles[wire.handle]?.bindings.isEmpty == false {
+            sendBounds.append("if case .\(name(wire.delivery)) = _action { "
+                + "return \(try capacity.input("$" + wire.handle + ".receive")) }")
+        }
         for wire in wires where wire.output && sendsOnLinks && outputs.contains(where: { $0.memberHandle == wire.handle }) {
             sendBounds.append("if case .\(name(wire.delivery)) = _action { "
                 + "return \(try capacity.input("$" + wire.handle + ".outputs")) }")
