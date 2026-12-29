@@ -131,7 +131,6 @@ struct OwnedFrameTests {
             root.seedForFrameTest(seed)
             let turns = root._turnList
             try #require(turns.count == 3)
-            for turn in turns { #expect(OwnedFrameHolder._holdsActions(turn)) }
             let early = root._take(turns[1])
             #expect(!early)
             for turn in turns.prefix(2) {

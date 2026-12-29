@@ -71,7 +71,7 @@ struct LinkedRunTests {
             return action
         }
         try driver.visitDelivery(summer, box: 0, demand: .delivery(dropping: []), services: nil,
-            binding: (decode, HeldSummer._deliveryAdmits), returnPath: ({ 0 }, LinkedLeases()), reply: { _, _, _ in
+            action: decode, returnPath: ({ 0 }, LinkedLeases()), reply: { _, _, _ in
                 Issue.record("An unticketed request must not publish a directed result")
                 throw SystemMachineError.memberMismatch
             }, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
@@ -88,10 +88,11 @@ struct LinkedRunTests {
         #expect(decoded == [sent])
         #expect(accepted == [[2, 5]])
 
-        let receiver = DenseBudgetService()
-        #expect(!DenseBudgetService._deliveryAdmits(.inspect(sample: 0), on: receiver))
-        #expect(DenseBudgetService._deliveryAdmits(.inspect(sample: 600), on: receiver))
-        #expect(!DenseBudgetService._deliveryAdmits(.inspect(sample: 601), on: receiver))
+        let offered = try DenseBudgetService().actionCandidates()
+        #expect(offered.count == 600)
+        #expect(!offered.contains(.inspect(sample: 0)))
+        #expect(offered.contains(.inspect(sample: 600)))
+        #expect(!offered.contains(.inspect(sample: 601)))
     }
 
     @Test("Installing an inserted copy keeps its supplied value without evaluating the trapping default")

@@ -1983,7 +1983,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         receiver _: M.Type,
         input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
         action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
-        admits: @escaping @Sendable (Receiver.Action, M) -> Bool,
         reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?
     ) where Receiver.SystemModel == M {
         self.sender = sender
@@ -2035,7 +2034,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 throw SystemMachineError.memberMismatch
             }
             try driver.visitDelivery(machine, box: receiver, demand: demand, services: services,
-                binding: (action, admits), returnPath: ({ try wire.endpoint }, models.leases), reply: reply,
+                action: action, returnPath: ({ try wire.endpoint }, models.leases), reply: reply,
                 replacing: { subject, requests in
                     if let index { return state.replacing(index, with: subject, requests: requests) }
                     return SystemMemberStep(member: SystemMemberState(subject), requests: requests)
