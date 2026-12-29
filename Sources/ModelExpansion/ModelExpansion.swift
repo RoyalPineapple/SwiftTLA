@@ -962,7 +962,7 @@ extension ModelExpansion {
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
         conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
-        executable: Bool = false, assumptionModel: Bool = false
+        executable: Bool = false, assumptionModel: Bool = false, prepared: Gate.DeclarationResult? = nil
     ) throws -> [ExtensionDeclSyntax] {
         if let model = declaration.as(StructDeclSyntax.self), model.genericParameterClause != nil,
            let header = try? Gate.modelHeader(model), header.parameters.isTemplate {
@@ -1010,8 +1010,11 @@ extension ModelExpansion {
         // A conformance and a loader depend only on the authored fields, settings and
         // process. This callback does not have to lower the action bodies again.
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let checked = MacroExpansionHost.engineCheck ?? Gate.check(declaration: model)
+        let checked = prepared ?? MacroExpansionHost.engineCheck ?? Gate.check(declaration: model)
         guard checked.diagnostics.isEmpty else { return [] }
+        // Keep the Hashable conformance with its checked witnesses. If the
+        // attached macro claims it first, Swift may also try to synthesize ==.
+        if checked.needsTargetNames, prepared == nil, Gate.Record.namesMachine(model) { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
         guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
         var extensions: [ExtensionDeclSyntax] = []

@@ -161,39 +161,44 @@ extension MacroExpansionHost {
     /// Swift checks these witnesses in the original module. Only the lexical
     /// macro declares storage and initializers, which need private field access.
     package static func importedMembers(
-        _ leaves: [Gate.Result.ImportedLeaf], module: String,
-        libraries: [String: [(file: String, source: String)]]
+        _ models: [Gate.Result.ImportedModel], module: String,
+        libraries: [String: [SourceFileSyntax]]
     ) throws -> String {
-        guard !leaves.isEmpty else { return "" }
-        var output = ["import SwiftTLAMacros"] + Set(leaves.flatMap(\.modules)).sorted().map { "import " + $0 }
+        guard !models.isEmpty else { return "" }
+        var output = ["import SwiftTLAMacros"] + Set(models.flatMap(\.modules)).sorted().map { "import " + $0 }
         var declarations: [[String]: Census] = [:]
-        for leaf in leaves {
-            let model = leaf.declaration
-            guard leaf.record.canExtend, let file = model.root.as(SourceFileSyntax.self) else {
+        for binding in models {
+            let model = binding.declaration
+            guard binding.record.canExtend, let file = model.root.as(SourceFileSyntax.self) else {
                 throw SourceParseDiagnostic(message: "A model using imported declarations must have internal or wider access.",
                                             source: model.name)
             }
-            if declarations[leaf.modules] == nil {
-                let files = try leaf.modules.flatMap { libraries[$0] ?? [] }.map { try parseEngineSource($0.source) }
-                declarations[leaf.modules] = try sourceDeclarations(in: files)
+            if declarations[binding.modules] == nil {
+                let files = binding.modules.flatMap { libraries[$0] ?? [] }
+                declarations[binding.modules] = try sourceDeclarations(in: files)
             }
-            let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: leaf.file)])
-            let members: [DeclSyntax] = try withEngineDeclarations(declarations[leaf.modules]) {
+            let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: binding.file)])
+            let members: [DeclSyntax] = try withEngineDeclarations(declarations[binding.modules]) {
                 guard let attribute = Gate.modelAttribute(in: model) else { throw EngineExpansionError.unsupportedLayout }
-                var system = try WiredSystemSyntax.read(model, checked: leaf.owner)
+                var system = try WiredSystemSyntax.read(model, checked: binding.owner)
                 system?.targetBinding = true
-                return try ModelMacro.Expansion.emitMembers(of: attribute, declaration: model, checked: leaf.owner,
+                return try ModelMacro.Expansion.emitMembers(of: attribute, declaration: model, checked: binding.owner,
                     system: system, separateSurface: nil, targetBinding: true, in: context)
             }
             if let error = context.diagnostics.first {
                 throw SourceParseDiagnostic(message: error.message, source: error.node)
             }
-            let emitsStep = ModelSourceCompiler.supportsValueStep(model, checked: leaf.owner)
-            let conforms = emitsStep ? ": SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA.Model" : ""
-            if emitsStep, leaf.owner.header?.output == nil {
-                output.append("extension \(leaf.record.name): SwiftTLA._SaysOutputs { public typealias _Outputs = SwiftTLA._SilentOutputs }")
+            let emitsStep = ModelSourceCompiler.supportsValueStep(model, checked: binding.owner)
+            if !Gate.hasMembers(model) {
+                let extensions = try ModelMacro.Expansion.expandModelExtensions(attachedTo: model,
+                    providingExtensionsOf: IdentifierTypeSyntax(name: model.name), systemMember: true,
+                    linkedModel: true, executable: true, prepared: binding.owner)
+                output += extensions.map(\.trimmedDescription)
             }
-            output.append("extension \(leaf.record.name)\(conforms) {\n"
+            if emitsStep, binding.owner.header?.output == nil {
+                output.append("extension \(binding.record.name): SwiftTLA._SaysOutputs { public typealias _Outputs = SwiftTLA._SilentOutputs }")
+            }
+            output.append("extension \(binding.record.name) {\n"
                 + members.map(\.trimmedDescription).joined(separator: "\n") + "\n}")
         }
         return output.joined(separator: "\n")

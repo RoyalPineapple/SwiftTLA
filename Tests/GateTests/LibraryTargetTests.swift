@@ -181,7 +181,7 @@ extension LibraryTargetTests {
             "A": [("A.swift", entry)], "B": [("B.swift", entry)]
         ])
         #expect(result.models.isEmpty)
-        #expect(result.importedLeaves.isEmpty)
+        #expect(result.importedModels.isEmpty)
         #expect(result.diagnostics.contains { $0.message.contains("Entry") })
     }
 }
@@ -217,7 +217,7 @@ extension LibraryTargetTests {
         ])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         #expect(result.models.map(\.name.swift) == ["Number", "Lamp", "Local", "Unrelated"])
-        let leaves = result.importedLeaves
+        let leaves = result.importedModels
         try #require(leaves.map(\.record.name) == ["Number", "Lamp"])
         #expect(leaves.map(\.modules) == [["Operations"], ["Palette"]])
         #expect(leaves[0].owner.authoredInputs?.map(\.name.swift) == ["next"])

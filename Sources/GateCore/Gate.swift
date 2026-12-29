@@ -39,15 +39,16 @@ public enum Gate {
         }
         package var bindings: [Binding] = []
 
-        /// Native extension input for a leaf that needed declarations outside its file's module.
-        package struct ImportedLeaf: Sendable {
+        /// Native extension input for a model that needed declarations outside its file's module.
+        package struct ImportedModel: Sendable {
             package let file: String
             package let declaration: StructDeclSyntax
             package let record: Record
             package let owner: DeclarationResult
             package let modules: [String]
         }
-        package var importedLeaves: [ImportedLeaf] = []
+        package var importedModels: [ImportedModel] = []
+        package var importedFiles: [String: [SourceFileSyntax]] = [:]
         /// A witness belongs to the local receiver, independent of how many
         /// aliases hold it or the parameter under which it is held.
         package var storedFamilies: [(type: String, family: StoredFamily, access: String)] {
@@ -174,6 +175,7 @@ public enum Gate {
         var warnings: [Diagnostic] = []
         // A dependency can supply @TLALibrary functions and @TLAShared enums and records.
         // An import cannot make a replacement for a standard operation visible to the gate.
+        var libraryFiles: [String: [SourceFileSyntax]] = [:]
         var libraryModules: [SyntaxIdentifier: String] = [:]
         var external: [String: (libraries: [EnumDeclSyntax], types: SharedTypes)] = [:]
         // Retain the checked header with its original syntax. Each alias gets a
@@ -190,6 +192,7 @@ public enum Gate {
             var valid = true
             for (file, source) in inputs {
                 let parsed = parse(source)
+                libraryFiles[module, default: []].append(parsed)
                 let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
                 locations[file] = SourceLocationConverter(fileName: file, tree: tree)
                 files[tree.id] = file
@@ -333,7 +336,7 @@ public enum Gate {
         // Standalone templates are indexed by declaration. A closed alias alone is executable.
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
-        var importedLeaves: [SyntaxIdentifier: Result.ImportedLeaf] = [:]
+        var importedModels: [SyntaxIdentifier: Result.ImportedModel] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
         var effects: [SyntaxIdentifier: OperationEffects] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
@@ -455,7 +458,7 @@ public enum Gate {
                             accepted?(file, checked)
                         }
                         if usesImports {
-                            importedLeaves[declaration.id] = .init(file: file, declaration: declaration, record: record,
+                            importedModels[declaration.id] = .init(file: file, declaration: declaration, record: record,
                                 owner: checked, modules: reader.usedModules.sorted())
                         }
                     }
@@ -656,7 +659,10 @@ public enum Gate {
                     .filter { !$0.site.path.isEmpty }
             }
         }
-        result.importedLeaves = order.compactMap { id, _ in members[id] == nil ? nil : importedLeaves[id] }
+        result.importedModels = order.compactMap { id, _ in members[id] == nil ? nil : importedModels[id] }
+        for model in result.importedModels {
+            for module in model.modules { result.importedFiles[module] = libraryFiles[module] }
+        }
         result.bindings = bindings
         for binding in bindings {
             result.effects[binding.alias.key] = binding.owner.effects
