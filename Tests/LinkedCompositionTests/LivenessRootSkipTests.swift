@@ -614,19 +614,26 @@ struct LivenessRootSkipTests {
         return violated
     }
 
-    @Test("The counterexample has the shortest possible prefix on every three-state graph")
-    func everyThreeStateGraph() throws {
+    @Test("The counterexample has the shortest possible prefix on every three-state graph",
+          arguments: Array(stride(from: 0, to: 512, by: 32)))
+    func everyThreeStateGraph(first: Int) throws {
         var violated = 0
-        for edges in 0..<512 {
+        var questions = 0
+        for edges in first..<(first + 32) {
+            let graph = Graph(count: 3, edges: edges)
             for goal in 0..<8 {
                 for initial in [[0], [0, 2]] {
                     for fairness in Self.fairnessChoices {
-                        violated += try Self.check(Graph(count: 3, edges: edges), goal: goal, initial: initial, fairness: fairness)
+                        violated += try Self.check(graph, goal: goal, initial: initial, fairness: fairness)
+                        questions += 1
                     }
                 }
             }
         }
-        #expect(violated > 1_000)
+        #expect(questions == 2_560)
+        // Each graph has a fair stuttering or cyclic witness for the empty goal,
+        // even with just the unrestricted setting and one start.
+        #expect(violated >= 32 * 3)
     }
 
     @Test("The counterexample has the shortest possible prefix on four-state graphs")

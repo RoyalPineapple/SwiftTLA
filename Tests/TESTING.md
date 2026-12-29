@@ -7,7 +7,8 @@ diagnostic.
 
 `LinkedCompositionTests` depends only on the SwiftTLA runtime. Its
 `LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in full CI.
-The TLC supplement does not repeat it. This keeps all 122,880 three-state judgments and
+Swift Testing schedules 16 disjoint ranges of 32 edge masks. The TLC supplement does
+not repeat them. This keeps all 122,880 three-state judgments and
 the four-state sample separate from building the compiler fixtures.
 
 `SwiftTLATests` is the fast semantic-core target. Use it for parser, scope, operator, simultaneous-update,
