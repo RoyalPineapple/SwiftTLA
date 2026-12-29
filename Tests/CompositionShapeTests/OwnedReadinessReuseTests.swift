@@ -104,6 +104,34 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers.isEmpty)
     }
 
+    @Test("The linked reduction row consumes the two polls observed by its idle read")
+    func reductionRowUsesObservedTurns() throws {
+        typealias Owner = SystemMachine<LinkedPolling>
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
+                          owner: NetworkOwner(SerialSites(parts)))
+        let state = SystemMemberState(owner)
+        let node = LinkedNode(path: "", index: 0, starts: [state], route: nil, copies: false,
+                              selection: [], children: [], reason: nil) { value, _ in
+            let machine = try value.machine(as: Owner.self)
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle)
+        }
+        let call = try owner.formalCall(for: 1)
+        var names: [FormalActionCall: Int] = [:]
+        var choices: [RecordedChoice] = []
+        let row = try memberRow(state, node: node, as: Owner.self, names: &names) { label, next in
+            #expect(next == state)
+            #expect(label.move == .inside(1, call))
+            choices.append(try #require(recordedChoice(inside: 1)))
+            return .init(label: label, target: 0)
+        }
+        #expect(!row.observation.idle && row.edges.count == 2)
+        #expect(choices == [binding(0), binding(1)])
+        #expect(root.attempts == [1, 1, 2])
+    }
+
     @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion", arguments: [false, true])
     func expandLinkedPolls(record: Bool) throws {
         typealias Owner = SystemMachine<LinkedPolling>

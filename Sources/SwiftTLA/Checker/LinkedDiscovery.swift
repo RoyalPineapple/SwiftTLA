@@ -424,7 +424,8 @@ func memberRow<M: SystemMemberMachine>(
     edge: (LinkedInteraction, SystemMemberState) throws -> LinkedGraph.Edge
 ) throws -> LinkedGraph.Row {
     let machine = try state.machine(as: M.self)
-    var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
+    let source = PendingSource(machine)
+    var row = try source.collect { LinkedGraph.Row(observation: try node.observe(state), edges: []) }
     for action in try machine.actionCandidates() {
         let call: FormalActionCall
         do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
@@ -447,19 +448,35 @@ func memberRow<M: SystemMemberMachine>(
         }
         if !accepted { row.observation.refused.insert(call) }
     }
-    for number in 1..<(M._systemInsideStepCount + 1) {
-        try LaneCancellation.check()
-        try machine._visitSystemInside(number, for: nil, services: nil) { event in
-            guard case .step(let step) = event else { return true }
+    if let system = machine as? any LinkedProvider {
+        try source.collect {
+            try system.visitReductionTurns { label, next in
+                row.edges.append(try edge(label, next))
+            }
+        }
+    } else if M._systemInsideStepCount != 0 {
+        // Standalone processes cannot be reduced as linked roles.
+        throw LinkedPlanError.unsupported
+    }
+    return row
+}
+
+extension SystemMachine {
+    /// A reduction filters inputs by the parent's route. Inside turns still
+    /// consume the complete source demand, including prior idle observations.
+    func visitReductionTurns(_ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws {
+        try visitBindings(row, selected: nil, inputs: false, qualified: true,
+                          reuse: collectedTurns, consuming: true) { event in
             try LaneCancellation.check()
+            guard case .step(let step) = event else { return true }
+            guard let number = step.inside else { throw LinkedPlanError.invalid }
             let outcome = try step.memberResult()
-            let call = try machine.formalCall(for: step.action)
-            let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
-            row.edges.append(try edge(label, SystemMemberState(outcome.member)))
+            let call = try formalCall(for: step.action)
+            try yield(.init(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests),
+                      SystemMemberState(outcome.member))
             return true
         }
     }
-    return row
 }
 
 /// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.
