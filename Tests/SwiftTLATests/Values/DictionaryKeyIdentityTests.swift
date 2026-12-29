@@ -62,8 +62,8 @@ struct DictionaryKeyIdentityTests {
         let left = try Model.Subject.makeMachine(.init(values: [first: 7]))
         let right = try Model.Subject.makeMachine(.init(values: [second: 7]))
         // Model state compares formally, so Swift equality distinguishes the keys as the snapshot does.
-        #expect(left.state.values != right.state.values)
-        #expect(left.state.values.tlaValue != right.state.values.tlaValue)
+        #expect(left.values != right.values)
+        #expect(left.values.tlaValue != right.values.tlaValue)
         #expect(left.snapshot != right.snapshot)
 
         let original = try Model.Subject.makeMachine(.init(values: [first: 7, otherGroup: 7]))
@@ -125,15 +125,13 @@ struct DictionaryKeyIdentityTests {
         #expect(!generated.contains("\\u{301}"))
 
         let original = try Model.Subject.makeMachine()
-        var selected = original.state
         let authored: Model.Values = ["e\u{301}": 1, "spare": 9]
-        selected.values = authored
-        #expect(selected == original.state)
+        let selected = Model(values: authored, marked: original.marked)
+        #expect(selected == original)
         let projection = try original.formalProjection(of: original.snapshot)
         let values = try #require(TLAStateProjection.Token(validating: "values"))
         #expect(projection.value(for: values) == .function([.string("é"): .int(1), .string("spare"): .int(9)]))
-        let raw = Model.Subject._machineForRefinement(selected)
-        #expect(try raw.formalProjection(of: raw.snapshot) == projection)
+        #expect(try selected.formalProjection(of: selected.snapshot) == projection)
 
         var machine = try Model.Subject.makeMachine(selected)
         #expect(machine.snapshot == original.snapshot)

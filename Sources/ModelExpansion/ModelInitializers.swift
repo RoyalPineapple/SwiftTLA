@@ -165,7 +165,7 @@ extension ModelExpansion {
         } else if carriesStorage {
             factory = "try Self._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
         } else {
-            factory = "Self._machineForRefinement(state\(mapped))"
+            factory = "state"
         }
         // The source supplies its hidden fields without exposing them as public API. A target
         // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.

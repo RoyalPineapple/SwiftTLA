@@ -98,14 +98,6 @@ extension SwiftEmitter {
             (name: variable($0.id), type: program.variableTypes[$0.id]!)
         }, cases: [], includingPublicState: true)
         if let storage { declarations += try nativeDeclarations(storage.factory) }
-        if hiddenVariables.isEmpty {
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public static func _machineForRefinement(_ state: Self\(appendedParameters)) -> Self {
-                state
-            }
-            """)
-        }
         declarations += try nativeDeclarations("""
         public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot._nativeReportFields }
         public func describeFieldsForReport(_ snapshot: Self) -> [(name: \(nativeStringType), value: \(nativeStringType))] {

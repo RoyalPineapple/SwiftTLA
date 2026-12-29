@@ -47,13 +47,11 @@ struct AuthoredStorageTests {
 
         var machine = try AuthoredStringModel.makeMachine(configuration: configuration)
         #expect(machine.label.utf8.elementsEqual(composed.utf8))
-        var equivalentState = machine
-        equivalentState.label = decomposed
+        let equivalentState = AuthoredStringModel(needle: machine.needle, label: decomposed, advanced: machine.advanced)
         #expect(machine == equivalentState)
         #expect(Set([machine, equivalentState]).count == 1)
-        let raw = AuthoredStringModel._machineForRefinement(equivalentState, configuration: configuration)
         let label = try #require(TLAStateProjection.Token(validating: "label"))
-        #expect(try raw.formalProjection(of: raw.snapshot).value(for: label) == .string(composed))
+        #expect(try equivalentState.formalProjection(of: equivalentState.snapshot).value(for: label) == .string(composed))
         var formal = Hasher(), equivalentFormal = Hasher()
         String._formalHash(composed, into: &formal)
         String._formalHash(decomposed, into: &equivalentFormal)
@@ -86,20 +84,20 @@ struct AuthoredStorageTests {
             }
         }
         let initial = try Model.Subject.makeMachine()
-        #expect(initial.state == state("start", 0, a: [], b: []))
+        #expect(initial == state("start", 0, a: [], b: []))
         var reached = [initial]
         var index = 0
         while index < reached.count {
             let machine = reached[index]
             index += 1
             #expect(try machine.violatedInvariants(atLevel: 0).isEmpty)
-            for (_, successor) in try machine.successors() where !reached.contains(where: { $0.state == successor }) {
+            for (_, successor) in try machine.successors() where !reached.contains(successor) {
                 reached.append(successor)
             }
         }
         #expect(reached.count == expected.count)
         for state in expected {
-            #expect(reached.contains { $0.state == state }, "missing \(state)")
+            #expect(reached.contains(state), "missing \(state)")
         }
         #expect(Set(reached.map(\.snapshot.hashValue)).count == reached.count)
     }
@@ -119,10 +117,10 @@ struct AuthoredStorageTests {
     func payloadIsTheAuthoredRecord() throws {
         let initial = try Model.Subject.makeMachine()
         let written = try initial.successors(for: .write(note: Model.Note(label: "y", count: 2)))
-        #expect(written.map(\.state) == [state("y", 2, a: [], b: [])])
+        #expect(written == [state("y", 2, a: [], b: [])])
         #expect(try initial.successors(for: .write(note: Model.Note(label: "z", count: 2))).isEmpty)
-        #expect(try initial.successors(for: .link(from: .a)).map(\.state.links) == [[.a: [.b], .b: []]])
-        #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "t"))).map(\.state.note) == [Model.Note(label: "t", count: 3)])
+        #expect(try initial.successors(for: .link(from: .a)).map(\.links) == [[.a: [.b], .b: []]])
+        #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "t"))).map(\.note) == [Model.Note(label: "t", count: 3)])
         #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "u"))).isEmpty)
     }
 }
