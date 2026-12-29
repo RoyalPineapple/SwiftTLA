@@ -963,8 +963,25 @@ extension ModelExpansion {
         conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
         executable: Bool = false, assumptionModel: Bool = false, prepared: Gate.DeclarationResult? = nil
     ) throws -> [ExtensionDeclSyntax] {
-        if let model = declaration.as(StructDeclSyntax.self), model.genericParameterClause != nil,
-           let header = try? Gate.modelHeader(model), header.parameters.isTemplate {
+        guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
+        // The member callback owns validation and generates the witnesses. Extending
+        // a holder requires its header, never another operation or layout read.
+        let checked: Gate.DeclarationResult?
+        let header: Gate.ModelHeader?
+        if let bound = prepared ?? MacroExpansionHost.engineCheck {
+            checked = bound
+            header = bound.header
+        } else if Gate.hasMembers(model) {
+            checked = nil
+            header = try? Gate.modelHeader(model)
+        } else {
+            // A standalone leaf must resolve its storage and distinguish bodies
+            // that require the target's imported declarations.
+            checked = Gate.check(declaration: model, shared: ModelSourceCompiler.standardImports)
+            header = checked?.header
+        }
+        guard let header else { return [] }
+        if header.parameters.isTemplate {
             var extensions = [try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredStepAssertions {}")]
             extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))
             // A payload model can participate in the owner's field walk as soon
@@ -990,12 +1007,7 @@ extension ModelExpansion {
             }
             return extensions
         }
-        // The member callback owns validation and generates the witnesses. Extending
-        // a holder requires its declaration header, never another operation or layout read.
-        if Gate.hasMembers(declaration) {
-            guard let holder = declaration.as(StructDeclSyntax.self),
-                  let header = (prepared ?? MacroExpansionHost.engineCheck)?.header ?? (try? Gate.modelHeader(holder)),
-                  header.isSystem else { return [] }
+        if header.isSystem {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             if linkedModel {
                 extensions.append(try ExtensionDeclSyntax(
@@ -1006,12 +1018,7 @@ extension ModelExpansion {
             }
             return extensions
         }
-        // A conformance and a loader depend only on the authored fields, settings and
-        // process. This callback does not have to lower the action bodies again.
-        guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let checked = prepared ?? MacroExpansionHost.engineCheck ?? Gate.check(declaration: model,
-            shared: ModelSourceCompiler.standardImports)
-        guard checked.diagnostics.isEmpty else { return [] }
+        guard let checked, checked.diagnostics.isEmpty else { return [] }
         // Keep the Hashable conformance with its checked witnesses. If the
         // attached macro claims it first, Swift may also try to synthesize ==.
         if checked.needsTargetNames, prepared == nil, Gate.Record.namesMachine(model) { return [] }
