@@ -3362,5 +3362,8 @@ extension SystemScheduling: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension SystemScheduling: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension SystemScheduling: Swift.Sendable {
+}
+
 extension SystemScheduling: SwiftTLA._SaysOutputs {
 }

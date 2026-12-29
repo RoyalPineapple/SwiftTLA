@@ -60,14 +60,15 @@ struct LocalLifetimeTests {
         #expect(pool.pending.isEmpty && pool.retired.isEmpty)
     }
 
-    @Test func aRecreatedCallerCannotReceiveItsOldQueuedReply() throws {
+    @Test(arguments: [3, 4])
+    func aRecreatedCallerCannotReceiveItsOldQueuedReply(capacity: Int) throws {
         let old = caller(7)
         let new = caller(7, lifetime: 2)
         var pool = LeasePool(endpoint: 1, tickets: [1, 2, 3], callers: [old, new])
         let first = try pool.reserve(1, for: old)
         let config = InventoryDriver.Configuration(
             offers: [.take(amount: 0)], tickets: [1, 2, 3],
-            receiver: .init(initial: 2), inbox: .init(capacity: 1), outbox: .init(capacity: 3))
+            receiver: .init(initial: 2), inbox: .init(capacity: 1), outbox: .init(capacity: capacity))
         let root = try #require(try InventoryDriver.Machine.initialMachines(configuration: config).first)
         var driver = try root._systemModelForStep()
         let deliver = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
@@ -80,8 +81,15 @@ struct LocalLifetimeTests {
         try #require(delivered)
         #expect(!pool.available(1))
         try driver.post(.take(amount: 0), ticket: replacement.address.ticket)
-        let newer = driver._take(deliver)
-        try #require(newer)
+        // Even take(0) must have room for two possible events and a reply.
+        // With the old reply queued, only the four-slot box can proceed.
+        let pending = driver.structuralIdentity
+        let admitted = driver._take(deliver)
+        try #require(admitted == (capacity == 4))
+        if !admitted {
+            #expect(driver.structuralIdentity == pending)
+            #expect(pool.route(replacement) == .resume)
+        }
         for expected in [first, replacement] {
             guard case .reply(let ticket, .take(2)) = try driver.drain() else {
                 Issue.record("The quiet operation should publish one reply")
@@ -93,6 +101,10 @@ struct LocalLifetimeTests {
             if expected == first {
                 #expect(disposition == .retire)
                 #expect(pool.route(replacement) == .resume)
+                if !admitted {
+                    let retried = driver._take(deliver)
+                    try #require(retried)
+                }
             } else {
                 #expect(disposition == .resume)
             }

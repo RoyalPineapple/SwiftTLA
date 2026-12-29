@@ -702,7 +702,9 @@ struct ModelReader {
                 // still needs the checked projection, which in that case returns .init().
                 if !member.model.settings.isEmpty || !member.suppliedRoles.isEmpty {
                     var projection = declared.constructor.flatMap { call -> Gate.MemberSettings? in
-                        guard !member.suppliedRoles.isEmpty else { return nil }
+                        guard !member.suppliedRoles.isEmpty || call.settings.values.contains(where: {
+                            Gate.ConfigurationValue($0.expression).needsProjection
+                        }) else { return nil }
                         return .init(role: name, type: call.type, fields: settingFields)
                     }
                     for (index, setting) in member.model.settings.enumerated() {

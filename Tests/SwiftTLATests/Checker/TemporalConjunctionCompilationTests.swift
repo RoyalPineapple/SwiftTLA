@@ -1,11 +1,25 @@
 import SwiftTLAExport
 import SwiftTLACompilerSupport
+import SwiftTLAMacros
 import SwiftParser
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
+
+@TLAModel
+struct RecurringConjunction {
+    private(set) var value = 0
+
+    @Action mutating func advance() { value = 1 - value }
+
+    @Temporal var recurring: TemporalProperty {
+        .all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])
+    }
+
+    @Temporal var empty: TemporalProperty { .all([]) }
+}
 
 struct TemporalConjunctionCompilationTests {
     /// The property declarations the generated machine of `name`, written as an authored struct, carries.
@@ -57,6 +71,20 @@ struct TemporalConjunctionCompilationTests {
         // getter supplies their truth values together at each observation.
         #expect(tokens.contains(".bind(.all([.alwaysEventually(.state),.all([.alwaysEventually(.state)])]))"))
         #expect(tokens.components(separatedBy: "_model.`claim`").count == 2)
+        let start = try RecurringConjunction.Machine.makeMachine()
+        let next = try #require(start.successors().first).machine
+        let properties = try start.temporalProperties()
+        guard case .all(let outer) = try #require(properties[.recurring]), outer.count == 2,
+              case .alwaysEventually(let zero) = outer[0],
+              case .all(let inner) = outer[1], inner.count == 1,
+              case .alwaysEventually(let one) = inner[0] else {
+            Issue.record("Expected an outer recurrence and one inner recurrence")
+            return
+        }
+        #expect(try zero(start.snapshot, start.snapshot))
+        #expect(try !one(start.snapshot, start.snapshot))
+        #expect(try !zero(next.snapshot, next.snapshot))
+        #expect(try one(next.snapshot, next.snapshot))
     }
 
     @Test("empty temporal conjunction exports true and generates no predicate evaluator")
@@ -70,5 +98,11 @@ struct TemporalConjunctionCompilationTests {
         #expect(SwiftTLAExport.TLA.conjunction([]).text == "TRUE")
         let declarations = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
         #expect(declarations.filter { !$0.isWhitespace }.contains(".all([])"))
+        let properties = try RecurringConjunction.Machine.makeMachine().temporalProperties()
+        guard case .all(let conditions) = try #require(properties[.empty]) else {
+            Issue.record("The empty conjunction was lost")
+            return
+        }
+        #expect(conditions.isEmpty)
     }
 }

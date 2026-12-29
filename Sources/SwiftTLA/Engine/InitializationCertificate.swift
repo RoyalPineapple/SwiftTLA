@@ -2073,5 +2073,8 @@ extension InitializationCertificate: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension InitializationCertificate: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension InitializationCertificate: Swift.Sendable {
+}
+
 extension InitializationCertificate: SwiftTLA._SaysOutputs {
 }

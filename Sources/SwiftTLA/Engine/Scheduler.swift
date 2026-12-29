@@ -1527,5 +1527,8 @@ extension Scheduler: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension Scheduler: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension Scheduler: Swift.Sendable {
+}
+
 extension Scheduler: SwiftTLA._SaysOutputs {
 }

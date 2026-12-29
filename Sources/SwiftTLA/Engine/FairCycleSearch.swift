@@ -3434,5 +3434,8 @@ extension FairCycleSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension FairCycleSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension FairCycleSearch: Swift.Sendable {
+}
+
 extension FairCycleSearch: SwiftTLA._SaysOutputs {
 }

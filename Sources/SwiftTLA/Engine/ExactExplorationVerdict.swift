@@ -1395,5 +1395,8 @@ extension ExactExplorationVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ExactExplorationVerdict: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ExactExplorationVerdict: Swift.Sendable {
+}
+
 extension ExactExplorationVerdict: SwiftTLA._SaysOutputs {
 }

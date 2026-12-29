@@ -30,7 +30,8 @@ public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlu
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: TLAValueType,
-          TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable, names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
+          TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable,
+          names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
 public macro _TLAReceiverVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 
 /// A struct or enum that models in other modules use: declare it once, in a module the models' plugin links

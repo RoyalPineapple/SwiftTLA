@@ -71,15 +71,11 @@ struct OwnedTurnTests {
             let formal = composition.formal(graph.states[index])
             records.append("state \(index) \(TLAValue.record(formal))")
             assertWaiting(source.middle.leaf)
-            var refused: [Int] = []
-            var uncountable: [String] = []
-            var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
-            let moves = composition.moves(of: graph.states[index], refused: &refused,
-                                          uncountable: &uncountable, failed: &failed)
-            try #require(moves.count == 1)
-            let marks = moves[0].fairness
-            records.append("fairness \(index) \(moves[0].step) \(marks)")
-            if moves[0].step == "middle_leaf_finish" {
+            try #require(outgoing.count == 1)
+            #expect(outgoing[0].member == 0)
+            let marks = outgoing[0].fairness
+            records.append("fairness \(index) \(outgoing[0].step) \(marks)")
+            if outgoing[0].step == "middle_leaf_finish" {
                 try #require(marks.count == 1)
                 #expect(!marks[0].strong)
                 #expect(marks[0].name == "middle.leaf.run")
