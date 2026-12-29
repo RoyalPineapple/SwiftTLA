@@ -1688,7 +1688,7 @@ struct Explore {
             if let _part0 {
             return _part0
         }
-            let _values = try ExplorationControl._initialValues(configuration: .init(budget: _configuration.`budget`), checking: &_checking)
+            let _values = try ExplorationControl._initialValues(configuration: ExplorationControl.Configuration(budget: _configuration.`budget`), checking: &_checking)
             _part0 = _values
             return _values
         }
@@ -1697,7 +1697,7 @@ struct Explore {
             if let _part1 {
             return _part1
         }
-            let _values = try ArrivalReview._initialValues(configuration: .init(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`), checking: &_checking)
+            let _values = try ArrivalReview._initialValues(configuration: ArrivalReview.Configuration(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`), checking: &_checking)
             _part1 = _values
             return _values
         }
@@ -3314,7 +3314,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("d77ea0e73b4ba86fe50e39a0a06eee254a7924cecba55c20e668ec8bd5bb46b3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("8edcec68e1c39668527b46775fb1fd0b88badc29928ed1a40b948f5654ab6609", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3363,6 +3363,9 @@ extension Explore: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension Explore: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension Explore: Swift.Sendable {
 }
 
 extension Explore: SwiftTLA._SaysOutputs {

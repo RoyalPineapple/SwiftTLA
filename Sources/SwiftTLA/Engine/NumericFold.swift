@@ -1671,5 +1671,8 @@ extension NumericFold: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension NumericFold: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension NumericFold: Swift.Sendable {
+}
+
 extension NumericFold: SwiftTLA._SaysOutputs {
 }

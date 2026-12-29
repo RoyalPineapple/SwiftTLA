@@ -1444,5 +1444,8 @@ extension PublicActionVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension PublicActionVerdict: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension PublicActionVerdict: Swift.Sendable {
+}
+
 extension PublicActionVerdict: SwiftTLA._SaysOutputs {
 }

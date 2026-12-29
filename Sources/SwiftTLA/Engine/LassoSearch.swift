@@ -2535,5 +2535,8 @@ extension LassoSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension LassoSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension LassoSearch: Swift.Sendable {
+}
+
 extension LassoSearch: SwiftTLA._SaysOutputs {
 }

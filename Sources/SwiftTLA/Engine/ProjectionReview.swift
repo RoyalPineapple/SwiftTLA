@@ -2699,5 +2699,8 @@ extension ProjectionReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ProjectionReview: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ProjectionReview: Swift.Sendable {
+}
+
 extension ProjectionReview: SwiftTLA._SaysOutputs {
 }

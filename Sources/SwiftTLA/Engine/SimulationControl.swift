@@ -3285,5 +3285,8 @@ extension SimulationControl: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension SimulationControl: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension SimulationControl: Swift.Sendable {
+}
+
 extension SimulationControl: SwiftTLA._SaysOutputs {
 }

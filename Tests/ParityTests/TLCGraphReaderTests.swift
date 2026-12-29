@@ -758,7 +758,9 @@ extension TLCGraphReaderTests {
     let finiteGraphCase = try fixtureCase(try testReferencePin())
     let reader = TLCGraphReader(finiteGraphCase: finiteGraphCase)
     let stream = try completeGraphStreamWithExcludedPredicateObservation(finiteGraphCase)
-    #expect(try reader.parse(stream).transitions.count == 1)
+    let observed = try reader.parse(stream)
+    #expect(observed.transitionCallbacks == 2)
+    #expect(observed.transitions.count == 1)
     let wrongFlags = try refreshedFooterDigest(Data(String(decoding: stream, as: UTF8.self)
       .replacingOccurrences(of: "\"raw\":2", with: "\"raw\":3").utf8))
     #expect(throws: TLCGraphEventError.invalidRecord(line: 4, reason: "invalid excluded predicate transition")) {

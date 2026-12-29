@@ -1553,5 +1553,8 @@ extension ChoiceEnumeration: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ChoiceEnumeration: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ChoiceEnumeration: Swift.Sendable {
+}
+
 extension ChoiceEnumeration: SwiftTLA._SaysOutputs {
 }

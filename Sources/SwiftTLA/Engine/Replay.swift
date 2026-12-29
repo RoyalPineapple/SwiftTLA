@@ -1422,5 +1422,8 @@ extension Replay: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension Replay: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension Replay: Swift.Sendable {
+}
+
 extension Replay: SwiftTLA._SaysOutputs {
 }

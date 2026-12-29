@@ -42,6 +42,8 @@ package struct TLCGraphEventStream: Equatable, Sendable {
     package let caseID: String
     package let states: [String: TLCGraphState]
     package let initialStates: Set<String>
+    /// Number of validated transition callbacks before projection to labelled edges.
+    package let transitionCallbacks: Int
     package let transitions: Set<TLCGraphTransition>
 }
 
@@ -236,7 +238,7 @@ package struct TLCGraphReader: Sendable {
         guard let runID else { throw TLCGraphEventError.invalidRecord(line: 1, reason: "missing run ID") }
         return TLCGraphEventStream(
             runID: runID, caseID: finiteGraphCase.id, states: representatives,
-            initialStates: initialStates, transitions: transitions)
+            initialStates: initialStates, transitionCallbacks: counts["transition", default: 0], transitions: transitions)
     }
 
     package func makeGraphRun(
