@@ -1118,11 +1118,6 @@ struct SimulationControl {
         hasher.combine(self.observedRawSinceLastStep)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -1720,7 +1715,7 @@ struct SimulationControl {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -3217,10 +3212,6 @@ struct SimulationControl {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(traceCount: Int, maximumDepth: Int, phase: Phase = SimulationControl._swiftTLAStart_phase, outcome: Outcome = SimulationControl._swiftTLAStart_outcome, result: TraceResult = SimulationControl._swiftTLAStart_result, eligible: Bool = SimulationControl._swiftTLAStart_eligible, tracesDone: Int = SimulationControl._swiftTLAStart_tracesDone, depth: Int = SimulationControl._swiftTLAStart_depth, inspection: Inspection = SimulationControl._swiftTLAStart_inspection, rawSuccessorSeen: Bool = SimulationControl._swiftTLAStart_rawSuccessorSeen, observedRawSinceLastStep: Bool = SimulationControl._swiftTLAStart_observedRawSinceLastStep) {
         self.traceCount = traceCount
         self.maximumDepth = maximumDepth
@@ -3310,7 +3301,7 @@ struct SimulationControl {
         let _configuration = try Configuration(traceCount: _field0(()), maximumDepth: _field1(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), phase: _field2(_snapshot), outcome: _field3(_snapshot), result: _field4(_snapshot), eligible: _field5(_snapshot), tracesDone: _field6(_snapshot), depth: _field7(_snapshot), inspection: _field8(_snapshot), rawSuccessorSeen: _field9(_snapshot), observedRawSinceLastStep: _field10(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -3322,7 +3313,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("38876b765a270fe43569e9bbc8c53e215f84ec9848309192d388499d300f1ae5", _build, [])
+        return ("2cf318501f479197b8db50a1982a268dd30eb4764ac3ae87cd15e248743045af", _build, [])
     }
 
     @_documentation(visibility: internal)

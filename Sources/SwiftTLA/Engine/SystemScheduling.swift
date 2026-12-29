@@ -1137,11 +1137,6 @@ struct SystemScheduling {
         hasher.combine(self.overtaken)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -1593,7 +1588,7 @@ struct SystemScheduling {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -3291,10 +3286,6 @@ struct SystemScheduling {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, capacities: [Int], oldestFirst: Bool, length: [Int], sent: [Int], removed: [Int], queueIDs: [[Int]], lastRemoved: Int, accepting: Set<Int>, replies: [Int], ready: Set<Int>, order: [Int], ran: Int, outcome: Outcome, ranAccepted: Bool, ranSent: Int, ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType, progress: [Bool], overtaken: [Int]) {
         self.boxes = boxes
         self.senders = senders
@@ -3400,7 +3391,7 @@ struct SystemScheduling {
         let _configuration = try Configuration(boxes: _field0(()), senders: _field1(()), receivers: _field2(()), processes: _field3(()), capacities: _field4(()), oldestFirst: _field5(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), length: _field6(_snapshot), sent: _field7(_snapshot), removed: _field8(_snapshot), queueIDs: _field9(_snapshot), lastRemoved: _field10(_snapshot), accepting: _field11(_snapshot), replies: _field12(_snapshot), ready: _field13(_snapshot), order: _field14(_snapshot), ran: _field15(_snapshot), outcome: _field16(_snapshot), ranAccepted: _field17(_snapshot), ranSent: _field18(_snapshot), ranAdmitted: _field19(_snapshot), progress: _field20(_snapshot), overtaken: _field21(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -3492,7 +3483,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("066927e26ca1a29cd16c97fddfb35e08fb6f70eb08e65a6956fc4fcfde8915f6", _build, [])
+        return ("5bbaee573c6fc3aa655bf4e69facc4d89eacdd9e9d1ed370e99c40f1575f52fa", _build, [])
     }
 
     @_documentation(visibility: internal)

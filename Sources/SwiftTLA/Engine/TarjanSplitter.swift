@@ -1145,7 +1145,7 @@ struct TarjanSplitter {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -2216,10 +2216,6 @@ struct TarjanSplitter {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(graph: StateGraph = TarjanSplitter._swiftTLAStart_graph, asked: SwiftTLA.TLAValue.BooleanLiteralType = TarjanSplitter._swiftTLAStart_asked, nodes: Set<Int> = TarjanSplitter._swiftTLAStart_nodes, index: [Int] = TarjanSplitter._swiftTLAStart_index, lowlink: [Int] = TarjanSplitter._swiftTLAStart_lowlink, next: [Int] = TarjanSplitter._swiftTLAStart_next, slot: [Int] = TarjanSplitter._swiftTLAStart_slot, reached: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_reached, base: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_base, order: [Int] = TarjanSplitter._swiftTLAStart_order, tried: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_tried, stack: [Int] = TarjanSplitter._swiftTLAStart_stack, height: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_height, path: [Int] = TarjanSplitter._swiftTLAStart_path, groups: [Set<Int>] = TarjanSplitter._swiftTLAStart_groups) {
         self._swiftTLAState_graph = graph
         self._swiftTLAState_asked = asked
@@ -2370,7 +2366,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("10d5db55e9dcb455140b9a4f31f9c57fcc642d1a3c322e66a2740b3b8232eaf5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("11160d8233a9546c0d034e60a4810aed5d0a1208f94bfd8f2812fd5a9fd47d21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

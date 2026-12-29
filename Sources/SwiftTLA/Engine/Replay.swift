@@ -563,7 +563,7 @@ struct Replay {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1343,10 +1343,6 @@ struct Replay {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(trace: Trace = Replay._swiftTLAStart_trace, step: Int = Replay._swiftTLAStart_step, replaying: SwiftTLA.TLAValue.BooleanLiteralType = Replay._swiftTLAStart_replaying) {
         self._swiftTLAState_trace = trace
         self._swiftTLAState_step = step
@@ -1409,7 +1405,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("78e23896c4829772c0e6aaf6ee183ce55f79a5ba27ebaf44de3ec277967124e4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d096ad250c88a4bb7218989faa5564f5e4fd84d1931680e6bdf09ad5214cc8e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -312,11 +312,6 @@ package struct OrderedSelection {
         hasher.combine(self.finished)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -513,7 +508,7 @@ package struct OrderedSelection {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1089,10 +1084,6 @@ package struct OrderedSelection {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(matches: [Bool], position: SwiftTLA.TLAValue.IntegerLiteralType = OrderedSelection._swiftTLAStart_position, selected: SwiftTLA.TLAValue.IntegerLiteralType = OrderedSelection._swiftTLAStart_selected, finished: SwiftTLA.TLAValue.BooleanLiteralType = OrderedSelection._swiftTLAStart_finished) {
         self.matches = matches
         self._swiftTLAState_position = position
@@ -1132,7 +1123,7 @@ package struct OrderedSelection {
         let _configuration = try Configuration(matches: _field0(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), position: _field1(_snapshot), selected: _field2(_snapshot), finished: _field3(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1144,7 +1135,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("e8facf9d4ad46e3485c3114ffa950a65e5bc0df795f20d6c3193a9ecafc62e0d", _build, [])
+        return ("f5ad699e444e4043473ef8a5319f0f417c86bd1734fd19bce162d6d35910ee52", _build, [])
     }
 
     @_documentation(visibility: internal)

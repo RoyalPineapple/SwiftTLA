@@ -820,11 +820,6 @@ package struct AdmissionPolicy {
         hasher.combine(self.finished)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -1072,7 +1067,7 @@ package struct AdmissionPolicy {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1915,10 +1910,6 @@ package struct AdmissionPolicy {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(usesView: Bool, actionPermitted: Bool, stateAdmitted: Bool, knownIdentity: Bool, redirected: Bool, failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool, generated: Bool, word64: Bool, requestedExact: Bool) {
         self._swiftTLAState_viewFirst = Self._swiftTLAStart_viewFirst
         self._swiftTLAState_checkInitial = Self._swiftTLAStart_checkInitial
@@ -2052,7 +2043,7 @@ package struct AdmissionPolicy {
         let _configuration = try Configuration(usesView: _field0(()), actionPermitted: _field1(()), stateAdmitted: _field2(()), knownIdentity: _field3(()), redirected: _field4(()), failed: _field5(()), reached: _field6(()), stopOnViolation: _field7(()), stopOnReachability: _field8(()), generated: _field9(()), word64: _field10(()), requestedExact: _field11(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), viewFirst: _field12(_snapshot), checkInitial: _field13(_snapshot), beforeIdentity: _field14(_snapshot), afterIdentity: _field15(_snapshot), claims: _field16(_snapshot), finding: _field17(_snapshot), sampled: _field18(_snapshot), fingerprint: _field19(_snapshot), finished: _field20(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -2064,7 +2055,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("315f94f7a9216db828c0536c069a3e78bd3090a6ac4f93bec6c5d1c7425b8a4c", _build, [])
+        return ("aa96c258740b39d631211fda63eddd492b9d2e5f23c12fb48efd9b205efaf14b", _build, [])
     }
 
     @_documentation(visibility: internal)

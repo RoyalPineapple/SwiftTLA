@@ -415,11 +415,6 @@ package struct ExactExplorationVerdict {
         hasher.combine(self.finished)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -629,7 +624,7 @@ package struct ExactExplorationVerdict {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1289,10 +1284,6 @@ package struct ExactExplorationVerdict {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(projected: Bool, fingerprints: Bool, exhaustiveStarts: Bool, configuredStarts: Bool, startsMatch: Bool, exhausted: Bool, excluded: Bool, traversalDependent: Bool, traversalAvailable: Bool, missingProperties: Bool, unknownProperties: Bool, needsDeadlock: Bool, deadlockSelected: Bool, deadlockDefinite: Bool) {
         self._swiftTLAState_limit = Self._swiftTLAStart_limit
         self._swiftTLAState_applies = Self._swiftTLAStart_applies
@@ -1378,7 +1369,7 @@ package struct ExactExplorationVerdict {
         let _configuration = try Configuration(projected: _field0(()), fingerprints: _field1(()), exhaustiveStarts: _field2(()), configuredStarts: _field3(()), startsMatch: _field4(()), exhausted: _field5(()), excluded: _field6(()), traversalDependent: _field7(()), traversalAvailable: _field8(()), missingProperties: _field9(()), unknownProperties: _field10(()), needsDeadlock: _field11(()), deadlockSelected: _field12(()), deadlockDefinite: _field13(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), limit: _field14(_snapshot), applies: _field15(_snapshot), finished: _field16(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1390,7 +1381,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("06da48d37391fc249dfec7f8b0c12d49cfc9ecdb28bb3ec9f05b3e7e402a5036", _build, [])
+        return ("d7aa97cb45e0c20fe1b7f0ba117a0875d90c31a63e81e90420e34630ed3bbcca", _build, [])
     }
 
     @_documentation(visibility: internal)

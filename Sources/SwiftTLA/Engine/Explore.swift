@@ -3030,48 +3030,43 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`start` = _own {
-            try _visit(Self._linkedInput(.`_input_start`(_own)))
+            try _visit(.`_input_start`(_own))
         }
         if case .`arrive` = _own {
-            try _visit(Self._linkedInput(.`_input_arrive`(_own)))
+            try _visit(.`_input_arrive`(_own))
         }
         if case .`constraint` = _own {
-            try _visit(Self._linkedInput(.`_input_constraint`(_own)))
+            try _visit(.`_input_constraint`(_own))
         }
         if case .`identity` = _own {
-            try _visit(Self._linkedInput(.`_input_identity`(_own)))
+            try _visit(.`_input_identity`(_own))
         }
         if case .`reviewMove` = _own {
-            try _visit(Self._linkedInput(.`_input_reviewMove`(_own)))
+            try _visit(.`_input_reviewMove`(_own))
         }
         if case .`probed` = _own {
-            try _visit(Self._linkedInput(.`_input_probed`(_own)))
+            try _visit(.`_input_probed`(_own))
         }
         if case .`observedGoals` = _own {
-            try _visit(Self._linkedInput(.`_input_observedGoals`(_own)))
+            try _visit(.`_input_observedGoals`(_own))
         }
         if case .`safety` = _own {
-            try _visit(Self._linkedInput(.`_input_safety`(_own)))
+            try _visit(.`_input_safety`(_own))
         }
         if case .`checkedStop` = _own {
-            try _visit(Self._linkedInput(.`_input_checkedStop`(_own)))
+            try _visit(.`_input_checkedStop`(_own))
         }
         if case .`evaluationFailed` = _own {
-            try _visit(Self._linkedInput(.`_input_evaluationFailed`(_own)))
+            try _visit(.`_input_evaluationFailed`(_own))
         }
         if case .`initialsDone` = _own {
-            try _visit(Self._linkedInput(.`_input_initialsDone`(_own)))
+            try _visit(.`_input_initialsDone`(_own))
         }
         if case .`expanded` = _own {
-            try _visit(Self._linkedInput(.`_input_expanded`(_own)))
+            try _visit(.`_input_expanded`(_own))
         }
         }
     }
@@ -3318,7 +3313,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("b35a7d0b9a05df7e11328c4e15393d91d196e6d1652bf07fd0eb7c169b9c88a0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("98c96488766d80e1d50687fa8b54f7909abbf870627d8f5b42ddfba29abee097", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

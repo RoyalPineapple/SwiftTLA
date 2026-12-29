@@ -365,11 +365,6 @@ struct Scheduler {
         hasher.combine(self.overtaken)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -646,7 +641,7 @@ struct Scheduler {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1429,10 +1424,6 @@ struct Scheduler {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(count: Int, order: [Int], present: Set<Int>, ready: Set<Int>, ran: SwiftTLA.TLAValue.IntegerLiteralType, overtaken: [Int]) {
         self.count = count
         self._swiftTLAState_order = order
@@ -1482,7 +1473,7 @@ struct Scheduler {
         let _configuration = try Configuration(count: _field0(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), order: _field1(_snapshot), present: _field2(_snapshot), ready: _field3(_snapshot), ran: _field4(_snapshot), overtaken: _field5(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1526,7 +1517,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("c8ba17b8989baad964bd4a571f3cd40a06ad16f7cc7ec8486d214f65fe6771f4", _build, [])
+        return ("0a26c0b55551bbc1b92d7198d3f6bda0c8245e1dd831d9f385c9e65fa745497b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1363,7 +1363,7 @@ package struct ValueNumbering {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -2419,6 +2419,19 @@ package struct ValueNumbering {
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        throw SwiftTLA.SystemMachineError.memberMismatch
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2670,10 +2683,6 @@ package struct ValueNumbering {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int) {
         self.count = count
         self.code = code
@@ -2793,7 +2802,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("5b4c732ec5125d966491680c95abade41bb43dcdd2a703407eb8174c37eb5f39", _build, [])
+        return ("535e31cd8e886d1d5374413cc4d846f10d45b63c8d5f0758e66eaf6f2e0517cb", _build, [])
     }
 
     @_documentation(visibility: internal)

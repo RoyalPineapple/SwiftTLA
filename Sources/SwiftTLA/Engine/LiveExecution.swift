@@ -578,11 +578,6 @@ package struct LiveExecution {
         hasher.combine(self.everStopped)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -829,7 +824,7 @@ package struct LiveExecution {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1604,10 +1599,6 @@ package struct LiveExecution {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(stepLimit: Int, phase: Phase = LiveExecution._swiftTLAStart_phase, committed: Int = LiveExecution._swiftTLAStart_committed, failed: Bool = LiveExecution._swiftTLAStart_failed, everStopped: Bool = LiveExecution._swiftTLAStart_everStopped) {
         self.stepLimit = stepLimit
         self._swiftTLAState_phase = phase
@@ -1655,7 +1646,7 @@ package struct LiveExecution {
         let _configuration = try Configuration(stepLimit: _field0(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), phase: _field1(_snapshot), committed: _field2(_snapshot), failed: _field3(_snapshot), everStopped: _field4(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1675,7 +1666,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("0cdfbe012b16bb53610238b4586bb9eeac5cdbe0cc6fea51d4ccccd56e42c24c", _build, [])
+        return ("a91adcd64fc9b2a7b8fe86757ab7f54ff1da0a6e0d6a809bd5629032bf2f4b2d", _build, [])
     }
 
     @_documentation(visibility: internal)

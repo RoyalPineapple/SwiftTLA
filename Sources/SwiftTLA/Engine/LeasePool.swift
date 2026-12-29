@@ -383,11 +383,6 @@ public struct LeasePool {
         hasher.combine(self.retired)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -626,7 +621,7 @@ public struct LeasePool {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1396,10 +1391,6 @@ public struct LeasePool {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     public init(endpoint: Int, tickets: [Int], callers: [Caller], closed: SwiftTLA.TLAValue.BooleanLiteralType, pending: [Int: Caller], retired: Set<Int>) {
         self.endpoint = endpoint
         self.tickets = tickets
@@ -1443,7 +1434,7 @@ public struct LeasePool {
         let _configuration = try Configuration(endpoint: _field0(()), tickets: _field1(()), callers: _field2(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), closed: _field3(_snapshot), pending: _field4(_snapshot), retired: _field5(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1530,7 +1521,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("7dd63fa715698a5e3d8d1e033d6153530a2632d8b01e813e2b1fbb50976a6723", _build, [])
+        return ("fd14b8a68eea2d5078e02e8668e245fb18c08dd666b598ad61dab65e9c283dca", _build, [])
     }
 
     @_documentation(visibility: internal)

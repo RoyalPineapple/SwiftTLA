@@ -4525,72 +4525,67 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`scopes` = _own {
-            try _visit(Self._linkedInput(.`_input_scopes`(_own)))
+            try _visit(.`_input_scopes`(_own))
         }
         if case .`start` = _own {
-            try _visit(Self._linkedInput(.`_input_start`(_own)))
+            try _visit(.`_input_start`(_own))
         }
         if case .`arrive` = _own {
-            try _visit(Self._linkedInput(.`_input_arrive`(_own)))
+            try _visit(.`_input_arrive`(_own))
         }
         if case .`constraint` = _own {
-            try _visit(Self._linkedInput(.`_input_constraint`(_own)))
+            try _visit(.`_input_constraint`(_own))
         }
         if case .`identity` = _own {
-            try _visit(Self._linkedInput(.`_input_identity`(_own)))
+            try _visit(.`_input_identity`(_own))
         }
         if case .`probed` = _own {
-            try _visit(Self._linkedInput(.`_input_probed`(_own)))
+            try _visit(.`_input_probed`(_own))
         }
         if case .`observedBoundary` = _own {
-            try _visit(Self._linkedInput(.`_input_observedBoundary`(_own)))
+            try _visit(.`_input_observedBoundary`(_own))
         }
         if case .`observedGoals` = _own {
-            try _visit(Self._linkedInput(.`_input_observedGoals`(_own)))
+            try _visit(.`_input_observedGoals`(_own))
         }
         if case .`safety` = _own {
-            try _visit(Self._linkedInput(.`_input_safety`(_own)))
+            try _visit(.`_input_safety`(_own))
         }
         if case .`evaluationFailed` = _own {
-            try _visit(Self._linkedInput(.`_input_evaluationFailed`(_own)))
+            try _visit(.`_input_evaluationFailed`(_own))
         }
         if case .`checkedStop` = _own {
-            try _visit(Self._linkedInput(.`_input_checkedStop`(_own)))
+            try _visit(.`_input_checkedStop`(_own))
         }
         if case .`initialsDone` = _own {
-            try _visit(Self._linkedInput(.`_input_initialsDone`(_own)))
+            try _visit(.`_input_initialsDone`(_own))
         }
         if case .`expanded` = _own {
-            try _visit(Self._linkedInput(.`_input_expanded`(_own)))
+            try _visit(.`_input_expanded`(_own))
         }
         if case .`stepped` = _own {
-            try _visit(Self._linkedInput(.`_input_stepped`(_own)))
+            try _visit(.`_input_stepped`(_own))
         }
         if case .`analyze` = _own {
-            try _visit(Self._linkedInput(.`_input_analyze`(_own)))
+            try _visit(.`_input_analyze`(_own))
         }
         if case .`observedLeaf` = _own {
-            try _visit(Self._linkedInput(.`_input_observedLeaf`(_own)))
+            try _visit(.`_input_observedLeaf`(_own))
         }
         if case .`observedPrefix` = _own {
-            try _visit(Self._linkedInput(.`_input_observedPrefix`(_own)))
+            try _visit(.`_input_observedPrefix`(_own))
         }
         if case .`checkedPrefix` = _own {
-            try _visit(Self._linkedInput(.`_input_checkedPrefix`(_own)))
+            try _visit(.`_input_checkedPrefix`(_own))
         }
         if case .`judged` = _own {
-            try _visit(Self._linkedInput(.`_input_judged`(_own)))
+            try _visit(.`_input_judged`(_own))
         }
         if case .`sealed` = _own {
-            try _visit(Self._linkedInput(.`_input_sealed`(_own)))
+            try _visit(.`_input_sealed`(_own))
         }
         }
     }
@@ -4933,7 +4928,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("7422f6b2ce6c4f4a58f53847a2a8a2ce1f4593138675f72c4e15c8e3ba840cbd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("c69ad83de2c11df6930075293d02ed714a5ad8fa22e86ff2f4d9ce7cd04061c2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1566,15 +1566,10 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`search` = _own {
-            try _visit(Self._linkedInput(.`_input_search`(_own)))
+            try _visit(.`_input_search`(_own))
         }
         }
     }
@@ -1671,7 +1666,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("a48c84ae9504ca689a39587877e85259fe4d875fd98a6cf98ee31ed4ab1e70dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("8f99cc3f47e1b63c525c29177103cb20edd6ce6600fbe0a16c29c76633b30062", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

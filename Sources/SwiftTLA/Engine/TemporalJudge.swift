@@ -3101,21 +3101,16 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`judge` = _own {
-            try _visit(Self._linkedInput(.`_input_judge`(_own)))
+            try _visit(.`_input_judge`(_own))
         }
         if case .`collected` = _own {
-            try _visit(Self._linkedInput(.`_input_collected`(_own)))
+            try _visit(.`_input_collected`(_own))
         }
         if case .`evaluated` = _own {
-            try _visit(Self._linkedInput(.`_input_evaluated`(_own)))
+            try _visit(.`_input_evaluated`(_own))
         }
         }
     }
@@ -3384,7 +3379,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("3743cbf8d7d171a0e1279b980f97870721cf5a1b610efca6559b7f6e4e5a48e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("cfaed311036f6c114646865941b6e6529555e388856d926def1b872903947d05", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

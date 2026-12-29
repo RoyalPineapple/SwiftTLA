@@ -2243,18 +2243,13 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`find` = _own {
-            try _visit(Self._linkedInput(.`_input_find`(_own)))
+            try _visit(.`_input_find`(_own))
         }
         if case .`reuse` = _own {
-            try _visit(Self._linkedInput(.`_input_reuse`(_own)))
+            try _visit(.`_input_reuse`(_own))
         }
         }
     }
@@ -2495,7 +2490,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("9f5e84c280776c87da4335458ee579deff4fe48936f0360f807156f5c7f43408", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("32cd3cb37691955728fb941edb08b128bc26a8bc16374785f11b7b8f78dfa5b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

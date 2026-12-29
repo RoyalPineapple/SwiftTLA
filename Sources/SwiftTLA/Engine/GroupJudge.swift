@@ -495,7 +495,7 @@ struct GroupJudge {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1196,10 +1196,6 @@ struct GroupJudge {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(graph: StateGraph = GroupJudge._swiftTLAStart_graph, fairness: Fairness = GroupJudge._swiftTLAStart_fairness) {
         self._swiftTLAState_graph = graph
         self._swiftTLAState_fairness = fairness
@@ -1246,7 +1242,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("94a2c7513fed35301f7364d57c417e5777d7e06217fd2f2fc4edbeb316f6c95a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0030157dd23cf0fd729c9f3e5ebf2ca00f7e2950b9936bdaa23db9d435af7cad", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

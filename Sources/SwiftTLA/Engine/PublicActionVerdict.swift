@@ -377,11 +377,6 @@ package struct PublicActionVerdict {
         hasher.combine(self.verdict)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -607,7 +602,7 @@ package struct PublicActionVerdict {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1344,10 +1339,6 @@ package struct PublicActionVerdict {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init() {
         self._swiftTLAState_expectedKind = Self._swiftTLAStart_expectedKind
         self._swiftTLAState_observedKind = Self._swiftTLAStart_observedKind
@@ -1418,7 +1409,7 @@ package struct PublicActionVerdict {
 
         return try check(Self.initialMachines()) { _snapshot in
             let state = try Self(_swiftTLAFields: (), expectedKind: _field0(_snapshot), observedKind: _field1(_snapshot), payloadMatches: _field2(_snapshot), snapshotUnchanged: _field3(_snapshot), evaluated: _field4(_snapshot), verdict: _field5(_snapshot))
-            return Self._machineForRefinement(state)
+            return state
         }
     }
 
@@ -1430,7 +1421,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("69bd807f1e3bf886a9357c2a5b939392cf2695400d097909695cc6a7f7cbc45a", _build, [])
+        return ("bb7d0c7e5b9c5c129d00e1afc9b5e6cac93bdd29c60cc96b377f153c12da0edd", _build, [])
     }
 
     @_documentation(visibility: internal)

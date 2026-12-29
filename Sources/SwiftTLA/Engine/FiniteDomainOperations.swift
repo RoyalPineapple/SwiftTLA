@@ -594,11 +594,6 @@ package struct FiniteDomainOperations {
         hasher.combine(self.picked)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -889,7 +884,7 @@ package struct FiniteDomainOperations {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1712,10 +1707,6 @@ package struct FiniteDomainOperations {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool, phase: Phase = FiniteDomainOperations._swiftTLAStart_phase, rank: Int = FiniteDomainOperations._swiftTLAStart_rank, points: Set<[Int]> = FiniteDomainOperations._swiftTLAStart_points, picked: Set<Int> = FiniteDomainOperations._swiftTLAStart_picked) {
         self.dimensions = dimensions
         self.radix = radix
@@ -1771,7 +1762,7 @@ package struct FiniteDomainOperations {
         let _configuration = try Configuration(dimensions: _field0(()), radix: _field1(()), bound: _field2(()), requested: _field3(()), sample: _field4(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), phase: _field5(_snapshot), rank: _field6(_snapshot), points: _field7(_snapshot), picked: _field8(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1791,7 +1782,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("a05ae3ea2f5ff835e20dd47e0296b44056afa24893046e54559b716b082ea0a3", _build, [])
+        return ("54902d638ae42ff8a33bcab2d9d0dbc97b22912e38b3ce0cc922e27872435053", _build, [])
     }
 
     @_documentation(visibility: internal)

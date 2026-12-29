@@ -470,11 +470,6 @@ package struct OutcomeDispatch {
         hasher.combine(self.phase)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -701,7 +696,7 @@ package struct OutcomeDispatch {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1463,10 +1458,6 @@ package struct OutcomeDispatch {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(alternatives: Int, observations: [Bool] = OutcomeDispatch._swiftTLAStart_observations, successes: SwiftTLA.TLAValue.IntegerLiteralType = OutcomeDispatch._swiftTLAStart_successes, outcome: Verdict = OutcomeDispatch._swiftTLAStart_outcome, phase: Phase = OutcomeDispatch._swiftTLAStart_phase) {
         self.alternatives = alternatives
         self._swiftTLAState_observations = observations
@@ -1514,7 +1505,7 @@ package struct OutcomeDispatch {
         let _configuration = try Configuration(alternatives: _field0(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), observations: _field1(_snapshot), successes: _field2(_snapshot), outcome: _field3(_snapshot), phase: _field4(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1534,7 +1525,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("b98df7b5d9dd5cd108cd46bd9bf77749e1f736d3dcaad9962aa273c200b87560", _build, [])
+        return ("243bc9c2eaed4f48e87f1906380ad9654af8cf2ef72669ec619300cd8fd31e50", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1445,7 +1445,7 @@ struct PathSearch {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -3009,10 +3009,6 @@ struct PathSearch {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(phase: Phase = PathSearch._swiftTLAStart_phase, graph: StateGraph = PathSearch._swiftTLAStart_graph, from: [Int] = PathSearch._swiftTLAStart_from, collecting: SwiftTLA.TLAValue.BooleanLiteralType = PathSearch._swiftTLAStart_collecting, to: [Bool] = PathSearch._swiftTLAStart_to, within: [Bool] = PathSearch._swiftTLAStart_within, keeping: [Bool] = PathSearch._swiftTLAStart_keeping, parent: [Int] = PathSearch._swiftTLAStart_parent, via: [Int] = PathSearch._swiftTLAStart_via, queue: [Int] = PathSearch._swiftTLAStart_queue, ends: [Int] = PathSearch._swiftTLAStart_ends, started: Int = PathSearch._swiftTLAStart_started, head: Int = PathSearch._swiftTLAStart_head, current: Int = PathSearch._swiftTLAStart_current, edge: Int = PathSearch._swiftTLAStart_edge, found: Int = PathSearch._swiftTLAStart_found, walker: Int = PathSearch._swiftTLAStart_walker, path: [Int] = PathSearch._swiftTLAStart_path) {
         self._swiftTLAState_phase = phase
         self._swiftTLAState_graph = graph
@@ -3187,7 +3183,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c164d0d5dcb9f43fad28e50624698c36d800df82373cb96a393357611df507e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("aad272b16a58f54de6265a2205085cce750f0cbe6e5d669402658fda00deb9ba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

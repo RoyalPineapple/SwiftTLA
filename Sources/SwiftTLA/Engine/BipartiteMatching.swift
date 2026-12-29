@@ -1112,7 +1112,7 @@ struct BipartiteMatching {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1954,6 +1954,19 @@ struct BipartiteMatching {
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        throw SwiftTLA.SystemMachineError.memberMismatch
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2167,10 +2180,6 @@ struct BipartiteMatching {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int], partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool) {
         self.leftCount = leftCount
         self.rightCount = rightCount
@@ -2264,7 +2273,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("c8db9c0d9a3e2ed9d44b42e306cea8e53970f624a39640579b0d3da575e64ac6", _build, [])
+        return ("ca9e9a279afc52147565aa2f6927230236f3936eff9372f33ba730c5b5a7ef53", _build, [])
     }
 
     @_documentation(visibility: internal)

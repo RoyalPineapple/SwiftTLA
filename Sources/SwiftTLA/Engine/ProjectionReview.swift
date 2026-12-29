@@ -979,11 +979,6 @@ package struct ProjectionReview {
         hasher.combine(self.behaviorAnswer)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -1357,7 +1352,7 @@ package struct ProjectionReview {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -2590,10 +2585,6 @@ package struct ProjectionReview {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(initialAllowed: [Bool], offsets: [Int], targets: [Int], redirects: Set<Int>, projections: [Int], fairnessCount: Int, scope: ProjectionScope, fairnessUnavailable: Bool) {
         self._swiftTLAState_phase = Self._swiftTLAStart_phase
         self._swiftTLAState_verdict = Self._swiftTLAStart_verdict
@@ -2742,7 +2733,7 @@ package struct ProjectionReview {
         let _configuration = try Configuration(initialAllowed: _field0(()), offsets: _field1(()), targets: _field2(()), redirects: _field3(()), projections: _field4(()), fairnessCount: _field5(()), scope: _field6(()), fairnessUnavailable: _field7(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), phase: _field8(_snapshot), verdict: _field9(_snapshot), initial: _field10(_snapshot), source: _field11(_snapshot), edge: _field12(_snapshot), condition: _field13(_snapshot), approvedEdges: _field14(_snapshot), approvedConditions: _field15(_snapshot), approvedProbes: _field16(_snapshot), rejectedEdge: _field17(_snapshot), rejectedCondition: _field18(_snapshot), behaviorAnswer: _field19(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -2754,7 +2745,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("8d98c7dfc1702f4734d3775d18edce51d81b136fc8672a5901bd290c3676c567", _build, [])
+        return ("ebef77a77406971f37980728819a3d555a56e056e2bb8aeca76de7193b4cb67c", _build, [])
     }
 
     @_documentation(visibility: internal)

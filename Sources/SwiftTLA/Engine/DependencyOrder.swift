@@ -1054,7 +1054,7 @@ package struct DependencyOrder {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1898,6 +1898,19 @@ package struct DependencyOrder {
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        throw SwiftTLA.SystemMachineError.memberMismatch
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2121,10 +2134,6 @@ package struct DependencyOrder {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(count: Int, offsets: [Int], targets: [Int], rank: [Int], onPath: [Int], order: [Int], lowest: Int, candidate: Int, edge: Int, path: [Int], cursor: Int, cycle: [Int]) {
         self.count = count
         self.offsets = offsets
@@ -2216,7 +2225,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("3d5d00ec70764d74ec7305d1d3c752d5c40392b6dd176e3427eda927c89f190d", _build, [])
+        return ("b865e18032f53b5074a3b5651d61c87c595486701cf3145e8bf1b21275177f5c", _build, [])
     }
 
     @_documentation(visibility: internal)

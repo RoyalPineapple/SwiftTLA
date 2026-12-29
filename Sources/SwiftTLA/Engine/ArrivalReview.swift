@@ -2213,36 +2213,31 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`beginInitial` = _own {
-            try _visit(Self._linkedInput(.`_input_beginInitial`(_own)))
+            try _visit(.`_input_beginInitial`(_own))
         }
         if case .`arrive` = _own {
-            try _visit(Self._linkedInput(.`_input_arrive`(_own)))
+            try _visit(.`_input_arrive`(_own))
         }
         if case .`constraint` = _own {
-            try _visit(Self._linkedInput(.`_input_constraint`(_own)))
+            try _visit(.`_input_constraint`(_own))
         }
         if case .`identity` = _own {
-            try _visit(Self._linkedInput(.`_input_identity`(_own)))
+            try _visit(.`_input_identity`(_own))
         }
         if case .`reviewMove` = _own {
-            try _visit(Self._linkedInput(.`_input_reviewMove`(_own)))
+            try _visit(.`_input_reviewMove`(_own))
         }
         if case .`probed` = _own {
-            try _visit(Self._linkedInput(.`_input_probed`(_own)))
+            try _visit(.`_input_probed`(_own))
         }
         if case .`observedGoal` = _own {
-            try _visit(Self._linkedInput(.`_input_observedGoal`(_own)))
+            try _visit(.`_input_observedGoal`(_own))
         }
         if case .`safety` = _own {
-            try _visit(Self._linkedInput(.`_input_safety`(_own)))
+            try _visit(.`_input_safety`(_own))
         }
         }
     }
@@ -2373,7 +2368,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("4c07467631660e21750204284e5df5c08b5270fb5071e969abdfe830aeee709e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("2f8c8fb37fa08b8bdb49670b0b5945a993a0cb6b223f794b53f2672d1249862d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

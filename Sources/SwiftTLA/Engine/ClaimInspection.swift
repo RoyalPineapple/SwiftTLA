@@ -685,7 +685,7 @@ struct ClaimInspection {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1564,10 +1564,6 @@ struct ClaimInspection {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(phase: Phase = ClaimInspection._swiftTLAStart_phase, probe: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_probe, reached: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_reached, failed: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_failed, probeRan: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_probeRan) {
         self._swiftTLAState_phase = phase
         self._swiftTLAState_probe = probe
@@ -1665,7 +1661,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("fed3050ea92153756e223ab0fce325f7a3648ad79ff5ded5044b1fb706eb8581", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0bc208b78ae945505d79860084100cdc239a8ffc76dc6f43fdf6a82d466bb26b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

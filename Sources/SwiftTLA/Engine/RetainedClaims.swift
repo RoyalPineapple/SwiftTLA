@@ -1456,21 +1456,16 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`answerTransition` = _own {
-            try _visit(Self._linkedInput(.`_input_answerTransition`(_own)))
+            try _visit(.`_input_answerTransition`(_own))
         }
         if case .`answerCondition` = _own {
-            try _visit(Self._linkedInput(.`_input_answerCondition`(_own)))
+            try _visit(.`_input_answerCondition`(_own))
         }
         if case .`answerBehavior` = _own {
-            try _visit(Self._linkedInput(.`_input_answerBehavior`(_own)))
+            try _visit(.`_input_answerBehavior`(_own))
         }
         }
     }
@@ -1507,7 +1502,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("e1ee5dcd649909f4e46f9606b4d383af0da4b049f07856606bcef8eb55619516", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("de815f73a824e13fa697623b9d1f3aa256b388a655d52547d61887f3b3d1610d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

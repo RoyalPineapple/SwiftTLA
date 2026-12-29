@@ -877,11 +877,6 @@ package struct CheckVerdict {
         hasher.combine(self.report)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -1201,7 +1196,7 @@ package struct CheckVerdict {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -2167,10 +2162,6 @@ package struct CheckVerdict {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(maximumRequirements: Int, claims: [Claim], deadlock: Deadlock, stateLimit: Bool) {
         self._swiftTLAState_recorded = Self._swiftTLAStart_recorded
         self._swiftTLAState_selectedRequirements = Self._swiftTLAStart_selectedRequirements
@@ -2316,7 +2307,7 @@ package struct CheckVerdict {
         let _configuration = try Configuration(maximumRequirements: _field0(()), claims: _field1(()), deadlock: _field2(()), stateLimit: _field3(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), recorded: _field4(_snapshot), selectedRequirements: _field5(_snapshot), lastObservation: _field6(_snapshot), lastExplicit: _field7(_snapshot), lastWasGoal: _field8(_snapshot), lastExpectation: _field9(_snapshot), lastClaim: _field10(_snapshot), firstViolation: _field11(_snapshot), firstUndetermined: _field12(_snapshot), mismatches: _field13(_snapshot), unknown: _field14(_snapshot), summary: _field15(_snapshot), report: _field16(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -2328,7 +2319,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("bff3dba597074c8a9c78d5c8437590006c75cff25a4280036b6136a1eaf49844", _build, [])
+        return ("52d33ae6c2c97a891d0ee54417b9344d0cd46aeb3aca1bdf31174723a74e52a9", _build, [])
     }
 
     @_documentation(visibility: internal)

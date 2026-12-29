@@ -1148,7 +1148,7 @@ package struct StronglyConnectedComponents {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1920,6 +1920,19 @@ package struct StronglyConnectedComponents {
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        throw SwiftTLA.SystemMachineError.memberMismatch
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2185,10 +2198,6 @@ package struct StronglyConnectedComponents {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int) {
         self.count = count
         self.offsets = offsets
@@ -2280,7 +2289,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("0ba1f24a796557bc2722f60e83ba90625fc99be150f6da96f5ecf35c4db2d351", _build, [])
+        return ("309dac6f42f802b56ce63616e2cc7737c0e4681da11eb7fe79228b065b947536", _build, [])
     }
 
     @_documentation(visibility: internal)

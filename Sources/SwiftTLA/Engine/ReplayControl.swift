@@ -733,11 +733,6 @@ package struct ReplayControl {
         hasher.combine(self.observedSnapshot)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -1104,7 +1099,7 @@ package struct ReplayControl {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -2168,10 +2163,6 @@ package struct ReplayControl {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(traceCount: Int) {
         self._swiftTLAState_phase = Self._swiftTLAStart_phase
         self._swiftTLAState_verdict = Self._swiftTLAStart_verdict
@@ -2317,7 +2308,7 @@ package struct ReplayControl {
         let _configuration = try Configuration(traceCount: _field0(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), phase: _field1(_snapshot), verdict: _field2(_snapshot), step: _field3(_snapshot), dispatched: _field4(_snapshot), matched: _field5(_snapshot), shapesAccepted: _field6(_snapshot), branchesAccepted: _field7(_snapshot), configurationsAccepted: _field8(_snapshot), observedAction: _field9(_snapshot), observedBranchEvidence: _field10(_snapshot), observedBranchMatch: _field11(_snapshot), observedDispatch: _field12(_snapshot), observedConfiguration: _field13(_snapshot), observedSnapshot: _field14(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -2329,7 +2320,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e703c2b21d9cd40d3f58ff254083a22bffda69b4119218746a50909638f20e32", _build, [])
+        return ("db014b4e0ae5616ccc7147b2b320306fd1f3a8c99ffd7b08466e95627a1aaca1", _build, [])
     }
 
     @_documentation(visibility: internal)

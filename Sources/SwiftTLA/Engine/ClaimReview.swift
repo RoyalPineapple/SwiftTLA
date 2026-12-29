@@ -1341,24 +1341,19 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
-        _action
-    }
-
-    @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Self._visitActionCandidates(model: self) { _own in
         if case .`begin` = _own {
-            try _visit(Self._linkedInput(.`_input_begin`(_own)))
+            try _visit(.`_input_begin`(_own))
         }
         if case .`observedGoal` = _own {
-            try _visit(Self._linkedInput(.`_input_observedGoal`(_own)))
+            try _visit(.`_input_observedGoal`(_own))
         }
         if case .`safety` = _own {
-            try _visit(Self._linkedInput(.`_input_safety`(_own)))
+            try _visit(.`_input_safety`(_own))
         }
         if case .`probed` = _own {
-            try _visit(Self._linkedInput(.`_input_probed`(_own)))
+            try _visit(.`_input_probed`(_own))
         }
         }
     }
@@ -1448,7 +1443,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("6011804f31f4a21d7e1f71c3983bf225a158b1a680bb85fa3de9da0c8918b8d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("cb8d2d79aa9f4cb8147ddbc5d953e643c6573707667488f32608608935be7eb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

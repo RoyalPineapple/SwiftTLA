@@ -1128,7 +1128,7 @@ package struct PostOrderClosure {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1924,6 +1924,19 @@ package struct PostOrderClosure {
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
+    @_documentation(visibility: internal)
+    public static func _deliveryInput(_ action: Action) throws -> StepInput {
+        throw SwiftTLA.SystemMachineError.memberMismatch
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryAction(_ input: StepInput) throws -> Action {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
@@ -2143,10 +2156,6 @@ package struct PostOrderClosure {
         _swiftTLAPosition == .finished
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     package init(count: Int, offsets: [Int], targets: [Int], roots: [Int], discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int]) {
         self.count = count
         self.offsets = offsets
@@ -2254,7 +2263,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("edab6c542adef457fc07dc44b35bd05fef59e1fe9c3eb7d751bdfd5e20469194", _build, [])
+        return ("99c896982e7f46d177edd75c4849aa8b0fb30e5e3b678259d0160fcebda986b1", _build, [])
     }
 
     @_documentation(visibility: internal)

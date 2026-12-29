@@ -584,11 +584,6 @@ package struct CandidateIndex {
         hasher.combine(self.rebuilding)
     }
 
-    @_documentation(visibility: internal)
-    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
-        state
-    }
-
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
         snapshot._nativeReportFields
     }
@@ -917,7 +912,7 @@ package struct CandidateIndex {
     }
 
     /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-    /// writes them as a record (`_LinkedFormal.message`).
+    /// writes them as a record.
     @_documentation(visibility: internal)
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
@@ -1745,10 +1740,6 @@ package struct CandidateIndex {
         true
     }
 
-    public static func _linkedInput(_ _action: Action) -> _Input {
-        _action
-    }
-
     init(hashes: [Int], identities: [Int], linearLimit: Int, phase: Phase = CandidateIndex._swiftTLAStart_phase, consumed: Int = CandidateIndex._swiftTLAStart_consumed, kept: [Int] = CandidateIndex._swiftTLAStart_kept, slots: [Int] = CandidateIndex._swiftTLAStart_slots, position: Int = CandidateIndex._swiftTLAStart_position, rebuilding: Int = CandidateIndex._swiftTLAStart_rebuilding) {
         self.hashes = hashes
         self.identities = identities
@@ -1816,7 +1807,7 @@ package struct CandidateIndex {
         let _configuration = try Configuration(hashes: _field0(()), identities: _field1(()), linearLimit: _field2(()))
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let state = try Self(_swiftTLAFields: (), phase: _field3(_snapshot), consumed: _field4(_snapshot), kept: _field5(_snapshot), slots: _field6(_snapshot), position: _field7(_snapshot), rebuilding: _field8(_snapshot), configuration: _configuration)
-            return Self._machineForRefinement(state, configuration: _configuration)
+            return state
         }
     }
 
@@ -1828,7 +1819,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("4a7456d2cf35c85bdc674ea3f875a3ac553a0ba0cea8c8d163363bba39d464da", _build, [])
+        return ("267c7c502b23ec3d4a3a01ef1c8f5bff8c9543bb78fec6eb411ab953e6b9614f", _build, [])
     }
 
     @_documentation(visibility: internal)
