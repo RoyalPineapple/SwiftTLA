@@ -50,7 +50,7 @@ struct OwnedReadinessReuseTests {
 
         var replayed: [RecordedChoice] = []
         try withRecordedChoice(receipts[1]) {
-            try machine.visitOwned(root, selected: 1, inside: 1, inputs: false, quiet: false, reuse: reuse) { event in
+            try machine.visitOwned(root, selected: 1, inside: 1, inputs: false, reuse: reuse) { event in
                 if case .step(let step) = event {
                     let receipt = try #require(recordedChoice(inside: step.inside))
                     replayed.append(receipt)
@@ -68,7 +68,7 @@ struct OwnedReadinessReuseTests {
         let root = try machine._systemModelForStep()
         var steps: [MachineStep<Machine>] = []
         try TurnReceipt.recording {
-            try machine.visitOwned(root, selected: 1, inside: 1, inputs: false, quiet: false) { event in
+            try machine.visitOwned(root, selected: 1, inside: 1, inputs: false) { event in
                 if case .step(let step) = event { steps.append(step) }
                 return true
             }

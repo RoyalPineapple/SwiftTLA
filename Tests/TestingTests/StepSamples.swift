@@ -62,7 +62,7 @@ extension SystemMachine {
     mutating func takeObserved(_ action: Action) throws -> RecordedTurn {
         var outcomes: [MachineStep<Self>] = []
         try TurnReceipt.recording {
-            try visitLive(action, inputOnly: false, quiet: true) { step in
+            try visitLive(action, inputOnly: false) { step in
                 outcomes.append(step)
                 return true
             }

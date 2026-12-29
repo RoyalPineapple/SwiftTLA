@@ -53,8 +53,7 @@ extension StateMachine {
         try visitDistinct(for: action) { try visit($0.successor) }
     }
 
-    /// Streams distinct visible steps in dependency order. A turn that
-    /// can block outside input must be tried before that input can be offered.
+    /// Streams distinct visible steps in the order the model produces them.
     /// Returning false stops the producer before it attempts another binding.
     public func visitSuccessors(_ visit: (Action, Self) throws -> Bool) throws -> Bool {
         try visitDistinct(for: nil) { try visit($0.action, $0.successor) }
@@ -87,17 +86,13 @@ extension StateMachine {
         return found
     }
 
-    /// Lists outside inputs before internal turns, preserving order within
-    /// each group. Use visitSuccessors for streaming in dependency order.
+    /// The same steps, in the same order as the streaming visitor.
     public func successors() throws -> [(action: Action, machine: Self)] {
         var result: [(action: Action, machine: Self)] = []
-        var turns: [(action: Action, machine: Self)] = []
-        _ = try visitDistinct(for: nil) { step in
-            let pair = (step.action, step.successor)
-            if step.inside == nil { result.append(pair) } else { turns.append(pair) }
+        _ = try visitSuccessors { action, machine in
+            result.append((action, machine))
             return true
         }
-        result += turns
         return result
     }
 

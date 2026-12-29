@@ -323,15 +323,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Only a capacity rejection leaves receiver acceptance unresolved.
-    enum Front: Sendable { case waiting, noRoom, refused, accepted }
+    enum Front: Sendable { case noRoom, refused, accepted }
 
-    /// The actor can accept outside actions between its own turns. A linked
-    /// runner and a return handler also leave input admission alone. Evaluate
-    /// each holding site once, before the point at which it can admit inputs.
-    func visitNetwork(for selected: Action?, quiet: Bool = true, supplied: Bool = false,
+    /// A replay visits only its recorded site. Otherwise each wire and member turn is visited in order.
+    func visitNetwork(for selected: Action?, supplied: Bool = false,
                       scope: Visit = .all, qualified: Bool = false, services: ServiceCalls? = nil,
                       reception: (Int, Front) -> Void = { _, _ in },
-                      inspected: ((Int, Bool) -> Void)? = nil, offerBoundary: (() -> Void)? = nil,
+                      inspected: ((Int, Bool) -> Void)? = nil,
                       _ receive: (MachineOutcome<Self>) throws -> Bool) throws {
         let replay = (qualified || ChoiceScript.current != nil) ? nil : ChoiceScript.selected
         replay?.settlingOutputs()
@@ -353,18 +351,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if case .inputs = scope { inputOnly = true } else { inputOnly = selected.map(Self._isInput) == true }
             offer = selected == nil || inputOnly
         }
-        let layout = shape.layout
-        let sites = 1..<(layout.count + 1)
-        var holdingSites = quiet && (offer || offerBoundary != nil) ? layout.holding[...] : []
-        let last = holdingSites.last
-        // Pull forward only the receiver turns needed by a queued request.
-        // Consume their occurrences here, in order, and skip their later slots.
-        var visited: [Int: Bool] = [:]
-        let full = selected == nil && replay == nil && !inputOnly
-        var busy = false
         func outside() throws {
-            guard !busy else { return }
-            if let offerBoundary { offerBoundary(); return }
             guard offer else { return }
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
@@ -376,61 +363,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
         }
         do {
-            if full, case .all = scope, quiet, !supplied, services == nil,
+            try outside()
+            if inputOnly { return }
+            if selected == nil, replay == nil, case .all = scope, !supplied, services == nil,
                var prior = linkedSource?.take() {
-                try prior.consume(inputs: outside, visit: visit)
+                try prior.consume(visit)
                 return
             }
-            if last == nil {
-                try outside()
-                if inputOnly { return }
-            }
-            for site in sites {
-                if visited[site] != nil { continue }
-                if full, site <= shape.wires.count, models.queues[site - 1].count > 0 {
-                    let blocked = try layout.dependencies[site]?.contains { turn in
-                        if let moved = visited[turn] { return moved }
-                        let moved = try visitHoldingTurn(turn, from: models, on: shape, stopOnMove: false,
-                                                         inspected: inspected, visit)
-                        visited[turn] = moved
-                        return moved
-                    }
-                    if blocked == true {
-                        reception(site - 1, .waiting)
-                    } else if let result = try delivery(on: site - 1, from: models, routes: shape.routes, visit) {
-                        reception(site - 1, result)
-                    }
-                    continue
-                }
-                let holding = holdingSites.first == site
-                if holding { holdingSites = holdingSites.dropFirst() }
-                let requested = !inputOnly && (replay == nil || replay?.expectedSite == site)
-                if requested || holding {
-                    func take(_ event: MachineOutcome<Self>) throws -> Bool {
-                        if holding, case .step(let step) = event, SystemScheduling.isMove(
-                            changed: step.successor.snapshot != snapshot, said: !step.outputs.isEmpty) {
-                            busy = true
-                            if inputOnly { return false }
-                        }
-                        return try !requested || visit(event)
-                    }
-                    if requested {
-                        try visitInside(site, from: models, on: shape, for: selected, services: services,
-                                        inspected: inspected, take)
-                    } else {
-                        // A quietness probe is not part of the selected input's choice script.
-                        try ChoiceScript.$selected.withValue(nil) {
-                            try ChoicePicker.$current.withValue(nil) {
-                                try visitInside(site, from: models, on: shape, for: nil, take)
-                            }
-                        }
-                        if busy { return }
-                    }
-                }
-                if site == last {
-                    try outside()
-                    if inputOnly { return }
-                }
+            for site in 1..<(shape.layout.count + 1) where replay == nil || replay?.expectedSite == site {
+                try visitInside(site, from: models, on: shape, for: selected, services: services,
+                                inspected: inspected, reception: reception, visit)
             }
         } catch EndOfNetwork.stop where !qualified {
             return
@@ -491,14 +433,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     for (index, wire) in wires.enumerated()
                         where wire.linkedMember == box && wire.carried != nil && wire.copyNumber == number {
                         own.insert(index + 1)
-                        if let nested, !nested.holding.isEmpty {
-                            result.dependencies[index + 1] = nested.holding.map { offset + $0 }
-                        }
                     }
                     result.runners.append((key, own))
-                }
-                if !member.isLinked {
-                    result.holding.append(contentsOf: (offset + 1)..<(offset + count + 1))
                 }
                 result.runners += children
                 result.answers.formUnion((nested?.answers ?? member.answerSteps).map { offset + $0 })
@@ -507,8 +443,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             result.memberCounts.append(result.count - start)
         }
         result.exempt = result.answers.union(result.runners.flatMap(\.steps))
-        let exempt = result.exempt
-        result.holding.removeAll { exempt.contains($0) }
         return result
     }
 
@@ -555,13 +489,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
-                     inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                     inspected: ((Int, Bool) -> Void)? = nil, reception: (Int, Front) -> Void = { _, _ in },
+                     _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let wires = shape.wires
         guard number > wires.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
-            if models.queues[number - 1].count > 0, try waiting(number - 1, from: models, on: shape) { return }
-            _ = try delivery(on: number - 1, from: models, routes: shape.routes, services: services, visit)
+            if let front = try delivery(on: number - 1, from: models, routes: shape.routes, services: services, visit) {
+                reception(number - 1, front)
+            }
             return
         }
         var rest = number - wires.count
@@ -610,34 +546,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     private func evaluating(_ action: Action, _ body: () throws -> Void) throws {
         do { try body() } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
             throw MachineActionEvaluationFailure(action: action, reason: reason)
-        }
-    }
-
-    private func visitHoldingTurn(_ site: Int, from models: SystemModels, on shape: Shape, stopOnMove: Bool,
-                                  inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Bool {
-        var moved = false
-        do {
-            try visitInside(site, from: models, on: shape, for: nil, inspected: inspected) { event in
-                if !moved, case .step(let step) = event {
-                    moved = SystemScheduling.isMove(changed: step.successor.snapshot != snapshot, said: !step.outputs.isEmpty)
-                }
-                if moved && stopOnMove { return false }
-                return try visit(event)
-            }
-        } catch EndOfNetwork.stop where stopOnMove && moved {}
-        return moved
-    }
-
-    /// For a single delivery, stop at the first blocker without consuming
-    /// the request's choice script or the actor's random draw.
-    private func waiting(_ index: Int, from models: SystemModels, on shape: Shape) throws -> Bool {
-        guard let turns = shape.layout.dependencies[index + 1] else { return false }
-        return try ChoiceScript.$selected.withValue(nil) {
-            try ChoicePicker.$current.withValue(nil) {
-                try turns.contains { turn in
-                    try visitHoldingTurn(turn, from: models, on: shape, stopOnMove: true) { _ in true }
-                }
-            }
         }
     }
 
@@ -734,8 +642,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 }
                 try sending(step, from: models, on: routes, delivered: delivered, leases: leases, services: services) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }
-                    // Network projections include explicit silent turns. Only movement
-                    // after routing occupies the holder for input admission.
+                    // Network projections include explicit silent turns.
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
                                                    outputs: routed.outputs, reply: step.reply, branch: branch)
                     if _TakenOutputs.recording {
@@ -846,7 +753,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }, inspected: { box, successful in
                 seen[box] += 1
                 if successful { ready.insert(box) }
-            }, offerBoundary: source.map { _ in { demand?.entries.append(.inputs) } }) { event in
+            }) { event in
                 demand?.record(event)
                 if case .step(let step) = event, let site = step.inside, enabled.last != site {
                     enabled.append(site)
@@ -880,10 +787,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let queue = models.queues[index]
             guard queue.count > 0 else { return false }
             switch checked[index] {
-            case .waiting, .accepted: return false
+            case .accepted: return false
             case .refused: return true
-            case .noRoom: break
-            case nil: if try waiting(index, from: models, on: shape) { return false }
+            case .noRoom, nil: break
             }
             let accepted: Bool
             do {
@@ -916,22 +822,22 @@ extension SystemMachine: LiveMachine {
     ///
     /// A live pick ranges over legal outcomes in the same order as checking.
     /// A choice made before the receiver guards could select a refused binding.
-    func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true, services: ServiceCalls? = nil) throws
+    func turnOutcomes(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, quiet: quiet, services: services) }
+        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, services: services) }
     }
 
-    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool, services: ServiceCalls?) throws
+    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, services: ServiceCalls?) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
-        try visitLive(action, inputOnly: inputOnly, quiet: quiet, services: services) { step in
+        try visitLive(action, inputOnly: inputOnly, services: services) { step in
             result.append((step.successor, step.outputs))
             return true
         }
         return result
     }
 
-    func visitLive(_ action: Action, inputOnly: Bool, quiet: Bool, services: ServiceCalls? = nil,
+    func visitLive(_ action: Action, inputOnly: Bool, services: ServiceCalls? = nil,
                    _ accept: (MachineStep<Self>) throws -> Bool) throws {
         func visit(_ event: MachineOutcome<Self>) throws -> Bool {
             guard case .step(let step) = event, step.visible else { return true }
@@ -940,11 +846,11 @@ extension SystemMachine: LiveMachine {
         do {
             if let root = snapshot.owned {
                 guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-                try visitOwned(root, selected: action, quiet: quiet, supplied: true, services: services, visit)
+                try visitOwned(root, selected: action, supplied: true, services: services, visit)
             } else {
                 let external = Self._isInput(action)
                 guard !inputOnly || external else { throw Self._notAnInput(action) }
-                try visitNetwork(for: action, quiet: quiet, supplied: external, scope: inputOnly ? .inputs : .all, services: services, visit)
+                try visitNetwork(for: action, supplied: external, scope: inputOnly ? .inputs : .all, services: services, visit)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }
@@ -978,24 +884,17 @@ struct SystemStepLayout: Sendable {
     var runners: [(key: [Int], steps: Set<Int>)] = []
     var answers: Set<Int> = []
     var exempt: Set<Int> = []
-    var holding: [Int] = []
-    var dependencies: [Int: [Int]] = [:]
-
     /// Only requested for a changing roster with a strong promise.
     var addresses: [_OwnedTurn?] = []
 
     static func owned<Root: _LinkedComposable>(_ root: Root, identifying: Bool) -> Self {
-        var holding: [Int] = []
         var addresses: [_OwnedTurn?] = []
         let count = root._turnSites { turn in
             guard let site = turn as? _OwnedTurn else { return }
             if identifying { site.record(in: &addresses) }
-            if Root._holdsActions(turn), holding.last != site.number {
-                holding.append(site.number)
-            }
         }
         if identifying { while addresses.count < count { addresses.append(nil) } }
-        return Self(count: count, holding: holding, addresses: addresses)
+        return Self(count: count, addresses: addresses)
     }
 }
 

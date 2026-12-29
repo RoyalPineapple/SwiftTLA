@@ -46,31 +46,23 @@ struct LinkedSource<Spec: SystemSpecification>: CollectedEnabledness {
     let demand = Locked<Demand?>(nil)
 
     struct Demand: Sendable {
-        enum Entry: Sendable {
-            case inputs
-            case result(MachineOutcome<Machine>, ChoiceScript.Run?)
-        }
         let recording = _TakenOutputs.recording
-        var entries: [Entry?] = []
+        private var entries: [(MachineOutcome<Machine>, ChoiceScript.Run?)?] = []
         var fronts: [(Int, Machine.Front)] = []
         var idle = false
 
         mutating func record(_ event: MachineOutcome<Machine>) {
-            entries.append(.result(event, ChoiceScript.current?.run.withLock { $0 }))
+            entries.append((event, ChoiceScript.current?.run.withLock { $0 }))
         }
 
-        mutating func consume(inputs: () throws -> Void, visit: (MachineOutcome<Machine>) throws -> Bool) throws {
+        mutating func consume(_ visit: (MachineOutcome<Machine>) throws -> Bool) throws {
             let script = ChoiceScript()
             for index in entries.indices {
-                guard let entry = entries[index] else { throw SystemMachineError.memberMismatch }
+                guard let (event, run) = entries[index] else { throw SystemMachineError.memberMismatch }
                 entries[index] = nil
-                switch entry {
-                case .inputs: try inputs()
-                case .result(let event, let run):
-                    if let run { script.run.withLock { $0 = run } }
-                    let more = try ChoiceScript.$current.withValue(run == nil ? nil : script) { try visit(event) }
-                    if !more { return }
-                }
+                if let run { script.run.withLock { $0 = run } }
+                let more = try ChoiceScript.$current.withValue(run == nil ? nil : script) { try visit(event) }
+                if !more { return }
             }
         }
     }

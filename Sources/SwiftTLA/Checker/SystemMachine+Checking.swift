@@ -763,14 +763,13 @@ extension SystemMachine: SystemMemberMachine {
         (member: self, requests: [])
     }
 
-    /// A message delivered to this system as a member, or a call from its holder: it does not wait for the system to be
-    /// quiet, as a plain member takes a message between two of its process steps. Only the app's own input waits.
+    /// The caller supplies one concrete binding, independent of the external input roster.
     public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root, selected: action, inputs: true, quiet: false, supplied: true,
+            try visitOwned(root, selected: action, inputs: true, supplied: true,
                            qualified: true, inputsOnly: true, services: services, visit)
         } else {
-            try visitNetwork(for: action, quiet: false, supplied: true, scope: .inputs, qualified: true, services: services, visit)
+            try visitNetwork(for: action, supplied: true, scope: .inputs, qualified: true, services: services, visit)
         }
     }
 

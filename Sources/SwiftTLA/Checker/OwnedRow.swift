@@ -54,7 +54,7 @@ extension SystemMachine {
         _ root: Root, exhaustive: Bool, reuse: OwnedReadinessReuse<Spec>? = nil
     ) throws -> _OwnedReadiness {
         var enabled: [_OwnedTurn] = []
-        try visitOwned(root, selected: nil, inputs: false, quiet: false, reuse: reuse,
+        try visitOwned(root, selected: nil, inputs: false, reuse: reuse,
                        exhaustive: exhaustive, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
         return _OwnedReadiness(turns: enabled)
     }
@@ -64,17 +64,15 @@ extension SystemMachine {
         _ root: Root, selected action: Action, inside: Int? = nil, reuse: OwnedReadinessReuse<Spec>? = nil
     ) throws -> Bool {
         var found = false
-        try visitOwned(root, selected: action, inside: inside, quiet: false, reuse: reuse,
+        try visitOwned(root, selected: action, inside: inside, reuse: reuse,
                        enabled: { _ in found = true }) { _ in true }
         return found
     }
 
-    /// The scheduler needs the result of holding sites before it can admit inputs.
-    /// When both groups are requested, the current roster determines which
-    /// group goes first. A family or a collection can have no held bindings.
+    /// Visit outside bindings first, then each declared turn in roster order.
     func visitOwned<Root: _LinkedComposable>(
         _ root: Root, selected: Action?, inside: Int? = nil, inputs: Bool = true,
-        quiet: Bool = true, supplied: Bool = false, qualified: Bool = false,
+        supplied: Bool = false, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
@@ -95,19 +93,17 @@ extension SystemMachine {
             }
         }
         let reporting = _TakenOutputs.recording
-        var busy = false
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfRow.stop }
         }
 
         func outcomes(_ action: Action?, turn: _OwnedTurn? = nil, ordinal: Int = 0,
-                      holds: Bool, requested: Bool, operation: (inout Root) throws -> Bool) throws {
+                      operation: (inout Root) throws -> Bool) throws {
             let number = turn?.number
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
-            let selectedScript = requested ? replay : nil
-            let bind = requested && services?.gateway != nil ? Root._bindServices : nil
-            try selectedScript?.beginRecordedAttempt()
-            let script = selectedScript ?? ChoiceScript()
+            let bind = services?.gateway != nil ? Root._bindServices : nil
+            try replay?.beginRecordedAttempt()
+            let script = replay ?? ChoiceScript()
             var ready = false
 
             func observe() throws {
@@ -116,7 +112,7 @@ extension SystemMachine {
             }
 
             func attempt() throws {
-                if requested, enabled == nil, let action { try yield(.attempt(action)) }
+                if enabled == nil, let action { try yield(.attempt(action)) }
             }
 
             func deliver(_ next: Root, reply: TransitionEffectObservation?, taken: [HandlerInvocation]?) throws {
@@ -126,12 +122,7 @@ extension SystemMachine {
                 let after = Self(owned: next, configuration: snapshot.configuration)
                 let moves = number == nil || SystemScheduling.isMove(
                     changed: after.snapshot != snapshot, said: !observations.isEmpty)
-                if holds && moves {
-                    busy = true
-                    if inputOnly { throw EndOfRow.stop }
-                }
-                guard requested else { return }
-                try selectedScript?.verifyRecordedAttempt()
+                try replay?.verifyRecordedAttempt()
                 var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, reply: reply, visible: moves)
                 if let taken {
                     step.receipt = TurnReceipt(taken: taken, inside: number, outputs: observations, reply: reply)
@@ -269,7 +260,7 @@ extension SystemMachine {
         }
 
         func outside() throws {
-            guard offerInputs, candidatesOnly || !quiet || !busy else { return }
+            guard offerInputs else { return }
             var ordinal = 0
             func input(_ input: Root._Input) throws {
                 // A selected input visits the same declaration-order roster
@@ -278,7 +269,7 @@ extension SystemMachine {
                 guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
-                try outcomes(action, ordinal: ordinal, holds: false, requested: true) { $0._apply(input) }
+                try outcomes(action, ordinal: ordinal) { $0._apply(input) }
             }
             try withIDPools {
                 if supplied, let value = selected as? Root._Input { try input(value) } else { try root._visitLinkedInputs(input) }
@@ -286,20 +277,14 @@ extension SystemMachine {
         }
 
         do {
-            // Own sites precede holding sites in the generated roster. Read its
-            // last descriptor before trying any binding. Only mixed, dynamic
-            // rows need to materialize the roster used by the live scheduler.
-            let orderMatters = offerInputs && !inputOnly && !candidatesOnly && quiet
-            let turns = orderMatters ? Root._fixedTurns ?? TurnRoster(root, fixed: nil).turns : nil
-            let first = candidatesOnly || !quiet || (orderMatters && turns?.last.map(Root._holdsActions) != true)
-            if first { try outside() }
-            if inputOnly && first { return }
+            try outside()
+            if inputOnly { return }
             func inspect(_ turn: Root._Turn) throws {
                 guard let site = turn as? _OwnedTurn else { throw SystemMachineError.memberMismatch }
                 // Idle is a question about the raw operation. Its role may
                 // have no public action and live reads need no step report.
                 if enabled != nil && selected == nil {
-                    try outcomes(nil, turn: site, holds: false, requested: true) {
+                    try outcomes(nil, turn: site) {
                         try $0._take(turn, includeStutters: true)
                     }
                     return
@@ -308,24 +293,14 @@ extension SystemMachine {
                     throw SystemMachineError.memberMismatch
                 }
                 guard inside == nil || inside == site.number else { return }
-                let requested = !inputOnly && (selected == nil || selected == action)
-                if candidatesOnly {
-                    if requested { try yield(.attempt(action)) }
-                    return
-                }
-                let holds = quiet && Root._holdsActions(turn)
-                guard requested || (offerInputs && holds) else { return }
-                if let replay, requested && !qualified && replay.expectedSite != site.number { return }
-                try outcomes(action, turn: site, holds: holds, requested: requested) {
+                guard selected == nil || selected == action else { return }
+                if candidatesOnly { try yield(.attempt(action)); return }
+                if let replay, !qualified && replay.expectedSite != site.number { return }
+                try outcomes(action, turn: site) {
                     try $0._take(turn, includeStutters: true)
                 }
             }
-            if let turns {
-                for turn in turns { try inspect(turn) }
-            } else {
-                try root._turns(inspect)
-            }
-            if !first { try outside() }
+            try root._turns(inspect)
         } catch EndOfRow.stop {}
     }
 }
@@ -333,7 +308,7 @@ extension SystemMachine {
 private enum EndOfRow: Error { case stop }
 
 /// One observation of the root. Give each child only the enabled turns below
-/// its role and copy ID. A silent enabled turn counts for idle, unlike busy.
+/// its role and copy ID. A silent enabled turn counts for idle.
 @_documentation(visibility: internal)
 public struct _OwnedReadiness {
     let turns: [_OwnedTurn]
