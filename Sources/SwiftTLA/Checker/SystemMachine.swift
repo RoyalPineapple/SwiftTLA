@@ -782,7 +782,7 @@ extension SystemMachine: LiveMachine {
     public typealias Output = Spec.Output
 
     /// Only the holder's own inputs can be sent from outside.
-    public static func _isInput(_ action: Action) -> Bool { (try? _systemFormalCall(for: action)) != nil }
+    public static func _isInput(_ action: Action) -> Bool { Spec._isInput(action) }
 
     public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
 

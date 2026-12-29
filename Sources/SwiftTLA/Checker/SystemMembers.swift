@@ -285,6 +285,8 @@ public protocol SystemSpecification: Sendable {
     static func _receive(_ response: any Sendable, address: LinkedReturnAddress, on model: inout Model) throws
     /// Enumerate outside inputs in declaration and domain order. An owner with none emits an empty visitor.
     static func _visitOwnerInputs(_ model: Model, pools: MemberIDPools, _ visit: (Action) throws -> Void) throws
+    /// Classify the typed action without evaluating its domain or rendering arguments.
+    static func _isInput(_ action: Action) -> Bool
     /// Check just an explicit external binding. Internal calls bypass external argument domains.
     static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool
     static func _ownerFinished(_ model: Model) -> Bool
