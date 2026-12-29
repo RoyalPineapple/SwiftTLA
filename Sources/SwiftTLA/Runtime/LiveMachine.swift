@@ -298,7 +298,7 @@ extension LiveExecution {
             guard let result = try attempt(position, admitted) else { continue }
             guard admitted else { throw MachineRunError.stillRunning(steps: committed) }
             try commit()
-            order = Scheduler.afterRunning(position, in: order)
+            order = AdmissionRules.afterRunning(position, in: order)
             return (position, result)
         }
         return nil

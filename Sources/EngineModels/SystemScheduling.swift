@@ -222,8 +222,7 @@ struct SystemScheduling {
     /// after the last one to run, `order[order.count - 1]`, taken cyclically.
     static func nextToRun(order: [Int], enabled: [Int], oldestFirst: Bool) -> Int {
         let queue = tryingOrder(order: order, oldestFirst: oldestFirst)
-        let candidates = queue.filter { step in enabled.contains(step) }
-        return candidates.isEmpty ? 0 : candidates[0]
+        return AdmissionRules.firstReady(enabled, in: queue)
     }
 
     /// Every inside step, in the order `nextToRun` tries them: the step it picks is the first enabled one. A running
@@ -237,11 +236,6 @@ struct SystemScheduling {
     /// the step that ran last, so a running model keeps that one number, not the whole order.
     static func roundRobinStep(last: Int, offset: Int, count: Int) -> Int {
         (last + offset) % count + 1
-    }
-
-    /// `order` after `step` ran: it moves to the end, and the others keep their order.
-    static func afterRunning(_ step: Int, in order: [Int]) -> [Int] {
-        order.filter { other in other != step } + [step]
     }
 
     // MARK: The decisions of a running model
@@ -426,7 +420,7 @@ struct SystemScheduling {
                         ? overtaken[step - 1] + 1 : overtaken[step - 1])
             }
             : overtaken
-        order = Self.afterRunning(chosen, in: order)
+        order = AdmissionRules.afterRunning(chosen, in: order)
         ran = chosen
         if chosen > wires {
             let process = chosen - wires - 1

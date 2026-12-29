@@ -52,17 +52,6 @@ struct Scheduler {
         order.filter { turn in present.contains(turn) } + present.filter { turn in !order.contains(turn) }
     }
 
-    /// The first turn of `order` that is ready, or zero when none is.
-    static func next(of ready: [Int], in order: [Int]) -> Int {
-        let candidates = order.filter { turn in ready.contains(turn) }
-        return candidates.isEmpty ? 0 : candidates[0]
-    }
-
-    /// `order` after `turn` ran: it moves to the back, and the others keep their places.
-    static func afterRunning(_ turn: Int, in order: [Int]) -> [Int] {
-        order.filter { other in other != turn } + [turn]
-    }
-
     enum Wake: String, CaseIterable, Sendable {
         case launch, keep, park
     }
@@ -118,11 +107,11 @@ struct Scheduler {
     @Fair @Action mutating func pick() throws {
         try #when(!ready.isEmpty)
         let offered = readyInReadingOrder
-        let chosen = Self.next(of: offered, in: order)
+        let chosen = AdmissionRules.firstReady(offered, in: order)
         overtaken = (1..<count + 1).map { turn in
             turn == chosen ? 0 : (ready.contains(turn) ? overtaken[turn - 1] + 1 : overtaken[turn - 1])
         }
-        order = Self.afterRunning(chosen, in: order)
+        order = AdmissionRules.afterRunning(chosen, in: order)
         ran = chosen
     }
 

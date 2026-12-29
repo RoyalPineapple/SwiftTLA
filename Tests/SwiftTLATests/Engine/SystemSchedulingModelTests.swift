@@ -421,6 +421,12 @@ struct SystemSchedulingModelTests {
     func choiceIsTheRule(count: Int) {
         let subsets = (0..<(1 << count)).map { bits in (1...count).filter { bits & (1 << ($0 - 1)) != 0 } }
         for order in Self.permutations(count) {
+            for index in order.indices {
+                var expected = order
+                let turn = expected.remove(at: index)
+                expected.append(turn)
+                #expect(SwiftTLA.AdmissionRules.afterRunning(turn, in: order) == expected)
+            }
             for enabled in subsets {
                 // Oldest first: the enabled step earliest in the order.
                 let oldest = order.first { enabled.contains($0) } ?? 0

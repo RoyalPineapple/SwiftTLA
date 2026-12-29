@@ -7,6 +7,6 @@ struct SchedulerTLCTests {
     func agreesWithTLC() throws {
         let scenario = CheckRequest<SwiftTLAEngineModels.Scheduler>("Scheduler", configuration: .init(count: 3),
             checking: Set(SwiftTLAEngineModels.Scheduler.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "Scheduler", id: "scheduler")
+        try compareEngineWithTLC(scenario, declaration: "Scheduler", id: "scheduler", importing: ["AdmissionRules"])
     }
 }

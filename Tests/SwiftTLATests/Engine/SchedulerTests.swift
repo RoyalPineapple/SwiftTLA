@@ -95,7 +95,7 @@ struct SchedulerTests {
         let starved = Self.timesTRan(rounds: 20, pick: { ready, present in
             let number = { (turn: Turn) in present.firstIndex(of: turn)! + 1 }
             let chosen = SystemScheduling.nextToRun(order: positions, enabled: ready.map(number), oldestFirst: true)
-            positions = SystemScheduling.afterRunning(chosen, in: positions)
+            positions = SwiftTLA.AdmissionRules.afterRunning(chosen, in: positions)
             return present[chosen - 1]
         }, leave: { _ in })
         #expect(starved == 0)
@@ -105,8 +105,8 @@ struct SchedulerTests {
         let served = Self.timesTRan(rounds: 20, pick: { ready, present in
             let numbers = ready.map(\.rawValue)
             order = Rule.reconcile(present.map(\.rawValue), in: order)
-            let chosen = Rule.next(of: numbers, in: order)
-            order = Rule.afterRunning(chosen, in: order)
+            let chosen = SwiftTLA.AdmissionRules.firstReady(numbers, in: order)
+            order = SwiftTLA.AdmissionRules.afterRunning(chosen, in: order)
             return Turn(rawValue: chosen)!
         }, leave: { _ in })
         #expect(served == 20)
@@ -157,8 +157,8 @@ struct SchedulerTests {
         var order: [Int] = []
         let pick = { (ready: [Int]) -> Int in
             order = Rule.reconcile([1, 2], in: order)
-            let chosen = Rule.next(of: ready, in: order)
-            order = Rule.afterRunning(chosen, in: order)
+            let chosen = SwiftTLA.AdmissionRules.firstReady(ready, in: order)
+            order = SwiftTLA.AdmissionRules.afterRunning(chosen, in: order)
             return chosen
         }
         #expect(Self.timesServed(pokes: 1000, pick: pick, startOfInput: { order = [] }) == 0)
