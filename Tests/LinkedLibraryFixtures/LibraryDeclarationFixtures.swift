@@ -4,8 +4,12 @@ import SwiftTLAMacros
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
+          ParameterlessGeneratedModel, UnconfiguredActorMachine, ConfiguredActorMachine, _PublicActionChecking,
+          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine, _HeldMachine,
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          names: named(init), named(_heldFields))
 private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
 
 @PortModel
