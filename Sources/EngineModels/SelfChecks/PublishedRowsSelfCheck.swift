@@ -91,7 +91,7 @@ struct PublishedRowsSelfCheck {
         case .initialStates, .expand, .checkConstraint, .reachability, .invariants, .lookUpIdentity,
              .findings, .fairness, .temporalClaim, .temporalVerdict: break
         case .probeStop, .finished, .probeTemporal, .temporal, .skipped,
-             .found, .finding, .stopped, .noInitialStates: fault = true
+             .evaluate, .trigger, .analysis, .found, .finding, .stopped, .noInitialStates: fault = true
         }
     }
 

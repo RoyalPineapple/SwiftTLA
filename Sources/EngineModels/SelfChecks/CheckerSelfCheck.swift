@@ -229,7 +229,7 @@ struct CheckerSelfCheck {
         case .noInitialStates: noInitialStates = true
         case .checkerBug: bug = true
         // The graphs have no temporal claims, so the Checker has nothing to ask about them.
-        case .fairness, .temporalClaim, .temporalVerdict: bug = true
+        case .fairness, .temporalClaim, .temporalVerdict, .evaluate, .trigger, .analysis: bug = true
         }
     }
 

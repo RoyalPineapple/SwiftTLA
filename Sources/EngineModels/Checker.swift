@@ -37,6 +37,9 @@ struct Checker {
         /// The temporal check's questions for the outer edge, and its answer for each claim.
         case fairness(graph: StateGraph)
         case temporalClaim(number: ClaimID)
+        case evaluate(index: Int, on: StateSet, safety: Bool)
+        case trigger(index: Int, on: StateSet)
+        case analysis(result: TemporalResult)
         case temporalVerdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
         /// The verdict. When broken, its trace is the lead's: `Findings.lead` or `Findings.leadStop`.
         case verdict(verdict: Verdict, goals: GoalReport)
@@ -62,6 +65,7 @@ struct Checker {
     @Owned private(set) var explore: Explore
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
+    @Owned private(set) var judge = TemporalJudge()
     /// Zero is idle. A positive claim awaits judgment and a negative one awaits confirmation.
     private(set) var claim = 0
     /// Direct @Always members at the claim root can break on an observed finite arrival.
@@ -119,7 +123,7 @@ struct Checker {
     }
 
     @Action mutating func start() throws {
-        try #when(temporalHasGraph)
+        try #when(temporalHasGraph && judge.phase == .idle)
         try explore.start()
     }
     @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
@@ -173,11 +177,47 @@ struct Checker {
         try explore.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout)
     }
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
+
+    /// A completed exploration asks its next claim. Standalone graph clients enter
+    /// the identical protocol on an idle checker, with no subject to explore.
+    @Action mutating func analyze(
+        @In([TemporalGraph(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]),
+                           fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [1], actionRanks: [1])]) input: TemporalGraph,
+        @In(Set<[TemporalClause]>([[TemporalClause(kind: .eventually, children: 0)]])) formula: [TemporalClause],
+        @In([false, true]) safetyPrefixes: Bool, @In([false, true]) fairnessAvailable: Bool
+    ) throws {
+        try #when(judge.phase == .idle && !formula.isEmpty)
+        try #when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
+                  || (temporalClaims == 0 && explore.phase == .idle && retainGraph))
+        judge.judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
+    }
+
+    @Action mutating func observedLeaf(
+        @In([TemporalNode(kind: .eventually, children: 0, states: [true], moves: [], trigger: [])]) node: TemporalNode
+    ) throws {
+        try judge.evaluated(node)
+    }
+
+    @Action mutating func observedPrefix(@In([Trace(path: [], loop: [], edges: [])]) prefix: Trace) throws {
+        try judge.collected(prefix: prefix)
+    }
+
+    /// The subject supplies typed predicates, and translates the selected trace
+    /// back to the original physical slots before independent confirmation.
+    @Outputs(of: \Self.judge)
+    private mutating func analyzed(_ output: TemporalJudge.Output) {
+        switch output {
+        case .evaluate(let index, let mask, let safety): outputs.evaluate(index: index, on: mask, safety: safety)
+        case .trigger(let index, let mask): outputs.trigger(index: index, on: mask)
+        case .answer(let result): outputs.analysis(result: result)
+        }
+    }
+
     /// A finite safety answer has no loop and no implicit stutter. A boundary receipt
     /// identifies the observed final move, which has no concrete slot in the retained row.
     @Action mutating func checkedPrefix(@In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [], edges: [])]) trace: Trace,
                                         @In(0...3) boundary: Int) throws {
-        try #when(claim > 0 && claim <= acceptsFinite.count)
+        try #when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle)
         try #when(acceptsFinite[claim - 1])
         try #when(trace.loop.isEmpty
             && ((boundary > 0 && boundary == boundaryVisit[claim - 1]
@@ -204,7 +244,7 @@ struct Checker {
     @Action mutating func judged(@In([TemporalStatus.satisfied, TemporalStatus.violated, TemporalStatus.vacuous,
                                       TemporalStatus.unavailable]) status: TemporalStatus,
                                  @In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [1], edges: [0])]) trace: Trace) throws {
-        try #when(claim > 0)
+        try #when(claim > 0 && judge.phase == .idle)
         try #when(boundaryVisit.isEmpty || boundaryVisit[claim - 1] == 0)
         try #when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
                    && graph.initial.contains(trace.path[0])

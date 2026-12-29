@@ -8,7 +8,6 @@ import SwiftTLAMacros
 struct LiveClaimsSelfCheck {
     let withholdConfirmation: Bool
     @Owned private(set) var checker: Checker
-    @Owned private(set) var judge = TemporalJudge()
 
     // The first ten author actions close the row. The next seals it. The judge then takes its own internal steps.
     private(set) var turn = 0
@@ -68,12 +67,12 @@ struct LiveClaimsSelfCheck {
         } else if turn == 11 || turn == 14 {
             let fairness = Fairness(strong: [false], takes: [true], enabled: [true])
             let input = TemporalGraph(graph: offered, fairness: fairness, stateRanks: [1], actionRanks: [2, 1])
-            judge.judge(input: input, formula: [TemporalClause(kind: .eventually, children: 0)],
+            try checker.analyze(input: input, formula: [TemporalClause(kind: .eventually, children: 0)],
                         safetyPrefixes: false, fairnessAvailable: true)
             requested = false
             answered = false
         } else if turn == 12 || turn == 15 {
-            try judge.evaluated(TemporalNode(kind: .eventually, children: 0, states: [claim == 1], moves: [], trigger: []))
+            try checker.observedLeaf(node: TemporalNode(kind: .eventually, children: 0, states: [claim == 1], moves: [], trigger: []))
         } else if turn == 13 || turn == 16 {
             try checker.judged(status: status, trace: trace)
         } else {
@@ -83,27 +82,21 @@ struct LiveClaimsSelfCheck {
         turn += 1
     }
 
-    @Outputs(of: \Self.judge)
-    private mutating func receive(_ output: TemporalJudge.Output) {
+    @Outputs(of: \Self.checker)
+    private mutating func observe(_ output: Checker.Output) {
         switch output {
         case .evaluate(let index, let mask, let safety):
             fault = fault || requested || answered || index != 1 || mask.members != [true] || safety
             requested = true
         case .trigger:
             fault = true
-        case .answer(let reply):
+        case .analysis(let reply):
             fault = fault || !requested || answered
                 || !((claim == 1 && reply.status == .satisfied && reply.trace == emptyTrace)
                      || (claim == 2 && reply.status == .violated && reply.trace == expected))
             status = reply.status
             trace = reply.trace
             answered = true
-        }
-    }
-
-    @Outputs(of: \Self.checker)
-    private mutating func observe(_ output: Checker.Output) {
-        switch output {
         case .initialStates: record(publications == 0)
         case .checkConstraint: record(publications == 1)
         case .reachability: record(publications == 2)
