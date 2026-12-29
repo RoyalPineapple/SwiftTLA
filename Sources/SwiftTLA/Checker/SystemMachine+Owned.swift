@@ -41,10 +41,8 @@ extension SystemMachine {
         // A newly inserted copy has already run its own initializer. Bind
         // those exact values and empty endpoints without enumerating starts.
         let context = SystemModels(members: [], configuration: configuration, supplied: Spec._bindings)
-        let members = try Spec.store(model, into: context)
-        let queues = Self.wires(for: members).map { $0.empty() }
-        let owner = try Spec.updatedOwner(NetworkOwner(model), members, configuration, queues: queues)
-        return Self(members: members, configuration: configuration, owner: owner)
+        let members = try Self.installingDrivers(in: Spec.store(model, into: context), from: nil)
+        return try Self(loading: SystemModels(members: members, configuration: configuration, owner: NetworkOwner(model)))
     }
 }
 

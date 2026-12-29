@@ -75,12 +75,13 @@ extension SystemMachine {
         var byOwnerChoice: [[Self]] = []
         try ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
             let members = zip(starts, taken).map { $0[$1] }
-            let queues = Self.wires(for: members).map { $0.empty() }
-            let parts = SystemModels(members: members, configuration: carried)
-            for (index, model) in try Spec._networkRoots(parts).enumerated() {
+            let roots = try Spec._networkRoots(SystemModels(members: members, configuration: carried))
+            guard !roots.isEmpty else { return }
+            let installed = try Self.installingDrivers(in: members, from: nil)
+            for (index, model) in roots.enumerated() {
                 if index == byOwnerChoice.count { byOwnerChoice.append([]) }
-                let owner = try Spec.updatedOwner(NetworkOwner(model), members, carried, queues: queues)
-                byOwnerChoice[index].append(Self(members: members, configuration: carried, owner: owner))
+                let parts = SystemModels(members: installed, configuration: carried, owner: NetworkOwner(model))
+                byOwnerChoice[index].append(try Self(loading: parts))
             }
         }
         let result = byOwnerChoice.flatMap { $0 }

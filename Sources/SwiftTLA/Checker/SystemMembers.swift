@@ -799,18 +799,18 @@ public struct SystemMemberState: Hashable, Sendable {
     /// Reuse an installed driver by role and ID. A process can change its
     /// receiver without consuming either FIFO. A new copy starts empty.
     mutating func installDrivers<Spec: SystemSpecification>(
-        at box: Int, from before: Self, on layout: @autoclosure () -> SystemRoutes<Spec>
+        at box: Int, from before: Self?, on layout: @autoclosure () -> SystemRoutes<Spec>
     ) throws {
         func bind(_ subject: any SystemMemberMachine, copy: Int?) throws -> (any PhysicalDriver)? {
-            if let current = before.driver(for: copy) { return try current.replacingReceiver(subject) }
+            if let current = before?.driver(for: copy) { return try current.replacingReceiver(subject) }
             let routes = layout()
             return try routes.receiver(for: box, copy: copy)?.start(subject, with: routes.wires)
         }
         if let base {
-            if driver == nil { driver = try bind(base, copy: nil) }
+            if before == nil || driver == nil { driver = try bind(base, copy: nil) }
             return
         }
-        for index in copies.indices where copies[index].driver == nil {
+        for index in copies.indices where before == nil || copies[index].driver == nil {
             copies[index].driver = try bind(copies[index].machine, copy: copies[index].number)
         }
     }
@@ -1716,14 +1716,12 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
-    private typealias Make = @Sendable (Int) -> any WireMailbox
     typealias Post = @Sendable (any PhysicalDriver, TransitionEffectObservation) throws -> any PhysicalDriver
     typealias Install = @Sendable (any SystemMemberMachine, Int, Int) throws -> any PhysicalDriver
     private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
     private typealias Deliver = @Sendable (Self, SystemModels, ReceiverDemand,
                                           ServiceCalls?, SystemBoxVisitor) throws -> Void
 
-    private let make: Make
     let post: Post
     let install: Install
     private let label: Label
@@ -1734,9 +1732,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     private static func publications<M: Model>(
         of _: M.Type, reply: @escaping @Sendable (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         receive: (@Sendable (SystemModels, M.Output, ReceiverDemand, ServiceCalls?, SystemBoxVisitor) throws -> Void)? = nil
-    ) -> (Make, Post, Label, Deliver) {
+    ) -> (Post, Label, Deliver) {
         typealias Outbox = Mailbox<Driver<M>.Publication>
-        let make: Make = { Outbox(capacity: $0) }
         let post: Post = { physical, message in
             guard var driver = physical as? Driver<M>, message.address == nil,
                   driver.receiver._swiftTLAOutputs._said.isEmpty else { throw SystemMachineError.memberMismatch }
@@ -1786,13 +1783,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 try visit(.step(step))
             }
         }
-        return (make, post, label, deliver)
+        return (post, label, deliver)
     }
 
     /// Opposite FIFO of this physical receiver, if it has both directions.
     var counterpart: Int?
-
-    func empty() -> any WireMailbox { make(capacity) }
 
     func start(_ subject: any SystemMemberMachine, with wires: [Self]) throws -> any PhysicalDriver {
         let other = counterpart.map { wires[$0].capacity } ?? 0
@@ -1894,7 +1889,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
-        (make, post, label, deliver) = Self.publications(of: receiver, reply: reply)
+        (post, label, deliver) = Self.publications(of: receiver, reply: reply)
     }
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
@@ -1909,7 +1904,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) where Receiver.SystemModel == M {
         self.sender = sender
         self.port = copy == nil ? port : nil
-        make = { Mailbox<Driver<M>.Request>(capacity: $0) }
         install = Driver<M>.install
         post = { physical, message in
             let sent = try LinkedDoorSend.action(message, as: Receiver.Action.self)
@@ -1983,7 +1977,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         install = Driver<M>.install
-        (make, post, label, deliver) = Self.publications(of: receiver, reply: reply) { models, output, demand, services, visit in
+        (post, label, deliver) = Self.publications(of: receiver, reply: reply) { models, output, demand, services, visit in
             try Spec.visitOwn(models, receiving: demand, services: services, {
                 if _TakenOutputs.observer != nil {
                     _TakenOutputs.record(M._Outputs._observation(output), from: Spec.members[sender].role,

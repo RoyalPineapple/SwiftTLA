@@ -30,8 +30,9 @@ struct SystemFollowsSchedulingModelTests {
 
     /// The box that takes the system's inside step `number`, and its steps, before the system admits the messages they
     /// send: the receiver's steps for the message at the front of a wire, or a member's own inside steps.
-    private static func insideSteps<Spec: SystemSpecification>(_ system: SystemMachine<Spec>, _ number: Int, outbox target: Int?) throws
-        -> [SystemBoxStep] {
+    private static func insideSteps<Spec: SystemSpecification>(
+        _ system: SystemMachine<Spec>, _ number: Int, outbox target: Int?, empty: [any WireMailbox]
+    ) throws -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
             var models = system.snapshot.models
@@ -40,7 +41,7 @@ struct SystemFollowsSchedulingModelTests {
             // independently decides whether the real queue has room. Preserve
             // the front input, all other queues and the receiver's own state.
             if let target, models.queues[target].count > 0 {
-                models.queues[target] = Spec.wires[target].empty()
+                models.queues[target] = empty[target]
                 let owner = try Spec.updatedOwner(system.snapshot.owner, models.members, models.configuration, queues: models.queues)
                 models = SystemMachine<Spec>(members: models.members, configuration: models.configuration,
                                              owner: owner, leases: models.leases).snapshot.models
@@ -71,7 +72,9 @@ struct SystemFollowsSchedulingModelTests {
     /// (zero: none).
     private static func answers<Spec: SystemSpecification>(_ system: SystemMachine<Spec>) throws
         -> [(taken: Bool, reply: Int)] {
-        let empty = Spec.wires.map { $0.empty() }
+        let cleared = try SystemMachine<Spec>.installingDrivers(in: system.snapshot.members, from: nil)
+        let empty = Spec.queues(cleared)
+        let routes = system.shape(for: cleared).routes
         return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
             let target: Int?
             if number <= Spec.wires.count, Spec.wires[number - 1].carried != nil {
@@ -82,14 +85,10 @@ struct SystemFollowsSchedulingModelTests {
             } else {
                 target = nil
             }
-            let taken = try insideSteps(system, number, outbox: target)
+            let taken = try insideSteps(system, number, outbox: target, empty: empty)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
             var leases = system.snapshot.leases
-            let owner = try Spec.updatedOwner(system.snapshot.owner, system.snapshot.members, system.snapshot.configuration,
-                                              queues: empty)
-            let cleared = SystemMachine<Spec>(members: system.snapshot.members, configuration: system.snapshot.configuration, owner: owner)
-            var members = cleared.snapshot.members
-            let routes = cleared.shape(for: members).routes
+            var members = cleared
             _ = try Spec.route(taken.first?.requests ?? [], into: &members, routes: routes, leases: &leases)
             var sent = Spec.queues(members).map(\.count)
             if let step = taken.first, let target {

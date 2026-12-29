@@ -315,6 +315,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         snapshot = SystemSnapshot(Spec.self, owner: owner, transport: storage)
     }
 
+    /// Bind the owner to the installed drivers after a start, restoration or turn.
+    init(loading parts: SystemModels) throws {
+        self.init(members: parts.members, configuration: parts.configuration,
+                  owner: try NetworkOwner(Spec.load(parts)), leases: parts.leases)
+    }
+
     /// The model's own Configuration.
     public var configuration: Spec.Configuration {
         // `initialMachines(configuration:)` stores a `Spec.Configuration`, and every step keeps it.
@@ -425,17 +431,21 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return wires
     }
 
-    func restoring(_ owner: NetworkOwner, members: [SystemMemberState], from before: [SystemMemberState]) throws -> Self {
+    /// One installation per recipient, even when both directions are present.
+    /// At a start there is no previous roster. Restoration keeps existing FIFOs.
+    static func installingDrivers(in members: [SystemMemberState], from before: [SystemMemberState]?) throws -> [SystemMemberState] {
         var parts = members
-        // Only a new recipient needs the expanded roster. All fresh copies
-        // installed by this restoration share the same binding.
         lazy var routes = SystemRoutes<Spec>(members)
         for (box, role) in Spec.members.enumerated() where role.isLinked {
-            try parts[box].installDrivers(at: box, from: before[box], on: routes)
+            try parts[box].installDrivers(at: box, from: before?[box], on: routes)
         }
-        let candidate = SystemModels(members: parts, configuration: snapshot.configuration, owner: owner)
-        return try Self(members: parts, configuration: snapshot.configuration, owner: NetworkOwner(Spec.load(candidate)),
-                        leases: snapshot.leases)
+        return parts
+    }
+
+    func restoring(_ owner: NetworkOwner, members: [SystemMemberState], from before: [SystemMemberState]) throws -> Self {
+        let parts = try Self.installingDrivers(in: members, from: before)
+        return try Self(loading: SystemModels(members: parts, configuration: snapshot.configuration, owner: owner,
+                                             leases: snapshot.leases))
     }
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
@@ -658,10 +668,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }
-        let candidate = SystemModels(members: members, configuration: snapshot.configuration, owner: settled.owner ?? snapshot.owner)
-        let owner = try NetworkOwner(Spec.load(candidate))
-        let next = Self(members: members, configuration: snapshot.configuration, owner: owner, leases: leases)
-        return (next, routed.outputs, routed.posts)
+        let parts = SystemModels(members: members, configuration: snapshot.configuration, owner: settled.owner ?? snapshot.owner, leases: leases)
+        return try (Self(loading: parts), routed.outputs, routed.posts)
     }
 
     // MARK: Running
