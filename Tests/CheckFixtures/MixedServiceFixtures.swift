@@ -24,3 +24,20 @@ struct MixedServiceOwner {
         try $service.send(.refresh)
     }
 }
+
+/// The process stays at its wait after an answer. The queue makes this
+/// exercise the live network with an actual gateway on the owner.
+@TLAModel
+struct QueuedPoll {
+    protocol Gate: Sendable { func wait() async }
+    @Service @Fair var gate: any Gate
+    @Linked(capacity: 1) var receiver = MixedService()
+
+    @Action mutating func refresh() throws {
+        try $receiver.send(.refresh)
+    }
+
+    @Process private mutating func run() async throws {
+        while true { await gate.wait() }
+    }
+}

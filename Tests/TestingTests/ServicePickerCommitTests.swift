@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLA
 import Testing
 
@@ -27,6 +28,32 @@ struct ServicePickerCommitTests {
         #expect(try left.answer(site: "pay") { _ in 0 } == 5)
         #expect(try left.answer(site: "refund") { _ in 0 } == 2)
         #expect(try right.answer(site: "pay") { _ in 0 } == 3)
+    }
+
+    @Test func aReplyIsConsumedOnceEvenWhenTheNetworkIsUnchanged() throws {
+        struct Gateway: QueuedPoll.Services { func wait() async {} }
+        let calls = ServiceCalls(gateway: Gateway())
+        var machine = try QueuedPoll.Interleaving.makeMachine()
+        let initial = machine.snapshot
+        var seed = Seed()
+        let picker = ChoicePicker(using: &seed)
+        var committed = 0
+        func settle() throws {
+            try MachineRun.run(&machine, input: nil, committed: &committed, services: calls, picking: picker) { _, _ in }
+        }
+        try settle()
+        #expect(committed == 0)
+        for count in 1...2 {
+            let questions = calls.takeQuestions()
+            try #require(questions.count == 1)
+            let question = questions[0]
+            try #require(calls.give((), for: question))
+            try settle()
+            #expect(committed == count)
+            #expect(machine.snapshot == initial)
+            #expect(!calls.give((), for: question))
+        }
+        #expect(calls.takeQuestions().count == 1)
     }
 
     private struct Seed: RandomNumberGenerator {

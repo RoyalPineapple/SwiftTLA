@@ -174,23 +174,32 @@ struct MachineRun<Machine: LiveMachine> {
         if changing { schedule.reconcile(roster.addresses) }
         return try execution.next(count: roster.count, order: &schedule.positions, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
+            var consumed: Set<String> = []
             func choose() throws -> MachineStep<Machine>? {
                 try _AuthoredAssertions.$live.withValue(true) {
                     try Self.pick(using: picker) { accept in
                         try machine.visitSite(number, for: nil, services: services) { event in
                             guard case .step(let move) = event, move.visible else { return true }
+                            let replies = services?.completionSites ?? []
                             guard SystemScheduling.isMove(changed: move.successor.snapshot != machine.snapshot,
-                                                          said: services?.readCompletion == true || !move.outputs.isEmpty) else { return true }
+                                                          said: !replies.isEmpty || !move.outputs.isEmpty) else { return true }
                             guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
-                            return try accept(move)
+                            let more = try accept(move)
+                            consumed = replies
+                            return more
                         }
                     }
                 }
             }
             do {
-                let (move, replies) = try services?.reading(number, choose) ?? (choose(), [])
+                let move: MachineStep<Machine>?
+                if let services {
+                    move = try services.reading(number, choose).0
+                } else {
+                    move = try choose()
+                }
                 guard let move else { return nil }
-                services?.taken(replies)
+                services?.taken(consumed)
                 return (move.successor, move.outputs)
             } catch let failure as MachineActionEvaluationFailure<Machine.Action> { throw failure.reason }
         }

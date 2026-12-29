@@ -240,8 +240,13 @@ public final class ServiceCalls: Sendable {
         return try (body(), state.withLock(\.read))
     }
 
-    /// Reading a saved completion counts as a move, even with no visible write.
-    var readCompletion: Bool { state.withLock { !$0.read.isEmpty } }
+    /// A site can try several family bindings. Only reads by the binding
+    /// that actually commits are consumed, even when it makes no visible write.
+    func beginBinding() {
+        state.withLock { $0.read.removeAll(keepingCapacity: true) }
+    }
+
+    var completionSites: Set<String> { state.withLock(\.read) }
 
     func taken(_ replies: Set<String>) {
         guard !replies.isEmpty else { return }

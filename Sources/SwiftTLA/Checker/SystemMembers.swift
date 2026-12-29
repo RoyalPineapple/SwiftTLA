@@ -414,6 +414,7 @@ extension SystemSpecification {
     }
 
     static func takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws {
+        services?.beginBinding()
         var moved = false
         if _AuthoredAssertions.live {
             moved = try _takeOwnerTurn(turn, on: &model, services: services)

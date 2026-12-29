@@ -240,7 +240,9 @@ extension SwiftEmitter {
             // The checked destinations decide whether this turn can stutter. A
             // turn that advances needs no copy of the value it is about to edit.
             var before = "", unchanged = ""
-            if step.canStay {
+            // Completing a service request is a physical occurrence, including
+            // an unchanged answer or modeled error at the same process position.
+            if step.canStay && !turn.isServiceReply {
                 var same = ["!_includeStutters", "_to == \(here)"]
                 if writes.isEmpty, !model.surface.memberSteps.contains(method),
                    let authored, let written = authored.writtenFields[method],
