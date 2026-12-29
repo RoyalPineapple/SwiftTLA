@@ -35,8 +35,9 @@ struct ServiceClaimSelectionTests {
         let waiting = try run.take(machine)
         #expect(waiting == nil)
         #expect(run.taken == 0)
-        run.held.remove(1)
-        #expect(throws: ReplyProbe.Fault.replayed) { try run.take(machine) }
+        var ready = MachineRun<ReplyProbe>()
+        #expect(throws: ReplyProbe.Fault.replayed) { try ready.take(machine) }
+        #expect(ready.taken == 0)
     }
 
     @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")
