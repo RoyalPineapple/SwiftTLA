@@ -17,7 +17,7 @@ enum OrderedIntSourceWitness {
 
     /// Compares the parser's reading of one model in a source file with this witness.
     static func verify(source: String, declarationNamed name: String,
-                       linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
+                       shared: [String: DeclSyntax] = [:]) throws {
         let file = Parser.parse(source: source)
         guard let model = file.statements.lazy.compactMap({ $0.item.as(StructDeclSyntax.self) })
             .first(where: { $0.name.text == name }) else {
@@ -26,7 +26,11 @@ enum OrderedIntSourceWitness {
         let processes = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .filter { structAttribute("Process", in: $0.attributes) != nil }
         if processes.isEmpty {
-            let parsed = try CompiledModel(source: source, declarationNamed: name, linked: linked).parsedSpecification
+            let parsed = try LinkedDeclarations.$sourceDeclarations.withValue(shared.mapValues { .source($0.trimmedDescription) }) {
+                try LinkedDeclarations.$targetSyntax.withValue(shared) {
+                    try CompiledModel(declaration: model).parsedSpecification
+                }
+            }
             try verifyStruct(model, parsed: parsed)
         } else {
             let result = Gate.check(declaration: model)

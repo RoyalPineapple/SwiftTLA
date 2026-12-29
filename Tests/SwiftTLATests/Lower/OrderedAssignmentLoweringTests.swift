@@ -5,6 +5,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import SwiftTLADeclarationExpansion
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
@@ -88,9 +89,15 @@ struct OrderedAssignmentLoweringTests {
     func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
-        var linked = TLAStandardLibrary.linked
-        if name == "ExplorationControl" { linked.append(SwiftTLA.ExplorationOutcome.self) }
-        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, linked: linked)
+        var shared: [String: DeclSyntax] = [:]
+        if name == "ExplorationControl" {
+            let peers = root.appendingPathComponent("Sources/EngineModels/EngineGraphs.swift")
+            let file = Parser.parse(source: try String(contentsOf: peers, encoding: .utf8))
+            let outcome = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+                .first { $0.name.text == "ExplorationOutcome" })
+            shared[outcome.name.text] = sharedSyntax(of: outcome)
+        }
+        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, shared: shared)
     }
 
     @Test("The struct witness rejects changed initializers, ordered writes and one-based operands")
