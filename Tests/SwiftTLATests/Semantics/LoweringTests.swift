@@ -78,7 +78,8 @@ struct LoweringTests {
 
     private func compare<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, configuration: Spec.Configuration,
-        shared: Bool, capacity: Int, labels: [SystemMachine<Spec>.Action: Int],
+        shared: Bool, capacity: Int, completion: SystemMachine<Spec>.Property?,
+        labels: [SystemMachine<Spec>.Action: Int],
         read: (Spec.Model) throws -> Row
     ) throws where SystemMachine<Spec>.Property: CaseIterable {
         typealias M = SystemMachine<Spec>
@@ -88,7 +89,11 @@ struct LoweringTests {
             Issue.record("\(report)")
             return
         }
-        let count = shared ? (capacity == 1 ? 15 : 17) : 16
+        if let completion {
+            try #require(report.propertyResults[completion]?.observed == .satisfied)
+        }
+        let external = completion == nil
+        let count = external ? 15 : (shared ? (capacity == 1 ? 15 : 17) : 16)
         try #require(graph.states.count == count)
         try #require(graph.initialStates.count == 1)
         let initial = try #require(graph.initialStates.first)
@@ -101,7 +106,11 @@ struct LoweringTests {
             let from = try read(M(snapshot: source)._systemModelForStep())
             distinct.insert(from)
             try #require(from.desks.flatMap(\.replies).allSatisfy { (1...2).contains($0.ticket) })
-            let wanted = from.wanted(shared: shared, capacity: capacity)
+            var wanted = from.wanted(shared: shared, capacity: capacity)
+            // Only the open model gives moving owned turns priority over external requests.
+            if external && (wanted[3] != nil || wanted[4] != nil) {
+                wanted = wanted.filter { $0.key == 3 || $0.key == 4 }
+            }
             var seen: [Int: Row] = [:]
             for edge in transitions[source] ?? [] {
                 let symbol = try #require(labels[edge.action])
@@ -119,8 +128,30 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func onePhysicalFIFO(_ capacity: Int) throws {
+        try compare(SharedClients.Machine.self, configuration: .init(capacity: capacity),
+            shared: true, capacity: capacity, completion: .completed, labels: [
+                ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_desk(._inside_self(.deliver))): 3, ._inside_self(.accept): 5
+            ]) { model in
+                Row(clients: [model.system.first, model.system.second], desks: [try Desk(model.system.desk, capacity: capacity)])
+            }
+    }
+
+    @Test(arguments: [1, 2])
+    func twoIndependentFIFOs(_ capacity: Int) throws {
+        try compare(SeparateClients.Machine.self, configuration: .init(capacity: capacity),
+            shared: false, capacity: capacity, completion: .completed, labels: [
+                ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_left(._inside_self(.deliver))): 3,
+                ._inside_system(._inside_right(._inside_self(.deliver))): 4, ._inside_self(.acceptLeft): 5, ._inside_self(.acceptRight): 6
+            ]) { model in
+                Row(clients: [model.system.first, model.system.second],
+                    desks: try [model.system.left, model.system.right].map { try Desk($0, capacity: capacity) })
+            }
+    }
+
+    @Test(arguments: [1, 2])
+    func externalSharedRequests(_ capacity: Int) throws {
         try compare(SharedDesk.Machine.self, configuration: .init(capacity: capacity),
-            shared: true, capacity: capacity, labels: [
+            shared: true, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_desk(._inside_self(.deliver)): 3, .accept: 5
             ]) { model in
                 Row(clients: [model.first, model.second], desks: [try Desk(model.desk, capacity: capacity)])
@@ -128,9 +159,9 @@ struct LoweringTests {
     }
 
     @Test(arguments: [1, 2])
-    func twoIndependentFIFOs(_ capacity: Int) throws {
+    func externalSeparateRequests(_ capacity: Int) throws {
         try compare(SeparateDesks.Machine.self, configuration: .init(capacity: capacity),
-            shared: false, capacity: capacity, labels: [
+            shared: false, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_left(._inside_self(.deliver)): 3,
                 ._inside_right(._inside_self(.deliver)): 4, .acceptLeft: 5, .acceptRight: 6
             ]) { model in
@@ -141,11 +172,23 @@ struct LoweringTests {
 
     @Test(arguments: [1, 2])
     func publicClaims(_ capacity: Int) async throws {
-        let shared = try await #check(SharedDesk.self, configuration: .init(capacity: capacity))
+        // Swift Testing runs each check in a child that cannot capture the test argument.
+        let shared: SwiftTLATesting.CheckReport
+        let split: SwiftTLATesting.CheckReport
+        switch capacity {
+        case 1:
+            shared = try await #check(SharedDesk.self, configuration: .init(capacity: 1))
+            split = try await #check(SeparateDesks.self, configuration: .init(capacity: 1))
+        case 2:
+            shared = try await #check(SharedDesk.self, configuration: .init(capacity: 2))
+            split = try await #check(SeparateDesks.self, configuration: .init(capacity: 2))
+        default:
+            Issue.record("Unexpected capacity \(capacity)")
+            return
+        }
         #expect(shared.claims["oneWinner"] == .held)
         #expect(shared.claims["firstWins"] == .reached)
         #expect(shared.claims["secondWins"] == .reached)
-        let split = try await #check(SeparateDesks.self, configuration: .init(capacity: capacity))
         #expect(split.claims["noDenials"] == .held)
         #expect(split.claims["bothWin"] == .reached)
     }

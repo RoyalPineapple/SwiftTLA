@@ -1233,5 +1233,8 @@ extension GlobalFreezePolicy: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension GlobalFreezePolicy: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension GlobalFreezePolicy: Swift.Sendable {
+}
+
 extension GlobalFreezePolicy: SwiftTLA._SaysOutputs {
 }

@@ -1693,5 +1693,8 @@ extension LiveExecution: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension LiveExecution: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension LiveExecution: Swift.Sendable {
+}
+
 extension LiveExecution: SwiftTLA._SaysOutputs {
 }

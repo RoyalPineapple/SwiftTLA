@@ -25,16 +25,6 @@ extension SystemMemberMachine {
 }
 
 extension SystemMachine {
-    func offeredInputs() throws -> [Action] {
-        var inputs: [Action] = []
-        try Spec.visitInputs(at: snapshot.models) { action, event in
-            if case .step = event { inputs.append(action) }
-        }
-        return inputs
-    }
-}
-
-extension SystemMachine {
     func steps() throws -> [Step] {
         var result: [Step] = []
         try visitOutcomes(for: nil) { event in

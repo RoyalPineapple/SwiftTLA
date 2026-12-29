@@ -470,6 +470,7 @@ package struct SystemTLCProcessExecutor: TLCProcessExecuting {
 }
 
 package struct TLCProcessCapture: Sendable {
+  package let transitionCallbacks: Int
   package let request: TLCProcessRequest
   package let outcome: TLCExecutionOutcome
   package let graph: GraphRun
@@ -487,6 +488,7 @@ package struct TLCProcessCapture: Sendable {
     }
     self.request = request
     self.outcome = outcome
+    self.transitionCallbacks = stream.transitionCallbacks
     self.graph = try reader.makeGraphRun(stream, outcome: outcome)
   }
 }

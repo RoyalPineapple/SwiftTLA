@@ -2307,5 +2307,8 @@ extension TarjanSplitter: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension TarjanSplitter: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension TarjanSplitter: Swift.Sendable {
+}
+
 extension TarjanSplitter: SwiftTLA._SaysOutputs {
 }

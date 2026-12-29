@@ -40,7 +40,8 @@ struct StreamingCheckerTests {
     @Test("Streaming may omit internal turns only while all of them belong to path search")
     func onlyPathSearchHasTurns() throws {
         let checker = try started()
-        let turns = try checker._systemModelForStep()._turnList
+        let model = try checker._systemModelForStep()
+        let turns = model._turnList
         let roles = Checker._SwiftTLASystem.members.map { $0.role }
         // A holder with its own inputs reserves box zero for itself.
         let paths = try #require(roles.firstIndex(of: "paths")) + 1
@@ -48,6 +49,8 @@ struct StreamingCheckerTests {
         #expect(!turns.isEmpty)
         #expect(turns.allSatisfy { $0.box == paths })
         #expect(turns.map(\.turn) == sites)
+        let labels = model.paths._turnList.map { "paths_" + PathSearch._linkedName($0) }
+        #expect(turns.map(Checker._linkedName) == labels)
     }
 
     @Test("Retaining the checker struct gives the same ordered outputs as a stored machine")

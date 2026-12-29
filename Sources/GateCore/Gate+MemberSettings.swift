@@ -2,6 +2,46 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension Gate {
+    /// The target and the member macro must agree on which constructors
+    /// need a typed projection, including scalar expressions such as limit + 1.
+    package enum ConfigurationValue {
+        case field(String)
+        case literal(String)
+        case projected(ExprSyntax)
+
+        package init(_ expression: ExprSyntax) {
+            if let name = expression.as(DeclReferenceExprSyntax.self), name.argumentNames == nil {
+                self = .field(Name.unescaped(name.baseName.text))
+            } else if let access = expression.as(MemberAccessExprSyntax.self),
+                      access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                self = .field(Name.unescaped(access.declName.baseName.text))
+            } else if Self.isLiteral(expression) {
+                self = .literal(expression.trimmedDescription)
+            } else {
+                self = .projected(expression)
+            }
+        }
+
+        package var needsProjection: Bool {
+            if case .projected = self { return true }
+            return false
+        }
+
+        private static func isLiteral(_ expression: ExprSyntax) -> Bool {
+            if expression.is(IntegerLiteralExprSyntax.self) || expression.is(BooleanLiteralExprSyntax.self) { return true }
+            if let text = expression.as(StringLiteralExprSyntax.self) {
+                return text.segments.allSatisfy { $0.is(StringSegmentSyntax.self) }
+            }
+            if let negative = expression.as(PrefixOperatorExprSyntax.self), negative.operator.text == "-" {
+                return negative.expression.is(IntegerLiteralExprSyntax.self)
+            }
+            if let array = expression.as(ArrayExprSyntax.self) {
+                return array.elements.allSatisfy { isLiteral($0.expression) }
+            }
+            return false
+        }
+    }
+
     /// Each leaf comes from the same argument that supplied this setting during the bound read.
     struct MemberSettings: Sendable {
         let role: String
