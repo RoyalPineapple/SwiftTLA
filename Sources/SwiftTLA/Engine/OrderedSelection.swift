@@ -1164,5 +1164,8 @@ extension OrderedSelection: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension OrderedSelection: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension OrderedSelection: Swift.Sendable {
+}
+
 extension OrderedSelection: SwiftTLA._SaysOutputs {
 }

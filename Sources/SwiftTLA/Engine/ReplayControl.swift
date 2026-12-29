@@ -2250,5 +2250,8 @@ extension ReplayControl: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ReplayControl: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ReplayControl: Swift.Sendable {
+}
+
 extension ReplayControl: SwiftTLA._SaysOutputs {
 }

@@ -414,7 +414,7 @@ extension SwiftBackend {
         var settings: [String: String] = [:]
         for member in system.members {
             guard let arguments = member.configuration else { continue }
-            if arguments.contains(where: { if case .projected = $0.value { true } else { false } }) {
+            if arguments.contains(where: { $0.value.needsProjection }) {
                 guard let receipt else {
                     throw SourceParseDiagnostic(message: "Building '\(member.handle)' needs its bound settings.", source: member.site)
                 }

@@ -3287,5 +3287,8 @@ extension TemporalJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension TemporalJudge: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension TemporalJudge: Swift.Sendable {
+}
+
 extension TemporalJudge: SwiftTLA._SaysOutputs {
 }

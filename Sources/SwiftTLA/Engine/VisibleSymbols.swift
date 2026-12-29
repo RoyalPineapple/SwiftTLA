@@ -2377,5 +2377,8 @@ extension VisibleSymbols: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension VisibleSymbols: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension VisibleSymbols: Swift.Sendable {
+}
+
 extension VisibleSymbols: SwiftTLA._SaysOutputs {
 }

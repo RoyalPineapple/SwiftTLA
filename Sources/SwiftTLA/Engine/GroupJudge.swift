@@ -1228,5 +1228,8 @@ extension GroupJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension GroupJudge: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension GroupJudge: Swift.Sendable {
+}
+
 extension GroupJudge: SwiftTLA._SaysOutputs {
 }

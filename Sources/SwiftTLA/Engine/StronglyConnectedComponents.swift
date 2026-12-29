@@ -2192,5 +2192,8 @@ extension StronglyConnectedComponents: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension StronglyConnectedComponents: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension StronglyConnectedComponents: Swift.Sendable {
+}
+
 extension StronglyConnectedComponents: SwiftTLA._SaysOutputs {
 }
