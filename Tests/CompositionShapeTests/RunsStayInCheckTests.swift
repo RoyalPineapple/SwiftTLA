@@ -106,20 +106,27 @@ enum RunsStayInCheck {
 
     static let inputsPerRun = 24
 
-    static func confirm<Machine: ActorMachine>(
-        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime, requireTerminal: Bool = false
+    static func confirm<Machine: ActorMachine & ScheduledSystem>(
+        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime, requireTerminal: Bool
+    ) async throws -> RunVerdict where Machine.Gateway == NoServices {
+        switch runtime {
+        case .machineActor:
+            try await confirm(graph, starts: starts, seeds: seeds, requireTerminal: requireTerminal, drive: runActor)
+        case .plantedStaleWrite:
+            try await confirm(graph, starts: starts, seeds: seeds, requireTerminal: requireTerminal, drive: staleRun)
+        }
+    }
+
+    fileprivate static func confirm<Machine: ActorMachine>(
+        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], requireTerminal: Bool,
+        drive: (Machine, [Machine.Action], StepLog<Machine>, inout SeededRandom, inout RunVerdict) async throws -> Void
     ) async throws -> RunVerdict where Machine.Gateway == NoServices {
         var verdict = RunVerdict()
         for seed in seeds {
             for start in starts {
                 var random = SeededRandom(seed: seed)
                 let log = StepLog<Machine>()
-                switch runtime {
-                case .machineActor:
-                    try await runActor(start, sending: graph.actions, log: log, random: &random, verdict: &verdict)
-                case .plantedStaleWrite:
-                    try staleRun(start, sending: graph.actions, log: log, random: &random, verdict: &verdict)
-                }
+                try await drive(start, graph.actions, log, &random, &verdict)
                 let steps = log.all
                 verdict.runs += 1
                 verdict.steps += steps.count
@@ -130,7 +137,7 @@ enum RunsStayInCheck {
         return verdict
     }
 
-    private static func runActor<Machine: ActorMachine>(
+    fileprivate static func runActor<Machine: ActorMachine>(
         _ start: Machine, sending actions: [Machine.Action], log: StepLog<Machine>, random: inout SeededRandom,
         verdict: inout RunVerdict
     ) async throws where Machine.Gateway == NoServices {
@@ -161,7 +168,7 @@ enum RunsStayInCheck {
     }
 
     /// The planted lost update: every step is computed from the machine before the last step.
-    private static func staleRun<Machine: ActorMachine>(
+    private static func staleRun<Machine: ActorMachine & ScheduledSystem>(
         _ start: Machine, sending actions: [Machine.Action], log: StepLog<Machine>, random: inout SeededRandom,
         verdict: inout RunVerdict
     ) throws {
@@ -192,18 +199,19 @@ enum RunsStayInCheck {
 /// A model without members, as the members of the shapes are: a running model may take its run on its own struct.
 struct SingleModel: Sendable, CustomTestStringConvertible {
     let name: String
-    let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
+    let confirmRuns: @Sendable (_ seeds: [UInt64]) async throws -> RunVerdict
     var testDescription: String { name }
 
     init<Machine: ActorMachine>(_ name: String, starts: @escaping @Sendable () throws -> [Machine])
     where Machine.Property: CaseIterable, Machine.Gateway == NoServices {
         self.name = name
-        confirmRuns = { seeds, runtime in
+        confirmRuns = { seeds in
             let starts = try starts()
             let report = try CheckRequest<Machine>(name, checking: [], deadlock: nil,
                 starts: { _ in starts }).checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
-            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds,
+                                                      requireTerminal: false, drive: RunsStayInCheck.runActor)
         }
     }
 }
@@ -231,7 +239,7 @@ struct RunsStayInCheckTests {
     /// Every model without members that the shapes hold, run on its own.
     @Test(arguments: singleModels)
     func recordedRunsOfSingleModelsArePathsOfTheCheck(_ model: SingleModel) async throws {
-        let verdict = try await model.confirmRuns(RunsStayInCheck.seeds, .machineActor)
+        let verdict = try await model.confirmRuns(RunsStayInCheck.seeds)
         #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(model.name): \(verdict)")
         #expect(verdict.steps > 0, "\(model.name) took no step: the test confirmed nothing")
     }

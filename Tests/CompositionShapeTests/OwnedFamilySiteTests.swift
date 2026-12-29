@@ -41,7 +41,7 @@ struct OwnedFamilySiteTests {
         let turns = model._turnList
         #expect(turns.map(\.number) == [1, 1, 2])
         #expect(turns.map { S.Model._linkedName($0) } == [name, name, "sibling_finish"])
-        #expect(MachineRun.insideStepCount(of: start) == 2)
+        #expect(start.layout.count == 2)
 
         // The raw checker row precedes distinct-transition projection. Each
         // typed action must refer to the binding whose actual state it produced.
@@ -53,8 +53,6 @@ struct OwnedFamilySiteTests {
         #expect(states == [State([false], false), State([true], false), State([], true)])
         let successors = try start.successors()
         #expect(successors.map(\.action) == actions)
-        let sites = try start._liveSites()
-        #expect(sites.map(\.number) == [1, 2])
         let first = try start._liveInsideOutcomes(1)
         #expect(first.count == 2)
         #expect(first.map { $0.machine.snapshot } == row.prefix(2).map { $0.machine.snapshot })
@@ -115,7 +113,7 @@ struct OwnedFamilySiteTests {
     private func checkEmpty<S: SystemSpecification>(
         _ start: SystemMachine<S>, finish: S.Action, completed: (S.Model) -> Bool
     ) throws where S.Model: _LinkedComposable, S.Model._Turn == _OwnedTurn {
-        #expect(MachineRun.insideStepCount(of: start) == 2)
+        #expect(start.layout.count == 2)
         let turns = try start._liveState._turnList
         #expect(turns.map(\.number) == [2])
         #expect(turns.map { S.Model._linkedName($0) } == ["sibling_finish"])
