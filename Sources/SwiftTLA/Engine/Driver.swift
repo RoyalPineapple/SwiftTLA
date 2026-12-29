@@ -290,6 +290,16 @@ public struct Driver<M: Model> {
         try self.deliver()
     }
 
+    @_spi(SwiftTLABinding) public static func _swiftTLAVisit_publicationPlan<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
+        _ token: SwiftTLA.TLAStateProjection.Token, into visitor: inout Visitor
+    ) throws where M.StepInput: Swift.Hashable & SwiftTLA.TLAValueType {
+        try visitor.field(token, {
+                $0.publicationPlan
+            }) {
+            try $1.projected($0.tlaValue)
+        }
+    }
+
     @_spi(SwiftTLABinding) public mutating func _swiftTLAWith_receiver<Result>(
         _ body: (inout M) throws -> Result
     ) rethrows -> Result {
