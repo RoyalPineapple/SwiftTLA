@@ -97,13 +97,18 @@ extension SwiftBackend {
             let roles = system.members.filter { !$0.isLinked }
             var loads: [String] = []
             if let part = system.own, let own {
-                let storage = Gate.NativeStorage(part.view, checked: part.storage)
+                let properties = part.view.memberBlock.members.compactMap(Gate.StoredProperty.init)
                 let emitter = SwiftEmitter(model: own)
                 for variable in own.api.variables {
                     let name = variable.argumentLabel
-                    let type = try emitter.swiftType(own.program.variableTypes[variable.id]!)
+                    guard let property = properties.first(where: { $0.name == name }) else {
+                        throw emitter.unsupported("owned projection of missing stored field \(name)")
+                    }
+                    // Projection copies the Swift value itself. Its formal storage can differ, e.g. TotalMap.
+                    let type = try property.binding.typeAnnotation?.type.trimmedDescription
+                        ?? emitter.swiftType(own.program.variableTypes[variable.id]!)
                     fields.append((name, type, "_model.\(variable.swiftIdentifier)"))
-                    loads.append("self.`\(storage.storedName(name))` = _state.\(variable.swiftIdentifier)")
+                    loads.append("self.`\(property.backingName)` = _state.\(variable.swiftIdentifier)")
                 }
             }
             for member in roles {
