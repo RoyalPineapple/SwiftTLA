@@ -61,7 +61,7 @@ public struct Driver<M: Model> {
     }
 
     @Outputs(of: \Self.receiver)
-    private mutating func publish(_ event: M.Output) {
+    mutating func publish(_ event: M.Output) {
         outbox.append(.event(event))
     }
 
