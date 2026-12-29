@@ -1,7 +1,9 @@
 @testable import CheckFixtures
+import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
+import UpstreamParity
 
 struct RetiringDeskTests {
     private typealias Desk = RetiringDesk.Interleaving
@@ -68,7 +70,7 @@ struct RetiringDeskTests {
                 if !old.closed {
                     wanted.insert(._inside_self(.retire))
                     if sent < 2 { wanted.insert(._inside_self(.sendRequest)) }
-                } else if old.reusable {
+                } else if got == sent {
                     wanted.insert(._inside_self(.replace))
                 } else if sent == 2 {
                     waiting.insert([sent - called, called - got])
@@ -81,5 +83,16 @@ struct RetiringDeskTests {
         }
         #expect(waiting == [[2, 0], [1, 1], [1, 0], [0, 2], [0, 1]])
         #expect(finished == [0, 1, 2])
+    }
+
+    @Test(.enabled(if: pinnedTLCIsInstalled))
+    func completeGraph() throws {
+        let scenario = CheckRequest<Desk>("RetiringDesk", checking: [.accounted, .noOverlap, .servedByReplacement], deadlock: nil)
+        let fixture = try checkedScenario(scenario, in: "../CheckFixtures/RetiringDeskFixtures.swift")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: "retiring-desk",
+            rendered: fixture, maximumStates: 32, in: directory)
+        #expect(report.states == 32)
     }
 }
