@@ -1004,7 +1004,7 @@ extension SwiftBackend {
         let actionConstraints = system.actionConstraints.map { constraint in
             let method = constraint.check.name.unescapedSwift
             let label = constraint.check.name.tla ?? method
-            return "(name: \(String(reflecting: label)), observesSystem: \(constraint.observesSystem), "
+            return "(name: \(String(reflecting: label)), observesSystem: .\(constraint.observesSystem.rawValue), "
                 + "allows: { $0.\(name(method))(next: $1) })"
         }
         var assumptions: [String] = []
@@ -1012,7 +1012,7 @@ extension SwiftBackend {
         var temporalSelections: [String] = []
         let claims = system.claims.enumerated().compactMap { index, claim -> String? in
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
-                + "observesSystem: \(claim.observesSystem)"
+                + "observesSystem: .\(claim.observesSystem.rawValue)"
             switch claim.kind {
             case .assumption:
                 assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")
@@ -1022,18 +1022,19 @@ extension SwiftBackend {
                     ? "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: OwnAction, _start: Model) in "
                         + "try Model._swiftTLAEnabled(_action, on: _start) }) { _model.\(name(claim.name)) }"
                     : "_model.\(name(claim.name))"
-                constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: \(claim.observesSystem), "
+                constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: .\(claim.observesSystem.rawValue), "
                     + "holds: { _model in \(read) })")
                 return nil
             case .invariant:
                 return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
-                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: \(claim.observesSystem)) { Self._readInvariant\(index)($0) }"
+                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
+                    + "{ Self._readInvariant\(index)($0) }"
             case .move:
                 return ".move(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
-                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: \(claim.observesSystem)) { $0.\(name(claim.name)) }"
+                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) { $0.\(name(claim.name)) }"
             case .reachable:
                 return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
-                    + "observesSystem: \(claim.observesSystem)) { $0.\(name(claim.name)) }"
+                    + "observesSystem: .\(claim.observesSystem.rawValue)) { $0.\(name(claim.name)) }"
             case .temporal:
                 guard let observation = claim.observation else { return nil }
                 let selection: String

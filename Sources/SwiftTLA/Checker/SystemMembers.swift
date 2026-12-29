@@ -230,16 +230,23 @@ public typealias SystemWholeTurn<Spec: SystemSpecification> = (
 @_documentation(visibility: internal)
 public typealias SystemAssumption<Model> = (name: String, holds: @Sendable (Model) -> Bool)
 
+/// Each larger observation includes the smaller projections. Only idle
+/// requires a readiness check. Pending deliveries use the committed queues.
+@_documentation(visibility: internal)
+public enum _SystemObservation: Int, Sendable {
+    case fields, pending, idle
+}
+
 /// A system's state filter is read on the whole authored value, independently of property selection.
 @_documentation(visibility: internal)
 public typealias SystemStateConstraint<Model> = (
-    name: String, observesSystem: Bool, holds: @Sendable (Model) throws -> Bool
+    name: String, observesSystem: _SystemObservation, holds: @Sendable (Model) throws -> Bool
 )
 
 /// A check on both endpoints of a complete step, after synchronous handlers finish.
 @_documentation(visibility: internal)
 public typealias SystemActionConstraint<Model> = (
-    name: String, observesSystem: Bool, allows: @Sendable (Model, Model) throws -> Bool
+    name: String, observesSystem: _SystemObservation, allows: @Sendable (Model, Model) throws -> Bool
 )
 
 /// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
@@ -814,7 +821,7 @@ public struct SystemModels: Sendable {
     let leases: LinkedLeases
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
-    let observed: (queues: [[TransitionEffectObservation]], wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool)?
+    let observed: (wires: [(member: Int, output: Bool, copy: TLAValue?, count: Int)], isIdle: Bool?)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
@@ -831,15 +838,14 @@ public struct SystemModels: Sendable {
 
     /// The boxes and what a claim reads beside them.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
-         queues: [[TransitionEffectObservation]],
-         wires: [(member: Int, output: Bool, copy: TLAValue?)], isIdle: Bool) {
+         wires: [(member: Int, output: Bool, copy: TLAValue?, count: Int)], isIdle: Bool?) {
         self.members = members
         self.configuration = configuration
         self.owner = owner
         leases = LinkedLeases()
         child = [:]
         supplied = nil
-        observed = (queues: queues, wires: wires, isIdle: isIdle)
+        observed = (wires: wires, isIdle: isIdle)
     }
 
     /// The model's own Configuration, as the generated `load` builds the author's struct with it.
@@ -857,14 +863,13 @@ public struct SystemModels: Sendable {
     public func _pendingDeliveries<Delivery>(_ delivery: (Int, Bool, TLAValue?) throws -> Delivery) rethrows
         -> [Delivery]? {
         guard let observed else { return nil }
-        return try observed.queues.indices.flatMap { index in
-            let wire = observed.wires[index]
-            return try observed.queues[index].map { _ in try delivery(wire.member, wire.output, wire.copy) }
+        return try observed.wires.flatMap { wire in
+            try (0..<wire.count).map { _ in try delivery(wire.member, wire.output, wire.copy) }
         }
     }
 
     private func load<Machine: SystemMemberMachine>(_ machine: Machine) throws -> Machine.SystemModel {
-        if observed == nil { return try machine._systemModelForStep() }
+        if observed?.isIdle == nil { return try machine._systemModelForStep() }
         return try machine._systemModel()
     }
 
@@ -1951,16 +1956,16 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     let property: Spec.Property
     let name: String
     let kind: Kind
-    private(set) var observesSystem = true
+    private(set) var observesSystem: _SystemObservation = .idle
 
     public static func invariant(_ property: Spec.Property, name: String, swiftName: String? = nil,
-                                 observesSystem: Bool = true, _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
+                                 observesSystem: _SystemObservation = .idle, _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds), observesSystem: observesSystem)
     }
 
     /// The getter reads the destination with the complete source bound as `previous`. A field read
     /// does not probe any other enabled turn at either end of the move.
-    public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: Bool,
+    public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: _SystemObservation,
                             _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self where Spec.Model: Sendable {
         Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after in
             try _authoredMove(from: before, to: after, load: { snapshot in
@@ -1969,13 +1974,13 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         }, observesSystem: observesSystem)
     }
 
-    public static func reachable(_ property: Spec.Property, name: String, observesSystem: Bool = true,
+    public static func reachable(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
                                  _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .reachable(holds), observesSystem: observesSystem)
     }
 
     /// The checked shape binds the getter without asking it for an initial truth value.
-    public static func temporal(_ property: Spec.Property, name: String, observesSystem: Bool = true,
+    public static func temporal(_ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
                                 shape: TemporalCondition<_TemporalScope>,
                                 selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil,
                                 _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
@@ -1984,7 +1989,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
 
     /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.
     public static func temporal<Key: Hashable & Sendable>(
-        _ property: Spec.Property, name: String, observesSystem: Bool = true,
+        _ property: Spec.Property, name: String, observesSystem: _SystemObservation = .idle,
         eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
         _ holds: @escaping @Sendable (Spec.Model) throws -> TotalMap<Key, Bool>
     ) -> Self {

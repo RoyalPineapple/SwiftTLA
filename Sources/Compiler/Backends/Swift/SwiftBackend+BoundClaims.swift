@@ -53,7 +53,7 @@ extension SwiftBackend {
             }
             let formal = String(reflecting: claim.name.tla ?? spelling)
             rows.append(".invariant(\(property), name: \(formal), swiftName: \(String(reflecting: spelling)), "
-                + "observesSystem: false) { \(getter) }")
+                + "observesSystem: .fields) { \(getter) }")
         }
         return """
             public static var claims: [SwiftTLA.SystemClaim<Self>] {

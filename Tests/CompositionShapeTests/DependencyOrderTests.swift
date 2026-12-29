@@ -129,6 +129,22 @@ struct DependencyOrderTests {
         try verify(FamilyDecision.Interleaving.makeMachine(), .enter, .closed)
     }
 
+    @Test("A pending-delivery predicate needs no idle probe, even through a helper")
+    func pendingBeforeFault() throws {
+        typealias Machine = PendingBeforeFault.Interleaving
+        var start = try Machine.makeMachine()
+        #expect(try start.violatedInvariants(checking: [.empty], atLevel: 0).isEmpty)
+        do {
+            _ = try start.violatedInvariants(checking: [.settled], atLevel: 0)
+            Issue.record("An idle observation should reach the failing poll")
+        } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
+            #expect(failure.action == ._inside_self(.poll))
+            guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
+        }
+        try start.step(.submit)
+        #expect(try start.violatedInvariants(checking: [.empty], atLevel: 1) == [.empty])
+    }
+
     @Test("The first input can settle the check before an independent process assertion")
     func decisiveInput() throws {
         typealias Machine = DecisionBeforeFault.Interleaving

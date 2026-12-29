@@ -76,13 +76,17 @@ package enum WiredSystemSyntax {
             case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
+        package enum Observation: String {
+            case fields, pending, idle
+        }
+
         package struct Claim {
             package let kind: ClaimKind
             package let name: String
             package let formalName: String
             package var observation: TemporalSyntax?
             package let declaration: VariableDeclSyntax
-            package var observesSystem = false
+            package var observesSystem: Observation = .fields
             /// Nil when the attached expansion has no checked dependency row for this getter.
             package var needsOwnerProbe: Bool?
         }
@@ -91,7 +95,7 @@ package enum WiredSystemSyntax {
         package struct ActionConstraint {
             package let check: Gate.CheckingDeclaration
             package let declaration: FunctionDeclSyntax
-            package var observesSystem = false
+            package var observesSystem: Observation = .fields
         }
 
         /// The model's own state, actions and effects: the box `self`.
@@ -554,11 +558,15 @@ package enum WiredSystemSyntax {
         // SyntaxCollection.filter reparents the declarations. Keep the original IDs for both lookups below.
         let code = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) || claimIDs.contains($0.decl.id) }
         let observationUsers = try memberUsers(in: code, handles: observedNames, receivers: receivers)
+        func demand(_ id: SyntaxIdentifier) -> System.Observation {
+            if observationUsers.idle.contains(id) { return .idle }
+            return observationUsers.helpers.contains(id) ? .pending : .fields
+        }
         for index in claims.indices {
-            claims[index].observesSystem = observationUsers.helpers.contains(claims[index].declaration.id)
+            claims[index].observesSystem = demand(claims[index].declaration.id)
         }
         for index in actionConstraints.indices {
-            actionConstraints[index].observesSystem = observationUsers.helpers.contains(actionConstraints[index].declaration.id)
+            actionConstraints[index].observesSystem = demand(actionConstraints[index].declaration.id)
         }
         // An attached expansion can lack a sibling body. Route its callers to
         // the owner just like other member users, including through helpers.
@@ -858,30 +866,44 @@ package enum WiredSystemSyntax {
     /// Stored state and initializers start without the members.
     private static func memberUsers(in kept: [MemberBlockItemSyntax], handles: Set<String>, receivers: Set<SyntaxIdentifier>,
                                     checkedUsers: Set<String> = []) throws
-        -> (helpers: Set<SyntaxIdentifier>, actions: Set<SyntaxIdentifier>) {
+        -> (helpers: Set<SyntaxIdentifier>, actions: Set<SyntaxIdentifier>, idle: Set<SyntaxIdentifier>) {
         let code = kept.filter {
             !($0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self)
                 || $0.decl.is(ClassDeclSyntax.self) || $0.decl.is(ActorDeclSyntax.self))
         }
-        var names = handles, users: Set<SyntaxIdentifier> = [], growing = true
+        // A queue read does not need a process attempt. Resolve both dependencies
+        // over the same direct uses, including helpers reached through other helpers.
+        let possible = handles.union(code.compactMap { helperName($0.decl) })
+        let references = code.map { item in
+            let use = MemberUse(handles: possible, receivers: receivers)
+            use.walk(item)
+            return (item.decl.id, helperName(item.decl), use.found)
+        }
+        var names = handles, users: Set<SyntaxIdentifier> = []
+        var idleNames = handles.intersection(["isIdle"]), idle: Set<SyntaxIdentifier> = []
+        var growing = true
         while growing {
             growing = false
-            for item in code where !users.contains(item.decl.id) {
-                let use = MemberUse(handles: names, receivers: receivers)
-                use.walk(item)
-                if let name = helperName(item.decl), checkedUsers.contains(name) {
-                    users.insert(item.decl.id)
+            for (id, name, found) in references {
+                if !idle.contains(id), let name, found.contains(where: { idleNames.contains($0.handle) }) {
+                    idle.insert(id)
+                    idleNames.insert(name)
+                    growing = true
+                }
+                guard !users.contains(id) else { continue }
+                if let name, checkedUsers.contains(name) {
+                    users.insert(id)
                     names.insert(name)
                     growing = true
                     continue
                 }
-                guard let found = use.found else { continue }
-                guard let name = helperName(item.decl) else {
+                guard let member = found.first(where: { names.contains($0.handle) }) else { continue }
+                guard let name else {
                     throw SourceParseDiagnostic(message: "Only the model's own methods and computed properties use its "
-                        + "member '\(found.handle)': its stored state and its initializers start without the members.",
-                        source: found.site)
+                        + "member '\(member.handle)': its stored state and its initializers start without the members.",
+                        source: member.site)
                 }
-                users.insert(item.decl.id)
+                users.insert(id)
                 names.insert(name)
                 growing = true
             }
@@ -891,7 +913,7 @@ package enum WiredSystemSyntax {
                   StructModelSyntax.attribute(named: "Action", in: function.attributes) != nil else { return nil }
             return item.decl.id
         })
-        return (users.subtracting(actions), actions)
+        return (users.subtracting(actions), actions, idle)
     }
 
     /// Swift's free functions that own code may call without a qualifier.
@@ -1112,7 +1134,7 @@ package enum WiredSystemSyntax {
     /// `self.phone` or `\.phone`.
     private final class MemberUse: SyntaxVisitor {
         private let handles: Set<String>
-        private(set) var found: (handle: String, site: Syntax)?
+        private(set) var found: [(handle: String, site: Syntax)] = []
 
         private let receivers: Set<SyntaxIdentifier>
 
@@ -1124,13 +1146,13 @@ package enum WiredSystemSyntax {
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let name = node.baseName.sourceIdentifierName
-            guard found == nil, handles.contains(name), !receivers.contains(node.baseName.id) else { return .visitChildren }
+            guard handles.contains(name), !receivers.contains(node.baseName.id) else { return .visitChildren }
             if !observedNames.contains(name),
                let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id,
                access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) {
                 return .visitChildren
             }
-            found = (name, Syntax(node))
+            found.append((name, Syntax(node)))
             return .skipChildren
         }
     }

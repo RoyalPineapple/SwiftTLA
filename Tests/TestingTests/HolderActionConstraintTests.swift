@@ -12,7 +12,7 @@ struct HolderActionConstraintTests {
         #expect(Machine.actionConstraintNames == ["RaiseLatch"])
         let methods = HolderAdmission._SwiftTLASystem._actionConstraints
         #expect(methods.map(\.name) == ["RaiseLatch"])
-        #expect(methods.map(\.observesSystem) == [false])
+        #expect(methods.map(\.observesSystem) == [.fields])
 
         var touched = start
         try touched.step(.touch)

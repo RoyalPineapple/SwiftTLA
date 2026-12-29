@@ -17,10 +17,10 @@ struct PendingDeliveriesAndIdleTests {
     func selectedTemporalDeliveries() throws {
         typealias Machine = DeliveryObserver.Interleaving
         let claims = DeliveryObserver._SwiftTLASystem.claims
-        let flags: [Machine.Property: Bool] = Dictionary(uniqueKeysWithValues: claims.map { ($0.property, $0.observesSystem) })
-        #expect(flags[.posted] == false)
-        #expect(flags[.drained] == true)
-        #expect(flags[.delivered] == true)
+        let flags: [Machine.Property: _SystemObservation] = Dictionary(uniqueKeysWithValues: claims.map { ($0.property, $0.observesSystem) })
+        #expect(flags[.posted] == .fields)
+        #expect(flags[.drained] == .idle)
+        #expect(flags[.delivered] == .pending)
 
         var panel = try Machine.makeMachine()
         let posted = try panel.temporalProperties(checking: [.posted])

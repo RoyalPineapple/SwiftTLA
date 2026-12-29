@@ -21,6 +21,6 @@ struct WireObservationTests {
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
         let system = try #require(try WiredSystemSyntax.read(declaration))
         #expect(system.claims.map(\.name) == ["withinCapacity", "busy", "localOnly"])
-        #expect(system.claims.map(\.observesSystem) == [true, true, false])
+        #expect(system.claims.map(\.observesSystem) == [.pending, .idle, .fields])
     }
 }

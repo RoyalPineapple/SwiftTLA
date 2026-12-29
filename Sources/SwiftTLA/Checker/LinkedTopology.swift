@@ -225,7 +225,7 @@ extension SystemMachine {
     }
 
     func ownerFields() throws -> [TLARecord.Field] {
-        let model = try Self.model(at: snapshot, observing: false)
+        let model = try Self.model(at: snapshot, observing: .fields)
         return try Spec._ownerProjection(model, exported: false).entries.map {
             TLARecord.Field($0.token.description, $0.value)
         }

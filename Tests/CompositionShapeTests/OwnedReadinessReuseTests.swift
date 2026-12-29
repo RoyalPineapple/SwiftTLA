@@ -275,14 +275,14 @@ private enum Polling: SystemSpecification {
     enum Property: CaseIterable { case field, guarded, twice, disabled, observed }
     static var claims: [SystemClaim<Self>] {
         [
-            .invariant(.field, name: "field", observesSystem: false) { $0.tree.left.witness.armed },
-            .invariant(.guarded, name: "guarded", observesSystem: false) { tree in
+            .invariant(.field, name: "field", observesSystem: .fields) { $0.tree.left.witness.armed },
+            .invariant(.guarded, name: "guarded", observesSystem: .fields) { tree in
                 try tree.tree.left.witness.failAt == 0 || tree.enabled(1)
             },
-            .invariant(.twice, name: "twice", observesSystem: false) { tree in
+            .invariant(.twice, name: "twice", observesSystem: .fields) { tree in
                 try tree.enabled(1) && tree.enabled(1)
             },
-            .invariant(.disabled, name: "disabled", observesSystem: false) { tree in
+            .invariant(.disabled, name: "disabled", observesSystem: .fields) { tree in
                 try !tree.enabled(2) && !tree.enabled(2)
             },
             .invariant(.observed, name: "observed") { root in

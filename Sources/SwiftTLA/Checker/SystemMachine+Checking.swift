@@ -319,8 +319,8 @@ extension SystemMachine {
 
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
-    static func model(at snapshot: SystemSnapshot, observing: Bool = true, exhaustive: Bool = true) throws -> Spec.Model {
-        guard observing else { return try modelForStep(at: snapshot) }
+    static func model(at snapshot: SystemSnapshot, observing: _SystemObservation = .idle, exhaustive: Bool = true) throws -> Spec.Model {
+        guard observing != .fields else { return try modelForStep(at: snapshot) }
         if let root = snapshot.owned {
             var value = root
             let machine = Self(snapshot: snapshot)
@@ -330,20 +330,22 @@ extension SystemMachine {
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
         }
-        let idle = try Self(snapshot: snapshot).isIdle
-        let parts = snapshot.members
-        return try Spec.load(SystemModels(members: parts, configuration: snapshot.configuration, owner: snapshot.owner,
-            queues: snapshot.queues.map(\.pending), wires: wires(for: parts).map {
-                ($0.linkedMember, $0.carried == nil, $0.copyValue)
+        let source = Self(snapshot: snapshot)
+        let models = snapshot.models
+        let shape = source.shape(for: models.members)
+        let idle = try observing == .idle ? source.idle(models, on: shape) : nil
+        return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
+            wires: shape.wires.enumerated().map { index, wire in
+                (wire.linkedMember, wire.carried == nil, wire.copyValue, snapshot.physicalQueues[index].pending.count)
             }, isIdle: idle))
     }
 
-    private typealias ClaimModel = (value: Spec.Model, observed: Bool)
+    private typealias ClaimModel = (value: Spec.Model, observed: _SystemObservation)
 
     /// An earlier field-only claim can end this evaluation before an idle query is needed.
-    private func model(observing system: Bool, loaded: inout ClaimModel?) throws -> Spec.Model {
-        if let loaded, loaded.observed || !system { return loaded.value }
-        let value = try system ? _systemModel() : _systemModelForStep()
+    private func model(observing system: _SystemObservation, loaded: inout ClaimModel?) throws -> Spec.Model {
+        if let loaded, loaded.observed.rawValue >= system.rawValue { return loaded.value }
+        let value = try Self.model(at: snapshot, observing: system)
         loaded = (value, system)
         return value
     }
@@ -365,7 +367,7 @@ extension SystemMachine {
             violated += try member.violated(parts[index], checking, level)
         }
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
-           !SystemScheduling.withinCapacity(snapshot.queues.map(\.pending.count), capacities: wires.map(\.capacity)) {
+           !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.pending.count), capacities: wires.map(\.capacity)) {
             violated.append(overfill)
         }
         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
@@ -425,7 +427,7 @@ extension SystemMachine {
 
     private static func condition(
         _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty,
-        selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil, observing: Bool
+        selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil, observing: _SystemObservation
     ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
         _TemporalPredicate.bind(shape) { state, nextState in
             let model = try Self.model(at: state, observing: observing)

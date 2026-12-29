@@ -646,21 +646,24 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 return try observeOwned(root, exhaustive: true, reuse: collectedTurns).isIdle
             }
             let models = snapshot.models
-            let shape = shape(for: models.members)
-            var enabled: [Int] = []
-            for number in 1..<(shape.layout.count + 1) {
-                var ready = false
-                try visitInside(number, from: models, on: shape, for: nil) { event in
-                    if case .step = event { ready = true }
-                    return true
-                }
-                if ready { enabled.append(number) }
-            }
-            let members = Spec.members
-            let membersIdle = try members.indices.allSatisfy { try members[$0].idle(models.members[$0]) }
-            return SystemScheduling.isIdle(length: snapshot.physicalQueues.map(\.pending.count), enabled: enabled,
-                                           membersIdle: membersIdle)
+            return try idle(models, on: shape(for: models.members))
         }
+    }
+
+    func idle(_ models: SystemModels, on shape: Shape) throws -> Bool {
+        var enabled: [Int] = []
+        for number in 1..<(shape.layout.count + 1) {
+            var ready = false
+            try visitInside(number, from: models, on: shape, for: nil) { event in
+                if case .step = event { ready = true }
+                return true
+            }
+            if ready { enabled.append(number) }
+        }
+        let members = Spec.members
+        let membersIdle = try members.indices.allSatisfy { try members[$0].idle(models.members[$0]) }
+        return SystemScheduling.isIdle(length: snapshot.physicalQueues.map(\.pending.count), enabled: enabled,
+                                       membersIdle: membersIdle)
     }
 
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
