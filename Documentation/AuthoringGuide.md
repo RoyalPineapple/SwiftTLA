@@ -145,9 +145,9 @@ public enum ResetPolicy {
 }
 ```
 
-For a local library, add its target as a direct dependency of the model target. Import the library in the model file. The build plugin reads the library’s Swift sources too. Use only SwiftTLA imports, `@TLALibrary` enums for functions and `@TLAShared` enums for values in that target. The accessory reset demo uses the same policy in the macro and the export.
+Add the library as a direct dependency of the model target. Import it in the Swift file that uses its declarations. Mark shared value types with `@TLAShared` and helper namespaces with `@TLALibrary`. The ordinary `@TLAModel` macro and the `SwiftTLAGate` build plugin handle both.
 
-For a custom model macro, add the macro target as a direct dependency too. The gate follows `#externalMacro` to the type you marked with `@TLAModelPlugin`.
+The [accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift) uses an imported policy in its claims.
 
 ## Actions
 
@@ -728,7 +728,7 @@ One line in a test checks the whole model: every start, every action, every clai
 Rules
 
 - Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
-- If the record is missing or out of date, `#check` fails the test and gives no report. Its message shows the line to add to that target in Package.swift. The macro reads one declaration, so without the gate's reading of the whole module a check could pass on code the gate refuses.
+- The generated Swift declarations bind `#check` to the checked model. If the binding is missing, add the plugin to the model target and rebuild.
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.

@@ -229,11 +229,11 @@ The compiler also runs some engine machines (dependency order, strongly connecte
 
 ## Diagnostics
 
-`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing or stale plugin record stops `#check`: it records an issue that shows the `plugins:` line to add, and gives no report.
+`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing target binding prevents `#check` from compiling.
 
 ## Entry points
 
-- `@TLAModel` and plugins declared with `@TLAModelPlugin` run the pipeline at build time through `SwiftTLAModelExpansion`.
+- `@TLAModel` runs the declaration pipeline through `SwiftTLAModelExpansion`. The `SwiftTLAGate` plugin resolves the model against the target and its imports.
 - `swifttla-generate` runs it outside the compiler to generate the engine machines.
 - `swifttla-export` reads a whole target and writes the module, configuration and formal names for each checked model.
-- `tlc-validate` checks the registered input files and applies the scenario settings before calling Export. See [independent validation](FiniteGraphComparison.md).
+- `tlc-validate` verifies the compiled comparison artifact and applies the scenario settings before calling Export. See [independent validation](FiniteGraphComparison.md).

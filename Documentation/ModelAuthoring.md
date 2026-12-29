@@ -834,53 +834,30 @@ imports `AccessoryPolicy` and uses the ordinary `@TLAModel` macro.
 The [target](../Demo/Models/Package.swift) applies `SwiftTLAGate` so the checker
 and TLA+ exporter can use the declaration of `ResetPolicy.accepts`.
 
-Add a `.macro` target that depends on the library, `SwiftTLA`,
-`SwiftTLAModelExpansion`, and the `SwiftCompilerPlugin` and `SwiftSyntaxMacros`
-products from `swift-syntax`. List the library's type in the plugin.
+Add the library target as a direct dependency of the model target alongside
+`SwiftTLA` and `SwiftTLAMacros`. Apply `SwiftTLAGate` to the model target and
+import the library in the file that calls its functions.
 
 ```swift
-import PolicyLibrary
-import SwiftCompilerPlugin
-import SwiftSyntaxMacros
-import SwiftTLA
-import SwiftTLAModelExpansion
-
-@main @TLAModelPlugin(AdmissionPolicy.self)
-struct PolicyModelPlugin {}
-```
-
-The model's target depends on the library and plugin as well as `SwiftTLA` and
-`SwiftTLAMacros`. Import the library and declare the plugin's model macro once
-in that target.
-
-```swift
-import PolicyLibrary
+import SharedPhaseLibrary
 import SwiftTLA
 import SwiftTLAMacros
 
-@attached(member, names: arbitrary)
-@attached(memberAttribute)
-@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
-          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
-          _PublicActionChecking,
-          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
-          names: named(init), named(_heldFields))
-macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyModelPlugin.ModelMacro")
+@TLAModel
+struct PolicyGate {
+    private(set) var ready: Bool = #anyOf([false, true])
+    private(set) var locked: Bool = #anyOf([false, true])
+    private(set) var admitted = false
+
+    @Action mutating func evaluateAdmission() {
+        admitted = AdmissionPolicy.permits(ready, locked)
+    }
+}
 ```
 
-The extension role names the same conformances as `@TLAModel`. A model with
-members (`@Owned`, `@Linked`) gets its `SystemMemberModel` conformance from it.
-
-Attach `@PolicyModel` to the model. Call the helper from an action or predicate using its Swift name, for example
-`admitted = AdmissionPolicy.permits(ready, locked)`.
-The same function is callable with ordinary Swift `Bool` arguments outside the
-model. During compilation, the linked declaration supplies the signature and
-body. The generated machine evaluates the reached helper, and a compatible
-TLA+ call such as this one uses the library operator through a named `INSTANCE`.
-The library target must build before the plugin. A missing link or two linked
-libraries with the same short name at the call produce a source diagnostic.
+Swift calls the imported function directly. The compiler checks the same body
+and exports the definitions the model uses. If two imported libraries supply
+the same unqualified name, the compiler diagnoses the ambiguity.
 
 The
 [SharedLibraryClient fixture](../Tests/Fixtures/SharedLibraryClient/README.md)
