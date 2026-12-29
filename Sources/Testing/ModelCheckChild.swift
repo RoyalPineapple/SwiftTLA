@@ -249,7 +249,7 @@ struct PropertySelectionError: Error, CustomStringConvertible {
     }
 }
 
-/// The claims of a check: the ones `claims:` names, by Swift name, or every claim of the model.
+/// Select both lists by Swift name. An entirely unqualified check covers every claim.
 struct ClaimSelection<Machine: StateMachine> {
     let checked: Set<Machine.Property>
     /// The checked claims `failing:` named: the test expects each to fail.
@@ -286,7 +286,7 @@ struct ClaimSelection<Machine: StateMachine> {
             return claims
         }
         self.failing = try claims(failing)
-        let checked = selection.isEmpty ? Set(all) : try claims(selection).union(self.failing)
+        let checked = selection.isEmpty && failing.isEmpty ? Set(all) : try claims(selection).union(self.failing)
         self.checked = checked
         leftOut = all.filter { !checked.contains($0) }.map(Self.name).sorted()
     }

@@ -23,9 +23,9 @@ import Testing
 ///
 /// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
 ///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
-///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
+///   are left out: they are not evaluated at all, and the report lists them. Omit both lists to check every claim.
 /// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
-///   claim that is not reached. They are checked too. The report says what happened as always; `#check` records an
+///   claim that is not reached. These are selected even when omitted from the first list. `#check` records an
 ///   issue when a claim it was not told about fails or is left undecided, or a claim in `failing:` does not fail. The
 ///   search stops at the first failure, so the other claims of such a check are often undecided: check them on their own.
 /// - `fairness:` names a `@Fairness` group, which the search assumes instead of the model's own fairness.
