@@ -5,9 +5,9 @@ extension ExprReader {
         let item = body.first?.item
         let expression = item?.as(ExprSyntax.self) ?? item?.as(ReturnStmtSyntax.self)?.expression
         guard body.count == 1, let call = expression?.as(FunctionCallExprSyntax.self),
-            [".init", "State"].contains(call.calledExpression.trimmedDescription),
+            [".init", "Self"].contains(call.calledExpression.trimmedDescription),
             call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-            throw refuse(body, "Give the preferred start with a single State initializer.")
+            throw refuse(body, "Give the preferred start with a single model initializer.")
         }
         var result: [String: ExprSyntax] = [:]
         for argument in call.arguments {

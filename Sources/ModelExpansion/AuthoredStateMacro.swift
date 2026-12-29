@@ -148,7 +148,7 @@ extension FormalNameExpansion {
            node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil {
             return []
         }
-        // The State and Configuration `@TLAModel` generates for a struct model: their lexical context stops at the
+        // The generated Configuration has a lexical context that stops at the
         // generated struct, which carries its role's attribute.
         if declaration.is(VariableDeclSyntax.self), let generated = context.lexicalContext.first?.as(StructDeclSyntax.self),
            generated.attributes.contains(where: {
@@ -160,10 +160,10 @@ extension FormalNameExpansion {
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {
-            throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node.trimmedDescription)
+            throw SourceParseDiagnostic(message: "Use @TLAName on a model field.", source: node.trimmedDescription)
         }
-        guard ["State", "Configuration"].contains(containingType.name.text) else {
-            throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
+        guard containingType.name.text == "Configuration" else {
+            throw SourceParseDiagnostic(message: "Use @TLAName on an authored model field.", source: node.trimmedDescription)
         }
         return []
     }

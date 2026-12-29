@@ -878,7 +878,7 @@ struct ModelReader {
                     case .getter(let body)? = binding.accessorBlock?.accessors, let annotation = binding.typeAnnotation
                 else { throw expressions.refuse(variable, "A computed property is `var name: Type { value }` in the subset.") }
                 let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
-                if isStatic, name == "initial", annotation.type.trimmedDescription == "State" {
+                if isStatic, name == "initial", annotation.type.trimmedDescription == "Self" {
                     guard preferred == nil, variable.attributes.isEmpty else { throw expressions.refuse(variable, "Declare one preferred start.") }
                     preferred = try expressions.preferredStart(body, fields: Set(slots.map { $0.name.swift }))
                     continue

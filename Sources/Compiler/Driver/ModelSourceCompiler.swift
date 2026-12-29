@@ -91,7 +91,7 @@ package enum ModelSourceCompiler {
     package static func requireStructAuthoring(_ declaration: some DeclGroupSyntax) throws {
         if let source = Gate.invalidModelHost(in: declaration) {
             throw SourceParseDiagnostic(message: Gate.modelHostMessage, source: source,
-                expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
+                expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Run the model directly or through its Actor.")
         }
     }
 
@@ -174,7 +174,7 @@ package enum ModelSourceCompiler {
                     ownPart: true, checked: own.storage)
             }
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
-                + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "
+                + "through its authored model value. For TLA+ export, use the module gate through "
                 + "`swifttla-export`.", source: model.name)
         }
         let throwing = ThrowingActionSyntax(model)
@@ -432,7 +432,7 @@ public struct CompiledModel: Sendable {
     // An intact nested declaration supplies its enclosing path. A detached slice supplies
     // only its leaf, so it can validate the body and machine name but cannot establish ownership.
     private func emitsMachine<M>(_ machine: M.Type) -> Bool {
-        // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>.Machine`; the
+        // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>`; the
         // compiled name has none.
         var name = ""
         var depth = 0
