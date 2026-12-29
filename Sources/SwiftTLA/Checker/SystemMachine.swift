@@ -587,8 +587,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             // A carried send can leave through a supplied door or an owned
             // output handler. Its owner has already resolved shared destinations.
             let publishing = member.isLinked ? shape.routes.outbox(for: box, copy: position.copy) : nil
-            let checksLinks = !member.isLinked || shape.routes.hasBindings(for: box)
-            if publishing != nil || checksLinks && wires.contains(where: { $0.port != nil }) {
+            // An owned turn's output can call a sibling even when this owner has no wires of its own.
+            if !member.isLinked || publishing != nil || shape.routes.hasBindings(for: box) {
                 guard let site = try position.address(number, box: box),
                       try admits(demand: Spec._sends(site), on: wires, from: models, publishing: publishing) else { return }
             }
