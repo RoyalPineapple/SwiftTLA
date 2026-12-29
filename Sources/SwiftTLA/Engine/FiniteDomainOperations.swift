@@ -475,17 +475,10 @@ package struct FiniteDomainOperations {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("enumerating"), SwiftTLA.TLAValue.string("sampling"), SwiftTLA.TLAValue.string("done")],
-        fixed: [0, 1, 2, 3],
-        claims: [.completedEnumerationHasEveryPoint: [3], .enumerationHasNoDuplicates: [], .everyPointInDomain: [], .ranksAndPointsAgree: [], .sampleContainsDistinctRanks: [], .sampleHasRequestedCardinality: [3], .terminates: [3]],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("empty"), SwiftTLA.TLAValue.string("enumerate"), SwiftTLA.TLAValue.string("draw")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["Terminating", "begin", "done", "draw", "empty", "enumerate", "enumerating", "finishEnumeration", "finishSample", "sampling", "start"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1705,12 +1698,17 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("8b850a2b469bd138773928c9daf9c334efe54b7b9bee4afcd4b402859c2db97b", _build, [])
+        return ("d0e4aa0d0d2b7914574d19eea7887201997bc05901265fc0ffaf42bcee528653", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FiniteDomainOperations", "f40c18b0bf3c9bca")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "FiniteDomainOperations", digest: "f40c18b0bf3c9bca",
+              symmetry: .init(enums: [.init(cases: [.string("start"), .string("enumerating"), .string("sampling"), .string("done")], fixed: [0, 1, 2, 3], claims: ["completedEnumerationHasEveryPoint": [3], "enumerationHasNoDuplicates": [], "everyPointInDomain": [], "ranksAndPointsAgree": [], "sampleContainsDistinctRanks": [], "sampleHasRequestedCardinality": [3], "terminates": [3]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("empty"), .string("enumerate"), .string("draw")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "begin", "done", "draw", "empty", "enumerate", "enumerating", "finishEnumeration", "finishSample", "sampling", "start"]))
     }
 }
 

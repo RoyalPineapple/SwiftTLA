@@ -326,12 +326,10 @@ package struct ExactExplorationVerdict {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("projected"), SwiftTLA.TLAValue.string("fingerprints"), SwiftTLA.TLAValue.string("starts"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("excluded"), SwiftTLA.TLAValue.string("traversalDependent"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("propertiesNotSelected"), SwiftTLA.TLAValue.string("propertiesUndetermined"), SwiftTLA.TLAValue.string("deadlockNotSelected"), SwiftTLA.TLAValue.string("deadlockUndetermined")],
-        fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-        claims: [.limitsDescribeEvidence: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], .terminates: []],
-        choosesAmong: false, isSymmetric: true,
-        settings: [])], texts: ["Terminating", "assess", "deadlockNotSelected", "deadlockUndetermined", "excluded", "fingerprints", "projected", "propertiesNotSelected", "propertiesUndetermined", "starts", "stopped", "traversalDependent", "unavailable"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1322,12 +1320,17 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("09315c032ab4d7ba9e59c1cbf0317b7f07546d5eb6a6ccd6699352abd374a7e3", _build, [])
+        return ("fed087d04f6115fbff6c34e4d4e70a26d4544e7fb0edfbcebab43a71412d53e0", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ExactExplorationVerdict", "f203f25be8a8bdee")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ExactExplorationVerdict", digest: "f203f25be8a8bdee",
+              symmetry: .init(enums: [.init(cases: [.string("projected"), .string("fingerprints"), .string("starts"), .string("stopped"), .string("excluded"), .string("traversalDependent"), .string("unavailable"), .string("propertiesNotSelected"), .string("propertiesUndetermined"), .string("deadlockNotSelected"), .string("deadlockUndetermined")], fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], claims: ["limitsDescribeEvidence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "terminates": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Terminating", "assess", "deadlockNotSelected", "deadlockUndetermined", "excluded", "fingerprints", "projected", "propertiesNotSelected", "propertiesUndetermined", "starts", "stopped", "traversalDependent", "unavailable"]))
     }
 }
 

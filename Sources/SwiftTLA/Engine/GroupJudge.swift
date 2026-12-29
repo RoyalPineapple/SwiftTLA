@@ -230,8 +230,10 @@ struct GroupJudge {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["fair", "judge", "load", "retry", "unfair"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -1209,12 +1211,17 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("a5f695cd84bfa6eb8bef6aa81a713baaad31a4922f4a3d69bb9f4b7d63945265", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("72c7ea21f8b96a48e220457b171435354f8b9c77fa8bc534f11f232779bd0c60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("GroupJudge", "6e8fc1e8d41dde71")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "GroupJudge", digest: "6e8fc1e8d41dde71",
+              symmetry: .init(enums: [], texts: ["fair", "judge", "load", "retry", "unfair"]))
     }
 }
 

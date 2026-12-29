@@ -475,12 +475,10 @@ package struct InitializationCertificate {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextToAdmit"), SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("cover"), SwiftTLA.TLAValue.string("certify"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "admit", "certify", "cover", "nextToAdmit"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1921,12 +1919,17 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("28985123a638eaef10b0f2472e474616e35435fa8311bfb2d1798df160448284", _build, [])
+        return ("743bea0a8c2f040ebc62a20f71572f1e85b7191efb38f9b08c6000b7b62bb130", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("InitializationCertificate", "9a752d5614aa76db")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "InitializationCertificate", digest: "9a752d5614aa76db",
+              symmetry: .init(enums: [.init(cases: [.string("nextToAdmit"), .string("admit"), .string("cover"), .string("certify"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "admit", "certify", "cover", "nextToAdmit"]))
     }
 }
 

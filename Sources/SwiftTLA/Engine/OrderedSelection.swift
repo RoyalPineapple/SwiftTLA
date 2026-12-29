@@ -219,12 +219,10 @@ package struct OrderedSelection {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("exhausted")],
-        fixed: [0, 1, 2],
-        claims: [.earlierMembersDidNotMatch: [], .selectedIsFirstMatch: [], .terminates: []],
-        choosesAmong: false, isSymmetric: true,
-        settings: [])], texts: ["Terminating", "advance", "exhausted", "scan", "selected"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1073,12 +1071,17 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("9040a99d14b83df6c98ac618eba27374a9be8b601fff595aa0c0cc48eafa5849", _build, [])
+        return ("c0e1c656985dc4c83708b3b403f59e07316acf425a08f495b06063efb4c0d773", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OrderedSelection", "70864e2844912178")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "OrderedSelection", digest: "70864e2844912178",
+              symmetry: .init(enums: [.init(cases: [.string("advance"), .string("selected"), .string("exhausted")], fixed: [0, 1, 2], claims: ["earlierMembersDidNotMatch": [], "selectedIsFirstMatch": [], "terminates": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Terminating", "advance", "exhausted", "scan", "selected"]))
     }
 }
 

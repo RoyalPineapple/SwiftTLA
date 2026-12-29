@@ -262,8 +262,10 @@ struct Scheduler {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["join", "leave", "offer", "pick", "withdraw"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1448,12 +1450,17 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("53ac26e5b57be6551d0e112d7b28501a9c24a58eb968114a00038f68345a9d31", _build, [])
+        return ("e531d0888357fedfa2a0bff826f786e06f186995a7d7923567ab87dd73042598", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("Scheduler", "241641d1a67fa1de")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "Scheduler", digest: "241641d1a67fa1de",
+              symmetry: .init(enums: [], texts: ["join", "leave", "offer", "pick", "withdraw"]))
     }
 }
 

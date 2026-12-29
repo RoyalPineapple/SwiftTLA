@@ -278,12 +278,10 @@ package struct LinkedPartition {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("classify"), SwiftTLA.TLAValue.string("finishRound"), SwiftTLA.TLAValue.string("done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Terminating", "classify", "done", "finishRound"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1337,12 +1335,17 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("dd7b81960a77002fc6df0ac12c6c36682ec86810b00dee4b30fc00624dc85de7", _build, [])
+        return ("f284bf7b735766fe2892672da4100a57a3634eeac489a9030fa1000a4f931278", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LinkedPartition", "5cd41a3ee9c6df62")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "LinkedPartition", digest: "5cd41a3ee9c6df62",
+              symmetry: .init(enums: [.init(cases: [.string("classify"), .string("finishRound"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "classify", "done", "finishRound"]))
     }
 }
 

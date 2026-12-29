@@ -2473,6 +2473,11 @@ struct LassoSearch {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LassoSearch", "afd0911655d396f1")
     }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "LassoSearch", digest: "afd0911655d396f1",
+              symmetry: .init(enums: [.init(cases: [.string("start"), .string("take"), .string("scan"), .string("startCycle"), .string("extendCycle"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("starting"), .string("searching"), .string("writing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("start"), .string("take"), .string("scan"), .string("write"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("distance"), .string("layer"), .string("group"), .string("row"), .string("root"), .string("cycle"), .string("prefix"), .string("first"), .string("second")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("advance"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "advance", "answer", "cycle", "cycles_answer", "cycles_extendCycle", "cycles_scan", "cycles_start", "cycles_startCycle", "cycles_take", "distance", "extendCycle", "find", "first", "group", "idle", "layer", "path", "paths_scan", "paths_start", "paths_take", "paths_write", "prefix", "reached", "reuse", "root", "row", "scan", "searching", "second", "start", "startCycle", "starting", "take", "unreachable", "write", "writing"]))
+    }
 }
 
 extension LassoSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

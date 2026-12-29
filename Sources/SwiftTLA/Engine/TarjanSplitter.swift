@@ -508,12 +508,10 @@ struct TarjanSplitter {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("takeRequest"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("answer"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "answer", "split", "startWalk", "takeRequest", "walk"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2245,12 +2243,17 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("e5edd0dd37712e7c20362497ad783a43cc244d92a48f32a5e49afeddb166f908", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3ad9c9551f6e8fd516a5cb326b3427c06ae891dac9a130bf40b115f0f85c9d48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TarjanSplitter", "f5261cc266204871")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "TarjanSplitter", digest: "f5261cc266204871",
+              symmetry: .init(enums: [.init(cases: [.string("takeRequest"), .string("startWalk"), .string("walk"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "answer", "split", "startWalk", "takeRequest", "walk"]))
     }
 }
 

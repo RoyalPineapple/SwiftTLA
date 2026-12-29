@@ -581,27 +581,10 @@ package struct LiveExecution {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("stopped")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("offer"), SwiftTLA.TLAValue.string("firstTurn"), SwiftTLA.TLAValue.string("drain"), SwiftTLA.TLAValue.string("retry"), SwiftTLA.TLAValue.string("settle"), SwiftTLA.TLAValue.string("finished"), SwiftTLA.TLAValue.string("refused")],
-                    fixed: [],
-                    claims: [.admittedRunEventuallyEnds: [], .cancellationPrecedesBudget: [], .commitWithinBudget: [], .committedFailureStops: [], .failureBeforeCommitIsRecoverable: [], .inputWaitsOnlyForProgress: [0, 1, 2, 3, 4, 5, 6], .rejectsClosedOrReentrantSessions: [], .rejectsStoppedOrOutOfDomainInputs: [], .stoppingIsPermanent: []],
-                    choosesAmong: false, isSymmetric: true,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("outOfDomain")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("closed"), SwiftTLA.TLAValue.string("reentrant")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["admit", "begin", "closed", "commit", "drain", "fail", "finish", "finished", "firstTurn", "idle", "offer", "outOfDomain", "reentrant", "refused", "retry", "running", "settle", "stopped"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1745,12 +1728,17 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("9106d21a4ee042476d29324792ae15d35283aebaeb5b057272a1e284713aa36a", _build, [])
+        return ("633a9d804ae7061fe6e075bba132f767486327dba391ab2ca788a4a589771359", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LiveExecution", "16ce43c1bbca9020")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "LiveExecution", digest: "16ce43c1bbca9020",
+              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("running"), .string("stopped")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("offer"), .string("firstTurn"), .string("drain"), .string("retry"), .string("settle"), .string("finished"), .string("refused")], fixed: [], claims: ["admittedRunEventuallyEnds": [], "cancellationPrecedesBudget": [], "commitWithinBudget": [], "committedFailureStops": [], "failureBeforeCommitIsRecoverable": [], "inputWaitsOnlyForProgress": [0, 1, 2, 3, 4, 5, 6], "rejectsClosedOrReentrantSessions": [], "rejectsStoppedOrOutOfDomainInputs": [], "stoppingIsPermanent": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("admit"), .string("stopped"), .string("outOfDomain")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("admit"), .string("closed"), .string("reentrant")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admit", "begin", "closed", "commit", "drain", "fail", "finish", "finished", "firstTurn", "idle", "offer", "outOfDomain", "reentrant", "refused", "retry", "running", "settle", "stopped"]))
     }
 }
 

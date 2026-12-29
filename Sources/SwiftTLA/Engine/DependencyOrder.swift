@@ -499,12 +499,10 @@ package struct DependencyOrder {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("placeFirstReady"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendPath"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2037,12 +2035,17 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("5f8ca1d6e793c895b1700e32d618ed5cc7e6aaac0aff6a1866d1b974b6458541", _build, [])
+        return ("65f8c7171279f97ea7df5fee7f400cf8008550e38f9a55e15b78f03780f31479", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("DependencyOrder", "b3fbac85248c91eb")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "DependencyOrder", digest: "b3fbac85248c91eb",
+              symmetry: .init(enums: [.init(cases: [.string("placeFirstReady"), .string("startCycle"), .string("extendPath"), .string("copy"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"]))
     }
 }
 

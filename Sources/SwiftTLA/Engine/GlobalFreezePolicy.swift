@@ -221,8 +221,10 @@ package struct GlobalFreezePolicy {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["decide"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1133,12 +1135,17 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("4f08e026b25c9968c02bae51d6337ec75ce4ae4d185edd72b8b08be165f65ab5", _build, [])
+        return ("5cb4b402a38298c9b0b423aab74987c09cb1b85a57e87d119bf446a8fe7c1579", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("GlobalFreezePolicy", "a8983caf63baad3c")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "GlobalFreezePolicy", digest: "a8983caf63baad3c",
+              symmetry: .init(enums: [], texts: ["decide"]))
     }
 }
 

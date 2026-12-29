@@ -254,8 +254,10 @@ struct Replay {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["confirm", "confirmed", "diverged", "replay", "retire", "stepped"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1369,12 +1371,17 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("4758ec693ab1011230f6ff62b701e310b83353b2e4d96f84ea2462b2b4be50c6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("da5f74397d40c43c43637b5d7bc557bebc9c7a2506f539ecb99bd4061fdaeb4b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("Replay", "ee63aed994c36d62")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "Replay", digest: "ee63aed994c36d62",
+              symmetry: .init(enums: [], texts: ["confirm", "confirmed", "diverged", "replay", "retire", "stepped"]))
     }
 }
 

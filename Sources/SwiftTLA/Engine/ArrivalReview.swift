@@ -2360,6 +2360,11 @@ struct ArrivalReview {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ArrivalReview", "632710772c133f02")
     }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ArrivalReview", digest: "632710772c133f02",
+              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("idle"), .string("boundary"), .string("identity"), .string("probing"), .string("admission"), .string("claims"), .string("move")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("none"), .string("skip"), .string("retain"), .string("admit"), .string("violation"), .string("goal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("reachability"), .string("invariants"), .string("temporal"), .string("violation"), .string("goal"), .string("keepGoing")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admission", "admit", "arrive", "beginInitial", "boundary", "claims", "complete", "constraint", "goal", "identity", "idle", "invariant", "invariants", "keepGoing", "move", "none", "observedGoal", "probed", "probing", "reachability", "retain", "reviewMove", "safety", "skip", "temporal", "violation"]))
+    }
 }
 
 extension ArrivalReview.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

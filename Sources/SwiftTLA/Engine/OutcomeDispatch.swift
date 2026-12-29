@@ -355,17 +355,10 @@ package struct OutcomeDispatch {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("missing"), SwiftTLA.TLAValue.string("one"), SwiftTLA.TLAValue.string("ambiguous")],
-        fixed: [0, 1, 2],
-        claims: [.emptyOrAmbiguousAreDistinguished: [0, 2], .firstFaultEndsTheScan: [], .onlyCompleteSuccessesAreClassified: [0], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: []],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("visiting"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("done")],
-                    fixed: [0, 1, 2],
-                    claims: [.emptyOrAmbiguousAreDistinguished: [2], .firstFaultEndsTheScan: [1], .onlyCompleteSuccessesAreClassified: [2], .onlyOneSuccessIsSelected: [2], .saturatedCountIsCorrect: [], .terminates: [0]],
-                    choosesAmong: false, isSymmetric: true,
-                    settings: [])], texts: ["Terminating", "ambiguous", "done", "failed", "finish", "missing", "one", "visit", "visiting"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1451,12 +1444,17 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("2c59d6131ac17361bedfa557f7193863cc0f782722af4e1af6f4180a0c16062c", _build, [])
+        return ("3b138b3eae62229a1f6f2947990683649878400fa1bf6dab9bb9369bbe18448d", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OutcomeDispatch", "bf42049aec68b291")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "OutcomeDispatch", digest: "bf42049aec68b291",
+              symmetry: .init(enums: [.init(cases: [.string("missing"), .string("one"), .string("ambiguous")], fixed: [0, 1, 2], claims: ["emptyOrAmbiguousAreDistinguished": [0, 2], "firstFaultEndsTheScan": [], "onlyCompleteSuccessesAreClassified": [0], "onlyOneSuccessIsSelected": [1], "saturatedCountIsCorrect": [], "terminates": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("visiting"), .string("failed"), .string("done")], fixed: [0, 1, 2], claims: ["emptyOrAmbiguousAreDistinguished": [2], "firstFaultEndsTheScan": [1], "onlyCompleteSuccessesAreClassified": [2], "onlyOneSuccessIsSelected": [2], "saturatedCountIsCorrect": [], "terminates": [0]], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Terminating", "ambiguous", "done", "failed", "finish", "missing", "one", "visit", "visiting"]))
     }
 }
 

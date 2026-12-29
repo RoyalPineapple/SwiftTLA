@@ -653,32 +653,10 @@ package struct AdmissionPolicy {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("actionBoundary"), SwiftTLA.TLAValue.string("stateConstraint"), SwiftTLA.TLAValue.string("lookup")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("retain"), SwiftTLA.TLAValue.string("probeAndRetain"), SwiftTLA.TLAValue.string("inspect")],
-                    fixed: [0, 1, 2],
-                    claims: [.actionBoundaryPrecedesOtherChecks: [], .claimsKeepTheirOrderAndBoundaryProbe: [], .fingerprintRequiresCompatibleIdentity: [], .initialOrderAndChecksAreComplete: [], .knownViewCollisionOnlyProbes: [0, 1, 2], .probesAndAdmissionsAreIndependent: [], .rawSampleFailurePrecedesAdmission: [], .terminates: [], .violationPrecedesReachability: []],
-                    choosesAmong: false, isSymmetric: true,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("invariant"), SwiftTLA.TLAValue.string("temporal")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("keepGoing"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("reachability")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("actionBoundary"), SwiftTLA.TLAValue.string("stateConstraint")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["actionBoundary", "decide", "inspect", "invariant", "keepGoing", "lookup", "probeAndRetain", "reachability", "retain", "stateConstraint", "temporal", "violation"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1967,12 +1945,17 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("08d61ed0309e063d7d22af8d7f723919724637329c1d5ed6e2ceff2bd2ead74b", _build, [])
+        return ("01f09bc7dd15f90c0e37d8fb0e0075f8b458e91d0df666752758d7ec9d87e75e", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("AdmissionPolicy", "e20fabb47a13736b")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "AdmissionPolicy", digest: "e20fabb47a13736b",
+              symmetry: .init(enums: [.init(cases: [.string("actionBoundary"), .string("stateConstraint"), .string("lookup")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("retain"), .string("probeAndRetain"), .string("inspect")], fixed: [0, 1, 2], claims: ["actionBoundaryPrecedesOtherChecks": [], "claimsKeepTheirOrderAndBoundaryProbe": [], "fingerprintRequiresCompatibleIdentity": [], "initialOrderAndChecksAreComplete": [], "knownViewCollisionOnlyProbes": [0, 1, 2], "probesAndAdmissionsAreIndependent": [], "rawSampleFailurePrecedesAdmission": [], "terminates": [], "violationPrecedesReachability": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("keepGoing"), .string("violation"), .string("reachability")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("violation"), .string("actionBoundary"), .string("stateConstraint")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["actionBoundary", "decide", "inspect", "invariant", "keepGoing", "lookup", "probeAndRetain", "reachability", "retain", "stateConstraint", "temporal", "violation"]))
     }
 }
 

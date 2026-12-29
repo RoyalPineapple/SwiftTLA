@@ -324,12 +324,10 @@ struct ClaimInspection {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("invariant"), SwiftTLA.TLAValue.string("temporal")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["begin", "complete", "goal", "idle", "invariant", "invariants", "probed", "reachability", "safety", "temporal"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1623,12 +1621,17 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("fb4653efb6819bbdef2d41297bec69048ac447f8006851ca789822eb9f3f1687", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5cc101cbbb2a028498b4107563ec2ca9d92a4cbf0109af2d6aa0b42082dcda5c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimInspection", "cf43e93764ba99f0")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ClaimInspection", digest: "cf43e93764ba99f0",
+              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["begin", "complete", "goal", "idle", "invariant", "invariants", "probed", "reachability", "safety", "temporal"]))
     }
 }
 

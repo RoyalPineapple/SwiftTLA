@@ -524,12 +524,10 @@ struct BipartiteMatching {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextLeft"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("foundPath"), SwiftTLA.TLAValue.string("augment"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2083,12 +2081,17 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("bede2545164b0208af1ad4f7b0b80bae4275f22bf9de603065836bc2c17c8b94", _build, [])
+        return ("19581d9ab13a8e7231540f4a4d93333b8d48b4a963dcb2795e9e1a7fab7541fe", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("BipartiteMatching", "a1863574e2947363")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "BipartiteMatching", digest: "a1863574e2947363",
+              symmetry: .init(enums: [.init(cases: [.string("nextLeft"), .string("scan"), .string("foundPath"), .string("augment"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"]))
     }
 }
 

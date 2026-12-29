@@ -1435,6 +1435,11 @@ struct ClaimReview {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimReview", "6155021984f2829f")
     }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ClaimReview", digest: "6155021984f2829f",
+              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("reachability"), .string("invariant"), .string("temporal")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["begin", "complete", "idle", "invariant", "invariants", "observedGoal", "probed", "reachability", "safety", "temporal"]))
+    }
 }
 
 extension ClaimReview: SwiftTLA.SystemMemberModel {

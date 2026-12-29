@@ -400,12 +400,10 @@ package struct ChoiceEnumeration {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("done")],
-        fixed: [0, 1],
-        claims: [.cachedOrdersFollowTheScript: [], .everyCombinationRuns: [1], .noCombinationRunsTwice: [], .scriptNamesOfferedValues: [], .terminates: [1]],
-        choosesAmong: false, isSymmetric: true,
-        settings: [])], texts: ["Terminating", "ask", "done", "endRun", "running"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1488,12 +1486,17 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("c92e859e452f104aad7f5db6ffeb971ceab3ead21a1b3139d9459db5ded361a5", _build, [])
+        return ("322ee04db650374f85e9ef98fb1506454803f6489ccb6b8633b941cd53d7687f", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ChoiceEnumeration", "13179eeb8d17a58a")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ChoiceEnumeration", digest: "13179eeb8d17a58a",
+              symmetry: .init(enums: [.init(cases: [.string("running"), .string("done")], fixed: [0, 1], claims: ["cachedOrdersFollowTheScript": [], "everyCombinationRuns": [1], "noCombinationRunsTwice": [], "scriptNamesOfferedValues": [], "terminates": [1]], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Terminating", "ask", "done", "endRun", "running"]))
     }
 }
 

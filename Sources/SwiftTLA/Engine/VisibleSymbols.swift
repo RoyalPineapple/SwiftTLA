@@ -650,12 +650,10 @@ package struct VisibleSymbols {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextModule"), SwiftTLA.TLAValue.string("nextSymbol"), SwiftTLA.TLAValue.string("qualify"), SwiftTLA.TLAValue.string("insert"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2248,12 +2246,17 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("78c4f255993594743bfee72009d5997c74b806d3f908df777dbdd95a3114ee78", _build, [])
+        return ("771e630347f68af075e2e59ee368615485b546e54eb88cb9bace7be3b1cf5666", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("VisibleSymbols", "283c8bf4bb68cd54")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "VisibleSymbols", digest: "283c8bf4bb68cd54",
+              symmetry: .init(enums: [.init(cases: [.string("nextModule"), .string("nextSymbol"), .string("qualify"), .string("insert"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"]))
     }
 }
 

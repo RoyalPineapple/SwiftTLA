@@ -294,12 +294,10 @@ public struct LeasePool {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("resume"), SwiftTLA.TLAValue.string("retire"), SwiftTLA.TLAValue.string("invalid")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["close", "consume", "invalid", "reserve", "resume", "retire"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1460,12 +1458,17 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("524b432bb71aefcaff651ac9abbb8feeda0ca44705a9635a1ca0a47ec4b823ef", _build, [])
+        return ("a820b6d5ab470b105fbae46abb6f3826c713f5389a695d410f0b2a584d220789", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LeasePool", "194820837696c464")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "LeasePool", digest: "194820837696c464",
+              symmetry: .init(enums: [.init(cases: [.string("resume"), .string("retire"), .string("invalid")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["close", "consume", "invalid", "reserve", "resume", "retire"]))
     }
 }
 

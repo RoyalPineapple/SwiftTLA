@@ -520,17 +520,10 @@ struct ExplorationControl {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("expanding"), SwiftTLA.TLAValue.string("done")],
-        fixed: [0, 1, 2],
-        claims: [.admissionHasNoActiveLayer: [0], .completedSearchHasFinishedLayer: [2], .doneHasOutcome: [2], .everyLayerIsNonempty: [], .exhaustedMeansNothingPending: [], .failureClosesTheSearch: [2], .heldViolationStaysInItsLevel: [2], .initialAbsenceHasNoAdmissions: [], .ordered: [], .startedLayerContainsASource: [], .stateLimitRequiresFullBudget: [], .terminates: [2], .visitingOnlyWhileExpanding: [1]],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("exhausted"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("noInitialStates")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["admitInitial", "admitting", "arrivalViolation", "discoverSuccessor", "done", "evaluationFailed", "evaluationFailure", "exhaust", "exhausted", "expanding", "finishAdmission", "finishSource", "initialOverBudget", "initialReachability", "initialViolation", "noInitialStates", "noStop", "reachability", "running", "startLayer", "stateLimit", "successorOverBudget", "successorReachability", "successorViolation", "takeSource", "violation"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2405,12 +2398,17 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("609a8d6ff2e0cf8a24e7a99549d7a1eb295f6285128296c0d66ff44a8c8a3f30", _build, [])
+        return ("fb6edd12c96e15ad307a6e08bb5d30820b51b2130cf923193c2ae0f4f5b8dc50", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ExplorationControl", "70ebe56f0f5876a3")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ExplorationControl", digest: "70ebe56f0f5876a3",
+              symmetry: .init(enums: [.init(cases: [.string("admitting"), .string("expanding"), .string("done")], fixed: [0, 1, 2], claims: ["admissionHasNoActiveLayer": [0], "completedSearchHasFinishedLayer": [2], "doneHasOutcome": [2], "everyLayerIsNonempty": [], "exhaustedMeansNothingPending": [], "failureClosesTheSearch": [2], "heldViolationStaysInItsLevel": [2], "initialAbsenceHasNoAdmissions": [], "ordered": [], "startedLayerContainsASource": [], "stateLimitRequiresFullBudget": [], "terminates": [2], "visitingOnlyWhileExpanding": [1]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("running"), .string("exhausted"), .string("violation"), .string("reachability"), .string("evaluationFailure"), .string("stateLimit"), .string("noInitialStates")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admitInitial", "admitting", "arrivalViolation", "discoverSuccessor", "done", "evaluationFailed", "evaluationFailure", "exhaust", "exhausted", "expanding", "finishAdmission", "finishSource", "initialOverBudget", "initialReachability", "initialViolation", "noInitialStates", "noStop", "reachability", "running", "startLayer", "stateLimit", "successorOverBudget", "successorReachability", "successorViolation", "takeSource", "violation"]))
     }
 }
 

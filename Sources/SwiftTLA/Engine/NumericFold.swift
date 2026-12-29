@@ -339,12 +339,10 @@ package struct NumericFold {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("cancel"), SwiftTLA.TLAValue.string("accumulate"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "accumulate", "cancel"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1562,12 +1560,17 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5164e58bfb98ac5ee5cf3c468f70da06703de1cb363b6b726220b1b8919c3c4c", _build, [])
+        return ("1dd4421b4044b0d4ea023def8316f2685a74564c7f7b450d0e0bac9cbb06e3e9", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("NumericFold", "45e039247990b4f1")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "NumericFold", digest: "45e039247990b4f1",
+              symmetry: .init(enums: [.init(cases: [.string("cancel"), .string("accumulate"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "accumulate", "cancel"]))
     }
 }
 

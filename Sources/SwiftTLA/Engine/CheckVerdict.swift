@@ -690,32 +690,10 @@ package struct CheckVerdict {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("undetermined")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("held"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("reached"), SwiftTLA.TLAValue.string("notReached"), SwiftTLA.TLAValue.string("undetermined")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("noRequirements"), SwiftTLA.TLAValue.string("metWithinScope"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("undetermined")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("held"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("deadlock"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("undeterminedClaim"), SwiftTLA.TLAValue.string("undeterminedDeadlock")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("notSelected"), SwiftTLA.TLAValue.string("absent"), SwiftTLA.TLAValue.string("present"), SwiftTLA.TLAValue.string("undetermined")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["Terminating", "absent", "deadlock", "failed", "finish", "held", "metWithinScope", "noRequirements", "notReached", "notSelected", "pending", "present", "reached", "record", "satisfied", "stateLimit", "undetermined", "undeterminedClaim", "undeterminedDeadlock", "violated"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2229,12 +2207,17 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ada00dd05caed0f9f96a901bbfc531a7a234e9a3c79eb1da7b6700d4b488ba17", _build, [])
+        return ("7ed1d66a144444f17a696327ac73f97192fc5ab0b88669acffb287291b17b56c", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CheckVerdict", "cfa5001b8a352521")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "CheckVerdict", digest: "cfa5001b8a352521",
+              symmetry: .init(enums: [.init(cases: [.string("satisfied"), .string("violated"), .string("undetermined")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("held"), .string("violated"), .string("reached"), .string("notReached"), .string("undetermined")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("noRequirements"), .string("metWithinScope"), .string("failed"), .string("undetermined")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("pending"), .string("held"), .string("violated"), .string("deadlock"), .string("stateLimit"), .string("undeterminedClaim"), .string("undeterminedDeadlock")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("notSelected"), .string("absent"), .string("present"), .string("undetermined")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "absent", "deadlock", "failed", "finish", "held", "metWithinScope", "noRequirements", "notReached", "notSelected", "pending", "present", "reached", "record", "satisfied", "stateLimit", "undetermined", "undeterminedClaim", "undeterminedDeadlock", "violated"]))
     }
 }
 

@@ -392,17 +392,10 @@ package struct InsideRun {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("working"), SwiftTLA.TLAValue.string("cycle"), SwiftTLA.TLAValue.string("longest"), SwiftTLA.TLAValue.string("pastGuard")],
-        fixed: [0, 1, 2, 3],
-        claims: [.cycleClosesOnAnActiveState: [1], .finishedLengthsAreExact: [], .terminates: [], .verdictUsesTheFirstMaximum: [2, 3]],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("Done")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["Done", "advance", "cycle", "longest", "pastGuard", "working"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1597,12 +1590,17 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("2e0a7e474977c8105fff6ef0c36ebdc053224ca585d31d4c656848b8184f1593", _build, [])
+        return ("0149282ba6e8d207339898341554fe484666f053aa5f657c2a891e2df8be03fc", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("InsideRun", "6b09873012e49899")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "InsideRun", digest: "6b09873012e49899",
+              symmetry: .init(enums: [.init(cases: [.string("working"), .string("cycle"), .string("longest"), .string("pastGuard")], fixed: [0, 1, 2, 3], claims: ["cycleClosesOnAnActiveState": [1], "finishedLengthsAreExact": [], "terminates": [], "verdictUsesTheFirstMaximum": [2, 3]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("advance"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "advance", "cycle", "longest", "pastGuard", "working"]))
     }
 }
 

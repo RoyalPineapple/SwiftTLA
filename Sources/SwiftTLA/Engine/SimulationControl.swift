@@ -896,27 +896,10 @@ struct SimulationControl {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("ready"), SwiftTLA.TLAValue.string("walking"), SwiftTLA.TLAValue.string("finishing"), SwiftTLA.TLAValue.string("reporting"), SwiftTLA.TLAValue.string("done")],
-        fixed: [0, 1, 2, 3, 4, 5],
-        claims: [.admissionPrecedesAllWalks: [0], .bounded: [], .deadlockHasNoRawSuccessor: [], .decidingInspectionHasPriority: [], .doneHasOutcome: [5], .finishingHasStopReason: [3], .inconclusiveReturnCompletedEveryTrace: [], .maximumDepthResultIsAtTheLimit: [], .nextWalkFollowsOnlyAnInconclusiveOne: [1], .noInitialStatesMeansNoneEligible: [], .rawObservationPersistsUntilStep: [], .reportContinuationIsInconclusive: [], .reportFollowsAWalkOrAnInitialViolation: [4], .returnWithoutWalkIsInitialViolation: [], .returnedHasResult: [], .sampledRanksNameOfferedValues: [], .selectedActionHasRawSuccessor: [], .stopAndEnablednessUseObservedEvidence: [], .stopBeforeTheLimitIsBelowTheLimit: [], .successorFindingCameFromInspection: [], .temporalCheckRequiresEvidence: [], .terminates: [5], .walkHasBudget: [1, 2, 3], .walkingHasNoResult: [2]],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("returned"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("noInitialStates")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("maximumDepth"), SwiftTLA.TLAValue.string("deadEnd"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("deadlock"), SwiftTLA.TLAValue.string("temporalViolation")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("violation")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["admitInitial", "admitting", "continueRun", "deadEnd", "deadlock", "done", "failed", "finishAdmission", "finishFailure", "finishInconclusive", "finishing", "initialFailure", "initialViolation", "inspectAction", "maximumDepth", "noInitialStates", "none", "reachMaximumDepth", "ready", "reportFailure", "reporting", "returnResult", "returned", "running", "searching", "selected", "startTrace", "step", "successorViolation", "temporalViolation", "violation", "walkFailure", "walking"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -3182,12 +3165,17 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("8eb3b9362ce515c4df1db06a5f70331dc0adb435ecceada36b364fe7352c7123", _build, [])
+        return ("318e16928fe0b7fe75655ec6bb72a4f447b7daf360d8668d64a58a0d3057aa29", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("SimulationControl", "1c7286d3534a6d04")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "SimulationControl", digest: "1c7286d3534a6d04",
+              symmetry: .init(enums: [.init(cases: [.string("admitting"), .string("ready"), .string("walking"), .string("finishing"), .string("reporting"), .string("done")], fixed: [0, 1, 2, 3, 4, 5], claims: ["admissionPrecedesAllWalks": [0], "bounded": [], "deadlockHasNoRawSuccessor": [], "decidingInspectionHasPriority": [], "doneHasOutcome": [5], "finishingHasStopReason": [3], "inconclusiveReturnCompletedEveryTrace": [], "maximumDepthResultIsAtTheLimit": [], "nextWalkFollowsOnlyAnInconclusiveOne": [1], "noInitialStatesMeansNoneEligible": [], "rawObservationPersistsUntilStep": [], "reportContinuationIsInconclusive": [], "reportFollowsAWalkOrAnInitialViolation": [4], "returnWithoutWalkIsInitialViolation": [], "returnedHasResult": [], "sampledRanksNameOfferedValues": [], "selectedActionHasRawSuccessor": [], "stopAndEnablednessUseObservedEvidence": [], "stopBeforeTheLimitIsBelowTheLimit": [], "successorFindingCameFromInspection": [], "temporalCheckRequiresEvidence": [], "terminates": [5], "walkHasBudget": [1, 2, 3], "walkingHasNoResult": [2]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("running"), .string("returned"), .string("failed"), .string("noInitialStates")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("none"), .string("maximumDepth"), .string("deadEnd"), .string("violation"), .string("deadlock"), .string("temporalViolation")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("searching"), .string("selected"), .string("violation")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["admitInitial", "admitting", "continueRun", "deadEnd", "deadlock", "done", "failed", "finishAdmission", "finishFailure", "finishInconclusive", "finishing", "initialFailure", "initialViolation", "inspectAction", "maximumDepth", "noInitialStates", "none", "reachMaximumDepth", "ready", "reportFailure", "reporting", "returnResult", "returned", "running", "searching", "selected", "startTrace", "step", "successorViolation", "temporalViolation", "violation", "walkFailure", "walking"]))
     }
 }
 

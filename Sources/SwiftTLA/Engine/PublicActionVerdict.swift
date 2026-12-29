@@ -280,17 +280,10 @@ package struct PublicActionVerdict {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("state"), SwiftTLA.TLAValue.string("noSuccessor"), SwiftTLA.TLAValue.string("ambiguous"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("unsupported"), SwiftTLA.TLAValue.string("invalidStart")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("passed"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("invalidStart")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["Terminating", "ambiguous", "evaluationFailure", "failed", "inspect", "invalidStart", "noSuccessor", "passed", "pending", "state", "unsupported"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1373,12 +1366,17 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9f3ef04f0f08feb14c6c90abe5d06124707f1ebd246419d4e34f56427bc1ebfd", _build, [])
+        return ("474a27a9078f6e5e3fc7e72bb1193ad2849d57ea227d4f154175d7fbf8f7dffc", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("PublicActionVerdict", "b31a1c1091775a44")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "PublicActionVerdict", digest: "b31a1c1091775a44",
+              symmetry: .init(enums: [.init(cases: [.string("state"), .string("noSuccessor"), .string("ambiguous"), .string("evaluationFailure"), .string("unsupported"), .string("invalidStart")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("pending"), .string("passed"), .string("failed"), .string("invalidStart")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "ambiguous", "evaluationFailure", "failed", "inspect", "invalidStart", "noSuccessor", "passed", "pending", "state", "unsupported"]))
     }
 }
 

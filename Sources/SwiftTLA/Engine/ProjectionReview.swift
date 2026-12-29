@@ -762,27 +762,10 @@ package struct ProjectionReview {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("initials"), SwiftTLA.TLAValue.string("edges"), SwiftTLA.TLAValue.string("probing"), SwiftTLA.TLAValue.string("fairness"), SwiftTLA.TLAValue.string("fairBehavior"), SwiftTLA.TLAValue.string("done")],
-        fixed: [0, 1, 2, 3, 4, 5],
-        claims: [.concreteRefinementEvidenceIsDecisive: [], .cursorsInRange: [], .doneHasVerdict: [5], .everyNonstutterWasProbed: [], .everyPreviousConditionWasApproved: [], .everyPreviousEdgeWasApproved: [], .failedObservationsAreDecisive: [], .fairBehaviorRequiresAllConditions: [4], .fairnessFollowsTransitionChecks: [3, 4], .fairnessUnavailableHasPrecedence: [], .initialFailureIsFirstRejected: [], .initialsPrecedeTransitionChecks: [0], .onlyNonstutteringEdgesRequireProbe: [2], .previousInitialsAreAllowed: [], .redirectsNamePhysicalSlots: [], .satisfiedExhaustsEveryCheck: [], .scopeLimitKeepsFirstOmission: [], .scopeVerdictFollowsChecks: [], .terminates: [5]],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("initialFailure"), SwiftTLA.TLAValue.string("transitionFailure"), SwiftTLA.TLAValue.string("fairnessFailure"), SwiftTLA.TLAValue.string("traversalContext"), SwiftTLA.TLAValue.string("viewOmitted"), SwiftTLA.TLAValue.string("fingerprintOmitted"), SwiftTLA.TLAValue.string("fairnessUnavailable"), SwiftTLA.TLAValue.string("noFairBehavior")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("full"), SwiftTLA.TLAValue.string("traversal"), SwiftTLA.TLAValue.string("view"), SwiftTLA.TLAValue.string("fingerprint")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("concreteFailure"), SwiftTLA.TLAValue.string("specificUnavailable"), SwiftTLA.TLAValue.string("scopeUnavailable"), SwiftTLA.TLAValue.string("satisfied")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["Terminating", "answerFairBehavior", "answerFairness", "answerTransition", "concreteFailure", "done", "edges", "fairBehavior", "fairness", "fairnessFailure", "fairnessUnavailable", "fingerprint", "fingerprintOmitted", "full", "initialFailure", "initials", "noFairBehavior", "pending", "probing", "satisfied", "scanEdge", "scanInitial", "scopeUnavailable", "specificUnavailable", "transitionFailure", "traversal", "traversalContext", "view", "viewOmitted"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2626,12 +2609,17 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("ec162c1a2759807e15b213c4a18cdee619ef2b763f545682f6802a6805c99c87", _build, [])
+        return ("ce90cadb2786547f9f8293adcd54aa6d19b683048e5cfe217d3005a8dc07a279", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ProjectionReview", "a7610e2d082b991e")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ProjectionReview", digest: "a7610e2d082b991e",
+              symmetry: .init(enums: [.init(cases: [.string("initials"), .string("edges"), .string("probing"), .string("fairness"), .string("fairBehavior"), .string("done")], fixed: [0, 1, 2, 3, 4, 5], claims: ["concreteRefinementEvidenceIsDecisive": [], "cursorsInRange": [], "doneHasVerdict": [5], "everyNonstutterWasProbed": [], "everyPreviousConditionWasApproved": [], "everyPreviousEdgeWasApproved": [], "failedObservationsAreDecisive": [], "fairBehaviorRequiresAllConditions": [4], "fairnessFollowsTransitionChecks": [3, 4], "fairnessUnavailableHasPrecedence": [], "initialFailureIsFirstRejected": [], "initialsPrecedeTransitionChecks": [0], "onlyNonstutteringEdgesRequireProbe": [2], "previousInitialsAreAllowed": [], "redirectsNamePhysicalSlots": [], "satisfiedExhaustsEveryCheck": [], "scopeLimitKeepsFirstOmission": [], "scopeVerdictFollowsChecks": [], "terminates": [5]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("pending"), .string("satisfied"), .string("initialFailure"), .string("transitionFailure"), .string("fairnessFailure"), .string("traversalContext"), .string("viewOmitted"), .string("fingerprintOmitted"), .string("fairnessUnavailable"), .string("noFairBehavior")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("full"), .string("traversal"), .string("view"), .string("fingerprint")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("concreteFailure"), .string("specificUnavailable"), .string("scopeUnavailable"), .string("satisfied")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "answerFairBehavior", "answerFairness", "answerTransition", "concreteFailure", "done", "edges", "fairBehavior", "fairness", "fairnessFailure", "fairnessUnavailable", "fingerprint", "fingerprintOmitted", "full", "initialFailure", "initials", "noFairBehavior", "pending", "probing", "satisfied", "scanEdge", "scanInitial", "scopeUnavailable", "specificUnavailable", "transitionFailure", "traversal", "traversalContext", "view", "viewOmitted"]))
     }
 }
 

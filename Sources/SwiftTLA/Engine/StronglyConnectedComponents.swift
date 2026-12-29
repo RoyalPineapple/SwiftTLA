@@ -611,12 +611,10 @@ package struct StronglyConnectedComponents {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "nextRoot", "walk"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2080,12 +2078,17 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("3bf260a4581a283863880516e2815ed259ed8da1641ff65ff93c9c0dc3e23dd5", _build, [])
+        return ("497f5d031e12dba8e145d4e31420c5738fb2bb5a32f3ab6638b0ee9ca81fe932", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("StronglyConnectedComponents", "bec74d42b245bfa9")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "StronglyConnectedComponents", digest: "bec74d42b245bfa9",
+              symmetry: .init(enums: [.init(cases: [.string("nextRoot"), .string("walk"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "nextRoot", "walk"]))
     }
 }
 

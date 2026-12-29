@@ -561,12 +561,10 @@ package struct PostOrderClosure {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("stoppedAtCycle"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2068,12 +2066,17 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("abace41ee62afc499b83227ba5f0554b15c505e6f802b61e8a7902b0442ca886", _build, [])
+        return ("c8cfba25ad9ae6de748f5c615c6a0f7cb925c456d5226a788d671442e4ead70f", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("PostOrderClosure", "5213f9ad5370f38f")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "PostOrderClosure", digest: "5213f9ad5370f38f",
+              symmetry: .init(enums: [.init(cases: [.string("walk"), .string("stoppedAtCycle"), .string("copy"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"]))
     }
 }
 

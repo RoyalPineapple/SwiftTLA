@@ -703,12 +703,10 @@ package struct ShortestTraceSearch {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startTrace"), SwiftTLA.TLAValue.string("extendTrace"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "admit", "extendTrace", "scan", "startTrace", "take"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2540,12 +2538,17 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("39d7ccea790292d18429efc23b4941c44e4ae2fba7f13688d1ae8781b0b4cbf7", _build, [])
+        return ("f51ea6ebaa7de89c555fec4d89f5d6a82d135a16ba294856c6df20d8897c09eb", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ShortestTraceSearch", "bf6659daf6257189")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ShortestTraceSearch", digest: "bf6659daf6257189",
+              symmetry: .init(enums: [.init(cases: [.string("admit"), .string("take"), .string("scan"), .string("startTrace"), .string("extendTrace"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "admit", "extendTrace", "scan", "startTrace", "take"]))
     }
 }
 

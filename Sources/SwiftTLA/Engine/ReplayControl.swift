@@ -552,17 +552,10 @@ package struct ReplayControl {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("shape"), SwiftTLA.TLAValue.string("branch"), SwiftTLA.TLAValue.string("dispatch"), SwiftTLA.TLAValue.string("configuration"), SwiftTLA.TLAValue.string("snapshot"), SwiftTLA.TLAValue.string("done")],
-        fixed: [0, 1, 2, 3, 4, 5],
-        claims: [.acceptedChecksFollowTraceOrder: [0, 2, 3, 4, 5], .approvalsRequireMatchingObservations: [0], .arrivalChecksFollowDispatch: [3, 4], .branchFailurePrecedesDispatch: [], .cursorCountsMatchedPrefix: [], .dispatchFollowsPrecedingMatches: [2], .doneHasVerdict: [5], .failureReasonsMatchObservations: [], .successMatchesWholeTrace: [], .terminates: [5]],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("succeeded"), SwiftTLA.TLAValue.string("malformed"), SwiftTLA.TLAValue.string("branchMismatch"), SwiftTLA.TLAValue.string("dispatchFailure"), SwiftTLA.TLAValue.string("configurationMismatch"), SwiftTLA.TLAValue.string("snapshotMismatch")],
-                    fixed: [0, 1, 2, 3, 4, 5, 6],
-                    claims: [.acceptedChecksFollowTraceOrder: [1, 2, 3, 5, 6], .approvalsRequireMatchingObservations: [1, 2], .arrivalChecksFollowDispatch: [], .branchFailurePrecedesDispatch: [3, 4], .cursorCountsMatchedPrefix: [1], .dispatchFollowsPrecedingMatches: [], .doneHasVerdict: [0], .failureReasonsMatchObservations: [2, 3, 4, 5, 6], .successMatchesWholeTrace: [1], .terminates: []],
-                    choosesAmong: false, isSymmetric: true,
-                    settings: [])], texts: ["answerBranch", "answerConfiguration", "answerDispatch", "answerShape", "answerSnapshot", "branch", "branchMismatch", "configuration", "configurationMismatch", "dispatch", "dispatchFailure", "done", "malformed", "pending", "shape", "snapshot", "snapshotMismatch", "succeeded"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2226,12 +2219,17 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("a9482c5f8f5fe13bf1a2f00f8c1c02c444d21105458ca86c1afc56295290f545", _build, [])
+        return ("8ec6c62258c3ecb4a125273d604baf777a7b0b6fe70e2ad2bc2049082c34e601", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ReplayControl", "5333d3cbd4735a79")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ReplayControl", digest: "5333d3cbd4735a79",
+              symmetry: .init(enums: [.init(cases: [.string("shape"), .string("branch"), .string("dispatch"), .string("configuration"), .string("snapshot"), .string("done")], fixed: [0, 1, 2, 3, 4, 5], claims: ["acceptedChecksFollowTraceOrder": [0, 2, 3, 4, 5], "approvalsRequireMatchingObservations": [0], "arrivalChecksFollowDispatch": [3, 4], "branchFailurePrecedesDispatch": [], "cursorCountsMatchedPrefix": [], "dispatchFollowsPrecedingMatches": [2], "doneHasVerdict": [5], "failureReasonsMatchObservations": [], "successMatchesWholeTrace": [], "terminates": [5]], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("pending"), .string("succeeded"), .string("malformed"), .string("branchMismatch"), .string("dispatchFailure"), .string("configurationMismatch"), .string("snapshotMismatch")], fixed: [0, 1, 2, 3, 4, 5, 6], claims: ["acceptedChecksFollowTraceOrder": [1, 2, 3, 5, 6], "approvalsRequireMatchingObservations": [1, 2], "arrivalChecksFollowDispatch": [], "branchFailurePrecedesDispatch": [3, 4], "cursorCountsMatchedPrefix": [1], "dispatchFollowsPrecedingMatches": [], "doneHasVerdict": [0], "failureReasonsMatchObservations": [2, 3, 4, 5, 6], "successMatchesWholeTrace": [1], "terminates": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["answerBranch", "answerConfiguration", "answerDispatch", "answerShape", "answerSnapshot", "branch", "branchMismatch", "configuration", "configurationMismatch", "dispatch", "dispatchFailure", "done", "malformed", "pending", "shape", "snapshot", "snapshotMismatch", "succeeded"]))
     }
 }
 

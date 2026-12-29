@@ -1649,6 +1649,11 @@ struct FairLoopSearch {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FairLoopSearch", "cf1b9f143badaea8")
     }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "FairLoopSearch", digest: "cf1b9f143badaea8",
+              symmetry: .init(enums: [.init(cases: [.string("takeRequest"), .string("startWalk"), .string("walk"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("judgeNext"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "answer", "fair", "judgeNext", "retry", "search", "split", "splitter_answer", "splitter_startWalk", "splitter_takeRequest", "splitter_walk", "startWalk", "takeRequest", "unfair", "walk"]))
+    }
 }
 
 extension FairLoopSearch: SwiftTLA.SystemMemberModel {

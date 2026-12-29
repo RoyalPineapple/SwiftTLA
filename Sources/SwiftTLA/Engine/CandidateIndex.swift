@@ -456,12 +456,10 @@ package struct CandidateIndex {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("probe"), SwiftTLA.TLAValue.string("append"), SwiftTLA.TLAValue.string("rebuild"), SwiftTLA.TLAValue.string("place"), SwiftTLA.TLAValue.string("done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Terminating", "append", "begin", "done", "place", "probe", "rebuild", "scan", "start"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -1737,12 +1735,17 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b03a86fc70160c8d72ed34e2d7092ba836030c9b921d58a7561122178fd2951b", _build, [])
+        return ("b1b13f38b0bf8c279bc192e7eb35d683cc11cad62be6df8b062fa63d70b3de1c", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CandidateIndex", "f0d6967149326fa0")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "CandidateIndex", digest: "f0d6967149326fa0",
+              symmetry: .init(enums: [.init(cases: [.string("start"), .string("scan"), .string("probe"), .string("append"), .string("rebuild"), .string("place"), .string("done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Terminating", "append", "begin", "done", "place", "probe", "rebuild", "scan", "start"]))
     }
 }
 

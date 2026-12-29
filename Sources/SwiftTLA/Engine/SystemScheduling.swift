@@ -957,22 +957,10 @@ struct SystemScheduling {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nothing"), SwiftTLA.TLAValue.string("delivered"), SwiftTLA.TLAValue.string("processTurn")],
-        fixed: [0, 1, 2],
-        claims: [.boundedOvertaking: [], .enabledStepRuns: [], .firstInFirstOut: [1], .idleSystemIsQuiet: [], .insideSendsAreAdmitted: [1, 2], .lastToRunEndsTheOrder: [], .oldestFirstChoosesEarliest: [], .onlyAnEnabledStepIsPicked: [], .orderIsPermutation: [], .overtakingUsesEarlierPositions: [], .queueWithinCapacity: [], .quietExactlyWhenNothingIsEnabled: [], .removedOnlyByAcceptance: [1], .routingChoosesFirstMatch: [], .stoppingIsTheRule: []],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("resume"), SwiftTLA.TLAValue.string("retire"), SwiftTLA.TLAValue.string("invalid")],
-                    fixed: [0, 1, 2],
-                    claims: [.boundedOvertaking: [], .enabledStepRuns: [], .firstInFirstOut: [], .idleSystemIsQuiet: [], .insideSendsAreAdmitted: [], .lastToRunEndsTheOrder: [], .oldestFirstChoosesEarliest: [], .onlyAnEnabledStepIsPicked: [], .orderIsPermutation: [], .overtakingUsesEarlierPositions: [], .queueWithinCapacity: [], .quietExactlyWhenNothingIsEnabled: [], .removedOnlyByAcceptance: [], .routingChoosesFirstMatch: [], .stoppingIsTheRule: []],
-                    choosesAmong: false, isSymmetric: true,
-                    settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("deliver"), SwiftTLA.TLAValue.string("wait")],
-                    fixed: [0, 1],
-                    claims: [.boundedOvertaking: [], .enabledStepRuns: [], .firstInFirstOut: [], .idleSystemIsQuiet: [], .insideSendsAreAdmitted: [], .lastToRunEndsTheOrder: [], .oldestFirstChoosesEarliest: [], .onlyAnEnabledStepIsPicked: [], .orderIsPermutation: [], .overtakingUsesEarlierPositions: [], .queueWithinCapacity: [], .quietExactlyWhenNothingIsEnabled: [], .removedOnlyByAcceptance: [], .routingChoosesFirstMatch: [], .stoppingIsTheRule: []],
-                    choosesAmong: false, isSymmetric: true,
-                    settings: [])], texts: ["accept", "answer", "deliver", "delivered", "disable", "enable", "input", "invalid", "nothing", "pick", "processTurn", "refuse", "resume", "retire", "routeReturn", "wait"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -3407,12 +3395,17 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("5e7273dfc62a347f922bf50f333662f78f54f12a06b62a08f7eba76351fd8d8b", _build, [])
+        return ("d3ce1345f9b06d95a48f4f93570f69774be4eb4122fe279a7087164c12ff8965", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("SystemScheduling", "c6fc5c8bff472c10")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "SystemScheduling", digest: "c6fc5c8bff472c10",
+              symmetry: .init(enums: [.init(cases: [.string("nothing"), .string("delivered"), .string("processTurn")], fixed: [0, 1, 2], claims: ["boundedOvertaking": [], "enabledStepRuns": [], "firstInFirstOut": [1], "idleSystemIsQuiet": [], "insideSendsAreAdmitted": [1, 2], "lastToRunEndsTheOrder": [], "oldestFirstChoosesEarliest": [], "onlyAnEnabledStepIsPicked": [], "orderIsPermutation": [], "overtakingUsesEarlierPositions": [], "queueWithinCapacity": [], "quietExactlyWhenNothingIsEnabled": [], "removedOnlyByAcceptance": [1], "routingChoosesFirstMatch": [], "stoppingIsTheRule": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("resume"), .string("retire"), .string("invalid")], fixed: [0, 1, 2], claims: ["boundedOvertaking": [], "enabledStepRuns": [], "firstInFirstOut": [], "idleSystemIsQuiet": [], "insideSendsAreAdmitted": [], "lastToRunEndsTheOrder": [], "oldestFirstChoosesEarliest": [], "onlyAnEnabledStepIsPicked": [], "orderIsPermutation": [], "overtakingUsesEarlierPositions": [], "queueWithinCapacity": [], "quietExactlyWhenNothingIsEnabled": [], "removedOnlyByAcceptance": [], "routingChoosesFirstMatch": [], "stoppingIsTheRule": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("deliver"), .string("wait")], fixed: [0, 1], claims: ["boundedOvertaking": [], "enabledStepRuns": [], "firstInFirstOut": [], "idleSystemIsQuiet": [], "insideSendsAreAdmitted": [], "lastToRunEndsTheOrder": [], "oldestFirstChoosesEarliest": [], "onlyAnEnabledStepIsPicked": [], "orderIsPermutation": [], "overtakingUsesEarlierPositions": [], "queueWithinCapacity": [], "quietExactlyWhenNothingIsEnabled": [], "removedOnlyByAcceptance": [], "routingChoosesFirstMatch": [], "stoppingIsTheRule": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["accept", "answer", "deliver", "delivered", "disable", "enable", "input", "invalid", "nothing", "pick", "processTurn", "refuse", "resume", "retire", "routeReturn", "wait"]))
     }
 }
 

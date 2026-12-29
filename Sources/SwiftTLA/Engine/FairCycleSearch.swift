@@ -971,12 +971,10 @@ struct FairCycleSearch {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendCycle"), SwiftTLA.TLAValue.string("answer"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "answer", "extendCycle", "find", "scan", "start", "startCycle", "take"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -3246,12 +3244,17 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("035ea1e75eb8a416baedafc617938889d34f16b8a756679800a8a50bc3832502", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a6f3f329e7ed612953e6caf4bf9702b8f1d80228e087d7d4ddb5791dd701ffde", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FairCycleSearch", "b10020434d19ab82")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "FairCycleSearch", digest: "b10020434d19ab82",
+              symmetry: .init(enums: [.init(cases: [.string("start"), .string("take"), .string("scan"), .string("startCycle"), .string("extendCycle"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "answer", "extendCycle", "find", "scan", "start", "startCycle", "take"]))
     }
 }
 

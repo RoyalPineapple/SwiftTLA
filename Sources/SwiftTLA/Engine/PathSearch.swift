@@ -658,17 +658,10 @@ struct PathSearch {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("starting"), SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("writing")],
-        fixed: [0, 1, 2, 3],
-        claims: [.pathFollowsMoves: []],
-        choosesAmong: false, isSymmetric: true,
-        settings: []),
-                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("write"), SwiftTLA.TLAValue.string("Done")],
-                    fixed: [],
-                    claims: [:],
-                    choosesAmong: false, isSymmetric: false,
-                    settings: [])], texts: ["Done", "find", "idle", "nearest", "path", "prefix", "reach", "reached", "reuse", "scan", "searching", "start", "starting", "take", "unreachable", "write", "writing"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -3073,12 +3066,17 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("91b860f38907268f5c6d04048d8e2865c7213b3128e3d630f679c4463e21556e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bb3a4df41592f990149cae8f50bbfe4ebf5dd4d688022462e006c86140e3968c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("PathSearch", "74925255f4dff3e0")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "PathSearch", digest: "74925255f4dff3e0",
+              symmetry: .init(enums: [.init(cases: [.string("idle"), .string("starting"), .string("searching"), .string("writing")], fixed: [0, 1, 2, 3], claims: ["pathFollowsMoves": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("start"), .string("take"), .string("scan"), .string("write"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "find", "idle", "nearest", "path", "prefix", "reach", "reached", "reuse", "scan", "searching", "start", "starting", "take", "unreachable", "write", "writing"]))
     }
 }
 

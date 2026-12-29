@@ -688,12 +688,10 @@ package struct ValueNumbering {
     }
 
     public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("descend"), SwiftTLA.TLAValue.string("leave"), SwiftTLA.TLAValue.string("number"), SwiftTLA.TLAValue.string("price"), SwiftTLA.TLAValue.string("Done")],
-        fixed: [],
-        claims: [:],
-        choosesAmong: false, isSymmetric: false,
-        settings: [])], texts: ["Done", "descend", "leave", "nextRoot", "number", "price", "startWalk"])
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -2538,12 +2536,17 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("39a5aaf1f6bf7bfbfd4be7a4275357e795add5160248b9073a37a78100fde3e6", _build, [])
+        return ("b1fed18de9846f3ff9afc56a0e84cd17e53c32406e3377414d6242769efc8b57", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ValueNumbering", "457eae2104a82082")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "ValueNumbering", digest: "457eae2104a82082",
+              symmetry: .init(enums: [.init(cases: [.string("nextRoot"), .string("startWalk"), .string("descend"), .string("leave"), .string("number"), .string("price"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "descend", "leave", "nextRoot", "number", "price", "startWalk"]))
     }
 }
 
