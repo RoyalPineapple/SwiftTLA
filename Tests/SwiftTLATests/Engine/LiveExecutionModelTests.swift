@@ -2,6 +2,28 @@
 import Testing
 
 struct LiveExecutionModelTests {
+    @Test("An offer waits only for real progress and can never be offered after a commit")
+    func inputLifecycle() throws {
+        func check(input: Bool = true, _ replies: [LiveExecution.Response],
+                   _ expected: [LiveExecution.Demand], accepted: Bool) throws {
+            var requests: [LiveExecution.Demand] = []
+            let result = try LiveExecution.drive(input: input) { demand in
+                let index = requests.count
+                requests.append(demand)
+                try #require(index < replies.count)
+                return replies[index]
+            }
+            #expect(requests == expected)
+            #expect(result == accepted)
+        }
+        try check(input: false, [.moved, .quiet], [.settle, .settle], accepted: true)
+        try check([.quiet], [.offer], accepted: false)
+        try check([.waiting, .quiet], [.offer, .firstTurn], accepted: false)
+        try check([.waiting, .moved, .quiet, .quiet], [.offer, .firstTurn, .drain, .retry], accepted: false)
+        try check([.waiting, .moved, .moved, .quiet, .moved, .moved, .quiet],
+                  [.offer, .firstTurn, .drain, .drain, .retry, .settle, .settle], accepted: true)
+    }
+
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
     func checksCommitment() throws {
         let scenario = CheckRequest<LiveExecution>("commitment", configuration: .init(stepLimit: 3),
