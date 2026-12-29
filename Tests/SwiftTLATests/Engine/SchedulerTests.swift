@@ -37,7 +37,7 @@ struct SchedulerTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.states
         // Not vacuous: a turn is passed over as often as the claim allows, every turn has a place, and a turn that left
         // keeps its place, and what it was passed over.
         #expect(states.contains { state in state.overtaken.contains(count - 1) })

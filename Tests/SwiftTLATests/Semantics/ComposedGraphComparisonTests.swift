@@ -94,7 +94,7 @@ struct ComposedGraphComparisonTests {
             let file = directory.appendingPathComponent(name + ".swift")
             return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
         }
-        try compare(ClaimReview.Interleaving.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
+        try compare(SwiftTLA.ClaimReview.Interleaving.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
     }
 
     @Test("The call router agrees with the independent graph for both slots and every retired delivery")

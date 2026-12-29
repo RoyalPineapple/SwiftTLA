@@ -9,7 +9,7 @@ struct OrderedSelectionModelTests {
                 checking: Set(OrderedSelection.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
-            let selected = graph.transitions.keys.map(\.state).filter(\.finished).map(\.selected)
+            let selected = graph.states.filter(\.finished).map(\.selected)
             #expect(selected == [matches.firstIndex(of: true).map { $0 + 1 } ?? 0])
         }
         var visited: [Int] = []
