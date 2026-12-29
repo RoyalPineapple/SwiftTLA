@@ -100,7 +100,7 @@ public protocol SystemMemberMachine: StateMachine {
     func _systemModelForStep() throws -> SystemModel
     /// A delivered input must reserve the receiver's own outgoing links before the driver runs it.
     @_documentation(visibility: internal)
-    func _systemModelForDelivery(_ action: Action) throws -> SystemModel?
+    func _hasDeliveryRoom(_ action: Action) throws -> Bool
     /// The machine at the state that `model` holds, without requests. What the struct does not hold, such as the
     /// queues of a wired model, stays as it is here. A step of an own action of a model holding this one stores the
     /// member back this way.

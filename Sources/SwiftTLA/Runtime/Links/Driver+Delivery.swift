@@ -60,16 +60,14 @@ extension Driver: PhysicalDriver {
         case .retained(let dropped, let count): plan = .retained(dropping: dropped, count: count)
         case .acceptance, .unpublished: plan = .discard
         }
-        var receiver: M
         switch demand {
-        case .acceptance:
-            receiver = self.receiver
+        case .acceptance: break
         case .delivery, .retained, .unpublished:
-            guard let admitted = try machine._systemModelForDelivery(selected) else {
-                return try visit(.capacityRejected)
-            }
-            receiver = admitted
+            guard try machine._hasDeliveryRoom(selected) else { return try visit(.capacityRejected) }
         }
+        // The driver already owns the receiver at this occurrence. The member
+        // above supplies only the capacity of links nested in that receiver.
+        var receiver = self.receiver
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
