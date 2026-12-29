@@ -50,12 +50,14 @@ extension Driver {
                                              location: handler.location, output: handler.output)
                 }
             } ?? []
-            try next._systemAbsorbing(outgoing) { accepted, routed in
+            func complete(_ accepted: Receiver?, routed: [TransitionEffectObservation]) throws {
                 guard let accepted else { return try visit(.capacityRejected) }
                 let step = SystemBoxStep(box: box, replacing(accepted, routed + publications))
                 let nested = taken.isEmpty ? [:] : [box: TurnReceipt(taken: taken, inside: nil, outputs: publications)]
                 try visit(.step(step, nested: nested))
             }
+            if outgoing.isEmpty { return try complete(next, routed: []) }
+            try next._systemAbsorbing(outgoing, complete)
         })
     }
 }
