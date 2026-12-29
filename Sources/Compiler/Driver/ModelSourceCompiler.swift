@@ -189,7 +189,9 @@ package enum ModelSourceCompiler {
             checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: ownPart)
         let parsed = read.specification
         do {
-            let compilation = try Pipeline.lower(parsed)
+            // The attached declaration path also lowers on Swift Testing workers.
+            // Lowering needs only the finished AST, never the macro context.
+            let compilation = try AuthoredSwiftSource.withCompilerStack { try Pipeline.lower(parsed) }
             // A stateless service can answer inputs or emit outputs. The own part
             // of a system can also act solely on its members.
             if !ownPart, parsed.variables.isEmpty, read.authored.actions.isEmpty,
