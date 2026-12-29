@@ -164,8 +164,7 @@ public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>
     number += Member.Subject._heldTurns.count
 }
 
-/// Only members that still have links reserve delivery slots for their other actors.
-/// Carry their typed turn as a member turn so sends still reach those links.
+/// Carry the member’s typed binding when its turn is neither a site nor a nested holder.
 @_documentation(visibility: internal)
 public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>(
     _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
@@ -236,8 +235,8 @@ where Member._Turn == _OwnedTurn {
 @_documentation(visibility: internal)
 @inlinable
 public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool {
-    guard let member = turn.member else { return false }
-    return try _memberTake(member, on: &model, includeStutters: includeStutters)
+    guard let member = turn.member?.turn as? Member._Turn else { return false }
+    return try model._take(member, includeStutters: includeStutters)
 }
 
 /// A holder can run on its value only when every child keeps its control state.
@@ -317,8 +316,8 @@ where Member._Turn == _OwnedTurn {
 @_documentation(visibility: internal)
 @inlinable
 public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String {
-    guard let member = turn.member else { return String(turn.turn) }
-    return _memberTurnName(member, of: Member.self)
+    guard let member = turn.member?.turn as? Member._Turn else { return String(turn.turn) }
+    return Member._linkedName(member)
 }
 
 /// A member whose turns the holder lists by number alone.

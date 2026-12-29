@@ -43,6 +43,13 @@ struct OwnedOutputBoundsTests {
         var turns: [T_O1_POS._Turn] = []
         top._turns { turns.append($0) }
         let finish = try #require(turns.first { T_O1_POS._linkedName($0) == "m_finish" })
+        #expect(T_O1_POS._ownedAction(finish) == ._inside_m(._inside_self(.finish)))
+        #expect(T_O1_POS._holdsActions(finish))
+        let missingChild = _OwnedTurn(number: finish.number, box: finish.box, turn: finish.turn)
+        #expect(T_O1_POS._sends(missingChild)[0] == LinkSlots.uncountable)
+        #expect(T_O1_POS._ownedAction(missingChild) == nil)
+        let declined = top._take(missingChild)
+        #expect(!declined && !top.heard && top._said.count == 1)
         // Releasing the owned member sends one message through its handler.
         // The ping already in the service door needs no more space.
         #expect(T_O1_POS._sends(finish) == LinkSlots([1, 0]))
