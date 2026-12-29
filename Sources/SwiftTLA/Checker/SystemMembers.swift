@@ -245,7 +245,7 @@ public typealias SystemActionConstraint<Model> = (
 /// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
 public protocol SystemSpecification: Sendable {
     /// The author's system struct.
-    associatedtype Model: _HeldFields & Sendable where Model.HeldModel == Model
+    associatedtype Model: _HeldFields
     /// The system's effects: one for each passed-through effect. A model holding the system wires them.
     associatedtype SystemEffects: WiredEffects
     /// The system's passed-through actions, as a model holding the system names them.

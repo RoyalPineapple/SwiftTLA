@@ -30,7 +30,7 @@ extension _HeldKey: NetworkKey {
 
 struct NetworkOwner: Hashable, Sendable {
     private let key: any NetworkKey & Sendable
-    init<Model: _HeldFields & Sendable>(_ model: Model) where Model.HeldModel == Model {
+    init<Model: _HeldFields>(_ model: Model) {
         key = _HeldKey<Model>(model)
     }
     var value: Any { key.root }

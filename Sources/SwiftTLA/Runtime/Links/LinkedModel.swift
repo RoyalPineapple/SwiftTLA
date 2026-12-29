@@ -83,7 +83,7 @@ extension _LinkedModel {
     public func _sameTurnState(as _: Self) -> Bool { false }
 }
 
-extension _LinkedModel where Self: _HeldFields, HeldModel == Self {
+extension _LinkedModel where Self: _HeldFields {
     public func _sameTurnState(as other: Self) -> Bool { _HeldKey<Self>(self) == _HeldKey<Self>(other) }
 }
 

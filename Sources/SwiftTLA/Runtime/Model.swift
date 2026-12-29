@@ -40,7 +40,7 @@ public extension Model {
 
 /// Ordinary dispatch accepts any Sendable payload. Identity is available when
 /// the actual fields admit a checked projection.
-public extension Model where Self: _HeldFields, HeldModel == Self {
+public extension Model where Self: _HeldFields {
     /// Every field and setting that distinguishes this state, including owned members.
     /// The author's equality and observation view can select different fields.
     var structuralIdentity: _HeldKey<Self> { _HeldKey(self) }

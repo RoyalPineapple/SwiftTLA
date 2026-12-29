@@ -3,10 +3,8 @@
 /// so a model lists its fields once (`_heldFields`), and the struct is the state.
 @_documentation(visibility: internal)
 public protocol _HeldFields: Sendable {
-    /// The author's struct.
-    associatedtype HeldModel
     /// Visits each field of `left`, with the same field of `right` for a visitor that compares two states.
-    static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: HeldModel, _ right: HeldModel, into visitor: inout Visitor) throws
+    static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws
 }
 
 /// What `_heldFields` visits: a field the export writes, at its formal name, and a setting, which the export leaves out.
@@ -67,10 +65,10 @@ struct _HeldExport<Sink: _NativeProjectionSink>: _HeldFieldVisitor {
 
 /// State identity compares every stored field of the authored model.
 @_documentation(visibility: internal)
-public struct _HeldKey<Fields: _HeldFields>: Hashable {
-    public let model: Fields.HeldModel
+public struct _HeldKey<Fields: _HeldFields>: Hashable, Sendable {
+    public let model: Fields
 
-    @inlinable public init(_ model: Fields.HeldModel) { self.model = model }
+    @inlinable public init(_ model: Fields) { self.model = model }
 
     @inlinable public static func == (left: Self, right: Self) -> Bool {
         var equality = _HeldEquality()
@@ -84,20 +82,9 @@ public struct _HeldKey<Fields: _HeldFields>: Hashable {
     }
 }
 
-extension _HeldKey: Sendable where Fields.HeldModel: Sendable {}
-
 /// A nested value keeps its own typed identity, including any children it owns.
 @_documentation(visibility: internal)
-public func _ownedIdentity<Member: _HeldFields>(_ member: Member) -> _HeldKey<Member> where Member.HeldModel == Member {
-    _HeldKey(member)
-}
-
-/// A leaf with procedures still has an authored value. Its machine describes
-/// those fields, but only a _HeldMachine can also run entirely on that value.
-@_documentation(visibility: internal)
-@_disfavoredOverload
-public func _ownedIdentity<Member: SystemMemberModel>(_ member: Member) -> _HeldKey<Member.Subject>
-where Member.Subject: _HeldFields, Member.Subject.HeldModel == Member {
+public func _ownedIdentity<Member: _HeldFields>(_ member: Member) -> _HeldKey<Member> {
     _HeldKey(member)
 }
 
@@ -105,7 +92,7 @@ where Member.Subject: _HeldFields, Member.Subject.HeldModel == Member {
 /// member's key is made only when the comparison reaches its id.
 @_documentation(visibility: internal)
 public struct _OwnedCopyKeys<Fields: _HeldFields>: Hashable {
-    let copies: [MemberID<Fields.HeldModel>: Fields.HeldModel]
+    let copies: [MemberID<Fields>: Fields]
 
     public static func == (left: Self, right: Self) -> Bool {
         guard left.copies.count == right.copies.count else { return false }
@@ -131,22 +118,13 @@ public struct _OwnedCopyKeys<Fields: _HeldFields>: Hashable {
 }
 
 @_documentation(visibility: internal)
-public func _ownedIdentity<Member: _HeldFields>(_ copies: [MemberID<Member>: Member]) -> _OwnedCopyKeys<Member>
-where Member.HeldModel == Member {
-    _OwnedCopyKeys(copies: copies)
-}
-
-@_documentation(visibility: internal)
-@_disfavoredOverload
-public func _ownedIdentity<Member: SystemMemberModel>(
-    _ copies: [MemberID<Member>: Member]
-) -> _OwnedCopyKeys<Member.Subject> where Member.Subject: _HeldFields, Member.Subject.HeldModel == Member {
+public func _ownedIdentity<Member: _HeldFields>(_ copies: [MemberID<Member>: Member]) -> _OwnedCopyKeys<Member> {
     _OwnedCopyKeys(copies: copies)
 }
 
 /// The export of the author's struct `model`, read from the struct itself.
 @_documentation(visibility: internal)
-public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields.HeldModel,
+public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields,
                                              omittingHolderOutputs: Bool = false) throws -> TLAStateProjection {
     var export = _HeldExport(_NativeProjectionCollector(omittingHolderOutputs: omittingHolderOutputs))
     try Fields._heldFields(model, model, into: &export)

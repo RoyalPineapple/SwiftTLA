@@ -156,12 +156,12 @@ public func _boundAction<Action: Hashable & Sendable>(_ turn: _OwnedTurn, as _: 
 public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>(
     _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
-) throws(E) where Member._Turn == _BoundTurn<Member.Subject.Action>, Member.Subject: _HeldMachine {
+) throws(E) where Member._Turn == _BoundTurn<Member.Subject.Action>, Member: _HeldMachine {
     let base = number
     try model._turns { (turn: Member._Turn) throws(E) in
         try visit(turn.owned(number: base, box: box, copy: copy?.number))
     }
-    number += Member.Subject._heldTurns.count
+    number += Member._heldTurns.count
 }
 
 /// Carry the member’s typed binding when its turn is neither a site nor a nested holder.
@@ -248,7 +248,7 @@ public func _holdsOwnedTurnState<Member: _LinkedModel>(_: Member.Type) -> Bool {
 @_documentation(visibility: internal)
 @_disfavoredOverload
 public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> Bool
-where Member.Subject: _HeldMachine, Member.Subject.HeldModel == Member { true }
+where Member: _HeldMachine { true }
 
 @_documentation(visibility: internal)
 @_disfavoredOverload
@@ -258,8 +258,8 @@ public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> B
 @_documentation(visibility: internal)
 @_disfavoredOverload
 public func _takeOwnedTurn<Member: SystemMemberModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
-where Member.Subject: _HeldMachine, Member.Subject.HeldModel == Member, Member.Subject.HeldTurn == Int {
-    try Member.Subject._heldTake(turn.turn, on: &model, includeStutters: includeStutters)
+where Member: _HeldMachine, Member.HeldTurn == Int {
+    try Member._heldTake(turn.turn, on: &model, includeStutters: includeStutters)
 }
 
 /// The run declines the entire value path before entering a holder with hidden frames.
@@ -283,13 +283,12 @@ public func _takeOwnedCopyTurn<Member>(_ turn: _OwnedTurn, on copies: inout [Mem
 /// A member whose turns can be taken directly on the authored value.
 @_documentation(visibility: internal)
 public protocol _HeldMachine {
-    associatedtype HeldModel
     /// A site can be bound to several members of a process family.
     static var _heldTurns: [Int] { get }
     /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a
     /// `#when` refuses.
     associatedtype HeldTurn = Int
-    static func _heldTake(_ turn: HeldTurn, on model: inout HeldModel, includeStutters: Bool) throws -> Bool
+    static func _heldTake(_ turn: HeldTurn, on model: inout Self, includeStutters: Bool) throws -> Bool
 }
 
 /// The name the export gives an owned member's turn, without the member's role: the member's own name for it. A
