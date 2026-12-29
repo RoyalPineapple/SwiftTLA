@@ -117,6 +117,32 @@ struct ServiceReplyFairnessTests {
         #expect(gateway.calls.withLock { $0 } == 1)
     }
 
+    @Test("A stopped startup never dispatches its committed service request", .timeLimit(.minutes(1)))
+    func cannotLaunchAfterStop() async throws {
+        final class Gateway: UnsettledGateway.Services {
+            let calls: Locked<Int>
+            let released: AsyncStream<Void>.Continuation
+            init(_ calls: Locked<Int>, _ released: AsyncStream<Void>.Continuation) {
+                self.calls = calls
+                self.released = released
+            }
+            func wait() async { calls.withLock { $0 += 1 } }
+            deinit { released.yield(()) }
+        }
+        let (events, released) = AsyncStream<Void>.makeStream()
+        let calls = Locked(0)
+        do {
+            _ = try await UnsettledGateway.Actor(services: Gateway(calls, released))
+            Issue.record("expected stopped")
+        } catch let error as MachineActorError {
+            #expect(error == .stopped(.stillRunning(steps: SystemScheduling.maximumInsideSteps())))
+        }
+        // The final reference cannot disappear until every outstanding call has returned.
+        var completions = events.makeAsyncIterator()
+        try #require(await completions.next() != nil)
+        #expect(calls.withLock { $0 } == 0)
+    }
+
     @Test("An omitted finish cannot erase the retained negative cycle")
     func stateBoundary() async throws {
         let report = try await #check(ReplyStateBoundary.self, claims: \.eventuallyDone, failing: \.eventuallyDone)

@@ -199,7 +199,6 @@ public actor MachineActor<Machine: ActorMachine> {
         var committed = 0
         var before = observer == nil ? nil : machine.snapshot
         var cause = input
-        defer { askServices() }
         do {
             try MachineRun.run(&machine, input: input, committed: &committed, schedule: &schedule, services: services, picking: picker,
                                admitted: !draining, everyStep: observer != nil) { outputs, after in
@@ -219,6 +218,23 @@ public actor MachineActor<Machine: ActorMachine> {
             guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
             throw stop(error)
         }
+
+        // The run must settle before a committed request can leave the actor. A later turn
+        // can stop the actor before dispatch or while the gateway is suspended.
+        guard let gateway = services.gateway else { return }
+        for question in services.takeQuestions() {
+            Task {
+                guard acceptingServices else { return }
+                let answer = await question.ask(gateway)
+                guard acceptingServices, services.give(answer, for: question) else { return }
+                do {
+                    try run(nil)
+                } catch let error as ServiceReplyOutsideDomain {
+                    // A reply outside the checked domain stops even a run that made no progress.
+                    _ = stop(error)
+                } catch {} // run already stopped the actor if it had committed a step.
+            }
+        }
     }
 
     private func stop(_ error: any Error) -> MachineActorError {
@@ -232,26 +248,8 @@ public actor MachineActor<Machine: ActorMachine> {
         return .stopped(reason)
     }
 
-    /// Asks the gateway each question the model's processes now wait on. Each answer comes back as a run of its own.
-    private func askServices() {
-        guard let gateway = services.gateway else { return }
-        for question in services.takeQuestions() {
-            Task {
-                let answer = await question.ask(gateway)
-                self.answered(answer, for: question)
-            }
-        }
-    }
-
-    private func answered(_ answer: any Sendable, for question: ServiceCalls.Question) {
-        guard stopReason == nil, services.give(answer, for: question) else { return }
-        // A step after the first that fails stops the actor; `run` records it. A reply the check never tried stops it
-        // even before any step is taken: the step that reads it can never be taken.
-        do {
-            try run(nil)
-        } catch let error as ServiceReplyOutsideDomain {
-            _ = stop(error)
-        } catch {}
+    private var acceptingServices: Bool {
+        LiveExecution.actorAdmission(stopped: stopReason != nil, inDomain: true) == .admit
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {
