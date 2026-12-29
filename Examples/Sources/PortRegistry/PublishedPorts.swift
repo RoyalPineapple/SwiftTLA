@@ -148,7 +148,7 @@ package func publishedPorts() -> PortCatalog {
         referenceNextNames: ["diskpaxos-hdisksynod": "HNext", "diskpaxos-hdisksynod-small": "HNext"])
 }
 
-private let models: [PortModel] = [
+private let models: [CorpusEntry] = [
     .init(id: "bounded-btree", file: "btree/BoundedBTree.swift", checks: { [BoundedBTreeChecks.upstream] }),
     .init(id: "test-graphs-workers", file: "TLC/OrderedGraphChecker.swift", checks: { try OrderedGraphCheckerChecks.scenarios }),
     .init(id: "sailfish", file: "dag-consensus/SailfishConsensus.swift", checks: { try SailfishConsensusChecks.scenarios }),

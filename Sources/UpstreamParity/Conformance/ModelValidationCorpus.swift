@@ -3,7 +3,7 @@ import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
 
-private let fixtureModelRegistrations: [PortModel] = [
+private let fixtureModelRegistrations: [CorpusEntry] = [
     .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
     .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
     .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
@@ -43,7 +43,7 @@ private let fixtureModelRegistrations: [PortModel] = [
     .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
 ]
 
-private let comparisonFixtures: [PortModel] = [
+private let comparisonFixtures: [CorpusEntry] = [
     .init(id: "string-literals", file: "ValidationModels/StringLiteralModel.swift", scenarios: {
         typealias Machine = StringLiteralModel
         return [CheckRequest<Machine>("StringLiterals", checking: Set(Machine.Property.allCases))]
@@ -53,13 +53,13 @@ private let comparisonFixtures: [PortModel] = [
         return [CheckRequest<Machine>("ActionReferences", checking: Set(Machine.Property.allCases))]
     })
 ]
-private var upstreamModelRegistrations: [PortModel] { comparisonFixtures + PortCatalog.current.models }
-private var modelRegistrations: [PortModel] { fixtureModelRegistrations + upstreamModelRegistrations }
+private var upstreamModelRegistrations: [CorpusEntry] { comparisonFixtures + PortCatalog.current.models }
+private var modelRegistrations: [CorpusEntry] { fixtureModelRegistrations + upstreamModelRegistrations }
 
 package struct CorpusRenderBatch {
     let root: URL
     private let catalog: PortCatalog
-    private let registrations: [PortModel]
+    private let registrations: [CorpusEntry]
     package init(root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
         self.root = root
         catalog = PortCatalog.current

@@ -2,7 +2,7 @@ import PortTestScope
 import SwiftTLA
 import UpstreamParity
 
-private let diagnosticModels: [PortModel] = [
+private let diagnosticModels: [CorpusEntry] = [
     .init(id: "report-history", file: "ValidationModels/ReportCommandModels.swift", scenarios: {
         typealias Scenario = CheckRequest<ReportCommandHistory>
         return [

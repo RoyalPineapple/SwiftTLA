@@ -47,7 +47,7 @@ public struct PortAssumptionCheck: Sendable {
     }
 }
 
-public struct PortModel: Sendable {
+public struct CorpusEntry: Sendable {
     package let id: String
     package let file: String
     package let declaration: String
@@ -96,7 +96,7 @@ public struct PortAssumptions: Sendable {
 public struct PortCatalog: Sendable {
     @TaskLocal public static var current = PortCatalog()
 
-    package let models: [PortModel]
+    package let models: [CorpusEntry]
     package let assumptions: [PortAssumptions]
     /// On upstream graph input only, wrap each indexed value in a one-field process record.
     public struct IndexedRecord: Sendable {
@@ -169,7 +169,7 @@ public struct PortCatalog: Sendable {
     /// For an unnamed case whose next-state relation is not called `Next`, the name TLC reports for every step
     /// (HDiskSynod's `HNext`). Every reference step must carry exactly this name.
     package let referenceNextNames: [String: String]
-    public init(models: [PortModel] = [], assumptions: [PortAssumptions] = [],
+    public init(models: [CorpusEntry] = [], assumptions: [PortAssumptions] = [],
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
