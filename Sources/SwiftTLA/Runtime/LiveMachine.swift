@@ -112,6 +112,11 @@ public enum MachineRunError: Error, Equatable, Sendable {
     case sentByHolder
 }
 
+private extension ActorMachine {
+    // Includes requests reached through mounted members.
+    static var needsGateway: Bool { Gateway.self != NoServices.self }
+}
+
 /// One run of a machine: its input, then the inside steps `SystemScheduling` picks until none can run.
 struct MachineRun<Machine: LiveMachine> {
     typealias Outcome = (machine: Machine, requests: [TransitionEffectObservation])
@@ -239,7 +244,7 @@ struct MachineRun<Machine: LiveMachine> {
         }
         // An application run must supply the service capability before the
         // model is loaded. A refused send cannot even begin a turn.
-        if services == nil, picker != nil, Machine.self is any ServiceMachine.Type {
+        if services == nil, picker != nil, (Machine.self as? any ActorMachine.Type)?.needsGateway == true {
             throw ServiceWithoutGateway(call: "\(Machine.self)")
         }
         try ChoicePicker.$current.withValue(picker) {

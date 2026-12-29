@@ -48,15 +48,24 @@ struct ServiceCallTests {
 
     @Test("A send without the required gateway fails before any actor or process work")
     func refusesMissingGateway() throws {
-        var lock = try ServiceLock.makeMachine()
-        let before = lock.snapshot
-        do {
-            try lock.send(.unlock)
-            Issue.record("Unlocked without a timer gateway")
-        } catch let error as ServiceWithoutGateway {
-            #expect(error.call == "ServiceLock")
+        func refuses<Model: ActorMachine>(_ initial: Model, _ action: Model.Action) throws {
+            var model = initial
+            let before = model.snapshot
+            do {
+                try model.send(action)
+                Issue.record("Ran a service request without its gateway")
+            } catch let error as ServiceWithoutGateway {
+                #expect(error.call == String(describing: Model.self))
+            }
+            #expect(model.snapshot == before)
         }
-        #expect(lock.snapshot == before)
+        try refuses(ServiceLock.makeMachine(), .unlock)
+        try refuses(LibraryBranch.Interleaving.makeMachine(), .go)
+        try refuses(LibraryNetwork.Interleaving.makeMachine(), .go)
+
+        var plain = try AdmittingHolder.Interleaving.makeMachine()
+        try plain.send(.step)
+        #expect(try plain._systemModel().last == 1)
     }
 
     @Test("Only a reached service step requires a gateway and the checker still sees the reply")
