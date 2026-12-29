@@ -920,8 +920,14 @@ struct TypeReader {
             case ("Array", .type(let element)?): return .array(try read(element))
             default: break
             }
-            if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
-            if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] { return .record(found) }
+            if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] {
+                expressions.recordType?(named.name.text)
+                return .enumeration(found.type)
+            }
+            if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] {
+                expressions.recordType?(named.name.text)
+                return .record(found)
+            }
             if named.genericArgumentClause == nil, let found = expressions.aliases[Name.unescaped(named.name.text)] { return found }
             if let owners = expressions.ambiguousTypes[named.name.text] {
                 let matches = owners.sorted().map { "\($0).\(named.name.text)" }.joined(separator: ", ")

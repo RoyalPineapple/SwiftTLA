@@ -38,6 +38,15 @@ public enum Gate {
             package let owner: DeclarationResult
         }
         package var bindings: [Binding] = []
+
+        /// Native extension input for a leaf that needed declarations outside its file's module.
+        package struct ImportedLeaf: Sendable {
+            package let declaration: StructDeclSyntax
+            package let record: Record
+            package let owner: DeclarationResult
+            package let modules: [String]
+        }
+        package var importedLeaves: [ImportedLeaf] = []
         /// A witness belongs to the local receiver, independent of how many
         /// aliases hold it or the parameter under which it is held.
         package var storedFamilies: [(type: String, family: StoredFamily, access: String)] {
@@ -164,6 +173,7 @@ public enum Gate {
         var warnings: [Diagnostic] = []
         // A dependency can supply @TLALibrary functions and @TLAShared enums and records.
         // An import cannot make a replacement for a standard operation visible to the gate.
+        var libraryModules: [SyntaxIdentifier: String] = [:]
         var external: [String: (libraries: [EnumDeclSyntax], types: SharedTypes)] = [:]
         // Retain the checked header with its original syntax. Each alias gets a
         // value copy of the header so its formal name cannot leak into a sibling.
@@ -239,6 +249,7 @@ public enum Gate {
             if valid, !declarations.isEmpty || !types.isEmpty || !holders.isEmpty || rejected[module] != nil,
                let checked = SharedTypes(module: module, declarations: types) {
                 external[module] = (declarations, checked)
+                for library in declarations { libraryModules[library.root.id] = module }
                 templates[module] = holders
             }
         }
@@ -325,6 +336,7 @@ public enum Gate {
         // Standalone templates are indexed by declaration. A closed alias alone is executable.
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
+        var importedLeaves: [SyntaxIdentifier: Result.ImportedLeaf] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
         var effects: [SyntaxIdentifier: OperationEffects] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
@@ -383,11 +395,12 @@ public enum Gate {
                 ready = waiting
                 selected = aliases
             }
-            for (file, declaration, _) in ready {
+            for (file, declaration, record) in ready {
                 // Runtime package helpers are visible only inside their defining templates.
                 let visible = (imported[file] ?? []).compactMap { $0 == "SwiftTLA" ? nil : external[$0] }
                 var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
                 reader.imports = visible.map(\.types)
+                reader.libraryModules = libraryModules
                 reader.modelNames = macros.names
                 reader.declarationFiles = files
                 reader.values = values
@@ -438,11 +451,14 @@ public enum Gate {
                     effects[declaration.id] = result.effects
                     members[declaration.id] = result.member
                     if !ServiceProperty.all(in: declaration).isEmpty { serviceClients.insert(declaration.id) }
-                    if let accepted, result.member.requirements.isEmpty {
-                        let held = dependencies[declaration.id, default: [:]].values
-                        if !nested, held.allSatisfy({ read[$0] != nil }) {
-                            let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
-                            accepted(file, checked)
+                    let importedLeaf = !header.isSystem && !reader.usedModules.isEmpty
+                    if accepted != nil || importedLeaf, result.member.requirements.isEmpty,
+                       dependencies[declaration.id, default: [:]].values.allSatisfy({ read[$0] != nil }) {
+                        let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
+                        if !nested { accepted?(file, checked) }
+                        if importedLeaf {
+                            importedLeaves[declaration.id] = .init(declaration: declaration, record: record,
+                                owner: checked, modules: reader.usedModules.sorted())
                         }
                     }
                 }
@@ -643,6 +659,7 @@ public enum Gate {
                     .filter { !$0.site.path.isEmpty }
             }
         }
+        result.importedLeaves = order.compactMap { id, _ in read[id] == nil ? nil : importedLeaves[id] }
         result.bindings = bindings
         for binding in bindings {
             result.effects[binding.alias.key] = binding.owner.effects

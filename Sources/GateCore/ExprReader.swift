@@ -26,6 +26,8 @@ struct ExprReader {
     var enums: [String: EnumReader.Declared] = [:]
     /// A shared type with more than one visible declaration needs a diagnostic at its use.
     var ambiguousTypes: [String: [String]] = [:]
+    /// Called only after resolving a type, never on a speculative name lookup.
+    var recordType: ((String) -> Void)?
     /// The structs of stored properties that can be named.
     var records: [String: ModelType.Record] = [:]
     /// `typealias Name = Type` inside the model: another name for a type the subset has.
@@ -600,6 +602,7 @@ struct ExprReader {
         }
         if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text],
             scope.reference(owner.baseName.text, at: span(owner)) == nil {
+            recordType?(owner.baseName.text)
             if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
             if name == "allCases" {
                 guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
@@ -842,6 +845,7 @@ struct ExprReader {
             }
             if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text],
                 scope.reference(owner.baseName.text, at: span(owner)) == nil {
+                recordType?(owner.baseName.text)
                 return try construct(family.type, name, call, &scope)
             }
         }
@@ -980,6 +984,7 @@ struct ExprReader {
             constructor = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
         }
         if let constructor, let declared = records[constructor] {
+            recordType?(constructor)
             guard call.trailingClosure == nil, call.arguments.map({ $0.label.map { Name.unescaped($0.text) } }) == declared.fields.map(\.name) else {
                 let labels = declared.fields.map { "\($0.name):" }.joined(separator: " ")
                 throw refuse(call, "Write `\(declared.name)(\(labels))`, every property in order.")

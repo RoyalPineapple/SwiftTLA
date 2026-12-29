@@ -36,6 +36,8 @@ struct ModelReader {
     let shared: [EnumDeclSyntax]
     let sharedStructs: [StructDeclSyntax]
     var imports: [SharedTypes] = []
+    var libraryModules: [SyntaxIdentifier: String] = [:]
+    private(set) var usedModules: Set<String> = []
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
     var boundValues: [String: ModelType] = [:]
@@ -74,6 +76,8 @@ struct ModelReader {
         // A refusal for the requests themselves comes from the model's header.
         // A composed body also contains generated priority tests and carried
         // child queries. Only this declaration's own selections need Swift cases.
+        var importedModules = Set<String>()
+        defer { usedModules = importedModules }
         var queriedTurns = Set<Int>()
         expressions.recordTurnSelection = { queriedTurns.insert($0) }
         expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
@@ -148,7 +152,12 @@ struct ModelReader {
         let sharedStructs = sharedStructs.filter { !ownNames.contains($0.name.text) }
         if !imports.isEmpty {
             let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
-            SharedTypes.install(imports, hiding: Set(local), in: &expressions)
+            let sources = SharedTypes.install(imports, hiding: Set(local), in: &expressions)
+            if !sources.isEmpty {
+                expressions.recordType = { name in
+                    if let module = sources[name] { importedModules.insert(module) }
+                }
+            }
         }
         // Both Void and SwiftTLA.Progress<Void> name control results with no stored payload.
         // Leave them out of the state type environment. The step reader binds each use.
@@ -158,8 +167,8 @@ struct ModelReader {
             return result.kind != .unit && !(result.kind == .progressUnit && result.qualified)
         }
         let declarations = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + valueAliases.map(DeclSyntax.init)
-        let problems = expressions.readTypes(declarations)
         let own = Set(nested.map(\.id) + ownStructs.map(\.id) + aliases.map(\.id))
+        let problems = expressions.readTypes(declarations, recording: own)
         for node in declarations where own.contains(node.id) {
             if let problem = problems[node.id] { refusals.append(problem) }
         }
@@ -901,6 +910,7 @@ struct ModelReader {
         var owners: [SyntaxIdentifier: String] = [:]
         for method in libraries {
             owners[method.function.id] = method.owner
+            if let module = libraryModules[method.function.root.id] { importedModules.insert(module) }
             // The engine's complete owner and an attached declaration both
             // emit Swift calls to these exact, transitively reached helpers.
             libraryBodies[method.name] = method.function.trimmedDescription

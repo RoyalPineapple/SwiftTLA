@@ -22,7 +22,8 @@ struct SharedTypes {
 
     /// Imports from two modules cannot give an unqualified name a unique
     /// meaning. Leave it unavailable unless the model supplies its own type.
-    static func install(_ imports: [SharedTypes], hiding local: Set<String>, in reader: inout ExprReader) {
+    @discardableResult
+    static func install(_ imports: [SharedTypes], hiding local: Set<String>, in reader: inout ExprReader) -> [String: String] {
         var owners: [String: [String]] = [:]
         for types in imports {
             for name in Set(types.enums.keys).union(types.records.keys) where !local.contains(name) {
@@ -35,18 +36,23 @@ struct SharedTypes {
             for (name, value) in types.enums where !hidden.contains(name) { reader.enums[name] = value }
             for (name, value) in types.records where !hidden.contains(name) { reader.records[name] = value }
         }
+        return owners.compactMapValues { $0.count == 1 ? $0.first : nil }
     }
 }
 
 extension ExprReader {
     /// A record may contain an enum and an enum may carry a record declared later.
-    mutating func readTypes(_ declarations: [DeclSyntax]) -> [SyntaxIdentifier: Refusal] {
+    mutating func readTypes(_ declarations: [DeclSyntax], recording own: Set<SyntaxIdentifier>? = nil) -> [SyntaxIdentifier: Refusal] {
+        let record = recordType
+        defer { recordType = record }
         var waiting = declarations
         var problems: [SyntaxIdentifier: Refusal] = [:]
         while !waiting.isEmpty {
             let count = waiting.count
             problems.removeAll()
             waiting = waiting.filter { node in
+                // Other file-level declarations are indexed here even if this model never names them.
+                recordType = own?.contains(node.id) == false ? nil : record
                 do throws(Refusal) {
                     if let item = node.as(EnumDeclSyntax.self) {
                         enums[item.name.text] = try EnumReader(expressions: self).read(item)
