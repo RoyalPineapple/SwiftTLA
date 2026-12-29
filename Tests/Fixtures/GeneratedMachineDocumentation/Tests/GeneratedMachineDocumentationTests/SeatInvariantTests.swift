@@ -27,12 +27,12 @@ struct SeatInvariantTests {
         var machine = try BookableSeat.makeMachine()
         try machine.send(.book)
         let sold = machine.snapshot
-        #expect(try sold.satisfies(.oneSeat))
-        #expect(try machine.satisfiesAll)
+        #expect(sold.satisfies(.oneSeat))
+        #expect(machine.satisfiesAll)
         try machine.send(.reserve)
-        #expect(try !machine.satisfies(.exclusiveReservation))
-        #expect(try !machine.snapshot.satisfiesAll)
-        #expect(try sold.satisfiesAll)
+        #expect(!machine.satisfies(.exclusiveReservation))
+        #expect(!machine.snapshot.satisfiesAll)
+        #expect(sold.satisfiesAll)
     }
 
     @Test func unreachableDoubleSale() async throws {
@@ -54,6 +54,6 @@ struct SeatInvariantTests {
         #expect(!large.satisfiesAll)
         let machine = try CapacityLimit.makeMachine(configuration: small)
         #expect(machine.snapshot.satisfies(.withinCapacity))
-        #expect(try machine.satisfiesAll)
+        #expect(machine.satisfiesAll)
     }
 }
