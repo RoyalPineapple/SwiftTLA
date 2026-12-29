@@ -6,10 +6,6 @@ import SwiftTLAModelExpansion
 import Testing
 
 struct MemberAttributeExpansionTests {
-    private struct Host: ModelExpansion {
-        static var linked: [any TLALinked.Type] { standardLinkedDeclarations }
-    }
-
     private func model(_ source: String) throws -> StructDeclSyntax {
         let file = Parser.parse(source: source)
         try #require(!file.hasError)
@@ -27,7 +23,7 @@ struct MemberAttributeExpansionTests {
     ) throws -> [String] {
         let mark = try #require(model.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext()
-        let attributes = try Host.expansion(of: mark, attachedTo: model,
+        let attributes = try MacroExpansionHost.ModelMacro.expansion(of: mark, attachedTo: model,
             providingAttributesFor: member, in: context)
         #expect(context.diagnostics.isEmpty)
         return attributes.map(\.trimmedDescription)

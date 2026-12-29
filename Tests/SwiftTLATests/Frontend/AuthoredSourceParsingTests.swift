@@ -11,34 +11,34 @@ import SwiftTLAModelExpansion
 import Testing
 
 struct AuthoredSourceParsingTests {
-    private struct PublicModelHost: ModelExpansion {
-        static var linked: [any TLALinked.Type] { standardLinkedDeclarations }
-    }
-
     @Test func nestedValuesDoNotCompileTheEnclosingMachine() throws {
-        struct IsolatedHost: ModelExpansion {
-            static var linked: [any TLALinked.Type] {
-                Issue.record("A nested value requested compilation of its enclosing model.")
-                return []
-            }
-        }
+        // The enclosing action is deliberately illegal. Only expanding the
+        // full model should diagnose its late guard.
         let file = Parser.parse(source: """
             @TLAModel struct Model {
                 enum Phase: String, CaseIterable, Sendable { case ready }
                 enum Message: Hashable, Sendable { case changed(Phase) }
                 private(set) var received: Message = .changed(.ready)
-                @Action mutating func receive() { received = .changed(.ready) }
+                @Action mutating func receive() throws {
+                    received = .changed(.ready)
+                    try #when(false)
+                }
             }
             """)
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
         let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext()
         let attributes = try declaration.memberBlock.members.flatMap { member in
-            try IsolatedHost.expansion(of: attribute, attachedTo: declaration,
+            try MacroExpansionHost.ModelMacro.expansion(of: attribute, attachedTo: declaration,
                 providingAttributesFor: member.decl, in: context)
         }
         #expect(attributes.map(\.trimmedDescription) == ["@_TLAFiniteEnum", "@_TLAVariantValue", "@_TLAStateField"])
         #expect(context.diagnostics.isEmpty)
+
+        _ = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
+            conformingTo: [], in: context)
+        #expect(context.diagnostics.contains { $0.message.contains("before the first assignment") },
+                "\(context.diagnostics)")
     }
 
     private static let sourcePath =
@@ -135,11 +135,11 @@ struct AuthoredSourceParsingTests {
         let type = IdentifierTypeSyntax(name: .identifier("Retired"))
         let protocolName = TypeSyntax(IdentifierTypeSyntax(name: .identifier("ModelDefinition")))
         let context = BasicMacroExpansionContext()
-        let members = try PublicModelHost.expansion(of: attribute, providingMembersOf: declaration,
+        let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [protocolName], in: context)
-        let attributes = try PublicModelHost.expansion(of: attribute, attachedTo: declaration,
+        let attributes = try MacroExpansionHost.ModelMacro.expansion(of: attribute, attachedTo: declaration,
             providingAttributesFor: state, in: context)
-        let extensions = try PublicModelHost.expansion(of: attribute, attachedTo: declaration,
+        let extensions = try MacroExpansionHost.ModelMacro.expansion(of: attribute, attachedTo: declaration,
             providingExtensionsOf: type, conformingTo: [protocolName], in: context)
         #expect(members.isEmpty)
         #expect(attributes.isEmpty)
@@ -157,7 +157,7 @@ struct AuthoredSourceParsingTests {
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
         let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext()
-        let members = try PublicModelHost.expansion(of: attribute, providingMembersOf: declaration,
+        let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [], in: context)
         #expect(context.diagnostics.isEmpty)
         #expect(members.contains { $0.as(EnumCaseDeclSyntax.self)?.elements.first?.name.text == "Terminating" })
