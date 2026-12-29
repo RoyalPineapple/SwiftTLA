@@ -2,7 +2,7 @@
 ///
 /// Every node of a checked model carries one, so anything reported later, by the gate or by a
 /// checker reading the exported TLA+, can point at the authored line.
-public struct SourceSpan: Hashable, Sendable {
+public struct SourceSpan: Hashable, Sendable, Codable {
     public let file: String
     public let utf8: Range<Int>
 

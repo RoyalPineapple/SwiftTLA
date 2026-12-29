@@ -1,11 +1,11 @@
 /// The type of a value in a checked model. There is no "unknown": a node without a type cannot
 /// be built.
-public indirect enum ModelType: Hashable, Sendable {
+public indirect enum ModelType: Hashable, Sendable, Codable {
     case bool
     case int
     case string
     /// Even empty ranges keep both bounds. Their sets of elements would all be equal.
-    public enum Bounds: Hashable, Sendable { case closed, halfOpen }
+    public enum Bounds: Hashable, Sendable, Codable { case closed, halfOpen }
     case range(Bounds)
     case set(ModelType)
     case array(ModelType)
@@ -28,8 +28,8 @@ public indirect enum ModelType: Hashable, Sendable {
     /// A generic parameter constrained to TLAKey. Its representation is known only at configuration time.
     case key(String)
 
-    public struct Record: Hashable, Sendable {
-        public struct Field: Hashable, Sendable {
+    public struct Record: Hashable, Sendable, Codable {
+        public struct Field: Hashable, Sendable, Codable {
             public let name: String, type: ModelType
             public init(name: String, type: ModelType) { self.name = name; self.type = type }
         }
@@ -43,10 +43,10 @@ public indirect enum ModelType: Hashable, Sendable {
 
     /// An enum by its name and its cases, in the order written. `text` is the formal
     /// spelling. Only its encoding says whether that spelling is a string or a model value.
-    public struct Enumeration: Hashable, Sendable {
-        public enum Encoding: Hashable, Sendable { case string, modelValue, integer(Int) }
+    public struct Enumeration: Hashable, Sendable, Codable {
+        public enum Encoding: Hashable, Sendable, Codable { case string, modelValue, integer(Int) }
 
-        public struct Case: Hashable, Sendable {
+        public struct Case: Hashable, Sendable, Codable {
             public let name: String, text: String
             public let fields: [Record.Field]
             /// A model value and a string can have the same spelling and are never equal.

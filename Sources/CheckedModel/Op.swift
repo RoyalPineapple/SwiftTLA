@@ -7,7 +7,7 @@
 /// An `Op` is specific to its operand types (`intAdd`, not "add"), because the gate knows the
 /// types when it picks the row. `intAdd` traps on overflow and `intDivide` truncates toward zero
 /// and traps on a zero divisor, as in Swift. How that is written in TLA+ is the export's concern.
-public enum Op: String, Hashable, Sendable, CaseIterable {
+public enum Op: String, Hashable, Sendable, Codable, CaseIterable {
     /// Observations made only while evaluating comparison fixtures with assumptions and no machine.
     case recordObservation, recordReturning
     /// The unbounded mathematical domain in an initializer written for proof.

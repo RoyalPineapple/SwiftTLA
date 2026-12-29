@@ -3,7 +3,7 @@
 /// The only way to make one is through the functions below, and each of them checks its own
 /// rule. So an expression that exists is well typed, every reference in it is an ID, and it has
 /// a span.
-public struct Expr: Hashable, Sendable {
+public struct Expr: Hashable, Sendable, Codable {
     public let kind: Kind
     public let type: ModelType
     public let span: SourceSpan
@@ -11,7 +11,7 @@ public struct Expr: Hashable, Sendable {
     /// A carried event binds its argument before executing its specialized handler. Its
     /// receipt reserves the handler's whole domain once. The concrete sends already
     /// accounted for by that receipt stay in the execution body, marked as covered.
-    package enum Reservation: Hashable, Sendable {
+    package enum Reservation: Hashable, Sendable, Codable {
         case event(receiver: String, demand: MessageDemand)
         case covered
     }
@@ -19,12 +19,12 @@ public struct Expr: Hashable, Sendable {
 
     /// An authored query asks whether an instance can commit, including a silent
     /// turn. The scheduler asks whether any instance changes state or emits.
-    public enum EnabledProbe: Hashable, Sendable {
+    public enum EnabledProbe: Hashable, Sendable, Codable {
         case acceptance
         case movement
     }
 
-    public indirect enum Kind: Hashable, Sendable {
+    public indirect enum Kind: Hashable, Sendable, Codable {
         case bool(Bool)
         case int(Int)
         case string(String)
@@ -72,7 +72,7 @@ public struct Expr: Hashable, Sendable {
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
     }
 
-    public enum Quantifier: String, Hashable, Sendable { case allSatisfy, containsWhere, filter, countWhere, choose }
+    public enum Quantifier: String, Hashable, Sendable, Codable { case allSatisfy, containsWhere, filter, countWhere, choose }
 
     /// A rule of this file was broken by the code that builds a model. It is never an author's
     /// mistake: the gate refuses the author's Swift before it gets here.
@@ -91,7 +91,7 @@ public struct Expr: Hashable, Sendable {
     public static func string(_ value: String, at span: SourceSpan) -> Expr { Expr(.string(value), .string, span) }
 
     /// A configured key keeps its abstract type even when the app uses integers or strings.
-    public enum KeyValue: Hashable, Sendable {
+    public enum KeyValue: Hashable, Sendable, Codable {
         case int(Int), string(String), modelValue(String)
     }
 

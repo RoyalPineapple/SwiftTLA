@@ -2,7 +2,7 @@
 ///
 /// Names are resolved once, by the gate. After it, a reference is an ID, never a name string,
 /// and an ID of one kind cannot be used where another kind is expected.
-public struct ID<Kind>: Hashable, Sendable, Comparable {
+public struct ID<Kind>: Hashable, Sendable, Codable, Comparable {
     public let index: Int
 
     package init(_ index: Int) { self.index = index }
@@ -36,7 +36,7 @@ public typealias ActionID = ID<ActionKind>
 
 /// What something is called: the Swift name, and the TLA+ name if the author gave one with
 /// `@TLAName`. Choosing the exported identifier is the writer's job.
-public struct Name: Hashable, Sendable {
+public struct Name: Hashable, Sendable, Codable {
     public let swift: String
     public let tla: String?
 
@@ -71,5 +71,12 @@ public struct Name: Hashable, Sendable {
         self.swift = swift
         self.tla = tla
         self.displayLabel = displayLabel
+    }
+}
+extension ID: CodingKeyRepresentable {
+    public var codingKey: any CodingKey { index.codingKey }
+    public init?<Key: CodingKey>(codingKey: Key) {
+        guard let index = Int(codingKey: codingKey) else { return nil }
+        self.init(index)
     }
 }

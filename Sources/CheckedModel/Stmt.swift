@@ -2,7 +2,7 @@
 ///
 /// The body keeps Swift's meaning: statements run in order and a later one sees an earlier
 /// assignment. Turning a body into one TLA+ action is the export's job, not the gate's.
-public indirect enum Stmt: Hashable, Sendable {
+public indirect enum Stmt: Hashable, Sendable, Codable {
     /// `try #when(condition)`: the action is not possible unless the condition holds.
     case when(Expr, SourceSpan)
     /// `assert(condition)` is a safety check at this point, including after an assignment.
@@ -46,7 +46,7 @@ extension Stmt {
 
 /// Where a step puts a message: a linked requirement that its owner resolves to a mailbox, or a queue in the state
 /// (a field, and the path through records to the queue inside it).
-public enum MessageDestination: Hashable, Sendable {
+public enum MessageDestination: Hashable, Sendable, Codable {
     case requirement(String)
     case queue(FieldID, path: [Int])
 }
