@@ -1351,35 +1351,59 @@ package struct VisibleSymbols {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextModule")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextModule") {
-            _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextSymbol")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "nextSymbol") {
-            _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "nextSymbol") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location0
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "qualify")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
-            _turn = try SwiftTLA._authoredResult(_model.`qualify`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "insert")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
-            _turn = try SwiftTLA._authoredResult(_model.`insert`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`insert`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location4:
                 return steps
@@ -1721,57 +1745,72 @@ package struct VisibleSymbols {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
-            }) else {
-            return false
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextModule`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextSymbol`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location0
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            let _before = SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`qualify`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
         case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                return false
-            }
-            var _at = _ControlLocation.location3
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`insert`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`insert`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         default:
             return nil
         }
@@ -2214,7 +2253,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("b0075ceb35660755cadd709e0084a969b33fbb702bae0873ed2ee92aa82a9ec2", _build, [])
+        return ("869f5be1f070d322d6c41cee7ab6fe3a3bde65fc4ca7ffca6868e42ee0a9a501", _build, [])
     }
 
     @_documentation(visibility: internal)

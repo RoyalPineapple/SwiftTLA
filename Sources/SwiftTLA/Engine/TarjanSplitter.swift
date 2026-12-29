@@ -1599,55 +1599,65 @@ struct TarjanSplitter {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`takeRequest`())
-            }) else {
-            return false
-        }
-        _at = _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
+
+        try SwiftTLA._authoredStep(_model.`takeRequest`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location1
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            let _before = SwiftTLA._HeldKey<Self>(_model)
+        let _count = _model._swiftTLAOutputs._said.count
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, _before == SwiftTLA._HeldKey<Self>(_model), _count == _model._swiftTLAOutputs._said.count {
+            return false
+        }
+        return true
         case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                return false
-            }
-            var _at = _ControlLocation.location3
-            guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`answer`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
             return false
         }
-        _at = _ControlLocation.location0
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+
+        try SwiftTLA._authoredStep(_model.`answer`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         default:
             return nil
         }
@@ -2240,7 +2250,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("a8b8144891690755f5aeac96ad964c3c0497a7cbd8a16e7d6b018f21a50407ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e1e4278f70700f1d18a4528e0fd906385a59cad9c870238ec56b86653181341f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

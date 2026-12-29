@@ -690,21 +690,20 @@ struct FairLoopSearch {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == FairLoopSearch._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == FairLoopSearch._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        let _wasHolder = SwiftTLA._HeldKey<FairLoopSearch>(_model)
-        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`judgeNext`())
-            }) else {
+        let _before = SwiftTLA._HeldKey<FairLoopSearch>(_model)
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+
+        try SwiftTLA._authoredStep(_model.`judgeNext`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<FairLoopSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
             return false
         }
-        _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<FairLoopSearch>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
-            return false
-        }
-        _model._swiftTLAPosition = FairLoopSearch._authoredPosition(_at)
         return true
         default:
             return nil
@@ -1650,7 +1649,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("b3b7b471b3167835f8ef54e26f2b7dc392f851f8afcddc6e41fbefede8e3c48d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("02d41adbe5f21d4ee9cada86d4bbdcad2c034a9968d36b257ccf3cc70fcfae7f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1093,35 +1093,59 @@ package struct InitializationCertificate {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextToAdmit")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextToAdmit") {
-            _turn = try SwiftTLA._authoredResult(_model.`nextToAdmit`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextToAdmit`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
-            _turn = try SwiftTLA._authoredResult(_model.`admit`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`admit`()))
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location4
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location4
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cover")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "cover") {
-            _turn = try SwiftTLA._authoredResult(_model.`cover`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "cover") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`cover`()))
         }
-        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location3
+        } else {
+            _to = _ControlLocation.location4
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "certify")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "certify") {
-            _turn = try SwiftTLA._authoredResult(_model.`certify`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "certify") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`certify`()))
         }
-        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location3
+        } else {
+            _to = _ControlLocation.location4
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location4:
                 return steps
@@ -1455,64 +1479,75 @@ package struct InitializationCertificate {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextToAdmit`())
-            }) else {
-            return false
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextToAdmit`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`admit`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`admit`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cover`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`cover`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location3
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                return false
-            }
-            var _at = _ControlLocation.location3
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
+            return false
+        }
             let _was0 = _model.cursor
         let _was1 = _model.offender
         let _was2 = _model.offendingEntry
         let _was3 = _model.reason
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`certify`())
-            }) else {
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`certify`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location3
+        } else {
+            _to = _ControlLocation.location4
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location3, _was0 == _model.cursor, _was1 == _model.offender, _was2 == _model.offendingEntry, _was3 == _model.reason {
             return false
         }
-        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-        if !_includeStutters, case .location3 = _at, _model.cursor == _was0, _model.offender == _was1, _model.offendingEntry == _was2, _model.reason == _was3 {
-            return false
-        }
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+        return true
         default:
             return nil
         }
@@ -1891,7 +1926,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("9579f9ed894857aa6cc4723dc7e7d9d2cae5bbe271343ecb4b24a063c093a278", _build, [])
+        return ("f045fa2841f321c2e0e25c2e47143ebed81791cca719f0399367898d5ab88010", _build, [])
     }
 
     @_documentation(visibility: internal)

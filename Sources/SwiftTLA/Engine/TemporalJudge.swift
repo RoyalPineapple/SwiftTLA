@@ -1573,21 +1573,20 @@ struct TemporalJudge {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == TemporalJudge._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == TemporalJudge._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        let _wasHolder = SwiftTLA._HeldKey<TemporalJudge>(_model)
-        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`advance`())
-            }) else {
+        let _before = SwiftTLA._HeldKey<TemporalJudge>(_model)
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+
+        try SwiftTLA._authoredStep(_model.`advance`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = TemporalJudge._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
             return false
         }
-        _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<TemporalJudge>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
-            return false
-        }
-        _model._swiftTLAPosition = TemporalJudge._authoredPosition(_at)
         return true
         default:
             return nil
@@ -3361,7 +3360,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("6dee7d3746d22df02a0780e4c9a06251612a1f69f006c8a7440e992e7ee12566", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("485d9768d6391c58974a531bc51bc93b24b724bae169d04197cd2f0f6d816d30", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

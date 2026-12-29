@@ -924,11 +924,17 @@ package struct InsideRun {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "advance")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "advance") {
-            _turn = try SwiftTLA._authoredResult(_model.`advance`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`advance`()))
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 return steps
@@ -1200,17 +1206,23 @@ package struct InsideRun {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`advance`())
-            }) else {
+        let _before = SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`advance`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
         return true
         default:
             return nil
@@ -1590,7 +1602,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("949b169b8d2667b071efcda7cd3ab5562b57259233914a58840f412690ecb0d9", _build, [])
+        return ("3fd66304f38edc0ef59c03775aa7e388a182e0e48a3382c0589fbc2e04372728", _build, [])
     }
 
     @_documentation(visibility: internal)

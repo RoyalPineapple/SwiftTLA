@@ -1464,51 +1464,87 @@ package struct ValueNumbering {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
-            _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location6
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location6
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startWalk")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "startWalk") {
-            _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "startWalk") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location0
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "descend")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "descend") {
-            _turn = try SwiftTLA._authoredResult(_model.`descend`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "descend") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`descend`()))
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "leave")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "leave") {
-            _turn = try SwiftTLA._authoredResult(_model.`leave`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "leave") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`leave`()))
         }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location0
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location4
+        } else {
+            _to = _ControlLocation.location0
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location4:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "number")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "number") {
-            _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "number") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`numberNode`()))
         }
-        _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location5
+        } else {
+            _to = _ControlLocation.location2
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location5:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "price")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "price") {
-            _turn = try SwiftTLA._authoredResult(_model.`price`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "price") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`price`()))
         }
-        _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location5
+        } else {
+            _to = _ControlLocation.location2
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location6:
                 return steps
@@ -1918,83 +1954,107 @@ package struct ValueNumbering {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
-            }) else {
-            return false
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`nextRoot`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location6
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location6
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location0
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                return false
-            }
-            var _at = _ControlLocation.location2
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`descend`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            let _before = SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`descend`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
         case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                return false
-            }
-            var _at = _ControlLocation.location3
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`leave`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location4 : _ControlLocation.location0
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`leave`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location4
+        } else {
+            _to = _ControlLocation.location0
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 5:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location4) else {
-                return false
-            }
-            var _at = _ControlLocation.location4
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location4) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`numberNode`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location5
+        } else {
+            _to = _ControlLocation.location2
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
         case 6:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location5) else {
-                return false
-            }
-            var _at = _ControlLocation.location5
-            var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`price`())
-            }) else {
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location5) else {
             return false
         }
-        _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+            let _before = SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`price`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location5
+        } else {
+            _to = _ControlLocation.location2
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location5, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
         default:
             return nil
         }
@@ -2483,7 +2543,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("dd21688cc7e235acb0fd21c819bba9bf615a8587ac2212521a33d61d4b590031", _build, [])
+        return ("942fc9307c50a9e1860a9595d9f6c09b3b8c22a44cee703bb0b75778d5d21f3a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1146,21 +1146,20 @@ struct LassoSearch {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == LassoSearch._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == LassoSearch._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        let _wasHolder = SwiftTLA._HeldKey<LassoSearch>(_model)
-        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`advance`())
-            }) else {
+        let _before = SwiftTLA._HeldKey<LassoSearch>(_model)
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+
+        try SwiftTLA._authoredStep(_model.`advance`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = LassoSearch._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<LassoSearch>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
             return false
         }
-        _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<LassoSearch>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
-            return false
-        }
-        _model._swiftTLAPosition = LassoSearch._authoredPosition(_at)
         return true
         default:
             return nil
@@ -2474,7 +2473,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("340c2189a83d3f9acdf9669f2c64daedd141df83837c65e41df0134aff590c56", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("68ca9bd74eaeb97f3c1de988cf9d5d35ea185d04a54582f81b76e77dc20f4001", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

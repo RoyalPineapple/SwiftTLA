@@ -700,21 +700,20 @@ struct RetainedClaims {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == RetainedClaims._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == RetainedClaims._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        let _wasHolder = SwiftTLA._HeldKey<RetainedClaims>(_model)
-        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
-        guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`advance`())
-            }) else {
+        let _before = SwiftTLA._HeldKey<RetainedClaims>(_model)
+        let _count = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
+
+        try SwiftTLA._authoredStep(_model.`advance`())
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = RetainedClaims._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount {
             return false
         }
-        _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<RetainedClaims>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
-            return false
-        }
-        _model._swiftTLAPosition = RetainedClaims._authoredPosition(_at)
         return true
         default:
             return nil
@@ -1491,7 +1490,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("80f19edb5f1a87c55dc6c4bcafbc8bddf000dd879846aa17ee12d6d159364727", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("5d5345c86e95a934aa87b6242778e3030b17bc3974ac66b67d1b3a650fe1da21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

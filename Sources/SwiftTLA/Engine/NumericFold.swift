@@ -862,19 +862,31 @@ package struct NumericFold {
             switch _at {
             case .location0:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cancel")
-        var _turn = false
+        var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "cancel") {
-            _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+            _turn = .some(try SwiftTLA._authoredResult(_model.`cancel`()))
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _at = _to
         _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "accumulate")
-                var _turn = false
-        try SwiftTLA._RunToCompletion.takeInPlace(at: "accumulate") {
-            _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "accumulate") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`accumulate`()))
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
+        }
+                _at = _to
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
                 return steps
@@ -1184,37 +1196,45 @@ package struct NumericFold {
         throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
         switch number {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
             return false
         }
-        var _at = _ControlLocation.location0
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-            }) else {
+        let _before = SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`cancel`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
-        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                return false
-            }
-            var _at = _ControlLocation.location1
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            return false
+        }
             let _was0 = _model.accumulated
         let _was1 = _model.overflow
         let _was2 = _model.total
-        var _turn = false
-        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
-            }) else {
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`accumulate`()))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location1, _was0 == _model.accumulated, _was1 == _model.overflow, _was2 == _model.total {
             return false
         }
-        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-        if !_includeStutters, case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
-            return false
-        }
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+        return true
         default:
             return nil
         }
@@ -1547,7 +1567,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("cd423b21eabeadb096bebe71d74da337e4fc9e6691da4d47c03fb7f4718e1946", _build, [])
+        return ("b7afbda3436c2b27f7eb9e842584cf816d2176e1a3eb8257fbe3f9f0fee29a74", _build, [])
     }
 
     @_documentation(visibility: internal)
