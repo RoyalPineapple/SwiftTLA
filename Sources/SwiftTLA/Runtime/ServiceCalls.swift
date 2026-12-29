@@ -165,11 +165,9 @@ public final class ServiceCalls: Sendable {
         var slots: [String: ReplyEndpoint<String, any Sendable>] = [:]
         var nextTicket = 1
         var questions: [Question] = []
-        /// The inside step whose outcomes are being worked out, and the answers each step read.
-        var reading = 0
-        var read: [Int: Set<String>] = [:]
-        /// How many answers steps have read, so a run can tell whether one step read any.
-        var answersRead = 0
+        /// A live attempt records just the replies it actually read.
+        var reading: Int?
+        var read: Set<String> = []
     }
 
     private let state = Locked(State())
@@ -203,17 +201,17 @@ public final class ServiceCalls: Sendable {
     func answer<Answer: Sendable>(site: String, _ call: @escaping @Sendable (any Sendable) async -> Answer) throws -> Answer {
         try state.withLock { state in
             if let answer = state.slots[site]?.replies.ready.first?.value {
-                state.read[state.reading, default: []].insert(site)
-                state.answersRead += 1
+                if state.reading != nil { state.read.insert(site) }
                 guard let answer = answer as? Answer else { preconditionFailure("A service call's answer has another type.") }
                 return answer
             }
             if state.slots[site] == nil {
                 let ticket = state.nextTicket
                 state.nextTicket += 1
-                let caller = LeasePool.caller(path: [], key: state.reading, lifetime: ticket, process: state.reading, site: ticket)
+                let number = state.reading ?? 0
+                let caller = LeasePool.caller(path: [], key: number, lifetime: ticket, process: number, site: ticket)
                 var slot = ReplyEndpoint<String, any Sendable>(
-                    calls: LeasePool(endpoint: state.reading, tickets: [ticket], callers: [caller]),
+                    calls: LeasePool(endpoint: number, tickets: [ticket], callers: [caller]),
                     replies: Continuations(capacity: 1))
                 let request = try slot.reserve(ticket, for: caller, route: site)
                 state.slots[site] = slot
@@ -226,30 +224,32 @@ public final class ServiceCalls: Sendable {
         }
     }
 
-    /// Work out the outcomes of inside step `number`: the answers it reads are its own.
-    func reading(_ number: Int) {
-        state.withLock { $0.reading = number }
-    }
-
-    /// How many answers steps have read so far.
-    var answersRead: Int { state.withLock(\.answersRead) }
-
-    /// Whether working out inside step `number` read an answer.
-    func readAnswer(_ number: Int) -> Bool {
-        state.withLock { !($0.read[number] ?? []).isEmpty }
-    }
-
-    /// Inside step `number` was taken: the answers it read are used up, and its process has moved on.
-    func taken(_ number: Int) {
+    /// Reads belong to one binding. A failed trial, an unselected binding or a
+    /// quietness probe leaves the completion available for the eventual commit.
+    func reading<Result>(_ number: Int, _ body: () throws -> Result) rethrows -> (Result, Set<String>) {
         state.withLock { state in
-            for site in state.read[number] ?? [] {
+            precondition(state.reading == nil)
+            state.reading = number
+        }
+        defer {
+            state.withLock { state in
+                state.reading = nil
+                state.read.removeAll()
+            }
+        }
+        return try (body(), state.withLock(\.read))
+    }
+
+    func taken(_ replies: Set<String>) {
+        guard !replies.isEmpty else { return }
+        state.withLock { state in
+            for site in replies {
                 guard let request = state.slots[site]?.replies.ready.first?.request,
                       (try? state.slots[site]?.consume(request)) == .resume else {
                     preconditionFailure("Missing completion for a committed service turn")
                 }
                 state.slots[site] = nil
             }
-            state.read = [:]
         }
     }
 

@@ -145,21 +145,21 @@ struct MachineRun<Machine: LiveMachine> {
         return try execution.next(count: sites.count, order: &order) { position, admitted -> Outcome? in
             let (number, binding) = sites[position - 1]
             guard !held.contains(number) else { return nil }
-            services?.reading(number)
-            let read = services?.answersRead
             let before = machine.snapshot
-            let outcomes = try Self.live(picking: nil) {
-                if let binding { return try machine._liveTurnOutcomes([binding], services: services) }
-                return try machine._liveInsideOutcomes(number, services: services)
+            func outcomes() throws -> [Outcome] {
+                try Self.live(picking: nil) {
+                    if let binding { return try machine._liveTurnOutcomes([binding], services: services) }
+                    return try machine._liveInsideOutcomes(number, services: services)
+                }
             }
-            let heard = services?.answersRead != read
-            let moves = outcomes.filter {
-                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
+            let (attempts, replies) = try services?.reading(number, outcomes) ?? (outcomes(), [])
+            let moves = attempts.filter {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: !replies.isEmpty || !$0.requests.isEmpty)
             }
             guard !moves.isEmpty else { return nil }
             guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
             let result = try Self.pick(moves, using: picker)
-            services?.taken(number)
+            services?.taken(replies)
             return result
         }
     }

@@ -44,14 +44,17 @@ struct _ModelRun<Model: _LinkedModel> {
     func isQuiet(_ turns: [Model._Turn], services: ServiceCalls? = nil, taking take: (inout Model, Model._Turn) throws -> Bool = {
         try $0._take($1, includeStutters: false)
     }) throws -> Bool {
-        // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
-        services?.reading(0)
         for turn in turns {
             let moves = try firstBinding {
-                let read = services?.answersRead
                 var copy = model
-                let ran = try take(&copy, turn)
-                if services?.answersRead != read { return true }
+                let ran: Bool
+                if let services {
+                    let (result, replies) = try services.reading(0) { try take(&copy, turn) }
+                    if !replies.isEmpty { return true }
+                    ran = result
+                } else {
+                    ran = try take(&copy, turn)
+                }
                 return ran && (!copy._said.isEmpty || !model._sameTurnState(as: copy))
             }
             if moves { return false }
@@ -138,10 +141,17 @@ struct _ModelRun<Model: _LinkedModel> {
         // taking it uses the reply up: its process asks again (`MachineRun.moves`).
         func turn(_ position: Int) throws -> Bool {
             guard let services else { return try taking { try roster.take(position, on: &$0, using: take) } }
-            services.reading(position)
-            let read = services.answersRead
-            guard try taking({ try roster.take(position, on: &$0, using: take) || services.answersRead > read }) else { return false }
-            services.taken(position)
+            var consumed: Set<String> = []
+            let moved = try taking { model in
+                try roster.take(position, on: &model) { value, binding in
+                    let (ran, replies) = try services.reading(position) { try take(&value, binding) }
+                    guard ran || !replies.isEmpty else { return false }
+                    consumed = replies
+                    return true
+                }
+            }
+            guard moved else { return false }
+            services.taken(consumed)
             return true
         }
         let accepted = try LiveExecution.drive(input: apply != nil, committed: &committed) { demand in

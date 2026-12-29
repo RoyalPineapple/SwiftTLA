@@ -13,6 +13,7 @@ struct ServicePickerCommitTests {
         enum Input: Sendable { case unused }
         enum Turn: Sendable { case read }
         var _said: [Never] = []
+        let reads = Locked(0)
 
         func _sameTurnState(as other: Self) -> Bool { _said == other._said }
         func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) { try visit(.read) }
@@ -25,7 +26,10 @@ struct ServicePickerCommitTests {
             // leaves the same local value and is the only external effect.
             guard let picker = ChoicePicker.picking else { return false }
             _ = picker.index(below: 2)
-            try? _serviceReturn(site: "reply", services: services) { _ in }
+            do {
+                try _serviceReturn(site: "reply", services: services) { _ in }
+                reads.withLock { $0 += 1 }
+            } catch { return false }
             return false
         }
     }
@@ -83,8 +87,8 @@ struct ServicePickerCommitTests {
         #expect(accepted)
         #expect(committed == (answered ? 1 : 0))
         #expect(publications == committed)
-        #expect(calls.answersRead == committed)
-        #expect(!calls.readAnswer(1))
+        #expect(run.model.reads.withLock { $0 } == committed)
+        #expect(throws: Refusal.self) { try calls.answer(site: "reply") { _ in () } }
         #expect(calls.takeQuestions().map(\.site) == ["reply"])
         let actual = (0..<3).map { _ in live.index(below: 1_000_000) }
         let expected = (0..<3).map { _ in reference.index(below: 1_000_000) }
