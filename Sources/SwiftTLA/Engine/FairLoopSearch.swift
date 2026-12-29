@@ -1282,13 +1282,13 @@ struct FairLoopSearch {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`fairGroupsAreFair`, name: "fairGroupsAreFair", swiftName: "fairGroupsAreFair", observesSystem: false) {
+            .invariant(.`fairGroupsAreFair`, name: "fairGroupsAreFair", swiftName: "fairGroupsAreFair", observesSystem: .fields) {
                 Self._readInvariant0($0)
             },
-            .invariant(.`retriesShrink`, name: "retriesShrink", swiftName: "retriesShrink", observesSystem: false) {
+            .invariant(.`retriesShrink`, name: "retriesShrink", swiftName: "retriesShrink", observesSystem: .fields) {
                 Self._readInvariant1($0)
             },
-            .temporal(.`finishes`, name: "finishes", observesSystem: false, shape: .leadsTo(.state, .state)) {
+            .temporal(.`finishes`, name: "finishes", observesSystem: .fields, shape: .leadsTo(.state, .state)) {
                 $0.`finishes`
             }
         ]
@@ -1663,7 +1663,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("5fbdbaa38b57f7a669911383e8c79326a8b7cc35550271b14a50b71176464bf8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4d503afe2e4e289024ceef9fc1eee5c11e9eed5163883921e1cd738c7ca55df3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

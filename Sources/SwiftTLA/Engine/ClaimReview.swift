@@ -1107,7 +1107,7 @@ struct ClaimReview {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`beginsWithoutAnswers`, name: "beginsWithoutAnswers", swiftName: "beginsWithoutAnswers", observesSystem: false) {
+            .invariant(.`beginsWithoutAnswers`, name: "beginsWithoutAnswers", swiftName: "beginsWithoutAnswers", observesSystem: .fields) {
                 Self._readInvariant0($0)
             }
         ]
@@ -1440,7 +1440,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("208f782f54f7b6841ae4579844d93a2c50346803e54c41e1ab87c6253a7e1d89", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("4a6b03ff12d1edbbf7ee08a062dff77caa7923e7e2eeb1a65f8fc267a7265b16", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

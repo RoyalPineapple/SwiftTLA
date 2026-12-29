@@ -4066,13 +4066,13 @@ struct Checker {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`confirmationMatchesGraph`, name: "confirmationMatchesGraph", swiftName: "confirmationMatchesGraph", observesSystem: false) {
+            .invariant(.`confirmationMatchesGraph`, name: "confirmationMatchesGraph", swiftName: "confirmationMatchesGraph", observesSystem: .fields) {
                 Self._readInvariant1($0)
             },
-            .invariant(.`receiptBoundToAnArrival`, name: "receiptBoundToAnArrival", swiftName: "receiptBoundToAnArrival", observesSystem: false) {
+            .invariant(.`receiptBoundToAnArrival`, name: "receiptBoundToAnArrival", swiftName: "receiptBoundToAnArrival", observesSystem: .fields) {
                 Self._readInvariant2($0)
             },
-            .invariant(.`temporalOrder`, name: "temporalOrder", swiftName: "temporalOrder", observesSystem: false) {
+            .invariant(.`temporalOrder`, name: "temporalOrder", swiftName: "temporalOrder", observesSystem: .fields) {
                 Self._readInvariant3($0)
             }
         ]
@@ -4925,7 +4925,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("7e9640a03f8a5215645172ee2a7c3ef2f2e32d5b303699a5eaeafff994551548", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("81bd65e6c0e278530ba0b18a784909ec8ee3dc910e5e58f792c74a18befe5635", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

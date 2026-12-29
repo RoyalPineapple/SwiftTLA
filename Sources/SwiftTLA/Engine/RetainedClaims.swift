@@ -1197,10 +1197,10 @@ struct RetainedClaims {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`publishedOnlyAtAQuestionOrVerdict`, name: "publishedOnlyAtAQuestionOrVerdict", swiftName: "publishedOnlyAtAQuestionOrVerdict", observesSystem: false) {
+            .invariant(.`publishedOnlyAtAQuestionOrVerdict`, name: "publishedOnlyAtAQuestionOrVerdict", swiftName: "publishedOnlyAtAQuestionOrVerdict", observesSystem: .fields) {
                 Self._readInvariant0($0)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: false, shape: .eventually(.state)) {
+            .temporal(.`answers`, name: "answers", observesSystem: .fields, shape: .eventually(.state)) {
                 $0.`answers`
             }
         ]
@@ -1499,7 +1499,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("6b1b1f13f054dffca8a2b4c2de5aa3452c5413f7df845f2a40037a1a9e938576", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("f6bad5447eee7d905ccd7eed9841fcbf8b8ea0d92ac6b14b904399ecb3ae639f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -2730,13 +2730,13 @@ struct Explore {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`streamsWithoutEdges`, name: "streamsWithoutEdges", swiftName: "streamsWithoutEdges", observesSystem: false) {
+            .invariant(.`streamsWithoutEdges`, name: "streamsWithoutEdges", swiftName: "streamsWithoutEdges", observesSystem: .fields) {
                 Self._readInvariant0($0)
             },
-            .invariant(.`endsWithTheExploration`, name: "endsWithTheExploration", swiftName: "endsWithTheExploration", observesSystem: false) {
+            .invariant(.`endsWithTheExploration`, name: "endsWithTheExploration", swiftName: "endsWithTheExploration", observesSystem: .fields) {
                 Self._readInvariant1($0)
             },
-            .invariant(.`reviewsOnlyArrivals`, name: "reviewsOnlyArrivals", swiftName: "reviewsOnlyArrivals", observesSystem: false) {
+            .invariant(.`reviewsOnlyArrivals`, name: "reviewsOnlyArrivals", swiftName: "reviewsOnlyArrivals", observesSystem: .fields) {
                 Self._readInvariant2($0)
             }
         ]
@@ -3310,7 +3310,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("8f3c7846e9adb5ae2f424a50b897b248727426ed16dc18dff9738ab5490f71bf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("92ede2961781608c9114038967b881e4e80b6a00667d93938064a5e2f241ed18", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

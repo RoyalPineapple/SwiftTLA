@@ -1950,16 +1950,16 @@ struct ArrivalReview {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`admitsOnlyNewIncludedStates`, name: "admitsOnlyNewIncludedStates", swiftName: "admitsOnlyNewIncludedStates", observesSystem: false) {
+            .invariant(.`admitsOnlyNewIncludedStates`, name: "admitsOnlyNewIncludedStates", swiftName: "admitsOnlyNewIncludedStates", observesSystem: .fields) {
                 Self._readInvariant0($0)
             },
-            .invariant(.`retainsOnlyKnownStates`, name: "retainsOnlyKnownStates", swiftName: "retainsOnlyKnownStates", observesSystem: false) {
+            .invariant(.`retainsOnlyKnownStates`, name: "retainsOnlyKnownStates", swiftName: "retainsOnlyKnownStates", observesSystem: .fields) {
                 Self._readInvariant1($0)
             },
-            .invariant(.`reviewsOnlyInClaims`, name: "reviewsOnlyInClaims", swiftName: "reviewsOnlyInClaims", observesSystem: false) {
+            .invariant(.`reviewsOnlyInClaims`, name: "reviewsOnlyInClaims", swiftName: "reviewsOnlyInClaims", observesSystem: .fields) {
                 Self._readInvariant2($0)
             },
-            .invariant(.`probesOnlyRedirects`, name: "probesOnlyRedirects", swiftName: "probesOnlyRedirects", observesSystem: false) {
+            .invariant(.`probesOnlyRedirects`, name: "probesOnlyRedirects", swiftName: "probesOnlyRedirects", observesSystem: .fields) {
                 Self._readInvariant3($0)
             }
         ]
@@ -2365,7 +2365,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("88d85e9a6d221e6384d3e3d1c4ebea8bbb887690e3830ae5b1bd8a18b0c3531e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("e31304bf3d381a0abc74641c0d0c9882c083cc52653d428428ea53c78a6f559b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

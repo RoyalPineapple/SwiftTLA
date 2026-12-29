@@ -1939,10 +1939,10 @@ struct LassoSearch {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`witnessCloses`, name: "witnessCloses", swiftName: "witnessCloses", observesSystem: false) {
+            .invariant(.`witnessCloses`, name: "witnessCloses", swiftName: "witnessCloses", observesSystem: .fields) {
                 Self._readInvariant0($0)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: false, shape: .leadsTo(.state, .state)) {
+            .temporal(.`answers`, name: "answers", observesSystem: .fields, shape: .leadsTo(.state, .state)) {
                 $0.`answers`
             }
         ]
@@ -2487,7 +2487,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("de11769e9a5720afb62eaccfd820eac8d7200aa65d7061dc7d6636761ca84f5d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("e624752b300c0b2e2d29be52b348fd100e3324a4cbd6005fb7670190e2e675df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)
