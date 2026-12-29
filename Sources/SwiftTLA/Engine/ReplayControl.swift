@@ -626,10 +626,6 @@ package struct ReplayControl {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.phase == rhs.phase else {
@@ -849,7 +845,7 @@ package struct ReplayControl {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -944,7 +940,7 @@ package struct ReplayControl {
                 try SwiftTLA._authoredStep($0.`answerShape`(hasAction: _hasAction_1))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -959,7 +955,7 @@ package struct ReplayControl {
                 try SwiftTLA._authoredStep($0.`answerBranch`(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -974,7 +970,7 @@ package struct ReplayControl {
                 try SwiftTLA._authoredStep($0.`answerDispatch`(succeeded: _succeeded_15))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -989,7 +985,7 @@ package struct ReplayControl {
                 try SwiftTLA._authoredStep($0.`answerConfiguration`(matches: _matches_21))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1004,7 +1000,7 @@ package struct ReplayControl {
                 try SwiftTLA._authoredStep($0.`answerSnapshot`(matches: _matches_27))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1473,7 +1469,7 @@ package struct ReplayControl {
         guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: self.observedSnapshot) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, verdict: _field1, step: _field2, dispatched: _field3, matched: _field4, shapesAccepted: _field5, branchesAccepted: _field6, configurationsAccepted: _field7, observedAction: _field8, observedBranchEvidence: _field9, observedBranchMatch: _field10, observedDispatch: _field11, observedConfiguration: _field12, observedSnapshot: _field13, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), phase: _field0, verdict: _field1, step: _field2, dispatched: _field3, matched: _field4, shapesAccepted: _field5, branchesAccepted: _field6, configurationsAccepted: _field7, observedAction: _field8, observedBranchEvidence: _field9, observedBranchMatch: _field10, observedDispatch: _field11, observedConfiguration: _field12, observedSnapshot: _field13, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -2253,7 +2249,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c4adef208d6afcc1f29d2f79ef64f697f487ec66e50792d6fd59b3cdd3827a8d", _build, [])
+        return ("f115cfc2ecbfd4104e9081ea2b8129ea0236fa92447c1bcd6e43b57d151a13cb", _build, [])
     }
 
     @_documentation(visibility: internal)

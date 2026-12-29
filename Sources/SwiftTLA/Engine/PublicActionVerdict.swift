@@ -340,10 +340,6 @@ package struct PublicActionVerdict {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.expectedKind == rhs.expectedKind else {
@@ -479,7 +475,7 @@ package struct PublicActionVerdict {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -550,7 +546,7 @@ package struct PublicActionVerdict {
                 try SwiftTLA._authoredStep($0.`inspect`(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -565,7 +561,7 @@ package struct PublicActionVerdict {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -906,7 +902,7 @@ package struct PublicActionVerdict {
         guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: self.verdict) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), expectedKind: _field0, observedKind: _field1, payloadMatches: _field2, snapshotUnchanged: _field3, evaluated: _field4, verdict: _field5))
+        let _result = Self(_swiftTLAFields: (), expectedKind: _field0, observedKind: _field1, payloadMatches: _field2, snapshotUnchanged: _field3, evaluated: _field4, verdict: _field5)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1400,7 +1396,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c2e2e9baa04fa1a5864854f85f4fb665e0f7f67e41a596e152ab3bda40c28fb3", _build, [])
+        return ("c6d853aec68a0f13b533f41a08b4cf5da44ef4a924c6c1cf31d014179efcdc6a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -853,10 +853,6 @@ package struct ProjectionReview {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.phase == rhs.phase else {
@@ -1064,7 +1060,7 @@ package struct ProjectionReview {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -1153,7 +1149,7 @@ package struct ProjectionReview {
                 try SwiftTLA._authoredStep($0.`scanInitial`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1168,7 +1164,7 @@ package struct ProjectionReview {
                 try SwiftTLA._authoredStep($0.`scanEdge`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1183,7 +1179,7 @@ package struct ProjectionReview {
                 try SwiftTLA._authoredStep($0.`answerTransition`(allowed: _allowed_23))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1198,7 +1194,7 @@ package struct ProjectionReview {
                 try SwiftTLA._authoredStep($0.`answerFairness`(holds: _holds_31))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1213,7 +1209,7 @@ package struct ProjectionReview {
                 try SwiftTLA._authoredStep($0.`answerFairBehavior`(exists: _exists_40))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1228,7 +1224,7 @@ package struct ProjectionReview {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1808,7 +1804,7 @@ package struct ProjectionReview {
         guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: self.behaviorAnswer) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, verdict: _field1, initial: _field2, source: _field3, edge: _field4, condition: _field5, approvedEdges: _field6, approvedConditions: _field7, approvedProbes: _field8, rejectedEdge: _field9, rejectedCondition: _field10, behaviorAnswer: _field11, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), phase: _field0, verdict: _field1, initial: _field2, source: _field3, edge: _field4, condition: _field5, approvedEdges: _field6, approvedConditions: _field7, approvedProbes: _field8, rejectedEdge: _field9, rejectedCondition: _field10, behaviorAnswer: _field11, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -2653,7 +2649,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("1157b6569e65d47224fb3b3b20f9fa0f228fe642e8405807fd0bc0c8657f3f34", _build, [])
+        return ("e3aef293a76f1afedfcffbfdd5ae60b21b9b3181c515d8cf336c68b9dd7aaf8b", _build, [])
     }
 
     @_documentation(visibility: internal)

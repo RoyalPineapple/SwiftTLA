@@ -415,10 +415,6 @@ package struct OutcomeDispatch {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.observations == rhs.observations else {
@@ -536,7 +532,7 @@ package struct OutcomeDispatch {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -601,7 +597,7 @@ package struct OutcomeDispatch {
                 try SwiftTLA._authoredStep($0.`visit`(succeeds: _succeeds_2))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -616,7 +612,7 @@ package struct OutcomeDispatch {
                 try SwiftTLA._authoredStep($0.`finish`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -631,7 +627,7 @@ package struct OutcomeDispatch {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1004,7 +1000,7 @@ package struct OutcomeDispatch {
         guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.phase) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), observations: _field0, successes: _field1, outcome: _field2, phase: _field3, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), observations: _field0, successes: _field1, outcome: _field2, phase: _field3, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1478,7 +1474,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("d3d19146f2067de80e4e090e1ff632992be73def15fd4dbf6c5299e0e7057509", _build, [])
+        return ("82d25c8f60e7b9b96780ac574c0e660ab8cecbad3dc73885984445d25b72e9cf", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -592,10 +592,6 @@ struct ExplorationControl {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.phase == rhs.phase else {
@@ -777,7 +773,7 @@ struct ExplorationControl {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -857,7 +853,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`admitInitial`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -872,7 +868,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`initialOverBudget`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -887,7 +883,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`initialViolation`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -902,7 +898,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`initialReachability`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -917,7 +913,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`finishAdmission`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -932,7 +928,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`noInitialStates`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -947,7 +943,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`startLayer`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -962,7 +958,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`takeSource`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -977,7 +973,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`discoverSuccessor`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -992,7 +988,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`successorOverBudget`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1007,7 +1003,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`successorViolation`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1022,7 +1018,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`arrivalViolation`(lookForShorterStop: _lookForShorterStop_24))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1037,7 +1033,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`noStop`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1052,7 +1048,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`successorReachability`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1067,7 +1063,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`evaluationFailed`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1082,7 +1078,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`finishSource`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1097,7 +1093,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep($0.`exhaust`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1695,7 +1691,7 @@ struct ExplorationControl {
         guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: self.violationHeld) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, outcome: _field1, discovered: _field2, head: _field3, layerStart: _field4, layerEnd: _field5, level: _field6, visiting: _field7, violationHeld: _field8, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), phase: _field0, outcome: _field1, discovered: _field2, head: _field3, layerStart: _field4, layerEnd: _field5, level: _field6, visiting: _field7, violationHeld: _field8, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -2432,7 +2428,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("4cec75c1afc518a6983b6349cd4853779c84da33eaab64c8d6f515b913da05a2", _build, [])
+        return ("2866ef11d33a592312addb40dab1912ca0280aa7bd3a696dd54cdc80e0c551c4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -515,10 +515,6 @@ package struct CandidateIndex {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.phase == rhs.phase else {
@@ -662,7 +658,7 @@ package struct CandidateIndex {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -733,7 +729,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`begin`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -748,7 +744,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`scan`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -763,7 +759,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`probe`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -778,7 +774,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`append`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -793,7 +789,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`rebuild`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -808,7 +804,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`place`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -823,7 +819,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1259,7 +1255,7 @@ package struct CandidateIndex {
         guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: self.rebuilding) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, consumed: _field1, kept: _field2, slots: _field3, position: _field4, rebuilding: _field5, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), phase: _field0, consumed: _field1, kept: _field2, slots: _field3, position: _field4, rebuilding: _field5, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1764,7 +1760,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("1e257cf81a9885cc0afa398d2e773175240addfd3f0125dbcfe67119c009b734", _build, [])
+        return ("beb8485767bc1c17a77844aa823d4d444e219afdc0509191a95df90660c3ee75", _build, [])
     }
 
     @_documentation(visibility: internal)

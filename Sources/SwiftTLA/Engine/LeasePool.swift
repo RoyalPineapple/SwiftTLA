@@ -344,10 +344,6 @@ public struct LeasePool {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.closed == rhs.closed else {
@@ -458,7 +454,7 @@ public struct LeasePool {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -520,7 +516,7 @@ public struct LeasePool {
                 _reply = try SwiftTLA._linkedResult($0.`reserve`(_ticket_4, for: _caller_6), operation: "reserve")
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, _reply)
         }
 
@@ -535,7 +531,7 @@ public struct LeasePool {
                 try SwiftTLA._authoredStep($0.`retire`(_caller_11))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -550,7 +546,7 @@ public struct LeasePool {
                 try SwiftTLA._authoredStep($0.`close`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -565,7 +561,7 @@ public struct LeasePool {
                 _reply = try SwiftTLA._linkedResult($0.`consume`(endpoint: _endpoint_1_17, ticket: _ticket_19, caller: _caller_21), operation: "consume")
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, _reply)
         }
 
@@ -892,7 +888,7 @@ public struct LeasePool {
         guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.retired) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), closed: _field0, pending: _field1, retired: _field2, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), closed: _field0, pending: _field1, retired: _field2, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1487,7 +1483,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("75c09696134bc701d4d102eabfc5ba8a9676b8d0a7b80114e28093bb0321ee67", _build, [])
+        return ("4bb3f17a5c9f0902970834db0c9f8a88cb9e32c41f8a6ed352baaf251b1e746c", _build, [])
     }
 
     @_documentation(visibility: internal)

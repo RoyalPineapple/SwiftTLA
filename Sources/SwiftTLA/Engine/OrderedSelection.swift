@@ -270,10 +270,6 @@ package struct OrderedSelection {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.position == rhs.position else {
@@ -380,7 +376,7 @@ package struct OrderedSelection {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -442,7 +438,7 @@ package struct OrderedSelection {
                 try SwiftTLA._authoredStep($0.`scan`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -457,7 +453,7 @@ package struct OrderedSelection {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -774,7 +770,7 @@ package struct OrderedSelection {
         guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.finished) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), position: _field0, selected: _field1, finished: _field2, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), position: _field0, selected: _field1, finished: _field2, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1100,7 +1096,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("bab68d9cfce7f07e1d4ae41887c157e0a2d9e811c7c42c7919cd685857f47666", _build, [])
+        return ("38018025775aec01438c013898b47dd6ad9175b4e141093b2ef71d465d1609cc", _build, [])
     }
 
     @_documentation(visibility: internal)

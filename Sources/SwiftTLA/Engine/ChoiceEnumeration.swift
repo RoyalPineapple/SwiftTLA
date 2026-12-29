@@ -458,10 +458,6 @@ package struct ChoiceEnumeration {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.script == rhs.script else {
@@ -620,7 +616,7 @@ package struct ChoiceEnumeration {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -697,7 +693,7 @@ package struct ChoiceEnumeration {
                 try SwiftTLA._authoredStep($0.`ask`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -712,7 +708,7 @@ package struct ChoiceEnumeration {
                 try SwiftTLA._authoredStep($0.`endRun`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -727,7 +723,7 @@ package struct ChoiceEnumeration {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1097,7 +1093,7 @@ package struct ChoiceEnumeration {
         guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: self.phase) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), script: _field0, taken: _field1, sizes: _field2, orderCount: _field3, orderNodes: _field4, node: _field5, ended: _field6, phase: _field7, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), script: _field0, taken: _field1, sizes: _field2, orderCount: _field3, orderNodes: _field4, node: _field5, ended: _field6, phase: _field7, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1515,7 +1511,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("65e6547cbdaff5aa210c3cdf6a18e527224834ca6ffcff7c26e30ec8230d383b", _build, [])
+        return ("6495f7842ea14e1600efa2a316a43ff905792e7db8bd923360b79a721a81a825", _build, [])
     }
 
     @_documentation(visibility: internal)

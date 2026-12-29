@@ -312,10 +312,6 @@ struct Scheduler {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.order == rhs.order else {
@@ -445,7 +441,7 @@ struct Scheduler {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -513,7 +509,7 @@ struct Scheduler {
                 try SwiftTLA._authoredStep($0.`join`(turn: _turn_3))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -528,7 +524,7 @@ struct Scheduler {
                 try SwiftTLA._authoredStep($0.`leave`(turn: _turn_5))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -543,7 +539,7 @@ struct Scheduler {
                 try SwiftTLA._authoredStep($0.`offer`(turn: _turn_8))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -558,7 +554,7 @@ struct Scheduler {
                 try SwiftTLA._authoredStep($0.`withdraw`(turn: _turn_10))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -573,7 +569,7 @@ struct Scheduler {
                 try SwiftTLA._authoredStep($0.`pick`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -930,7 +926,7 @@ struct Scheduler {
         guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: self.overtaken) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), order: _field0, present: _field1, ready: _field2, ran: _field3, overtaken: _field4, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), order: _field0, present: _field1, ready: _field2, ran: _field3, overtaken: _field4, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1475,7 +1471,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("101828ada1c6a10071f078fb60a5548c8108e6547bc44a2e730752d4b5535e2f", _build, [])
+        return ("7d02b13fcfbf1ed6cde182354526485cc6beaae8a4331d0ff38b5f233f941096", _build, [])
     }
 
     @_documentation(visibility: internal)

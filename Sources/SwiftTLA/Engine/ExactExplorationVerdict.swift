@@ -376,10 +376,6 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.limit == rhs.limit else {
@@ -499,7 +495,7 @@ package struct ExactExplorationVerdict {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -561,7 +557,7 @@ package struct ExactExplorationVerdict {
                 try SwiftTLA._authoredStep($0.`assess`(reason: _reason_14))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -576,7 +572,7 @@ package struct ExactExplorationVerdict {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -884,7 +880,7 @@ package struct ExactExplorationVerdict {
         guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.finished) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), limit: _field0, applies: _field1, finished: _field2, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), limit: _field0, applies: _field1, finished: _field2, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1349,7 +1345,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("47a3e05f7b660a74c398263d1bfb451e46256a0a63c2f5b069693d38d67fd5b7", _build, [])
+        return ("60775f1ed9c4c876b31f420e1e722083af4c87986437b4788c280d5400fb266a", _build, [])
     }
 
     @_documentation(visibility: internal)

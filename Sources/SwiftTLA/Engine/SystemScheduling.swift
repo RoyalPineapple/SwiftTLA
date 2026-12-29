@@ -1049,10 +1049,6 @@ struct SystemScheduling {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.length == rhs.length else {
@@ -1300,7 +1296,7 @@ struct SystemScheduling {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -1401,7 +1397,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`input`(box: _box_24, first: _first_25, second: _second_26))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1416,7 +1412,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`accept`(wire: _wire_36))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1431,7 +1427,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_39))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1446,7 +1442,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`routeReturn`(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1461,7 +1457,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`answer`(step: _step_49, sending: _sending_50))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1476,7 +1472,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`enable`(step: _step_52))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1491,7 +1487,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`disable`(step: _step_54))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1506,7 +1502,7 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep($0.`pick`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -2331,7 +2327,7 @@ struct SystemScheduling {
         guard let _field15 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), matching: self.overtaken) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), length: _field0, sent: _field1, removed: _field2, queueIDs: _field3, lastRemoved: _field4, accepting: _field5, replies: _field6, ready: _field7, order: _field8, ran: _field9, outcome: _field10, ranAccepted: _field11, ranSent: _field12, ranAdmitted: _field13, progress: _field14, overtaken: _field15, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), length: _field0, sent: _field1, removed: _field2, queueIDs: _field3, lastRemoved: _field4, accepting: _field5, replies: _field6, ready: _field7, order: _field8, ran: _field9, outcome: _field10, ranAccepted: _field11, ranSent: _field12, ranAdmitted: _field13, progress: _field14, overtaken: _field15, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -3440,7 +3436,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("67bc09eea7ab647e44a4f18d60aed46f6c957a9508e2598cd16f55155449b7a2", _build, [])
+        return ("93018e0d96ae31adf8f8b37f2214c5bb13c7c0457955b2b3f08c0153b885f2eb", _build, [])
     }
 
     @_documentation(visibility: internal)

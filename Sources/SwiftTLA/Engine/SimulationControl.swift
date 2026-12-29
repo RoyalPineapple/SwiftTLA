@@ -989,10 +989,6 @@ struct SimulationControl {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.phase == rhs.phase else {
@@ -1177,7 +1173,7 @@ struct SimulationControl {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -1257,7 +1253,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`admitInitial`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1272,7 +1268,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`initialViolation`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1287,7 +1283,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`initialFailure`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1302,7 +1298,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`finishAdmission`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1317,7 +1313,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`noInitialStates`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1332,7 +1328,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`startTrace`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1347,7 +1343,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`inspectAction`(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1362,7 +1358,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`step`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1377,7 +1373,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`successorViolation`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1392,7 +1388,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`deadlock`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1407,7 +1403,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`deadEnd`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1422,7 +1418,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`reachMaximumDepth`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1437,7 +1433,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`walkFailure`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1452,7 +1448,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`finishInconclusive`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1467,7 +1463,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`temporalViolation`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1482,7 +1478,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`finishFailure`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1497,7 +1493,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`reportFailure`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1512,7 +1508,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`continueRun`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1527,7 +1523,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep($0.`returnResult`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -2275,7 +2271,7 @@ struct SimulationControl {
         guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: self.observedRawSinceLastStep) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, outcome: _field1, result: _field2, eligible: _field3, tracesDone: _field4, depth: _field5, inspection: _field6, rawSuccessorSeen: _field7, observedRawSinceLastStep: _field8, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), phase: _field0, outcome: _field1, result: _field2, eligible: _field3, tracesDone: _field4, depth: _field5, inspection: _field6, rawSuccessorSeen: _field7, observedRawSinceLastStep: _field8, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -3209,7 +3205,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("fe6232bc1334ca3928e50efb3279af6ba8814a0111e335071fb986d447b2bcf3", _build, [])
+        return ("e2605c87ca7a3b886e0ad8da3338f55e12c0d508cbb5867310858a72f205d1a4", _build, [])
     }
 
     @_documentation(visibility: internal)

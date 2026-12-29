@@ -536,10 +536,6 @@ package struct FiniteDomainOperations {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.phase == rhs.phase else {
@@ -664,7 +660,7 @@ package struct FiniteDomainOperations {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -729,7 +725,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep($0.`begin`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -744,7 +740,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep($0.`enumerate`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -759,7 +755,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep($0.`finishEnumeration`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -774,7 +770,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep($0.`draw`(choice: _choice_13))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -789,7 +785,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep($0.`finishSample`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -804,7 +800,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1216,7 +1212,7 @@ package struct FiniteDomainOperations {
         guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.picked) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, rank: _field1, points: _field2, picked: _field3, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), phase: _field0, rank: _field1, points: _field2, picked: _field3, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1732,7 +1728,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("20528e65aa9cbcc4f51009a37e74e9b2533ce28232d3495da475ea36c478f981", _build, [])
+        return ("fe773ff61bb0ea433a33ee2d1b3e4e974300ffaf23e9be45c66497728bc9efa6", _build, [])
     }
 
     @_documentation(visibility: internal)

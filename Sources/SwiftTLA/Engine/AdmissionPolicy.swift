@@ -736,10 +736,6 @@ package struct AdmissionPolicy {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.viewFirst == rhs.viewFirst else {
@@ -916,7 +912,7 @@ package struct AdmissionPolicy {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -996,7 +992,7 @@ package struct AdmissionPolicy {
                 try SwiftTLA._authoredStep($0.`decide`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1394,7 +1390,7 @@ package struct AdmissionPolicy {
         guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: self.finished) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), viewFirst: _field0, checkInitial: _field1, beforeIdentity: _field2, afterIdentity: _field3, claims: _field4, finding: _field5, sampled: _field6, fingerprint: _field7, finished: _field8, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), viewFirst: _field0, checkInitial: _field1, beforeIdentity: _field2, afterIdentity: _field3, claims: _field4, finding: _field5, sampled: _field6, fingerprint: _field7, finished: _field8, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1994,7 +1990,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("b8f57e6d3b9794a7d17348fae42966a0bce9c9709fd763b075bd058b0be2d347", _build, [])
+        return ("9bc39a087cbf42448fd4e4741831bb70ba39a12daf4eda7371846bf6a5082fdf", _build, [])
     }
 
     @_documentation(visibility: internal)

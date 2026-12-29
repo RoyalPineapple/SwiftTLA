@@ -271,10 +271,6 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.admitted == rhs.admitted else {
@@ -383,7 +379,7 @@ package struct GlobalFreezePolicy {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -445,7 +441,7 @@ package struct GlobalFreezePolicy {
                 try SwiftTLA._authoredStep($0.`decide`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -794,7 +790,7 @@ package struct GlobalFreezePolicy {
         guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.finished) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), admitted: _field0, result: _field1, finished: _field2, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), admitted: _field0, result: _field1, finished: _field2, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1160,7 +1156,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("c7289e1b7d2cdd0860d5c140ddd55faf08b22902dedfc5effec97d52989a8723", _build, [])
+        return ("2e01d6b9af76c78d5fdf942708049f95858524bcad1140a673eec0b94140ff9d", _build, [])
     }
 
     @_documentation(visibility: internal)

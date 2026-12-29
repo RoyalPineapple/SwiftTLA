@@ -330,10 +330,6 @@ package struct LinkedPartition {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.blocks == rhs.blocks else {
@@ -454,7 +450,7 @@ package struct LinkedPartition {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -519,7 +515,7 @@ package struct LinkedPartition {
                 try SwiftTLA._authoredStep($0.`classify`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -534,7 +530,7 @@ package struct LinkedPartition {
                 try SwiftTLA._authoredStep($0.`finishRound`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -549,7 +545,7 @@ package struct LinkedPartition {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -715,7 +711,7 @@ package struct LinkedPartition {
         self.next = []
         self.representatives = [:]
         defer {
-            self = Self._binding(_value: _model)
+            self = _model
         }
         var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
         while true {
@@ -924,7 +920,7 @@ package struct LinkedPartition {
         guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.pc) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), blocks: _field0, next: _field1, representatives: _field2, pc: _field3, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), blocks: _field0, next: _field1, representatives: _field2, pc: _field3, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -1364,7 +1360,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("a5357b9b8b2edbaa4e4989d5bb68348372abfd27408ec80b02df3084717fa5d2", _build, [])
+        return ("b81db0f59be6f25febcf4187eba9b1502f95c665a09575652b0fc9eae83f225f", _build, [])
     }
 
     @_documentation(visibility: internal)

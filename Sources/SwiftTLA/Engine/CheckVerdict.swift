@@ -777,10 +777,6 @@ package struct CheckVerdict {
         }
     }
 
-    private static func _binding(_value: Self) -> Self {
-        _value
-    }
-
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
         guard lhs.recorded == rhs.recorded else {
@@ -991,7 +987,7 @@ package struct CheckVerdict {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+            SwiftTLA._appendNativeOutcome(&result, _model)
 
         } while _choices.advance()
         return result
@@ -1083,7 +1079,7 @@ package struct CheckVerdict {
                 try SwiftTLA._authoredStep($0.`record`(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1098,7 +1094,7 @@ package struct CheckVerdict {
                 try SwiftTLA._authoredStep($0.`finish`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1113,7 +1109,7 @@ package struct CheckVerdict {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
-            let candidate = Self._binding(_value: _next)
+            let candidate = _next
             try visit(candidate, nil)
         }
 
@@ -1549,7 +1545,7 @@ package struct CheckVerdict {
         guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: self.report) else {
             return nil
         }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), recorded: _field0, selectedRequirements: _field1, lastObservation: _field2, lastExplicit: _field3, lastWasGoal: _field4, lastExpectation: _field5, lastClaim: _field6, firstViolation: _field7, firstUndetermined: _field8, mismatches: _field9, unknown: _field10, summary: _field11, report: _field12, configuration: configuration))
+        let _result = Self(_swiftTLAFields: (), recorded: _field0, selectedRequirements: _field1, lastObservation: _field2, lastExplicit: _field3, lastWasGoal: _field4, lastExpectation: _field5, lastClaim: _field6, firstViolation: _field7, firstUndetermined: _field8, mismatches: _field9, unknown: _field10, summary: _field11, report: _field12, configuration: configuration)
         guard try _result.formalProjection(of: _result.snapshot) == _saved else {
             return nil
         }
@@ -2256,7 +2252,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b54a1f900b4866956270e9e8383398a4b15010cbe8fd328819a089716ddcda68", _build, [])
+        return ("7a383c4b8823adaa12d5152e79a7d5875e5877dca7767cb57b2f13afbaed2f21", _build, [])
     }
 
     @_documentation(visibility: internal)
