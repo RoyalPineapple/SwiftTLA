@@ -567,7 +567,7 @@ public enum _NativeMachineOperations: Sendable {
 
     public static func sum(_ values: [Int]) throws -> Int {
         let operands = values.sorted()
-        var fold = try NumericFold.Machine.makeMachine(configuration: .init(
+        var fold = try NumericFold.makeMachine(configuration: .init(
             operands: operands, minimum: Int.min, maximum: Int.max))
         _ = try withoutPicking { try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max)) }
         guard !fold.state.overflow else {

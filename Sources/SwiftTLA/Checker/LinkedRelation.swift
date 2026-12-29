@@ -57,7 +57,7 @@ struct LinkedGraph: Sendable {
             offsets.append(codes.count)
         }
         let configuration = LinkedPartition.Configuration(observations: colors, offsets: offsets, labels: codes, targets: targets)
-        var machine = try LinkedPartition.Machine.makeMachine(configuration: configuration)
+        var machine = try LinkedPartition.makeMachine(configuration: configuration)
         // A round is one classify step per row and one finishRound step. The machine runs one round at a time, so a
         // failure knows how many rows were examined: every row of each finished round and `next` of the current one.
         let round = rows.count + 1

@@ -1,4 +1,4 @@
-extension InsideRun.Machine: TerminatingAlgorithm {}
+extension InsideRun: TerminatingAlgorithm {}
 extension InsideRun.Configuration: StepBoundedConfiguration {}
 
 extension InsideRun {

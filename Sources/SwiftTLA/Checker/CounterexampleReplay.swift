@@ -43,7 +43,7 @@ extension StateMachine {
         action: (Self, Int) throws -> Action?, applying apply: (inout Self, Action, Int) throws -> Void,
         matches: (Self, Identity?, Action?, Int) throws -> Bool
     ) throws -> Int {
-        var control = try ReplayControl.Machine.makeMachine(configuration: .init(traceCount: count))
+        var control = try ReplayControl.makeMachine(configuration: .init(traceCount: count))
         var dispatchFailure: (any Error)?
         var before: Identity?
         var next: Action?

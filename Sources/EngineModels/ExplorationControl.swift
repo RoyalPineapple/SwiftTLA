@@ -9,7 +9,7 @@ import SwiftTLAMacros
 /// For example, the initial state is at level one. Its new successors are at level two, and their new successors are at level three.
 /// This order gives shortest paths from the initial states and keeps the search budget consistent with the number of admitted states.
 ///
-/// `MachineValidation.swift` uses the generated `ExplorationControl.Machine` for this search. `ExplorationPrefix` uses it when replay needs an initial part of a search.
+/// `MachineValidation.swift` uses the generated `ExplorationControl` for this search. `ExplorationPrefix` uses it when replay needs an initial part of a search.
 /// The driver owns the Swift machine objects, the identity table, the property results and the actual successors.
 /// The model decides which search step can occur next. Admission and boundary decisions use `AdmissionPolicy`.
 ///

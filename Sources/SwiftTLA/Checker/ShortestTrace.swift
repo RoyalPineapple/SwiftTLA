@@ -17,7 +17,7 @@ package func shortestTrace(offsets: [Int], targets: [Int], initial: [Int], goal:
     let configuration = ShortestTraceSearch.Configuration(
         stateCount: stateCount, offsets: offsets, targets: targets.map { $0 + 1 }, initial: initial.map { $0 + 1 },
         goal: goal + 1)
-    var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: configuration)
+    var machine = try ShortestTraceSearch.makeMachine(configuration: configuration)
     _ = try withoutPicking { try machine.runToCompletion(maximumSteps: configuration.stepBound) }
     guard machine.state.found, let start = machine.state.trace.first else { return nil }
     // The first entry of `traceEdges` belongs to the initial state, which no edge leads to.

@@ -122,7 +122,7 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, caller
 
 /// `_forEachAuthoredSuccessor` for a model with outputs: `visit` also gets what the run said, which `said` takes from
 /// the model, after the requests it sent through doors.
-/// Not inlined: Swift 6.4.2's StackNesting::fixNesting crashes on ClaimInspection.Machine._visitSuccessors when this is
+/// Not inlined: Swift 6.4.2's StackNesting::fixNesting crashes on ClaimInspection._visitSuccessors when this is
 /// inlined into it.
 @_documentation(visibility: internal)
 @inline(never)

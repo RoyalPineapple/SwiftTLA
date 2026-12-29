@@ -41,7 +41,7 @@ package enum Sampling {
         // Order and termination belong to the generated control machine: admission, how many walks
         // run, how deep one goes, and how a walk and the run end. A step taken out of order throws.
         // The random source and evaluation of the author's machine stay here.
-        var control = try SimulationControl.Machine.makeMachine(
+        var control = try SimulationControl.makeMachine(
             configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
         var exclusions: NativeConstraintExclusions? = onCompletion == nil ? nil : .init()
         do {
@@ -99,7 +99,7 @@ package enum Sampling {
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?,
         onTrace: ((NativeSimulationResult<Machine>) throws -> Void)?,
-        control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
+        control: inout SimulationControl, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         guard let first = initialMachines.first else {
             try _FixedConfiguration.checkEmptyLeaf(initialMachines)
@@ -277,7 +277,7 @@ package enum Sampling {
     private static func walk<Machine: StateMachine, Generator: RandomNumberGenerator>(
         from initialMachines: [Arrival<Machine>], first: Machine, checking: ModelChecks<Machine.Property>,
         claims: SampleClaims<Machine>,
-        control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
+        control: inout SimulationControl, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         let initialIndex = SimulationControl.sampleIndex(count: initialMachines.count,
             rank: Int.random(in: 0..<initialMachines.count, using: &generator))
@@ -416,7 +416,7 @@ package enum Sampling {
 
     private static func conclude<Machine: StateMachine>(
         _ path: SamplePath<Machine>, claims: SampleClaims<Machine>, first: Machine, terminal: Machine,
-        control: inout SimulationControl.Machine
+        control: inout SimulationControl
     ) throws -> NativeSimulationResult<Machine> {
         let reason: SimulationStopReason = control.state.result == .maximumDepth ? .maximumDepth : .deadEnd
         if claims.needsAnalysis {

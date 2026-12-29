@@ -3,7 +3,7 @@
 /// Every such run is the same three steps: make the machine from its configuration, run it within the
 /// configuration's own step limit, read the final state. `run` does them, so a caller cannot pass the
 /// wrong limit, and the result is the model's typed `State`. A model adopts it with
-/// `extension MyAlgorithm.Machine: TerminatingAlgorithm {}` once its configuration states its step
+/// `extension MyAlgorithm: TerminatingAlgorithm {}` once its configuration states its step
 /// limit (`StepBoundedConfiguration`).
 public protocol TerminatingAlgorithm: ConfiguredGeneratedModel where Configuration: StepBoundedConfiguration {
     static func makeMachine(configuration: Configuration) throws -> Self
@@ -24,32 +24,24 @@ extension TerminatingAlgorithm {
     }
 }
 
-extension ModelDefinition where Subject: TerminatingAlgorithm {
-    /// Runs the model's algorithm from `configuration` to its end and returns its final state:
-    /// `try SortedMerge.run(.init(left: left, right: right)).output`.
-    public static func run(_ configuration: Configuration) throws -> Subject.Fields {
-        try Subject.run(configuration)
-    }
-}
-
 // The algorithms the compiler and the conformance tools run.
-extension BipartiteMatching.Machine: TerminatingAlgorithm {}
+extension BipartiteMatching: TerminatingAlgorithm {}
 extension BipartiteMatching.Configuration: StepBoundedConfiguration {}
-extension DependencyOrder.Machine: TerminatingAlgorithm {}
+extension DependencyOrder: TerminatingAlgorithm {}
 extension DependencyOrder.Configuration: StepBoundedConfiguration {}
-extension InitializationCertificate.Machine: TerminatingAlgorithm {}
+extension InitializationCertificate: TerminatingAlgorithm {}
 extension InitializationCertificate.Configuration: StepBoundedConfiguration {}
-extension LinkedPartition.Machine: TerminatingAlgorithm {}
+extension LinkedPartition: TerminatingAlgorithm {}
 extension LinkedPartition.Configuration: StepBoundedConfiguration {}
-extension PostOrderClosure.Machine: TerminatingAlgorithm {}
+extension PostOrderClosure: TerminatingAlgorithm {}
 extension PostOrderClosure.Configuration: StepBoundedConfiguration {}
-extension ShortestTraceSearch.Machine: TerminatingAlgorithm {}
+extension ShortestTraceSearch: TerminatingAlgorithm {}
 extension ShortestTraceSearch.Configuration: StepBoundedConfiguration {}
-extension StronglyConnectedComponents.Machine: TerminatingAlgorithm {}
+extension StronglyConnectedComponents: TerminatingAlgorithm {}
 extension StronglyConnectedComponents.Configuration: StepBoundedConfiguration {}
-extension ValueNumbering.Machine: TerminatingAlgorithm {}
+extension ValueNumbering: TerminatingAlgorithm {}
 extension ValueNumbering.Configuration: StepBoundedConfiguration {}
-extension VisibleSymbols.Machine: TerminatingAlgorithm {}
+extension VisibleSymbols: TerminatingAlgorithm {}
 extension VisibleSymbols.Configuration: StepBoundedConfiguration {}
 
 extension ShortestTraceSearch.Configuration {
