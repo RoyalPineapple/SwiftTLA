@@ -913,8 +913,9 @@ extension ModelExpansion {
             if !Gate.ServiceProperty.all(in: model).isEmpty { roles.append("SwiftTLA.ServiceMachine") }
         }
         if systemMember, !refinement {
+            roles.append("SwiftTLA.SystemMemberMachine")
+            if !configured { roles.append("SwiftTLA.UnconfiguredSystemMemberMachine") }
             roles.append("SwiftTLA.SystemMemberModel")
-            roles.append(configured ? "SwiftTLA.SystemMemberMachine" : "SwiftTLA.UnconfiguredSystemMemberMachine")
             roles.append("SwiftTLA._HeldFields")
             if checked.loadsFromStruct { roles.append("SwiftTLA._HeldMachine") }
         }
