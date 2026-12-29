@@ -2096,10 +2096,6 @@ package struct StronglyConnectedComponents {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -2128,9 +2124,6 @@ package struct StronglyConnectedComponents {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -2155,14 +2148,6 @@ package struct StronglyConnectedComponents {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2202,12 +2187,6 @@ package struct StronglyConnectedComponents {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     package init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int) {
@@ -2301,7 +2280,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("224ef3e2af106f94b6d1618fbd9b159d2bd09818c18fa9685610336a53578e11", _build, [])
+        return ("0ba1f24a796557bc2722f60e83ba90625fc99be150f6da96f5ecf35c4db2d351", _build, [])
     }
 
     @_documentation(visibility: internal)

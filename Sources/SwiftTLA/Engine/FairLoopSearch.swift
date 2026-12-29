@@ -1386,11 +1386,6 @@ struct FairLoopSearch {
     public typealias _Said = _SwiftTLASystem.Output
 
     @_documentation(visibility: internal)
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
         SwiftTLA.LinkSlots([{ () -> Swift.Int in
                     if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
@@ -1425,11 +1420,6 @@ struct FairLoopSearch {
             return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
-    }
-
-    @_documentation(visibility: internal)
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
     }
 
     @_documentation(visibility: internal)
@@ -1555,7 +1545,6 @@ struct FairLoopSearch {
         return _formal
     }
 
-    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
@@ -1593,16 +1582,6 @@ struct FairLoopSearch {
     @_documentation(visibility: internal)
     public static func _ownedObservation(_ _output: _Said) -> SwiftTLA.TransitionEffectObservation? {
         _Outputs._observation(_output)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init() {
@@ -1692,7 +1671,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("6a43952b6e021bdd95426dad9ffb599e177fd4a5d9b17f43850d0002e2ca9f21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("a48c84ae9504ca689a39587877e85259fe4d875fd98a6cf98ee31ed4ab1e70dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

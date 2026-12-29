@@ -1059,10 +1059,6 @@ package struct GlobalFreezePolicy {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1091,9 +1087,6 @@ package struct GlobalFreezePolicy {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1118,14 +1111,6 @@ package struct GlobalFreezePolicy {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1161,12 +1146,6 @@ package struct GlobalFreezePolicy {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     package init(firstHits: [Int], successorLevel: Int, changed: [Bool], containsGoal: [Bool]) {
@@ -1236,7 +1215,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("e29deed8ed7bf9ac33008b8d63957080054fcd968dee1b20c5046afa4419aac2", _build, [])
+        return ("a5c4ec558f20bef3d2c51cbc46d7b4ac3041d74ef9d41544d04d3ac9d2604c28", _build, [])
     }
 
     @_documentation(visibility: internal)

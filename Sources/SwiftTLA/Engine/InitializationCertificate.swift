@@ -1886,10 +1886,6 @@ package struct InitializationCertificate {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1918,9 +1914,6 @@ package struct InitializationCertificate {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1945,14 +1938,6 @@ package struct InitializationCertificate {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2000,12 +1985,6 @@ package struct InitializationCertificate {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     package init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], initializedBy: [Int], admitted: Int, cursor: Int, reason: Int, offendingEntry: Int, offender: Int) {
@@ -2089,7 +2068,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("c3c5888226a019bb0beafe7a81ab3e03ca800151f97f8aabde4f7ad9f2efdf69", _build, [])
+        return ("e7dae6b08e1035cb7d216ce0d9a125e0ed78a9333c61e77abcb9510ab421fbc0", _build, [])
     }
 
     @_documentation(visibility: internal)

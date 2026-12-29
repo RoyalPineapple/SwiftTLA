@@ -2042,11 +2042,6 @@ struct ArrivalReview {
     public typealias _Said = _SwiftTLASystem.Output
 
     @_documentation(visibility: internal)
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
         SwiftTLA.LinkSlots([{ () -> Swift.Int in
                     return SwiftTLA.LinkSlots.uncountable
@@ -2101,11 +2096,6 @@ struct ArrivalReview {
             return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
-    }
-
-    @_documentation(visibility: internal)
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
     }
 
     @_documentation(visibility: internal)
@@ -2212,7 +2202,6 @@ struct ArrivalReview {
         return _formal
     }
 
-    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
@@ -2261,16 +2250,6 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public static func _ownedObservation(_ _output: _Said) -> SwiftTLA.TransitionEffectObservation? {
         _Outputs._observation(_output)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool, review: ClaimReview, phase: Phase, excluded: SwiftTLA.TLAValue.BooleanLiteralType, initial: SwiftTLA.TLAValue.BooleanLiteralType, redirected: SwiftTLA.TLAValue.BooleanLiteralType, decision: Decision, seenState: Int) {
@@ -2394,7 +2373,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("1ad57bbc8fcf40492cb884a19bd1b5c398db76be878f521e7c9929d828883201", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("4c07467631660e21750204284e5df5c08b5270fb5071e969abdfe830aeee709e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -2576,10 +2576,6 @@ package struct ShortestTraceSearch {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -2608,9 +2604,6 @@ package struct ShortestTraceSearch {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -2635,14 +2628,6 @@ package struct ShortestTraceSearch {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2694,12 +2679,6 @@ package struct ShortestTraceSearch {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     package init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int]) {
@@ -2823,7 +2802,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("bd04b5e1658cff9204a3ae0f9e6cd919537c4013e934756d81b2993c5a2f8b1d", _build, [])
+        return ("f7ec0c4a3276f19190026ca4c7212643fca23db730f26b956fae513c59abd76a", _build, [])
     }
 
     @_documentation(visibility: internal)

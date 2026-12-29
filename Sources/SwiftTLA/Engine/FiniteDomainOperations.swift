@@ -1627,10 +1627,6 @@ package struct FiniteDomainOperations {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1659,9 +1655,6 @@ package struct FiniteDomainOperations {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1686,14 +1679,6 @@ package struct FiniteDomainOperations {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1729,12 +1714,6 @@ package struct FiniteDomainOperations {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(dimensions: Int, radix: Int, bound: Int, requested: Int, sample: Bool, phase: Phase = FiniteDomainOperations._swiftTLAStart_phase, rank: Int = FiniteDomainOperations._swiftTLAStart_rank, points: Set<[Int]> = FiniteDomainOperations._swiftTLAStart_points, picked: Set<Int> = FiniteDomainOperations._swiftTLAStart_picked) {
@@ -1812,7 +1791,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("a2739f403f2ad709d0c9f0964f82f3fb04c2ff604efb6e6db39f6659ece68f93", _build, [])
+        return ("a05ae3ea2f5ff835e20dd47e0296b44056afa24893046e54559b716b082ea0a3", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1290,11 +1290,6 @@ struct RetainedClaims {
     public typealias _Said = _SwiftTLASystem.Output
 
     @_documentation(visibility: internal)
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
         SwiftTLA.LinkSlots([{ () -> Swift.Int in
                     if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
@@ -1327,11 +1322,6 @@ struct RetainedClaims {
             return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
-    }
-
-    @_documentation(visibility: internal)
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
     }
 
     @_documentation(visibility: internal)
@@ -1447,7 +1437,6 @@ struct RetainedClaims {
         return _formal
     }
 
-    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
@@ -1491,16 +1480,6 @@ struct RetainedClaims {
         _Outputs._observation(_output)
     }
 
-    @_documentation(visibility: internal)
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
-    }
-
     init(initialAllowed: [Bool], offsets: [Int], targets: [Int], redirects: Set<Int>, projections: [Int], fairnessCount: Int, scope: ProjectionScope, fairnessUnavailable: Bool, review: ProjectionReview, published: SwiftTLA.TLAValue.BooleanLiteralType) {
         self.initialAllowed = initialAllowed
         self.offsets = offsets
@@ -1528,7 +1507,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("f9967f42246409a3ad1b86317d18a93c8f283372f543b89dc402e49ed349fe84", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("e1ee5dcd649909f4e46f9606b4d383af0da4b049f07856606bcef8eb55619516", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

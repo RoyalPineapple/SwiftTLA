@@ -1311,10 +1311,6 @@ public struct LeasePool {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1343,9 +1339,6 @@ public struct LeasePool {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1370,14 +1363,6 @@ public struct LeasePool {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1413,12 +1398,6 @@ public struct LeasePool {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     public init(endpoint: Int, tickets: [Int], callers: [Caller], closed: SwiftTLA.TLAValue.BooleanLiteralType, pending: [Int: Caller], retired: Set<Int>) {
@@ -1551,7 +1530,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("4eacc17b1e7977245711993a14f7274bbb7f2de027a77f31d6d108d99f0c6389", _build, [])
+        return ("7dd63fa715698a5e3d8d1e033d6153530a2632d8b01e813e2b1fbb50976a6723", _build, [])
     }
 
     @_documentation(visibility: internal)

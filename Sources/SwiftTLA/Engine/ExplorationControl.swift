@@ -2316,10 +2316,6 @@ struct ExplorationControl {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -2348,9 +2344,6 @@ struct ExplorationControl {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -2375,14 +2368,6 @@ struct ExplorationControl {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2418,12 +2403,6 @@ struct ExplorationControl {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(budget: Int, phase: Phase = ExplorationControl._swiftTLAStart_phase, outcome: ExplorationOutcome = ExplorationControl._swiftTLAStart_outcome, discovered: Int = ExplorationControl._swiftTLAStart_discovered, head: Int = ExplorationControl._swiftTLAStart_head, layerStart: Int = ExplorationControl._swiftTLAStart_layerStart, layerEnd: Int = ExplorationControl._swiftTLAStart_layerEnd, level: Int = ExplorationControl._swiftTLAStart_level, visiting: Bool = ExplorationControl._swiftTLAStart_visiting, violationHeld: Bool = ExplorationControl._swiftTLAStart_violationHeld) {
@@ -2533,7 +2512,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5aec50b1e499984153beaad8e01ce87ba9a4466da52c74d0ab0a5f39043bd8ad", _build, [])
+        return ("db5905750e4f4efa61b48b9f64f401c194a4c72feda9e79d27f651590afd5245", _build, [])
     }
 
     @_documentation(visibility: internal)

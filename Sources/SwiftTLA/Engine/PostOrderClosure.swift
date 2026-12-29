@@ -2050,10 +2050,6 @@ package struct PostOrderClosure {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -2082,9 +2078,6 @@ package struct PostOrderClosure {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -2109,14 +2102,6 @@ package struct PostOrderClosure {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2160,12 +2145,6 @@ package struct PostOrderClosure {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     package init(count: Int, offsets: [Int], targets: [Int], roots: [Int], discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int]) {
@@ -2275,7 +2254,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("99398e21e858eac3ffe250f06f646a48b1f9f3456e170e3468171cd25b2db6a3", _build, [])
+        return ("edab6c542adef457fc07dc44b35bd05fef59e1fe9c3eb7d751bdfd5e20469194", _build, [])
     }
 
     @_documentation(visibility: internal)

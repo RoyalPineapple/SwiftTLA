@@ -2851,11 +2851,6 @@ struct TemporalJudge {
     public typealias _Said = _SwiftTLASystem.Output
 
     @_documentation(visibility: internal)
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
         SwiftTLA.LinkSlots([{ () -> Swift.Int in
                     if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
@@ -2948,11 +2943,6 @@ struct TemporalJudge {
             return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
-    }
-
-    @_documentation(visibility: internal)
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
     }
 
     @_documentation(visibility: internal)
@@ -3088,7 +3078,6 @@ struct TemporalJudge {
         return _formal
     }
 
-    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
@@ -3134,16 +3123,6 @@ struct TemporalJudge {
     @_documentation(visibility: internal)
     public static func _ownedObservation(_ _output: _Said) -> SwiftTLA.TransitionEffectObservation? {
         _Outputs._observation(_output)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init() {
@@ -3405,7 +3384,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("fb63abf6bd43d3dd01f6a437f7a4b56e317a83b548f8aaaa025b748668633ee6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("3743cbf8d7d171a0e1279b980f97870721cf5a1b610efca6559b7f6e4e5a48e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

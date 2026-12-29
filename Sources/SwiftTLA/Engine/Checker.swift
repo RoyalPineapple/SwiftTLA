@@ -4183,11 +4183,6 @@ struct Checker {
     public typealias _Said = _SwiftTLASystem.Output
 
     @_documentation(visibility: internal)
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
         SwiftTLA.LinkSlots([{ () -> Swift.Int in
                     if _turn.box == 2, _turn.inner.isEmpty, _turn.turn == 1 {
@@ -4380,11 +4375,6 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
     public var _said: [_Said] {
         get {
             _swiftTLAOutputs._said
@@ -4518,7 +4508,6 @@ struct Checker {
         return _formal
     }
 
-    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
@@ -4609,16 +4598,6 @@ struct Checker {
     @_documentation(visibility: internal)
     public static func _ownedObservation(_ _output: _Said) -> SwiftTLA.TransitionEffectObservation? {
         _Outputs._observation(_output)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int, explore: Explore, paths: PathSearch, replay: Replay, judge: TemporalJudge, claim: SwiftTLA.TLAValue.IntegerLiteralType, acceptsFinite: [Bool], checksMoves: SwiftTLA.TLAValue.BooleanLiteralType, boundaryVisit: [Int], boundarySource: [Int], visits: SwiftTLA.TLAValue.IntegerLiteralType, projected: [Int], graph: StateGraph, tracing: SwiftTLA.TLAValue.IntegerLiteralType, leadTrace: Trace, temporalStatus: TemporalStatus, temporalTrace: Trace) {
@@ -4954,7 +4933,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("e63d6516839cd43b4a8f0d8f1f5b85c72873f0b4b9d6f8692880f4a64eb59ffa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("7422f6b2ce6c4f4a58f53847a2a8a2ce1f4593138675f72c4e15c8e3ba840cbd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1004,10 +1004,6 @@ package struct OrderedSelection {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1036,9 +1032,6 @@ package struct OrderedSelection {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1063,14 +1056,6 @@ package struct OrderedSelection {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1106,12 +1091,6 @@ package struct OrderedSelection {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(matches: [Bool], position: SwiftTLA.TLAValue.IntegerLiteralType = OrderedSelection._swiftTLAStart_position, selected: SwiftTLA.TLAValue.IntegerLiteralType = OrderedSelection._swiftTLAStart_selected, finished: SwiftTLA.TLAValue.BooleanLiteralType = OrderedSelection._swiftTLAStart_finished) {
@@ -1165,7 +1144,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("9b3f491d5fcb86ac990920590769077b4ad81eb4c3ebc9d8ca33f3d2166f394d", _build, [])
+        return ("e8facf9d4ad46e3485c3114ffa950a65e5bc0df795f20d6c3193a9ecafc62e0d", _build, [])
     }
 
     @_documentation(visibility: internal)

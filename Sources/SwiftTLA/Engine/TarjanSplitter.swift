@@ -2099,10 +2099,6 @@ struct TarjanSplitter {
 
     public typealias _Said = _Outputs.Output
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             _swiftTLAOutputs._said
@@ -2147,10 +2143,6 @@ struct TarjanSplitter {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -2175,14 +2167,6 @@ struct TarjanSplitter {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2234,14 +2218,6 @@ struct TarjanSplitter {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(graph: StateGraph = TarjanSplitter._swiftTLAStart_graph, asked: SwiftTLA.TLAValue.BooleanLiteralType = TarjanSplitter._swiftTLAStart_asked, nodes: Set<Int> = TarjanSplitter._swiftTLAStart_nodes, index: [Int] = TarjanSplitter._swiftTLAStart_index, lowlink: [Int] = TarjanSplitter._swiftTLAStart_lowlink, next: [Int] = TarjanSplitter._swiftTLAStart_next, slot: [Int] = TarjanSplitter._swiftTLAStart_slot, reached: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_reached, base: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_base, order: [Int] = TarjanSplitter._swiftTLAStart_order, tried: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_tried, stack: [Int] = TarjanSplitter._swiftTLAStart_stack, height: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_height, path: [Int] = TarjanSplitter._swiftTLAStart_path, groups: [Set<Int>] = TarjanSplitter._swiftTLAStart_groups) {
@@ -2394,7 +2370,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("7d842b99b63fceac22e4e5f7b42458a81482325342838ca1ee42cf9dda227455", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("10d5db55e9dcb455140b9a4f31f9c57fcc642d1a3c322e66a2740b3b8232eaf5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

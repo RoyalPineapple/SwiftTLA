@@ -1107,10 +1107,6 @@ struct GroupJudge {
 
     public typealias _Said = _Outputs.Output
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             _swiftTLAOutputs._said
@@ -1143,10 +1139,6 @@ struct GroupJudge {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1171,14 +1163,6 @@ struct GroupJudge {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1214,14 +1198,6 @@ struct GroupJudge {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(graph: StateGraph = GroupJudge._swiftTLAStart_graph, fairness: Fairness = GroupJudge._swiftTLAStart_fairness) {
@@ -1270,7 +1246,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("31578dd2d761a0a596a0950dd6afc01dc4f108332a9610700e69f6ac0baec5d4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("94a2c7513fed35301f7364d57c417e5777d7e06217fd2f2fc4edbeb316f6c95a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

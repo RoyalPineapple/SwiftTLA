@@ -1660,10 +1660,6 @@ package struct CandidateIndex {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1692,9 +1688,6 @@ package struct CandidateIndex {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1719,14 +1712,6 @@ package struct CandidateIndex {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1762,12 +1747,6 @@ package struct CandidateIndex {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(hashes: [Int], identities: [Int], linearLimit: Int, phase: Phase = CandidateIndex._swiftTLAStart_phase, consumed: Int = CandidateIndex._swiftTLAStart_consumed, kept: [Int] = CandidateIndex._swiftTLAStart_kept, slots: [Int] = CandidateIndex._swiftTLAStart_slots, position: Int = CandidateIndex._swiftTLAStart_position, rebuilding: Int = CandidateIndex._swiftTLAStart_rebuilding) {
@@ -1849,7 +1828,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("3e427dc5c9f70b9a943896899914ea5e5568e0ad38443b19958efe332500c540", _build, [])
+        return ("4a7456d2cf35c85bdc674ea3f875a3ac553a0ba0cea8c8d163363bba39d464da", _build, [])
     }
 
     @_documentation(visibility: internal)

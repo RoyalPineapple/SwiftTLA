@@ -3104,10 +3104,6 @@ struct FairCycleSearch {
 
     public typealias _Said = _Outputs.Output
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             _swiftTLAOutputs._said
@@ -3158,10 +3154,6 @@ struct FairCycleSearch {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -3186,14 +3178,6 @@ struct FairCycleSearch {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -3253,14 +3237,6 @@ struct FairCycleSearch {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(searching: SwiftTLA.TLAValue.BooleanLiteralType = FairCycleSearch._swiftTLAStart_searching, graph: StateGraph = FairCycleSearch._swiftTLAStart_graph, ranks: [Int] = FairCycleSearch._swiftTLAStart_ranks, fairness: Fairness = FairCycleSearch._swiftTLAStart_fairness, required: [Bool] = FairCycleSearch._swiftTLAStart_required, root: Int = FairCycleSearch._swiftTLAStart_root, node: [Int] = FairCycleSearch._swiftTLAStart_node, visited: [Bool] = FairCycleSearch._swiftTLAStart_visited, status: [Int] = FairCycleSearch._swiftTLAStart_status, level: [Int] = FairCycleSearch._swiftTLAStart_level, parent: [Int] = FairCycleSearch._swiftTLAStart_parent, parentEdge: [Int] = FairCycleSearch._swiftTLAStart_parentEdge, numbered: [[Int]: Int] = FairCycleSearch._swiftTLAStart_numbered, head: Int = FairCycleSearch._swiftTLAStart_head, current: Int = FairCycleSearch._swiftTLAStart_current, edge: Int = FairCycleSearch._swiftTLAStart_edge, bestParent: Int = FairCycleSearch._swiftTLAStart_bestParent, bestEdge: Int = FairCycleSearch._swiftTLAStart_bestEdge, found: Bool = FairCycleSearch._swiftTLAStart_found, walker: Int = FairCycleSearch._swiftTLAStart_walker, cycle: [Int] = FairCycleSearch._swiftTLAStart_cycle, cycleEdges: [Int] = FairCycleSearch._swiftTLAStart_cycleEdges) {
@@ -3469,7 +3445,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("d1dc611aca920562ea4a6125a9b6ac935739783110ecd9c4a27ce6fa23fb94c1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("031ca00b76fdd1cb7f46ac737e20ca55909beb4e3cfbad70f3f557f10c01266c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

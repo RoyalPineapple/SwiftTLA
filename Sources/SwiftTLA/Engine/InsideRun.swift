@@ -1498,10 +1498,6 @@ package struct InsideRun {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1530,9 +1526,6 @@ package struct InsideRun {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1557,14 +1550,6 @@ package struct InsideRun {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1600,12 +1585,6 @@ package struct InsideRun {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     package init(count: Int, offsets: [Int], targets: [Int], keeping: [Bool], limit: Int, decision: Decision, steps: Int, origin: Int, root: Int, current: Int, cursor: [Int], parent: [Int], finished: [Bool], length: [Int]) {
@@ -1691,7 +1670,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("413928b05962b8ba1f91cc8b7eff73aecb1aeb943282b47c9d0e82cbaf1ce0f6", _build, [])
+        return ("50f1d888cb28f3e81e55f3fe12cf9e90927c6170edbe9fa1a04783b3f1301eae", _build, [])
     }
 
     @_documentation(visibility: internal)

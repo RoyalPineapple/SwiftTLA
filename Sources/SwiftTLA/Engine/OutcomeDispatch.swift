@@ -1378,10 +1378,6 @@ package struct OutcomeDispatch {
 
     public typealias _Said = SwiftTLA._NoOutput
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             []
@@ -1410,9 +1406,6 @@ package struct OutcomeDispatch {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -1437,14 +1430,6 @@ package struct OutcomeDispatch {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1480,12 +1465,6 @@ package struct OutcomeDispatch {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(alternatives: Int, observations: [Bool] = OutcomeDispatch._swiftTLAStart_observations, successes: SwiftTLA.TLAValue.IntegerLiteralType = OutcomeDispatch._swiftTLAStart_successes, outcome: Verdict = OutcomeDispatch._swiftTLAStart_outcome, phase: Phase = OutcomeDispatch._swiftTLAStart_phase) {
@@ -1555,7 +1534,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("aefa92c206a96daf8086deb61a23ad5e03ad10e92351d53eba2f9f374568eb6d", _build, [])
+        return ("b98df7b5d9dd5cd108cd46bd9bf77749e1f736d3dcaad9962aa273c200b87560", _build, [])
     }
 
     @_documentation(visibility: internal)

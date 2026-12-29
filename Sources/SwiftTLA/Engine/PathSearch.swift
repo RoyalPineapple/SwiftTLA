@@ -2892,10 +2892,6 @@ struct PathSearch {
 
     public typealias _Said = _Outputs.Output
 
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
     public var _said: [_Said] {
         get {
             _swiftTLAOutputs._said
@@ -2940,10 +2936,6 @@ struct PathSearch {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
             try _take(_turn, includeStutters: false)
@@ -2968,14 +2960,6 @@ struct PathSearch {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -3027,14 +3011,6 @@ struct PathSearch {
 
     public static func _linkedInput(_ _action: Action) -> _Input {
         _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(phase: Phase = PathSearch._swiftTLAStart_phase, graph: StateGraph = PathSearch._swiftTLAStart_graph, from: [Int] = PathSearch._swiftTLAStart_from, collecting: SwiftTLA.TLAValue.BooleanLiteralType = PathSearch._swiftTLAStart_collecting, to: [Bool] = PathSearch._swiftTLAStart_to, within: [Bool] = PathSearch._swiftTLAStart_within, keeping: [Bool] = PathSearch._swiftTLAStart_keeping, parent: [Int] = PathSearch._swiftTLAStart_parent, via: [Int] = PathSearch._swiftTLAStart_via, queue: [Int] = PathSearch._swiftTLAStart_queue, ends: [Int] = PathSearch._swiftTLAStart_ends, started: Int = PathSearch._swiftTLAStart_started, head: Int = PathSearch._swiftTLAStart_head, current: Int = PathSearch._swiftTLAStart_current, edge: Int = PathSearch._swiftTLAStart_edge, found: Int = PathSearch._swiftTLAStart_found, walker: Int = PathSearch._swiftTLAStart_walker, path: [Int] = PathSearch._swiftTLAStart_path) {
@@ -3211,7 +3187,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("90ead7bfb1282b68a664a6f20d408f3984ee38f87c32cdf48cb418ee9a360078", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c164d0d5dcb9f43fad28e50624698c36d800df82373cb96a393357611df507e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
