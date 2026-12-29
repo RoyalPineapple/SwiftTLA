@@ -119,11 +119,12 @@ struct CallRoutingTests {
         let waiting = engine.snapshot
         #expect(engine.site == 1 && !engine.answered)
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
+        let refusal = Refusal(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
+        #expect(throws: refusal) {
             try engine.step(.receive(from: 2, recipient: 1, value: true))
         }
         #expect(engine.snapshot == waiting)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
+        #expect(throws: refusal) {
             try engine.step(.receive(from: 1, recipient: 2, value: true))
         }
         #expect(engine.snapshot == waiting)
@@ -132,7 +133,7 @@ struct CallRoutingTests {
         let completed = engine.snapshot
         #expect(engine.site == 0 && engine.answered && !engine.won)
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
+        #expect(throws: refusal) {
             try engine.step(.receive(from: 1, recipient: 1, value: false))
         }
         #expect(engine.snapshot == completed)
