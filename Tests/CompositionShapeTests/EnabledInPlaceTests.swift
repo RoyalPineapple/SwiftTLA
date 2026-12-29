@@ -8,11 +8,11 @@ struct EnabledInPlaceTests {
         typealias Machine = WaitsForOpening
         var model = WaitsForOpening()
         let turn = try #require(Machine._heldTurns.first)
-        #expect(try Machine._heldMachine(model).isEnabled(.open))
+        #expect(try model.isEnabled(.open))
         #expect(try !Machine._heldTake(turn, on: &model))
         #expect(!model.ready && model.count == 0)
         #expect(Machine._heldApply(.open, on: &model))
-        #expect(try !Machine._heldMachine(model).isEnabled(.open))
+        #expect(try !model.isEnabled(.open))
         #expect(!Machine._heldApply(.open, on: &model))
         #expect(try Machine._heldTake(turn, on: &model))
         #expect(model.ready && model.count == 1)

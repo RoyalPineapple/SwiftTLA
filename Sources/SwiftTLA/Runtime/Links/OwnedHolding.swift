@@ -280,12 +280,10 @@ public func _takeOwnedCopyTurn<Member>(_ turn: _OwnedTurn, on copies: inout [Mem
     return try take(&copies[id]!)
 }
 
-/// A system member's machine that takes its turns on the author's struct (`SwiftEmitter.heldSource`): the own part's
-/// machine of a model with owned members takes its process's turns through it.
+/// A member whose turns can be taken directly on the authored value.
 @_documentation(visibility: internal)
 public protocol _HeldMachine {
     associatedtype HeldModel
-    static func _heldMachine(_ model: HeldModel) -> Self
     /// A site can be bound to several members of a process family.
     static var _heldTurns: [Int] { get }
     /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a

@@ -256,12 +256,22 @@ extension SwiftEmitter {
                 : "case \(index + 1): return try _visitSystemTurn(for: selected, visit) "
                     + "{ if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
         }
-        let held = try heldStored().map {
+        let held: String
+        let canHold = holdsControls
+        if canHold {
             guard turns.isEmpty || authoredTurn.complete else {
                 throw unsupported("a process turn without a held call")
             }
-            return heldSource(stored: $0, turns: turns.count)
-        } ?? ""
+            held = heldSource(capturesOutputs: slot != nil && model.effectsType != nil, turns: turns.count)
+        } else {
+            held = ""
+        }
+        let restore = !canHold || slot != nil || startsOwnedFamilies ? """
+            @_documentation(visibility: internal)
+            public func _systemStored(_ _model: Self) throws -> Self {
+                Self._binding(_value: _model\(stored))
+            }
+            """ : ""
         let inside = turns.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
@@ -309,14 +319,7 @@ extension SwiftEmitter {
         \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id))
         \(authoredTurn.source)
         \(try familyTurnSource())
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> \(model.typeName) {
-            self
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
-            Self._binding(_value: _model\(stored))
-        }
+        \(restore)
         \(held)
         """)
     }
@@ -1751,10 +1754,7 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
-            // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
-            // the process stands from the struct.
-            // A member stored from its struct reads it too (`_systemStored`).
-            let onStruct = locatesPosition || heldStored() != nil
+            let onStruct = locatesPosition || holdsControls
             let suffix = positionSuffix(of: ordinal)
             let back = Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """

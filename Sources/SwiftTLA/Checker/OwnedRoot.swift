@@ -68,8 +68,15 @@ extension SystemMachine {
     }
 }
 
-extension SystemMemberMachine where Self: _HeldMachine, SystemModel == HeldModel {
-    public static func _ownedProjection(_ model: SystemModel) throws -> Self { _heldMachine(model) }
+extension SystemMemberMachine where SystemModel == Self {
+    public func _systemModel() throws -> Self { self }
+    public func _systemStored(_ model: Self) throws -> Self { model }
+}
+
+extension SystemMemberMachine where Self: _HeldMachine, SystemModel == Self {
+    // Leaf values already carry their process controls. The emitter supplies the
+    // witnesses that additionally capture or drain a step's ordered outputs.
+    public static func _ownedProjection(_ model: Self) throws -> Self { model }
 }
 
 extension _LinkedComposable {

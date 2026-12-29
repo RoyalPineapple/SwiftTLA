@@ -422,7 +422,7 @@ extension Gate {
 }
 
 extension Gate.DeclarationResult {
-    /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
+    /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.holdsControls`), so that the one
     /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
     /// the process stands at one case of its `Position`, the requests of the last step, and the values the process
     /// keeps between its turns: its locals, procedure slots, stack and waiting flag (`SwiftEmitter.keptFields`).

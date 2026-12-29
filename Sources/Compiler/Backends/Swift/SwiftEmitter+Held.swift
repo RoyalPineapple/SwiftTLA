@@ -2,17 +2,10 @@ import SwiftTLA
 import SwiftTLACheckedModel
 
 extension SwiftEmitter {
-    /// The fields outside State of the machine stored from the author's struct `_model`, or nil when the struct does not
-    /// hold them all: where the one process stands, from its `Position` (`_authoredLocation`), and the requests of the
-    /// last step, which a step on the struct leaves empty.
-    /// With `arriving`, the requests are the ones the struct was loaded with, for a run that took no step.
-    func heldStored(arriving: Bool = false) -> String? {
-        var stored = ""
-        for field in program.layout.variables where stateMemberNames[field.id] == nil {
-            guard let value = heldControl(field, on: "_model", arriving: arriving) else { return nil }
-            stored += ", \(variable(field.id)): \(value)"
+    var holdsControls: Bool {
+        program.layout.variables.allSatisfy {
+            stateMemberNames[$0.id] != nil || heldControl($0, on: "_model") != nil
         }
-        return stored
     }
 
     var positionOwner: String { model.surface.isOwnPart ? model.typeName : "Self" }
@@ -316,10 +309,9 @@ extension SwiftEmitter {
     func enablednessAtEntry(_ body: String, onHeldMachine: Bool) -> String {
         let type = "Action"
         let receiver = onHeldMachine ? model.typeName : "Self"
-        let target = onHeldMachine ? "" : model.typeName + "."
         let probe = model.directOwner
             ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
-            : "\(target)_heldMachine(_start).isEnabled(_action)"
+            : "_start.isEnabled(_action)"
         return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(type), _start: \(receiver)) in "
             + "try \(probe) }) { \(body) }"
     }
@@ -374,7 +366,7 @@ extension SwiftEmitter {
             """
     }
 
-    func heldSource(stored: String, turns: Int) -> String {
+    func heldSource(capturesOutputs: Bool, turns: Int) -> String {
         let flag = nativeBoolType
         let type = model.typeName
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
@@ -406,25 +398,29 @@ extension SwiftEmitter {
         // for its requests answered in place, which the run carries too.
         let loaded = model.authoredHeader?.servicesAnswerInPlace == true ? """
             try { () throws -> \(type) in
-                var _model = try _systemModel()
+                var _model = self
                 if let _gateway = SwiftTLA._inPlaceGateway((any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
                 return _model
             }()
-            """ : "try _systemModel()"
-        // While the run holds the struct, the machine keeps an empty value in place of each collection, so the struct holds
-        // their buffers alone and a step changes them where they are; the run stores the struct back on every way out.
-        let empties = model.api.variables.compactMap { field in
-            model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "_released.\(field.swiftIdentifier) = \($0)\n" }
-        }
-        let release = empties.isEmpty ? "" : "var _released = _loaded\n" + empties.joined() + "self = Self._heldMachine(_released)\n"
-        // A run that takes no step leaves the machine as it was, with the requests the struct was loaded with.
-        let arriving = model.effectsType == nil || model.api.actions.isEmpty ? nil : heldStored(arriving: true)
-        let unmoved = arriving == nil ? "" : "unmoved: { Self._heldUnmoved($0) }, "
-        let unmovedSource = arriving == nil ? "" : """
-            private static func _heldUnmoved(_ _model: \(type)) -> Self {
-                Self._binding(_value: _model\(arriving ?? ""))
+            """ : "self"
+        // A live run owns the collection buffers until it stores the result.
+        let release = model.api.variables.compactMap { field in
+            model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)\n" }
+        }.joined()
+        // The authored value keeps its process positions and suspended frames.
+        // Capture the effects only on a commit, never on a refusal.
+        let project = capturesOutputs || startsOwnedFamilies
+        let projection = project ? """
+            @_documentation(visibility: internal)
+            public static func _ownedProjection(_ model: Self) throws -> Self {
+                var value = model
+                \(capturesOutputs ? "value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)" : "")
+                \(startsOwnedFamilies ? "value._swiftTLAFamiliesStarted = true" : "")
+                return value
             }
-            """
+            """ : ""
+        let store = project ? "try Self._ownedProjection($0)" : "$0"
+        let unmoved = project ? "unmoved: { $0 }, " : ""
         let running = model.api.actions.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
@@ -434,18 +430,14 @@ extension SwiftEmitter {
                                                  deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _loaded = \(loaded)
                 \(release)return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: { Self._heldMachine($0) },
+                                         committed: &_committed, loaded: _loaded, store: { \(store) },
                                          \(unmoved)deliver: _deliver)
             }
             """
         return """
             \(running)
-            \(unmovedSource)
+            \(projection)
             \(heldTurnSource(turns: turns))
-            @_documentation(visibility: internal)
-            public static func _heldMachine(_ _model: \(type)) -> Self {
-                Self._binding(_value: _model\(stored))
-            }
             @_documentation(visibility: internal)
             public static func _heldApply(_ _input: Action, on _model: inout \(type), admitted _admitted: \(flag) = false) -> \(flag) {
                 \(apply)

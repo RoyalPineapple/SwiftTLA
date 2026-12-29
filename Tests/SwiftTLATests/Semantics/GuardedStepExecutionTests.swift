@@ -66,7 +66,7 @@ struct GuardedStepExecutionTests {
         try check("body", "prepare", 3)
         try take(body, pick: 2, to: "finish", "prepare", 2)
         // Restoring both callers would give two well-formed but incorrect finish positions.
-        held = try Worker._heldMachine(held)._systemModelForStep()
+        held = try Worker._ownedProjection(held)
         try check("finish", "prepare", 2)
         try take(.procedure_choose_prepare(process: sibling), to: "finish", "body", 2)
         try take(.procedure_choose_body(process: sibling), pick: 1, to: "finish", "finish", 1)
