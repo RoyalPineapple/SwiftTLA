@@ -30,13 +30,27 @@ struct SystemFollowsSchedulingModelTests {
 
     /// The box that takes the system's inside step `number`, and its steps, before the system admits the messages they
     /// send: the receiver's steps for the message at the front of a wire, or a member's own inside steps.
-    private static func insideSteps<Spec: SystemSpecification>(_ system: SystemMachine<Spec>, _ number: Int) throws
+    private static func insideSteps<Spec: SystemSpecification>(_ system: SystemMachine<Spec>, _ number: Int, outbox target: Int?) throws
         -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
-            let models = system.snapshot.models
+            var models = system.snapshot.models
             guard models.queues[number - 1].count > 0 else { return [] }
-            return try wire.receiverBindings(models)
+            // Ask the receiver with an empty publication queue, so the model
+            // independently decides whether the real queue has room. Preserve
+            // the front input, all other queues and the receiver's own state.
+            if let target, models.queues[target].count > 0 {
+                models.queues[target] = Spec.wires[target].empty()
+                let owner = try Spec.updatedOwner(system.snapshot.owner, models.members, models.configuration, queues: models.queues)
+                models = SystemMachine<Spec>(members: models.members, configuration: models.configuration,
+                                             owner: owner, leases: models.leases).snapshot.models
+            }
+            var results: [SystemBoxStep] = []
+            let demand = ReceiverDemand.delivery(dropping: target.map { Spec.wires[$0].dropped })
+            try wire.visitReceiver(models, demand: demand) { event in
+                if case .step(let step, _, _, _) = event { results.append(step) }
+            }
+            return results
         }
         var rest = number - Spec.wires.count
         for (box, member) in Spec.members.enumerated() {
@@ -59,7 +73,16 @@ struct SystemFollowsSchedulingModelTests {
         -> [(taken: Bool, reply: Int)] {
         let empty = Spec.wires.map { $0.empty() }
         return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
-            let taken = try insideSteps(system, number)
+            let target: Int?
+            if number <= Spec.wires.count, Spec.wires[number - 1].carried != nil {
+                let wire = Spec.wires[number - 1]
+                target = Spec.wires.firstIndex {
+                    $0.linkedMember == wire.linkedMember && $0.carried == nil && $0.copyNumber == wire.copyNumber
+                }
+            } else {
+                target = nil
+            }
+            let taken = try insideSteps(system, number, outbox: target)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
             var leases = system.snapshot.leases
             let owner = try Spec.updatedOwner(system.snapshot.owner, system.snapshot.members, system.snapshot.configuration,
@@ -69,12 +92,9 @@ struct SystemFollowsSchedulingModelTests {
             let routes = cleared.shape(for: members).routes
             _ = try Spec.route(taken.first?.requests ?? [], into: &members, routes: routes, leases: &leases)
             var sent = Spec.queues(members).map(\.count)
-            if let step = taken.first, !step.published.isEmpty {
-                let wire = Spec.wires[number - 1]
-                let index = try #require(Spec.wires.firstIndex {
-                    $0.linkedMember == wire.linkedMember && $0.carried == nil && $0.copyNumber == wire.copyNumber
-                })
-                sent[index] += step.published.count
+            if let step = taken.first, let target {
+                let outbox = try #require(step.driver?.queues.outbox)
+                sent[target] += outbox.count
             }
             try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
             return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
