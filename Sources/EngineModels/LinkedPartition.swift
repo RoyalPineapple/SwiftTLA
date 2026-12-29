@@ -101,7 +101,7 @@ package struct LinkedPartition {
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
-extension LinkedPartition.State {
+extension LinkedPartition {
     package var done: Bool { pc == .done }
 }
 

@@ -13,12 +13,10 @@ extension SwiftBackend {
                                              turnIs: { "_turn.box == 0 && [\($0)].contains(_turn.turn)" }) else {
             throw SourceParseDiagnostic(message: "Resolve this holder's fairness on its bound sites.", source: binding.declaration)
         }
-        var links = ""
         var conditions = ["[\(marks.joined(separator: ", "))]"]
         if !binding.receivers.isEmpty {
             let role = try binding.boundReceiver.handle
             let child = String(reflecting: role)
-            links = "wiring.owned(self.\(role), role: \(child)) { root, body in root._swiftTLAWith_\(role)(body) }"
             conditions.append("SwiftTLA._ownedMemberFairness(\\Self.\(role), box: 1, named: \(child))")
         }
         try validateBoundInputs(binding)
@@ -60,9 +58,6 @@ extension SwiftBackend {
             public mutating func _apply(_ input: _Input) -> Swift.Bool { _apply(input, admitted: false) }
             public mutating func _apply(_ input: _Input, admitted: Swift.Bool) -> Swift.Bool {
                 _SwiftTLASystem._apply(input, on: &self, admitted: admitted)
-            }
-            public func _compose(_ wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \(links)
             }
             public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
                 SwiftTLA._LinkedFairness.all([\(conditions.joined(separator: ", "))])

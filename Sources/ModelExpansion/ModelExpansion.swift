@@ -1054,8 +1054,7 @@ extension ModelExpansion {
                 \((turnNames + ["default: \"\\(_turn)\""]).joined(separator: "\n"))
                 }
             }
-            """,
-            "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
+            """
         ]
         members.append("""
             public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {

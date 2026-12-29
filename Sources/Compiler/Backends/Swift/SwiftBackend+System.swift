@@ -1718,19 +1718,6 @@ extension SwiftBackend {
             """
     }
 
-    /// How `_compose` declares an owned member: with the links its holder gives it, each label and the holder's link
-    /// it is.
-    static func ownedWiring(_ member: WiredSystemSyntax.System.Member) -> String {
-        "_wiring.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle))\(ownedGiven(member))) "
-            + "{ $1(&$0.`\(member.handle)`) }"
-    }
-
-    static func ownedGiven(_ member: WiredSystemSyntax.System.Member) -> String {
-        guard !member.bindings.isEmpty else { return "" }
-        return ", given: [" + member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
-            .joined(separator: ", ") + "]"
-    }
-
     /// The holder's marks come from its own declaration. Child operations in a
     /// resolved system are lifted separately, with the path of their actual role.
     private static func holderConditions(
@@ -1920,12 +1907,6 @@ extension SwiftBackend {
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
                 \(ownTurnNames(compiled))\(memberTurnNames(system))
             }
-            // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
-            // through it, so each must be one it can read.
-            @_documentation(visibility: internal)
-            public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \(system.members.map(ownedWiring).joined(separator: "\n"))
-            }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Interleaving.Action) -> _Input { _action }
             \(holderInputs(system))
@@ -1961,7 +1942,6 @@ extension SwiftBackend {
         var takes: [String] = []
         var formals: [String] = []
         var names: [String] = []
-        var wiring: [String] = []
         for action in own.actions {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
@@ -1989,26 +1969,9 @@ extension SwiftBackend {
                 sends.append("case .\(role)(let id, _): return _SwiftTLASystem._sends(.\(delivery)(id))")
                 formals.append("case .\(role)(_, let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
                 names.append("case .\(role): \(String(reflecting: handler.method))")
-                let given = member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
-                // Its send and removal are every case it says when it says nothing else.
-                let others = says || links.count > 1 ? "\ndefault: nil" : ""
-                wiring.append("""
-                    _wiring.copies(role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
-                                   handler: \(String(reflecting: handler.method)),
-                                   given: [\(given.isEmpty ? ":" : given.joined(separator: ", "))],
-                                   held: { $0._\(member.handle)._held },
-                                   delivers: { _Input.\(role)($0, $1) },
-                                   carries: { _said in
-                                       switch _said {
-                                       case .\(role)(let _id, let _action): .send(_id, _action)
-                                       case .\(removal)(let _id): .remove(_id)\(others)
-                                       }
-                                   })
-                    """)
                 continue
             }
             saidCases.append("case \(role)(\(type).Subject.Action)")
-            var carries = "carries: { if case .\(role)(let _action) = $0 { _action } else { nil } }"
             if awaits.contains(where: { $0.role == member.handle }) {
                 // What its process awaits on the link carries where the answer goes back to.
                 let asked = name("_ask_" + member.handle)
@@ -2018,7 +1981,6 @@ extension SwiftBackend {
                         let _action = _message.action(as: \(type).Subject.Action.self)
                         _swiftTLALinkSaid.append(_message.address.map { .\(asked)(_action, $0) } ?? .\(role)(_action))
                     """)
-                carries += ", asks: { if case .\(asked)(let _action, let _address) = $0 { (_action, _address) } else { nil } }"
             } else if member.requiresLink {
                 // A link its holder gives it: inside a step of a holder that owns it, the send is the holder's.
                 takes.append("case \(String(reflecting: member.handle)): "
@@ -2030,12 +1992,10 @@ extension SwiftBackend {
             }
             // A link its holder gives it: what it sends goes to that member, whose outputs go to their own holder.
             guard !member.requiresLink else {
-                wiring.append("_wiring.given(role: \(String(reflecting: member.handle)), to: \(type).self, \(carries))")
                 continue
             }
             guard let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) else { continue }
             inputCases.append("case \(role)(\(type)._Outputs.Output)")
-            let given = member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
             let label = handler.declaration.signature.parameterClause.parameters.first?.firstName.text
             let argument = label == nil || label == "_" ? "_output" : "\(label!): _output"
             applies.append("case .\(role)(let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
@@ -2044,11 +2004,6 @@ extension SwiftBackend {
             sends.append("case .\(role): return _SwiftTLASystem._sends(.\(delivery))")
             formals.append("case .\(role)(let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
             names.append("case .\(role): \(String(reflecting: handler.method))")
-            wiring.append("""
-                _wiring.link(_\(member.handle)._start, role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
-                             handler: \(String(reflecting: handler.method)), given: [\(given.isEmpty ? ":" : given.joined(separator: ", "))],
-                             delivers: { _Input.\(role)($0) }, \(carries))
-                """)
         }
         // The schedule preserves the one-based sites of the authored process.
         let turnMethods = (compiled?.insideTurnActions ?? []).map { compiled?.methods[$0.compiledAction]?.name }
@@ -2275,10 +2230,6 @@ extension SwiftBackend {
                 case ._action(let _action): (try? Interleaving._systemFormalCall(for: _action).name) ?? "\\(_action)"
                 \(names.joined(separator: "\n"))
                 }
-            }
-            @_documentation(visibility: internal)
-            public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \((owned.map(ownedWiring) + wiring).joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Interleaving.Action) -> _Input { ._action(_action) }
