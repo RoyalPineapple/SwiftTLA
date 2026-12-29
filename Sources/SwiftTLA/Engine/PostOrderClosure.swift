@@ -1301,7 +1301,7 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1312,7 +1312,7 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1322,7 +1322,7 @@ package struct PostOrderClosure {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .stoppedAtCycle = $0 {
@@ -1330,7 +1330,7 @@ package struct PostOrderClosure {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .copy = $0 {
@@ -1338,7 +1338,7 @@ package struct PostOrderClosure {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1594,6 +1594,7 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -2067,7 +2068,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("a8258769e366f37a482b2fb665e2f7c738c80fe5fa323a6366d2727710626616", _build, [])
+        return ("abace41ee62afc499b83227ba5f0554b15c505e6f802b61e8a7902b0442ca886", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2098,7 +2099,7 @@ extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension PostOrderClosure: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension PostOrderClosure: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PostOrderClosure: SwiftTLA.Model {

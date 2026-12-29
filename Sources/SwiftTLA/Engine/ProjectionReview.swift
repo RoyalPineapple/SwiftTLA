@@ -1402,7 +1402,7 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -1410,7 +1410,7 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -2626,7 +2626,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("4730dad0b8d329f4238ea961480bbc817c1aaa0ec76eab28fd1c9f642fb6d2da", _build, [])
+        return ("ec162c1a2759807e15b213c4a18cdee619ef2b763f545682f6802a6805c99c87", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2650,7 +2650,7 @@ extension ProjectionReview.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension ProjectionReview: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ProjectionReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ProjectionReview: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ProjectionReview: SwiftTLA.Model {

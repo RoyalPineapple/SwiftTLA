@@ -1263,7 +1263,7 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -1271,7 +1271,7 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -2229,7 +2229,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7499b61f6e746104ad2b2df441a8677c87b9f608471b39f42dbe165a7c7a36a6", _build, [])
+        return ("ada00dd05caed0f9f96a901bbfc531a7a234e9a3c79eb1da7b6700d4b488ba17", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2259,7 +2259,7 @@ extension CheckVerdict.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension CheckVerdict: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension CheckVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension CheckVerdict: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CheckVerdict: SwiftTLA.Model {

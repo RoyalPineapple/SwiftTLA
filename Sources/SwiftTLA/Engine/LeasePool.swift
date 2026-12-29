@@ -737,7 +737,7 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -745,7 +745,7 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1460,7 +1460,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("8f1222bd73908f3e4a6c33e22fc3427b1613d79111d40f5e3c98fbdd98ae0799", _build, [])
+        return ("524b432bb71aefcaff651ac9abbb8feeda0ca44705a9635a1ca0a47ec4b823ef", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1667,7 +1667,7 @@ extension LeasePool.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension LeasePool: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension LeasePool: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LeasePool: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LeasePool: SwiftTLA.Model {

@@ -2371,7 +2371,7 @@ extension ArrivalReview.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Formal
 extension ArrivalReview: SwiftTLA.SystemMemberModel {
 }
 
-extension ArrivalReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ArrivalReview: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ArrivalReview: SwiftTLA.Model, SwiftTLA._HeldFields {

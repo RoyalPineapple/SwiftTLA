@@ -1127,7 +1127,7 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -1135,7 +1135,7 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1967,7 +1967,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("5c2533527bcc9acca2f39063089080221c115a80f2f89e7cacccf115533a17c3", _build, [])
+        return ("08d61ed0309e063d7d22af8d7f723919724637329c1d5ed6e2ceff2bd2ead74b", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1997,7 +1997,7 @@ extension AdmissionPolicy.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension AdmissionPolicy: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension AdmissionPolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension AdmissionPolicy: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension AdmissionPolicy: SwiftTLA.Model {

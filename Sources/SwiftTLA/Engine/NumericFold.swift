@@ -926,7 +926,7 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -937,7 +937,7 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -947,7 +947,7 @@ package struct NumericFold {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .accumulate = $0 {
@@ -955,7 +955,7 @@ package struct NumericFold {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1179,6 +1179,7 @@ package struct NumericFold {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -1561,7 +1562,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("0aaaf47c1f7168ddf0f54301cbd0e413794d366bc0de2c379f7c9bf5e2791cb1", _build, [])
+        return ("5164e58bfb98ac5ee5cf3c468f70da06703de1cb363b6b726220b1b8919c3c4c", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1576,7 +1577,7 @@ extension NumericFold.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension NumericFold: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension NumericFold: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension NumericFold: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension NumericFold: SwiftTLA.Model {

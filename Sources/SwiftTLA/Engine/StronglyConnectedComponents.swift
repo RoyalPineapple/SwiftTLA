@@ -1286,7 +1286,7 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1297,7 +1297,7 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1307,7 +1307,7 @@ package struct StronglyConnectedComponents {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .walk = $0 {
@@ -1315,7 +1315,7 @@ package struct StronglyConnectedComponents {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1631,6 +1631,7 @@ package struct StronglyConnectedComponents {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -2079,7 +2080,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("0b82fb6afc3a32c887d8ab964dee6107c4ea4a5e89e2da3c9bc3c4b5a919db41", _build, [])
+        return ("3bf260a4581a283863880516e2815ed259ed8da1641ff65ff93c9c0dc3e23dd5", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2109,7 +2110,7 @@ extension StronglyConnectedComponents.Configuration: SwiftTLA.GeneratedModelConf
 extension StronglyConnectedComponents: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension StronglyConnectedComponents: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension StronglyConnectedComponents: SwiftTLA.Model {

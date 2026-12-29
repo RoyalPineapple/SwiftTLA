@@ -974,7 +974,7 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -985,7 +985,7 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -995,7 +995,7 @@ package struct InsideRun {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1191,6 +1191,7 @@ package struct InsideRun {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -1596,7 +1597,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("5f4608e7ce3bbf29b7bb60d500d556311537643c0e718733ad14ca57461f3488", _build, [])
+        return ("2e0a7e474977c8105fff6ef0c36ebdc053224ca585d31d4c656848b8184f1593", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1619,7 +1620,7 @@ extension InsideRun.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension InsideRun: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension InsideRun: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension InsideRun: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension InsideRun: SwiftTLA.Model {

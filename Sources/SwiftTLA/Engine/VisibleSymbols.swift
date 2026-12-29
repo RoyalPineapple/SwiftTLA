@@ -1443,7 +1443,7 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1454,7 +1454,7 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1464,7 +1464,7 @@ package struct VisibleSymbols {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .nextSymbol = $0 {
@@ -1472,7 +1472,7 @@ package struct VisibleSymbols {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .qualify = $0 {
@@ -1480,7 +1480,7 @@ package struct VisibleSymbols {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .insert = $0 {
@@ -1488,7 +1488,7 @@ package struct VisibleSymbols {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1724,6 +1724,7 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -2247,7 +2248,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("e75f22612095a131b890ebaef6f865b6ebb9c43e84fae3b9ee9d1dcb5911eb45", _build, [])
+        return ("78c4f255993594743bfee72009d5997c74b806d3f908df777dbdd95a3114ee78", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2304,7 +2305,7 @@ extension VisibleSymbols.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension VisibleSymbols: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension VisibleSymbols: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension VisibleSymbols: SwiftTLA.Model {

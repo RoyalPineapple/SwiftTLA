@@ -1617,7 +1617,7 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1628,7 +1628,7 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1638,7 +1638,7 @@ struct PathSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .take = $0 {
@@ -1646,7 +1646,7 @@ struct PathSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .scan = $0 {
@@ -1654,7 +1654,7 @@ struct PathSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .write = $0 {
@@ -1662,7 +1662,7 @@ struct PathSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -2209,6 +2209,7 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -3072,7 +3073,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c18f842b750625d5e48a58f98aec94d05630478b1f98dcbc2d3283ccf3c9ca59", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("91b860f38907268f5c6d04048d8e2865c7213b3128e3d630f679c4463e21556e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
@@ -3087,7 +3088,7 @@ extension PathSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollec
 extension PathSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension PathSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension PathSearch: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PathSearch: SwiftTLA.Model {

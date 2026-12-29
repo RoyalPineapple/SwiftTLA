@@ -1558,7 +1558,7 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1569,7 +1569,7 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1579,7 +1579,7 @@ package struct ShortestTraceSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .take = $0 {
@@ -1587,7 +1587,7 @@ package struct ShortestTraceSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .scan = $0 {
@@ -1595,7 +1595,7 @@ package struct ShortestTraceSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .startTrace = $0 {
@@ -1603,7 +1603,7 @@ package struct ShortestTraceSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 5:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .extendTrace = $0 {
@@ -1611,7 +1611,7 @@ package struct ShortestTraceSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1955,6 +1955,7 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -2539,7 +2540,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("c8f11baccef71db3b8a16a2c23e47caf28d2ceb91c95d5c3003d6bc3e0962d9b", _build, [])
+        return ("39d7ccea790292d18429efc23b4941c44e4ae2fba7f13688d1ae8781b0b4cbf7", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2561,7 +2562,7 @@ extension ShortestTraceSearch.Configuration: SwiftTLA.GeneratedModelConfiguratio
 extension ShortestTraceSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ShortestTraceSearch: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ShortestTraceSearch: SwiftTLA.Model {

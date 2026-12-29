@@ -1925,7 +1925,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1936,7 +1936,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1946,7 +1946,7 @@ struct FairCycleSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .take = $0 {
@@ -1954,7 +1954,7 @@ struct FairCycleSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .scan = $0 {
@@ -1962,7 +1962,7 @@ struct FairCycleSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .startCycle = $0 {
@@ -1970,7 +1970,7 @@ struct FairCycleSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 5:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .extendCycle = $0 {
@@ -1978,7 +1978,7 @@ struct FairCycleSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 6:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .answer = $0 {
@@ -1986,7 +1986,7 @@ struct FairCycleSearch {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -2359,6 +2359,7 @@ struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -3245,7 +3246,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("83e35412dc2937b77cf12e7bd8d81a6b28f2a35071edb1ccbef28bf34046cf21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("035ea1e75eb8a416baedafc617938889d34f16b8a756679800a8a50bc3832502", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
@@ -3327,7 +3328,7 @@ extension FairCycleSearch.Comparison: SwiftTLA._GeneratedRecordValue {
 extension FairCycleSearch: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension FairCycleSearch: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairCycleSearch: SwiftTLA.Model {

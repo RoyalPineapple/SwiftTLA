@@ -1002,7 +1002,7 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -1010,7 +1010,7 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1737,7 +1737,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("aad2ae66cb56a0b0f218279b8b483a7e3f6d3c9f0445fe417bc600440e8d1f26", _build, [])
+        return ("b03a86fc70160c8d72ed34e2d7092ba836030c9b921d58a7561122178fd2951b", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1755,7 +1755,7 @@ extension CandidateIndex.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension CandidateIndex: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension CandidateIndex: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CandidateIndex: SwiftTLA.Model {

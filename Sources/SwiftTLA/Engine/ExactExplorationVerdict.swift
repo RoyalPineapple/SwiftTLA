@@ -718,7 +718,7 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -726,7 +726,7 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1322,7 +1322,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("64f40c19f4c413edad1b5f8fc49051f5107f6f8a4e0af0f135ae59f5d14332f8", _build, [])
+        return ("09315c032ab4d7ba9e59c1cbf0317b7f07546d5eb6a6ccd6699352abd374a7e3", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1340,7 +1340,7 @@ extension ExactExplorationVerdict.Configuration: SwiftTLA.GeneratedModelConfigur
 extension ExactExplorationVerdict: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ExactExplorationVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ExactExplorationVerdict: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ExactExplorationVerdict: SwiftTLA.Model {

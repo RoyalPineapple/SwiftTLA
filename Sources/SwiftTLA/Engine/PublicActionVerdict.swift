@@ -707,7 +707,7 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -715,7 +715,7 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1373,7 +1373,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("fcd14cef3e9d5dd07a59ec85774f6e3fc06b45158b19e6daef5f7fef5bb94efd", _build, [])
+        return ("9f3ef04f0f08feb14c6c90abe5d06124707f1ebd246419d4e34f56427bc1ebfd", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1391,7 +1391,7 @@ extension PublicActionVerdict.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.F
 extension PublicActionVerdict: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension PublicActionVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension PublicActionVerdict: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PublicActionVerdict: SwiftTLA.Model {

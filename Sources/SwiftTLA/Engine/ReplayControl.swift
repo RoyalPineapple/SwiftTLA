@@ -1170,7 +1170,7 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -1178,7 +1178,7 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -2226,7 +2226,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("a4ada363a26ac5a460708cf5f891f9eca8534152e6d0a1e3b6cc5209ae65fcd3", _build, [])
+        return ("a9482c5f8f5fe13bf1a2f00f8c1c02c444d21105458ca86c1afc56295290f545", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2247,7 +2247,7 @@ extension ReplayControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension ReplayControl: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ReplayControl: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ReplayControl: SwiftTLA.Model {

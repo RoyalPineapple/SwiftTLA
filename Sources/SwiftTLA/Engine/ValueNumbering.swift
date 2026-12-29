@@ -1584,7 +1584,7 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1595,7 +1595,7 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1605,7 +1605,7 @@ package struct ValueNumbering {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .startWalk = $0 {
@@ -1613,7 +1613,7 @@ package struct ValueNumbering {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .descend = $0 {
@@ -1621,7 +1621,7 @@ package struct ValueNumbering {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .leave = $0 {
@@ -1629,7 +1629,7 @@ package struct ValueNumbering {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 5:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .numberNode = $0 {
@@ -1637,7 +1637,7 @@ package struct ValueNumbering {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 6:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .price = $0 {
@@ -1645,7 +1645,7 @@ package struct ValueNumbering {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1929,6 +1929,7 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -2537,7 +2538,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("c270d44380809ad531e11abec4d7562160fe89e50acc0a4f1369f51bfdd1b032", _build, [])
+        return ("39a5aaf1f6bf7bfbfd4be7a4275357e795add5160248b9073a37a78100fde3e6", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2568,7 +2569,7 @@ extension ValueNumbering.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension ValueNumbering: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension ValueNumbering: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ValueNumbering: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ValueNumbering: SwiftTLA.Model {

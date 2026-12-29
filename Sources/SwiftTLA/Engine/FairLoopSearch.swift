@@ -1654,7 +1654,7 @@ struct FairLoopSearch {
 extension FairLoopSearch: SwiftTLA.SystemMemberModel {
 }
 
-extension FairLoopSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension FairLoopSearch: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairLoopSearch: SwiftTLA.Model, SwiftTLA._HeldFields {

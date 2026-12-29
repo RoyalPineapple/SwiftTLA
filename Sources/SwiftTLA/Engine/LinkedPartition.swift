@@ -737,7 +737,7 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -745,7 +745,7 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1337,7 +1337,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("113b1ba233e01dfca72351a775002c2d4540432e2544a73ba210a0ce17394348", _build, [])
+        return ("dd7b81960a77002fc6df0ac12c6c36682ec86810b00dee4b30fc00624dc85de7", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1476,7 +1476,7 @@ extension LinkedPartition.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension LinkedPartition: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension LinkedPartition: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LinkedPartition: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LinkedPartition: SwiftTLA.Model {

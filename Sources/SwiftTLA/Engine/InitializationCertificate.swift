@@ -1185,7 +1185,7 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1196,7 +1196,7 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1206,7 +1206,7 @@ package struct InitializationCertificate {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .admit = $0 {
@@ -1214,7 +1214,7 @@ package struct InitializationCertificate {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .cover = $0 {
@@ -1222,7 +1222,7 @@ package struct InitializationCertificate {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .certify = $0 {
@@ -1230,7 +1230,7 @@ package struct InitializationCertificate {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1458,6 +1458,7 @@ package struct InitializationCertificate {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -1920,7 +1921,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("e7f410b28c7050a79abe960eb1e6bd40b470b473b1dcb81cedbd3a0bcf0d36c5", _build, [])
+        return ("28985123a638eaef10b0f2472e474616e35435fa8311bfb2d1798df160448284", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1951,7 +1952,7 @@ extension InitializationCertificate.Configuration: SwiftTLA.GeneratedModelConfig
 extension InitializationCertificate: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension InitializationCertificate: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension InitializationCertificate: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension InitializationCertificate: SwiftTLA.Model {

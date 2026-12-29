@@ -576,7 +576,7 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -584,7 +584,7 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1133,7 +1133,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("9ce4bde5b491a5f444696b0f7580291e0052d0601b7a33257458a50cf910b948", _build, [])
+        return ("4f08e026b25c9968c02bae51d6337ec75ce4ae4d185edd72b8b08be165f65ab5", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1148,7 +1148,7 @@ extension GlobalFreezePolicy.Configuration: SwiftTLA.GeneratedModelConfiguration
 extension GlobalFreezePolicy: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension GlobalFreezePolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension GlobalFreezePolicy: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension GlobalFreezePolicy: SwiftTLA.Model {

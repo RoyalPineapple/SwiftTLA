@@ -1044,7 +1044,7 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -1052,7 +1052,7 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1745,7 +1745,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("442bd15256973caa0eb27e16a2f7a6edd9a6b9aa7ffbb3db84bc5c31fda82241", _build, [])
+        return ("9106d21a4ee042476d29324792ae15d35283aebaeb5b057272a1e284713aa36a", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1778,7 +1778,7 @@ extension LiveExecution.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension LiveExecution: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension LiveExecution: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LiveExecution: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LiveExecution: SwiftTLA.Model {

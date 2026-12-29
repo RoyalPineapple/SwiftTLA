@@ -596,7 +596,7 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -604,7 +604,7 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1073,7 +1073,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("da6a8b34df88125c452d6c661c47b205972f5bfc0c649b03bab04942ee4f2b43", _build, [])
+        return ("9040a99d14b83df6c98ac618eba27374a9be8b601fff595aa0c0cc48eafa5849", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1091,7 +1091,7 @@ extension OrderedSelection.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension OrderedSelection: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension OrderedSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension OrderedSelection: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension OrderedSelection: SwiftTLA.Model {

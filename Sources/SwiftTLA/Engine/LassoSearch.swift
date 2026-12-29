@@ -2481,7 +2481,7 @@ extension LassoSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalColle
 extension LassoSearch: SwiftTLA.SystemMemberModel {
 }
 
-extension LassoSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LassoSearch: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LassoSearch: SwiftTLA.Model, SwiftTLA._HeldFields {

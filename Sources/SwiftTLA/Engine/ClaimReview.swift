@@ -1440,7 +1440,7 @@ struct ClaimReview {
 extension ClaimReview: SwiftTLA.SystemMemberModel {
 }
 
-extension ClaimReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ClaimReview: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ClaimReview: SwiftTLA.Model, SwiftTLA._HeldFields {

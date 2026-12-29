@@ -978,7 +978,7 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -986,7 +986,7 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1705,7 +1705,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("fd203d9ede3ed9fb5984514a84ab88ddad5b4fbc823fb735cb24fbcd2ce9e7ae", _build, [])
+        return ("8b850a2b469bd138773928c9daf9c334efe54b7b9bee4afcd4b402859c2db97b", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1729,7 +1729,7 @@ extension FiniteDomainOperations.Configuration: SwiftTLA.GeneratedModelConfigura
 extension FiniteDomainOperations: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension FiniteDomainOperations: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension FiniteDomainOperations: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FiniteDomainOperations: SwiftTLA.Model {

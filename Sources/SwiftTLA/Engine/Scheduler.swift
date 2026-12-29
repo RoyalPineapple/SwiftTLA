@@ -739,7 +739,7 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         var next = self
         try next._step(action)
@@ -747,7 +747,7 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
 
@@ -1448,7 +1448,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f1c13bc34c7405706300e1ab39d965b0814a69adca5b61c3659c77856c39cd78", _build, [])
+        return ("53ac26e5b57be6551d0e112d7b28501a9c24a58eb968114a00038f68345a9d31", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1463,7 +1463,7 @@ extension Scheduler.Configuration: SwiftTLA.GeneratedModelConfiguration {
 extension Scheduler: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension Scheduler: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Scheduler: SwiftTLA.Model {

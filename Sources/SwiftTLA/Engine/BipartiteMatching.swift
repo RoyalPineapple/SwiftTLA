@@ -1304,7 +1304,7 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action) throws
+    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         guard Self._isInput(action) else {
             throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
@@ -1315,7 +1315,7 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _: SwiftTLA.ServiceCalls? = nil) throws
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
         -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
         switch number {
         case 1:
@@ -1325,7 +1325,7 @@ struct BipartiteMatching {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 2:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .scan = $0 {
@@ -1333,7 +1333,7 @@ struct BipartiteMatching {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 3:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .foundPath = $0 {
@@ -1341,7 +1341,7 @@ struct BipartiteMatching {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         case 4:
             return try _liveTurnOutcomes(actionCandidates().filter {
                     if case .augment = $0 {
@@ -1349,7 +1349,7 @@ struct BipartiteMatching {
                     } else {
                         false
                     }
-                })
+                }, services: _services)
         default:
             return []
         }
@@ -1597,6 +1597,7 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     services _: SwiftTLA.ServiceCalls? = nil,
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
@@ -2082,7 +2083,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("35e3faf55477910bc7fad1f4bd5d471de642f07e042ee5b6dac449a2245defb3", _build, [])
+        return ("bede2545164b0208af1ad4f7b0b80bae4275f22bf9de603065836bc2c17c8b94", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2113,7 +2114,7 @@ extension BipartiteMatching.Configuration: SwiftTLA.GeneratedModelConfiguration 
 extension BipartiteMatching: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
-extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension BipartiteMatching: SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension BipartiteMatching: SwiftTLA.Model {
