@@ -437,7 +437,7 @@ extension SwiftBackend {
         // A linked product has already selected the real child occurrences.
         // Consume them at the same authored initialization sites as owned choices.
         let reads = system.members.enumerated().map { index, member in
-            let read = member.isCopies ? "copies" : "model"
+            let read = member.isCopies ? (member.isLinked ? "_linkedCopies" : "copies") : "model"
             return "_\(member.handle): try _parts.\(read)(\(index), as: \(member.typeName).Machine.self)"
         }
         let settings = system.configuration.isEmpty ? ".init()" : "try _parts._configuration(as: Configuration.self)"
@@ -1030,7 +1030,7 @@ extension SwiftBackend {
         let configured = !system.configuration.isEmpty
         let reads = boxes.enumerated().map { slot, member in
             let many = copies.contains(member.handle)
-            let read = many ? "copies" : "model"
+            let read = many ? (linkedHandles.contains(member.handle) ? "_linkedCopies" : "copies") : "model"
             var value = "try _models.\(read)(\(slot), as: \(member.machine).self)"
             if linkedHandles.contains(member.handle) {
                 let storage = many ? "LinkedCopies" : "LinkedDoor"
@@ -1722,6 +1722,22 @@ extension SwiftBackend {
             .joined(separator: ", ") + "]"
     }
 
+    /// The holder's marks come from its own declaration. Child operations in a
+    /// resolved system are lifted separately, with the path of their actual role.
+    private static func holderConditions(
+        _ own: WiredSystemSyntax.System.Own, turns count: Int, inputs: [String: String], turnIs: (String) -> String
+    ) -> [String]? {
+        let checked = own.checked
+        if let header = checked.header, !own.hasProcess, let actions = header.inputFairness {
+            var marks: [String] = []
+            if header.nextFairness != .none { marks.append(".next(strong: \(header.nextFairness == .strong))") }
+            return marks + inputFairness(actions, inputs: inputs)
+        }
+        let turns = checked.turnActions
+        guard let formal = checked.model, turns.count == count, own.hasProcess == !turns.isEmpty else { return nil }
+        return fairnessConditions(of: formal, processes: checked.processes, turns: turns, inputs: inputs, turnIs: turnIs)
+    }
+
     /// The fairness conditions of a holder of owned members: its own marks, read from its struct without its members,
     /// then each owned member's process marks on that member's box of the holder's turns (`_ownedMemberFairness`). The
     /// holder's action marks cover its inputs, the system's actions. Its own part, when present, occupies box zero.
@@ -1729,15 +1745,10 @@ extension SwiftBackend {
     static func ownedHolderFairness(_ system: WiredSystemSyntax.System, own compiled: MacroCompilation?) -> String {
         func ownMarks() -> [String]? {
             guard let own = system.own else { return [] }
-            let ownChecked = own.checked
-            if ownChecked.header?.hasNoLocalFairness == true { return [] }
-            guard let formal = ownChecked.model else { return nil }
-            let turns = ownChecked.turnActions
-            guard turns.count == (compiled?.insideTurnActions.count ?? 0), own.hasProcess == !turns.isEmpty else { return nil }
             let inputs = Dictionary(uniqueKeysWithValues: own.actions.map { ($0, ".`\(WiredSystemSyntax.inputCaseName($0))`") })
-            return fairnessConditions(of: formal, processes: own.hasProcess ? ownChecked.processes : [],
-                                      turns: turns, inputs: inputs,
-                                      turnIs: { "_turn.box == 0 && [\($0)].contains(_turn.turn)" })
+            return holderConditions(own, turns: compiled?.insideTurnActions.count ?? 0, inputs: inputs) {
+                "_turn.box == 0 && [\($0)].contains(_turn.turn)"
+            }
         }
         guard let marks = ownMarks() else { return "" }
         // Only a holder with its own part reserves box zero for it.
@@ -2155,24 +2166,16 @@ extension SwiftBackend {
             public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? { nil }
             public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}
             """
-        let ownChecked = own.checked
-        // Owner marks cover the next step, the process and the actions. Its
-        // members write their own, and the composer promises each mailbox's delivery. Its turns are its process's steps
-        // in `turnMethods` order; a holder whose turn the gate can't name writes none, so its claims stay undecided.
-        let fairness = ownChecked.model.map { model -> [String] in
+        func holderMarks() -> [String] {
             guard !owned.contains(where: \.isCopies) else { return [] }
-            let turns = ownChecked.turnActions
-            guard turns.count == turnMethods.count, hasTurns == !turns.isEmpty else { return [] }
             let inputs = Dictionary(uniqueKeysWithValues: own.actions.map { action in
                 (action, "._action(.\(name(WiredSystemSyntax.inputCaseName(action))))")
             })
-            let processes = hasTurns ? ownChecked.processes : []
-            let numbers = turns
-            guard !owned.isEmpty else { return linkedFairness(of: model, processes: processes, turns: numbers, inputs: inputs) }
-            // Only the holder's process takes ._own turns. Each owned role wraps its own member's process turns.
-            guard let marks = fairnessConditions(of: model, processes: processes, turns: numbers, inputs: inputs, turnIs: {
-                "if case ._own(let _number) = _turn { [\($0)].contains(_number) } else { false }"
+            guard let marks = holderConditions(own, turns: turnMethods.count, inputs: inputs, turnIs: {
+                guard !owned.isEmpty else { return "[\($0)].contains(_turn)" }
+                return "if case ._own(let _number) = _turn { [\($0)].contains(_number) } else { false }"
             }) else { return [] }
+            guard !owned.isEmpty else { return linkedFairness(marks) }
             let members = owned.map { member in
                 """
                 SwiftTLA._LinkedFairness<Self>.mixed(\(member.typeName).self, named: \(String(reflecting: member.handle))) {
@@ -2185,7 +2188,8 @@ extension SwiftBackend {
                     SwiftTLA._LinkedFairness.all([[\(marks.joined(separator: ",\n"))], \(members.joined(separator: ",\n"))])
                 }
                 """]
-        } ?? []
+        }
+        let fairness = holderMarks()
         return """
             \(finishedProcesses(positions: []))
             \(fairness.joined(separator: "\n"))
