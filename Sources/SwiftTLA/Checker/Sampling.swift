@@ -425,11 +425,12 @@ package enum Sampling {
                 fairness: claims.fairness, first: first)
             if SimulationControl.hasFairnessEvidence(needsFairness: !claims.fairness.isEmpty, available: evidence != nil) {
                 var rows = path.rows(fairness: claims.fairness, evidence: evidence)
+                var run = CheckerRun.forGraph()
                 for property in claims.order {
                     guard let condition = claims.conditions[property] else { throw ExplorationError.configurationMismatch }
                     // The controller would already have stopped before appending a failed
                     // finite candidate. A completed sample contains only positive finite observations.
-                    let analysis = try rows.evaluateClaim(condition, receipt: path.receipt(for: property)).analysis
+                    let analysis = try rows.evaluateClaim(condition, using: &run, receipt: path.receipt(for: property)).analysis
                     switch SimulationControl.temporalVerdict(available: analysis != nil && analysis?.status != .unavailable,
                                                               violated: analysis?.status == .violated) {
                     case .unavailable:

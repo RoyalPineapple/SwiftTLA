@@ -227,6 +227,21 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         fairnessAvailable: Bool = true,
         renderScope: (Scope) throws -> String
     ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
+        var run = CheckerRun.forGraph()
+        return try evaluate(bound: property, initialStates: initialStates, isComplete: isComplete,
+                            checkSafetyPrefixes: checkSafetyPrefixes, finiteSafety: finiteSafety,
+                            fairnessAvailable: fairnessAvailable, using: &run, renderScope: renderScope)
+    }
+
+    func evaluate(
+        bound property: TemporalCondition<_TemporalPredicate<State>>,
+        initialStates: [State],
+        isComplete: Bool = true,
+        checkSafetyPrefixes: Bool = false,
+        finiteSafety: FiniteSafetyReceipt? = nil,
+        fairnessAvailable: Bool = true,
+        using run: inout CheckerRun, renderScope: (Scope) throws -> String
+    ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
             return (.init(status: .unavailable, reason: reason), Trace(path: [], loop: [], edges: []))
         }
@@ -241,7 +256,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             return table
         }
         var readings = finiteSafety?.readings ?? TemporalReadings()
-        let result = try judge(initialStates, formula: formula, safetyPrefixes: checkSafetyPrefixes,
+        let result = try judge(initialStates, using: &run, formula: formula, safetyPrefixes: checkSafetyPrefixes,
                                fairnessAvailable: fairnessAvailable, finiteSafety: finiteSafety) { index, region, safety, trigger in
             let node = try observe(questions[index - 1], on: region, safety: safety, triggerOnly: trigger, readings: &readings)
             if node.kind != .conditional && !(safety && node.kind == .always) { _ = try scopeNames() }
@@ -256,7 +271,8 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     package func hasFairBehavior(initialStates: [State]) throws -> Bool {
-        let result = try judge(initialStates, formula: [.init(kind: .fairBehavior, children: 0)]) { _, _, _, _ in
+        var run = CheckerRun.forGraph()
+        let result = try judge(initialStates, using: &run, formula: [.init(kind: .fairBehavior, children: 0)]) { _, _, _, _ in
             .init(kind: .fairBehavior, children: 0, states: [], moves: [], trigger: [])
         }
         return result.status == .satisfied
@@ -268,7 +284,8 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         takesAction: @Sendable (State, State) -> Bool
     ) throws -> FairLassoWitness<State, Action?>? {
         let kind: TemporalKind = isStrong ? .strongPromise : .weakPromise
-        let result = try judge(initialStates, formula: [.init(kind: kind, children: 0)]) { _, _, _, _ in
+        var run = CheckerRun.forGraph()
+        let result = try judge(initialStates, using: &run, formula: [.init(kind: kind, children: 0)]) { _, _, _, _ in
             .init(kind: kind, children: 0,
                   states: ordered.map { enabledStates.contains($0) },
                   moves: ordered.indices.flatMap { row in
@@ -280,34 +297,16 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     /// The judge owns the traversal. Supply only the observations requested at its current formula node.
-    private func judge(_ roots: [State], formula: [TemporalClause], safetyPrefixes: Bool = false,
+    private func judge(_ roots: [State], using run: inout CheckerRun, formula: [TemporalClause], safetyPrefixes: Bool = false,
                        fairnessAvailable: Bool = true, finiteSafety: FiniteSafetyReceipt? = nil,
                        read: (Int, StateSet, Bool, Bool) throws -> TemporalNode) throws -> TemporalResult {
         let graph = StateGraph(count: ordered.count, offsets: offsets, targets: targets,
                                initial: roots.sorted(by: stateOrder).compactMap { numbers[$0] })
         let input = TemporalGraph(graph: graph, fairness: promises, stateRanks: stateRanks, actionRanks: actionRanks)
-        var run = _ModelRun(model: TemporalJudge())
-        // The entire run is private until it answers. A failed input discards it.
-        try _checkingAssertions(_AuthoredAssertions(sites: [])) {
-            run.model.judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
-        }
-        var committed = 0
+        var question = try run.ask(.analyze(input: input, formula: formula, safetyPrefixes: safetyPrefixes,
+                                            fairnessAvailable: fairnessAvailable))
         var finiteLeaf = 0
         while true {
-            var question: TemporalJudge.Output?
-            let accepted = try ChoicePicker.$current.withValue(nil) {
-                try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
-                               publish: { model in
-                    guard !model._said.isEmpty else { return }
-                    guard model._said.count == 1, question == nil else {
-                        throw ComposedRefusal(action: "multiple temporal questions")
-                    }
-                    question = model._said.first
-                    model._said.removeAll(keepingCapacity: true)
-                }, settle: { _, _ in })
-            }
-            guard accepted, let question else { throw ComposedRefusal(action: "missing temporal answer") }
-            // The authored predicate belongs to the subject. Only the engine's reply uses its own assertion log.
             let node: TemporalNode
             switch question {
             case .evaluate(let index, let region, let safety):
@@ -321,16 +320,17 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                         prefix = Trace(path: [], loop: [], edges: [])
                     }
                     finiteLeaf += 1
-                    try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.collected(prefix: prefix) }
+                    question = try run.ask(.observedPrefix(prefix: prefix))
                     continue
                 }
                 node = try read(index, region, safety, false)
             case .trigger(let index, let region):
                 node = try read(index, region, false, true)
-            case .answer(let result):
+            case .analysis(let result):
                 return result
+            default: throw ComposedRefusal(action: "unexpected question during temporal judgment")
             }
-            try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.evaluated(node) }
+            question = try run.ask(.observedLeaf(node: node))
         }
     }
 

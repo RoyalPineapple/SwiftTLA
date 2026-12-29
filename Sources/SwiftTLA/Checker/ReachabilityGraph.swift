@@ -1250,9 +1250,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var pending = capture.facts.continuation?.checker
         var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
         for property in capture.facts.claims {
-            guard let condition = properties[property] else { throw ExplorationError.configurationMismatch }
+            guard pending != nil, let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
-            let answer = try rows.evaluateClaim(condition, prior: temporalResults[property],
+            let answer = try rows.evaluateClaim(condition, using: &pending!, prior: temporalResults[property],
                 receipt: capture.facts.finiteReceipt(for: property),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
@@ -1287,7 +1287,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             } else {
                 reply = .judged(status: status, trace: trace)
             }
-            guard pending != nil else { throw ExplorationError.configurationMismatch }
             question = try capture.facts.respond(reply, to: &pending!, starts: starts)
             guard let response = try pending?.takeAnswer(), response.0 == number, response.1 == status, response.2 == trace else {
                 throw ExplorationError.configurationMismatch
@@ -1589,7 +1588,8 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Identity>>
 
     mutating func evaluateClaim(
-        _ condition: Condition, prior: Report? = nil, receipt: FiniteSafetyReceipt, traversalDependent: Bool = false,
+        _ condition: Condition, using run: inout CheckerRun, prior: Report? = nil, receipt: FiniteSafetyReceipt,
+        traversalDependent: Bool = false,
         viewOmittedSnapshots: Bool = false, fingerprintOmittedSnapshots: Bool = false, fairnessAvailable: Bool = true
     ) throws -> (analysis: Report?, trace: Trace) {
         let boundary = prior?.safetyPrefix
@@ -1621,7 +1621,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
             }
             let answer = try checker.evaluate(bound: indexed, initialStates: topology.initial.map { $0 - 1 },
                                               checkSafetyPrefixes: true, finiteSafety: receipt,
-                fairnessAvailable: fairnessAvailable, renderScope: { fairness[$0].name })
+                fairnessAvailable: fairnessAvailable, using: &run, renderScope: { fairness[$0].name })
             trace = answer.trace
             result = answer.report.map(state: { snapshots[$0] }, action: { $0 })
         }

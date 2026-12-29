@@ -414,6 +414,14 @@ public struct CheckerRun {
             fixedTurns: configuration.retainGraph ? Checker._fixedTurns : [])
     }
 
+    /// A caller with numbered rows already has all the evidence it needs. It
+    /// starts with an idle collector and sends only the judgment exchanges.
+    static func forGraph() -> Self {
+        Self(configuration: .init(budget: 1, goals: 0, invariants: 0, usesView: false,
+            frozenFields: 0, shorterStops: false, stopOnViolation: false, stopOnReachability: false,
+            retainGraph: true, temporalClaims: 0))
+    }
+
     /// Use the same deterministic run as sendTakingOnlyOutcome. The runtime schedules all owned turns and
     /// delivers the top model's outputs in order. Only the struct is needed between inputs.
     mutating func send(_ reply: Checker.StepInput) throws -> [Checker.Output] {
@@ -574,8 +582,9 @@ public struct CheckerRun {
                 guard mask.members.count == checker.temporalClaims else { return false }
             case .observedBoundary(let failed):
                 guard failed.members.count == checker.temporalClaims else { return false }
-            case .judged, .checkedPrefix, .sealed:
-                // The Checker validates the graph-sized witness on every entry path.
+            case .judged, .checkedPrefix, .sealed, .analyze, .observedLeaf, .observedPrefix:
+                // The Checker validates the pending exchange. The typed graph and
+                // predicate payloads can exceed the bounded open-input examples.
                 break
             default:
                 guard Checker._admits(reply, on: checker) else { return false }
