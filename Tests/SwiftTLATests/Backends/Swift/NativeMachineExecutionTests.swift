@@ -195,7 +195,7 @@ struct NativeMachineExecutionTests {
     func constrainedChoiceRemainsAmbiguous() throws {
         var machine = try ConstrainedExecutionChoice.makeMachine()
         #expect(try machine.enabledActions() == [.select])
-        #expect(try Set(machine.successors(for: .select).map { $0.state.selected }) == [1, 2, 3])
+        #expect(try Set(machine.successors(for: .select).map { $0.selected }) == [1, 2, 3])
         do {
             try machine._step(.select)
             Issue.record("All three executable choices must remain ambiguous")
@@ -204,7 +204,7 @@ struct NativeMachineExecutionTests {
         #expect(throws: GeneratedMachineError.ambiguousAction) { try machine._step(.select) }
         #expect(machine.snapshot == prior && machine.selected == 0)
         let graph = try ReachabilityGraph(initialMachines: ConstrainedExecutionChoice.initialMachines(), maximumStates: 4)
-        #expect(Set(graph.transitions.keys.map { $0.state.selected }) == [0, 1])
+        #expect(Set(graph.transitions.keys.map { $0.selected }) == [0, 1])
         #expect(graph.transitions.values.flatMap { $0 }.allSatisfy { $0.target.selected == 1 })
         #expect(graph.transitions.values.flatMap { $0 }.count == 2)
         #expect(graph.safetyViolations.isEmpty)
@@ -214,7 +214,7 @@ struct NativeMachineExecutionTests {
     func completeChoiceGraph() throws {
         let nativeInitial = try AmbiguousExecutionChoice.initialMachines()
         #expect(nativeInitial.count == 2)
-        #expect(Set(nativeInitial.map { $0.state.selected }) == [0, 1])
+        #expect(Set(nativeInitial.map { $0.selected }) == [0, 1])
         var pending = nativeInitial
         var visited: Set<AmbiguousExecutionChoice.Identity> = []
         var edges: Set<[Int]> = []
@@ -239,15 +239,15 @@ struct NativeMachineExecutionTests {
                     try sending.step(.select)
                     Issue.record("A disabled action must fail")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
-                #expect(sending.state == machine)
+                #expect(sending == machine)
             } else {
                 do {
                     try sending._step(.select)
                     Issue.record("An ambiguous action must fail in a check")
                 } catch GeneratedMachineError.ambiguousAction {}
-                #expect(sending.state == machine)
+                #expect(sending == machine)
                 try sending.step(.select)
-                #expect(nativeNext.map(\.machine).contains(sending.state))
+                #expect(nativeNext.map(\.machine).contains(sending))
             }
             for successor in nativeNext {
                 let target = successor.machine.selected
@@ -255,16 +255,16 @@ struct NativeMachineExecutionTests {
                 pending.append(successor.machine)
             }
         }
-        #expect(Set(visited.map { $0.state.selected }) == [0, 1, 2, 3])
+        #expect(Set(visited.map { $0.selected }) == [0, 1, 2, 3])
         #expect(edges == [[0, 1], [0, 2], [0, 3], [1, 1], [1, 2], [1, 3]])
         #expect(disabled == [2, 3])
         #expect(violations == [2, 3])
         let graph = try ReachabilityGraph(initialMachines: nativeInitial, maximumStates: 4)
-        #expect(Set(graph.transitions.keys.map { $0.state.selected }) == [0, 1, 2])
+        #expect(Set(graph.transitions.keys.map { $0.selected }) == [0, 1, 2])
         #expect(graph.transitions.values.flatMap { $0 }.count == 4)
-        #expect(Set(graph.deadlockedStates.map { $0.state.selected }) == [2])
-        #expect(Set(graph.safetyViolations.keys.map { $0.state.selected }) == [2, 3])
-        let excluded = try #require(graph.safetyViolations.keys.first { $0.state.selected == 3 })
+        #expect(Set(graph.deadlockedStates.map { $0.selected }) == [2])
+        #expect(Set(graph.safetyViolations.keys.map { $0.selected }) == [2, 3])
+        let excluded = try #require(graph.safetyViolations.keys.first { $0.selected == 3 })
         #expect(graph.transitions[excluded] == nil)
         #expect(graph.safetyViolations[excluded] == [.invariant(.BelowTwo)])
         #expect(try graph.trace(to: excluded).count == 2)

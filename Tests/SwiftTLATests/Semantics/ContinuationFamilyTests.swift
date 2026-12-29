@@ -47,7 +47,7 @@ enum ContinuationFamilyProbe {
             """
             try run(\(String(reflecting: input.id)), starts: \(input.modelName).Subject.initialMachines(),
                 live: \(input.modelName).Subject.makeMachine(),
-                publicValues: { ($0.state.count, $0.state.receipt, $0.state.finished) }, actions: [
+                publicValues: { ($0.count, $0.receipt, $0.finished) }, actions: [
                     ("collect", .collect), ("accept", .accept), ("finish", .finish), ("Terminating", .Terminating)
                 ])
             """

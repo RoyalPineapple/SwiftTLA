@@ -11,13 +11,13 @@ struct SymbolicRecordConstructionTests {
             let argument = RecordActionParameterModel.Packet(count: input, ready: false)
             var constructed = try RecordActionParameterModel.makeMachine()
             try constructed.send(.construct(input: argument))
-            #expect(constructed.state.packet.count == input && !constructed.state.packet.ready)
+            #expect(constructed.packet.count == input && !constructed.packet.ready)
             #expect(try constructed.formalCall(for: .construct(input: argument)).arguments ==
                 [.record(["count": .int(input), "ready": .bool(false)])])
 
             var updated = try RecordActionParameterModel.makeMachine()
             try updated.send(.update(input: argument))
-            #expect(updated.state.packet.count == input && !updated.state.packet.ready)
+            #expect(updated.packet.count == input && !updated.packet.ready)
             #expect(try updated.formalCall(for: .update(input: argument)).arguments ==
                 [.record(["count": .int(input), "ready": .bool(false)])])
         }
@@ -65,9 +65,9 @@ struct SymbolicRecordConstructionTests {
         let successors = try machine.successors()
         #expect(successors.count == 5)
         #expect(successors.map { $0.machine.packet.count }.sorted() == [1, 1, 1, 2, 2])
-        #expect(try machine.successors(for: .matching).map { $0.state.packet.count } == [1])
+        #expect(try machine.successors(for: .matching).map { $0.packet.count } == [1])
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
-        #expect(graph.transitions.keys.map { $0.state.packet.count }.sorted() == [0, 1, 2])
+        #expect(graph.transitions.keys.map { $0.packet.count }.sorted() == [0, 1, 2])
         #expect(graph.safetyViolations.isEmpty)
         for edges in graph.transitions.values {
             #expect(edges.count == 5)
@@ -113,9 +113,9 @@ struct SymbolicRecordConstructionTests {
         var wide = try BoundedPacketActionModel.makeMachine(configuration: .init(limit: 2))
         #expect(try wide.actionCandidates().contains(two))
         try wide.send(two)
-        #expect(wide.state.size == 2)
+        #expect(wide.size == 2)
         try wide.send(.reset)
-        #expect(wide.state.size == 0)
+        #expect(wide.size == 0)
     }
 
     @Test("Symbolic record constructors preserve nested Swift values and parameter bindings")

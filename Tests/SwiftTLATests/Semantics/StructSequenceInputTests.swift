@@ -13,7 +13,7 @@ struct StructSequenceInputTests {
         let expected: Set<[Int]> = [[1, 1], [1, 3], [3, 3]]
         let starts = try Model.Subject.initialMachines(configuration: configuration)
         #expect(starts.count == expected.count)
-        #expect(Set(starts.map { $0.state.row }) == expected)
+        #expect(Set(starts.map { $0.row }) == expected)
         #expect(Array.allSorted(of: [3, 1, 3], counts: [2]) == expected)
 
         for var start in starts {
@@ -37,11 +37,11 @@ struct StructSequenceInputTests {
         typealias Model = UnboundedSequenceInput
         let configuration = Model.Configuration(alphabet: [1, 3])
         let row = [1, 3, 1, 3, 1]
-        var machine = try Model.Subject.makeMachine(.init(row: row), configuration: configuration)
+        var machine = try Model.Subject.makeMachine(.init(alphabet: configuration.alphabet, row: row), configuration: configuration)
         try machine.send(.keep)
         #expect(machine.row == row)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try Model.Subject.makeMachine(.init(row: [2]), configuration: configuration)
+            try Model.Subject.makeMachine(.init(alphabet: configuration.alphabet, row: [2]), configuration: configuration)
         }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
             try Model.Subject.initialMachines(configuration: configuration)

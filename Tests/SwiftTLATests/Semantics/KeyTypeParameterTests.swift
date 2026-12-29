@@ -110,13 +110,13 @@ struct KeyTypeParameterTests {
         var names = try KeyedVisit<String>.Subject.makeMachine(configuration: .init(keys: ["Root", "Leaf"]))
         try names.send(.insert(key: "Leaf"))
         try names.send(.insert(key: "Root"))
-        #expect(names.state.last == ["Leaf", "Root"] && names.state.seen == ["Root", "Leaf"])
+        #expect(names.last == ["Leaf", "Root"] && names.seen == ["Root", "Leaf"])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!seen.contains(key) does not hold")) { try names.send(.insert(key: "Root")) }
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "key is not one of its @In values")) { try names.send(.insert(key: "Other")) }
 
         var numbers = try KeyedVisit<Int>.Subject.makeMachine(configuration: .init(keys: [7, 9]))
         try numbers.send(.insert(key: 9))
-        #expect(numbers.state.last == [9])
+        #expect(numbers.last == [9])
         let graph = try ReachabilityGraph(initialMachines: [numbers], maximumStates: 100)
         #expect(graph.transitions.count == 2)
     }

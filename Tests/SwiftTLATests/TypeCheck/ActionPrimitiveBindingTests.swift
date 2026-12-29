@@ -40,8 +40,8 @@ struct ActionPrimitiveBindingTests {
         #expect(try qualified.enabledActions() == [.increment])
         try ordinary.send(.increment)
         try qualified.send(.increment)
-        #expect(ordinary.state.count == 1)
-        #expect(qualified.state.count == 1)
+        #expect(ordinary.count == 1)
+        #expect(qualified.count == 1)
         #expect(try ordinary.enabledActions().isEmpty)
         #expect(try qualified.enabledActions().isEmpty)
     }
@@ -52,7 +52,7 @@ struct ActionPrimitiveBindingTests {
         #expect(swift.count == 8)
         var generated = try LabelledRequirementHelperModel.makeMachine()
         try generated.send(.increment)
-        #expect(generated.state.count == swift.count)
+        #expect(generated.count == swift.count)
     }
 
     @Test(arguments: ["Redirect.assert(false)", "Swift.assert(false)"])

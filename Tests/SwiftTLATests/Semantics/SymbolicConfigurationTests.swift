@@ -38,7 +38,7 @@ struct SymbolicConfigurationTests {
         #expect(machine.sequence == input + [1])
 
         let empty = try SymbolicConfigurationModel.Configuration(members: [], input: [], limit: 0)
-        #expect(try SymbolicConfigurationModel.makeMachine(configuration: empty).state.sequence.isEmpty)
+        #expect(try SymbolicConfigurationModel.makeMachine(configuration: empty).sequence.isEmpty)
         for (members, input, limit): (Set<Int>, [Int], Int) in [
             ([3], [], 0), ([1, 2], [], -1), ([1, 2], [], 1_000_000_001)
         ] {

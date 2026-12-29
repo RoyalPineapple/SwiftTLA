@@ -58,16 +58,16 @@ struct GeneratedSwiftRecordTests {
         let caseDefinition = try turn.definition(caseName)
         #expect(caseDefinition.contains("(IF packet.count >= 0 THEN 1 ELSE IF packet.count >= 0 THEN 2 ELSE 0) = 1"))
         let candidates = try machine.successors(for: .advance(process: 0))
-        #expect(candidates.map { $0.state.packet.count }.sorted() == [1, 1, 2, 2])
+        #expect(candidates.map { $0.packet.count }.sorted() == [1, 1, 2, 2])
         for candidate in candidates {
-            let input = candidate.state.packet.count
-            #expect(candidate.state.packet.ready)
-            #expect(candidate.state.history.map(\.count) == [input])
-            #expect(candidate.state.archive.map(\.count).sorted() == [0, 1])
-            #expect(candidate.state.lookup.count == 2)
-            #expect(candidate.state.lookup[.init(count: 0, ready: false)] == 1)
-            #expect(candidate.state.lookup[.init(count: 1, ready: false)] == 1)
-            #expect(candidate.state.previousCount == 0)
+            let input = candidate.packet.count
+            #expect(candidate.packet.ready)
+            #expect(candidate.history.map(\.count) == [input])
+            #expect(candidate.archive.map(\.count).sorted() == [0, 1])
+            #expect(candidate.lookup.count == 2)
+            #expect(candidate.lookup[.init(count: 0, ready: false)] == 1)
+            #expect(candidate.lookup[.init(count: 1, ready: false)] == 1)
+            #expect(candidate.previousCount == 0)
             #expect(try candidate.violatedInvariants(checking: [.OrderedCaseSelection], atLevel: 2).isEmpty)
             #expect(try candidate.violatedInvariants(checking: [.RecordConditionalDomain], atLevel: 2).isEmpty)
             #expect(try candidate.violatedInvariants(checking: [.Bounded], atLevel: 2)
@@ -78,14 +78,14 @@ struct GeneratedSwiftRecordTests {
         #expect(unchanged.snapshot == machine.snapshot)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "advance(process: 0) is a step inside the model, not an input")) { try unchanged.send(.advance(process: 0)) }
         #expect(unchanged.snapshot == machine.snapshot)
-        #expect(unchanged.state.packet.count == 0 && !unchanged.state.packet.ready)
-        #expect(unchanged.state.previousCount == -1)
-        #expect(unchanged.state.history.map(\.count) == [0])
+        #expect(unchanged.packet.count == 0 && !unchanged.packet.ready)
+        #expect(unchanged.previousCount == -1)
+        #expect(unchanged.history.map(\.count) == [0])
     }
 
     @Test("a generated dictionary iterator retains its original entries across mutations")
     func iteratesOriginalDictionaryEntries() throws {
-        var lookup = try GeneratedSwiftRecord.makeMachine().state.lookup
+        var lookup = try GeneratedSwiftRecord.makeMachine().lookup
         let iterator = lookup.makeIterator()
         lookup[.init(count: 1, ready: false)] = 9
         lookup.removeValue(forKey: .init(count: 0, ready: false))
@@ -97,17 +97,18 @@ struct GeneratedSwiftRecordTests {
 
     @Test("generated state equality preserves modeled dictionary key and value associations")
     func comparesDictionaryEntriesByModeledIdentity() throws {
-        let initial = try GeneratedSwiftRecord.makeMachine().state
+        let initial = try GeneratedSwiftRecord.makeMachine()
         let zero = GeneratedSwiftRecord.Packet(count: 0, ready: false)
         let one = GeneratedSwiftRecord.Packet(count: 1, ready: false)
         func state(zeroValue: Int, oneValue: Int) -> GeneratedSwiftRecord {
             .init(packet: initial.packet, previousCount: initial.previousCount, history: initial.history,
-                archive: initial.archive, lookup: [one: oneValue, zero: zeroValue])
+                archive: initial.archive, lookup: [one: oneValue, zero: zeroValue], localPacket: initial.localPacket)
         }
 
         #expect(zero != one)
-        #expect(Set([initial, state(zeroValue: 0, oneValue: 1)]).count == 1)
-        #expect(initial != state(zeroValue: 1, oneValue: 0))
+        let equivalent = try GeneratedSwiftRecord.makeMachine(state(zeroValue: 0, oneValue: 1))
+        #expect(Set([initial, equivalent]).count == 1)
+        #expect(state(zeroValue: 0, oneValue: 1) != state(zeroValue: 1, oneValue: 0))
     }
 
     @Test("dictionary domain equality uses modeled key identity in both operand orders")

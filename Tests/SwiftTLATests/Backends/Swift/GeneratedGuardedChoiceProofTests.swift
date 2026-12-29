@@ -48,7 +48,7 @@ struct GeneratedGuardedChoiceProofTests {
         #expect(try machine.formalCall(for: .choose).name == "choose")
         #expect(machine.selected == 0)
         let successors = try machine.successors(for: .choose)
-        #expect(Set(successors.map(\.state.selected)) == [1, 2])
+        #expect(Set(successors.map(\.selected)) == [1, 2])
         for successor in successors {
             #expect(try !successor.isEnabled(.choose))
         }

@@ -30,12 +30,12 @@ extension ExecutableFieldIdentityTests {
         var arrival = first
         try arrival.step(registered)
         let accepted = arrival.snapshot
-        #expect(arrival.state.value == 2)
+        #expect(arrival.value == 2)
         #expect(try first.isEnabled(registered))
         #expect(try first.successors(for: registered).map(\.snapshot) == [arrival.snapshot])
         #expect(try arrival.enabledActions() == [.next])
         try arrival.step(.next)
-        #expect(arrival.state.value == 3)
+        #expect(arrival.value == 3)
         #expect(try arrival.enabledActions().isEmpty)
 
         var actual: [Counter.Action: [Counter.Subject.Identity]] = [:]
@@ -51,7 +51,7 @@ extension ExecutableFieldIdentityTests {
             let scenario = CheckRequest<Counter.Subject>(
                 selected ? "WithAvailable" : "WithoutAvailable", checking: selected ? [.Available] : [], deadlock: nil)
             let graph = try scenario.explore(maximumStates: 4)
-            #expect(graph.states.map(\.state.value).sorted() == [0, 2, 3])
+            #expect(graph.states.map(\.value).sorted() == [0, 2, 3])
             #expect(graph.edgeCount == 2)
             #expect(graph.safetyViolations.isEmpty)
         }

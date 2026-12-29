@@ -12,15 +12,15 @@ struct ReachedChoiceTests {
             if ready { try machine.send(.prepare(populated: !choices.isEmpty)) }
             try #require(machine.ready == ready && machine.choices == choices)
             let successors = try machine.successors(for: .step)
-            #expect(successors.map(\.state.count).sorted() == expected)
-            #expect(successors.allSatisfy { $0.state.ready == ready && $0.state.choices == choices })
+            #expect(successors.map(\.count).sorted() == expected)
+            #expect(successors.allSatisfy { $0.ready == ready && $0.choices == choices })
         }
     }
 
     @Test func elseIfChoiceAndContinuationFollowTheReachedConditions() throws {
         func successors(preferred: Bool = false, divisor: Int = 1, first: [Bool] = [], second: [Bool] = []) throws -> [Int] {
             let machine = try preparedChain(preferred: preferred, divisor: divisor, first: first, second: second)
-            return try machine.successors(for: .step).map(\.state.count).sorted()
+            return try machine.successors(for: .step).map(\.count).sorted()
         }
 
         #expect(try successors(preferred: true, divisor: 0) == [11])
@@ -41,7 +41,7 @@ struct ReachedChoiceTests {
 
         // One else occurrence comes from the first false choice. The second choice
         // is reached only from the first true choice, and contributes two more.
-        #expect(successors.map(\.state.count).sorted() == [21, 31])
+        #expect(successors.map(\.count).sorted() == [21, 31])
         #expect(yields.count == 3)
         #expect(try machine.successors(for: .step).count == 2)
     }

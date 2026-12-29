@@ -61,11 +61,10 @@ struct SequenceIndexConversionTests {
         }
 
         let preferred = try Model.Subject.makeMachine()
-        #expect(preferred.state == Model.initial)
-        var other = Model.initial
-        other.marked = true
+        #expect(preferred == Model.initial)
+        let other = Model(zero: preferred.zero, one: preferred.one, marked: true)
         let selected = try Model.Subject.makeMachine(other)
-        #expect(selected.state == other)
+        #expect(selected == other)
     }
 
     @Test("a zero-based sequence field keeps its authored storage form")

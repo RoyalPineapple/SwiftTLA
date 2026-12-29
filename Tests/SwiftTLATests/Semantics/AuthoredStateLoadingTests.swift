@@ -10,8 +10,8 @@ struct AuthoredStateLoadingTests {
     func firstOfferFault(order: [Int]) throws {
         typealias Machine = CheckedOfferStart
         let config = CheckedOfferStart.Configuration(order: order)
-        let selected = try Machine.makeMachine(.init(prefix: 0, value: Int.max), configuration: config)
-        #expect(selected.state == .init(prefix: 0, value: Int.max))
+        let selected = try Machine.makeMachine(.init(order: order, prefix: 0, value: Int.max), configuration: config)
+        #expect(selected.prefix == 0 && selected.value == Int.max)
         do {
             _ = try Machine.initialMachines(configuration: config)
             Issue.record("Startup returned machines after an offer fault")
@@ -89,7 +89,7 @@ struct AuthoredStateLoadingTests {
     fileprivate static func stepFromDividingStart() {
         do {
             let machineStart = try DividingStartModel.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
-            precondition(machineStart.state == .init(divisor: 1, quotient: 1, steps: 0))
+            precondition(machineStart == .init(divisor: 1, quotient: 1, steps: 0))
             var machine = machineStart
             let initial = try machine.violatedInvariants(atLevel: 1)
             precondition(initial.isEmpty)
@@ -106,7 +106,7 @@ struct AuthoredStateLoadingTests {
     fileprivate static func stepProcessFromDividingStart() {
         do {
             let machineStart = try DividingStartProcessModel.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
-            precondition(machineStart.state == .init(divisor: 1, quotient: 1, visits: 0))
+            precondition(machineStart.divisor == 1 && machineStart.quotient == 1 && machineStart.visits == 0)
             var machine = machineStart
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {
                 let violated = try machine.violatedInvariants(atLevel: level + 1)

@@ -24,7 +24,7 @@ struct DependentRecordSetTests {
                 }
             })
             let machines = try scenario.initialMachines()
-            #expect(Set(machines.map { [$0.state.pair.first, $0.state.pair.second] }) == expected)
+            #expect(Set(machines.map { [$0.pair.first, $0.pair.second] }) == expected)
             for var machine in machines {
                 let before = machine
                 try machine.send(.stay)

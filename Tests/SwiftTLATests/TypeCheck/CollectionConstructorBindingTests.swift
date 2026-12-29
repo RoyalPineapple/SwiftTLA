@@ -14,8 +14,8 @@ struct CollectionConstructorBindingTests {
 
         var generated = try CollectionMemberBindingModel.makeMachine()
         try generated.send(.members)
-        #expect(generated.state.setResult == swift.setResult)
-        #expect(generated.state.arrayResult == swift.arrayResult)
+        #expect(generated.setResult == swift.setResult)
+        #expect(generated.arrayResult == swift.arrayResult)
 
         let text = try String(contentsOf: testSourceFile("CollectionConstructorBindingFixtures.swift"), encoding: .utf8)
         let explicit = text.replacingOccurrences(of: "setResult = Set([2, 4])", with: "setResult = self.Set([2, 4])")
@@ -41,8 +41,8 @@ struct CollectionConstructorBindingTests {
 
         var generated = try CollectionMemberBindingModel.makeMachine()
         try generated.send(.standard)
-        #expect(generated.state.setResult == swift.setResult)
-        #expect(generated.state.arrayResult == swift.arrayResult)
+        #expect(generated.setResult == swift.setResult)
+        #expect(generated.arrayResult == swift.arrayResult)
 
         let members = try generatedMemberSources(of: "CollectionMemberBindingModel", in: "CollectionConstructorBindingFixtures.swift")
         #expect(members["violatedInvariants"]?.contains("Swift.Set(Property.allCases)") == true)

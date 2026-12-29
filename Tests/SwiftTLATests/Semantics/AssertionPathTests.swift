@@ -11,7 +11,7 @@ struct AssertionPathTests {
     @Test("A false assertion removes only the choice path it is on")
     func choicePathKeepsTheOtherChoice() throws {
         let machine = try #require(try ChoicePathAssertion.initialMachines().first)
-        #expect(try machine.successors(for: .pick).map(\.state.value) == [2])
+        #expect(try machine.successors(for: .pick).map(\.value) == [2])
     }
 
     #if os(macOS) || os(Linux)
@@ -69,9 +69,9 @@ struct AssertionPathTests {
     @Test("The machine takes TLC's labelled edges past a false assertion")
     func edgesPastAFalseAssertion() throws {
         var endless = try #require(try EndlessAssertion.initialMachines().first)
-        #expect(try endless.successors(for: .bump).map(\.state.value) == [1])
+        #expect(try endless.successors(for: .bump).map(\.value) == [1])
         try endless.step(.bump)
-        #expect(try endless.successors(for: .bump).map(\.state.value) == [2])
+        #expect(try endless.successors(for: .bump).map(\.value) == [2])
         try endless.step(.bump)
         #expect(try endless.successors(for: .bump).isEmpty)
         let written = try #require(try InPlaceAssertion.initialMachines().first)

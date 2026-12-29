@@ -8,7 +8,7 @@ struct ReplyEnablednessTests {
     @Test func aRefinementTargetCanReturnAValueWithoutAMemberTransport() throws {
         let start = try ReturningTarget.makeMachine()
         let outcomes = try start.successors(for: .increment)
-        #expect(outcomes.map { $0.state.count } == [1])
+        #expect(outcomes.map { $0.count } == [1])
         #expect(start.count == 0)
     }
 
@@ -39,7 +39,7 @@ struct ReplyEnablednessTests {
         try checkReply(initial, expected: true)
         var switched = initial
         try switched.send(.switchTicket)
-        #expect(switched.state.ticket == 1)
+        #expect(switched.ticket == 1)
         #expect(initial.snapshot == initialSnapshot)
         try checkReply(switched, expected: false)
         try checkReply(initial, expected: true)

@@ -413,7 +413,7 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         #expect(rendered[1].tlaBundle.cfg.contains("CONSTANT members = {1, 2, 3}"))
         for (scenario, values) in zip(scenarios, expected) {
             let initial = try scenario.initialMachines()
-            let selected: Set<Set<Int>> = Set(initial.map(\.state.selectedKeys))
+            let selected: Set<Set<Int>> = Set(initial.map(\.selectedKeys))
             #expect(selected == values)
         }
         #expect(rendered[0].tlaBundle.tla.contains("SUBSET"))

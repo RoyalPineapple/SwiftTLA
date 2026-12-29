@@ -41,7 +41,7 @@ enum ExecutableFieldIdentityFixtures {
                 precondition(starts.map(\.second).sorted() == [0, 8])
                 for entry in [0, 8] {
                     let start = try Model.Subject.makeMachine(.init(second: entry))
-                    precondition(start.state == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
+                    precondition(start == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
                     let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
                     var machine = start
@@ -95,7 +95,7 @@ extension ExecutableFieldIdentityFixtures {
                 typealias Counter = FieldIdentityCounter
                 let entry = try Counter.Subject.makeMachine()
                 let before = entry.snapshot
-                precondition(entry.state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
+                precondition(entry == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let expected = Counter(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
                 var visited: [Counter.Subject.Identity] = []
                 let found = try entry.visitSuccessors { label, next in
@@ -107,10 +107,10 @@ extension ExecutableFieldIdentityFixtures {
                 var sent = entry
                 try sent.step(.tick)
                 precondition(visited == [sent.snapshot])
-                if sent.state == expected {
+                if sent == expected {
                     print("counter frame preserved")
                 } else {
-                    let state = sent.state
+                    let state = sent
                     print("counter frame changed: count=\(state.count) spare=\(state.spare) previous=\(state.previous) members=\(state.seen.sorted()) ready=\(state.ready)")
                 }
             }
@@ -169,26 +169,26 @@ extension ExecutableFieldIdentityFixtures {
 
                 let counter = try FieldIdentityCounter.initialMachines()
                 precondition(counter.count == 1)
-                precondition(counter[0].state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
+                precondition(counter[0] == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let incremented = try execute(counter[0], .tick)
-                precondition(incremented.state == .init(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false))
+                precondition(incremented == .init(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false))
 
                 let reordered = try FieldIdentityReordered.initialMachines()
                 precondition(reordered.count == 1)
-                precondition(reordered[0].state == .init(count: 0, spare: 2, seen: [0], ready: true))
+                precondition(reordered[0] == .init(count: 0, spare: 2, seen: [0], ready: true))
                 let beforeIncrement = try execute(reordered[0], .tick)
-                precondition(beforeIncrement.state == .init(count: 2, spare: 2, seen: [0], ready: false))
+                precondition(beforeIncrement == .init(count: 2, spare: 2, seen: [0], ready: false))
 
                 let flagSet = try FieldIdentityFlagSet.initialMachines()
                 precondition(flagSet.count == 1)
-                precondition(flagSet[0].state == .init(flags: [false], ready: true, decoy: false))
+                precondition(flagSet[0] == .init(flags: [false], ready: true, decoy: false))
                 let flagged = try execute(flagSet[0], .tick)
-                precondition(flagged.state == .init(flags: [false, true], ready: false, decoy: false))
+                precondition(flagged == .init(flags: [false, true], ready: false, decoy: false))
                 print("Counter, Reordered and FlagSet matched their authored states")
             }
 
             static func execute<Model: PublicDispatchMachine>(_ initial: Model, _ action: Model.Action) throws -> Model {
-                var visited: [Model.Snapshot] = []
+                var visited: [Model.Identity] = []
                 let found = try initial.visitSuccessors { label, next in
                     precondition(label == action)
                     visited.append(next.snapshot)

@@ -20,7 +20,7 @@ struct RandomChoiceTests {
     @Test("send picks among the allowed values and never takes a refused one")
     func picksAllowedValues() throws {
         let start = try RandomStop.makeMachine()
-        let checked = Set(try start.successors(for: .drive).map(\.state.stop))
+        let checked = Set(try start.successors(for: .drive).map(\.stop))
         #expect(checked == [1, 2, 4, 5])
         var taken: Set<Int> = []
         for seed in UInt64(0)..<200 {
@@ -118,12 +118,12 @@ struct RandomChoiceTests {
         var reached: Set<Int> = []
         for seed in UInt64(0)..<200 {
             var generator = SeededGenerator(state: seed)
-            reached.insert(try RandomHour.makeMachine(using: &generator).state.hour)
+            reached.insert(try RandomHour.makeMachine(using: &generator).hour)
         }
         #expect(reached == Set(1...12))
         var first = SeededGenerator(state: 9), second = SeededGenerator(state: 9)
-        #expect(try RandomHour.makeMachine(using: &first).state == RandomHour.makeMachine(using: &second).state)
-        #expect(try RandomHour.makeMachine(.init(hour: 7)).state.hour == 7)
+        #expect(try RandomHour.makeMachine(using: &first) == RandomHour.makeMachine(using: &second))
+        #expect(try RandomHour.makeMachine(.init(hour: 7)).hour == 7)
         let clock = try await RandomHour.Actor()
         #expect((1...12).contains(await clock.state.hour))
     }

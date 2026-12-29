@@ -12,7 +12,7 @@ struct FunctionSpaceMembershipTests {
         #expect(scenarios.count == expected.count)
         for (scenario, assignments) in zip(scenarios, expected) {
             let machines = try scenario.initialMachines()
-            #expect(Set(machines.map { $0.state.values }) == assignments)
+            #expect(Set(machines.map { $0.values }) == assignments)
             for machine in machines {
                 #expect(try machine.successors().first?.machine.values == machine.values)
             }

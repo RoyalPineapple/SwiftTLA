@@ -72,16 +72,11 @@ enum CollectionFieldIdentityFixtures {
                     let cursor = entry.cursor
                     let initial = Model(members: [1, 4], values: [2, 2], cursor: cursor, spare: 1,
                                               observed: 0, maximum: Int.max, ready: true)
-                    precondition(entry.state == initial)
-                    var removal = initial
-                    removal.members = cursor == 1 ? [4] : [1, 4]
-                    removal.observed = 1
-                    removal.ready = false
-                    var insertion = initial
-                    insertion.cursor = cursor == 1 ? 2 : 4
-                    insertion.values = cursor == 1 ? [2, 2, 2] : [2, 2, 4]
-                    insertion.observed = 1
-                    insertion.ready = false
+                    precondition(entry == initial)
+                    let removal = Model(members: cursor == 1 ? [4] : [1, 4], values: [2, 2], cursor: cursor, spare: 1,
+                        observed: 1, maximum: Int.max, ready: false)
+                    let insertion = Model(members: [1, 4], values: [2, 2, cursor + 1], cursor: cursor + 1, spare: 1,
+                        observed: 1, maximum: Int.max, ready: false)
                     let expected: [Model.Action: Model] = [.removeMember: removal, .appendValue: insertion]
                     var destinations: [Model.Action: [Model.Subject.Identity]] = [:]
                     for label in expected.keys {
@@ -90,7 +85,7 @@ enum CollectionFieldIdentityFixtures {
                     for (label, state) in expected {
                         var sent = entry
                         try sent.send(label)
-                        precondition(sent.state == state && destinations[label] == [sent.snapshot])
+                        precondition(sent == state && destinations[label] == [sent.snapshot])
                         let enabled = try sent.enabledActions()
                         precondition(enabled.isEmpty)
                     }

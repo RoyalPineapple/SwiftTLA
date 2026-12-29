@@ -13,7 +13,7 @@ struct GeneratedPairPatternTests {
         var machine = try GeneratedPairPattern.makeMachine()
         var picked = machine
         try picked.step(.choose)
-        #expect([1, 2].contains(picked.state.selected))
+        #expect([1, 2].contains(picked.selected))
         do {
             try machine._step(.choose)
             Issue.record("Expected ambiguous action")
@@ -23,13 +23,13 @@ struct GeneratedPairPatternTests {
         }
         #expect(machine.selected == 0)
         let successors = try machine.successors(for: .choose)
-        #expect(Set(successors.map { $0.state.selected }) == [1, 2])
+        #expect(Set(successors.map { $0.selected }) == [1, 2])
         for successor in successors {
             #expect(try successor.enabledActions() == [.Terminating])
             var terminal = successor
-            let transitionBefore = terminal.state
+            let selection = terminal.selected
             try terminal.step(.Terminating)
-            #expect(transitionBefore == terminal.state)
+            #expect(selection == terminal.selected)
             #expect(terminal.snapshot == successor.snapshot)
             #expect(try successor.successors(for: .choose).isEmpty)
         }

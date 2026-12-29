@@ -33,7 +33,7 @@ struct NativeEnablednessTests {
         #expect(try machine.successors(for: .blocked).isEmpty)
         let next = try machine.successors(for: .guardedStay)
         #expect(next.count == 1)
-        #expect(next.first?.state == machine)
+        #expect(next.first == machine)
     }
 
     @Test("State predicates preserve short-circuit enabledness")

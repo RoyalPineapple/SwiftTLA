@@ -32,18 +32,18 @@ struct GeneratedStateMachineTests {
     func generatedActionsRetainEveryDeclaredParameter() throws {
         var enabled = try ThreeParameterActionMachine.makeMachine()
         try enabled.step(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(enabled.state.value == 1)
+        #expect(enabled.value == 1)
         let turn = try CheckedTurn(machine: ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
         let action = try #require(turn.checked.actions.first { $0.name.swift == "transfer" })
         #expect(action.parameters.map(\.name.swift) == ["source", "destination", "amount"])
 
         var invalidMiddleParameter = try ThreeParameterActionMachine.makeMachine()
-        let before = invalidMiddleParameter.state
+        let before = invalidMiddleParameter
         #expect(throws: GeneratedMachineError.self) {
             try invalidMiddleParameter.step(.transfer(source: 2, destination: 30, amount: 200))
         }
-        #expect(invalidMiddleParameter.state.value == 0)
-        #expect(invalidMiddleParameter.state == before)
+        #expect(invalidMiddleParameter.value == 0)
+        #expect(invalidMiddleParameter == before)
     }
 
     @Test("Three-parameter actions preserve one contract across compilation, generated execution, and rendering")
@@ -78,13 +78,13 @@ struct GeneratedStateMachineTests {
         #expect(try turn.definition(exportedName) == "value' = source + destination + amount")
 
         var generatedMachine = try EndToEndThreeParameterActionMachine.makeMachine()
-        let before = generatedMachine.state
+        let before = generatedMachine
         try generatedMachine.step(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(generatedMachine.state.value == 222)
+        #expect(generatedMachine.value == 222)
         #expect(throws: GeneratedMachineError.self) {
             try generatedMachine.step(.transfer(source: 2, destination: 30, amount: 200))
         }
-        #expect(generatedMachine.state.value == 222)
+        #expect(generatedMachine.value == 222)
         #expect(before.value == 0)
     }
 

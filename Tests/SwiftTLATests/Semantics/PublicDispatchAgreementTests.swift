@@ -26,7 +26,7 @@ struct PublicDispatchAgreementTests {
     func explicitSelection(mode: Int) throws {
         let entry = try Choice.makeMachine(.init(mode: mode))
         let before = entry.snapshot
-        #expect(entry.state == .init(mode: mode, receipt: 0, unchanged: 17))
+        #expect(entry == .init(mode: mode, receipt: 0, unchanged: 17))
 
         // The two branches read the same entry state. Mode 2 makes their complete results equal.
         let first = mode > 0 ? [6] : []
@@ -52,7 +52,7 @@ struct PublicDispatchAgreementTests {
             let found = !visited.isEmpty
             let expected = receipts.map { Choice(mode: mode, receipt: $0, unchanged: 17) }
             #expect(found == !expected.isEmpty)
-            #expect(try entry.successors(for: action).map(\.state).sorted { $0.receipt < $1.receipt } == expected)
+            #expect(try entry.successors(for: action).sorted { $0.receipt < $1.receipt } == expected)
             let snapshots = try entry.successors(for: action).map(\.snapshot)
             permitted[action] = snapshots
             #expect(Set(visited.map(\.snapshot)) == Set(snapshots))
@@ -60,7 +60,7 @@ struct PublicDispatchAgreementTests {
 
             if action == .choose {
                 #expect(yields.count == first.count + second.count)
-                #expect(visited.map { $0.state.receipt } == first + second)
+                #expect(visited.map { $0.receipt } == first + second)
             }
 
             var app = entry
@@ -145,7 +145,7 @@ struct PublicDispatchAgreementTests {
         let goal = try #require(try start.successors(for: .recordGoal).first)
         try live.send(.recordGoal)
         #expect(live.snapshot == goal.snapshot)
-        #expect(live.state == .init(stage: 1, bins: ["only": 1], unchanged: 17))
+        #expect(live == .init(stage: 1, bins: ["only": 1], unchanged: 17))
         let checked = try live.successors(for: .changeAfterGoal)
         try #require(checked.count == 1)
         let omitted = checked[0].snapshot
@@ -172,7 +172,7 @@ struct PublicDispatchAgreementTests {
         #expect(try live.isEnabled(.changeAfterGoal))
         try live.send(.changeAfterGoal)
         #expect(live.snapshot == omitted)
-        #expect(live.state == .init(stage: 2, bins: ["only": 2], unchanged: 17))
+        #expect(live == .init(stage: 2, bins: ["only": 2], unchanged: 17))
         #expect(!graph.contains(live.snapshot))
 
         let ordinary = CheckRequest<Model.Subject>("ordinary", checking: [], deadlock: nil)

@@ -159,7 +159,7 @@ import SwiftSyntax
         #expect(machine.value == 1)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
         // The choice of 3 fails the assertion and has no successor; the choice of 2 holds it and keeps its own.
-        #expect(try machine.successors(for: .choose).map(\.state.value) == [3])
+        #expect(try machine.successors(for: .choose).map(\.value) == [3])
     }
 
     #if os(macOS) || os(Linux)
@@ -222,8 +222,8 @@ import SwiftSyntax
         let graph = try scenario.explore(maximumStates: 8)
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)
-        #expect(graph.transitions.keys.contains { $0.state.output == 7 })
-        #expect(graph.transitions.keys.allSatisfy { $0.state.output == 0 || $0.state.output == 7 })
+        #expect(graph.transitions.keys.contains { $0.output == 7 })
+        #expect(graph.transitions.keys.allSatisfy { $0.output == 0 || $0.output == 7 })
         let run = try NativeScenarioRun(scenario, maximumStates: 8)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)

@@ -67,11 +67,11 @@ struct GeneratedAtomicUpdateProofTests {
         @main struct ObserveSharedConditionalWrite {
             static func main() throws {
                 let models = try \#(modelName).Subject.initialMachines()
-                guard let machine = models.first(where: { $0.state.left == 4 && $0.state.increment == 0 })
+                guard let machine = models.first(where: { $0.left == 4 && $0.increment == 0 })
                 else { fatalError("Missing authored initial state") }
                 var attempted = machine
                 try attempted.send(.choose)
-                guard attempted.state.left == 4, attempted.state.right == 4, !attempted.state.selected
+                guard attempted.left == 4, attempted.right == 4, !attempted.selected
                 else { fatalError("The false arm did not commit its updates") }
             }
         }
@@ -164,7 +164,7 @@ struct GeneratedAtomicUpdateProofTests {
                 }
 
                 let renamed = try GeneratedScalarConditionalProofModel.initialMachines()
-                if var machine = renamed.first(where: { $0.state.left < $0.state.right }) {
+                if var machine = renamed.first(where: { $0.left < $0.right }) {
                     try machine.send(.choose)
                     let label = try machine.formalCall(for: .choose)
                     let expected = GeneratedScalarConditionalProofModel(left: 2, right: 3, selected: true)
@@ -240,7 +240,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         let machines = try GeneratedCheckedEqualityProofModel.initialMachines()
         #expect(machines.count == 2)
-        let passing = try #require(machines.first { $0.state.left == 2 })
+        let passing = try #require(machines.first { $0.left == 2 })
         let successor = try #require(passing.successors(for: .compare).first)
         #expect(successor.left == 2 && successor.right == 3)
         #expect(successor.matched)
@@ -277,11 +277,11 @@ struct GeneratedAtomicUpdateProofTests {
 
         let machines = try GeneratedScalarGuardProofModel.initialMachines()
         #expect(machines.count == 2)
-        var enabled = try #require(machines.first { $0.state.left == 2 })
-        let disabled = try #require(machines.first { $0.state.left == 4 })
-        #expect(enabled.state.right == 3 && !enabled.state.advanced)
+        var enabled = try #require(machines.first { $0.left == 2 })
+        let disabled = try #require(machines.first { $0.left == 4 })
+        #expect(enabled.right == 3 && !enabled.advanced)
         try enabled.send(.advance)
-        #expect(enabled.state.advanced)
+        #expect(enabled.advanced)
         #expect(try disabled.successors(for: .advance).isEmpty)
     }
 
@@ -292,8 +292,8 @@ struct GeneratedAtomicUpdateProofTests {
 
         let machines = try GeneratedStringGuardProofModel.initialMachines()
         #expect(machines.count == 2)
-        let machine = try #require(machines.first { $0.state.left == "alpha" })
-        let disabled = try #require(machines.first { $0.state.left == "beta" })
+        let machine = try #require(machines.first { $0.left == "alpha" })
+        let disabled = try #require(machines.first { $0.left == "beta" })
         #expect(machine.left == "alpha")
         #expect(machine.right == "alpha")
         #expect(!machine.advanced)
@@ -303,8 +303,8 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(successor.left == "alpha")
         #expect(successor.right == "alpha")
         #expect(successor.advanced)
-        #expect(disabled.state.right == "alpha")
-        #expect(!disabled.state.advanced)
+        #expect(disabled.right == "alpha")
+        #expect(!disabled.advanced)
         #expect(try disabled.successors(for: .advance).isEmpty)
     }
 
@@ -323,7 +323,7 @@ struct GeneratedAtomicUpdateProofTests {
         let machines = try GeneratedScalarConditionalProofModel.initialMachines()
         #expect(machines.count == 2)
         #expect(Set(machines.map(\.left)) == Set([2, 4]))
-        #expect(machines.allSatisfy { $0.state.right == 3 && !$0.state.selected })
+        #expect(machines.allSatisfy { $0.right == 3 && !$0.selected })
         for machine in machines {
             var selected = machine
             try selected.send(.choose)

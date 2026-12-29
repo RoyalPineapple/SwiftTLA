@@ -7,7 +7,7 @@ struct GeneratedDependentInitialAlgorithmTests {
         let machines = try GeneratedDependentInitialAlgorithm.initialMachines()
         let mirrors = try #require(TLAStateProjection.Token(validating: "mirrors"))
         #expect(machines.count == 2)
-        #expect(Set(machines.map { $0.state.seed }) == [false, true])
+        #expect(Set(machines.map { $0.seed }) == [false, true])
         for machine in machines {
             #expect(machine.mirrors[.left] == (machine.seed ? .active : .inactive))
             #expect(machine.mirrors[.right] == .inactive)

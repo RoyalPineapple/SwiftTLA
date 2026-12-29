@@ -47,7 +47,7 @@ struct SymmetryExportTests {
         #expect(try checkedScenario(reduced, in: "SymmetryExportModels.swift").tlaBundle.cfg.contains("SYMMETRY members"))
         let full = try ordinary.explore(maximumStates: 3)
         let selected = try reduced.explore(maximumStates: 3)
-        #expect(Set(full.initialStates.map { $0.state.value }) == [.a, .b])
+        #expect(Set(full.initialStates.map { $0.value }) == [.a, .b])
         #expect(full.initialStates == selected.initialStates)
         #expect(Set(full.transitions.keys) == Set(selected.transitions.keys))
         #expect(full.transitions.count == 2)

@@ -39,7 +39,7 @@ struct ConstraintBoundaryEvaluationTests {
                 Issue.record("Expected the admitted graph to exhaust")
                 continue
             }
-            #expect(graph.transitions.keys.map(\.state.x).max() == maximum)
+            #expect(graph.transitions.keys.map(\.x).max() == maximum)
         }
     }
 

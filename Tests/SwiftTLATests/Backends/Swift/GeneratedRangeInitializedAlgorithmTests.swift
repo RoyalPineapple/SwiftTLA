@@ -5,6 +5,6 @@ struct GeneratedRangeInitializedAlgorithmTests {
     func generatedRangePreservesEveryInitialHour() throws {
         let machines = try GeneratedRangeInitializedAlgorithm.initialMachines()
         #expect(machines.count == 3)
-        #expect(Set(machines.map { $0.state.hour }) == [1, 2, 3])
+        #expect(Set(machines.map { $0.hour }) == [1, 2, 3])
     }
 }

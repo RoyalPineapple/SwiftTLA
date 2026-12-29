@@ -158,7 +158,7 @@ struct IndependentAtomicStepTests {
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 5)
         let initial = try #require(graph.initialStates.first)
         let choices = graph.transitions[initial, default: []].filter { $0.action == .choose }
-        #expect(Set(choices.map { $0.target.state.value }) == [1, 2])
+        #expect(Set(choices.map { $0.target.value }) == [1, 2])
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("INVARIANT advance_defined"))

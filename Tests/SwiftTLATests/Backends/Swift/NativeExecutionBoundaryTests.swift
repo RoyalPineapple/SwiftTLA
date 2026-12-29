@@ -13,7 +13,7 @@ import UpstreamParity
     @Test("typed initial selection exhausts the Cartesian domain")
     func initialSelection() throws {
         let initial = try CartesianInitialSelection.initialMachines()
-        #expect(Set(initial.map { [$0.state.left, $0.state.right] }) == [[1, 3], [1, 4], [2, 3], [2, 4]])
+        #expect(Set(initial.map { [$0.left, $0.right] }) == [[1, 3], [1, 4], [2, 3], [2, 4]])
         for lhs in 1...2 {
             for rhs in 3...4 {
                 let machine = try CartesianInitialSelection.makeMachine(.init(left: lhs, right: rhs))
@@ -32,7 +32,8 @@ import UpstreamParity
         let records = try GeneratedSwiftRecord.initialMachines()
         #expect(records.count == 1)
         let original = try #require(records.first)
-        let state = original.state
+        let state = GeneratedSwiftRecord(packet: original.packet, previousCount: original.previousCount,
+            history: original.history, archive: original.archive, lookup: original.lookup, localPacket: original.localPacket)
         #expect(try GeneratedSwiftRecord.makeMachine(state).snapshot == original.snapshot)
         let reordered = GeneratedSwiftRecord(packet: state.packet, previousCount: state.previousCount,
             history: state.history, archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: state.lookup,
@@ -92,7 +93,7 @@ import UpstreamParity
         let selected = try #require(checked.first)
         try duplicate.step(.advance)
         #expect(duplicate.snapshot == selected.machine.snapshot)
-        #expect(duplicate.state.count == 1)
+        #expect(duplicate.count == 1)
 
         var machine = try HiddenControlAlternatives.makeMachine()
         let before = machine
@@ -115,8 +116,8 @@ import UpstreamParity
         let initial = try NestedChoiceExecution.makeMachine()
         let successors = try initial.successors(for: .choose)
         #expect(successors.count == 3)
-        #expect(successors.allSatisfy { $0.state.x == 1 })
-        #expect(Set(successors.map(\.state.y)) == [2, 3, 4])
+        #expect(successors.allSatisfy { $0.x == 1 })
+        #expect(Set(successors.map(\.y)) == [2, 3, 4])
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4)
         #expect(graph.transitions.count == 4)
         #expect(graph.transitions[initial.snapshot]?.count == 3)
@@ -148,9 +149,9 @@ import UpstreamParity
     @Test("generated subtraction preserves complete transitions and exports its overflow checks")
     func subtractionPreservesGeneratedOutcomes() throws {
         let initial = try CheckedSubtractionOverflow.initialMachines()
-        #expect(Set(initial.map(\.state.count)) == [3, Int.max])
+        #expect(Set(initial.map(\.count)) == [3, Int.max])
         var successful = try CheckedSubtractionOverflow.makeMachine(.init(count: 3))
-        let transitionBefore = successful.state
+        let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == 4)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -167,7 +168,7 @@ import UpstreamParity
     @Test("generated multiplication preserves complete transitions and exports its overflow check")
     func multiplicationPreservesGeneratedOutcomes() throws {
         var successful = try CheckedMultiplicationOverflow.makeMachine(.init(count: 3))
-        let transitionBefore = successful.state
+        let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == 6)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -181,7 +182,7 @@ import UpstreamParity
     func negationPreservesGeneratedOutcomes() throws {
         #expect(Int.min == -Int.max - 1)
         var successful = try CheckedNestedNegation.makeMachine(.init(count: 3))
-        let transitionBefore = successful.state
+        let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == -2)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))

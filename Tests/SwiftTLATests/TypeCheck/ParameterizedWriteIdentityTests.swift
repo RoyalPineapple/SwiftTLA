@@ -13,7 +13,7 @@ import Testing
         typealias Model = ParameterizedWrites
         let entry = try Model.Subject.makeMachine()
         let before = entry.snapshot
-        #expect(entry.state == .init(x: 0, y: 0, z: 0))
+        #expect(entry == .init(x: 0, y: 0, z: 0))
 
         let expected: [(Model.Action, Model)] = [
             (.advance(delta: 1), .init(x: 2, y: 1, z: 0)),
@@ -25,7 +25,7 @@ import Testing
             let successors = try entry.successors(for: action)
             var trial = entry
             try trial.step(action)
-            #expect(trial.state == state)
+            #expect(trial == state)
             #expect(successors.map(\.snapshot) == [trial.snapshot])
         }
         #expect(entry.snapshot == before)
@@ -195,7 +195,7 @@ import Testing
         let visited = try entry.successors(for: .copy).map(\.snapshot)
         var trial = entry
         try trial.step(.copy)
-        #expect(trial.state == .init(first: 1, second: 1, x: 1, y: 1))
+        #expect(trial.first == 1 && trial.second == 1 && trial.x == 1 && trial.y == 1)
         #expect(visited == [trial.snapshot])
     }
 

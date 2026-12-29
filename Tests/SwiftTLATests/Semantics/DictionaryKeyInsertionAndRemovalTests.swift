@@ -111,7 +111,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
         }
         #expect(reached.count == 27)
         #expect(Set(reached) == everyGrownDictionary)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.count == $0.state.entries.count })
+        #expect(graph.transitions.keys.allSatisfy { $0.count == $0.entries.count })
     }
 
     @Test("a sequential algorithm that counts into a growing dictionary runs to completion like plain Swift",
@@ -133,8 +133,8 @@ struct DictionaryKeyInsertionAndRemovalTests {
         var counts: [Int: Int] = [:]
         for value in input { counts[value, default: 0] += 1 }
         let expected = counts.filter { $0.value > 1 }
-        #expect(Dictionary(uniqueKeysWithValues: run.state.tally.map { ($0.key, $0.value) }) == expected)
-        #expect(run.state.pending.isEmpty)
+        #expect(Dictionary(uniqueKeysWithValues: run.tally.map { ($0.key, $0.value) }) == expected)
+        #expect(run.pending.isEmpty)
     }
 
     @Test("an insertion exports as a function over the domain with the key; a removal over the domain without it")

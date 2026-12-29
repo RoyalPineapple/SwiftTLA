@@ -96,7 +96,7 @@ struct ArgumentDomainMembershipTests {
                     visited.append($0.snapshot)
                     return true
                 } == member, "\(action)")
-                #expect(visited.map(\.state.last) == expected, "\(action)")
+                #expect(visited.map(\.last) == expected, "\(action)")
                 var sent = machine
                 if member {
                     try sent.send(action)

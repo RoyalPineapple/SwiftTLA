@@ -316,7 +316,7 @@ extension SequenceFoldExportTests {
         for action in [CheckedSequenceFoldMachine._Input.direct, .captured] {
             var success = ModelRun(CheckedSequenceFoldMachine(input: [11, 8]))
             try success.send(action)
-            #expect(success.state.result == 1) // 11 % (8 % 3)
+            #expect(success.result == 1) // 11 % (8 % 3)
         }
         // Input [11, 9] reaches `11 % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
         let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]).bundle, id: "checked-fold-success")

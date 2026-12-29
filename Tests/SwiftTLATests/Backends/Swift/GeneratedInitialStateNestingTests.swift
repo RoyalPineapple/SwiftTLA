@@ -33,15 +33,18 @@ struct GeneratedInitialStateNestingTests {
     @Test("Initial states of a sixteen-variable model come in candidate order")
     func initialStatesKeepCandidateOrder() throws {
         let machines = try Model.Subject.initialMachines()
-        let starts = machines.map { [$0.state.c0, $0.state.c1, $0.state.c2] }
+        let starts = machines.map { [$0.c0, $0.c1, $0.c2] }
         #expect(starts == [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]])
-        #expect(machines.allSatisfy { $0.state.v12 == 0 && $0.state.v5 == 0 })
+        #expect(machines.allSatisfy { $0.v12 == 0 && $0.v5 == 0 })
     }
 
     @Test("A selected start of a sixteen-variable model is checked against every initializer")
     func selectedStartIsChecked() throws {
         let start = Self.state(c0: 1, c1: 0, c2: 1)
-        #expect(try Model.Subject.makeMachine(start).state == start)
+        let selected = try Model.Subject.makeMachine(start)
+        #expect(selected.c0 == 1 && selected.c1 == 0 && selected.c2 == 1)
+        #expect([selected.v0, selected.v1, selected.v2, selected.v3, selected.v4, selected.v5, selected.v6,
+                 selected.v7, selected.v8, selected.v9, selected.v10, selected.v11, selected.v12].allSatisfy { $0 == 0 })
         for invalid in [
             Self.state(c0: 1, c1: 0, c2: 0),
             Self.state(c0: 0, c1: 2, c2: 0),

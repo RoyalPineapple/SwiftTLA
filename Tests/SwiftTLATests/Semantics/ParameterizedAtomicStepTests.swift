@@ -50,7 +50,7 @@ struct ParameterizedAtomicStepTests {
         #expect(empty.snapshot == before)
 
         let admitsOne = try Model.Subject.makeMachine(configuration: .init(members: [0, 1]))
-        #expect(try admitsOne.successors(for: action).map(\.state.value) == [1])
+        #expect(try admitsOne.successors(for: action).map(\.value) == [1])
     }
 
     @Test("configured domains retain all argument-labeled edges and default deadlock checks")

@@ -59,9 +59,9 @@ struct SequentialRunToCompletionTests {
         #expect(run.snapshot == stepped.snapshot)
 
         let total = input.reduce(0, +)
-        #expect(run.state.total == total)
-        #expect(run.state.log == [total])
-        #expect(run.state.pending.isEmpty)
+        #expect(run.total == total)
+        #expect(run.log == [total])
+        #expect(run.pending.isEmpty)
 
         // The algorithm has ended. Another run takes no step.
         #expect(try run.runToCompletion(maximumSteps: 0) == 0)
@@ -73,7 +73,7 @@ struct SequentialRunToCompletionTests {
         let start = try SequentialTwoArmStep.makeMachine()
         var stepped = start
         try stepped.step(.prepare)
-        let arms = Set(try stepped.successors(for: .fork).map(\.state.value))
+        let arms = Set(try stepped.successors(for: .fork).map(\.value))
         #expect(arms.count == 2)
         var ends: Set<Int> = []
         for _ in 0..<64 {
@@ -89,7 +89,7 @@ struct SequentialRunToCompletionTests {
         let start = try SequentialTwoMemberChoice.makeMachine()
         var stepped = start
         try stepped.step(.prepare)
-        let members = Set(try stepped.successors(for: .pick).map(\.state.value))
+        let members = Set(try stepped.successors(for: .pick).map(\.value))
         #expect(members.count == 2)
         var ends: Set<Int> = []
         for _ in 0..<64 {
@@ -124,8 +124,8 @@ struct SequentialRunToCompletionTests {
         #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 2, location: "grow")) {
             _ = try limited.runToCompletion(maximumSteps: 2)
         }
-        #expect(limited.state.value == 4)
-        #expect(limited.state.rounds == 2)
+        #expect(limited.value == 4)
+        #expect(limited.rounds == 2)
         var stepped = start
         try stepped.step(.grow)
         try stepped.step(.grow)
@@ -133,8 +133,8 @@ struct SequentialRunToCompletionTests {
 
         // The run continues from where the limit stopped it: one doubling, then the step that leaves the loop.
         #expect(try limited.runToCompletion(maximumSteps: 2) == 2)
-        #expect(limited.state.value == 8)
-        #expect(limited.state.rounds == 3)
+        #expect(limited.value == 8)
+        #expect(limited.rounds == 3)
 
         var whole = start
         // Three doublings, then the step that leaves the loop.
@@ -167,7 +167,7 @@ struct SequentialRunToCompletionTests {
             guard (try? machine.runToCompletion(maximumSteps: 10)) != nil else { return nil }
             return machine.snapshot
         }.value
-        #expect(finished?.state.value == 8)
+        #expect(finished?.value == 8)
     }
 
     @Test("one sequential algorithm can run to completion; processes and control-free models cannot")

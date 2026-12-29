@@ -13,10 +13,10 @@ struct DictionaryConfigurationTests {
         let initialFlags: Model.Flags = [0: true, 2: false]
         #expect(starts.count == 2)
         #expect(Set(starts.map(\.value)) == [1, 2])
-        #expect(starts.allSatisfy { $0.state.flags == initialFlags })
+        #expect(starts.allSatisfy { $0.flags == initialFlags })
 
         var preferred = try Model.Subject.makeMachine()
-        #expect(preferred.state == Model.initial)
+        #expect(preferred == Model.initial)
         try preferred.send(.copyFlag)
         let copied: Model.Flags = preferred.flags
         #expect(copied == [0: true, 2: true])

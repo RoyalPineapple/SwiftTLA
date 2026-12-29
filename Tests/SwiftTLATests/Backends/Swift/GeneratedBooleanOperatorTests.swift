@@ -51,7 +51,7 @@ struct GeneratedBooleanOperatorTests {
     @Test("an invariant evaluates the right operand, a branch or a negated operand only when the Boolean result needs it")
     func invariantOperandFailures() throws {
         let machines = try InvariantOperandFailureModel.initialMachines()
-        let byDivisor = Dictionary(uniqueKeysWithValues: machines.map { ($0.state.divisor, $0) })
+        let byDivisor = Dictionary(uniqueKeysWithValues: machines.map { ($0.divisor, $0) })
         let one = try #require(byDivisor[1])
         let zero = try #require(byDivisor[0])
         typealias Property = InvariantOperandFailureModel.Property
@@ -72,17 +72,17 @@ struct GeneratedBooleanOperatorTests {
     func invariantOperandFailureStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard let zero = try InvariantOperandFailureModel.initialMachines()
-                .first(where: { $0.state.divisor == 0 }) else { return }
+                .first(where: { $0.divisor == 0 }) else { return }
             try atTrap { try zero.violatedInvariants(checking: [.LeftFailure], atLevel: 0) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard let zero = try InvariantOperandFailureModel.initialMachines()
-                .first(where: { $0.state.divisor == 0 }) else { return }
+                .first(where: { $0.divisor == 0 }) else { return }
             try atTrap { try zero.violatedInvariants(checking: [.ConditionFailure], atLevel: 0) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard let zero = try InvariantOperandFailureModel.initialMachines()
-                .first(where: { $0.state.divisor == 0 }) else { return }
+                .first(where: { $0.divisor == 0 }) else { return }
             try atTrap { try zero.violatedInvariants(checking: [.Negation], atLevel: 0) }
         })
     }

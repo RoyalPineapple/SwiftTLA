@@ -26,7 +26,7 @@ struct CollectionDomainTests {
         let machines = try Model.Subject.initialMachines(configuration: configuration)
         let rows: Set<[Int]> = [[], [1, 1], [1, 2], [2, 1], [2, 2]]
         #expect(machines.count == rows.count)
-        #expect(Set(machines.map { $0.state.row }) == rows)
+        #expect(Set(machines.map { $0.row }) == rows)
         for machine in machines {
             let expected: Set<Set<Int>> = switch machine.row {
             case []: [[]]
@@ -108,7 +108,7 @@ struct CollectionDomainTests {
     @Test("Empty and invalid length domains retain their distinct meanings")
     func lengthDomains() throws {
         let empty = try Model.Subject.initialMachines(configuration: .init(alphabet: [], lengths: [0, 1]))
-        #expect(empty.map { $0.state.row } == [[]])
+        #expect(empty.map { $0.row } == [[]])
         #expect(try Model.Subject.initialMachines(configuration: .init(alphabet: [1], lengths: [])).isEmpty)
         do {
             _ = try Model.Subject.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))

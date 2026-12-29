@@ -16,7 +16,7 @@ struct PrimitiveChoiceProcessBindingTests {
         #expect(Set(starts.map(\.value)) == [0, 1])
         for start in starts {
             let successors = try start.successors(for: .choose)
-            #expect(Set(successors.map(\.state.value)) == [2, 4, 7])
+            #expect(Set(successors.map(\.value)) == [2, 4, 7])
         }
         let model = try fixtureDeclaration(of: "QualifiedChoiceBindingModel", in: "PrimitiveChoiceProcessBindingFixtures.swift")
         let module = try checkedModel(source: model.description, declaration: "QualifiedChoiceBindingModel").exported()

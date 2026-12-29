@@ -211,7 +211,7 @@ struct InPlaceCollectionStepTests {
             actions: InPlaceSetSteps.Action.allCases, plain: PlainSetSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         // With the largest stride `insertSum` overflows, which traps in the author's method: those starts are not walked.
-        try witness.check(from: Machine.initialMachines().filter { $0.state.stride != .max }, steps: 200)
+        try witness.check(from: Machine.initialMachines().filter { $0.stride != .max }, steps: 200)
     }
 
     @Test("a key update on a dictionary without Int keys or values steps like plain Swift")
@@ -257,7 +257,7 @@ extension InPlaceCollectionStepTests {
     func overflowingInsertSumStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard var machine = try InPlaceSetSteps.initialMachines()
-                .first(where: { $0.state.cursor == 1 && $0.state.stride == .max }) else { return }
+                .first(where: { $0.cursor == 1 && $0.stride == .max }) else { return }
             try atTrap { try machine.send(.insertSum) }
         })
     }

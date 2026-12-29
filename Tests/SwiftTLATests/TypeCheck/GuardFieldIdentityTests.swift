@@ -110,7 +110,7 @@ private enum FieldIdentityGuardFixture {
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(trial.snapshot == before)
                 try trial.step(.commit)
-                precondition(trial.state == .init(value: 1, prefix: 31, maximum: Int.max))
+                precondition(trial == .init(value: 1, prefix: 31, maximum: Int.max))
                 precondition(successors == [trial.snapshot])
                 print("one commit, one disabled guard")
             }

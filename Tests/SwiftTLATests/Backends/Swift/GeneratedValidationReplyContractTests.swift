@@ -10,10 +10,10 @@ struct GeneratedValidationReplyContractTests {
     func storedChoiceThenBodyChoice() throws {
         typealias Machine = StoredThenWritten
         let starts = try Machine.initialMachines()
-        #expect(starts.map { [$0.state.chosen, $0.state.offset, $0.state.quotient] } ==
+        #expect(starts.map { [$0.chosen, $0.offset, $0.quotient] } ==
             [[1, 4, 4], [2, 4, 2], [1, 6, 6], [2, 6, 3]])
         for start in starts {
-            let selected = try Machine.makeMachine(start.state)
+            let selected = try Machine.makeMachine(start)
             let states = try selected.successors(for: .tick)
             let next = try #require(states.first)
             #expect(next.offset == start.offset)
@@ -69,7 +69,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(value == 3)
         #expect(step.outputs.isEmpty)
         #expect(step.branch == NativeBranchYield(arm: nil))
-        #expect(leaf.state.count == 0 && !leaf.state.advanced)
+        #expect(leaf.count == 0 && !leaf.advanced)
 
         let van = try RandomStop.makeMachine()
         var stops: [Int] = []
@@ -110,7 +110,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(found)
         #expect(distinct == [1, 2])
         let collected = try start.successors(for: .pick)
-        #expect(collected.map(\.state.value) == distinct)
+        #expect(collected.map(\.value) == distinct)
     }
 
     @Test("A fault on a later arm follows the earlier move and ends both traversal surfaces")

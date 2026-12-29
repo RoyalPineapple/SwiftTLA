@@ -34,7 +34,7 @@ struct EffectDeliveryOrderTests {
         // The machine runs the author's method, which records no branch number.
         #expect(yields.count == 2 && yields.allSatisfy { $0.arm == nil })
         try #require(alternatives.count == 2)
-        #expect(alternatives.allSatisfy { $0.state == start.state })
+        #expect(alternatives.allSatisfy { $0.stage == start.stage })
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
         let requests = try alternatives.map { try $0.describeEffects(arrivingAt: $0.snapshot) }
         #expect(requests.map(\.count) == [1, 1])
@@ -84,7 +84,7 @@ struct EffectDeliveryOrderTests {
         #expect(yields.count == 2 && yields.allSatisfy { $0.arm == nil })
         try #require(duplicate.count == 1)
         let destination = duplicate[0].snapshot
-        #expect(duplicate[0].state.count == 7)
+        #expect(duplicate[0].count == 7)
 
         var commands: [Model.Output] = []
         let session = start.connect { command, _ in commands.append(command) }

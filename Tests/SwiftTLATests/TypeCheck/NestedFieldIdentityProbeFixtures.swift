@@ -125,28 +125,18 @@ enum NestedFieldIdentityProbeFixtures {
                         unread: 17, sum: 0, product: 0, quotient: 0, remainder: 0, ready: true, decoy: false,
                         lt: true, le: false, gt: false, ge: false, eq: false, ne: true, inverted: false,
                         either: false, both: true)
-                    precondition(entry.state == initial)
-                    var arithmetic = initial
-                    arithmetic.x = 5
-                    arithmetic.sum = y == 2 ? 11 : 14
-                    arithmetic.product = y == 2 ? -22 : -70
-                    arithmetic.quotient = y == 2 ? -7 : -23
-                    arithmetic.remainder = -1
-                    arithmetic.ready = false
-                    var comparisons = initial
-                    comparisons.lt = false
-                    comparisons.le = y == 5
-                    comparisons.gt = true
-                    comparisons.ge = y == 5
-                    comparisons.eq = true
-                    comparisons.ne = false
-                    comparisons.inverted = y == 2
-                    comparisons.ready = false
-                    var booleans = initial
-                    booleans.either = true
-                    booleans.both = false
-                    booleans.ready = false
-                    try compare(entry, expected: [.combine: arithmetic, .compare: comparisons, .lazy: booleans], state: { $0.state })
+                    precondition(entry == initial)
+                    let arithmetic = SignedNestedIdentity(x: 5, y: y, delta: 3, divisor: 3, zero: 0, unread: 17,
+                        sum: y == 2 ? 11 : 14, product: y == 2 ? -22 : -70, quotient: y == 2 ? -7 : -23, remainder: -1,
+                        ready: false, decoy: false, lt: true, le: false, gt: false, ge: false, eq: false, ne: true,
+                        inverted: false, either: false, both: true)
+                    let comparisons = SignedNestedIdentity(x: 6, y: y, delta: 3, divisor: 3, zero: 0, unread: 17,
+                        sum: 0, product: 0, quotient: 0, remainder: 0, ready: false, decoy: false, lt: false, le: y == 5,
+                        gt: true, ge: y == 5, eq: true, ne: false, inverted: y == 2, either: false, both: true)
+                    let booleans = SignedNestedIdentity(x: 6, y: y, delta: 3, divisor: 3, zero: 0, unread: 17,
+                        sum: 0, product: 0, quotient: 0, remainder: 0, ready: false, decoy: false, lt: true, le: false,
+                        gt: false, ge: false, eq: false, ne: true, inverted: false, either: true, both: false)
+                    try compare(entry, expected: [.combine: arithmetic, .compare: comparisons, .lazy: booleans])
                 }
                 print("signed: two starts, six commits")
             }
@@ -157,24 +147,22 @@ enum NestedFieldIdentityProbeFixtures {
                 for entry in starts {
                     let initial = WideNestedIdentity(x: 6, y: entry.y, unread: 17, maximum: Int.max,
                         sum: 0, ready: true, decoy: false, either: false, both: true)
-                    precondition(entry.state == initial)
-                    var booleans = initial
-                    booleans.either = true
-                    booleans.both = false
-                    booleans.ready = false
-                    try compare(entry, expected: [.lazy: booleans], state: { $0.state })
+                    precondition(entry == initial)
+                    let booleans = WideNestedIdentity(x: 6, y: entry.y, unread: 17, maximum: Int.max,
+                        sum: 0, ready: false, decoy: false, either: true, both: false)
+                    try compare(entry, expected: [.lazy: booleans])
                 }
                 print("wide: two starts, two commits")
             }
 
-            static func compare<Machine: PublicDispatchMachine, State: Equatable>(
-                _ entry: Machine, expected: [Machine.Action: State], state: (Machine) -> State
+            static func compare<Machine: PublicDispatchMachine & Equatable>(
+                _ entry: Machine, expected: [Machine.Action: Machine]
             ) throws {
                 for (label, wanted) in expected {
                     let observed = try entry.successors(for: label).map(\.snapshot)
                     var sent = entry
                     try sent.step(label)
-                    precondition(state(sent) == wanted && observed == [sent.snapshot])
+                    precondition(sent == wanted && observed == [sent.snapshot])
                     let successors = try sent.successors()
                     precondition(successors.isEmpty)
                 }

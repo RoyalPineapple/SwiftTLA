@@ -62,7 +62,7 @@ struct ConfiguredCounterExecutionTests {
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.count == 1)
         let state = try #require(graph.safetyViolations.keys.first)
-        #expect(state.state.value == 3)
+        #expect(state.value == 3)
         #expect(graph.safetyViolations[state] == [.deadlock])
         #expect(try graph.trace(to: state).count == 4)
     }
@@ -93,8 +93,8 @@ struct ConfiguredCounterExecutionTests {
         #expect(throws: GeneratedMachineStateDiagnostic.self) {
             try SymbolicRecordConstructionModel.Configuration(start: .init(value: 9))
         }
-        #expect(firstMachine.state.packet.payload.value == 1)
-        #expect(secondMachine.state.packet.payload.value == 2)
+        #expect(firstMachine.packet.payload.value == 1)
+        #expect(secondMachine.packet.payload.value == 2)
         #expect(firstMachine.hasSameConfiguration(as: sameMachine))
         #expect(!firstMachine.hasSameConfiguration(as: secondMachine))
         let recordMachines = [firstMachine, secondMachine]

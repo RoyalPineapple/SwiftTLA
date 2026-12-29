@@ -34,6 +34,6 @@ struct GeneratedDuplicateSuccessorTests {
         try #require(listed.count == 1)
         #expect(raw.count > 1 && raw.allSatisfy { $0 == listed[0].machine.snapshot })
         #expect(visited == [listed[0].machine.snapshot])
-        #expect(visited[0].state == machine)
+        #expect(visited[0] == machine)
     }
 }

@@ -15,7 +15,7 @@ struct AuthoredClaimTests {
     func authoredTemporal() throws {
         let swift = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
             .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(swift.contains("SwiftTLA._TemporalPredicate<Snapshot>.bind(.always(.state))"))
+        #expect(swift.contains(".bind(.always(.state))"))
         #expect(!swift.contains("_authoredTemporal"))
         #expect(swift.contains("_model.`progress`"))
         #expect(swift.contains("_model.`available`"))
@@ -113,7 +113,7 @@ struct AuthoredClaimTests {
         }
         #expect(counterexample.violations == [.invariant(.BelowThree)])
         #expect(counterexample.trace.map { $0.action } == [nil, .bump, .bump, .bump])
-        #expect(counterexample.trace.map { $0.state.state.count } == [0, 1, 2, 3])
+        #expect(counterexample.trace.map { $0.state.count } == [0, 1, 2, 3])
     }
 
     @Test("A claim reads where the process stands")

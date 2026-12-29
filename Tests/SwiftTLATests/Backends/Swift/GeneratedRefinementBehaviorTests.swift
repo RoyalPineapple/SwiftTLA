@@ -185,7 +185,7 @@ struct GeneratedRefinementBehaviorTests {
         let alternate = try render(false)
         let alternateInitial = try #require(try StutteringRefinementSource.initialMachines(
             configuration: .init(flag: false)).first)
-        #expect(alternateInitial.state.value == 0)
+        #expect(alternateInitial.value == 0)
         var alternateGraph = try ReachabilityGraph(initialMachines: [alternateInitial], maximumStates: 10)
         let alternateFailures = try alternateInitial.refinementFailures(in: &alternateGraph)
         #expect(alternateGraph.transitions.count == graph.transitions.count)

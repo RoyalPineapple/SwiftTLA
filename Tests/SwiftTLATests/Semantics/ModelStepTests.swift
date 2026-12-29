@@ -61,7 +61,7 @@ struct LateChoice {
 extension ModelStepTests {
     @Test func choiceAfterWriteCommitsThePrefixOnce() throws {
         let start = try LateChoice.makeMachine()
-        let expected = Set(try start.successors(for: .roll).map(\.state.value))
+        let expected = Set(try start.successors(for: .roll).map(\.value))
         #expect(expected == [2, 3, 4])
         var model = LateChoice()
         try model.step(.roll)

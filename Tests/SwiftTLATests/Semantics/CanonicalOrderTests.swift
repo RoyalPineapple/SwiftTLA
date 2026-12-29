@@ -22,7 +22,7 @@ struct CanonicalOrderTests {
         for members in Self.instances() {
             let graph = try CheckRequest<StructCanonicalChoice>("choice",
                 configuration: .init(members: members), checking: []).explore(maximumStates: 10)
-            let chosen = graph.transitions.values.flatMap { $0 }.map { $0.target.state.chosen }
+            let chosen = graph.transitions.values.flatMap { $0 }.map { $0.target.chosen }
             #expect(chosen == [3])
         }
     }
@@ -41,6 +41,6 @@ struct CanonicalOrderTests {
 
     private func pickedValue(_ result: NativeSimulationResult<StructCanonicalPick>) -> Int? {
         guard case .inconclusive(let trace, _) = result else { return nil }
-        return trace.last?.state.state.picked
+        return trace.last?.state.picked
     }
 }

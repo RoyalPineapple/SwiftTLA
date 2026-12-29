@@ -30,7 +30,7 @@ struct InPlacePickTests {
     @Test("a refused value is skipped and every allowed value is reached, each a step the check took")
     func refusedValueIsSkipped() throws {
         let start = try BlockedRoll.makeMachine()
-        let checked = Set(try start.successors(for: .roll).map(\.state.value))
+        let checked = Set(try start.successors(for: .roll).map(\.value))
         #expect(checked == [1, 3])
         var taken: Set<Int> = []
         for seed in UInt64(0)..<100 {

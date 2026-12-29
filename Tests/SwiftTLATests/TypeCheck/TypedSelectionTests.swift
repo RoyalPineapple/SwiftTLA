@@ -270,7 +270,7 @@ struct TypedSelectionTests {
 
     @Test("An empty choice in an If condition is an evaluation failure in TLA+")
     func conditionalChoiceConditionFailureHasNoTransition() throws {
-        #expect(try ConditionalChoiceConditionFailure.makeMachine().state.selected == 0)
+        #expect(try ConditionalChoiceConditionFailure.makeMachine().selected == 0)
 
         let turn = try selection(ConditionalChoiceConditionFailure.self)
         #expect(turn.bundle.tla.contains(#"{each \in {TRUE} : FALSE} /= {}"#))
@@ -370,7 +370,7 @@ extension TypedSelectionTests {
     func conditionalSelectionFailureStops() async {
         expectTrap(.choice, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let starts = try ConditionalSelectionFailure.initialMachines()
-            guard var machine = starts.first(where: { $0.state.attempt }) else { return }
+            guard var machine = starts.first(where: { $0.attempt }) else { return }
             try atTrap { try machine.step(.select) }
         })
     }

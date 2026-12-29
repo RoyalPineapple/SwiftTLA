@@ -21,7 +21,7 @@ struct GuardedStepExecutionTests {
     func heldReturnsKeepEachFamilyFrameSeparate(_ node: GuardedProcesses.Node) throws {
         typealias Worker = GuardedProcesses
         var native = try #require(try Worker.initialMachines().first {
-            $0.state.entryReady == 1 && $0.state.bodyReady == 1
+            $0.entryReady == 1 && $0.bodyReady == 1
         })
         var held = try native._systemModelForStep()
         let sibling: Worker.Node = node == .first ? .second : .first
@@ -51,7 +51,7 @@ struct GuardedStepExecutionTests {
         func take(_ action: Worker.Action, pick: Int? = nil, to pc: String, _ siblingPC: String, _ value: Int) throws {
             let moved = try attempt(action, pick: pick, on: &held)
             #expect(moved)
-            native = try #require(try native.successors(for: action).first { $0.state.value == value })
+            native = try #require(try native.successors(for: action).first { $0.value == value })
             try check(pc, siblingPC, value)
         }
 
@@ -241,11 +241,11 @@ struct GuardedStepExecutionTests {
         arguments: [0, 1], [0, 1])
     func guardsProcessAndProcedure(entryReady: Int, bodyReady: Int) throws {
         let initial = try #require(try GuardedProcesses.initialMachines().first {
-            $0.state.entryReady == entryReady && $0.state.bodyReady == bodyReady
+            $0.entryReady == entryReady && $0.bodyReady == bodyReady
         })
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 100)
         #expect(graph.deadlockedStates.isEmpty == (entryReady == 1 && bodyReady == 1))
-        #expect(graph.transitions.keys.filter { $0.state.value == 0 }.count == 1)
+        #expect(graph.transitions.keys.filter { $0.value == 0 }.count == 1)
         for node in GuardedProcesses.Node.allCases {
             var machine = initial
             let enter = GuardedProcesses.Action.enter(process: node)
@@ -285,7 +285,7 @@ struct GuardedStepExecutionTests {
             let before = machine.snapshot
             let successors = try machine.successors(for: body)
             #expect(try machine.isEnabled(body) == (bodyReady == 1))
-            #expect(Set(successors.map { $0.state.value }) == (bodyReady == 1 ? [1, 2] : []))
+            #expect(Set(successors.map { $0.value }) == (bodyReady == 1 ? [1, 2] : []))
             #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor(reason: "divisor > 0 && bodyReady == 1 does not hold")) {
                 try machine._step(body)
             }
@@ -347,7 +347,7 @@ struct GuardedStepExecutionTests {
         let initial = machine.snapshot
         let successors = try machine.successors(for: .choose)
         #expect(try machine.isEnabled(.choose) == (ready == 1))
-        #expect(Set(successors.map { $0.state.value }) == (ready == 1 ? [1, 2] : []))
+        #expect(Set(successors.map { $0.value }) == (ready == 1 ? [1, 2] : []))
         var visited: [GuardedAlgorithm.Identity] = []
         #expect(try machine.visitSuccessors(for: .choose) {
             visited.append($0.snapshot)
@@ -376,7 +376,7 @@ struct GuardedStepExecutionTests {
     @Test("A step guard that can overflow commits when it holds and keeps the exported evaluation check")
     func guardOverflowKeepsEvaluationCheck() throws {
         var successful = try CheckedGuardOverflow.makeMachine(.init(count: 1))
-        let transitionBefore = successful.state
+        let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 1 && successful.count == 0)
 

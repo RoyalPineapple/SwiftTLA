@@ -88,7 +88,7 @@ struct ConditionalScalarStepTests {
                     case .next(let after):
                         #expect(try machine.successors(for: action).count == 1)
                         try sent.step(action)
-                        let state = sent.state
+                        let state = sent
                         #expect(PlainScan(cursor: state.cursor, total: state.total, bound: state.bound,
                             parked: state.parked, label: after.label) == after)
                         #expect(try machine.successors(for: action).first?.snapshot == sent.snapshot)
