@@ -34,8 +34,8 @@ check_record() {
 }
 check_record
 check_record --check
-grep -Fq 'LeftCounter.Counter:' "$record"
-grep -Fq 'RightCounter.Counter:' "$record"
+grep -Fq '(("LeftCounter.Counter",' "$record"
+grep -Fq '(("RightCounter.Counter",' "$record"
 printf '\n// stale\n' >> "$record"
 cp "$record" "$scratch/stale"
 if check_record --check > "$scratch/diagnostic" 2>&1; then
