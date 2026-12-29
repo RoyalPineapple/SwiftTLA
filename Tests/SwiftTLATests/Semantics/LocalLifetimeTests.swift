@@ -318,7 +318,7 @@ struct LocalLifetimeTests {
         let b = try server.reserve(2, for: second, route: 8)
         try driver.post(.take, ticket: a.address.ticket)
         try driver.post(.take, ticket: b.address.ticket)
-        let held = try driver.inbox.current()
+        let held = try #require(driver.inbox.pending.first)
         server.close()
         driver.close()
         #expect(!server.calls.reusable && !driver.reusable)
