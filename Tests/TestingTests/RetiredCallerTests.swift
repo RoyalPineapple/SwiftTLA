@@ -96,6 +96,8 @@ struct RetiredCallerTests {
         }
         let oldReply = try #require(messages(machine, replies: true).first)
         #expect(oldReply.lease == original)
+        #expect(machine.snapshot.leases.completion(original) == sent)
+        #expect(machine.snapshot.leases.completion(current) == nil)
         #expect(oldReply.address?.retired == true)
         #expect(try oldReply.value(as: Bool.self))
         #expect(messages(machine, replies: false).first?.address == live)
@@ -125,6 +127,7 @@ struct RetiredCallerTests {
             self.messages($0, replies: true).isEmpty && self.messages($0, replies: false).first?.address == live
         }
         #expect(machine.snapshot.leases.disposition(original) == .invalid)
+        #expect(machine.snapshot.leases.completion(original) == nil)
         #expect(machine.snapshot.leases.disposition(current) == .resume)
         #expect(try caller(machine, id: id).snapshot == waiting)
         #expect(try !caller(machine, id: id)._systemModel().answered)

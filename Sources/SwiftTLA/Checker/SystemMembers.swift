@@ -527,7 +527,7 @@ extension SystemSpecification {
                         guard !overflow else { throw SystemMachineError.exceededQueueBound }
                         request.lease = try leases.reserve(address, on: wire.endpoint, through: boxes, capacity: slots)
                     } else {
-                        try leases.check(request, on: wire.endpoint)
+                        try leases.complete(request, on: wire.endpoint)
                     }
                 }
                 request.copyNumber = nil
