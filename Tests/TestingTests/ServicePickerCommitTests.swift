@@ -30,6 +30,36 @@ struct ServicePickerCommitTests {
         }
     }
 
+    @Test func aFailedTurnCannotSpendItsReplyOnTheNextBinding() throws {
+        enum Failure: Error { case afterRead }
+        let calls = ServiceCalls()
+        #expect(throws: Refusal.self) { try calls.answer(site: "first") { _ in 7 } }
+        let question = try #require(calls.takeQuestions().first)
+        try #require(calls.give(7, for: question))
+        var run = _ModelRun(model: ReplyTurn())
+        var committed = 0
+        var publications = 0
+        do {
+            _ = try run.drive(guarded: true, committed: &committed, services: calls,
+                              take: { _, _ in
+                                  let answer = try calls.answer(site: "first") { _ in 7 }
+                                  #expect(answer == 7)
+                                  throw Failure.afterRead
+                              }, publish: { _ in publications += 1 }, settle: { _, _ in })
+            Issue.record("The failed turn returned")
+        } catch Failure.afterRead {}
+        #expect(committed == 0 && publications == 0)
+
+        // The next binding uses the same position, without reading the first reply.
+        let accepted = try run.drive(guarded: true, committed: &committed, services: calls,
+                                     take: { _, _ in publications == 0 },
+                                     publish: { _ in publications += 1 }, settle: { _, _ in })
+        #expect(accepted && committed == 1 && publications == 1)
+        let retained = try calls.answer(site: "first") { _ in 7 }
+        #expect(retained == 7)
+        #expect(calls.takeQuestions().isEmpty)
+    }
+
     @Test(arguments: [false, true])
     func aTrialPublishesItsDrawExactlyWhenTheRunConsumesAnAnswer(_ answered: Bool) throws {
         let calls = ServiceCalls()
