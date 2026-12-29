@@ -477,6 +477,7 @@ package enum Sampling {
                 // until a real endpoint needs it, keeping projection faults in order.
                 var matches = Array(repeating: false, count: fairness.count - firstMatch - 1)
                 func inspect(_ successor: Machine.Identity, _ ordinal: Int) throws -> Bool {
+                    var needsAnother = false
                     for index in firstMatch..<fairness.count where !enabled[index] {
                         let condition = fairness[index]
                         if ordinal == 1 && index > firstMatch {
@@ -488,12 +489,14 @@ package enum Sampling {
                         }
                         let takes = try Machine.projectedFairMove(condition, from: sample.machine.snapshot, to: successor)
                         enabled[index] = takes
+                        if !takes { needsAnother = true }
                         if let chosen {
                             if ordinal == chosen { progress[index] = .observed(takes) }
                             if ordinal < chosen && takes { progress[index] = .matched }
                         }
                     }
-                    return !enabled.allSatisfy { $0 }
+                    // A promise for another action cannot demand a later arm of this one.
+                    return needsAnother
                 }
                 try visit.endpoints(slot, configurationSource: first, inspect)
                 if enabled.allSatisfy({ $0 }) { break }

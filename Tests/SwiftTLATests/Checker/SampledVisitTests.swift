@@ -9,7 +9,7 @@ private struct SampledOrder: StateMachine {
     typealias Snapshot = Int
     enum Fault: Error, Equatable { case unexpected, rejected }
 
-    enum Schedule: Equatable { case single, cycle, duplicateSlots }
+    enum Schedule: Equatable { case single, cycle, duplicateSlots, terminal }
     var schedule: Schedule = .single
     var snapshot = 0
     let actions: [Action]
@@ -48,7 +48,10 @@ private struct SampledOrder: StateMachine {
         }
         return claims
     }
-    func actionCandidates() throws -> [Action] { snapshot == 0 || schedule == .cycle ? actions : [] }
+    func actionCandidates() throws -> [Action] {
+        if schedule == .terminal && snapshot == 1 { return [.advance, .finish] }
+        return snapshot == 0 || schedule == .cycle ? actions : []
+    }
     func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let requested = try selected.map { [$0] } ?? actionCandidates()
         for action in requested {
@@ -56,6 +59,21 @@ private struct SampledOrder: StateMachine {
             let event = visits.withLock { log in
                 log.append(action)
                 return log.count
+            }
+            if schedule == .terminal && snapshot == 1 {
+                // A silent success, then a move, then a fault if this slot is still needed.
+                if action == .advance {
+                    guard try visit(.step(.init(action: action, successor: self))) else { return }
+                    visits.withLock { $0.append(action) }
+                }
+                var next = self
+                next.snapshot = action == .advance ? 2 : 3
+                guard try visit(.step(.init(action: action, successor: next))) else { return }
+                if action == .advance {
+                    visits.withLock { $0.append(action) }
+                    throw Fault.rejected
+                }
+                continue
             }
             guard action == .advance else { throw Fault.rejected }
             if schedule == .duplicateSlots && event == 1 { continue }
@@ -122,6 +140,31 @@ struct SampledVisitTests {
         }
         #expect(start.visits.withLock { $0 } == (required ? [.advance, .reject] : [.advance]))
         #expect(matched.withLock { $0 } == [1, 3, 4])
+    }
+
+    @Test("Terminal fairness demands additional occurrences only for matching scopes", arguments: [false, true])
+    func terminalWitness(shared: Bool) throws {
+        let start = SampledOrder(schedule: .terminal, actions: [.advance])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("advance", false, { $0 == .advance }, nil),
+            ("finish", true, { $0 == .finish || shared }, { _, target in target == 3 })
+        ]
+        var generator = FirstCandidateGenerator()
+        do {
+            let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+                checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+                fairness: promises, using: &generator)
+            guard case .inconclusive(let trace, .maximumDepth) = result else {
+                Issue.record("Fairness-only moves must stay outside the sample")
+                return
+            }
+            #expect(!shared)
+            #expect(trace.map(\.state) == [0, 1])
+        } catch SampledOrder.Fault.rejected {
+            #expect(shared)
+        }
+        let last: SampledOrder.Action = shared ? .advance : .finish
+        #expect(start.visits.withLock { $0 } == [.advance, .advance, .advance, last])
     }
 
     @Test("Equal labels still name distinct bindings; a refused slot is not evaluated again")
