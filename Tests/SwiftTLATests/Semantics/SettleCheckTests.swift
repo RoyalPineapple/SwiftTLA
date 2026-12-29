@@ -237,11 +237,34 @@ struct SettleCheckTests {
         let selected = try #require(actor.selection)
         #expect(selected.sources.map { evidence.machine(at: $0).count } == [0, 1, 2])
         #expect(selected.sources.map { evidence.machine(at: $0).pokes } == [0, 0, 0])
+        #expect(selected.sources.allSatisfy { evidence.sources[$0].activity == .busy })
         #expect(actor.leavesScope)
         guard case .noBound = try actor.verdict() else {
             Issue.record("A constrained-out inside step must not establish settling")
             return
         }
+    }
+
+    @Test("Supplemental actor slots retain both constraint outcomes across changes of root")
+    func supplementalPermissions() throws {
+        typealias Machine = HolderAdmission.Interleaving
+        let start = try Machine.makeMachine()
+        var evidence = RunEvidence<Machine>()
+        let root = try #require(evidence.permitted(start))
+        let first = try CheckerRun.actor(from: [root], maximumStates: 2, evidence: &evidence)
+        #expect(first.graph.targets == [2])
+        let selected = try #require(first.selection)
+        #expect(selected.sources.count == 2)
+        let raised = try #require(selected.sources.last)
+        #expect(try evidence.machine(at: raised)._liveState.latch.raised)
+        let moves = evidence.sources[root].turns.compactMap { evidence.move(at: $0) }
+        #expect(moves.map(\.action) == [.touch, .flip])
+        #expect(moves.map(\.permitted) == [false, true])
+        #expect(evidence.sources[raised].turns.map { evidence.move(at: $0)?.permitted } == [false, false])
+        let later = try CheckerRun.actor(from: [raised], maximumStates: 1, evidence: &evidence)
+        #expect(later.graph.count == 1 && later.graph.targets.isEmpty)
+        #expect(!later.leavesScope)
+        #expect(evidence.turns.count == 4)
     }
 
     @Test("A VIEW self-edge asks for the missing concrete suffix, keeping every physical turn")
