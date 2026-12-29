@@ -84,16 +84,17 @@ public struct CheckMacro: ExpressionMacro {
         #endif
         let receipt = parameter("receipt")
         let projection = parameter("projection")
+        let subject = parameter("subject")
         let replayArguments = configuration.map { ", " + $0 } ?? ""
         let selectRoot = copies == nil
-            ? "{ \(projection) in try \(model).Subject._recordedInitial(\(projection)\(replayArguments)) }"
-            : "{ _ in nil as \(model).Subject? }"
+            ? "{ \(subject), \(projection) in try \(subject)._recordedInitial(\(projection)\(replayArguments)) }"
+            : "{ _, _ in nil }"
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
         let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), "
             + "fairness: \(fairness), maximumStates: \(limit), "
-            + "{ try \(model).Subject.initialMachines(\(setup)) }"
+            + "{ try \(model)._checkerSubject.initialMachines(\(setup)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
@@ -102,7 +103,7 @@ public struct CheckMacro: ExpressionMacro {
         let replayParameters = signature(["\(receipt) = \(receipt) as String"] + (copies == nil ? captures : []))
         let replay = """
         return await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {\(replayParameters)
-            SwiftTLATesting._replayDiscovery(\(receipt)) \(selectRoot)
+            SwiftTLATesting._replayDiscovery(\(receipt), for: \(model)._checkerSubject) \(selectRoot)
         }
         """
         #else
@@ -110,7 +111,7 @@ public struct CheckMacro: ExpressionMacro {
         return await SwiftTLATesting._withReplayReceipt(\(receipt)) {
             await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {
                 let \(receipt) = SwiftTLATesting._readReplayReceipt()
-                SwiftTLATesting._replayDiscovery(\(receipt)) \(selectRoot)
+                SwiftTLATesting._replayDiscovery(\(receipt), for: \(model)._checkerSubject) \(selectRoot)
             }
         }
         """
