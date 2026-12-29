@@ -125,6 +125,7 @@ protocol LinkedProvider: Sendable {
     func verify(_ turns: [RecordedTurn], property: Int?) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
+    func ownerFields() throws -> [TLARecord.Field]
     var comparisonTypes: [any SystemMemberMachine.Type] { get }
     func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord]
 }
@@ -210,12 +211,16 @@ extension SystemMachine {
         return types
     }
 
-    func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord] {
-        let members = Spec.members
+    func ownerFields() throws -> [TLARecord.Field] {
         let model = try Self.model(at: snapshot, observing: false)
-        let fields = try Spec._ownerProjection(model, exported: false).entries.map {
+        return try Spec._ownerProjection(model, exported: false).entries.map {
             TLARecord.Field($0.token.description, $0.value)
         }
+    }
+
+    func comparisonRecords(_ plan: LinkedSearch) throws -> [TLARecord] {
+        let members = Spec.members
+        let fields = try ownerFields()
         var rows = [fields]
         for (index, member) in members.enumerated() {
             let variants = try plan.alternatives(at: index, key: snapshot.members[index])
