@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACompilerSupport
 
 /// The compiler's passes, in the order they run. `Documentation/Compiler.md` draws the same pipeline.
 ///
@@ -25,9 +26,11 @@ package enum Pipeline {
     }
 
     static func typedIR(_ inputs: CompiledTypeInputs) throws -> IRProgram {
-        var checker = try TypeChecker(inputs: inputs)
-        let checked = try checker.checkProgram()
-        return try IRProgram(sealing: specialize(checked, inputs: inputs))
+        try AuthoredSwiftSource.withCompilerStack {
+            var checker = try TypeChecker(inputs: inputs)
+            let checked = try checker.checkProgram()
+            return try IRProgram(sealing: specialize(checked, inputs: inputs))
+        }
     }
 }
 
