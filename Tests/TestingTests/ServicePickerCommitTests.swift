@@ -16,7 +16,7 @@ struct ServicePickerCommitTests {
         func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) { try visit(.read) }
         static func _sends(_ turn: Turn) -> LinkSlots { .none }
         static func _sends(_ input: Input) -> LinkSlots { .none }
-        mutating func _apply(_ input: Input) -> Bool { false }
+        mutating func _apply(_ input: Input, admitted _: Bool) -> Bool { false }
 
         mutating func _take(_ turn: Turn) -> Bool {
             // A missing answer refuses after the draw. A supplied answer

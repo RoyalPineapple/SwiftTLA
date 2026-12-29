@@ -36,7 +36,6 @@ extension SwiftBackend {
             public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool) throws -> Swift.Bool {
                 try _SwiftTLASystem._take(turn, on: &self, includeStutters: includeStutters)
             }
-            public mutating func _apply(_ input: _Input) -> Swift.Bool { _apply(input, admitted: false) }
             public mutating func _apply(_ input: _Input, admitted: Swift.Bool) -> Swift.Bool {
                 _SwiftTLASystem._apply(input, on: &self, admitted: admitted)
             }

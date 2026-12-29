@@ -1849,10 +1849,6 @@ extension SwiftBackend {
                 \(take)
             }
             @_documentation(visibility: internal)
-            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _apply(_input, admitted: false)
-            }
-            @_documentation(visibility: internal)
             public mutating func _apply(_ _input: _Input, admitted _admitted: \(nativeBoolType)) -> \(nativeBoolType) {
                 \(cases.apply)
             }
@@ -2085,7 +2081,7 @@ extension SwiftBackend {
                 }
             }
             @_documentation(visibility: internal)
-            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            public mutating func _apply(_ _input: _Input, admitted _: Swift.Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _sent: [SwiftTLA._LinkedHolding.Sent]?
                 switch _input {
                 case ._action(let _action):

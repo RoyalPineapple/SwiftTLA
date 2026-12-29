@@ -300,7 +300,7 @@ private struct CountedTree: _LinkedComposable {
     static func _sends(_ input: Int) -> LinkSlots { .none }
     static func _linkedName(_ input: Int) -> String { String(input) }
     func _visitLinkedInputs(_: (Int) throws -> Void) throws {}
-    mutating func _apply(_: Int) -> Bool { false }
+    mutating func _apply(_: Int, admitted _: Bool) -> Bool { false }
 }
 
 private enum Polling: SystemSpecification {

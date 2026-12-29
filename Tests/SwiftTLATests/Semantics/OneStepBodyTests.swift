@@ -211,7 +211,7 @@ struct OneStepBodyTests {
             }
         }.get()
         let machine = try await MachineFunctions(file: expanded)
-        let apply = try #require(machine.functions["_heldApply"])
+        let apply = try #require(machine.functions["_apply"])
         let turn = try #require(machine.functions["_authoredTurn"])
         #expect(MachineFunctions.count(apply, "_stepInput", on: "Checkout") == 1)
         #expect(MachineFunctions.count(turn, "_pickInPlace", on: "SwiftTLA") > 0)
@@ -256,7 +256,7 @@ struct OneStepBodyTests {
         let machine = try await MachineFunctions(file: expanded)
         let take = try #require(machine.functions["_heldTake"])
         let turn = try #require(machine.functions["_authoredTurn"])
-        let apply = try #require(machine.functions["_heldApply"])
+        let apply = try #require(machine.functions["_apply"])
         #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
         #expect(MachineFunctions.count(turn, "_withAuthoredEnablednessInPlace", on: "SwiftTLA") == 1)
         #expect(MachineFunctions.count(turn, "isEnabled", on: "_start") == 1)
@@ -365,12 +365,12 @@ struct OneStepBodyTests {
         let expanded = try expand(early, in: valid)
         try #require(valid.diagnostics.isEmpty, "\(valid.diagnostics.map(\.message))")
         let machine = try await MachineFunctions(file: expanded)
-        #expect(machine.functions["_heldApply"] != nil)
+        #expect(machine.functions["_apply"] != nil)
 
         let invalid = BasicMacroExpansionContext()
         let refused = try? expand(late, in: invalid)
         #expect(invalid.diagnostics.contains { $0.message.contains(reason) })
-        #expect(refused?.contains("func _heldApply(") != true)
+        #expect(refused?.contains("func _apply(") != true)
     }
 
     @Test("A claim using a linked helper preserves in-place turns and rejects a refusal after a write")

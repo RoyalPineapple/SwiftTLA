@@ -11,9 +11,9 @@ struct EnabledInPlaceTests {
         #expect(try model.isEnabled(.open))
         #expect(try !Machine._heldTake(turn, on: &model))
         #expect(!model.ready && model.count == 0)
-        #expect(Machine._heldApply(.open, on: &model))
+        #expect(model._apply(.open))
         #expect(try !model.isEnabled(.open))
-        #expect(!Machine._heldApply(.open, on: &model))
+        #expect(!model._apply(.open))
         #expect(try Machine._heldTake(turn, on: &model))
         #expect(model.ready && model.count == 1)
         #expect(try Machine._heldTake(turn, on: &model))
@@ -24,10 +24,10 @@ struct EnabledInPlaceTests {
     /// The input runs on the struct: refused while `open` could still run, taken once it cannot.
     @Test func inputAsksTheStruct() {
         var model = AsksAboutOpening()
-        #expect(!AsksAboutOpening._heldApply(.step, on: &model))
+        #expect(!model._apply(.step))
         #expect(model.count == 0)
-        #expect(AsksAboutOpening._heldApply(.open, on: &model))
-        #expect(AsksAboutOpening._heldApply(.step, on: &model))
+        #expect(model._apply(.open))
+        #expect(model._apply(.step))
         #expect(model.count == 1)
     }
 

@@ -920,7 +920,7 @@ extension ModelExpansion {
     /// The one model protocol (`_LinkedModel`) on a model without members: its inputs are its machine's actions, its
     /// turns its process turns, numbered as the machine numbers them (`_heldTurns`), and what it says is its own
     /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
-    /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
+    /// runtime takes it (`_heldTake`, `_apply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult, compiled: MacroCompilation) throws -> [String]? {
         // Assumption-only declarations have settings to check, but no stored member to project.
@@ -1010,16 +1010,6 @@ extension ModelExpansion {
             """
             public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag)) throws -> \(flag) {
                 try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
-            }
-            """,
-            """
-            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _apply(_input, admitted: false)
-            }
-            """,
-            """
-            public mutating func _apply(_ _input: _Input, admitted _admitted: \(flag)) -> \(flag) {
-                Self._heldApply(_input, on: &self, admitted: _admitted)
             }
             """,
             projection,

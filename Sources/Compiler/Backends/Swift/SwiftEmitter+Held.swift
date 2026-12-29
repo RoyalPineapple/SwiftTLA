@@ -320,26 +320,6 @@ extension SwiftEmitter {
         asksEnabledness(action) ? enablednessAtEntry(body, onHeldMachine: true) : body
     }
 
-    /// Hosts without a value-step surface still bind the checked operation to
-    /// the author's method. A refused binding never commits its candidate.
-    private func heldInputs() -> [String] {
-        let authored = model.surface.authoredStruct
-        return model.inputActions.map { action, method in
-            let values = action.bindings.filter(\.isPublic).indices.map { "_\($0)" }
-            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
-            let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            let direct = authored?.inPlaceSteps.contains(method.name) == true
-            let isolated = !direct && authored?.pickingSteps.contains(method.name) != true
-            let receiver = isolated ? "_candidate" : "_model"
-            let invoke = "\(receiver).`\(method.name)`(\(arguments.joined(separator: ", ")))"
-            let call = returnsValue(method.name) ? "_ = try SwiftTLA._authoredResult(\(invoke))" : "try SwiftTLA._authoredStep(\(invoke))"
-            let body = isolated ? "var _candidate = _model\n\(call)\n_model = _candidate" : call
-            let take = direct ? call : "try SwiftTLA._pickInPlace { \(body) }"
-            let step = heldCall(take, action: action.compiledAction)
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n\(step)\nreturn true\n}"
-        }
-    }
-
     /// The scheduling site is fixed even when no family member is currently bound.
     /// Both a held leaf and a holder dispatch the chosen binding on the authored value.
     func heldTurnSource(turns: Int) -> String {
@@ -371,25 +351,16 @@ extension SwiftEmitter {
         let type = model.typeName
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
-        let admitted = "guard _admitted || \(admissionOwner)._admits(_input, on: _model) else { return false }\n"
         let apply: String
-        if model.api.actions.isEmpty {
-            apply = uninhabited ? "" : "false"
-        } else if model.inputActions.isEmpty {
-            apply = "false"
-        } else if model.surface.emitsValueStep {
-            apply = admitted + """
-                guard let _request = \(type)._stepInput(_input) else { return false }
-                return SwiftTLA._stepInPlace {
-                    _ = try _model._performStep(_request)
-                    return true
-                } == true
-                """
+        if model.inputActions.isEmpty {
+            apply = model.api.actions.isEmpty && uninhabited ? "" : "return false"
         } else {
-            apply = admitted + """
+            apply = """
+                guard _admitted || Self._admits(_input, on: self),
+                      let _request = \(type)._stepInput(_input) else { return false }
                 return SwiftTLA._stepInPlace {
-                    \(heldInputs().joined(separator: "\n"))
-                    return false
+                    _ = try _performStep(_request)
+                    return true
                 } == true
                 """
         }
@@ -435,14 +406,17 @@ extension SwiftEmitter {
                                          \(unmoved)deliver: _deliver)
             }
             """ : ""
+        let dispatch = model.surface.emitsValueStep ? """
+            @_documentation(visibility: internal)
+            public mutating func _apply(_ _input: Action, admitted _admitted: \(flag)) -> \(flag) {
+                \(apply)
+            }
+            """ : ""
         return """
             \(running)
             \(projection)
             \(heldTurnSource(turns: turns))
-            @_documentation(visibility: internal)
-            public static func _heldApply(_ _input: Action, on _model: inout \(type), admitted _admitted: \(flag) = false) -> \(flag) {
-                \(apply)
-            }
+            \(dispatch)
             """
     }
 }

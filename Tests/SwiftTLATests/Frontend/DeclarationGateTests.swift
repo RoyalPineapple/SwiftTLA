@@ -501,29 +501,3 @@ extension DeclarationGateTests {
         #expect(checked.inPlaceSteps == ["begin"])
     }
 }
-
-extension DeclarationGateTests {
-    @Test("An in-place-only input model can dispatch or refuse without a machine step")
-    func completeHeldInputs() throws {
-        let source = """
-            @TLAModel struct Window {
-                private(set) var value = 0
-                @Action mutating func clear() { value = 0 }
-                @Action mutating func write(@In(1...2) slot: Int) throws {
-                    try #when(value == 0)
-                    value = slot
-                }
-            }
-            """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
-        // Engine sources with linked helpers lack the isolated value-step surface.
-        var surface = compilation.surface
-        surface.emitsValueStep = false
-        let machine = try MacroCompilation(program: compilation.program, surface: surface)
-        var emitter = SwiftEmitter(model: machine)
-        let methods = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }.map { $0.name.text }
-        try #require(methods.contains("_heldApply"))
-        #expect(!methods.contains("_heldStep"))
-    }
-}

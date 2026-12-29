@@ -61,10 +61,10 @@ extension GlobalFreezePolicyModelTests {
             changed: [true, false], containsGoal: [true, true])
         let machine = try GlobalFreezePolicy.makeMachine(configuration: config)
         var value = try machine._systemModel()
-        let ran = GlobalFreezePolicy._heldApply(.decide, on: &value)
+        let ran = value._apply(.decide)
         #expect(ran)
         #expect(value.result == [2, 1])
-        let repeated = GlobalFreezePolicy._heldApply(.decide, on: &value)
+        let repeated = value._apply(.decide)
         #expect(!repeated)
         #expect(value.result == [2, 1])
     }

@@ -34,8 +34,6 @@ public protocol _LinkedModel: Sendable {
     mutating func _take(_ turn: _Turn) -> Bool
     /// Checking retains a legal silent self-loop as an outcome of its binding.
     mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool
-    /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
-    mutating func _apply(_ input: _Input) -> Bool
     /// The actor has checked the domain on this same state before entering the run.
     mutating func _apply(_ input: _Input, admitted: Bool) -> Bool
     /// Whether a silent turn left every stored field, including nested members, unchanged.
@@ -54,7 +52,7 @@ extension _LinkedModel {
     /// Linked-only and hand-written conformances have no separate outcome filter.
     public mutating func _take(_ turn: _Turn, includeStutters _: Bool) -> Bool { _take(turn) }
 
-    public mutating func _apply(_ input: _Input, admitted: Bool) -> Bool { _apply(input) }
+    public mutating func _apply(_ input: _Input) -> Bool { _apply(input, admitted: false) }
 
     /// A model takes its actions between any of its turns unless it says otherwise.
     @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }

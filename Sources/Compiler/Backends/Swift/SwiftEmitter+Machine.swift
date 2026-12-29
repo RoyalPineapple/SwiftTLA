@@ -588,7 +588,7 @@ extension SwiftEmitter {
                 """))
             }
             declarations.append(DeclSyntax(stringLiteral: """
-            /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+            /// Selects a checked action or process turn using `generator` for its random choices.
             public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
                 throws {
                 try SwiftTLA._pickingChoices(using: &generator) { try _step(action) }
@@ -2103,7 +2103,7 @@ extension SwiftEmitter {
         expressionFragments = fragments
         defer { expressionFragments = nil }
         var visitorCases: [String] = []
-        // The in-place input (`_heldApply`, a holder's `_apply`) calls the author's method with the sent arguments, so it
+        // The in-place input (`_apply`) calls the author's method with the sent arguments, so it
         // asks the same `@In` membership as the visitor first: the app takes no input the check would refuse.
         var admitCases: [String] = []
         var replyCases: [String] = []
