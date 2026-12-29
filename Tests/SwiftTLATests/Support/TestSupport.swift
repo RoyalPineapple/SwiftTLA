@@ -126,7 +126,6 @@ func benchmarkSeed() -> Int {
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
                                   run: Bool = true,
-                                  linkedLibrary: (module: String, plugin: String)? = nil,
                                   benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
     if (recordBuild != nil || benchmark != nil), externalConsumerScratch == nil {
@@ -147,7 +146,7 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
+        packageInternal: packageInternal, run: run,
         benchmark: benchmark, recordBuild: recordBuild)
 }
 
@@ -193,7 +192,7 @@ func runGateOnly(files: [(name: String, source: String)]) throws -> (status: Int
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
     packageInternal: Bool, run: Bool,
-    arguments: [String] = [], linkedLibrary: (module: String, plugin: String)? = nil,
+    arguments: [String] = [],
     benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
@@ -207,20 +206,18 @@ private func compileAgainstTestProducts(
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         let linksSwiftTLA = benchmark?.linksSwiftTLA != false
-        var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
+        let names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
                      "SwiftTLAFormalStrings", "TLAPlusSyntaxBuilder", "TLAPlusParserDiagnostics",
                      "TLAPlusBasicFormat", "TLAPlusDiagnostics",
                      "TLAPlusParser", "TLAPlusSyntax", "Crypto"] : []
         #if os(Linux)
-        if linksSwiftTLA { names.append("CryptoBoringWrapper") }
+        let objectModules = linksSwiftTLA ? names + ["CryptoBoringWrapper"] : []
+        #else
+        let objectModules = names
         #endif
-        var plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
+        let plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
             ? ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"] : []
-        if let linkedLibrary {
-            names.append(linkedLibrary.module)
-            plugins.append(linkedLibrary.plugin)
-        }
-        let swiftLinkInputs = try names.flatMap {
+        let swiftLinkInputs = try objectModules.flatMap {
             try externalConsumerObjects($0, products: products, usesSwift: true)
         }
         let pluginArguments = try plugins.flatMap { name in
