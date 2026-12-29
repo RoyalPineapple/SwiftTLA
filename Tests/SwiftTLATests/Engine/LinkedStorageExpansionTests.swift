@@ -7,6 +7,37 @@ import Testing
 
 @Suite("Linked doors in generated Swift")
 struct LinkedStorageExpansionTests {
+    @Test("The target binding exposes a parseable async interface for result-bearing inputs")
+    func boundReplyInterface() throws {
+        let helpers = "@TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }"
+        let model = """
+            @TLAModel struct Meter {
+                private(set) var number = 0
+                @Action mutating func set(@In(0...2) to amount: Int) -> Int {
+                    number = Math.twice(amount)
+                    return number
+                }
+                @Action mutating func reset() { number = 0 }
+            }
+            """
+        let checked = Gate.check(sources: [("Math.swift", helpers), ("Meter.swift", model)])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let source = try MacroExpansionHost.importedMembers(checked.importedModels, module: "Fixtures",
+            libraries: [:], siblings: [Parser.parse(source: helpers), Parser.parse(source: model)])
+        let file = Parser.parse(source: source)
+        try #require(!file.hasError)
+        let interfaces = file.statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
+            .flatMap { $0.memberBlock.members }.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
+        let operations = try #require(interfaces.first { $0.name.text == "_LinkedOperations" })
+        let methods = operations.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        try #require(methods.map(\.name.text) == ["set"])
+        let signature = methods[0].signature
+        #expect(signature.parameterClause.parameters.map(\.firstName.text) == ["to"])
+        #expect(signature.effectSpecifiers?.asyncSpecifier != nil)
+        #expect(signature.effectSpecifiers?.throwsClause != nil)
+        #expect(signature.returnClause?.type.trimmedDescription == "Int")
+    }
+
     private func expand(_ source: String, with children: [String] = []) throws -> StructDeclSyntax {
         let context = BasicMacroExpansionContext()
         let model = Parser.parse(source: source)
