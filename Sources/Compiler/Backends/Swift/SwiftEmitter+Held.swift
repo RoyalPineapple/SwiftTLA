@@ -444,12 +444,11 @@ extension SwiftEmitter {
             public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,
                                                  admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                                  everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                                 guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                                  schedule _schedule: inout SwiftTLA._TurnOrder,
                                                  deliver _deliver: ([Output], Self) throws -> Void) throws {
                 let _loaded = self
-                \(release)try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                \(release)try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep,
                                          committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: { \(store) },
                                          \(unmoved)deliver: _deliver)
             }
