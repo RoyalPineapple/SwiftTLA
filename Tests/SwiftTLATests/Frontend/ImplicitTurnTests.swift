@@ -17,9 +17,18 @@ struct ImplicitTurnTests {
             #expect(edge.target.reserved && edge.target.answered)
             #expect((edge.target == source) == source.answered)
         }
-        let live = try #require(try start._liveInsideOutcomes(1).first)
-        #expect(live.machine.reserved && live.machine.answered)
-        #expect(try live.machine._liveInsideOutcomes(1).isEmpty)
+        var live = start
+        var committed = 0
+        try MachineRun.run(&live, input: nil, committed: &committed, everyStep: true) { _, step in
+            #expect(step.reserved && step.answered)
+        }
+        #expect(committed == 1)
+        #expect(live.reserved && live.answered)
+        var resumed = 0
+        try MachineRun.run(&live, input: nil, committed: &resumed, everyStep: true) { _, _ in
+            Issue.record("Resuming a completed reservation committed another step")
+        }
+        #expect(resumed == 0)
     }
 
     @Test func aNamedStepKeepsBothBoundariesAndTheExactSavedValue() throws {
@@ -100,10 +109,21 @@ extension ImplicitTurnTests {
             #expect(edge.target.count == 8 && edge.target.observed == 4)
             #expect((source == edge.target) == (source.count == 8))
         }
-        let implicitLive = try #require(try inferred._liveInsideOutcomes(1).first)
-        let namedLive = try #require(try named._liveInsideOutcomes(1).first)
-        #expect(implicitLive.machine.count == 8 && implicitLive.machine.observed == 4)
-        #expect(namedLive.machine.count == 8 && namedLive.machine.observed == 4)
+        var implicitLive = inferred
+        var namedLive = named
+        var implicitCount = 0
+        var namedCount = 0
+        var published: [[Int]] = []
+        try MachineRun.run(&implicitLive, input: nil, committed: &implicitCount, everyStep: true) { _, step in
+            published.append([step.count, step.observed])
+        }
+        try MachineRun.run(&namedLive, input: nil, committed: &namedCount, everyStep: true) { _, step in
+            published.append([step.count, step.observed])
+        }
+        #expect(implicitCount == 1 && namedCount == 1)
+        #expect(published == [[8, 4], [8, 4]])
+        #expect(implicitLive.count == 8 && implicitLive.observed == 4)
+        #expect(namedLive.count == 8 && namedLive.observed == 4)
     }
 }
 

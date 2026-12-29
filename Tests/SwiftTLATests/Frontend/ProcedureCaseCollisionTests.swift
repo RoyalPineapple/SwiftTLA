@@ -38,9 +38,11 @@ struct ProcedureCaseCollisionTests {
         ]
         for row in rows {
             #expect(try machine.enabledActions() == [row.action])
+            let before = machine.snapshot
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "\(row.action) is a step inside the model, not an input")) {
-                _ = try machine._liveInputOutcomes(row.action)
+                try machine.send(row.action)
             }
+            #expect(machine.snapshot == before)
             try machine.step(row.action)
             #expect(machine.value == row.value)
             #expect(try machine._systemModel().position == row.position)
@@ -49,8 +51,9 @@ struct ProcedureCaseCollisionTests {
         #expect(try Set(machine.enabledActions()) == [.procedure_Measure_done, .Terminating_3])
         let finished = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Terminating_3 is a step inside the model, not an input")) {
-            _ = try machine._liveInputOutcomes(.Terminating_3)
+            try machine.send(.Terminating_3)
         }
+        #expect(machine.snapshot == finished)
         try machine.step(.Terminating_3)
         #expect(machine.snapshot == finished)
         try machine.send(.procedure_Measure_done)

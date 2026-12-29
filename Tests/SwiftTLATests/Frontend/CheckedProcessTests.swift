@@ -21,12 +21,19 @@ import Testing
         let first = try #require(try start.siteBindings(1).first)
         #expect(first.action == .first)
         #expect(first.member.value == 1)
-        #expect(try start._liveInsideOutcomes(1).map { $0.machine.snapshot } == [first.member.snapshot])
         #expect(try first.member.siteBindings(1).isEmpty)
         let second = try #require(try first.member.siteBindings(2).first)
         #expect(second.action == .second)
         #expect(second.member.value == 2)
-        #expect(try first.member._liveInsideOutcomes(2).map { $0.machine.snapshot } == [second.member.snapshot])
+        var live = start
+        var committed = 0
+        var steps: [CheckedStepOrder] = []
+        try MachineRun.run(&live, input: nil, committed: &committed, everyStep: true) { _, step in
+            steps.append(step)
+        }
+        #expect(committed == 2)
+        #expect(steps.map(\.snapshot) == [first.member.snapshot, second.member.snapshot])
+        #expect(live.snapshot == second.member.snapshot)
     }
 
     @Test func aProcedureAtTheEndOfALoopReturnsToItsCondition() throws {
