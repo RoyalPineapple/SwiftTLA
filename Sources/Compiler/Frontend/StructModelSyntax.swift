@@ -48,6 +48,8 @@ package struct StructModelSyntax {
     }
 
     package let model: StructDeclSyntax
+    /// Retain the original syntax nodes and owner ordinals, including every method body.
+    let layoutMembers: [MemberBlockItemSyntax]
     let state: [Gate.StoredProperty]
     let settings: [Gate.StoredProperty]
     var stateFields: [MemberBlockItemSyntax] { state.map(\.member) }
@@ -72,8 +74,8 @@ package struct StructModelSyntax {
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let enabledSites: [Gate.EnabledSite]
     let checkedModel: SwiftTLACheckedModel.Model?
-    /// A storage projection blanks member-reaching bodies. Their queries still
-    /// belong to the checked holder, whose field IDs do not describe this view.
+    /// Action queries belong to the complete holder, whose field indices
+    /// include owned roles outside the local layout.
     let actionOwner: SwiftTLACheckedModel.Model?
     let checkedInputs: [SwiftTLACheckedModel.Model.Action]?
     let libraryBodies: [String: String]
@@ -191,7 +193,7 @@ package struct StructModelSyntax {
                 facts.temporalSelections[property.name] = selection.name
             }
         }
-        let entry = model.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
+        let entry = layoutMembers.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
             ?? settings.map(\.name)
         let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
@@ -316,8 +318,8 @@ package struct StructModelSyntax {
         stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }
             // In source order: helpers are numbered in the order these nodes first name them.
             + initialValues.values.sorted { $0.position < $1.position }.map { Syntax($0) }
-            + actions.map { Syntax($0.function) }
-            + procedures.map { Syntax($0) }
+            + actions.map { holdsMembers ? Syntax($0.function.signature) : Syntax($0.function) }
+            + (holdsMembers ? [] : procedures.map { Syntax($0) })
             + properties.map { Syntax($0.declaration) }
             + refinements.map { Syntax($0.variable) }
     }
@@ -377,10 +379,11 @@ package struct StructModelSyntax {
 
     /// The driver has already normalized throwing methods and model words.
     static func read(
-        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult, holder: StructDeclSyntax?
+        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult, holder: WiredSystemSyntax.System.Own?
     ) throws -> Self? {
-        guard let model = declaration.as(StructDeclSyntax.self), Gate.isStructModel(model, isSystem: checked.header?.isSystem) else { return nil }
-        let members = model.memberBlock.members
+        guard let model = declaration.as(StructDeclSyntax.self),
+              holder != nil || Gate.isStructModel(model, isSystem: checked.header?.isSystem) else { return nil }
+        let members = model.memberBlock.members.enumerated().filter { holder?.layout.contains($0.offset) != false }
         let primitives = ModelPrimitiveBindings(model: model)
         guard let header = checked.header else {
             if let diagnostic = checked.diagnostics.first {
@@ -388,7 +391,7 @@ package struct StructModelSyntax {
             }
             throw ModelMacroError.invalidHost
         }
-        let processes = try processMethods(header, in: model, checked: checked)
+        let processes = try processMethods(header, in: model, checked: checked, memberSteps: holder?.memberSteps ?? [])
         func owner(of method: FunctionDeclSyntax) -> ProcessMethod? {
             processes.first { $0.turnsByName[method.name.text] != nil }
         }
@@ -402,10 +405,10 @@ package struct StructModelSyntax {
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
         // A refusal for the requests themselves comes from the gate's reading of the header.
-        let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
+        let requests = holder == nil ? (try? Gate.inPlaceRequests(in: model)) ?? [:] : [:]
         var properties: [CheckingProperty] = []
         var refinements: [Gate.RefinementDeclaration.Binding] = []
-        for (index, member) in members.enumerated() {
+        for (index, member) in members {
             if let check = header.checks[index] {
                 let inputs = member.decl.as(FunctionDeclSyntax.self).map { header.parameters(of: $0, in: model) } ?? []
                 properties.append(try checkingDeclaration(member.decl, check: check, claimIndex: checked.claimIndices[index],
@@ -480,13 +483,16 @@ package struct StructModelSyntax {
             }
         }
         var initialValues: [String: ExprSyntax] = [:]
-        do {
-            for start in try header.initialization(in: model).state { initialValues[Name.unescaped(start.name)] = start.value }
-        } catch {
-            throw SourceParseDiagnostic(message: error.message, source: error.source)
+        if !header.isSystem {
+            do {
+                for start in try header.initialization(in: model).state { initialValues[Name.unescaped(start.name)] = start.value }
+            } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
+            }
         }
         var initialDomains: [String: ExprSyntax] = [:]
-        let choices = checked.model.map { resolved in
+        let fieldOwner = holder == nil ? checked.model : nil
+        let choices = fieldOwner.map { resolved in
             Set(resolved.fields.compactMap { field -> String? in
                 guard case .anyOf = field.start else { return nil }
                 return Name.unescaped(field.name.swift)
@@ -497,14 +503,14 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
-        // The layout omits member calls. A change to a call must invalidate the turn
-        // even when its method name, process position and the storage all match.
-        let identity = processes.isEmpty ? nil
-            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: holder ?? model, members: [], dependencies: checked.libraryBodies)
-        return Self(model: model, state: state, settings: configuration, constants: constants,
+        // Input and process references bind to the same complete owner.
+        let identity = processes.isEmpty && holder == nil ? nil
+            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: holder?.declaration ?? model,
+                members: [], dependencies: checked.libraryBodies)
+        return Self(model: model, layoutMembers: members.map(\.element), state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
-            enabledSites: checked.enabledSites,
-            checkedModel: checked.model, actionOwner: checked.resolvedOwner ?? checked.model,
+            enabledSites: checked.enabledSites.filter { holder == nil || $0.site.path.isEmpty },
+            checkedModel: fieldOwner, actionOwner: checked.model,
             checkedInputs: checked.authoredInputs,
             libraryBodies: checked.libraryBodies, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name, holdsMembers: holder != nil || header.isSystem,

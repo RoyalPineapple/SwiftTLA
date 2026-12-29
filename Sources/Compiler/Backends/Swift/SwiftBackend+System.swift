@@ -685,7 +685,7 @@ extension SwiftBackend {
                 \(accepts)
             }
             """
-        let positions = system.own.map { Gate.NativeStorage($0.view, checked: $0.storage).positions } ?? []
+        let positions = system.own.map { Gate.NativeStorage($0.declaration, checked: $0.checked).positions } ?? []
         let finished = positions.map { position in
             position.family != nil ? "model.\(position.storage).values.allSatisfy { $0 == .finished }"
                 : "model.\(position.storage) == .finished"
@@ -1193,11 +1193,7 @@ extension SwiftBackend {
 
     /// Whether the model declares its own `@Outputs` enum, so that its own part says things.
     static func saysOwnOutputs(_ system: WiredSystemSyntax.System) -> Bool {
-        system.own?.view.memberBlock.members.contains { member in
-            member.decl.as(EnumDeclSyntax.self)?.attributes.contains {
-                $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Outputs"
-            } == true
-        } == true
+        system.own?.checked.header?.output != nil
     }
 
     /// What a claim of the model reads beside its state, and how `load` fills it in: `isIdle` for every model with

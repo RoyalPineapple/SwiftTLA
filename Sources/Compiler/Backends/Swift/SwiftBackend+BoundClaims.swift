@@ -9,7 +9,7 @@ extension SwiftBackend {
     /// member has no machine, so its typed getter belongs to the holder instead.
     package static func boundClaims(_ binding: Gate.Result.Binding) throws -> String {
         let owner = binding.owner
-        guard let header = owner.header, let model = owner.resolvedOwner ?? owner.model else {
+        guard let header = owner.header, let model = owner.model else {
             throw SourceParseDiagnostic(message: "Resolve this holder's claims before emitting its specification.",
                 source: binding.declaration)
         }

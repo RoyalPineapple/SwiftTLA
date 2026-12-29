@@ -49,9 +49,9 @@ package enum ModelSourceCompiler {
         invariantLocation: ((Syntax) -> String?)? = nil,
         own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
     ) throws -> (model: MacroCompilation, authored: StructModelSyntax, declarations: [DeclSyntax]) {
-        // The layout and the checked facts are a pair. A view with its member calls
-        // blanked out must never acquire facts by being checked as an independent leaf.
-        guard let input = own?.view ?? declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+        guard let input = declaration.as(StructDeclSyntax.self), own == nil || own?.declaration.id == input.id else {
+            throw ModelMacroError.invalidHost
+        }
         let read = try verifiedModel(input, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation, own: own, checked: checked, targetBinding: targetBinding)
         return (read.model, read.source.authored, read.source.declarations)
@@ -78,7 +78,7 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], holder: StructDeclSyntax?, targetBinding: Bool
+        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], holder: WiredSystemSyntax.System.Own?, targetBinding: Bool
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
@@ -108,7 +108,7 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?, targetBinding: Bool
     ) throws -> ParsedModel {
         let declaration = model.model
-        let memberList = declaration.memberBlock.members
+        let memberList = model.layoutMembers
         let header = model.header
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
         let declarations = try model.generatedDeclarations(targetBinding: targetBinding)
@@ -131,7 +131,7 @@ package enum ModelSourceCompiler {
             sharedDeclarations: shared, parsed: try ModelParser.parse(input))
     }
 
-    private static func validateActionNamePlacement(in members: MemberBlockItemListSyntax, registeredAction: String?) throws {
+    private static func validateActionNamePlacement(in members: [MemberBlockItemSyntax], registeredAction: String?) throws {
         for member in members {
             guard let enumeration = member.decl.as(EnumDeclSyntax.self), enumeration.name.text != registeredAction else { continue }
             // A model-value enum's case names its TLC model value.
@@ -161,18 +161,16 @@ package enum ModelSourceCompiler {
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
-        let checked = own?.storage ?? checked ?? Gate.check(declaration: model,
+        let checked = own?.checked ?? checked ?? Gate.check(declaration: model,
             shared: linked.target?.imports ?? Gate.declarations(linked.gateSourceTexts))
         // The attached macro stops at the same refusals.
         if let issue = checked.bodyErrors.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
         // The gate reads a typed `throws(SomeError)`, but the generated machine takes only the library's refusal so far.
-        if let typed = Self.typedThrows(in: model) {
+        if let typed = Self.typedThrows(in: model, layout: own?.layout) {
             throw SourceParseDiagnostic(message: Self.typedThrowsMessage, source: typed)
         }
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
-        // An own surface is already projected from the complete holder. Its checked
-        // process may retain required link types absent from its stored fields.
         if own == nil, try WiredSystemSyntax.read(model, checked: checked) != nil {
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
                 + "through its authored model value. For TLA+ export, use the module gate through "
@@ -186,7 +184,7 @@ package enum ModelSourceCompiler {
         }
         let read = try parsedModel(normalized, linked: linked, armLocation: locate,
             invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
-            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], holder: own?.declaration, targetBinding: targetBinding)
+            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], holder: own, targetBinding: targetBinding)
         let parsed = read.specification
         do {
             // The attached declaration path also lowers on Swift Testing workers.
@@ -279,7 +277,7 @@ package enum ModelSourceCompiler {
                 surface.implementationDependencies = nil
             }
         }
-        surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
+        surface.namespace = read.authored.holdsMembers || declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
@@ -571,8 +569,8 @@ extension ModelSourceCompiler {
     package static let typedThrowsMessage = "A model method can throw SwiftTLA.Refusal. Write `throws(Refusal)` or `throws`."
 
     /// The first unsupported thrown type on a method of this model.
-    package static func typedThrows(in model: StructDeclSyntax) -> TypeSyntax? {
-        for member in model.memberBlock.members {
+    private static func typedThrows(in model: StructDeclSyntax, layout: Set<Int>?) -> TypeSyntax? {
+        for (index, member) in model.memberBlock.members.enumerated() where layout?.contains(index) != false {
             if let clause = member.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.throwsClause,
                !SourceDeclarationTypes.throwsRefusal(clause) { return clause.type }
         }

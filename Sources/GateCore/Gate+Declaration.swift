@@ -70,7 +70,7 @@ extension Gate {
         /// The owner presentation excludes a method that reads an owned site,
         /// just as it excludes a method that reads the corresponding member.
         package var heldQueryUsers: Set<String> {
-            guard let body = resolvedOwner ?? model else { return [] }
+            guard let body = model else { return [] }
             let carried = Set(queriedSites.filter { !$0.site.path.isEmpty }.map { $0.site.action })
             guard !carried.isEmpty else { return [] }
             let inputs = authoredInputs ?? []
@@ -89,7 +89,7 @@ extension Gate {
         /// Only declared inputs belong to the owner. Appended child operations
         /// keep their own domains and do not supply a public overload here.
         package var authoredInputs: [Model.Action]? {
-            guard let body = resolvedOwner ?? model, let inputs else { return nil }
+            guard let body = model, let inputs else { return nil }
             return inputs.map { body.actions[$0] }
         }
         package let header: ModelHeader?
@@ -103,9 +103,6 @@ extension Gate {
         /// Storage compatibility alone is safe to retain for an awaiting
         /// continuation. It supplies neither an action body nor a write proof.
         fileprivate var continuationFits = false
-        /// A local storage surface keeps the checked owner's operation and field IDs.
-        /// Its own storage ordinals belong only to the generated layout.
-        package private(set) var resolvedOwner: Model?
 
         /// Any missing body keeps rollback isolation. An unknown input can make a choice.
         package private(set) var inPlaceSteps: Set<String> = []
@@ -217,58 +214,6 @@ extension Gate {
         /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
         package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 
-        /// Removed members shift property ordinals. Method offsets and the
-        /// input domains keyed by them still belong to the checked owner.
-        package func nativeSurface(
-            of declaration: StructDeclSyntax, keeping ordinals: [Int], in view: StructDeclSyntax, memberSteps: [String]
-        ) throws(HeaderError) -> Self {
-            guard let header else {
-                throw HeaderError(message: "Resolve the holder with its members before generating its storage.", source: declaration.name)
-            }
-            guard ordinals.count == view.memberBlock.members.count, declaration.position == view.position,
-                  declaration.endPosition == view.endPosition else {
-                throw HeaderError(message: "The holder's storage layout lost its declaration map.", source: declaration.name)
-            }
-            var checks: [Int: CheckingDeclaration] = [:]
-            var indices: [Int: Int] = [:]
-            var refinements: [Int: RefinementDeclaration] = [:]
-            for (index, ordinal) in ordinals.enumerated() {
-                checks[index] = header.checks[ordinal]
-                indices[index] = claimIndices[ordinal]
-                refinements[index] = header.refinements[ordinal]
-            }
-            let signature = ModelHeader(name: header.name, output: header.output, processes: header.processes,
-                initializer: nil, checks: checks, refinements: refinements, members: .init(), inputs: header.inputs,
-                nextFairness: header.nextFairness, parameters: header.parameters)
-            var result = Self(header: signature, model: nil, claimIndices: indices, processes: processes, receivers: receivers,
-                procedureNames: procedureNames, stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
-                diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
-            // A detached caller retains its continuation even if Swift hides a sibling.
-            // A member step runs on the whole holder, never on this storage view.
-            if model == nil, !memberSteps.isEmpty {
-                for index in result.processes.indices {
-                    guard var plan = result.processes[index].plan else { continue }
-                    for turn in plan.turns.indices where memberSteps.contains(plan.turns[turn].name) {
-                        plan.turns[turn].asksEnabledness = false
-                    }
-                    result.processes[index].plan = plan
-                }
-            }
-            result.inPlaceSteps = inPlaceSteps
-            result.pickingSteps = pickingSteps
-            result.choosingInputs = choosingInputs
-            result.stillSteps = stillSteps
-            result.writtenFields = writtenFields
-            result.resolvedOwner = model
-            result.sites = sites
-            result.enabledSites = enabledSites.filter { $0.site.path.isEmpty }
-            result.queriedSites = queriedSites.filter { $0.site.path.isEmpty }
-            result.inputs = self.inputs
-            result.libraryBodies = libraryBodies
-            result.usedSharedValues = usedSharedValues
-            result.serviceSteps = serviceSteps
-            return result
-        }
     }
 
     package static func foldedLink(_ syntax: DeclSyntax) -> DeclSyntax {

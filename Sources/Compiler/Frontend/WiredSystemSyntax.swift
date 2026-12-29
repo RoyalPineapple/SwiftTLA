@@ -4,15 +4,8 @@ import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLAGateCore.Gate
 
-/// Reads the members, the `@Outputs` methods, the claims and the own part of a model with members.
-///
-/// Its members are the stored properties marked `@Owned` or `@Linked`: models declared anywhere, named by their types.
-/// Each member's outputs go to one `@Outputs(of:)` method. Everything else the struct declares (stored state,
-/// `@Action` methods, helpers, its own `@Outputs` enum) is its own part, one more box of the model, with
-/// the role `self`. The own part is compiled as a model of its own, from the struct with the members, the methods and
-/// the claims blanked out (`Own.view`). Own code that reads or calls a member is left out of that model too; Swift
-/// checks it, and the model's step of an own action runs the author's method on the whole struct. The reader reads
-/// only the model's own syntax. What a member declares reaches the model through the member's generated types.
+/// Bind roles, handlers and the holder's own declarations on the original
+/// syntax. The same checked owner supplies storage, input and process facts.
 package enum WiredSystemSyntax {
     package struct System: Sendable {
         /// A dependency-bound extension lives in a separate file of the same module.
@@ -110,9 +103,8 @@ package enum WiredSystemSyntax {
         package struct Own {
             /// Turn references bind to the original methods, including calls to owned members.
             let declaration: StructDeclSyntax
-            /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
-            /// author's, so a diagnostic of the own part points at the authored code.
-            package let view: StructDeclSyntax
+            /// Positions in the original declaration that contribute native layout.
+            let layout: Set<Int>
             /// The holder's authored process contributes internal turns.
             package let hasProcess: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
@@ -120,14 +112,10 @@ package enum WiredSystemSyntax {
             package let ownedHandles: [String]
             /// Process steps of the holder that call or read an owned member.
             package let memberSteps: Set<String>
-            /// Complete owner facts for dispatch and formal names, and the same facts
-            /// indexed by the declarations retained for native storage.
             package let checked: Gate.DeclarationResult
-            package let storage: Gate.DeclarationResult
-            /// The actions that reach a member. `view` empties their bodies, so it reads them as choosing nothing, but
-            /// the member, a helper or an `@Outputs(of:)` method they reach may make a choice (`#oneOf`).
+            /// Inputs reaching another role can make choices in its handlers.
             package var memberActions: Set<String> = []
-            /// Choices in actions, helpers and handlers before the own view blanks them.
+            /// Choices in actions, helpers and handlers.
             package var chooses = false
         }
 
@@ -392,7 +380,7 @@ package enum WiredSystemSyntax {
             throw ModelMacroError.invalidHost
         }
         let queried = checked.queriedSites
-        let dependencies = (checked.resolvedOwner ?? checked.model)?.claimDependencies
+        let dependencies = checked.model?.claimDependencies
 
         var claims: [System.Claim] = []
         var actionConstraints: [System.ActionConstraint] = []
@@ -514,7 +502,7 @@ package enum WiredSystemSyntax {
         // the owner just like other member users, including through helpers.
         // Only the gate's checked target can bind or reject the requested turn.
         var pending: Set<String> = []
-        if checked.model == nil && checked.resolvedOwner == nil && members.contains(where: { !$0.isLinked }) {
+        if checked.model == nil && members.contains(where: { !$0.isLinked }) {
             for item in code {
                 guard let name = helperName(item.decl) else { continue }
                 let use = PendingSelection(header)
@@ -682,8 +670,7 @@ package enum WiredSystemSyntax {
         return prefix + "." + member.declName.baseName.text
     }
 
-    /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
-    /// out, its actions and the effects it requests. Nil when nothing is left but helpers and types.
+    /// Identify native storage, input and turn declarations without changing any method bodies.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
                                 handlers: [Handler], checked: Gate.DeclarationResult,
                                 queries: (pending: Set<String>, observing: Set<SyntaxIdentifier>), receivers: Set<SyntaxIdentifier>,
@@ -764,9 +751,9 @@ package enum WiredSystemSyntax {
         // intact so assertion sites and later input offsets remain in the author’s code.
         let whole = Set(memberSteps.map(\.id)).union(processes.map(\.id))
         let omitted = removed.subtracting(settings).union(users.helpers.subtracting(whole))
-        let view = try blanked(system, removing: omitted, emptying: users.actions)
-        // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
-        if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
+        // A handler can work entirely on members, with no fields or operations of its own.
+        if !handlers.isEmpty, requests.found.isEmpty, actions.isEmpty, processes.isEmpty,
+           settings.isEmpty, checked.header?.output == nil, !kept.contains(where: { Gate.StoredProperty($0) != nil }) { return nil }
         let reaching = Set(kept.filter { users.actions.contains($0.decl.id) }.compactMap {
             $0.decl.as(FunctionDeclSyntax.self)?.name.sourceIdentifierName
         })
@@ -774,25 +761,18 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: issue.message, source: issue.node)
         }
         let stepNames = memberSteps.map(\.name.sourceIdentifierName)
-        let layout: Gate.DeclarationResult
-        let keptIndices = system.memberBlock.members.enumerated().compactMap { index, item in
+        let layout = Set(system.memberBlock.members.enumerated().compactMap { index, item in
             omitted.contains(item.decl.id) ? nil : index
-        }
-        do {
-            layout = try checked.nativeSurface(of: system, keeping: keptIndices, in: view, memberSteps: stepNames)
-        } catch {
-            throw SourceParseDiagnostic(message: error.message, source: error.source)
-        }
-        return System.Own(declaration: system, view: view, hasProcess: hasProcess,
+        })
+        return System.Own(declaration: system, layout: layout, hasProcess: hasProcess,
                           actions: names,
                           ownedHandles: members.filter { !$0.isLinked }.map(\.handle), memberSteps: Set(stepNames),
-                          checked: checked, storage: layout, memberActions: reaching, chooses: requests.chooses)
+                          checked: checked, memberActions: reaching, chooses: requests.chooses)
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such
-    /// helper: the helpers and computed properties, which the own part's model leaves out, and the actions, whose
-    /// bodies it leaves empty. Swift checks that code; the model's step of an own action runs it on the whole struct.
-    /// Stored state and initializers start without the members.
+    /// helper. Role-dependent helpers and getters are outside the field layout.
+    /// Every input runs on the complete authored value.
     private static func memberUsers(in kept: [MemberBlockItemSyntax], handles: Set<String>, receivers: Set<SyntaxIdentifier>,
                                     checkedUsers: Set<String> = []) throws
         -> (helpers: Set<SyntaxIdentifier>, actions: Set<SyntaxIdentifier>, idle: Set<SyntaxIdentifier>) {
@@ -962,73 +942,6 @@ package enum WiredSystemSyntax {
     private static func isStoredInstance(_ variable: VariableDeclSyntax) -> Bool {
         !variable.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" }
             && variable.bindings.contains { $0.accessorBlock == nil }
-    }
-
-    /// `declaration` with the members `removed`, and the bodies of the methods `emptied`, replaced by blank space of
-    /// the same bytes and lines.
-    private static func blanked(_ declaration: StructDeclSyntax, removing removed: Set<SyntaxIdentifier>,
-                                emptying emptied: Set<SyntaxIdentifier> = []) throws -> StructDeclSyntax {
-        // The rewriter reads a copy of the tree, so it finds the members by where they start.
-        func starts(_ members: Set<SyntaxIdentifier>) -> Set<AbsolutePosition> {
-            Set(declaration.memberBlock.members.compactMap { members.contains($0.decl.id) ? $0.position : nil })
-        }
-        let root = Blanking(removed: starts(removed), emptied: starts(emptied)).rewrite(declaration.root)
-        let start = declaration.positionAfterSkippingLeadingTrivia
-        var node = root.token(at: start).map(Syntax.init)
-        while let current = node {
-            if let view = current.as(StructDeclSyntax.self), view.positionAfterSkippingLeadingTrivia == start { return view }
-            node = current.parent
-        }
-        throw SourceParseDiagnostic(message: "Cannot read the model's own part.", source: declaration.name)
-    }
-
-    private final class Blanking: SyntaxRewriter {
-        private let removed: Set<AbsolutePosition>
-        private let emptied: Set<AbsolutePosition>
-
-        init(removed: Set<AbsolutePosition>, emptied: Set<AbsolutePosition>) {
-            self.removed = removed
-            self.emptied = emptied
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: MemberBlockSyntax) -> MemberBlockSyntax {
-            guard node.members.contains(where: { removed.contains($0.position) || emptied.contains($0.position) }) else {
-                return super.visit(node)
-            }
-            var pending = Trivia(), items: [MemberBlockItemSyntax] = []
-            for item in node.members {
-                if removed.contains(item.position) {
-                    pending += Self.blank(item.description)
-                    continue
-                }
-                var kept = item
-                if emptied.contains(item.position), var function = item.decl.as(FunctionDeclSyntax.self),
-                   var body = function.body {
-                    body.rightBrace.leadingTrivia = Self.blank(body.statements.description) + body.rightBrace.leadingTrivia
-                    body.statements = []
-                    function.body = body
-                    kept.decl = DeclSyntax(function)
-                }
-                kept.leadingTrivia = pending + kept.leadingTrivia
-                pending = Trivia()
-                items.append(kept)
-            }
-            var block = node.with(\.members, MemberBlockItemListSyntax(items))
-            block.rightBrace.leadingTrivia = pending + block.rightBrace.leadingTrivia
-            return block
-        }
-
-        /// Blank space that takes the same bytes and the same lines as `text`.
-        private static func blank(_ text: String) -> Trivia {
-            Trivia(pieces: text.utf8.map { byte in
-                switch byte {
-                case UInt8(ascii: "\n"): .newlines(1)
-                case UInt8(ascii: "\r"): .carriageReturns(1)
-                default: .spaces(1)
-                }
-            })
-        }
     }
 
     private final class PendingSelection: SyntaxVisitor {

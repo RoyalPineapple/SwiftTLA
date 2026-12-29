@@ -260,8 +260,7 @@ extension ModelExpansion {
             }
             // Only buffers owned by the action can be released. A dictionary
             // of linked copies is a projection of the link, even when empty.
-            let storageOwner = system == nil ? model : system?.own?.view
-            let fields = storageOwner?.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting } ?? []
+            let fields = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting && !$0.isMember }
             let buffers = InPlaceStepSyntax.emptyValues(of: fields.map(\.member))
             if !buffers.isEmpty {
                 let clear = fields.compactMap { field in buffers[field.name].map { "self.\(field.identifier.text) = \($0)" } }
@@ -522,7 +521,7 @@ extension ModelExpansion {
             do {
                 let sites = outputSites(system, in: context)
                 try refuseMemberOutputReads(host, system: system)
-                guard let own = system.own else {
+                guard system.own != nil else {
                     var members = targetBinding ? [] : linkedStorage(system)
                     members += holdsNoServiceCalls(system)
                     if !targetBinding { members += services(of: host, system: system) }
@@ -532,11 +531,9 @@ extension ModelExpansion {
                     return identified(members, model: host, system: system, links: links,
                         effects: checked?.header?.output.map { $0.name + "Requests" }, dependencies: [:])
                 }
-                // Blanking the members preserves offsets but creates a new syntax tree.
-                let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(declaration: declaration, links: links,
                     separateSurface: separateSurface, system: system, checked: checked,
-                    targetBinding: targetBinding, in: ownContext) { model in
+                    targetBinding: targetBinding, in: context) { model in
                     try (targetBinding ? [] : linkedStorage(system) + services(of: host, system: system)) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                             effects: checked?.effects, receipt: receipt, own: model, sites: sites)

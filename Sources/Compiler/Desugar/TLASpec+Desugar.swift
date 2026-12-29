@@ -28,7 +28,10 @@ extension TLASpec {
 
     // An action clears the requests and appends to them below. A process turn runs the author's method, which records its own.
     if let cases = outputCases {
-      guard actions.isEmpty else {
+      guard actions.allSatisfy({ action in
+        if case .authoredTurn(let turn) = action.body { return turn.position == .input }
+        return false
+      }) else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
           expected: "@Action methods and process steps", actual: "other action owners",
           nextSafeAction: "Request effects in @Action methods or in the steps of a @Process.")

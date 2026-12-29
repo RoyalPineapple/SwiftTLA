@@ -81,7 +81,7 @@ extension SwiftBackend {
     }
 
     private static func boundOwnerCalls(_ binding: Gate.Result.Binding) throws -> String {
-        guard let model = binding.owner.resolvedOwner ?? binding.owner.model else {
+        guard let model = binding.owner.model else {
             throw SourceParseDiagnostic(message: "Resolve this holder's owner first.", source: binding.declaration)
         }
         let processes = binding.owner.processes.filter { $0.path.isEmpty }

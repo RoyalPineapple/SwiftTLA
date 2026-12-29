@@ -457,7 +457,7 @@ struct OneStepBodyTests {
                     return
                 }
                 #expect(action.declaration.name == names[index])
-                #expect(turn.index == index)
+                #expect(turn.position == .process(0, turn: index))
                 #expect(turn.method == names[index])
             }
             // Strict dispatch selects an occurrence from the same router as exploration.
@@ -510,7 +510,7 @@ struct OneStepBodyTests {
                 Issue.record("Expected an authored turn for advance")
                 return
             }
-            #expect(turn.index == 0)
+            #expect(turn.position == .process(0, turn: 0))
             #expect(turn.method == "advance")
         }
         do {

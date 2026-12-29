@@ -53,7 +53,7 @@ package struct GeneratedSurface: Sendable {
     /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
     /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
     package var ownedMembers: [String] = []
-    /// The steps blanked in the own view and whether the whole holder supplies a state key for stutter checks.
+    /// The steps that access a member and whether the whole holder supplies a state key for stutter checks.
     package var memberSteps: Set<String> = []
     /// Own actions whose bodies are absent from this view because they use owned members.
     package var memberActions: Set<String> = []
@@ -288,16 +288,23 @@ package final class MacroCompilation: Sendable {
             let id = entry.compiledAction
             let action = program[id]
             if case .authoredTurn(let reference) = action.body {
-                guard processes.indices.contains(reference.process),
-                      processes[reference.process].turns.indices.contains(reference.index),
-                      processes[reference.process].turns[reference.index].action == action.declaration.name,
-                      processes[reference.process].turns[reference.index].name == reference.method,
-                      authored?.turnIdentity == reference.identity, !action.isTermination else {
+                let matches: Bool
+                switch reference.position {
+                case .input:
+                    matches = surface.isOwnPart && indices[action.declaration.name] == nil
+                        && surface.actionCases[action.declaration.name]?.name == reference.method
+                        && authored?.actions[reference.method]?.labels.count == action.bindings.count
+                case .process(let owner, let index):
+                    matches = processes.indices.contains(owner) && processes[owner].turns.indices.contains(index)
+                        && processes[owner].turns[index].action == action.declaration.name
+                        && processes[owner].turns[index].name == reference.method
+                }
+                guard matches, authored?.turnIdentity == reference.identity, !action.isTermination else {
                     throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                         path: "actions.\(action.declaration.name)", expected: "the checked method and its process position",
                         actual: "a turn from another process or declaration", nextSafeAction: "Recompile the model declaration.")
                 }
-            } else if authored?.turnIdentity != nil, indices[action.declaration.name] != nil {
+            } else if !action.isTermination && (surface.isOwnPart || indices[action.declaration.name] != nil) {
                 throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                     path: "actions.\(action.declaration.name)", expected: "a checked process turn",
                     actual: "a missing method reference", nextSafeAction: "Recompile the model declaration.")

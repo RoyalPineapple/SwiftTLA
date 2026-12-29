@@ -195,17 +195,26 @@ extension StructModelSyntax {
     }
 
     static func processMethods(
-        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
+        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult,
+        memberSteps: Set<String>
     ) throws -> [ProcessMethod] {
         let several = header.processes.count > 1
         return try header.processes.enumerated().map { ordinal, signature in
             let method = signature.function
-            guard let process = declaration.processes.first(where: { $0.name.swift == method.name.text }),
-                  let plan = process.plan else {
+            guard var process = declaration.processes.first(where: { $0.name.swift == method.name.text }),
+                  var plan = process.plan else {
                 if let diagnostic = declaration.unresolved.first ?? declaration.diagnostics.first {
                     throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
                 }
                 throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)
+            }
+            // An unresolved sibling contributes no local enabledness projection.
+            // These steps run directly on the holder.
+            if declaration.model == nil, !memberSteps.isEmpty {
+                for index in plan.turns.indices where memberSteps.contains(plan.turns[index].name) {
+                    plan.turns[index].asksEnabledness = false
+                }
+                process.plan = plan
             }
             // The gate refuses a step or procedure that no process awaits.
             let owned = signature.awaited

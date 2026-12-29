@@ -46,7 +46,7 @@ extension SwiftBackend {
         // Name the actual leaf or concrete interleaving. An inferred protocol
         // witness need not be visible in the separately emitted declaration.
         let subject = try receiver.map { receiver -> (handle: String, type: String) in
-            let model = binding.owner.resolvedOwner ?? binding.owner.model
+            let model = binding.owner.model
             guard let field = model?.fields.first(where: { $0.name.unescapedSwift == receiver.handle }),
                   case .owned(let storage) = field.storage else {
                 throw SourceParseDiagnostic(message: "Resolve the owned receiver's fields.", source: binding.declaration)
@@ -141,7 +141,7 @@ extension SwiftBackend {
     private static func boundProperties(
         _ binding: Gate.Result.Binding, receiver: (handle: String, type: String)?, surface: WiredActionSurface
     ) throws -> String {
-        guard let model = binding.owner.resolvedOwner ?? binding.owner.model, let header = binding.owner.header else {
+        guard let model = binding.owner.model, let header = binding.owner.header else {
             throw SourceParseDiagnostic(message: "Resolve the holder's claims.", source: binding.declaration)
         }
         let own = header.checks.sorted { $0.key < $1.key }.compactMap { _, check -> String? in

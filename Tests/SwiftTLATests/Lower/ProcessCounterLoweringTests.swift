@@ -24,9 +24,9 @@ struct ProcessCounterLoweringTests {
         // A turn runs the author's step and moves the position of the process it names; the emitter picks the
         // field by that process. So each step must name the process that awaits it.
         let owners = Dictionary(uniqueKeysWithValues: lowered.actions.compactMap { action in
-            Self.turn(in: action.body).map { (action.name, $0.process) }
+            Self.turn(in: action.body).map { (action.name, $0.position) }
         })
-        #expect(owners == ["a": 0, "b": 1])
+        #expect(owners == ["a": .process(0, turn: 0), "b": .process(1, turn: 0)])
 
         // Only the shared ending reads every position: the model stops once both processes have finished.
         let endings = lowered.actions.filter(\.isTermination)

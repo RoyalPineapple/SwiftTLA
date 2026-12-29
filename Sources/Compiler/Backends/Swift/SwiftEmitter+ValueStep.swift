@@ -252,7 +252,7 @@ extension SwiftBackend {
     static func validateBoundInputs(_ binding: Gate.Result.Binding) throws {
         let owner = binding.owner
         let methods = binding.actionMethods
-        guard let model = owner.resolvedOwner ?? owner.model, let inputs = owner.authoredInputs,
+        guard let model = owner.model, let inputs = owner.authoredInputs,
               let header = owner.header, header.modelParameters + header.valueParameters == binding.parameters,
               inputs.count == methods.count else {
             throw SourceParseDiagnostic(message: "Resolve all input domains before binding this holder.", source: binding.declaration)

@@ -8,7 +8,7 @@ extension SwiftBackend {
     /// Enumeration and ingress both use that domain. A call inside an owned
     /// turn goes straight to the authored operation and has no ingress check.
     static func boundInputs(_ binding: Gate.Result.Binding) throws -> String {
-        guard let model = binding.owner.resolvedOwner ?? binding.owner.model, let inputs = binding.owner.authoredInputs,
+        guard let model = binding.owner.model, let inputs = binding.owner.authoredInputs,
               inputs.count == binding.actionMethods.count else {
             throw SourceParseDiagnostic(message: "Resolve all input domains before binding this holder.", source: binding.declaration)
         }
