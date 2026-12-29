@@ -1,4 +1,5 @@
 @testable import CheckFixtures
+import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -75,18 +76,19 @@ struct LoweringTests {
         }
     }
 
+    @discardableResult
     private func compare<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, configuration: Spec.Configuration,
         shared: Bool, capacity: Int, completion: SystemMachine<Spec>.Property?,
         labels: [SystemMachine<Spec>.Action: Int],
-        read: (Spec.Model) throws -> Row
-    ) throws where SystemMachine<Spec>.Property: CaseIterable {
+        read: (SystemMachine<Spec>) throws -> Row
+    ) throws -> [Row: [Int: Row]] where SystemMachine<Spec>.Property: CaseIterable {
         typealias M = SystemMachine<Spec>
         let report = try CheckRequest<M>("Lowering", checking: Set(M.Property.allCases), deadlock: nil,
             starts: { _ in try M.initialMachines(configuration: configuration) }).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
-            return
+            return [:]
         }
         if let completion {
             try #require(report.propertyResults[completion]?.observed == .satisfied)
@@ -97,13 +99,12 @@ struct LoweringTests {
         try #require(graph.initialStates.count == 1)
         let initial = try #require(graph.initialStates.first)
         let expected = Row(clients: [0, 0], desks: Array(repeating: Desk(), count: shared ? 1 : 2))
-        #expect(try read(M(snapshot: initial)._systemModelForStep()) == expected)
-        var distinct = Set<Row>()
+        #expect(try read(M(snapshot: initial)) == expected)
+        var rows: [Row: [Int: Row]] = [:]
         var finals = Set<[Int]>()
         let transitions = graph.transitions
         for source in graph.states {
-            let from = try read(M(snapshot: source)._systemModelForStep())
-            distinct.insert(from)
+            let from = try read(M(snapshot: source))
             try #require(from.desks.flatMap(\.replies).allSatisfy { (1...2).contains($0.ticket) })
             var wanted = from.wanted(shared: shared, capacity: capacity)
             // Only the open model gives moving owned turns priority over external requests.
@@ -113,38 +114,115 @@ struct LoweringTests {
             var seen: [Int: Row] = [:]
             for edge in transitions[source] ?? [] {
                 let symbol = try #require(labels[edge.action])
-                let target = try read(M(snapshot: edge.target)._systemModelForStep())
+                let target = try read(M(snapshot: edge.target))
                 #expect(seen.updateValue(target, forKey: symbol) == nil)
             }
+            #expect(rows.updateValue(seen, forKey: from) == nil)
             #expect(seen == wanted, "at \(from)")
             #expect(seen.isEmpty == from.clients.allSatisfy { $0 >= 2 })
             if seen.isEmpty { finals.insert(from.clients) }
         }
-        #expect(distinct.count == count)
+        #expect(rows.count == count)
         let outcomes: Set<[Int]> = shared ? [[2, 3], [3, 2]] : [[3, 3]]
         #expect(finals == outcomes)
+        return rows
+    }
+
+    /// Read the actual committed Driver FIFOs. A shared recipient has one
+    /// pair of wires even when the owner supplied it to two different ports.
+    private func linkedRows<Spec: SystemSpecification>(
+        _ machine: SystemMachine<Spec>.Type, capacity: Int, shared: Bool,
+        first: Spec.Action, second: Spec.Action, completion: Spec.Property, mail: (Spec.Model) -> StockMail
+    ) throws -> [Row: [Int: Row]] where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
+        let members = Spec.members
+        let desks = members.indices.filter { members[$0].isLinked }
+        try #require(desks.count == (shared ? 1 : 2))
+        let wires = Spec.wires
+        var labels = [first: 1, second: 2]
+        for wire in wires {
+            let slot = try #require(desks.firstIndex(of: wire.linkedMember))
+            labels[wire.delivery] = (wire.carried == nil ? 5 : 3) + slot
+        }
+        try #require(labels.count == 2 + 2 * desks.count)
+        return try compare(machine, configuration: .init(), shared: shared, capacity: capacity,
+                           completion: completion, labels: labels) { source in
+            let clients = try mail(source._systemModelForStep())
+            let snapshot = source.snapshot
+            let parts = snapshot.members
+            var values = try desks.map { index in
+                var desk = Desk()
+                desk.stock = try #require(parts[index].base as? TicketStock).stock
+                return desk
+            }
+            let queues = snapshot.physicalQueues
+            try #require(queues.count == wires.count)
+            for (wire, queue) in zip(wires, queues) {
+                let slot = try #require(desks.firstIndex(of: wire.linkedMember))
+                if wire.carried != nil {
+                    let inbox = try #require(queue as? Mailbox<Driver<TicketStock>.Request>)
+                    #expect(inbox.capacity == capacity)
+                    for request in inbox.pending {
+                        #expect(request.ticket == nil)
+                        switch request.input {
+                        case .take(let ticket): values[slot].requests.append(ticket)
+                        }
+                    }
+                } else {
+                    let outbox = try #require(queue as? Mailbox<Driver<TicketStock>.Publication>)
+                    #expect(outbox.capacity == 1)
+                    for publication in outbox.pending {
+                        guard case .event(.answered(let ticket, let granted)) = publication else {
+                            Issue.record("Expected an answer event")
+                            continue
+                        }
+                        values[slot].replies.append(Answer(ticket: ticket, granted: granted))
+                    }
+                }
+            }
+            return Row(clients: [clients.first, clients.second], desks: values)
+        }
     }
 
     @Test(arguments: [1, 2])
     func onePhysicalFIFO(_ capacity: Int) throws {
-        try compare(SharedClients.Interleaving.self, configuration: .init(capacity: capacity),
+        let manual = try compare(SharedClients.Interleaving.self, configuration: .init(capacity: capacity),
             shared: true, capacity: capacity, completion: .completed, labels: [
                 ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_desk(._inside_self(.deliver))): 3, ._inside_self(.accept): 5
-            ]) { model in
-                Row(clients: [model.system.first, model.system.second], desks: [try Desk(model.system.desk, capacity: capacity)])
+            ]) { machine in
+                let model = try machine._systemModelForStep()
+                return Row(clients: [model.system.first, model.system.second], desks: [try Desk(model.system.desk, capacity: capacity)])
             }
+        let linked: [Row: [Int: Row]]
+        if capacity == 1 {
+            linked = try linkedRows(OneOutlet1.Interleaving.self, capacity: capacity, shared: true,
+                first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
+        } else {
+            linked = try linkedRows(OneOutlet2.Interleaving.self, capacity: capacity, shared: true,
+                first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
+        }
+        #expect(linked == manual)
     }
 
     @Test(arguments: [1, 2])
     func twoIndependentFIFOs(_ capacity: Int) throws {
-        try compare(SeparateClients.Interleaving.self, configuration: .init(capacity: capacity),
+        let manual = try compare(SeparateClients.Interleaving.self, configuration: .init(capacity: capacity),
             shared: false, capacity: capacity, completion: .completed, labels: [
                 ._inside_self(.postFirst): 1, ._inside_self(.postSecond): 2, ._inside_system(._inside_left(._inside_self(.deliver))): 3,
                 ._inside_system(._inside_right(._inside_self(.deliver))): 4, ._inside_self(.acceptLeft): 5, ._inside_self(.acceptRight): 6
-            ]) { model in
-                Row(clients: [model.system.first, model.system.second],
+            ]) { machine in
+                let model = try machine._systemModelForStep()
+                return Row(clients: [model.system.first, model.system.second],
                     desks: try [model.system.left, model.system.right].map { try Desk($0, capacity: capacity) })
             }
+        let linked: [Row: [Int: Row]]
+        if capacity == 1 {
+            linked = try linkedRows(TwoOutlets1.Interleaving.self, capacity: capacity, shared: false,
+                first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
+        } else {
+            linked = try linkedRows(TwoOutlets2.Interleaving.self, capacity: capacity, shared: false,
+                first: ._inside_self(.postFirst), second: ._inside_self(.postSecond), completion: .completed) { $0.mail }
+        }
+        #expect(linked == manual)
     }
 
     @Test(arguments: [1, 2])
@@ -152,8 +230,9 @@ struct LoweringTests {
         try compare(SharedDesk.Interleaving.self, configuration: .init(capacity: capacity),
             shared: true, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_desk(._inside_self(.deliver)): 3, .accept: 5
-            ]) { model in
-                Row(clients: [model.first, model.second], desks: [try Desk(model.desk, capacity: capacity)])
+            ]) { machine in
+                let model = try machine._systemModelForStep()
+                return Row(clients: [model.first, model.second], desks: [try Desk(model.desk, capacity: capacity)])
             }
     }
 
@@ -163,32 +242,58 @@ struct LoweringTests {
             shared: false, capacity: capacity, completion: nil, labels: [
                 .postFirst: 1, .postSecond: 2, ._inside_left(._inside_self(.deliver)): 3,
                 ._inside_right(._inside_self(.deliver)): 4, .acceptLeft: 5, .acceptRight: 6
-            ]) { model in
-                Row(clients: [model.first, model.second],
+            ]) { machine in
+                let model = try machine._systemModelForStep()
+                return Row(clients: [model.first, model.second],
                     desks: try [model.left, model.right].map { try Desk($0, capacity: capacity) })
             }
     }
 
     @Test(arguments: [1, 2])
     func publicClaims(_ capacity: Int) async throws {
-        // Swift Testing runs each check in a child that cannot capture the test argument.
+        let one: SwiftTLATesting.CheckReport
+        let two: SwiftTLATesting.CheckReport
         let shared: SwiftTLATesting.CheckReport
         let split: SwiftTLATesting.CheckReport
         switch capacity {
         case 1:
+            one = try await #check(OneOutlet1.self)
+            two = try await #check(TwoOutlets1.self)
             shared = try await #check(SharedDesk.self, configuration: .init(capacity: 1))
             split = try await #check(SeparateDesks.self, configuration: .init(capacity: 1))
         case 2:
+            one = try await #check(OneOutlet2.self)
+            two = try await #check(TwoOutlets2.self)
             shared = try await #check(SharedDesk.self, configuration: .init(capacity: 2))
             split = try await #check(SeparateDesks.self, configuration: .init(capacity: 2))
         default:
             Issue.record("Unexpected capacity \(capacity)")
             return
         }
+        #expect(one.claims["completed"] == .held)
+        #expect(two.claims["completed"] == .held)
         #expect(shared.claims["oneWinner"] == .held)
         #expect(shared.claims["firstWins"] == .reached)
         #expect(shared.claims["secondWins"] == .reached)
         #expect(split.claims["noDenials"] == .held)
         #expect(split.claims["bothWin"] == .reached)
+    }
+
+    @Test(.enabled(if: pinnedTLCIsInstalled))
+    func linkedGraphsMatchTLC() throws {
+        func match<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, name: String)
+            throws where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
+            let check = CheckRequest<SystemMachine<Spec>>(name, checking: Set(Spec.Property.allCases), deadlock: nil,
+                starts: { _ in try machine.initialMachines(configuration: .init()) })
+            let rendered = try checkedScenario(check, in: "../CheckFixtures/LinkedStockFixtures.swift")
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try expectCompleteConfiguredTLCMatch(scenario: check, caseID: name, rendered: rendered,
+                                                  maximumStates: 100, in: directory)
+        }
+        try match(OneOutlet1.Interleaving.self, name: "OneOutlet1")
+        try match(OneOutlet2.Interleaving.self, name: "OneOutlet2")
+        try match(TwoOutlets1.Interleaving.self, name: "TwoOutlets1")
+        try match(TwoOutlets2.Interleaving.self, name: "TwoOutlets2")
     }
 }
