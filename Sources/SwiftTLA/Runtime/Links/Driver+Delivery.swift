@@ -38,7 +38,12 @@ extension Driver {
             // Reception ignores space. A recipient with no publication port has no physical limit either.
             outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
         }
-        var receiver = try machine._systemModelForStep()
+        var receiver: M
+        if case .acceptance = demand, let network = machine.snapshot as? SystemSnapshot {
+            receiver = try network._model(as: M.self)
+        } else {
+            receiver = try machine._systemModelForStep()
+        }
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
         guard Receiver.withSuppliedIDs(binding.selected, bounded: !MemberIDPools.current.sizes.isEmpty,
@@ -64,7 +69,8 @@ extension Driver {
                 // message. Only Driver admits or executes the operation.
                 let demand = M.plan(of: request.input).toHolder
                 guard demand < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                capacityRejected = !outbox.admits(demand, reserving: request.ticket == nil ? 0 : 1)
+                capacityRejected = capacityRejected || refusal.mailboxFull ||
+                    !outbox.admits(demand, reserving: request.ticket == nil ? 0 : 1)
                 throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in

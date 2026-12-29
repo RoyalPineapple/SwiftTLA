@@ -106,6 +106,38 @@ struct BoundRouteAdmissionTests {
         }
     }
 
+    @Test("A full copy stops the authored action at the addressed send")
+    func roomAtCopy() throws {
+        typealias Machine = RoomAtCopy.Interleaving
+        let first = MemberID<RoomSink>(number: 1)
+        let second = MemberID<RoomSink>(number: 2)
+        var machine = try #require(try Machine.initialMachines(copies: ["sinks": 2]).first)
+        try machine.step(.add(id: first))
+        try machine.step(.add(id: second))
+        try machine.step(.post(id: first))
+        let waiting = machine.snapshot
+        #expect(waiting.queues.map(\.pending.count) == [1, 0])
+        let assertions = _AuthoredAssertions(sites: [])
+        try _checkingAssertions(assertions) {
+            #expect(try !machine.isEnabled(.post(id: first)))
+            #expect(try machine._liveInputOutcomes(.post(id: first)).isEmpty)
+        }
+        #expect(machine.snapshot == waiting)
+        func reachesAssertion(_ id: MemberID<RoomSink>) throws {
+            do {
+                try _checkingAssertions(assertions) { _ = try machine.isEnabled(.post(id: id)) }
+                Issue.record("An available inbox must let the sender reach the assertion")
+            } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+                #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
+            }
+        }
+        try reachesAssertion(second)
+        #expect(machine.snapshot == waiting)
+        try machine.step(.deliver_self__send_sinks(first))
+        #expect(machine.snapshot.queues.map(\.pending.count) == [0, 0])
+        try reachesAssertion(first)
+    }
+
     @Test("Equal FIFO states preserve both physical send orders, including duplicate sends")
     func postsInBindingOrder() throws {
         let start = try OrderedPosts.Interleaving.makeMachine()

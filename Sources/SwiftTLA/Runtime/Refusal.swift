@@ -4,8 +4,18 @@ public struct Refusal: Error, Sendable, Equatable, CustomStringConvertible {
     /// Why the step said no: the check that failed, such as `count < 2 does not hold`.
     public let reason: StaticString
 
+    @usableFromInline let mailboxFull: Bool
+
     @inlinable
-    public init(reason: StaticString) { self.reason = reason }
+    public init(reason: StaticString) {
+        self.reason = reason
+        mailboxFull = false
+    }
+
+    init(fullMailbox reason: StaticString) {
+        self.reason = reason
+        mailboxFull = true
+    }
 
     public var description: String { "\(reason)" }
 

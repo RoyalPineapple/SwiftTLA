@@ -446,7 +446,7 @@ extension SystemSpecification {
     /// passed-through effects of a wired member (`_EveryEffect`).
     static func route(_ requests: [SystemBoxRequest], onto queues: [any WireMailbox],
                       states: [SystemMemberState], wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
-        -> (queues: [any WireMailbox], outputs: [TransitionEffectObservation], posts: [_WirePost])? {
+        -> (queues: [any WireMailbox], outputs: [TransitionEffectObservation], posts: [_WirePost]) {
         guard !requests.isEmpty else { return (queues, [], []) }
         let members = Self.members
         var posts: [_WirePost] = []
@@ -490,12 +490,6 @@ extension SystemSpecification {
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
                 let index = destination - 1
-                guard queues[index].hasRoom(for: 1) else {
-                    // A dynamically selected inbox is resolved by the send. For a fixed
-                    // destination the producer has already promised this space.
-                    if wires[index].copyNumber != nil { return nil }
-                    throw SystemMachineError.exceededQueueBound
-                }
                 let wire = wires[index]
                 let other = wire.counterpart(in: wires)
                 if let address = request.address {
@@ -541,13 +535,18 @@ extension SystemSpecification {
         let taken = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         // A synchronous handler sees the preceding handler's installed members.
         // All other operations already start from the bound root.
-        let root = try continuingOutput ? load(models) : models._root(as: Model.self)
+        let root = try continuingOutput || models.copyInbox != nil ? load(models) : models._root(as: Model.self)
         let bind = try services?.binding(for: Model.self)
         try _forEachAuthoredSuccessor(of: root, continuingOutput: continuingOutput, { model in
             try visit(.attempt)
             taken?.withLock { $0.taken.removeAll(keepingCapacity: true) }
             try bind?(&model, services)
-            try _TakenOutputs.capture(in: taken) { try body(&model) }
+            do {
+                try _TakenOutputs.capture(in: taken) { try body(&model) }
+            } catch let refusal as Refusal where refusal.mailboxFull {
+                try visit(.capacityRejected)
+                throw refusal
+            }
             try bind?(&model, nil)
         }, said: _said, requests: { next, made in
             try receiving?.accepted()
@@ -633,7 +632,8 @@ extension SystemSpecification {
         }
         var current = models.members
         for box in step.members { current[box.box] = box.member }
-        let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
+        var parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
+        parts.copyInbox = models.copyInbox
         try handler.run(parts, request, services) { event in
             guard case .step(let handled, _, let consumed, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
@@ -804,6 +804,9 @@ private func hashMemberSnapshot<Machine: SystemMemberMachine>(_ machine: Machine
 /// The boxes' models at one state of a system, for building the author's system struct.
 public struct SystemModels: Sendable {
     let members: [SystemMemberState]
+    /// Only present while binding a concrete turn. The selected ID looks up
+    /// its own source mailbox, including when a sibling's inbox is full.
+    var copyInbox: (@Sendable (Int, Int) -> (any WireMailbox)?)?
     /// The model's own Configuration, which the author's struct holds in its `let` fields.
     let configuration: SystemConfiguration
     let owner: NetworkOwner?
@@ -860,6 +863,9 @@ public struct SystemModels: Sendable {
     }
 
     private func load<Machine: SystemMemberMachine>(_ machine: Machine) throws -> Machine.SystemModel {
+        if copyInbox == nil, observed?.isIdle == nil, let network = machine.snapshot as? SystemSnapshot {
+            return try network._model(as: Machine.SystemModel.self)
+        }
         if observed?.isIdle == nil { return try machine._systemModelForStep() }
         return try machine._systemModel()
     }
@@ -895,7 +901,9 @@ public struct SystemModels: Sendable {
     public func _doors<Member: SystemMemberModel & Sendable>(
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedCopies<Member> {
-        let bound = try mapCopies(index, as: _CheckedSubject<Member>.self) { _, subject in subject }
+        let bound = try mapCopies(index, as: _CheckedSubject<Member>.self) { id, subject in
+            LinkedDoor<Member>(bound: subject, role: role, inbox: copyInbox?(index, id.number))
+        }
         return LinkedCopies(bound: bound, role: role)
     }
 
@@ -1868,7 +1876,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             let bound = try input(sent)
             guard try action(bound) == sent else { throw SystemMachineError.memberMismatch }
             var driver = try Driver<M>(state, copy: copy, inbox: queue, outbox: outbox)
-            try driver.post(bound, ticket: message.lease?.address.ticket)
+            // The producer reserved this slot before writing, at input admission
+            // or at the addressed send. A broken promise is a fault, never a veto.
+            do {
+                try driver.post(bound, ticket: message.lease?.address.ticket)
+            } catch {
+                throw SystemMachineError.exceededQueueBound
+            }
             return driver.inbox
         }
         label = { queue, index, endpoint, leases in

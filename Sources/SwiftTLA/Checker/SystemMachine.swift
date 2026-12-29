@@ -336,7 +336,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard offer && !busy else { return }
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
-                try Spec.visitInputs(at: models, selected: selected, supplied: supplied, services: services,
+                try Spec.visitInputs(at: forSending(models, on: shape.wires), selected: selected, supplied: supplied, services: services,
                                      admits: { try admits($0, on: shape.wires) }) { action, event in
                     try publish(event, from: models, on: shape.wires, onto: snapshot.physicalQueues, as: action, site: nil,
                                 services: services, visit)
@@ -475,6 +475,20 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return next.map { previous[$0.delivery] ?? $0.empty() }
     }
 
+    /// A fixed link has a compile-time reservation. A dictionary's destination
+    /// becomes known at the send. Bind the real FIFO only on the executing value.
+    func forSending(_ models: SystemModels, on wires: [SystemWire<Spec>]) -> SystemModels {
+        guard !Self.hasFixedShape else { return models }
+        var bound = models
+        let queues = snapshot.physicalQueues
+        bound.copyInbox = { box, id in
+            guard let index = wires.firstIndex(where: { $0.linkedMember == box && $0.copyNumber == id && $0.carried != nil })
+            else { return nil }
+            return queues[index]
+        }
+        return bound
+    }
+
     /// The site is resolved before execution, even when two boxes lift to the same action.
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
                      _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -497,7 +511,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     continue
                 }
                 try evaluating(action) {
-                    try Spec.visitOwn(models, services: services, { try Spec.takeWholeTurn(turn, on: &$0, services: services) }) {
+                    try Spec.visitOwn(forSending(models, on: wires), services: services, {
+                        try Spec.takeWholeTurn(turn, on: &$0, services: services)
+                    }) {
                         try publish($0, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
                                 services: services, visit)
                     }
@@ -606,7 +622,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         try evaluating(wire.delivery) {
             let demand = ReceiverDemand.delivery(to: target.map { snapshot.physicalQueues[$0] },
                                                  dropping: target.map { wires[$0].dropped } ?? [])
-            try wire.visitReceiver(models, from: queue, demand: demand, services: services) { event in
+            try wire.visitReceiver(forSending(models, on: wires), from: queue, demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
                 var rest = snapshot.physicalQueues
@@ -677,7 +693,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func sending(_ step: SystemBoxStep, from models: SystemModels, on wires: [SystemWire<Spec>],
                  onto queues: [any WireMailbox], leases: LinkedLeases, services: ServiceCalls? = nil,
                  _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
-        try Spec.settle(step, from: models, services: services) { event in
+        try Spec.settle(step, from: forSending(models, on: wires), services: services) { event in
             switch event {
             case .attempt: break
             case .capacityRejected: try visit(nil, [])
@@ -689,16 +705,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
     private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: [SystemWire<Spec>],
-                         onto queues: [any WireMailbox], leases: LinkedLeases) throws -> Routed? {
+                         onto queues: [any WireMailbox], leases: LinkedLeases) throws -> Routed {
         var members = models.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.hasFixedShape ? original : Self.wires(for: members)
         let before = Self.aligned(queues, from: original, to: wires)
         var leases = leases
-        guard var routed = try Spec.route(settled.requests, onto: before, states: members, wires: wires, leases: &leases) else {
-            RefusalReasons.note("A copy's inbox has no room")
-            return nil
-        }
+        var routed = try Spec.route(settled.requests, onto: before, states: members, wires: wires, leases: &leases)
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }

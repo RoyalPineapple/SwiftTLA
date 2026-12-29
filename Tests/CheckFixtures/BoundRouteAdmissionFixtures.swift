@@ -101,3 +101,23 @@ struct OrderedPosts {
 
     @Invariant var noPost: Bool { !posted }
 }
+
+/// Only the addressed copy can decide whether a send is possible. The
+/// assertion is reached on an enabled send after the first one.
+@TLAModel
+struct RoomAtCopy {
+    @Linked(capacity: 1) var sinks: [MemberID<RoomSink>: RoomSink] = [:]
+    private(set) var posted = false
+
+    @Action mutating func add(_ id: MemberID<RoomSink>) throws {
+        try #when($sinks[id] == nil)
+        $sinks.insert(RoomSink(), forKey: id)
+    }
+
+    @Action mutating func post(_ id: MemberID<RoomSink>) throws {
+        try #when($sinks[id] != nil)
+        try $sinks[id]?.send(.accept)
+        assert(!posted)
+        posted = true
+    }
+}

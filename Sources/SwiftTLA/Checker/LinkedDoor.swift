@@ -12,7 +12,12 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     }
     let binding: Binding
 
-    init(bound subject: _CheckedSubject<Member>, role: String) {
+    /// Only a live, addressed send needs the source inbox. It is bound on the
+    /// value used to run the step and never installed on a stored model.
+    private var inbox: (any WireMailbox)?
+
+    init(bound subject: _CheckedSubject<Member>, role: String, inbox: (any WireMailbox)? = nil) {
+        self.inbox = inbox
         binding = .bound(subject)
         self.role = role
     }
@@ -55,6 +60,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     public func send(_ action: _CheckedSubject<Member>.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
         guard !_CheckedSubject<Member>._hasReply(action) else { throw LinkedDoorError.requiresCaller }
+        if let inbox, !inbox.hasRoom(for: 1) { throw Refusal(fullMailbox: "A copy's inbox has no room") }
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
         var message = TransitionEffectObservation.door(action, named: role, call: call)
         message.copyNumber = copyNumber
@@ -115,8 +121,8 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         self.role = role
     }
 
-    init(bound: [MemberID<Member>: _CheckedSubject<Member>], role: String) {
-        doors = bound.mapValues { LinkedDoor(bound: $0, role: role) }
+    init(bound: [MemberID<Member>: LinkedDoor<Member>], role: String) {
+        doors = bound
         self.role = role
     }
 

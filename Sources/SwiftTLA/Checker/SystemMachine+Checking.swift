@@ -806,7 +806,11 @@ extension SystemMachine: SystemMemberMachine {
     /// Only a claim reads `isIdle`. Probing it here would take the member's turns again and
     /// attribute a failed turn to whichever input loaded the holder.
     public func _systemModelForStep() throws -> Spec.Model {
-        try Self.modelForStep(at: snapshot)
+        if !Self.hasFixedShape, snapshot.owned == nil {
+            let models = snapshot.models
+            return try Spec.load(forSending(models, on: shape(for: models.members).wires))
+        }
+        return try Self.modelForStep(at: snapshot)
     }
 
     static func modelForStep(at snapshot: SystemSnapshot) throws -> Spec.Model {
