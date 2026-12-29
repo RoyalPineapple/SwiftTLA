@@ -93,9 +93,19 @@ struct StmtReader {
     }
 
     /// Why `body` cannot run in place, if it cannot.
-    static func inPlaceRefusal(_ body: [Stmt]) -> Refusal? {
+    static func inPlaceRefusal(_ body: [Stmt], receiving queue: FieldID? = nil) -> Refusal? {
         var progress = Progress()
-        return lateWhen(body, &progress, inPlace: true)
+        // The driver commits the dequeue only after receiver admission. The
+        // formal step binds the head earlier so the receiver can read it.
+        guard let queue, let index = body.firstIndex(where: { statement in
+            guard case .assign(queue, let value, _) = statement,
+                  case .apply(.arrayRemovingFirst, let inputs) = value.kind,
+                  case .field(queue) = inputs[0].kind else { return false }
+            return true
+        }) else { return lateWhen(body, &progress, inPlace: true) }
+        var receiver = body
+        receiver.remove(at: index)
+        return lateWhen(receiver, &progress, inPlace: true)
     }
 
     /// Where `body` first makes a request answered in place, on any path.
@@ -159,15 +169,39 @@ struct StmtReader {
                 && tested.contains { StmtReader.sameTest($0, test) }
         }
 
+        /// One unconditional, non-overlapping change proves that no successful
+        /// service response can stutter. A later write on either branch invalidates it.
+        static func mustMove(_ body: [Stmt]) -> Bool {
+            for (index, statement) in body.enumerated() {
+                guard case .assign(let field, let rhs, _) = statement else { continue }
+                let (path, value) = assignment(field, rhs)
+                guard case .apply(let op, let inputs) = value.kind,
+                      let source = inputs.first, place(of: source) == path else { continue }
+                switch op {
+                case .intAdd, .intSubtract:
+                    guard case .int(let delta) = inputs[1].kind, delta != 0 else { continue }
+                case .arrayRemovingFirst: break
+                default: continue
+                }
+                var other = Progress()
+                for (offset, candidate) in body.enumerated() where offset != index { other.write(candidate) }
+                if !other.written.contains(where: { $0.starts(with: path) || path.starts(with: $0) }) { return true }
+            }
+            return false
+        }
+
+        private static func assignment(_ field: FieldID, _ rhs: Expr) -> ([Int], Expr) {
+            var place = [field.index], value = rhs
+            while case .recordWith(let base, let property, let inner) = value.kind, Self.place(of: base) == place {
+                place.append(property)
+                value = inner
+            }
+            return (place, value)
+        }
+
         mutating func write(_ statement: Stmt) {
             switch statement {
-            case .assign(let field, let value, _):
-                var place = [field.index], value = value
-                while case .recordWith(let base, let property, let inner) = value.kind, Self.place(of: base) == place {
-                    place.append(property)
-                    value = inner
-                }
-                written.insert(place)
+            case .assign(let field, let value, _): written.insert(Self.assignment(field, value).0)
             case .branch(_, let then, let otherwise, _): (then + otherwise).forEach { write($0) }
             case .when, .assertion, .local, .pick, .send, .request: break
             }

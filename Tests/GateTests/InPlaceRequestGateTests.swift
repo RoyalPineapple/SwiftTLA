@@ -220,6 +220,27 @@ struct InPlaceRequestGateTests {
             + "state, and read it there."), "\(found)")
     }
 
+    @Test("Every synchronous reply must make the fair step move")
+    func guaranteedMovement() {
+        let moving = messages("""
+            @Fair @Action mutating func visit() throws {
+                try #when(visits < 2)
+                visits += 1
+                found = library.isOpen()
+            }
+            """)
+        #expect(moving.isEmpty, "\(moving)")
+        for update in ["visits += 0", "visits += 1; if found { visits -= 1 }"] {
+            let refused = messages("""
+                @Fair @Action mutating func visit() throws {
+                    \(update)
+                    found = library.isOpen()
+                }
+                """)
+            #expect(refused.contains { $0.hasPrefix("A fair action may not ask") }, "\(refused)")
+        }
+    }
+
     @Test("a fair action that asks a service is refused for now")
     func fairAction() {
         let source = """
