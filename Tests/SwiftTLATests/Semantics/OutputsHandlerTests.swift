@@ -112,7 +112,7 @@ extension OutputsHandlerTests {
 
         let observer = _AuthoredEffectLog()
         try await _AuthoredEffectLog.$current.withValue(observer) {
-            #expect(_TakenOutputs.active == nil)
+            #expect(_TakenOutputs.observer == nil)
             var machine = try Machine.makeMachine()
             _ = try machine.send(.press)
             #expect(try machine._liveState.chimes == 1)
@@ -123,6 +123,6 @@ extension OutputsHandlerTests {
             #expect(try await actor.model.chimes == 1)
         }
         #expect(observer.count == 0)
-        #expect(_TakenOutputs.active == nil)
+        #expect(_TakenOutputs.observer == nil)
     }
 }

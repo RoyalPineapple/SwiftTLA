@@ -33,8 +33,7 @@ struct OwnedSource<Spec: SystemSpecification>: CollectedEnabledness {
     let turns = OwnedReadinessReuse<Spec>()
 
     static var current: Self? {
-        guard case .owned(let binding) = _AuthoredEnabledness.current else { return nil }
-        return binding as? Self
+        _AuthoredEnabledness.owner as? Self
     }
 }
 
@@ -110,8 +109,7 @@ extension SystemMachine: CollectingOwner {
     }
 
     var linkedSource: LinkedSource<Spec>? {
-        guard case .owned(let binding) = _AuthoredEnabledness.current,
-              let source = binding as? LinkedSource<Spec>, ChoiceScript.selected == nil,
+        guard let source = _AuthoredEnabledness.owner as? LinkedSource<Spec>, ChoiceScript.selected == nil,
               ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil,
               source.machine.snapshot == snapshot, source.machine.hasSameConfiguration(as: self) else { return nil }
         return source
