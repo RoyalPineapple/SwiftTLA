@@ -17,11 +17,26 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
     let order: PendingOrder
     let bindings = Locked<[Machine.Action: Demand]>([:])
 
+    static var required: Bool { (Machine.self as? any GeneratedModelMachine.Type)?._readsEnabledness == true }
+
     static func collecting(_ value: Machine) -> Self? {
         guard let source = _AuthoredEnabledness.owner as? Self,
               ChoiceScript.selected == nil, ChoicePicker.picking == nil, !_AuthoredAssertions.live,
               source.machine.snapshot == value.snapshot, source.machine.hasSameConfiguration(as: value) else { return nil }
         return source
+    }
+}
+
+/// A delayed claim borrows the sealed row. A successful binding remains
+/// enabled even when its only arrival was rejected by a constraint.
+struct LeafRow<Machine: StateMachine>: CollectedEnabledness {
+    let order = PendingOrder.declared
+    let snapshot: Machine.Identity
+    let actions: ArraySlice<Machine.Action>
+    let omitted: Set<Machine.Action>
+
+    func enabled(_ action: Machine.Action) -> Bool {
+        actions.contains(action) || omitted.contains(action)
     }
 }
 
@@ -36,6 +51,10 @@ public struct _AuthoredCursor {
         on machine: Machine, for action: Machine.Action,
         _ produce: ((Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
     ) throws -> Bool {
+        if let row = _AuthoredEnabledness.owner as? LeafRow<Machine> {
+            guard machine.snapshot == row.snapshot else { throw ExplorationError.configurationMismatch }
+            return row.enabled(action)
+        }
         let source = LeafSource.collecting(machine)
         if let answer = source?.bindings.withLock({ $0[action]?.enabled }) { return answer }
         do {

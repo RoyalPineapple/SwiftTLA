@@ -297,3 +297,34 @@ extension NativeEnablednessTests {
         #expect(LeafSource.collecting(machine) == nil)
     }
 }
+
+extension NativeEnablednessTests {
+    @Test("An enabled action can have every destination excluded from the retained row")
+    func excludedLeafActions() throws {
+        let request = CheckRequest<EnabledChoiceLeaf>("excluded", checking: [.ready, .available], deadlock: nil)
+        let graph = try request.explore(maximumStates: 3)
+        #expect(graph.states.map(\.value) == [0])
+        #expect(graph.transitions.values.allSatisfy { $0.isEmpty })
+        #expect(graph.temporalResults[.available]?.status == .satisfied)
+    }
+
+    @Test("A delayed getter reads retained and excluded evidence without invoking the operation")
+    func delayedEnabledness() throws {
+        typealias Machine = BoundStepEnabledness
+        let machine = try Machine.makeMachine(configuration: .init(choices: [1, 2]))
+        let actions: [Machine.Action] = [.advance(amount: 1)]
+        var rows = ClaimRows<Machine>(topology: .init(count: 1, offsets: [0, 1], targets: [1], initial: [1]),
+            snapshots: [machine.snapshot], actions: actions, redirects: [], fairness: [], firstFairVisit: nil, visits: [:])
+        rows.bindCompletedRows(omitting: [0: [.advance(amount: 2)]])
+        let predicate = _TemporalPredicate<Machine> { source, _ in
+            func available(_ action: Machine.Action) throws -> Bool {
+                try _AuthoredCursor.enabled(on: source, for: action) { _ in
+                    Issue.record("The sealed graph asked a transition to run again")
+                }
+            }
+            return try available(.advance(amount: 1)) && available(.advance(amount: 2)) && !available(.finish)
+        }
+        let projected = predicate.project(collecting: rows.observation) { _, _ in (machine, machine) }
+        #expect(try projected(0, 0))
+    }
+}

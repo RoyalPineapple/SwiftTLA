@@ -1023,6 +1023,7 @@ extension CheckerRun {
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
         }
         let claims: [Machine.Property] = retaining ? declarationOrder : []
+        let retainEnabledness = retaining && LeafSource<Machine>.required && bindings.values.contains { !$0.entirelyFinite }
         evidence?.claims = claims
         evidence?.conditions = bindings
         let ordered = declarationOrder.filter { bindings[$0]?.predicates.isEmpty == false }
@@ -1467,6 +1468,9 @@ extension CheckerRun {
                 }
                 let proceed = try review(successor, from: machine, predecessor: source, action: action,
                                          level: successorLevel, permitted: permitted, receipt: retaining ? step.recordedReceipt() : nil)
+                if retainEnabledness && proceed && position == edgeCount {
+                    evidence?.omittedBindings[source, default: []].insert(action)
+                }
                 if recordsBranches {
                     let destination: ObservedBranchDestination?
                     switch next {

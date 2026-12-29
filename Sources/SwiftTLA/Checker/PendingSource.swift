@@ -9,7 +9,7 @@ struct PendingSource<Machine: StateMachine>: Sendable {
         self.machine = machine
         if let owner = machine as? any CollectingOwner {
             binding = owner.enablednessBinding(order: order)
-        } else if (Machine.self as? any GeneratedModelMachine.Type)?._readsEnabledness == true {
+        } else if LeafSource<Machine>.required {
             binding = .owned(LeafSource(machine: machine, order: order))
         } else {
             binding = nil
@@ -17,6 +17,11 @@ struct PendingSource<Machine: StateMachine>: Sendable {
     }
 
     var hasOwner: Bool { binding != nil }
+
+    var leaf: LeafSource<Machine>? {
+        guard case .owned(let owner) = binding else { return nil }
+        return owner as? LeafSource<Machine>
+    }
 
     var linkedIdle: (any LinkedIdleSource)? {
         guard case .owned(let owner) = binding else { return nil }

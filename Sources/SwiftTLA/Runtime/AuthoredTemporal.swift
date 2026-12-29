@@ -42,10 +42,17 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         }
     }
 
-    func project<Root: Sendable>(_ values: @escaping @Sendable (Root, Root) throws -> (Snapshot, Snapshot)) -> _TemporalPredicate<Root> {
+    func project<Root: Sendable>(
+        collecting owner: (@Sendable (Root) -> _AuthoredEnabledness.Binding?)? = nil,
+        _ values: @escaping @Sendable (Root, Root) throws -> (Snapshot, Snapshot)
+    ) -> _TemporalPredicate<Root> {
         _TemporalPredicate<Root>(scope: scope, column: column, binding: binding) { start, end in
-            let pair = try values(start, end)
-            return try read(pair.0, pair.1)
+            func answer() throws -> [Bool] {
+                let pair = try values(start, end)
+                return try read(pair.0, pair.1)
+            }
+            guard let binding = owner?(start) else { return try answer() }
+            return try _AuthoredEnabledness.$current.withValue(binding, operation: answer)
         }
     }
 

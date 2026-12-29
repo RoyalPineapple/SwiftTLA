@@ -726,6 +726,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
     var claims: [Machine.Property] = []
     var conditions: [Machine.Property: FiniteSafety<Machine.Identity>] = [:]
+    var omittedBindings: [Int: Set<Machine.Action>] = [:]
     private(set) var confirmedStarts: Set<Machine.Property> = []
 
     func excludedStart(for property: Machine.Property) -> Machine.Identity? {
@@ -1272,6 +1273,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var rows = ClaimRows<Machine>(topology: topology, snapshots: snapshots, actions: actions,
             redirects: redirects, fairness: fairnessFailure == nil ? fairness : [],
             firstFairVisit: fairnessFailure == nil ? firstFairVisit : nil, visits: visits)
+        if LeafSource<Machine>.required {
+            rows.bindCompletedRows(omitting: capture.facts.omittedBindings)
+        }
         let traversalDependent = dependsOnLevel
         var pending = capture.facts.continuation?.checker
         var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
@@ -1614,6 +1618,16 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     var sampledMoves: [[Sampling.FairnessFacts.Progress]] = []
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
+    var observation: (@Sendable (Int) -> _AuthoredEnabledness.Binding?)?
+
+    mutating func bindCompletedRows(omitting omitted: [Int: Set<Machine.Action>]) {
+        let offsets = topology.offsets
+        observation = { [actions, snapshots] source in
+            .owned(LeafRow<Machine>(snapshot: snapshots[source],
+                actions: actions[offsets[source]..<offsets[source + 1]], omitted: omitted[source] ?? []))
+        }
+    }
+
     typealias Report = TemporalAnalysis<Machine.Identity, Machine.Action?>
 
     mutating func evaluateClaim(
@@ -1654,7 +1668,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
             let snapshots = self.snapshots
             let breadcrumbs = CheckBreadcrumbs.current
             let indexed = condition.map { predicate -> _TemporalPredicate<Int> in
-                predicate.project { source, target in
+                predicate.project(collecting: observation) { source, target in
                     breadcrumbs?.source(source)
                     return (snapshots[source], snapshots[target])
                 }

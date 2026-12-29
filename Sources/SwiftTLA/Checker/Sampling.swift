@@ -300,6 +300,7 @@ package enum Sampling {
         // Another trace starts a new visit even at the same concrete state.
         initialMachines[initialIndex].source = PendingSource(source.machine, order: .sampled)
         var path = SamplePath<Machine>(start: source.machine.snapshot, readings: initialMachines[initialIndex].readings)
+        if claims.needsAnalysis { path.observe(source) }
         while SimulationControl.hasDepthRemaining(depth: control.depth, limit: control.configuration.maximumDepth) {
             try Task.checkCancellation()
             let (nextLevel, overflow) = control.depth.addingReportingOverflow(2)
@@ -345,6 +346,7 @@ package enum Sampling {
             }
             source = picked.source
             path.append(visit.actions[selected.slot], source.machine.snapshot, readings: picked.readings)
+            if claims.needsAnalysis { path.observe(source) }
             try control.step(.step)
         }
         if control.phase == .walking { try control.step(.reachMaximumDepth) }
@@ -362,6 +364,15 @@ package enum Sampling {
         var visits: [SampledVisit<Machine>] = []
 
         private var observations: [Int: [Machine.Property: TemporalReadings]] = [:]
+        private var leaves: [Int: LeafSource<Machine>] = [:]
+
+        /// A sampled row is partial. Keep the same visit as the first state
+        /// observation, including its previously inspected but unselected arms.
+        mutating func observe(_ source: PendingSource<Machine>) {
+            guard let leaf = source.leaf else { return }
+            let state = moves.last?.target ?? 0
+            if leaves[state] == nil { leaves[state] = leaf }
+        }
 
         init(start: Machine.Identity, readings: [Machine.Property: TemporalReadings]) {
             if !readings.isEmpty { observations[0] = readings }
@@ -416,9 +427,13 @@ package enum Sampling {
                 }
                 offsets.append(targets.count)
             }
-            return (ClaimRows(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
+            var rows = ClaimRows<Machine>(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
                 snapshots: states, actions: actions, redirects: [], fairness: fairness,
-                firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered), receipts)
+                firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered)
+            if !leaves.isEmpty {
+                rows.observation = { [leaves] source in leaves[source].map { .owned($0) } }
+            }
+            return (rows, receipts)
         }
     }
 
