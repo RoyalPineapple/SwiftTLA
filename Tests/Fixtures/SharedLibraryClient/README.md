@@ -34,4 +34,6 @@ available. Omitting `SharedPhase` from the imported library must diagnose
 both phase owners even though the other dependency defines that name.
 Importing both libraries in either order must name both candidates in the
 ambiguity diagnostic. `PolicyGate` must still compile in both cases.
-Changing the supplied policy expression must change its exported definition.
+Omitting `AdmissionPolicy` must diagnose its use in `PolicyGate` while both
+phase owners compile. Changing the supplied policy expression must change
+its exported definition.
