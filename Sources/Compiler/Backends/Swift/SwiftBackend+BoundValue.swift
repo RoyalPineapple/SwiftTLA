@@ -20,7 +20,6 @@ extension SwiftBackend {
             public static func _sends(_ turn: _Turn) -> SwiftTLA.LinkSlots { .none }
             public static func _sends(_ input: _Input) -> SwiftTLA.LinkSlots { .none }
             public var _said: [_Said] { get { [] } set {} }
-            public static func _linkedInput(_ action: Interleaving.Action) -> _Input { action }
             public static func _linkedName(_ turn: _Turn) -> Swift.String { _SwiftTLASystem._turnName(turn) }
             public static func _ownedAction(_ turn: _Turn) -> Interleaving.Action? { _SwiftTLASystem._ownedAction(turn) }
             public static func _holdsActions(_ turn: _Turn) -> Swift.Bool { turn.box != 0 }

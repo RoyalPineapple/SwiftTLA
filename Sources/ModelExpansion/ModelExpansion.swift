@@ -1049,7 +1049,6 @@ extension ModelExpansion {
             }
             """)
         members.append(SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? []))
-        members.append("public static func _linkedInput(_ _action: Action) -> _Input { _action }")
         return members
     }
 

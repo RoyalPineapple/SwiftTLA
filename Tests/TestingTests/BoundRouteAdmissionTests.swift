@@ -68,7 +68,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("With distinct bindings the quiet call actually sends twice to the first port")
     func separateDestinations() throws {
-        let input = RoomSwitchboard._linkedInput(.ring)
+        let input = RoomSwitchboard._Input._action(.ring)
         #expect(RoomSwitchboard._sends(input) == LinkSlots([0, 2, 1]))
         #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 1]))
         var hall = try RoomSplitHall.Subject.makeMachine()

@@ -29,18 +29,24 @@ extension OwnedRosterTests {
         let first = MemberID<M_PNN>(number: 1)
         let second = MemberID<M_PNN>(number: 2)
         var idle = try #require(starts.first)
+        #expect(try !idle._hasUnfinishedProcess)
         let inserted = try idle.send(.insert(id: first))
         #expect(inserted.isEmpty)
+        // The new copy is waiting for its ring, so it is quiet but unfinished.
+        #expect(try idle._hasUnfinishedProcess)
         var replaced = idle
         let replies = try replaced.send(.replace(old: first, new: second))
         #expect(replies == [.answered])
         #expect(try replaced._liveState.heard == [second])
+        #expect(try !replaced._hasUnfinishedProcess)
         var removed = idle
         let silent = try removed.send(.remove(id: first))
         #expect(silent.isEmpty)
         #expect(try removed._liveState.ms.isEmpty)
+        #expect(try !removed._hasUnfinishedProcess)
         let unchanged = try idle.send(.ring(id: first))
         #expect(unchanged == [.answered])
         #expect(try idle._liveState.heard == [first])
+        #expect(try !idle._hasUnfinishedProcess)
     }
 }

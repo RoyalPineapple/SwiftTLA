@@ -17,8 +17,6 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedName(_ turn: _Turn) -> String
     /// One of the model's public actions, as its holder sends it.
     associatedtype _Action
-    /// The model's input for an action its holder sends it.
-    static func _linkedInput(_ action: _Action) -> _Input
     /// The public action of a process turn, when it belongs to a pure owned tree.
     static func _ownedAction(_ turn: _Turn) -> _Action?
     mutating func _observeOwned(_ enabled: _OwnedReadiness)
@@ -40,7 +38,13 @@ extension _LinkedComposable {
 @_documentation(visibility: internal)
 public func _ownedMemberFinished<Member: _LinkedComposable>(_ member: Member) -> Bool { member._finished }
 
-/// A member the composer can't read yet has no process the composer knows of.
+/// Only live copies contribute to their holder's completion.
+@_documentation(visibility: internal)
+public func _ownedMemberFinished<Member: _LinkedComposable>(_ members: [MemberID<Member>: Member]) -> Bool {
+    members.values.allSatisfy { $0._finished }
+}
+
+/// Network members carry their process positions in the system snapshot.
 @_documentation(visibility: internal)
 public func _ownedMemberFinished<Member>(_ member: Member) -> Bool { true }
 

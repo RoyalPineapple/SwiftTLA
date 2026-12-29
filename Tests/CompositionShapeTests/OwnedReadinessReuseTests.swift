@@ -231,7 +231,6 @@ private struct CountedTree: _LinkedComposable, _HeldFields {
     }
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }
-    static func _linkedInput(_ action: Int) -> Int { action }
     static func _linkedName(_ input: Int) -> String { String(input) }
     func _visitLinkedInputs(_: (Int) throws -> Void) throws {}
     mutating func _apply(_: Int) -> Bool { false }

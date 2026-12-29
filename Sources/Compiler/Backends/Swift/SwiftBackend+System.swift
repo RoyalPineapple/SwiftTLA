@@ -1751,7 +1751,9 @@ extension SwiftBackend {
         let actions = system.own?.actions ?? []
         let cases = actions.map { action in
             let input = WiredSystemSyntax.inputCaseName(action)
-            return "if case .`\(action)` = _own { try _visit(Self._linkedInput(.`\(input)`(_own))) }"
+            let call = ".`\(input)`(_own)"
+            let value = system.holdsOnlyOwned ? call : "._action(\(call))"
+            return "if case .`\(action)` = _own { try _visit(\(value)) }"
         }
         let body = actions.isEmpty ? "" : """
             try Self._visitActionCandidates(model: self) { _own in
@@ -1874,8 +1876,6 @@ extension SwiftBackend {
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
                 \(ownTurnNames(compiled))\(memberTurnNames(system))
             }
-            @_documentation(visibility: internal)
-            public static func _linkedInput(_ _action: Interleaving.Action) -> _Input { _action }
             \(holderInputs(system))
             \(outputs)
             """
@@ -2125,8 +2125,6 @@ extension SwiftBackend {
                 \(names.joined(separator: "\n"))
                 }
             }
-            @_documentation(visibility: internal)
-            public static func _linkedInput(_ _action: Interleaving.Action) -> _Input { ._action(_action) }
             \(holderInputs(system))
             """
     }
