@@ -188,7 +188,7 @@ extension SystemMachine: LinkedProvider {
                     failed: Set(try member.violated(state, selected, 1).compactMap { member.properties.firstIndex(of: $0) }),
                     reached: Set(try member.reached(state, selected).compactMap { member.properties.firstIndex(of: $0) }),
                     idle: try member.idle(state), unfinished: try state.machines.contains { try $0._hasUnfinishedProcess },
-                    queues: (state.base?.snapshot as? SystemSnapshot)?.queues ?? [])
+                    queues: (state.base?.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
             })
         }
         return nodes
@@ -234,7 +234,7 @@ extension SystemMachine {
         var queues: [TLARecord.Field] = []
         for (wire, messages) in zip(wires, snapshot.queues) {
             let name = members[wire.linkedMember].role + (wire.carried == nil ? "_outbox" : "_inbox")
-            let values = try messages.map { message -> TLAValue in
+            let values = try messages.pending.map { message -> TLAValue in
                 guard wire.carried != nil else { return try message.formalValue }
                 guard let first = message.arguments.first, case .string(let action) = try first.formalValue else {
                     throw LinkedPlanError.unsupported

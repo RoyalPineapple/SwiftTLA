@@ -42,7 +42,7 @@ struct ProcessCopiesTests {
             let turn = try #require(machine.successors().first { try machine.formalCall(for: $0.action).arguments.first == ids[1].tlaValue })
             try machine.step(turn.action)
         }
-        #expect(machine.snapshot.queues.map(\.count) == [0, 1, 1, 0])
+        #expect(machine.snapshot.queues.map(\.pending.count) == [0, 1, 1, 0])
         try machine.step(machine.wires[1].delivery)
         #expect(machine.layout.runners.map(\.steps) == [[2, 3, 4]])
         #expect(try machine._liveState.$workers[ids[0]] != nil)

@@ -12,7 +12,7 @@ struct BoundRouteAdmissionTests {
         }
 
         try door.step(.warn)
-        #expect(door.snapshot.queues.map(\.count) == [2, 1])
+        #expect(door.snapshot.queues.map(\.pending.count) == [2, 1])
         let waiting = door.snapshot
         for input in [Machine.Action.ring, .warn] {
             #expect(try !door.isEnabled(input))
@@ -23,26 +23,26 @@ struct BoundRouteAdmissionTests {
 
         try door.step(.deliver_self__send_first)
         let exact = door.snapshot
-        #expect(exact.queues.map(\.count) == [1, 1])
+        #expect(exact.queues.map(\.pending.count) == [1, 1])
         #expect(try door._liveInputOutcomes(.ring).count == 1)
         try door.step(.ring)
         #expect(door.snapshot == exact)
         try door.step(.warn)
-        #expect(door.snapshot.queues.map(\.count) == [3, 2])
+        #expect(door.snapshot.queues.map(\.pending.count) == [3, 2])
 
         // Fill only the second inbox, leaving room for two in the first.
         for _ in 0..<3 { try door.step(.deliver_self__send_first) }
         try door.step(.warn)
         try door.step(.deliver_self__send_first)
         let full = door.snapshot
-        #expect(full.queues.map(\.count) == [1, 3])
+        #expect(full.queues.map(\.pending.count) == [1, 3])
         #expect(try !door.isEnabled(.ring))
         #expect(try door._liveInputOutcomes(.ring).isEmpty)
         #expect(door.snapshot == full)
         try door.step(.deliver_self__send_second)
         #expect(try door.isEnabled(.ring))
         try door.step(.warn)
-        #expect(door.snapshot.queues.map(\.count) == [3, 3])
+        #expect(door.snapshot.queues.map(\.pending.count) == [3, 3])
     }
 
     @Test("Binding both ports to one inbox merges alternatives before reserving room")
@@ -51,19 +51,19 @@ struct BoundRouteAdmissionTests {
         var hall = try RoomHall.Machine.makeMachine()
         try hall.step(.ring)
         let waiting = hall.snapshot
-        #expect(waiting.queues.map(\.count) == [2])
+        #expect(waiting.queues.map(\.pending.count) == [2])
         #expect(try !hall.isEnabled(.ring))
         #expect(try hall._liveInputOutcomes(.ring).isEmpty)
         #expect(throws: GeneratedMachineError.self) { try hall.step(.ring) }
         #expect(hall.snapshot == waiting)
 
         try hall.step(.deliver_self__send_sink)
-        #expect(hall.snapshot.queues.map(\.count) == [1])
+        #expect(hall.snapshot.queues.map(\.pending.count) == [1])
         #expect(try hall.isEnabled(.ring))
         let exact = try #require(hall._liveInputOutcomes(.ring).first)
         try hall.step(.ring)
         #expect(hall.snapshot == exact.machine.snapshot)
-        #expect(hall.snapshot.queues.map(\.count) == [3])
+        #expect(hall.snapshot.queues.map(\.pending.count) == [3])
     }
 
     @Test("With distinct bindings the quiet call actually sends twice to the first port")
@@ -73,12 +73,12 @@ struct BoundRouteAdmissionTests {
         #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 1]))
         var hall = try RoomSplitHall.Machine.makeMachine()
         try hall.step(.ring)
-        #expect(hall.snapshot.queues.map(\.count) == [2, 0])
+        #expect(hall.snapshot.queues.map(\.pending.count) == [2, 0])
         #expect(try !hall.isEnabled(.ring))
         try hall.step(.deliver_self__send_first)
         #expect(try hall.isEnabled(.ring))
         try hall.step(.ring)
-        #expect(hall.snapshot.queues.map(\.count) == [3, 0])
+        #expect(hall.snapshot.queues.map(\.pending.count) == [3, 0])
     }
 
     @Test("Room is checked before invoking the sender, even when the sender would fail")
@@ -86,7 +86,7 @@ struct BoundRouteAdmissionTests {
         var machine = try RoomBeforeCall.Machine.makeMachine()
         try machine.step(.post)
         let full = machine.snapshot
-        #expect(full.queues.map(\.count) == [1])
+        #expect(full.queues.map(\.pending.count) == [1])
         let assertions = _AuthoredAssertions(sites: [])
         try _checkingAssertions(assertions) {
             let enabled = try machine.isEnabled(.post)

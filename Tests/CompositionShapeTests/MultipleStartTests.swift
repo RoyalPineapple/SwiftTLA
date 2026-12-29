@@ -58,20 +58,20 @@ struct MultipleStartTests {
     @Test func aQueuedSnapshotIsNotAnEmptyMailboxStart() throws {
         let machines = try StartingDesk.Machine.initialMachines()
         let sent = try #require(try machines.flatMap { try $0.successors() }.first?.machine)
-        #expect(machines.allSatisfy { $0.snapshot.queues.allSatisfy(\.isEmpty) })
-        #expect(sent.snapshot.queues.map(\.count).reduce(0, +) == 1)
+        #expect(machines.allSatisfy { $0.snapshot.queues.allSatisfy(\.pending.isEmpty) })
+        #expect(sent.snapshot.queues.map(\.pending.count).reduce(0, +) == 1)
         let graph = try ReachabilityGraph(initialMachines: machines + [sent], maximumStates: 15)
         #expect(graph.initialStates.count == 7)
         #expect(graph.initialStates.contains(sent.snapshot))
         let deliveries = try graph.actions(leaving: sent.snapshot).map { try sent.formalCall(for: $0).name }
         #expect(deliveries == ["deliver_self__send_bell"])
         let reply = try #require(graph.transitions[sent.snapshot]?.first?.target)
-        #expect(reply.queues.map(\.count).reduce(0, +) == 1)
+        #expect(reply.queues.map(\.pending.count).reduce(0, +) == 1)
         #expect(reply.queues != sent.snapshot.queues)
         let answers = try graph.actions(leaving: reply).map { try sent.formalCall(for: $0).name }
         #expect(answers == ["deliver_bell_outputs"])
         let empty = try #require(graph.transitions[reply]?.first?.target)
-        #expect(empty.queues.allSatisfy { $0.isEmpty })
+        #expect(empty.queues.allSatisfy { $0.pending.isEmpty })
         #expect(graph.actions(leaving: empty).isEmpty)
     }
 

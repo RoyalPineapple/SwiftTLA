@@ -58,7 +58,7 @@ struct DistinctInventoryAnalysisTests {
         try #require(starts.count == 2)
         for (role, other, caller) in [("leftStock", "rightStock", "leftBuyer"), ("rightStock", "leftStock", "rightBuyer")] {
             let enqueued = try #require(starts.first { step in
-                step.machine.snapshot.queues.flatMap { $0 }.contains { $0.address?.caller == caller }
+                step.machine.snapshot.queues.flatMap(\.pending).contains { $0.address?.caller == caller }
             })
             let alternatives = try enqueued.machine.observedTurns()
             var outcomes: [Machine] = []

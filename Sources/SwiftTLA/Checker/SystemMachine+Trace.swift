@@ -154,14 +154,14 @@ extension SystemMachine {
             let input = selected?.0 == index ? selected?.1 : nil
             let wire = delivery.map { previous[$0] }
             let sent = wire?.carried != nil && wire?.linkedMember == index
-            let message = sent ? delivery.flatMap { before?.queues[$0].first } : nil
+            let message = sent ? delivery.flatMap { before?.queues[$0].pending.first } : nil
             // A dictionary of copies shows its changes in its fields; only a member that is one model has moves.
             guard let machine = after.members[index].base else { continue }
             events.append(try Self.memberEvents(machine, role: member.role,
                 before: before?.members[index], action: input, delivered: message, receipt: receipt?.nested[index]))
         }
         if let receipt { events.moves += try receipt.taken.map { try $0.move() } }
-        if let delivery, let head = before?.queues[delivery].first {
+        if let delivery, let head = before?.queues[delivery].pending.first {
             events.delivered.append(try previous[delivery].message(head, in: members))
         }
         for (index, wire) in Self.wires(for: after.members).enumerated() {
@@ -169,9 +169,9 @@ extension SystemMachine {
                 try wire.message(request, in: members)
             }
             let old = previous.firstIndex { $0.delivery == wire.delivery }
-            var retained = old.flatMap { before?.queues[$0][...] } ?? []
+            var retained = old.flatMap { before?.queues[$0].pending[...] } ?? []
             if action == wire.delivery { _ = retained.popFirst() }
-            let waiting = after.queues[index]
+            let waiting = after.queues[index].pending
             // Retirement changes the address in place without sending a second request.
             for index in retained.indices where index - retained.startIndex < waiting.count {
                 if waiting[index - retained.startIndex].address?.retired == true { retained[index].address?.retired = true }

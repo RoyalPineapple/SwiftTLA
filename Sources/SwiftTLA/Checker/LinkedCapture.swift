@@ -74,7 +74,7 @@ package final class LinkedCapture<Machine: StateMachine> {
                 failed: Set(try machine.violatedInvariants(checking: checks, atLevel: 1).compactMap { properties.firstIndex(of: $0) }),
                 reached: Set(try machine.matchedReachabilityProperties(checking: checks).compactMap { properties.firstIndex(of: $0) }),
                 idle: try machine.isIdle, unfinished: try machine._hasUnfinishedProcess,
-                queues: (machine.snapshot as? SystemSnapshot)?.queues ?? [])
+                queues: (machine.snapshot as? SystemSnapshot)?.queues.map(\.pending) ?? [])
         }
         for state in starts { _ = try admit(state) }
     }

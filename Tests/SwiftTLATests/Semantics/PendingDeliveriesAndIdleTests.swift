@@ -45,7 +45,7 @@ struct PendingDeliveriesAndIdleTests {
         try panel.step(.deliver_bell_outputs)
         let clear = panel.snapshot
         let row = [empty, inbox, outbox, clear]
-        #expect(row.map { $0.queues.map(\.count) } == [[0, 0], [0, 1], [1, 0], [0, 0]])
+        #expect(row.map { $0.queues.map(\.pending.count) } == [[0, 0], [0, 1], [1, 0], [0, 0]])
         #expect(try row.map { try sent($0, $0) } == [false, true, true, true])
         #expect(try row.map { try idle($0, $0) } == [true, false, false, true])
         #expect(try row.map { try waiting($0, $0) } == [false, true, true, false])
@@ -102,13 +102,13 @@ struct PendingDeliveriesAndIdleTests {
             try room.step(try #require(transition.action))
             #expect(room.snapshot == transition.after)
         }
-        #expect(room.snapshot.queues.map(\.count) == [1, 0, 0, 1, 0, 0])
+        #expect(room.snapshot.queues.map(\.pending.count) == [1, 0, 0, 1, 0, 0])
         #expect(try room._systemModel().$left.member.isMuted)
         #expect(try !room.isEnabled(.deliver_self__send_left))
         #expect(try room.violatedInvariants(checking: [.neverFourWaiting], atLevel: 3).isEmpty)
         // The output no longer takes any space. The second mute is still refused.
         try room.step(.deliver_left_outputs)
-        #expect(room.snapshot.queues.map(\.count) == [0, 0, 0, 1, 0, 0])
+        #expect(room.snapshot.queues.map(\.pending.count) == [0, 0, 0, 1, 0, 0])
         #expect(try !room.isEnabled(.deliver_self__send_left))
         #expect(try room.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 4) == [.NoUnacceptedMessage])
     }
@@ -124,7 +124,7 @@ struct PendingDeliveriesAndIdleTests {
         try room.step(.deliver_self__send_knob)
         try room.step(.turn)
         try room.step(.deliver_self__send_knob)
-        #expect(room.snapshot.queues.map(\.count) == [1, 1, 2, 0, 0, 0])
+        #expect(room.snapshot.queues.map(\.pending.count) == [1, 1, 2, 0, 0, 0])
 
         var bell = try StuckBell.Interleaving.makeMachine()
         try bell.step(.press)
@@ -157,7 +157,7 @@ struct PendingDeliveriesAndIdleTests {
         #expect(try bell.isIdle)
         // The lit lamp refuses the second ring: nothing can run, so the running model stops, and a message waits.
         #expect(try bell.send(.press).isEmpty)
-        #expect(bell.snapshot.queues.map(\.count) == [1])
+        #expect(bell.snapshot.queues.map(\.pending.count) == [1])
         #expect(try !bell.isIdle)
         let report = try StuckBell.Interleaving.makeMachine().checkReport(properties: [.waitsWhileLit],
             checkDeadlock: false, maximumStates: 1_000)

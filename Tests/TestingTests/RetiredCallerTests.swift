@@ -9,7 +9,7 @@ struct RetiredCallerTests {
     // Inspect the actual physical queues, not a reconstruction of what a request may have produced.
     private func messages(_ machine: Machine, replies: Bool) -> [TransitionEffectObservation] {
         machine.snapshot.queues.flatMap { queue in
-            queue.filter { message in
+            queue.pending.filter { message in
                 message.address?.operation == "reserve" && (message.baseName == "_return_reserve") == replies
             }
         }

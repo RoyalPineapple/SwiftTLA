@@ -23,7 +23,7 @@ struct ForwardedRetirementTests {
     // shop nor the individual buyer owns a second copy of this inventory.
     private func messages(_ machine: Machine, replies: Bool) -> [TransitionEffectObservation] {
         machine.snapshot.queues.flatMap { queue in
-            queue.filter { $0.address?.operation == "reserve" && ($0.baseName == "_return_reserve") == replies }
+            queue.pending.filter { $0.address?.operation == "reserve" && ($0.baseName == "_return_reserve") == replies }
         }
     }
 
@@ -115,7 +115,7 @@ struct ForwardedRetirementTests {
         #expect(sent.hops.map(\.requirement) == ["supplied", "inventory"])
         #expect(sent.hops.map(\.copy) == [nil, id.number])
         #expect(sent.copy == id.number && !sent.retired)
-        #expect(try shop(machine).snapshot.queues.flatMap { $0 }.isEmpty)
+        #expect(try shop(machine).snapshot.queues.flatMap(\.pending).isEmpty)
 
         if servedBeforeRemoval {
             try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).count == 1 }

@@ -37,8 +37,8 @@ struct SystemRefinementTests {
             Issue.record("Only the mapping that forgets the posted flag should fail")
             return
         }
-        #expect(from.queues.map(\.count) == [0])
-        #expect(to.queues.map(\.count) == [1])
+        #expect(from.queues.map(\.pending.count) == [0])
+        #expect(to.queues.map(\.pending.count) == [1])
     }
 }
 

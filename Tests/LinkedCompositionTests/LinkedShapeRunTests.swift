@@ -108,8 +108,6 @@ struct LinkedShapeRunTests {
             Issue.record("\(name): \(model) refused a message, which the composer never reports")
         case .failure(.stillRunning(let model)):
             Issue.record("\(name): \(model) ran past the budget, though the composer's graph is finite")
-        case .failure(.noRoomForCopy(let model)):
-            Issue.record("\(name): \(model) sent to a copy with no room, which no shape here does")
         case .failure(.uncountableSends(let model)):
             Issue.record("\(name): \(model) stopped on sends SwiftTLA can't count, which no shape here makes")
         }

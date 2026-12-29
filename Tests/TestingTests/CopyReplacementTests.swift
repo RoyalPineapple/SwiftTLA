@@ -14,7 +14,7 @@ struct CopyReplacementTests {
     }
 
     private func requests(_ machine: Machine) -> Int {
-        machine.snapshot.queues.joined().filter { $0.address?.operation == "issue" && $0.baseName != "_return_issue" }.count
+        machine.snapshot.queues.flatMap(\.pending).filter { $0.address?.operation == "issue" && $0.baseName != "_return_issue" }.count
     }
 
     /// Takes inside steps until `done` holds, at most `limit` of them.

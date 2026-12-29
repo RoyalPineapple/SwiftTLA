@@ -41,7 +41,7 @@ struct BlockedWarehouseTests {
                 returns += turn.events.delivered.filter { $0.sender == "inventory" && $0.receiver == "warehouse" }
             }
             #expect(machine.snapshot == stopped)
-            let drained = machine.snapshot.queues.allSatisfy(\.isEmpty)
+            let drained = machine.snapshot.queues.allSatisfy(\.pending.isEmpty)
             #expect(drained)
             let model = try machine._systemModel()
             #expect(model.checkout.answered)

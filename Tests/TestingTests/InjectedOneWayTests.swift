@@ -35,9 +35,9 @@ struct InjectedOneWayTests {
         #expect(!initialService.state.available)
 
         let direct = try take(.refreshDirect, on: &machine)
-        #expect(machine.snapshot.queues.map(\.count) == [1])
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1])
         let forwarded = try take(.refreshForwarded, on: &machine)
-        #expect(machine.snapshot.queues.map(\.count) == [2])
+        #expect(machine.snapshot.queues.map(\.pending.count) == [2])
         let waitingService = try service(machine)
         #expect(!waitingService.state.available)
         let model = try machine._systemModel()
@@ -50,7 +50,7 @@ struct InjectedOneWayTests {
         #expect(queued.map(\.effect) == ["refresh", "refresh"])
         #expect(queued.map(\.arguments) == [[], []])
         #expect(queued.allSatisfy { $0.address == nil })
-        #expect(machine.snapshot.queues[0].allSatisfy { $0.address == nil })
+        #expect(machine.snapshot.queues[0].pending.allSatisfy { $0.address == nil })
         #expect(forwarded.events.pending == queued)
 
         var delivered: [RecordedTurn.Message] = []
@@ -61,7 +61,7 @@ struct InjectedOneWayTests {
             let turn = try take(action, on: &machine)
             delivered += turn.events.delivered
             #expect(turn.events.queued.isEmpty)
-            #expect(machine.snapshot.queues.map(\.count) == [remaining])
+            #expect(machine.snapshot.queues.map(\.pending.count) == [remaining])
             let deliveredService = try service(machine)
             #expect(deliveredService.state.available)
         }

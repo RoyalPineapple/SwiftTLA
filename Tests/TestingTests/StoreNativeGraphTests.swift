@@ -53,7 +53,7 @@ struct StoreNativeGraphTests {
             #expect(inventory.state.available == progress.allSatisfy { $0 < 2 })
             #expect(observation.answered == progress.map { $0 == 4 })
             #expect(observation.accepted == callers.indices.map { progress[$0] == 4 && winner == $0 })
-            let messages = snapshot.queues.flatMap { $0 }
+            let messages = snapshot.queues.flatMap(\.pending)
             #expect(messages.count == progress.filter { $0 == 1 || $0 == 2 }.count)
             for message in messages {
                 let client = try index(#require(message.address))

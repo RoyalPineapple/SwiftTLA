@@ -61,7 +61,7 @@ struct FramedLinkedProcedureTests {
         #expect(try !machine._systemModel().client.finished)
 
         try advance() // the implicit request turn in Measure
-        let request = try #require(machine.snapshot.queues.flatMap { $0 }.first)
+        let request = try #require(machine.snapshot.queues.flatMap(\.pending).first)
         let address = try #require(request.address)
         #expect(address.operation == "measure")
         #expect(address.service == "endpoint")
@@ -69,13 +69,13 @@ struct FramedLinkedProcedureTests {
         #expect(address.site == 1)
 
         try advance() // the linked action
-        let reply = try #require(machine.snapshot.queues.flatMap { $0 }.first)
+        let reply = try #require(machine.snapshot.queues.flatMap(\.pending).first)
         #expect(reply.address == address)
         #expect(try reply.value(as: Int.self) == 6)
         #expect(try machine._systemModel().client.value == 1)
 
         try advance() // delivery fills the result storage
-        let queuesDrained = machine.snapshot.queues.allSatisfy(\.isEmpty)
+        let queuesDrained = machine.snapshot.queues.allSatisfy(\.pending.isEmpty)
         #expect(queuesDrained)
         #expect(try machine._systemModel().client.value == 1)
         #expect(try !machine._systemModel().client.finished)

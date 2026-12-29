@@ -5,8 +5,6 @@ public enum LinkStop: Error, Equatable, Sendable {
     case unacceptedMessage(model: String)
     /// The system took `SystemScheduling.maximumInsideSteps` steps since it was last quiet, and could take another.
     case stillRunning(model: String)
-    /// A step sent to a copy whose inbox had no room (`LinkCopyPut.noRoom`).
-    case noRoomForCopy(model: String)
     /// A step of the model could say more messages than SwiftTLA can count (`LinkSlots.uncountable`): its owned
     /// members' outputs answer each other through a chain. The check reports the same step as undecided.
     case uncountableSends(model: String)
@@ -510,7 +508,6 @@ public final actor LinkedActor<Model: _LinkedModel> {
                             puts.append((mailbox, [message]))
                         }
                     }
-                case .noRoom: system.stop(.noRoomForCopy(model: name))
                 }
                 used[port] += 1
                 precondition(used[port] <= most[port], "A step sent more than its send sites allow.")

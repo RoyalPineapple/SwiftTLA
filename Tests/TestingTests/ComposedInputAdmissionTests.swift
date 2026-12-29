@@ -48,7 +48,7 @@ struct ComposedInputAdmissionTests {
         #expect(machine.snapshot == sent.machine.snapshot)
         #expect(try machine._systemModel().direct.requested)
         #expect(try !machine._systemModel().forwarded.client.requested)
-        #expect(machine.snapshot.queues.map(\.count) == [1])
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1])
         #expect(try machine._liveInputOutcomes(input).isEmpty)
 
         let delivery = Machine.Action.deliver_self__send_service
@@ -60,6 +60,6 @@ struct ComposedInputAdmissionTests {
         #expect(machine.snapshot == pending)
         try machine.step(delivery)
         #expect(machine.snapshot == checked.machine.snapshot)
-        #expect(machine.snapshot.queues.map(\.count) == [0])
+        #expect(machine.snapshot.queues.map(\.pending.count) == [0])
     }
 }

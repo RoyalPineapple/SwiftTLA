@@ -25,7 +25,7 @@ struct LinkedMemberTests {
                            holding: Set(LinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
         // One step: the press, with the bell's output taken by the doorbell inside it. The ring waits at the door.
         #expect(committed == 1)
-        #expect(peer.snapshot.queues.map(\.count) == [0, 1])
+        #expect(peer.snapshot.queues.map(\.pending.count) == [0, 1])
         #expect(try peer._liveState.$chime.member.heard == 0)
 
         var child = try OwnedDoorbell.Machine.makeMachine()

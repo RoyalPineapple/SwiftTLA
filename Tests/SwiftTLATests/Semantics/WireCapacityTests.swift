@@ -56,7 +56,7 @@ struct WireCapacityTests {
             try full.step(accept)
         }
         try full.step(push)
-        #expect(full.snapshot.queues.map(\.count) == [capacity, 1])
+        #expect(full.snapshot.queues.map(\.pending.count) == [capacity, 1])
         #expect(try !full.isEnabled(accept))
         #expect(try full.violatedInvariants(checking: [claim], atLevel: 0).isEmpty)
 
@@ -77,12 +77,12 @@ struct WireCapacityTests {
             try replay.step(try #require(transition.action))
             #expect(replay.snapshot == transition.after)
         }
-        #expect(replay.snapshot.queues.map(\.count) == [capacity, 1])
+        #expect(replay.snapshot.queues.map(\.pending.count) == [capacity, 1])
         #expect(try !replay.isEnabled(accept))
         verify(try replay._systemModel())
         // Free one output slot. The sender's three-push guard still refuses the front.
         try replay.step(deliver)
-        #expect(replay.snapshot.queues.map(\.count) == [capacity - 1, 1])
+        #expect(replay.snapshot.queues.map(\.pending.count) == [capacity - 1, 1])
         #expect(try !replay.isEnabled(accept))
         #expect(try replay.violatedInvariants(checking: [claim], atLevel: 0) == [claim])
     }
@@ -93,7 +93,7 @@ struct WireCapacityTests {
         for number in 1...3 {
             try machine.step(.push)
             try machine.step(.deliver_self__send_sender)
-            try #require(machine.snapshot.queues.map(\.count) == [number, 0])
+            try #require(machine.snapshot.queues.map(\.pending.count) == [number, 0])
             let failed = try machine.violatedInvariants(checking: [.noThreeWaiting], atLevel: 2 * number)
             #expect(failed == (number == 3 ? [.noThreeWaiting] : []))
         }

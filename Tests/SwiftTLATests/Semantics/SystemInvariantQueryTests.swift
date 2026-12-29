@@ -66,7 +66,7 @@ struct SystemInvariantQueryTests {
             #expect(try machine.satisfies(.replyRequiresSend))
             #expect(try !machine.ownedState.own.confirmed)
             #expect(machine.snapshot == before)
-            let pending = try #require(before.queues.firstIndex { !$0.isEmpty })
+            let pending = try #require(before.queues.firstIndex { !$0.pending.isEmpty })
             try machine.step(machine.wires[pending].delivery)
         }
         #expect(try machine.ownedState.own.confirmed)

@@ -32,7 +32,7 @@ struct LinkedKeywordTests {
         typealias Machine = LinkedKeywordCaller.Machine
         let start = try Machine.makeMachine()
         let sent = try advance(start)
-        let request = try #require(sent.snapshot.queues.flatMap { $0 }.first)
+        let request = try #require(sent.snapshot.queues.flatMap(\.pending).first)
         let address = try #require(request.address)
         #expect(address.operation == "RecordSample")
         #expect(address.service == "endpoint")
@@ -41,7 +41,7 @@ struct LinkedKeywordTests {
         #expect(arguments == [.string("RecordSample"), .int(2), .int(4)])
 
         let served = try advance(sent)
-        let reply = try #require(served.snapshot.queues.flatMap { $0 }.first)
+        let reply = try #require(served.snapshot.queues.flatMap(\.pending).first)
         #expect(reply.baseName == "_return_RecordSample")
         #expect(reply.address == address)
         #expect(try reply.value(as: LinkedKeywordService._LinkedResult_switch.self) == 6)
@@ -51,7 +51,7 @@ struct LinkedKeywordTests {
         #expect(!waiting.answered && waiting.recorded == 0)
 
         let delivered = try advance(served)
-        let drained = delivered.snapshot.queues.allSatisfy(\.isEmpty)
+        let drained = delivered.snapshot.queues.allSatisfy(\.pending.isEmpty)
         #expect(drained)
         let beforeResume = try delivered._systemModel()
         #expect(!beforeResume.answered && beforeResume.recorded == 0)

@@ -78,7 +78,6 @@ extension SystemMachine {
             return try SystemLinkReference.$enclosing.withValue(start) { try member.initial(configuration, &checking) }
         }
         let sizes = starts.map(\.count)
-        let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
         var carried = SystemConfiguration(value: configuration)
         carried.pools = pools
         // Each construction receives its actual member values. Keep the
@@ -86,6 +85,7 @@ extension SystemMachine {
         var byOwnerChoice: [[Self]] = []
         try ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
             let members = zip(starts, taken).map { $0[$1] }
+            let queues = Self.wires(for: members).map { Mailbox<TransitionEffectObservation>(capacity: $0.capacity) }
             let parts = SystemModels(members: members, configuration: carried)
             for (index, model) in try Spec._networkRoots(parts).enumerated() {
                 if index == byOwnerChoice.count { byOwnerChoice.append([]) }
@@ -319,7 +319,7 @@ extension SystemMachine {
         }
         let idle = try Self(snapshot: snapshot).isIdle
         return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration, owner: snapshot.owner,
-            queues: snapshot.queues, wires: wires(for: snapshot.members).map {
+            queues: snapshot.queues.map(\.pending), wires: wires(for: snapshot.members).map {
                 ($0.linkedMember, $0.carried == nil, $0.copyValue)
             }, isIdle: idle))
     }
@@ -350,7 +350,7 @@ extension SystemMachine {
             violated += try member.violated(snapshot.members[index], checking, level)
         }
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
-           !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacities: wires.map(\.capacity)) {
+           !SystemScheduling.withinCapacity(snapshot.queues.map(\.pending.count), capacities: wires.map(\.capacity)) {
             violated.append(overfill)
         }
         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
@@ -591,7 +591,7 @@ extension SystemMachine {
             var copies: [TLAValue: TLAValue] = [:]
             var value = TLAValue.tuple([])
             for (index, queue) in bound.enumerated() where queue.declaration == position {
-                let messages = TLAValue.tuple(try snapshot.queues[index].map { try $0.formalValue })
+                let messages = TLAValue.tuple(try snapshot.queues[index].pending.map { try $0.formalValue })
                 if let id = queue.copyValue { copies[id] = messages } else { value = messages }
             }
             entries.append(.init(token: token, value: wire.bind == nil ? value : .function(copies)))
@@ -633,7 +633,7 @@ extension SystemMachine {
         fields += try members.indices.flatMap { try members[$0].fields(states[$0]) }
         for (position, wire) in Self.wires(for: states).enumerated() {
             let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
-            let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).text }
+            let waiting = try snapshot.queues[position].pending.map { try wire.message($0, in: members).text }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
         }
         return fields
@@ -653,8 +653,8 @@ extension SystemMachine {
         }
         let states = snapshot.members
         parts += try members.indices.flatMap { try members[$0].describe(states[$0], prefix) }
-        for (position, wire) in wires(for: states).enumerated() where !snapshot.queues[position].isEmpty {
-            let messages = try snapshot.queues[position].map { try wire.message($0, in: members).text }
+        for (position, wire) in wires(for: states).enumerated() where !snapshot.queues[position].pending.isEmpty {
+            let messages = try snapshot.queues[position].pending.map { try wire.message($0, in: members).text }
             parts.append(prefix + wire.path(in: members) + " waits: " + messages.joined(separator: ", "))
         }
         return parts

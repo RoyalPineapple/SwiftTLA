@@ -88,7 +88,7 @@ struct OwnerProjectionTests {
             if let label {
                 #expect(try current.formalCall(for: edge.action).name == label)
             } else {
-                let queue = try #require(current.snapshot.queues.firstIndex { !$0.isEmpty })
+                let queue = try #require(current.snapshot.queues.firstIndex { !$0.pending.isEmpty })
                 #expect(edge.action == current.wires[queue].delivery)
             }
             current = edge.machine

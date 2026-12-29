@@ -34,7 +34,7 @@ struct SystemFollowsSchedulingModelTests {
         -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
-            return try wire.receiverBindings(system.snapshot.models, front: system.snapshot.queues[number - 1].first)
+            return try wire.receiverBindings(system.snapshot.models, front: system.snapshot.queues[number - 1].pending.first)
         }
         var rest = number - Spec.wires.count
         for (box, member) in Spec.members.enumerated() {
@@ -59,7 +59,7 @@ struct SystemFollowsSchedulingModelTests {
         return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
             let taken = try insideSteps(system, number)
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
-            let sent = try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires).queues.map(\.count)
+            let sent = try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires).queues.map(\.pending.count)
             try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
             return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
         }
@@ -101,19 +101,19 @@ struct SystemFollowsSchedulingModelTests {
             let wires = Spec.wires.count
             let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })
             let ready = Set(answers.indices.filter { $0 >= wires && answers[$0].taken }.map { $0 + 1 })
-            let enabled = Model.enabledSteps(length: snapshot.queues.map(\.count), accepting: accepting,
+            let enabled = Model.enabledSteps(length: snapshot.queues.map(\.pending.count), accepting: accepting,
                                              replies: answers.map(\.reply), ready: ready,
                                              processes: configuration.processes, capacities: configuration.capacities)
             let state = try system.describeForReport(snapshot)
             #expect(taken.indices.filter { !taken[$0].isEmpty }.map { $0 + 1 } == enabled, "\(state)")
             // A receiver refuses the message at the front exactly when the model calls it unaccepted.
-            let lengths = snapshot.queues.map(\.count)
+            let lengths = snapshot.queues.map(\.pending.count)
             #expect(try system.refusesAFront() == (1..<wires + 1).contains {
                 Model.isUnaccepted(queued: lengths[$0 - 1], accepted: accepting.contains($0))
             }, "\(state)")
             // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.
             let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(snapshot.members[$0]) }
-            #expect(try system.isIdle == Model.isIdle(length: snapshot.queues.map(\.count), enabled: enabled,
+            #expect(try system.isIdle == Model.isIdle(length: snapshot.queues.map(\.pending.count), enabled: enabled,
                                                       membersIdle: membersIdle), "\(state)")
         }
     }
@@ -144,12 +144,12 @@ struct SystemFollowsSchedulingModelTests {
         var run = MachineRun<SystemMachine<Spec>>()
         var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
         for input in script {
-            let before = system.snapshot.queues.map(\.count)
+            let before = system.snapshot.queues.map(\.pending.count)
             let taken = try run.input(input, to: system)
             system = taken.machine
             var made = taken.requests
             let sentOn = before.indices.flatMap { wire in
-                Array(repeating: wire + 1, count: system.snapshot.queues[wire].count - before[wire])
+                Array(repeating: wire + 1, count: system.snapshot.queues[wire].pending.count - before[wire])
             }
             try #require(sentOn.count <= 2, "an input sends at most two messages")
             try model.step(.input(box: Spec.members.count + 1, first: sentOn.first ?? 0, second: sentOn.count > 1 ? sentOn[1] : 0))
@@ -167,7 +167,7 @@ struct SystemFollowsSchedulingModelTests {
                 try model.step(.pick)
                 #expect(model.state.ran == next.number)
                 #expect(model.state.order == run.order)
-                #expect(model.state.length == system.snapshot.queues.map(\.count))
+                #expect(model.state.length == system.snapshot.queues.map(\.pending.count))
                 picked.append(next.number)
                 try #require(picked.count < 100, "the system does not become quiet")
             }
@@ -212,7 +212,7 @@ struct SystemFollowsSchedulingModelTests {
         var system = try SplitAndEcho.Interleaving.makeMachine()
         let outputs = try system.send(.split)
         #expect(outputs == [.bothBack])
-        #expect(system.snapshot.queues.allSatisfy { $0.isEmpty })
+        #expect(system.snapshot.queues.allSatisfy { $0.pending.isEmpty })
         #expect(try !system.isEnabled(.deliver_self__send_left))
         #expect(try system.isEnabled(.split))
     }

@@ -165,7 +165,7 @@ private func checkQueuedCopy<Spec: SystemSpecification>(
     for (state, edges) in graph.transitions {
         let machine = SystemMachine<Spec>(snapshot: state)
         let inbox = try #require(machine.wires.firstIndex { $0.carried != nil })
-        guard !state.queues[inbox].isEmpty else { continue }
+        guard !state.queues[inbox].pending.isEmpty else { continue }
         let fields = try observed(state)
         guard fields.contains("heard={}"), fields.filter({ $0 == "rung=TRUE" }).count == 1 else { continue }
         waiting += 1

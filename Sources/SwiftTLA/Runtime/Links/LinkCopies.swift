@@ -10,8 +10,6 @@ public enum LinkCopyCarry<ID: Hashable & Sendable, Input: Sendable>: Sendable {
     /// Put `message` on the copy's inbox, `mailbox`.
     case put(mailbox: ObjectIdentifier, message: any Sendable)
     case removed
-    /// The copy's inbox has no room: the step sent without asking `LinkCopyRoom` first, as only a hand-wired model can.
-    case noRoom
 }
 
 /// Room in the inboxes of a holder's copies, while one of the holder's steps runs. The check reads room in the inbox of
@@ -103,10 +101,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         put = { said, holder, woken in
             switch carries(said) {
             case .remove(let id):
-                let removed = live.withLock { live in
-                    live.puts[id] = nil
-                    return live.copies.removeValue(forKey: id)
-                }
+                let removed = live.withLock { $0.copies.removeValue(forKey: id) }
                 guard let removed else { return .removed }
                 removed.actor.retire()
                 outboxes.remove(removed.outbox)
@@ -119,15 +114,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
                     guard let value = held(holder)[id] else { preconditionFailure("A holder sent to a copy it does not hold.") }
                     copy = started(id, value, &woken)
                 }
-                // Room as the check reads it: the step's sends to this copy, against its inbox before the step.
-                let waiting = copy.inbox.messages.count
-                let admits = live.withLock { live in
-                    let before = live.puts[id]?.before ?? waiting
-                    let sent = (live.puts[id]?.sent ?? 0) + 1
-                    live.puts[id] = (before, sent)
-                    return AdmissionRules.hasRoom(queued: before, adding: sent, reserved: 0, capacity: capacity)
-                }
-                guard admits else { return .noRoom }
+                // The door reserved this slot before mutation. Publication is total.
                 copy.inbox.commit(input, into: &woken)
                 return .put(mailbox: copy.inbox.id, message: input)
             }
@@ -138,10 +125,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
             return copy.inbox.hasRoom(for: 1, after: 0, by: holder)
         }
         start = { holder, woken in
-            let running = live.withLock { live in
-                live.puts.removeAll(keepingCapacity: true)
-                return Set(live.copies.keys)
-            }
+            let running = live.withLock { Set($0.copies.keys) }
             for (id, value) in held(holder) where !running.contains(id) { _ = started(id, value, &woken) }
         }
         mailboxes = { live.withLock { $0.started.map { (AnyHashable($0.id), $0.inbox, $0.outbox) } } }
@@ -173,7 +157,6 @@ struct LinkCopiesLive<ID: Hashable & Sendable, Model: _LinkedModel>: Sendable {
         let outbox: ObjectIdentifier
     }
     var copies: [ID: Copy] = [:]
-    var puts: [ID: (before: Int, sent: Int)] = [:]
     var started: [(id: ID, inbox: ObjectIdentifier, outbox: ObjectIdentifier)] = []
 }
 

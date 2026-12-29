@@ -461,8 +461,8 @@ extension SystemSpecification {
     /// passed-through requests, under their public names, as the step's outputs. A request no line carries is an
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
-    static func route(_ requests: [SystemBoxRequest], onto queues: [[TransitionEffectObservation]], wires: [SystemWire<Self>]) throws
-        -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
+    static func route(_ requests: [SystemBoxRequest], onto queues: [Mailbox<TransitionEffectObservation>], wires: [SystemWire<Self>]) throws
+        -> (queues: [Mailbox<TransitionEffectObservation>], outputs: [TransitionEffectObservation])? {
         var queues = queues, outputs: [TransitionEffectObservation] = []
         let passthroughs = Self.passthroughs
         for made in requests {
@@ -504,7 +504,7 @@ extension SystemSpecification {
             if destination > 0 {
                 let index = destination - 1
                 if let caller = request.address, !caller.retired {
-                    let collisions = queues.joined().compactMap(\.address).map { pending in
+                    let collisions: [Bool] = queues.lazy.flatMap(\.pending).compactMap(\.address).map { pending in
                         AdmissionRules.collides(retired: pending.retired,
                             sameCaller: pending.path == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy),
                             sameProcess: pending.process == caller.process, sameFamily: pending.family == caller.family)
@@ -513,9 +513,16 @@ extension SystemSpecification {
                     // (`LinkedCopies.removeValue`), so a second live call from one caller is a checker defect, not a step.
                     guard SystemScheduling.admitsCaller(collisions: collisions) else { throw SystemMachineError.memberMismatch }
                 }
-                let position = SystemScheduling.appendIndex(queued: queues[index].count)
+                guard queues[index].hasRoom(for: 1) else {
+                    // A refusal probe observes acceptance alone and publishes no successor.
+                    if SystemRoom.ignored { continue }
+                    // A dynamically selected inbox is resolved by the send. For a fixed
+                    // destination the producer has already promised this space.
+                    if wires[index].copyNumber != nil { return nil }
+                    throw SystemMachineError.exceededQueueBound
+                }
                 request.copyNumber = nil
-                queues[index].insert(request, at: position - 1)
+                queues[index].append(request)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
                 outputs.append(request.renamed(passthrough.name))

@@ -55,7 +55,7 @@ extension LinkedSearch {
             try append("member\(index)", .record(TLARecord(fields)))
         }
         for (index, queue) in snapshot.queues.enumerated() {
-            let messages = try queue.map { message in
+            let messages = try queue.pending.map { message in
                 guard message.copyNumber == nil, message.retirement == nil else { throw LinkedPlanError.unsupported }
                 return try message.formalValue
             }

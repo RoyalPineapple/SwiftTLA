@@ -2,8 +2,7 @@
 import Testing
 
 /// A send to a copy whose inbox is full waits, in the app as in the check: the step does not run until the copy takes
-/// a message (break-test H_Poke: `add(id)` inserts a copy, `poke(id)` sends it one ring, inbox capacity 1). Before,
-/// the holder took the step and the run stopped with `noRoomForCopy` on `add, poke, poke`.
+/// a message (break-test H_Poke: `add(id)` inserts a copy, `poke(id)` sends it one ring, inbox capacity 1).
 @Suite("A send to a full copy waits for room", .timeLimit(.minutes(1)))
 struct LinkedCopyRoomTests {
     enum Ring: Hashable, Sendable { case ring }

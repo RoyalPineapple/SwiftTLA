@@ -74,11 +74,11 @@ struct CheckingMachinesTogetherTests {
         try counter.step(.open)
         // The borrower can only say dropOff during a recall. Its unrelated
         // request handler would send to the full inbox.
-        #expect(counter.snapshot.queues.map(\.count) == [1, 2])
+        #expect(counter.snapshot.queues.map(\.pending.count) == [1, 2])
         #expect(try counter._systemModel().borrower.phase == .holding)
         #expect(try counter.isEnabled(.deliver_desk_outputs))
         try counter.step(.deliver_desk_outputs)
-        #expect(counter.snapshot.queues.map(\.count) == [0, 2])
+        #expect(counter.snapshot.queues.map(\.pending.count) == [0, 2])
         #expect(try counter._systemModel().borrower.phase == .idle)
     }
 
