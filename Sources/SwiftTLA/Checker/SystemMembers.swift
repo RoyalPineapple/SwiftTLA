@@ -896,6 +896,14 @@ extension SystemModels {
         }
     }
 
+    /// A linked copy takes its own step. Its enclosing box addresses the
+    /// outputs of that step with the copy's ID, including any supplied sends.
+    @_documentation(visibility: internal)
+    public func _linkedCopies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
+        -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
+        try mapCopies(index, as: Machine.self) { _, machine in try load(machine) }
+    }
+
     @_documentation(visibility: internal)
     public func _projectCopies<Machine: SystemMemberMachine, Value>(
         _ index: Int, as _: Machine.Type, _ read: (Machine) throws -> Value

@@ -1,4 +1,5 @@
 import struct SwiftTLACheckedModel.Model
+import struct SwiftTLACheckedModel.Name
 
 extension SwiftBackend {
     /// The fairness conditions of a model as the composer reads them (`_LinkedComposable._linkedFairness`), from the
@@ -21,7 +22,11 @@ extension SwiftBackend {
         of formal: Model, processes: [Model.Process], turns: [Int]? = nil, inputs: [String: String]
     ) -> [String] {
         guard let conditions = fairnessConditions(of: formal, processes: processes, turns: turns, inputs: inputs) else { return [] }
-        return ["""
+        return linkedFairness(conditions)
+    }
+
+    static func linkedFairness(_ conditions: [String]) -> [String] {
+        ["""
             public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
                 [\(conditions.joined(separator: ",\n"))]
             }
@@ -53,14 +58,22 @@ extension SwiftBackend {
             conditions.append(".init(\(label(process.name.tla, process.name.unescapedSwift)), strong: \(mark == .strong), "
                 + "covers: { \(covers) })")
         }
-        for action in formal.actions where action.fairness != .none {
+        conditions += inputFairness(formal.actions.map { ($0.name, $0.fairness) }, inputs: inputs)
+        return conditions
+    }
+
+    static func inputFairness(
+        _ actions: [(name: Name, fairness: Model.Fairness)], inputs: [String: String]
+    ) -> [String] {
+        var conditions: [String] = []
+        for action in actions where action.fairness != .none {
             guard let input = inputs[action.name.unescapedSwift] else { continue }
             let strong = action.fairness == .strong || action.fairness == .strongEach
             let covers = "if case .input(\(input)) = $0 { true } else { false }"
             // `@Fair(.each)`: one condition for each value of the action's arguments, which the input carries.
             let each = action.fairness == .weakEach || action.fairness == .strongEach
             let arguments = each ? ", each: { if case .input(let _input) = $0 { \"\\(_input)\" } else { \"\" } }" : ""
-            conditions.append(".init(\(label(action.name.tla, action.name.unescapedSwift)), strong: \(strong), "
+            conditions.append(".init(\(String(reflecting: action.name.tla ?? action.name.unescapedSwift)), strong: \(strong), "
                 + "covers: { \(covers) }\(arguments))")
         }
         return conditions
