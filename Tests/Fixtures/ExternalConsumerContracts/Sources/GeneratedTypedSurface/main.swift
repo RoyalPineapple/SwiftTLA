@@ -96,21 +96,20 @@ struct SparseDictionarySurface {
 }
 
 private func checkSparseDictionarySurface() throws {
-  typealias Machine = SparseDictionarySurface
-  let starts = try Machine.initialMachines()
+  let starts = try SparseDictionarySurface.initialMachines()
   let initialFlags: SparseDictionarySurface.Flags = [0: true, 2: false]
   guard starts.count == 2, Set(starts.map(\.value)) == [1, 2],
-        starts.allSatisfy({ $0.state.values == [0: 7, 2: 9] && $0.state.flags == initialFlags }) else {
+        starts.allSatisfy({ $0.values == [0: 7, 2: 9] && $0.flags == initialFlags }) else {
     throw FixtureError.invalidTransition
   }
 
-  var preferred = try Machine.makeMachine()
-  var selected = try Machine.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 1))
-  guard preferred.state == SparseDictionarySurface.initial else {
+  var preferred = try SparseDictionarySurface.makeMachine()
+  var selected = try SparseDictionarySurface.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 1))
+  guard preferred == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }
   do {
-    _ = try Machine.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 3))
+    _ = try SparseDictionarySurface.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 3))
     throw FixtureError.invalidTransition
   } catch GeneratedMachineError.invalidInitialState {
     // The requested value is outside the configured initial domain.
@@ -136,7 +135,7 @@ private func checkSparseDictionarySurface() throws {
   guard current.coverage.stopReason == .exhausted,
         current.context.startingSelection == .currentSnapshot, current.startingSnapshots == [preferred.snapshot],
         !starts.map(\.snapshot).contains(preferred.snapshot),
-        try Machine.makeMachine().state == SparseDictionarySurface.initial else {
+        try SparseDictionarySurface.makeMachine() == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }
 }

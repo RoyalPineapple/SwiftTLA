@@ -46,9 +46,9 @@ struct Counter {
 
 var counter = try Counter.Subject.makeMachine()
 try counter.step(.advance(process: .only))
-guard counter.state.value == 1,
-      counter.state.cars[.one]?.floor == 2,
-      counter.state.cars[.one]?.doorsOpen == false else {
+guard counter.value == 1,
+      counter.cars[.one]?.floor == 2,
+      counter.cars[.one]?.doorsOpen == false else {
     throw FixtureError.invalidTransition
 }
 

@@ -44,7 +44,7 @@ let singletonConfiguration = try DeviceContract.Configuration(devices: [.east])
 var singleton = try DeviceContract.makeMachine(configuration: singletonConfiguration)
 let otherSingleton = try DeviceContract.makeMachine(
     configuration: .init(devices: [.west]))
-guard singleton.state.phase != otherSingleton.state.phase,
+guard singleton.phase != otherSingleton.phase,
       !singleton.hasSameConfiguration(as: otherSingleton) else {
     throw FixtureError.mergedDistinctPopulations
 }
@@ -58,7 +58,7 @@ do {
     try singleton.step(.advance(process: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
-    guard singleton.state.phase == TotalMap([.east: 0]) else {
+    guard singleton.phase == TotalMap([.east: 0]) else {
         throw FixtureError.invalidRejectedAction
     }
 }
