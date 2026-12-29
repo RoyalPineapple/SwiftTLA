@@ -10,7 +10,8 @@ import SwiftTLA
 /// A model with outputs declares them on one `@Outputs` enum inside its struct.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel,
+          AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
@@ -24,7 +25,8 @@ public macro TLAModel(refinementTarget: Bool = false) =
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel,
+          AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
@@ -38,7 +40,8 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
 @available(*, unavailable, message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel,
+          AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
