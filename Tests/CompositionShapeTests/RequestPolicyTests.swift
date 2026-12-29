@@ -47,8 +47,9 @@ struct RequestPolicyTests {
         let wire = try #require(start.wires.first { $0.carried != nil })
         func deliver(_ input: Desk.Action, from desk: Desk) throws -> Desk? {
             let posted = try desk.successors(for: input)
-            #expect(posted.count == 1)
-            let receiver = try #require(posted.first)
+            guard posted.count == 1, let receiver = posted.first else {
+                throw Unfinished(description: "Expected one post for \(input), found \(posted.count)")
+            }
             let accepted = try receiver.successors(for: wire.delivery)
             #expect(accepted.count < 2)
             return accepted.first

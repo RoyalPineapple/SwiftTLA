@@ -11,8 +11,10 @@ struct RoomForHandlerSendsTests {
         let drain = 1, receive = 2, heard = 3, emit = 4
         func take(_ state: Subject, _ site: Int) throws -> Subject {
             let steps = try state.siteBindings(site)
-            #expect(steps.count == 1)
-            return try #require(steps.first).member
+            guard steps.count == 1, let step = steps.first else {
+                throw Unfinished(description: "Expected one binding at site \(site), found \(steps.count)")
+            }
+            return step.member
         }
         let start = try Subject.makeMachine()
         let sent = try #require(try start.successors().first).machine
