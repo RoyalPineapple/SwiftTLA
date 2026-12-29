@@ -83,6 +83,7 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
         // Each declared queue can have zero or more live copies. A copy's id survives
         // changes to the order in which the source and target list their members.
         let actual = SystemMachine<Source>.wires(for: sourceBoxes)
+        let physical = Source.queues(sourceBoxes)
         var leases = LinkedLeases()
         let queues = try SystemMachine<Target>.wires(for: stored).map { wire in
             guard let slot = actual.firstIndex(where: {
@@ -106,10 +107,10 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
                                   service: service, operation: address.operation, retired: address.retired), path)
                 }
             }
-            return source.physicalQueues[slot].resized(to: wire.capacity)
+            return physical[slot].resized(to: wire.capacity)
         }
-        let installed = try Target.updatedOwner(owner, stored, start.snapshot.configuration)
-        return SystemMachine<Target>(members: stored, queues: queues,
+        let installed = try Target.updatedOwner(owner, stored, start.snapshot.configuration, queues: queues)
+        return SystemMachine<Target>(members: stored,
             configuration: start.snapshot.configuration, owner: installed, leases: leases)
     }
 

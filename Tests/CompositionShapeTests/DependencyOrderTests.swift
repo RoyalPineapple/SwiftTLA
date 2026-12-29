@@ -228,7 +228,7 @@ extension DependencyOrderTests {
             try member.step(.arm(failAt: 2))
             return SystemMemberState(member)
         }
-        return .init(members: members, queues: [],
+        return .init(members: members,
                      configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
     }
 
@@ -294,7 +294,7 @@ extension DependencyOrderTests {
                 return SystemMemberState(stored)
             }
             let members = [SystemMemberState(witness)] + others
-            let source = Network(members: members, queues: [],
+            let source = Network(members: members,
                                  configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
             var seen: [Int?] = []
             do {

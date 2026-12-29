@@ -49,8 +49,8 @@ extension SystemMachine {
         let step = try Self.returnStep(message, to: address, through: boxes, models: models)
         var members = models.members
         for change in step.members { members[change.box] = change.member }
-        return Self(members: members, queues: snapshot.physicalQueues, configuration: snapshot.configuration,
-                    owner: try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration), leases: snapshot.leases)
+        let owner = try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration, queues: models.queues)
+        return Self(members: members, configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
     }
 }
 

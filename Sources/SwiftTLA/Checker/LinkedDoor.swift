@@ -2,13 +2,13 @@
 
 /// Send an action to an independent member. Replies arrive through the parent's output handler.
 @dynamicMemberLookup
-public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
-    /// Only a new door carries an unbound value. Once installed, the
-    /// subject owns the entire receiver, including its child mailboxes.
+public struct LinkedDoor<Member: SystemMemberModel & Model>: Sendable {
+    /// A physical receiver and both directions belong to one driver.
+    /// The nested transport retains only the receiver's own child bindings.
     enum Binding: Sendable {
         case required
         case fresh(Member)
-        case bound(_CheckedSubject<Member>)
+        case bound(Driver<Member>, WireStorage?)
     }
     let binding: Binding
 
@@ -16,20 +16,33 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     /// value used to run the step and never installed on a stored model.
     private var inbox: (any WireMailbox)?
 
-    init(bound subject: _CheckedSubject<Member>, role: String, inbox: (any WireMailbox)? = nil) {
+    init(bound subject: _CheckedSubject<Member>, role: String, queues: DriverQueues?, inbox: (any WireMailbox)? = nil) throws {
         self.inbox = inbox
-        binding = .bound(subject)
+        let driver = try Driver<Member>(subject, inbox: queues?.inbox, outbox: queues?.outbox)
+        binding = .bound(driver, (subject as? any LinkedProvider)?.transport)
         self.role = role
+    }
+
+    /// Project the same installed receiver. Never run its initializer again.
+    static func subject(_ driver: Driver<Member>, child: WireStorage?) throws -> _CheckedSubject<Member> {
+        if let child {
+            guard let provider = _CheckedSubject<Member>.self as? any LinkedProvider.Type,
+                  let subject = try provider.mounting(driver.receiver, on: child) as? _CheckedSubject<Member> else {
+                throw SystemMachineError.memberMismatch
+            }
+            return subject
+        }
+        guard let subject = driver.receiver as? _CheckedSubject<Member> else {
+            throw SystemMachineError.memberMismatch
+        }
+        return subject
     }
 
     var member: Member {
         switch binding {
         case .required: preconditionFailure("A required link has no local state")
         case .fresh(let member): return member
-        case .bound(let subject):
-            do { return try subject._systemModelForStep() } catch {
-                preconditionFailure("The installed receiver lost its state: \(error)")
-            }
+        case .bound(let driver, _): return driver.receiver
         }
     }
 
@@ -111,7 +124,7 @@ enum LinkedDoorSend {
 }
 
 /// A linked dictionary exposes membership and addressed doors.
-public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
+public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
     private(set) var doors: [MemberID<Member>: LinkedDoor<Member>]
     private(set) var role: String
 

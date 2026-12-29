@@ -547,8 +547,19 @@ extension SystemSpecification {
 
     /// Rebind child storage on the holder that committed, including changes to child copies.
     static func updatedOwner(_ owner: NetworkOwner?, _ members: [SystemMemberState],
-                             _ configuration: SystemConfiguration) throws -> NetworkOwner {
-        try NetworkOwner(load(SystemModels(members: members, configuration: configuration, owner: owner)))
+                             _ configuration: SystemConfiguration, queues: [any WireMailbox]) throws -> NetworkOwner {
+        var models = SystemModels(members: members, configuration: configuration, owner: owner)
+        let wires = SystemMachine<Self>.wires(for: members)
+        guard queues.count == wires.count else { throw SystemMachineError.memberMismatch }
+        for (wire, queue) in zip(wires, queues) {
+            let role = WireStorage.Role(index: wire.linkedMember, copy: wire.copyNumber)
+            if wire.carried == nil {
+                models.installing[role, default: .init()].outbox = queue
+            } else {
+                models.installing[role, default: .init()].inbox = queue
+            }
+        }
+        return try NetworkOwner(load(models))
     }
 
     /// One run per choice on the whole authored value, with sends from the
@@ -745,17 +756,20 @@ public enum SystemMachineError: Error, Equatable, Sendable {
 public struct SystemMemberState: Hashable, Sendable {
     /// The member's machine, or nil for a dictionary of copies.
     let base: (any SystemMemberMachine)?
+    let mailboxes: DriverQueues?
     /// The copies of a dictionary member, by id number in increasing order. Empty for a member that is one model.
     let copies: [SystemMemberCopy]
 
-    init(_ base: any SystemMemberMachine) {
+    init(_ base: any SystemMemberMachine, mailboxes: DriverQueues? = nil) {
         self.base = base
+        self.mailboxes = mailboxes
         copies = []
     }
 
     /// The copies `copies`, in any order.
     init(copies: [SystemMemberCopy]) {
         base = nil
+        mailboxes = nil
         self.copies = copies.sorted { $0.number < $1.number }
     }
 
@@ -814,6 +828,7 @@ public struct SystemMemberState: Hashable, Sendable {
 struct SystemMemberCopy: Sendable {
     let number: Int
     let machine: any SystemMemberMachine
+    var mailboxes: DriverQueues?
 }
 
 private func sameMemberSnapshot<Machine: SystemMemberMachine>(_ lhs: Machine, _ rhs: any SystemMemberMachine) -> Bool {
@@ -828,6 +843,9 @@ private func hashMemberSnapshot<Machine: SystemMemberMachine>(_ machine: Machine
 /// The boxes' models at one state of a system, for building the author's system struct.
 public struct SystemModels: Sendable {
     let members: [SystemMemberState]
+    /// The current row's FIFO views. Only the installed driver retains them.
+    var queues: [any WireMailbox] = []
+    var installing: [WireStorage.Role: DriverQueues] = [:]
     /// Only present while binding a concrete turn. The selected ID looks up
     /// its own source mailbox, including when a sibling's inbox is full.
     var copyInbox: (@Sendable (Int, Int) -> (any WireMailbox)?)?
@@ -915,29 +933,37 @@ public struct SystemModels: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public func _door<Member: SystemMemberModel & Sendable>(
+    public func _door<Member: SystemMemberModel & Model>(
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedDoor<Member> {
-        try _project(index, as: _CheckedSubject<Member>.self) { LinkedDoor(bound: $0, role: role) }
+        try _project(index, as: _CheckedSubject<Member>.self) {
+            try LinkedDoor(bound: $0, role: role, queues: installing[.init(index: index, copy: nil)] ?? members[index].mailboxes)
+        }
     }
 
     @_documentation(visibility: internal)
-    public func _doors<Member: SystemMemberModel & Sendable>(
+    public func _doors<Member: SystemMemberModel & Model>(
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedCopies<Member> {
-        let bound = try mapCopies(index, as: _CheckedSubject<Member>.self) { id, subject in
-            LinkedDoor<Member>(bound: subject, role: role, inbox: copyInbox?(index, id.number))
+        guard members.indices.contains(index), members[index].base == nil else { throw SystemMachineError.memberMismatch }
+        var bound: [MemberID<Member>: LinkedDoor<Member>] = [:]
+        for copy in members[index].copies {
+            guard let subject = copy.machine as? _CheckedSubject<Member> else { throw SystemMachineError.memberMismatch }
+            let pair = installing[.init(index: index, copy: copy.number)] ?? copy.mailboxes
+            bound[MemberID(number: copy.number)] = try LinkedDoor(bound: subject, role: role, queues: pair,
+                                                                 inbox: copyInbox?(index, copy.number))
         }
         return LinkedCopies(bound: bound, role: role)
     }
 
     /// Reading a door never reconstructs an installed receiver.
     @_documentation(visibility: internal)
-    public func stored<Member: SystemMemberModel & Sendable>(
+    public func stored<Member: SystemMemberModel & Model>(
         _ index: Int, as machine: _CheckedSubject<Member>.Type, _ door: LinkedDoor<Member>
     ) throws -> SystemMemberState {
         switch door.binding {
-        case .bound(let subject): return SystemMemberState(subject)
+        case .bound(let driver, let child):
+            return try SystemMemberState(LinkedDoor.subject(driver, child: child), mailboxes: driver.queues)
         case .fresh(let member): return try stored(index, as: machine, member)
         case .required: throw SystemMachineError.memberMismatch
         }
@@ -1015,14 +1041,16 @@ extension SystemModels {
 
     /// A surviving door keeps the same subject. Only insertions require
     /// installing a receiver, including a replacement under a reused id.
-    public func storedCopies<Member: SystemMemberModel & Sendable>(
+    public func storedCopies<Member: SystemMemberModel & Model>(
         _ index: Int, as type: _CheckedSubject<Member>.Type, _ doors: LinkedCopies<Member>, bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState where _CheckedSubject<Member>: UnconfiguredSystemMemberMachine {
         guard members.isEmpty || members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         return try SystemMemberState(copies: doors.doors.map { id, door in
             let machine: _CheckedSubject<Member>
             switch door.binding {
-            case .bound(let subject): machine = subject
+            case .bound(let driver, let child):
+                machine = try LinkedDoor.subject(driver, child: child)
+                return SystemMemberCopy(number: id.number, machine: machine, mailboxes: driver.queues)
             case .fresh(let member):
                 machine = members.isEmpty
                     ? try project(index, copy: id.number, as: type, member)

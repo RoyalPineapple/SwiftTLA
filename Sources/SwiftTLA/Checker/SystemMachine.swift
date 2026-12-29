@@ -71,7 +71,6 @@ struct WireStorage: Sendable {
         let index: Int
         let copy: Int?
     }
-    let queues: [any WireMailbox]
     let leases: LinkedLeases
     let configuration: SystemConfiguration
     var child: [Role: WireStorage] = [:]
@@ -80,10 +79,26 @@ struct WireStorage: Sendable {
 private typealias WireLabels = (capacity: Int, pending: LazyMapSequence<Range<Int>, TransitionEffectObservation>)
 
 extension SystemSpecification {
+    static func queues(_ parts: [SystemMemberState]) -> [any WireMailbox] {
+        var projected: [any WireMailbox] = []
+        for wire in wires {
+            func append(_ mailboxes: DriverQueues?) {
+                guard let queue = wire.carried == nil ? mailboxes?.outbox : mailboxes?.inbox else {
+                    preconditionFailure("An installed receiver must own the declared mailbox")
+                }
+                projected.append(queue)
+            }
+            let part = parts[wire.linkedMember]
+            if wire.bind == nil { append(part.mailboxes) } else { for copy in part.copies { append(copy.mailboxes) } }
+        }
+        return projected
+    }
+
     fileprivate static func labels(_ parts: [SystemMemberState], _ storage: WireStorage) -> [WireLabels] {
         let wires = SystemMachine<Self>.wires(for: parts)
-        precondition(wires.count == storage.queues.count)
-        return zip(wires, storage.queues).map { wire, queue in
+        let queues = queues(parts)
+        precondition(wires.count == queues.count)
+        return zip(wires, queues).map { wire, queue in
             (queue.capacity, (0..<queue.count).lazy.map { index in
                 do {
                     return storage.leases.project(try wire.read(queue, index, storage.leases))
@@ -132,7 +147,12 @@ public struct SystemSnapshot: Hashable, Sendable {
         return model
     }
 
-    var models: SystemModels { SystemModels(members: members, configuration: configuration, owner: owner, leases: leases) }
+    var models: SystemModels {
+        let parts = members
+        var models = SystemModels(members: parts, configuration: configuration, owner: owner, leases: leases)
+        models.queues = specification.queues(parts)
+        return models
+    }
 
     var members: [SystemMemberState] {
         get {
@@ -151,7 +171,7 @@ public struct SystemSnapshot: Hashable, Sendable {
 
     mutating func install(_ parts: [SystemMemberState]) throws {
         guard specification._hasLinkedMembers else { throw SystemMachineError.memberMismatch }
-        owner = try specification.updatedOwner(owner, parts, configuration)
+        owner = try specification.updatedOwner(owner, parts, configuration, queues: physicalQueues)
         transport.child = specification.mount(parts)
     }
 
@@ -161,19 +181,19 @@ public struct SystemSnapshot: Hashable, Sendable {
         self.transport = transport
     }
 
-    var physicalQueues: [any WireMailbox] { transport.queues }
+    var physicalQueues: [any WireMailbox] { specification.queues(members) }
     var leases: LinkedLeases { transport.leases }
     var configuration: SystemConfiguration { transport.configuration }
 
     // Local ticket allocation order must not create new graph states.
     // Hash and compare in place. Only diagnostics materialize whole queues.
     private func labels(_ parts: [SystemMemberState]) -> [WireLabels] {
-        guard !physicalQueues.isEmpty else { return [] }
+        guard specification._hasLinkedMembers else { return [] }
         return specification.labels(parts, transport)
     }
 
     var queues: [Mailbox<TransitionEffectObservation>] {
-        guard !physicalQueues.isEmpty else { return [] }
+        guard specification._hasLinkedMembers else { return [] }
         return queues(for: members)
     }
 
@@ -197,8 +217,9 @@ public struct SystemSnapshot: Hashable, Sendable {
         if specification._hasLinkedMembers {
             let parts = members
             hasher.combine(parts)
-            hasher.combine(physicalQueues.count)
-            for queue in labels(parts) {
+            let queues = labels(parts)
+            hasher.combine(queues.count)
+            for queue in queues {
                 hasher.combine(queue.capacity)
                 hasher.combine(queue.pending.count)
                 for message in queue.pending { hasher.combine(message) }
@@ -261,9 +282,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         self.snapshot = snapshot
     }
 
-    init(members: [SystemMemberState], queues: [any WireMailbox], configuration: SystemConfiguration,
+    init(members: [SystemMemberState], configuration: SystemConfiguration,
          owner: NetworkOwner, leases: LinkedLeases = LinkedLeases()) {
-        let storage = WireStorage(queues: queues, leases: leases, configuration: configuration, child: Spec.mount(members))
+        let storage = WireStorage(leases: leases, configuration: configuration, child: Spec.mount(members))
         snapshot = SystemSnapshot(Spec.self, owner: owner, transport: storage)
     }
 
@@ -340,8 +361,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
                 try Spec.visitInputs(at: forSending(models, on: shape.wires), selected: selected, supplied: supplied, services: services,
-                                     admits: { try admits($0, on: shape.wires) }) { action, event in
-                    try publish(event, from: models, on: shape.wires, onto: snapshot.physicalQueues, as: action, site: nil,
+                                     admits: { try admits(demand: Spec._sends($0), on: shape.wires, queues: models.queues) }) { action, event in
+                    try publish(event, from: models, on: shape.wires, onto: models.queues, as: action, site: nil,
                                 services: services, visit)
                 }
             }
@@ -358,7 +379,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
             for site in sites {
                 if visited[site] != nil { continue }
-                if full, site <= shape.wires.count, snapshot.physicalQueues[site - 1].count > 0 {
+                if full, site <= shape.wires.count, models.queues[site - 1].count > 0 {
                     let blocked = try layout.dependencies[site]?.contains { turn in
                         if let moved = visited[turn] { return moved }
                         let moved = try visitHoldingTurn(turn, from: models, on: shape, stopOnMove: false,
@@ -508,7 +529,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func forSending(_ models: SystemModels, on wires: [SystemWire<Spec>]) -> SystemModels {
         guard !Self.hasFixedShape else { return models }
         var bound = models
-        let queues = snapshot.physicalQueues
+        let queues = models.queues
         bound.copyInbox = { box, id in
             guard let index = wires.firstIndex(where: { $0.linkedMember == box && $0.copyNumber == id && $0.carried != nil })
             else { return nil }
@@ -521,18 +542,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
                      inspected: ((Int, Bool) -> Void)? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let (wires, layout) = shape
-        guard number > snapshot.physicalQueues.count else {
+        guard number > wires.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
-            if snapshot.physicalQueues[number - 1].count > 0, try waiting(number - 1, from: models, on: shape) { return }
+            if models.queues[number - 1].count > 0, try waiting(number - 1, from: models, on: shape) { return }
             _ = try delivery(on: number - 1, from: models, wires: wires, services: services, visit)
             return
         }
-        var rest = number - snapshot.physicalQueues.count
+        var rest = number - wires.count
         if rest <= Spec._ownerTurnCount {
             try Spec.visitOwnerTurns(_systemModelForStep(), at: rest) { turn, action in
                 guard selected == nil || selected == action else { return }
-                guard try admits(action, on: wires) else {
+                guard try admits(demand: Spec._sends(action), on: wires, queues: models.queues) else {
                     if try !visit(.capacityRejected(action)) { throw EndOfNetwork.stop }
                     return
                 }
@@ -540,7 +561,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     try Spec.visitOwn(forSending(models, on: wires), services: services, {
                         try Spec.takeOwnerTurn(turn, on: &$0, services: services)
                     }) {
-                        try publish($0, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
+                        try publish($0, from: models, on: wires, onto: models.queues, as: action, site: number,
                                 services: services, visit)
                     }
                 }
@@ -558,12 +579,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let checksLinks = !member.isLinked || Spec._bindings.contains { $0.box == box }
             if publishing != nil || checksLinks && wires.contains(where: { $0.port != nil }) {
                 guard let site = try position.address(number, box: box),
-                      try admits(demand: Spec._sends(site), on: wires, publishing: publishing) else { return }
+                      try admits(demand: Spec._sends(site), on: wires, queues: models.queues, publishing: publishing) else { return }
             }
             var successful = false
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
                 if case .step = event { successful = true }
-                try publish(event, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
+                try publish(event, from: models, on: wires, onto: models.queues, as: action, site: number,
                             services: services, visit)
             }
             inspected?(box, successful)
@@ -610,16 +631,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     @_documentation(visibility: internal)
     public func _systemModelForDelivery(_ action: Action) throws -> Spec.Model? {
         guard snapshot.owned == nil else { return try _systemModelForStep() }
-        let wires = shape(for: snapshot.members).wires
-        guard try admits(action, on: wires) else { return nil }
-        return try _systemModelForStep()
+        let models = snapshot.models
+        let wires = shape(for: models.members).wires
+        guard try admits(demand: Spec._sends(action), on: wires, queues: models.queues) else { return nil }
+        return try Self.hasFixedShape ? Self.modelForStep(at: snapshot) : Spec.load(forSending(models, on: wires))
     }
 
-    private func admits(_ action: Action, on wires: [SystemWire<Spec>]) throws -> Bool {
-        try admits(demand: Spec._sends(action), on: wires)
-    }
-
-    func admits(demand: LinkSlots, on wires: [SystemWire<Spec>], publishing: Int? = nil) throws -> Bool {
+    func admits(demand: LinkSlots, on wires: [SystemWire<Spec>], queues: [any WireMailbox], publishing: Int? = nil) throws -> Bool {
         if demand.sendsNothing { return true }
         // A missing plan cannot justify suppressing an occurrence, even if a
         // different port would refuse for lack of room.
@@ -627,7 +645,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (index, wire) in wires.enumerated() {
             guard let port = index == publishing ? wire.outputPort : wire.port else { continue }
             let count = demand[port]
-            guard snapshot.physicalQueues[index].hasRoom(for: count) else {
+            guard queues[index].hasRoom(for: count) else {
                 RefusalReasons.note("A wire this step can send on is full")
                 return false
             }
@@ -643,7 +661,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                           _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
         let wire = wires[index]
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
-        let queue = snapshot.physicalQueues[index]
+        let queue = models.queues[index]
         guard queue.count > 0 else { return nil }
         let other = wire.counterpart
         let target = wire.carried == nil ? nil : other
@@ -651,18 +669,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // A filtering handler instead needs its checked, post-filter row.
         let filtered = target.flatMap { wires[$0].dropped.isEmpty ? nil : $0 }
         let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
-        guard try admits(demand: Spec._sends(site), on: wires, publishing: filtered) else {
+        guard try admits(demand: Spec._sends(site), on: wires, queues: models.queues, publishing: filtered) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return .noRoom
         }
         var front = Front.refused
         try evaluating(wire.delivery) {
-            let demand = ReceiverDemand.delivery(to: other.map { snapshot.physicalQueues[$0] },
+            let demand = ReceiverDemand.delivery(to: other.map { models.queues[$0] },
                                                  dropping: target.map { wires[$0].dropped } ?? [])
             try wire.visitReceiver(forSending(models, on: wires), from: queue, demand: demand, services: services) { event in
                 if case .attempt = event { return }
                 if case .capacityRejected = event, front != .accepted { front = .noRoom }
-                var rest = snapshot.physicalQueues
+                var rest = models.queues
                 if case .step(let step, _, _, _) = event {
                     front = .accepted
                     guard let remaining = step.consumed else { throw SystemMachineError.memberMismatch }
@@ -740,8 +758,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         if !Self.hasFixedShape {
             Spec.retireOwnedCopies(from: models.members, to: members, leases: &leases, outputs: &routed.outputs)
         }
-        let owner = try Spec.updatedOwner(settled.owner ?? snapshot.owner, members, snapshot.configuration)
-        let next = Self(members: members, queues: routed.queues, configuration: snapshot.configuration, owner: owner, leases: leases)
+        let owner = try Spec.updatedOwner(settled.owner ?? snapshot.owner, members, snapshot.configuration, queues: routed.queues)
+        let next = Self(members: members, configuration: snapshot.configuration, owner: owner, leases: leases)
         return (next, routed.outputs, settled.posts + routed.posts)
     }
 
@@ -764,7 +782,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     func idle(_ models: SystemModels, on shape: Shape, exhaustive: Bool = true,
               reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
-        let lengths = snapshot.physicalQueues.map(\.count)
+        let lengths = models.queues.map(\.count)
         // A live read needs only one witness. In particular it must never deliver
         // a queued request to determine whether that same queue is empty.
         if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return false }
@@ -817,7 +835,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
     func refusesAFront(from models: SystemModels, on shape: Shape, checked: [Int: Front] = [:]) throws -> Bool {
         try shape.wires.indices.contains { index in
-            let queue = snapshot.physicalQueues[index]
+            let queue = models.queues[index]
             guard queue.count > 0 else { return false }
             switch checked[index] {
             case .waiting, .accepted: return false
@@ -1013,10 +1031,10 @@ extension SystemMachine {
             }
             return selected
         }
-        if site <= snapshot.physicalQueues.count {
+        if site <= wires.count {
             return .init(number: site, box: -1, turn: wires[site - 1].declaration + 1)
         }
-        var rest = site - snapshot.physicalQueues.count
+        var rest = site - wires.count
         if rest <= Spec._ownerTurnCount { return .init(number: site, box: 0, turn: rest) }
         rest -= Spec._ownerTurnCount
         let parts = snapshot.members

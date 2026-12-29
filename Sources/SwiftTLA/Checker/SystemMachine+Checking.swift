@@ -89,8 +89,8 @@ extension SystemMachine {
             let parts = SystemModels(members: members, configuration: carried)
             for (index, model) in try Spec._networkRoots(parts).enumerated() {
                 if index == byOwnerChoice.count { byOwnerChoice.append([]) }
-                let owner = try Spec.updatedOwner(NetworkOwner(model), members, carried)
-                byOwnerChoice[index].append(Self(members: members, queues: queues, configuration: carried, owner: owner))
+                let owner = try Spec.updatedOwner(NetworkOwner(model), members, carried, queues: queues)
+                byOwnerChoice[index].append(Self(members: members, configuration: carried, owner: owner))
             }
         }
         let result = byOwnerChoice.flatMap { $0 }
@@ -339,7 +339,7 @@ extension SystemMachine {
         let idle = try observing == .idle ? source.idle(models, on: shape, exhaustive: exhaustive, reception: reception) : nil
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
-                (wire.linkedMember, wire.carried == nil, wire.copyValue, snapshot.physicalQueues[index].count)
+                (wire.linkedMember, wire.carried == nil, wire.copyValue, models.queues[index].count)
             }, isIdle: idle))
     }
 
@@ -370,18 +370,18 @@ extension SystemMachine {
             }
             if try !holds(value) { violated.append(claim.property) }
         }
-        let parts = snapshot.members
+        let models = snapshot.models
+        let parts = models.members
         for (index, member) in Spec.members.enumerated() {
             violated += try member.violated(parts[index], checking, level)
         }
-        if !snapshot.physicalQueues.isEmpty {
+        if !models.queues.isEmpty {
             let plan = shape(for: parts)
             if let overfill = Spec.queueOverfill, checking.contains(overfill),
-               !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.count), capacities: plan.wires.map(\.capacity)) {
+               !SystemScheduling.withinCapacity(models.queues.map(\.count), capacities: plan.wires.map(\.capacity)) {
                 violated.append(overfill)
             }
             if let unaccepted {
-                let models = SystemModels(members: parts, configuration: snapshot.configuration, owner: snapshot.owner, leases: snapshot.leases)
                 if try refusesAFront(from: models, on: plan, checked: fronts) { violated.append(unaccepted) }
             }
         }
@@ -813,9 +813,9 @@ extension SystemMachine: SystemMemberMachine {
         }
         let models = snapshot.models
         let members = try Spec.store(model, into: models)
-        let owner = try Spec.updatedOwner(NetworkOwner(model), members, snapshot.configuration)
-        let queues = Self.aligned(snapshot.physicalQueues, from: shape(for: models.members).wires, to: Self.wires(for: members))
-        return Self(members: members, queues: queues,
+        let queues = Self.aligned(models.queues, from: shape(for: models.members).wires, to: Self.wires(for: members))
+        let owner = try Spec.updatedOwner(NetworkOwner(model), members, snapshot.configuration, queues: queues)
+        return Self(members: members,
                     configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
     }
 
@@ -832,7 +832,7 @@ extension SystemMachine: SystemMemberMachine {
         let wires = snapshot.owned == nil ? shape(for: models.members).wires : []
         try Spec.absorb(made, into: models.members) { step in
             guard let step else { return try visit(nil, [], []) }
-            try sending(step, from: models, on: wires, onto: snapshot.physicalQueues, leases: snapshot.leases) { result, _ in
+            try sending(step, from: models, on: wires, onto: models.queues, leases: snapshot.leases) { result, _ in
                 try visit(result?.member, result?.outputs ?? [], result?.posts ?? [])
             }
         }

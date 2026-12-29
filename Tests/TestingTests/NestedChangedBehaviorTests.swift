@@ -35,14 +35,15 @@ struct NestedChangedBehaviorTests {
         var choices: Set<Int> = []
         for step in sent {
             let model = try step.machine._systemModelForStep()
-            guard case .bound(let relay) = model.$relay.binding else {
-                Issue.record("The installed relay lost its subject")
+            guard case .bound(let relay, _) = model.$relay.binding,
+                  case .bound(let chime, _) = relay.receiver.$chime.binding else {
+                Issue.record("The nested receiver lost its installed driver")
                 return
             }
-            choices.insert(try relay._systemModelForStep().debug)
-            let queued = relay.snapshot.physicalQueues.compactMap { $0 as? SwiftTLA.Mailbox<Driver<ConfiguredBoundaryChime>.Request> }
-            try #require(queued.count == 1 && queued[0].pending.count == 1)
-            let request = queued[0].pending[0]
+            choices.insert(relay.receiver.debug)
+            #expect(chime.receiver.debugLimit == 2 && chime.receiver.reply == 2)
+            try #require(chime.inbox.pending.count == 1)
+            let request = chime.inbox.pending[0]
             #expect(try ConfiguredBoundaryChime._deliveryAction(request.input) == .ring)
             let restored = try step.machine._systemStored(model)
             #expect(restored.snapshot == step.machine.snapshot)

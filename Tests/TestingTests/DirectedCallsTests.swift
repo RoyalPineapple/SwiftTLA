@@ -26,7 +26,12 @@ struct DirectedCallsTests {
         let start = try Machine.makeMachine(configuration: .init(factor: 3))
         let sent = try advanceMeter(start)
         let captured = try #require(sent.snapshot.queues[1].pending.first?.lease)
-        let inbox = try #require(sent.snapshot.physicalQueues[1] as? SwiftTLA.Mailbox<Driver<MeterService>.Request>)
+        guard case .bound(let asked, _) = try sent._systemModelForStep().$service.binding else {
+            Issue.record("The request must belong to the installed service")
+            return
+        }
+        let inbox = asked.inbox
+        #expect(asked.receiver.factor == 3 && asked.outbox.pending.isEmpty)
         let request = try #require(inbox.pending.first)
         #expect(request.ticket == captured.address.ticket)
         #expect(try MeterService._deliveryAction(request.input) == .measure(sample: 2))
@@ -34,7 +39,12 @@ struct DirectedCallsTests {
         let served = try advanceMeter(sent)
         #expect(served.snapshot.queues.map(\.pending.count) == [2, 0])
         #expect(served.snapshot.queues[0].pending.map(\.baseName) == ["measured", "_return_measure"])
-        let outbox = try #require(served.snapshot.physicalQueues[0] as? SwiftTLA.Mailbox<Driver<MeterService>.Publication>)
+        guard case .bound(let answered, _) = try served._systemModelForStep().$service.binding else {
+            Issue.record("The answer must belong to the same installed service")
+            return
+        }
+        #expect(answered.inbox.pending.isEmpty && asked.inbox.pending.count == 1)
+        let outbox = answered.outbox
         try #require(outbox.pending.count == 2)
         guard case .event(.measured(value: 6)) = outbox.pending[0],
               case .reply(let issued, _) = outbox.pending[1] else {

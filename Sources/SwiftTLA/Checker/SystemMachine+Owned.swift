@@ -13,7 +13,7 @@ extension SystemMachine {
         // never carries an earlier publication into its next action.
         var stored = value
         stored._drainOwnedOutputs()
-        let storage = WireStorage(queues: [], leases: LinkedLeases(), configuration: configuration)
+        let storage = WireStorage(leases: LinkedLeases(), configuration: configuration)
         snapshot = SystemSnapshot(Spec.self, owner: NetworkOwner(stored), transport: storage)
     }
 
@@ -45,9 +45,9 @@ extension SystemMachine {
         }
         let context = SystemModels(members: [], configuration: configuration, supplied: Spec._bindings)
         let members = try Spec.store(model, into: context)
-        let owner = try Spec.updatedOwner(NetworkOwner(model), members, configuration)
         let queues = Self.wires(for: members).map { $0.empty() }
-        return Self(members: members, queues: queues, configuration: configuration, owner: owner)
+        let owner = try Spec.updatedOwner(NetworkOwner(model), members, configuration, queues: queues)
+        return Self(members: members, configuration: configuration, owner: owner)
     }
 }
 

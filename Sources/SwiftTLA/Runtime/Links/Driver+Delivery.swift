@@ -1,4 +1,12 @@
+/// A read-only view over the physical driver's two typed mailboxes.
+struct DriverQueues: Sendable {
+    var inbox: (any WireMailbox)?
+    var outbox: (any WireMailbox)?
+}
+
 extension Driver {
+    var queues: DriverQueues { .init(inbox: inbox, outbox: outbox) }
+
     /// Queue-only operations and the acceptance probe need the stored value.
     /// Only actual delivery binds each dynamic copy to its current inbox.
     private static func stored(_ machine: some SystemMemberMachine) throws -> M {
@@ -12,11 +20,6 @@ extension Driver {
     /// Bind one physical recipient. A missing direction has zero capacity.
     /// The installed receiver includes its current process and member state.
     init(_ state: SystemMemberState, copy: Int?, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
-        func mailbox<T: Sendable>(_ queue: (any WireMailbox)?) throws -> Mailbox<T> {
-            guard let queue else { return Mailbox(capacity: 0) }
-            guard let typed = queue as? Mailbox<T> else { throw SystemMachineError.memberMismatch }
-            return typed
-        }
         let subject: (any SystemMemberMachine)?
         if let copy {
             subject = state.copies.first { $0.number == copy }?.machine
@@ -24,6 +27,15 @@ extension Driver {
             subject = state.base
         }
         guard let subject else { throw SystemMachineError.memberMismatch }
+        try self.init(subject, inbox: inbox, outbox: outbox)
+    }
+
+    init(_ subject: any SystemMemberMachine, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
+        func mailbox<T: Sendable>(_ queue: (any WireMailbox)?) throws -> Mailbox<T> {
+            guard let queue else { return Mailbox(capacity: 0) }
+            guard let typed = queue as? Mailbox<T> else { throw SystemMachineError.memberMismatch }
+            return typed
+        }
         try self.init(receiver: Self.stored(subject), inbox: mailbox(inbox), outbox: mailbox(outbox), offers: [], tickets: [])
     }
 

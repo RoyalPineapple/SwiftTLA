@@ -25,9 +25,9 @@ struct OwnedOutputBoundsTests {
         let incomplete = P_WL_OC_PON._sends(short)
         #expect(incomplete[0] == LinkSlots.uncountable)
         let system = try H8.Interleaving.makeMachine()
-        #expect(try system.admits(demand: .none, on: system.wires))
+        #expect(try system.admits(demand: .none, on: system.wires, queues: system.snapshot.physicalQueues))
         #expect(throws: SystemMachineError.exceededQueueBound) {
-            _ = try system.admits(demand: incomplete, on: system.wires)
+            _ = try system.admits(demand: incomplete, on: system.wires, queues: system.snapshot.physicalQueues)
         }
         let answered = panel._take(turns[1])
         #expect(answered)
