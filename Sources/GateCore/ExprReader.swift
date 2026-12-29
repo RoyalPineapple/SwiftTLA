@@ -169,6 +169,8 @@ struct ExprReader {
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 if reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id {
                     refusal.evidence = .missingName
+                } else {
+                    refusal.evidence = .targetName
                 }
                 throw refusal
             }

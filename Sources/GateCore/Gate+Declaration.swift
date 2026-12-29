@@ -208,6 +208,9 @@ extension Gate {
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
         package let unresolved: [SwiftDiagnostics.Diagnostic]
+        /// The attached macro cannot resolve imported types or static helpers.
+        /// The full target supplies their checked operation witnesses.
+        package var needsTargetNames = false
         /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
         package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 
@@ -341,13 +344,14 @@ extension Gate {
         // may be out of scope here, so a name the model declares stays unresolved.
         let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
             switch refusal.evidence {
-            case .unresolved: false
+            case .unresolved, .targetName: false
             case .missingName: inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
             case .writeOrder: true
             }
         }.map(\.1)
         var checked = reader.declarationResult(header: header, result: result,
             receivers: receivers, definite: definite, unresolved: unresolved)
+        checked.needsTargetNames = reader.refusals.contains { $0.evidence == .targetName }
         checked.continuationFits = reader.resolvedStorage
         return checked
     }

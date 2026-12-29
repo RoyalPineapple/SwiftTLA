@@ -9,7 +9,8 @@ extension ModelExpansion {
     /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
     static func modelInitializers(
         _ model: StructDeclSyntax, system: WiredSystemSyntax.System?, syntax: StructModelSyntax? = nil,
-        projectsState: Bool = false, executable: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
+        projectsState: Bool = false, executable: Bool = false, positionType: String? = nil, carriesStorage: Bool = false,
+        targetBinding: Bool = false
     ) throws -> [DeclSyntax] {
         let members = model.memberBlock.members
         let links = system?.requirements ?? []
@@ -81,7 +82,8 @@ extension ModelExpansion {
             var inputs = ["_swiftTLAFields _: ()"] + state.map { "\($0.name.text): \($0.type)" }
             if !settings.isEmpty { inputs.append("configuration: Configuration") }
             let assignments = state.map(\.assignment) + settings.map { "self.\($0.name.text) = configuration.\($0.name.text)" }
-            projection.append("private init(\(raw: inputs.joined(separator: ", "))) { \(raw: assignments.joined(separator: "\n")) }")
+            let visibility = targetBinding ? "" : "private "
+            projection.append("\(raw: visibility)init(\(raw: inputs.joined(separator: ", "))) { \(raw: assignments.joined(separator: "\n")) }")
         }
         if projectsState {
             projection.append(Self.projection(fields, carriesStorage: carriesStorage))

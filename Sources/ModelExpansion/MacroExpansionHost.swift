@@ -158,6 +158,40 @@ extension MacroExpansionHost {
         return try withEngineDeclarations(current) { try expand(file, in: context) }
     }
 
+    /// Swift checks these witnesses in the original module. Only the lexical
+    /// macro declares storage and initializers, which need private field access.
+    package static func importedMembers(
+        _ leaves: [Gate.Result.ImportedLeaf], module: String,
+        libraries: [String: [(file: String, source: String)]]
+    ) throws -> String {
+        guard !leaves.isEmpty else { return "" }
+        var output = ["import SwiftTLAMacros"] + Set(leaves.flatMap(\.modules)).sorted().map { "import " + $0 }
+        var declarations: [[String]: Census] = [:]
+        for leaf in leaves {
+            let model = leaf.declaration
+            guard leaf.record.canExtend, let file = model.root.as(SourceFileSyntax.self) else {
+                throw SourceParseDiagnostic(message: "A model using imported declarations must have internal or wider access.",
+                                            source: model.name)
+            }
+            if declarations[leaf.modules] == nil {
+                let files = try leaf.modules.flatMap { libraries[$0] ?? [] }.map { try parseEngineSource($0.source) }
+                declarations[leaf.modules] = try sourceDeclarations(in: files)
+            }
+            let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: leaf.file)])
+            let members = try withEngineDeclarations(declarations[leaf.modules]) {
+                try ModelMacro.Expansion.boundMembers(of: model, checked: leaf.owner, in: context)
+            }
+            if let error = context.diagnostics.first {
+                throw SourceParseDiagnostic(message: error.message, source: error.node)
+            }
+            let conforms = ModelSourceCompiler.supportsValueStep(model, checked: leaf.owner)
+                ? ": SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA.Model" : ""
+            output.append("extension \(leaf.record.name)\(conforms) {\n"
+                + members.map(\.trimmedDescription).joined(separator: "\n") + "\n}")
+        }
+        return output.joined(separator: "\n")
+    }
+
     private static func withEngineDeclarations<Result>(
         _ current: Census?, _ body: () throws -> Result
     ) rethrows -> Result {

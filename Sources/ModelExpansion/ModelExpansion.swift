@@ -213,6 +213,11 @@ extension ModelExpansion {
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
             return storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil, in: context)
         }
+        if system == nil, let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
+           let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
+            let storage = try modelInitializers(model, system: nil, projectsState: true, executable: true, targetBinding: true)
+            return storage + checkingMembers(of: model, header: header, checked: nil, in: context)
+        }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
             separateSurface: separateSurface, in: context)
         guard !members.isEmpty else { return [] }
@@ -576,10 +581,20 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
+    static func boundMembers(
+        of model: StructDeclSyntax, checked: Gate.DeclarationResult, in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        try compiledMembers(declaration: model, separateSurface: nil, checked: checked, targetBinding: true,
+                            in: context) { compiled in
+            let linked = try singleLinkedMembers(of: model, checked: checked, compiled: compiled)
+            return try SwiftBackend.members(for: compiled) + (linked ?? []).map { DeclSyntax(stringLiteral: $0) }
+        }
+    }
+
     private static func compiledMembers(
         declaration: some DeclGroupSyntax, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
         system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
-        in context: any MacroExpansionContext,
+        targetBinding: Bool = false, in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
@@ -592,7 +607,9 @@ extension ModelExpansion {
                 separateSurface(surface, system?.own?.storage)
                 surface = []
             }
-            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
+            let authoring = targetBinding
+                ? operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
+                : try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled))
                 + (sentByHolder(compiled).map { [$0] } ?? [])
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,

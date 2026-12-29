@@ -5,6 +5,7 @@ import enum SwiftTLACompiler.SwiftBackend
 import SwiftTLACompilerSupport
 import SwiftTLAExport
 import SwiftTLAGateCore
+import SwiftTLAModelExpansion
 
 // Reads Swift files, and for every `@TLAModel` writes `<Name>.tla`, `<Name>.cfg` and `<Name>.names.json`, the Swift
 // name behind each TLA+ variable and action.
@@ -210,6 +211,10 @@ if let bindings, let module {
             }
             """
     }.joined(separator: "\n")
+    let imported: String
+    do {
+        imported = try MacroExpansionHost.importedMembers(result.importedLeaves, module: module, libraries: libraries)
+    } catch { fail("cannot bind imported declarations in \(module): \(error)") }
     let keyed = result.declarations.compactMap { model, owner -> String? in
         guard !model.keyParameters.isEmpty, owner.canExtend else { return nil }
         return """
@@ -248,6 +253,7 @@ if let bindings, let module {
         \(header)
         import SwiftTLA
         \(imports)
+        \(imported)
         \(keyed)
         \(result.demandDeclarations(module: module))
         \(result.settingDeclarations(module: module))

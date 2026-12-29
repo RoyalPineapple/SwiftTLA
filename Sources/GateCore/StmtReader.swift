@@ -934,7 +934,9 @@ struct TypeReader {
                 throw expressions.refuse(node, "Ambiguous linked Swift type '\(named.name.text)'. Imported declarations include \(matches).")
             }
         }
-        throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+        var failure = expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+        if node.is(IdentifierTypeSyntax.self) { failure.evidence = .targetName }
+        throw failure
     }
 }
 

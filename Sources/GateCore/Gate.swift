@@ -41,6 +41,7 @@ public enum Gate {
 
         /// Native extension input for a leaf that needed declarations outside its file's module.
         package struct ImportedLeaf: Sendable {
+            package let file: String
             package let declaration: StructDeclSyntax
             package let record: Record
             package let owner: DeclarationResult
@@ -452,7 +453,7 @@ public enum Gate {
                         let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
                         if !nested { accepted?(file, checked) }
                         if importedLeaf {
-                            importedLeaves[declaration.id] = .init(declaration: declaration, record: record,
+                            importedLeaves[declaration.id] = .init(file: file, declaration: declaration, record: record,
                                 owner: checked, modules: reader.usedModules.sorted())
                         }
                     }
@@ -696,7 +697,7 @@ struct Refusal: Error {
     let message: String
     let span: SourceSpan
     /// Whether a sibling declaration can affect this refusal.
-    enum Evidence { case unresolved, missingName, writeOrder }
+    enum Evidence { case unresolved, missingName, targetName, writeOrder }
     var evidence: Evidence = .unresolved
 }
 
