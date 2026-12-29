@@ -142,7 +142,7 @@ struct LinkedStorageExpansionTests {
             struct BellOwner {
                 @Linked var chime = Chime()
                 @Linked var silent = Chime()
-                private(set) var note = ""
+                private(set) var note: String = ""
 
                 @Action mutating func ring() throws {
                     note = "$silent"
