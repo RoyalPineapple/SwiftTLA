@@ -221,6 +221,29 @@ struct SettleCheckTests {
         else { Issue.record("CappedHost did not settle"); return }
     }
 
+    @Test("A busy input is absent from the actor prefix and its constrained inside escape remains undecided")
+    func busyPrefix() throws {
+        typealias Machine = ConstraintStop
+        let start = try Machine.makeMachine()
+        var checking = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
+        checking.collectRuns = true
+        let result = try CheckerRun.validate(initialMachines: [start], maximumStates: 100,
+            checking: checking.retainingGraph, stopOnViolation: false, stopOnReachability: false,
+            fairness: [], retaining: true) { _ in }
+        var evidence = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
+        let full = try #require(result.graph)
+        #expect(full.topology.count == 6)
+        let actor = try CheckerRun.actor(from: [0], maximumStates: 100, evidence: &evidence)
+        let selected = try #require(actor.selection)
+        #expect(selected.sources.map { evidence.machine(at: $0).count } == [0, 1, 2])
+        #expect(selected.sources.map { evidence.machine(at: $0).pokes } == [0, 0, 0])
+        #expect(actor.leavesScope)
+        guard case .noBound = try actor.verdict() else {
+            Issue.record("A constrained-out inside step must not establish settling")
+            return
+        }
+    }
+
     @Test("The physical prefix reaches the later cycle start after the outside input")
     func concreteDiscoveryAndLoop() throws {
         typealias Machine = RunawayCounter
@@ -238,16 +261,31 @@ struct SettleCheckTests {
         // The disabled count at the root and disabled start after it still
         // occupy their declared positions. No binding roster is rebuilt.
         #expect(collected.sources.count == 4)
-        for source in collected.sources {
+        for (id, source) in collected.sources.enumerated() {
             #expect(source.sawInput)
             #expect(source.turnCount == 1)
             let sites = collected.turns[source.turns].map(\.inside)
-            #expect(sites == (source.machine.started ? [1] : [nil]))
+            #expect(sites == (collected.machine(at: id).started ? [1] : [nil]))
         }
+        var aligned = collected
+        let projection = try CheckerRun.actor(from: [0], maximumStates: 100, evidence: &aligned)
+        #expect(projection.selection == nil)
+        #expect(projection.graph == retained.topology)
+        retained.topology.targets.withUnsafeBufferPointer { primary in
+            projection.graph.targets.withUnsafeBufferPointer { actor in
+                #expect(primary.baseAddress == actor.baseAddress)
+            }
+        }
+        guard case .runsForever(let actual, let cycle) = try projection.verdict() else {
+            Issue.record("The original slots did not produce the cycle")
+            return
+        }
+        #expect(actual.map(\.machine.turn) == [0, 0, 1, 2, 0])
+        #expect(actual[cycle].machine.snapshot == actual.last?.machine.snapshot)
         // Swapped groups can visit the same machine in a different order. A scoped
         // witness must still name each original action and concrete endpoint.
         var evidence = RunEvidence<Machine>()
-        let other = try #require(collected.sources.last?.machine)
+        let other = collected.machine(at: try #require(collected.sources.indices.last))
         #expect(other.snapshot != start.snapshot)
         evidence.intern(other)
         evidence.include(collected)
@@ -264,6 +302,8 @@ struct SettleCheckTests {
         #expect(path.last?.machine.snapshot == path[anchor].machine.snapshot)
         #expect(path.first?.action == nil)
         #expect(path.count - anchor - 1 == 3)
+        #expect(actual.map(\.action) == path.map(\.action))
+        #expect(cycle == anchor)
         let edges = graph.transitions
         for (one, other) in zip(path, path.dropFirst()) {
             let moves = try #require(edges[one.machine.snapshot])

@@ -58,45 +58,133 @@ extension CheckerRun {
     }
 }
 
-/// Live moves demanded by actor settling, including those omitted by a reduced subject graph.
+/// Actor eligibility is an annotation of the checker's physical rows. Only an
+/// occurrence outside those rows needs its own concrete action and target.
 package struct RunEvidence<M: StateMachine>: Sendable {
     struct Source: Sendable {
-        let machine: M
         var permitted: Bool?
         var started = false
         var complete = false
         var sawInput = false
         var turnCount = 0
         var turns: Range<Int> = 0..<0
+        var active: Bool?
     }
 
     struct Turn: Sendable {
         let action: M.Action
-        let inside: Int?
         let target: Int
         let permitted: Bool?
     }
 
-    private var ids: [M.Identity: Int] = [:]
+    struct Site: Sendable {
+        let inside: Int?
+        // The physical slot is one-based. Zero is an excluded move, which
+        // still counts for busy and scope escape. Negative indices name extra moves.
+        let slot: Int
+    }
+
+    struct Rows: Sendable {
+        let graph: StateGraph
+        let discovery: Discovery
+        let values: [M.Identity]
+        let actions: [M.Action]
+    }
+
+    private(set) var rows: Rows?
     private(set) var sources: [Source] = []
-    private(set) var turns: [Turn] = []
-    package var incomplete: Bool { sources.contains { $0.started && !$0.complete } }
+    private(set) var turns: [Site] = []
+    private var additional: [M] = []
+    private var extra: [Turn] = []
+    private var ids: [M.Identity: Int] = [:]
+    private var startAnswers: [M.Identity: Bool] = [:]
+    private var redirected: [Int: M] = [:]
+    private var collecting: Bool
+    private var retainedSlot = 0
+    private var indexed = 0
+    package var incomplete: Bool { collecting || sources.contains { $0.started && !$0.complete } }
 
-    package init() {}
+    package init(retaining: Bool = false) { collecting = retaining }
 
-    /// Distinct swap groups can supply different concrete sources. A complete
-    /// projection already covers its source, including repeated physical slots.
+    /// The generated subject is the stored value. A composed subject has a
+    /// value-only wrapper around the saved transport. Neither runs an initializer.
+    private static var projectsStoredValues: Bool {
+        (M.self == M.Identity.self && M.self is any GeneratedModelMachine.Type) || M.self is any ScheduledSystem.Type
+    }
+
+    func machine(at id: Int) -> M {
+        guard let rows, Self.projectsStoredValues else { return additional[id] }
+        if id >= rows.values.count { return additional[id - rows.values.count] }
+        let value = rows.values[id]
+        if let direct = value as? M { return direct }
+        guard let system = M.self as? any ScheduledSystem.Type, let snapshot = value as? SystemSnapshot,
+              let restored = system.init(snapshot: snapshot) as? M else {
+            preconditionFailure("An actor must match its own collected state")
+        }
+        return restored
+    }
+
+    mutating func admitted(_ machine: M, as id: Int, initial: Bool) throws {
+        guard collecting else { return }
+        guard id == sources.count else { throw ExplorationError.configurationMismatch }
+        if !Self.projectsStoredValues { additional.append(machine) }
+        sources.append(.init(permitted: true))
+        if initial { ids[machine.snapshot] = id }
+    }
+
+    mutating func retained(_ slot: Int, redirect: M?) {
+        guard collecting else { return }
+        retainedSlot = slot
+        if let redirect { redirected[slot] = redirect }
+    }
+
+    mutating func attach(_ rows: Rows) throws {
+        guard collecting else { return }
+        guard rows.graph.count == sources.count, rows.values.count == sources.count,
+              rows.actions.count == rows.graph.targets.count else {
+            throw ExplorationError.configurationMismatch
+        }
+        self.rows = rows
+        collecting = false
+        // A redirect is a concrete actor arrival, never a move to the representative.
+        if !redirected.isEmpty {
+            for index in turns.indices {
+                let site = turns[index]
+                guard let actual = redirected[site.slot] else { continue }
+                let target = intern(actual)
+                sources[target].permitted = true
+                extra.append(.init(action: rows.actions[site.slot - 1], target: target, permitted: true))
+                turns[index] = Site(inside: site.inside, slot: -extra.count)
+            }
+            redirected = [:]
+        }
+    }
+
+    func move(at position: Int) -> Turn? {
+        let slot = turns[position].slot
+        if slot < 0 { return extra[-slot - 1] }
+        guard slot > 0, let rows else { return nil }
+        return Turn(action: rows.actions[slot - 1], target: rows.graph.targets[slot - 1] - 1, permitted: true)
+    }
+
+    /// Different swap groups can supply additional concrete sources. An
+    /// already complete source needs neither another expansion nor new slots.
     package mutating func include(_ other: Self) {
-        let mapped = other.sources.map { intern($0.machine) }
+        startAnswers.merge(other.startAnswers) { first, _ in first }
+        let mapped = other.sources.indices.map { intern(other.machine(at: $0)) }
         for (i, source) in other.sources.enumerated() {
             let id = mapped[i]
             if sources[id].permitted == nil { sources[id].permitted = source.permitted }
-            guard !sources[id].complete, source.started else { continue }
+            guard !sources[id].started, source.started else { continue }
             let start = turns.count
             for slot in source.turns {
-                let turn = other.turns[slot]
-                turns.append(.init(action: turn.action, inside: turn.inside,
-                                   target: mapped[turn.target], permitted: turn.permitted))
+                let inside = other.turns[slot].inside
+                if let turn = other.move(at: slot) {
+                    extra.append(.init(action: turn.action, target: mapped[turn.target], permitted: turn.permitted))
+                    turns.append(.init(inside: inside, slot: -extra.count))
+                } else {
+                    turns.append(.init(inside: inside, slot: 0))
+                }
             }
             sources[id].turns = start..<turns.count
             sources[id].started = true
@@ -106,43 +194,63 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         }
     }
 
+    /// No second identity table for an ordinary retained check. Only a
+    /// supplemental arrival needs to locate a non-root concrete source.
     @discardableResult
     mutating func intern(_ value: M) -> Int {
-        if let id = ids[value.snapshot] { return id }
+        let key = value.snapshot
+        if let id = ids[key] { return id }
+        while indexed < sources.count {
+            ids[machine(at: indexed).snapshot] = indexed
+            indexed += 1
+        }
+        if let id = ids[key] { return id }
         let id = sources.count
-        ids[value.snapshot] = id
-        sources.append(.init(machine: value))
+        ids[key] = id
+        sources.append(.init(permitted: startAnswers[key]))
+        additional.append(value)
+        indexed += 1
         return id
     }
 
-    mutating func checked(_ machine: M, holds: Bool) {
-        let id = intern(machine)
-        sources[id].permitted = holds
+    mutating func checked(_ machine: M, holds: Bool, initial: Bool) {
+        if collecting {
+            if initial { startAnswers[machine.snapshot] = holds }
+        } else {
+            let id = intern(machine)
+            sources[id].permitted = holds
+        }
     }
 
     mutating func permitted(_ machine: M) throws -> Int? {
+        if startAnswers[machine.snapshot] == false { return nil }
         let id = intern(machine)
         return try holds(id) ? id : nil
     }
 
     mutating func holds(_ id: Int) throws -> Bool {
         if let answer = sources[id].permitted { return answer }
-        let answer = try sources[id].machine.satisfiesStateConstraint()
+        let answer = try machine(at: id).satisfiesStateConstraint()
         sources[id].permitted = answer
         return answer
     }
 
-    @discardableResult
-    mutating func begin(_ source: M) -> Int {
-        let id = intern(source)
-        return begin(id)
+    mutating func active(_ id: Int) throws -> Bool where M: LiveMachine {
+        if let result = sources[id].active { return result }
+        let result = try !M.hasProcess || machine(at: id)._hasUnfinishedProcess
+        sources[id].active = result
+        return result
     }
 
-    @discardableResult
-    mutating func begin(_ id: Int) -> Int {
+    mutating func begin(_ source: M, at position: Int) -> Int {
+        let id = collecting ? position : intern(source)
+        begin(id)
+        return id
+    }
+
+    mutating func begin(_ id: Int) {
         sources[id].started = true
         sources[id].turns = turns.count..<turns.count
-        return id
     }
 
     func sawInput(at start: M) -> Bool? {
@@ -154,23 +262,26 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         sources[id].complete = true
     }
 
-    mutating func observe(_ outcome: MachineOutcome<M>, at source: Int, permitted: Bool?) throws {
-        // The producer visits each plain binding before its outcomes, including
-        // refusals. Choices within that binding keep the same scheduler position.
+    mutating func observe(_ outcome: MachineOutcome<M>, at source: Int, from machine: M, permitted: Bool?) throws {
         let scheduled = M.self is any ScheduledSystem.Type
         if !scheduled, case .attempt(let action) = outcome {
             if M._isInput(action) { sources[source].sawInput = true } else { sources[source].turnCount += 1 }
         }
         guard case .step(let step) = outcome else { return }
-        let target = intern(step.successor)
-        // Actor turns must change the state or publish an effect. This is
-        // independent of the fairness obligations of a service call.
-        if source == target, step.outputs.isEmpty,
-           try step.successor is any ScheduledSystem || saysNothing(step.successor) { return }
+        defer { retainedSlot = 0 }
+        // Silent self-loops retain their physical checker slots but have
+        // no live actor turn. A published effect is a real turn even there.
+        if machine.snapshot == step.successor.snapshot, step.outputs.isEmpty,
+           try scheduled || saysNothing(step.successor) { return }
         let site = scheduled ? step.inside : M._isInput(step.action) ? nil : sources[source].turnCount
-        turns.append(.init(action: step.action, inside: site, target: target, permitted: permitted))
-        let first = sources[source].turns.lowerBound
-        sources[source].turns = first..<turns.count
+        if collecting {
+            turns.append(.init(inside: site, slot: retainedSlot))
+        } else {
+            let target = intern(step.successor)
+            extra.append(.init(action: step.action, target: target, permitted: permitted))
+            turns.append(.init(inside: site, slot: -extra.count))
+        }
+        sources[source].turns = sources[source].turns.lowerBound..<turns.count
     }
 }
 
@@ -180,16 +291,48 @@ extension CheckerRun {
     static func complete<M: LiveMachine>(_ id: Int, evidence: inout RunEvidence<M>) throws {
         if evidence.sources[id].started { return }
         evidence.begin(id)
-        try PendingSource(evidence.sources[id].machine).visit { outcome in
-            try evidence.observe(outcome, at: id, permitted: nil)
+        let machine = evidence.machine(at: id)
+        try PendingSource(machine).visit { outcome in
+            try evidence.observe(outcome, at: id, from: machine, permitted: nil)
             return true
         }
         evidence.close(id)
     }
 
+    /// Reuse primary state numbers, slots and predecessors when every
+    /// discovery step is actor-legal. A busy input can reach a state that
+    /// no actor reaches. In that case the prefix scope really is different.
+    private static func projected<M: LiveMachine>(
+        from permitted: [Int], maximumStates: Int, evidence: inout RunEvidence<M>
+    ) throws -> SettlingGraph<M>? {
+        guard let rows = evidence.rows, rows.graph.count <= maximumStates, rows.graph.count == evidence.sources.count,
+              rows.graph.initial.elementsEqual(permitted.lazy.map { $0 + 1 }),
+              evidence.sources.allSatisfy(\.complete), evidence.turns.allSatisfy({ $0.slot >= 0 }) else { return nil }
+        var turns = ActorTurns<M>()
+        // -2 is a checker-only slot. -1 is an actor input, allowed in
+        // a discovery prefix but never in an inside-only suffix.
+        var labels = Array(repeating: -2, count: rows.graph.targets.count)
+        for id in evidence.sources.indices {
+            if let parent = try rows.discovery.predecessor(id) {
+                guard labels.indices.contains(parent.slot - 1) else { throw SettleCheckError.noWitness }
+                if labels[parent.slot - 1] == -2 { return nil }
+            }
+            let sites = evidence.turns
+            try turns.observe(id, evidence: &evidence) { position, turn, _ in
+                labels[sites[position].slot - 1] = turn ?? -1
+            }
+        }
+        return SettlingGraph(graph: rows.graph, evidence: evidence, selection: nil, turns: labels,
+                             discovery: rows.discovery, counts: turns.turnCounts,
+                             turnCount: turns.turns.count, leavesScope: turns.leavesScope)
+    }
+
     static func actor<M: LiveMachine>(
         from permitted: [Int], maximumStates: Int, evidence: inout RunEvidence<M>
     ) throws -> SettlingGraph<M> {
+        if let projection = try projected(from: permitted, maximumStates: maximumStates, evidence: &evidence) {
+            return projection
+        }
         var topology = PhysicalRows()
         var discovery = Discovery.Writer(maximumStates: maximumStates, directory: nil)
         // The actor scope can start at different roots or omit a busy input. Renumber
@@ -207,13 +350,13 @@ extension CheckerRun {
                 if id == before {
                     try topology.root(id + 1)
                     try discovery.append(id: id, source: nil, slot: 0, occurrence: id,
-                                         machine: evidence.sources[raw].machine, action: nil)
+                                         machine: evidence.machine(at: raw), action: nil)
                 }
                 return nil
             }, expand: { source, probe in
                 guard !probe, sources.indices.contains(source) else { throw ExplorationError.configurationMismatch }
                 let raw = sources[source]
-                let state = evidence.sources[raw].machine
+                let state = evidence.machine(at: raw)
                 try turns.observe(raw, evidence: &evidence) { position, turn, move in
                     let before = sources.count
                     let id = try collector.admit(move.target, key: move.target, states: &sources, index: &index)
@@ -235,7 +378,7 @@ extension CheckerRun {
             throw SettleCheckError.noWitness
         }
         let graph = try topology.finish(count: sources.count, complete: true)
-        return SettlingGraph(graph: graph, evidence: evidence, sources: sources, slots: slots, turns: labels,
+        return SettlingGraph(graph: graph, evidence: evidence, selection: (sources, slots), turns: labels,
                              discovery: try discovery.finish(), counts: turns.turnCounts,
                              turnCount: turns.turns.count, leavesScope: turns.leavesScope)
     }
@@ -257,7 +400,7 @@ private struct ActorTurns<Machine: LiveMachine> {
                           _ accept: (Int, Int?, RunEvidence<Machine>.Turn) throws -> Void) throws {
         try CheckerRun.complete(id, evidence: &evidence)
         guard evidence.sources[id].complete else { throw SettleCheckError.incomplete }
-        let state = evidence.sources[id].machine
+        let state = evidence.machine(at: id)
         let scheduled = state as? any ScheduledSystem
         let layout = scheduled?.layout
         let elsewhere = layout?.exempt ?? Machine._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
@@ -270,7 +413,7 @@ private struct ActorTurns<Machine: LiveMachine> {
         for slot in row {
             let move = evidence.turns[slot]
             if scheduled == nil, let position = move.inside {
-                if active == nil { active = try !Machine.hasProcess || state._hasUnfinishedProcess }
+                if active == nil { active = try evidence.active(id) }
                 if active == false { continue }
                 guard position > 0 else { throw SettleCheckError.noWitness }
             }
@@ -279,10 +422,14 @@ private struct ActorTurns<Machine: LiveMachine> {
         // Use the physical slots again. Preserve the order of inputs and exempt
         // linked turns without constructing a second list of occurrences.
         for slot in row {
-            let physical = evidence.turns[slot]
+            let site = evidence.turns[slot]
             let turn: Int?
-            if active == false && physical.inside != nil { continue }
-            if let step = physical.inside {
+            if active == false && site.inside != nil { continue }
+            guard let physical = evidence.move(at: slot) else {
+                if site.inside != nil { leavesScope = true }
+                continue
+            }
+            if let step = site.inside {
                 let number = turns[step] ?? turns.count
                 turns[step] = number
                 turn = number
@@ -297,7 +444,7 @@ private struct ActorTurns<Machine: LiveMachine> {
                 allowed = seen
             } else {
                 // A supplemental source has no admission observation in the primary scope.
-                allowed = try state.satisfiesActionConstraint(to: evidence.sources[physical.target].machine)
+                allowed = try state.satisfiesActionConstraint(to: evidence.machine(at: physical.target))
             }
             guard allowed, try evidence.holds(physical.target) else {
                 if turn != nil { leavesScope = true }

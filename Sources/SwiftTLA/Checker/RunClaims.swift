@@ -52,6 +52,7 @@ extension LiveMachine {
 
     package static func _checkSettling(from starts: [Self], maximumStates: Int,
                                        evidence: inout RunEvidence<Self>) throws -> _SettleVerdict<Self> {
+        guard !evidence.incomplete else { return .noBound }
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
         guard try declaresInput(starts, evidence: evidence) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
@@ -86,8 +87,8 @@ extension LiveMachine {
 struct SettlingGraph<Machine: LiveMachine> {
     let graph: StateGraph
     let evidence: RunEvidence<Machine>
-    let sources: [Int]
-    let slots: [Int]
+    /// Renumbering is required only when the actor's discovery scope differs.
+    let selection: (sources: [Int], slots: [Int])?
     let turns: [Int]
     let discovery: Discovery
     let counts: [Int]
@@ -98,8 +99,7 @@ struct SettlingGraph<Machine: LiveMachine> {
     /// every reached state (a point where the app stops sending), with each turn weakly fair, as the run's round robin
     /// keeps it. The checker's own liveness search decides it and builds the cycle.
     func verdict() throws -> _SettleVerdict<Machine> {
-        guard counts.count == graph.count, sources.count == graph.count, slots.count == graph.targets.count,
-              turns.count == slots.count else { throw SettleCheckError.noWitness }
+        guard counts.count == graph.count, turns.count == graph.targets.count else { throw SettleCheckError.noWitness }
         let keeping = InsideRun.inside(turns)
         // A finite longest run also proves eventual idleness, with or without
         // fairness. Only a physical cycle needs the fair-behavior reduction.
@@ -111,7 +111,7 @@ struct SettlingGraph<Machine: LiveMachine> {
         case .longest(let steps, _):
             return leavesScope ? .noBound : .settles(longestRun: steps)
         }
-        let states = Array(sources.indices)
+        let states = Array(0..<graph.count)
         let obligations = InsideRun.obligations(graph: graph, keeping: keeping, counts: counts, turns: turnCount)
         let idle = InsideRun.idle(graph: graph, keeping: keeping)
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
@@ -147,9 +147,9 @@ struct SettlingGraph<Machine: LiveMachine> {
         guard let first = trace.path.first, graph.initial.contains(first), path.count == trace.edges.count + 1,
               trace.loop.isEmpty || trace.loop.last == trace.path.last else { throw SettleCheckError.noWitness }
         return try path.enumerated().map { index, id in
-            guard id > 0, id <= sources.count else { throw SettleCheckError.noWitness }
-            let raw = sources[id - 1]
-            let state = evidence.sources[raw].machine
+            guard id > 0, id <= graph.count else { throw SettleCheckError.noWitness }
+            let raw = selection?.sources[id - 1] ?? id - 1
+            let state = evidence.machine(at: raw)
             guard index > 0 else { return (nil, state) }
             let slot = trace.edges[index - 1]
             if slot == 0 {
@@ -160,10 +160,14 @@ struct SettlingGraph<Machine: LiveMachine> {
             }
             let from = path[index - 1]
             guard EngineGraphs.connects(slot, from: from, to: id, in: graph) else { throw SettleCheckError.noWitness }
-            let position = slots[slot - 1]
-            guard evidence.sources[sources[from - 1]].turns.contains(position),
-                  evidence.turns[position].target == raw else { throw SettleCheckError.noWitness }
-            return (evidence.turns[position].action, state)
+            if let selection {
+                let position = selection.slots[slot - 1]
+                guard evidence.sources[selection.sources[from - 1]].turns.contains(position),
+                      let move = evidence.move(at: position), move.target == raw else { throw SettleCheckError.noWitness }
+                return (move.action, state)
+            }
+            guard let rows = evidence.rows, turns[slot - 1] != -2 else { throw SettleCheckError.noWitness }
+            return (rows.actions[slot - 1], state)
         }
     }
 }

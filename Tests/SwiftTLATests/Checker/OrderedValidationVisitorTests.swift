@@ -310,12 +310,14 @@ struct OrderedValidationVisitorTests {
                 #expect(accepted.map(\.action) == keys.map(\.action))
                 #expect(accepted.map(\.target) == keys.map(\.snapshot))
                 if let runs {
-                    let vertex = try #require(runs.sources.first { $0.machine.snapshot == source.snapshot })
+                    let id = try #require(runs.sources.indices.first { runs.machine(at: $0).snapshot == source.snapshot })
+                    let vertex = runs.sources[id]
                     #expect(vertex.complete)
                     let turns = runs.turns[vertex.turns]
                     #expect(turns.map(\.inside) == keys.map(\.inside))
-                    #expect(turns.map(\.action) == keys.map(\.action))
-                    #expect(turns.map { runs.sources[$0.target].machine.snapshot } == keys.map(\.snapshot))
+                    let moves = vertex.turns.compactMap { runs.move(at: $0) }
+                    #expect(moves.map(\.action) == keys.map(\.action))
+                    #expect(moves.map { runs.machine(at: $0.target).snapshot } == keys.map(\.snapshot))
                 }
                 return raw
             }

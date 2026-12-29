@@ -842,6 +842,7 @@ struct SystemStepLayout: Sendable {
 }
 
 protocol ScheduledSystem {
+    init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
     func _returnSlots(_ site: Int) throws -> Int
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection
