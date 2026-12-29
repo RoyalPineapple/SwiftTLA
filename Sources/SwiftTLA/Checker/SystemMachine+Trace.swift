@@ -187,7 +187,7 @@ extension SystemMachine {
             return events
         }
         let members = Spec.members
-        let selected = action.flatMap { Self.memberAction($0) }
+        let selected = action.flatMap(Spec._insideAction)
         if let action, let own = Spec._ownAction(action) {
             events = Self.ownerLabel(own)
         }

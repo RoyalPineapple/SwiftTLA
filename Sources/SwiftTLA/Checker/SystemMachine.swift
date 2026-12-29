@@ -302,7 +302,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         snapshot.configuration.value as! Spec.Configuration // swiftlint:disable:this force_cast
     }
 
-    /// One step of the system: its action, the system after it, and the passed-through requests of the step.
+    /// One step of the system: its action, the system after it, and the outputs of the step.
     struct Step {
         let action: Action
         let machine: SystemMachine
@@ -732,12 +732,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 }
 
-/// A system as an application runs it. Its outputs are the requests that leave it: its own effects that no wire carries
-/// and its members' passed-through effects, as the generated `Output` enum. A handler gets the author's struct.
+/// A system as an application runs it. A handler receives the holder's outputs and authored value.
 extension SystemMachine: LiveMachine {
     public typealias Output = Spec.Output
 
-    /// Only an action a passed-through input names is sent from outside; a member's turn is a step inside.
+    /// Only the holder's own inputs can be sent from outside.
     public static func _isInput(_ action: Action) -> Bool { (try? _systemFormalCall(for: action)) != nil }
 
     public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
@@ -841,7 +840,7 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {
-    static var declaresInput: Bool { !Spec._ownerInputs.isEmpty || Spec.passthroughs.contains { $0.input != nil } }
+    static var declaresInput: Bool { !Spec._ownerInputs.isEmpty }
 }
 
 private extension SystemWire {

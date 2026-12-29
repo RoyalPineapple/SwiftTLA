@@ -1,5 +1,5 @@
 // The plumbing that lets one `SystemMachine` hold members of different types: each member's generated machine behind
-// an existential, the wires between them, its passthroughs, the system's claims, and what `@TLAModel` writes for a
+// an existential, the wires between them, the system's claims, and what `@TLAModel` writes for a
 // system. Nothing here decides a step of the system; `SystemMachine.swift` takes the steps as the engine model
 // `SystemScheduling` decides.
 //
@@ -31,13 +31,8 @@ public protocol SystemMemberMachine: StateMachine {
     /// The first fixed predicate that requires an actual generated leaf value, if any.
     @_documentation(visibility: internal)
     static var _firstFixedAssumption: String? { get }
-    /// The model's effect family, as `@Outputs` writes it, `NoWiredEffects`, or a wired model's passed-through
-    /// effects. A wire names its effects here.
-    associatedtype SystemEffects: WiredEffects
-    /// The model's actions, as a model holding it names them: an instance member for each action (`SystemAction`, or a
-    /// `SystemActionCall` for an action with arguments) and a static member of its own type for each action with
-    /// arguments, which a `Passthrough` line names.
-    associatedtype SystemActions
+    /// Swift checks any unhandled member against this family's declared effects.
+    associatedtype SystemEffects
     /// The number of the member's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _systemInsideStepCount: Int { get }
@@ -236,18 +231,13 @@ public typealias SystemActionConstraint<Model> = (
     name: String, observesSystem: _SystemObservation, allows: @Sendable (Model, Model) throws -> Bool
 )
 
-/// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
+/// What `@TLAModel` writes for a system: its members, its wires and its claims, in the order written.
 public protocol SystemSpecification: Sendable {
     /// The author's system struct.
     associatedtype Model: _HeldFields
-    /// The system's effects: one for each passed-through effect. A model holding the system wires them.
-    associatedtype SystemEffects: WiredEffects
-    /// The system's passed-through actions, as a model holding the system names them.
-    associatedtype SystemActions
+    associatedtype SystemEffects
     /// The actions of the model's own part, which a `Wire` with an own end names: none for a model without one.
     associatedtype OwnAction: Hashable & Sendable = Never
-    /// The effects of the model's own part, which a `Wire` from the model's own effect names.
-    associatedtype OwnEffect = Never
     /// The bound owner's own calls and fields. Roles retain their own names.
     static func _inputCall(_ action: Action) throws -> (FormalActionCall, [String])?
     static func _boundCall(_ action: Action) -> FormalActionCall?
@@ -256,12 +246,11 @@ public protocol SystemSpecification: Sendable {
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     /// What the app passes to start the system: `any Model.Services`, the services its own part and its members ask.
     associatedtype Gateway: Sendable = NoServices
-    /// The system's actions: one for each passed-through action, the deliveries of its wires, and the
+    /// The system's actions: its inputs, the deliveries of its wires, and the
     /// inside steps of each member, under the member's role.
     associatedtype Action: Hashable & Sendable
     associatedtype Property: Hashable & CaseIterable & Sendable
-    /// What leaves the system, as an application receives it: the generated `Output` enum, one case for each
-    /// `Passthrough` line and own output, by its public name, with the output's values.
+    /// The holder's typed output as an application receives it.
     associatedtype Output: Sendable
     static var name: String { get }
     /// The output of a request that left the system: `request`'s public name and values as a case of `Output`.
@@ -306,8 +295,6 @@ public protocol SystemSpecification: Sendable {
     /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the values of the model with
     /// its members. Nil when the plugin did not run.
     static var _valueSymmetry: ValueSymmetryRecord? { get }
-    /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
-    static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
     static var _assumptions: [SystemAssumption<Model>] { get }
     static var _stateConstraints: [SystemStateConstraint<Model>] { get }
@@ -362,13 +349,7 @@ extension SystemSpecification {
     public static var _ownerPosition: (field: String, constant: String?)? { nil }
     public static var _ownerLocals: [String: Bool] { [:] }
     public static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>) {}
-    public static func _inputCall(_ action: Action) throws -> (FormalActionCall, [String])? {
-        for entry in passthroughs {
-            guard let input = entry.input, let arguments = try input.sentArguments(action) else { continue }
-            return (.init(name: entry.name, arguments: arguments), input.sentLabels(action) ?? [])
-        }
-        return nil
-    }
+    public static func _inputCall(_: Action) throws -> (FormalActionCall, [String])? { nil }
     public static func _boundCall(_: Action) -> FormalActionCall? { nil }
     public static var _ownerRecord: (@Sendable (Model) throws -> TLAValue)? { nil }
     public static var _hasLinkedMembers: Bool { false }
@@ -418,7 +399,7 @@ extension SystemSpecification {
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap { $0.claims.properties.compactMap { $0 } } }
 
-    /// Offer the holder's authored inputs before its members' passthroughs.
+    /// Offer only the holder's own inputs. Its children receive typed calls or queued deliveries.
     static func visitInputs(at models: SystemModels, selected: Action?, supplied: Bool, services: ServiceCalls?,
                             admits: (Action) throws -> Bool,
                             _ visit: (Action, SystemBoxEvent) throws -> Void) throws {
@@ -443,30 +424,9 @@ extension SystemSpecification {
             }
         }
         if selected == nil, !_ownerInputs.isEmpty { try _visitOwnerInputs(models._root(as: Model.self), offer) }
-        for passthrough in passthroughs {
-            guard let input = passthrough.input else { continue }
-            if let selected, input.memberAction(selected) == nil { continue }
-            let candidates: [Action]
-            if supplied, let selected {
-                candidates = [selected]
-            } else {
-                candidates = try input.candidates(models.members[passthrough.member])
-            }
-            for action in candidates where selected == nil || action == selected {
-                do {
-                    try input.send(models.members, action, services) { try visit(action, $0) }
-                } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
-                    throw MachineActionEvaluationFailure(action: action, reason: reason)
-                }
-            }
-            if supplied { return }
-        }
     }
 
-    /// Route each request into the actual receiver's driver. Return the
-    /// passed-through requests, under their public names, as the step's outputs. A request no line carries is an
-    /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
-    /// passed-through effects of a wired member (`_EveryEffect`).
+    /// Post requests to their bound drivers, retaining the owner's own outputs in order.
     static func route(_ requests: [SystemBoxRequest], into states: inout [SystemMemberState],
                       routes: SystemRoutes<Self>, leases: inout LinkedLeases) throws
         -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
@@ -506,9 +466,7 @@ extension SystemSpecification {
                 leases.retire(path)
                 return
             }
-            let destination = routes.destination(of: request, from: box, sender: sender, owner: members.count)
-            if destination > 0 {
-                let index = destination - 1
+            if let index = routes.destination(of: request, sender: sender, owner: members.count) {
                 let wire = wires[index]
                 let other = wire.counterpart
                 if let address = request.address {
@@ -532,8 +490,6 @@ extension SystemSpecification {
                     return try wire.post(driver, request)
                 }
                 if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
-            } else if destination < 0 {
-                outputs.append(request.renamed(routes.output(destination)))
             } else if request.address != nil {
                 throw SystemMachineError.memberMismatch
             }
@@ -1196,27 +1152,6 @@ extension MachineStep where M: SystemMemberMachine {
 }
 
 extension SystemMemberMachine {
-    fileprivate func visitInputBox(_ action: Action, box: Int, services: ServiceCalls?,
-                                   replacing: (Self, [TransitionEffectObservation]) -> SystemMemberStep,
-                                   _ visit: SystemBoxVisitor) throws {
-        do {
-            let bind = try services?.binding(for: Self.self)
-            var source = self
-            try bind?(&source, services)
-            try source._visitSystemInput(action, services: services) { event in
-                switch event {
-                case .attempt: try visit(.attempt)
-                case .capacityRejected: try visit(.capacityRejected)
-                case .step(let step): try visit(step.boxResult(box, unbinding: bind, replacing: replacing))
-                }
-                return true
-            }
-        } catch let failure as MachineActionEvaluationFailure<Action> {
-            // The input's public name is supplied by its passthrough or delivery.
-            throw failure.reason
-        }
-    }
-
     fileprivate func visitTurn<A: Hashable & Sendable>(
         _ number: Int, box: Int, for selected: Action?, services: ServiceCalls?, as lift: (Action) -> A,
         replacing: (Self, [TransitionEffectObservation]) -> SystemMemberStep,
@@ -1535,8 +1470,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 
     /// The box `role` whose machine is `Machine`. `action` and `memberAction` name the box's inside steps in the system
     /// (the case of the system's `Action`) and take them back; `property` names the box's claims in the system (the
-    /// case of the system's `Property`). The box's actions are inputs of the system only through its `Passthrough`
-    /// lines.
+    /// case of the system's `Property`). Member inputs never become outside actions.
     public init<Machine: UnconfiguredSystemMemberMachine>(
         _: Machine.Type, role: String, linked: Bool = false,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
@@ -1637,13 +1571,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         fairness = { settings, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
-            /// The member's action that the system's action takes: one of the member's inside steps, or the action
-            /// the system's action passes through.
-            @Sendable func memberStep(_ selected: Spec.Action) -> Machine.Action? {
-                if let inside = memberAction(selected) { return inside }
-                return Spec.passthroughs.lazy.filter { $0.member == index }
-                    .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
-            }
             return try Machine._memberFairness(configuration: configuration(settings)).map { condition -> Condition in
                 let matches = condition.matches
                 // Without a projection of its own, a step makes progress when it changes any variable of the system,
@@ -1655,7 +1582,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     }
                 }
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
-                    matches: { memberStep($0).map(matches) ?? false }, changes: changes)
+                    matches: { memberAction($0).map(matches) ?? false }, changes: changes)
             }
         }
         projection = { state, layout in
@@ -1724,15 +1651,8 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
         case receiver(Int, Int?)
     }
 
-    private struct Origin: Hashable {
-        let box: Int
-        let effect: String
-    }
-
     private var slots: [Port: Int] = [:]
     private var references: [Int: [String: SystemLinkReference]] = [:]
-    private var outputs: [Origin: Int] = [:]
-    private let passthroughs = Spec.passthroughs
     private let forwarded = Set(Spec._requirements.map(LinkedDoorSend.effectName))
     private(set) var wires: [SystemWire<Spec>] = []
 
@@ -1740,11 +1660,6 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
         for binding in Spec._bindings {
             let key = LinkedDoorSend.effectName(binding.requirement)
             if references[binding.box]?[key] == nil { references[binding.box, default: [:]][key] = binding }
-        }
-        for (index, line) in passthroughs.enumerated() {
-            guard let effect = line.effect else { continue }
-            let key = Origin(box: line.member, effect: effect)
-            if outputs[key] == nil { outputs[key] = index + 1 }
         }
         bind(members)
     }
@@ -1781,14 +1696,12 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
         return index
     }
 
-    func destination(of request: TransitionEffectObservation, from box: Int, sender: Int, owner: Int) -> Int {
+    func destination(of request: TransitionEffectObservation, sender: Int, owner: Int) -> Int? {
         let effect = request.baseName
         let slot = sender == owner ? slots[.inbox(effect, request.copyNumber)] : outbox(for: sender, copy: request.copyNumber)
-        let wire = slot.flatMap { wires[$0].carries(effect) ? $0 + 1 : nil }
-        return SystemScheduling.requestRoute(wire: wire ?? 0, passthrough: outputs[Origin(box: box, effect: effect)] ?? 0)
+        guard let slot, wires[slot].carries(effect) else { return nil }
+        return slot
     }
-
-    func output(_ destination: Int) -> String { passthroughs[-destination - 1].name }
 }
 
 /// One wire of a system: an effect of one member arrives as an action of a member.
@@ -2069,105 +1982,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 }
                 try handler(&$0, output)
             }, visit)
-        }
-    }
-}
-
-/// One `Passthrough` line of a system: an action of a member that is an outside input of the system, or an effect of
-/// a member that leaves the system. Neither waits in a queue.
-public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
-    struct Input: Sendable {
-        let send: @Sendable ([SystemMemberState], Spec.Action, ServiceCalls?, SystemBoxVisitor) throws -> Void
-        let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
-        let memberAction: @Sendable (Spec.Action) -> (any Hashable & Sendable)?
-        /// The member's arguments of the system's action, for its formal call. Nil for another action.
-        let arguments: @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]?
-        /// The same without a state, for a message sent to the system through a `@Linked` door. Nil for another action.
-        let sentArguments: @Sendable (Spec.Action) throws -> [TLAValue]?
-        /// The names of those arguments (`SystemMemberMachine._systemFormalLabels`).
-        let sentLabels: @Sendable (Spec.Action) -> [String]?
-        /// Whether a caller awaits the member's answer to the system's action; false for another action.
-        let hasReply: @Sendable (Spec.Action) -> Bool
-    }
-
-    let member: Int
-    /// The name of the system's action or effect.
-    let name: String
-    /// The member's effect, by its base name, or nil for an action.
-    let effect: String?
-    /// The outside input, or nil for an effect.
-    let input: Input?
-
-    /// Passes the action of the box at `member`, whose machine is `Machine`, without arguments through as the system's
-    /// action `action(entry)`. `memberAction` takes the box's action out of the system's.
-    public init<Machine: SystemMemberMachine>(
-        member: Int, _: Machine.Type, _ entry: SystemAction<Machine.Action>, written _: String, name: String,
-        action: @escaping @Sendable (Machine.Action) -> Spec.Action,
-        memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?
-    ) {
-        self.member = member
-        self.name = name
-        effect = nil
-        let own = entry.action, system = action(own)
-        let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0) == own ? own : nil }
-        input = Input(send: { states, action, services, visit in
-            guard selected(action) != nil else { throw SystemMachineError.memberMismatch }
-            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, services: services, replacing: {
-                SystemMemberStep(member: SystemMemberState($0), requests: $1)
-            }, visit)
-        }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
-            sentLabels: { action in selected(action).map(Machine._systemFormalLabels) },
-            hasReply: { action in selected(action).map(Machine._hasReply) ?? false })
-    }
-
-    /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
-    /// for each of the member's own candidates of the kind, so the system explores the member's argument domain.
-    public init<Machine: SystemMemberMachine, Call: SystemActionCall>(
-        member: Int, _: Machine.Type, _ entry: Call, written _: String, name: String,
-        action: @escaping @Sendable (Machine.Action) -> Spec.Action,
-        memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?
-    ) where Call.Result == Machine.Action {
-        self.member = member
-        self.name = name
-        effect = nil
-        let matches = entry._lift.matches
-        @Sendable func candidates(_ machine: Machine) throws -> [Machine.Action] {
-            try machine.actionCandidates().filter(matches)
-        }
-        let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0).flatMap { matches($0) ? $0 : nil } }
-        input = Input(send: { states, sent, services, visit in
-            guard let own = selected(sent) else { throw SystemMachineError.memberMismatch }
-            try states[member].machine(as: Machine.self).visitInputBox(own, box: member, services: services, replacing: {
-                SystemMemberStep(member: SystemMemberState($0), requests: $1)
-            }, visit)
-        }, candidates: { state in
-            try candidates(state.machine(as: Machine.self)).map(action)
-        }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
-            sentLabels: { action in selected(action).map(Machine._systemFormalLabels) },
-            hasReply: { action in selected(action).map(Machine._hasReply) ?? false })
-    }
-
-    /// Passes the effect written `written` of the box at `member` through as the system's effect `name`.
-    public init<Machine: SystemMemberMachine>(
-        member: Int, _: Machine.Type, _: SystemNoAction, written: String, name: String,
-        action _: @escaping @Sendable (Machine.Action) -> Spec.Action,
-        memberAction _: @escaping @Sendable (Spec.Action) -> Machine.Action?
-    ) {
-        self.member = member
-        self.name = name
-        effect = written
-        input = nil
-    }
-
-    /// The member's arguments of a system's action that passes one of its actions through.
-    private static func arguments<Machine: SystemMemberMachine>(
-        _: Machine.Type, _ memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?
-    ) -> @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]? {
-        { state, action in
-            guard let own = memberAction(action) else { return nil }
-            return try state.machine(as: Machine.self).formalCall(for: own).arguments
         }
     }
 }

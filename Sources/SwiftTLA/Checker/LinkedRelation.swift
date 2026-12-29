@@ -1,5 +1,5 @@
 /// A source index is local to one search and one role. Each edge stores the complete ordered
-/// batch before any output is dropped, blocked, or passed through by an enclosing router.
+/// batch before a holder filters and routes its publications.
 struct LinkedInteraction: Hashable, Sendable {
     enum Move: Hashable, Sendable {
         case input(FormalActionCall)

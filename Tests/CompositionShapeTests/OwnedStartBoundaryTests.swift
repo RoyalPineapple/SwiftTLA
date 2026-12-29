@@ -5,7 +5,7 @@ import Testing
 /// the cut, this started a second implementation by enumerating the boxes.
 private protocol ManualRoot: SystemSpecification where Configuration == EmptyModelConfiguration,
     Action == LampShelf.Interleaving.Action, Property == LampShelf.Interleaving.Property, Output == Never,
-    SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
+    SystemEffects == NoWiredEffects, OwnAction == Never {}
 
 private extension ManualRoot {
     static func _sends(_: Action) -> LinkSlots { .none }
@@ -20,7 +20,6 @@ private extension ManualRoot {
     static var wires: [SystemWire<Self>] { [] }
     static var handlers: [SystemHandler<Self>] { [] }
     static var _valueSymmetry: ValueSymmetryRecord? { nil }
-    static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] { [] }

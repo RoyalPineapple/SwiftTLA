@@ -105,7 +105,7 @@ struct LinkedNode: Sendable {
     var reason: String?
     let observations: @Sendable (SystemMemberState, Set<Int>) throws -> LinkedObservation
 
-    /// Only output cases the actual owner discards before any enqueue or passthrough
+    /// Only output cases the actual owner discards before enqueueing
     /// are invisible. Preserve addressed calls, retirement and ordered return batches.
     func visible(_ outputs: [TransitionEffectObservation]) -> [TransitionEffectObservation] {
         guard !discarded.isEmpty else { return outputs }
@@ -202,9 +202,7 @@ extension SystemMachine: LinkedProvider {
             }
             guard member.isLinked || !children.isEmpty else { continue }
             let route = routes.first { $0.role == member.role }
-            let discarded = (route?.dropped ?? []).filter { effect in
-                !Spec.passthroughs.contains { $0.member == index && $0.effect == effect }
-            }
+            let discarded = route?.dropped ?? []
             let waiting = member.isCopies && discovering && initial.isEmpty
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty && !waiting ? "no compatible starts" : nil)
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,

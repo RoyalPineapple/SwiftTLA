@@ -378,7 +378,6 @@ private enum Polling: SystemSpecification {
     typealias Action = Int
     typealias Output = Never
     typealias SystemEffects = NoWiredEffects
-    typealias SystemActions = Never
     enum Property: CaseIterable { case field, guarded, twice, disabled, observed }
     static var claims: [SystemClaim<Self>] {
         [
@@ -417,7 +416,6 @@ private enum Polling: SystemSpecification {
     static func _sends(_: Int) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var handlers: [SystemHandler<Self>] { [] }
-    static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] {
         // The rejected root still owes its selected safety predicate.
@@ -449,7 +447,7 @@ private enum CopiedPolling: PollingNetwork {
 }
 
 private protocol PollingNetwork: SystemSpecification where Model == SerialSites, Action == Int, Output == Never,
-    Property == Polling.Property, SystemEffects == NoWiredEffects, SystemActions == Never {}
+    Property == Polling.Property, SystemEffects == NoWiredEffects {}
 
 extension PollingNetwork {
     static var _ownerFieldNames: [String] { [] }
@@ -461,7 +459,6 @@ extension PollingNetwork {
     static func _sends(_: Int) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var handlers: [SystemHandler<Self>] { [] }
-    static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] { [] }

@@ -200,11 +200,6 @@ extension SystemMachine {
                                         arguments: wire.copyValue.map { [$0] } ?? [])
             }
         }
-        for passthrough in Spec.passthroughs {
-            if let arguments = try passthrough.input?.arguments(parts[passthrough.member], action) {
-                return FormalActionCall(name: passthrough.name, arguments: arguments)
-            }
-        }
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(parts[index], action) { return call }
         }
@@ -702,8 +697,7 @@ extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuratio
     }
 }
 
-/// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
-/// effects, and its inside steps its deliveries and its members' inside steps (`_systemInsideStepCount`).
+/// A nested holder exposes only its own inputs and outputs to its parent.
 extension SystemMachine: SystemMemberMachine {
     /// This holder's own declarations have been read during its start assembly.
     public static var _firstFixedAssumption: String? { nil }
@@ -711,25 +705,19 @@ extension SystemMachine: SystemMemberMachine {
     @_documentation(visibility: internal)
     public func _reductionConfiguration() throws -> TLAStateProjection? { try configuration.formalParameters() }
 
-    /// A system's public action and its door message use the same passthrough name.
-    /// The underlying box can have a different name. Its outputs are never inputs.
     @_documentation(visibility: internal)
     public static var _inputNames: [String: String] {
-        var names = Dictionary(uniqueKeysWithValues: Spec._ownerInputs.values.map { ($0, $0) })
-        for entry in Spec.passthroughs where entry.input != nil { names[entry.name] = entry.name }
-        return names
+        Dictionary(uniqueKeysWithValues: Spec._ownerInputs.values.map { ($0, $0) })
     }
 
     public typealias SystemModel = Spec.Model
 
     /// Whether a caller awaits an answer to `action`: an own action that returns a value, as its own machine says.
     public static func _hasReply(_ action: Action) -> Bool {
-        if let own = Spec._ownAction(action) { return Spec._ownerReplies(own) }
-        return Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
+        Spec._ownAction(action).map(Spec._ownerReplies) ?? false
     }
 
     public typealias SystemEffects = Spec.SystemEffects
-    public typealias SystemActions = Spec.SystemActions
 
     /// A system's state holds no requests: the requests of its steps are their outputs.
     public func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation]) {

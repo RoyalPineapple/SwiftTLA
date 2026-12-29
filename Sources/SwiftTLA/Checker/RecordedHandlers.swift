@@ -89,16 +89,6 @@ private protocol RecordedSystem {
 }
 
 extension SystemMachine: RecordedSystem {
-    typealias Selected = (Int, any Hashable & Sendable)
-
-    static func memberAction(_ action: Action) -> Selected? {
-        if let inside = Spec._insideAction(action) { return inside }
-        for entry in Spec.passthroughs {
-            if let input = entry.input?.memberAction(action) { return (entry.member, input) }
-        }
-        return nil
-    }
-
     static func memberEvents<M: SystemMemberMachine>(
         _ machine: M, role: String, before: SystemMemberState?, action: (any Hashable & Sendable)?,
         delivered: TransitionEffectObservation?, receipt: TurnReceipt? = nil
@@ -134,7 +124,7 @@ extension SystemMachine: RecordedSystem {
         if let own = Spec._ownAction(action) {
             return Self.ownerLabel(own)
         }
-        guard let (index, selected) = Self.memberAction(action),
+        guard let (index, selected) = Spec._insideAction(action),
               let member = parts[index].base else { return .init() }
         let role = Spec.members[index].role
         if let nested = member as? any RecordedSystem {

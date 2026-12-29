@@ -252,7 +252,7 @@ struct SerialSites: _HeldFields, Sendable {
 /// deliberately gives two real turns the same action to isolate the production key.
 protocol AliasedSites: SystemSpecification where Model == SerialSites, Configuration == EmptyModelConfiguration,
     Action == ReadinessWitness.Action, Property == ReadinessWitness.Property, Output == Never,
-    SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
+    SystemEffects == NoWiredEffects {}
 
 extension AliasedSites {
     static func _sends(_: Action) -> LinkSlots { .none }
@@ -270,7 +270,6 @@ extension AliasedSites {
     static var wires: [SystemWire<Self>] { [] }
     static var handlers: [SystemHandler<Self>] { [] }
     static var _valueSymmetry: ValueSymmetryRecord? { nil }
-    static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] { [] }
@@ -279,11 +278,11 @@ extension AliasedSites {
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
     static func load(_ models: SystemModels) throws -> Model { SerialSites(models.members) }
-    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
 }
 
 private enum TwinSites: AliasedSites {
+    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
 }

@@ -2,8 +2,7 @@ import Observation
 
 // The one way an application runs a model, with members or without: the system machine's run. A model is a box with
 // inputs (its actions), inside steps (the turns of its process; for a model with members, the deliveries on its wires
-// and its members' inside steps) and outputs (what leaves the top: its own effects and its members' passed-through
-// effects). A single model is a system of one box.
+// and its members' inside steps) and outputs (the effects of the top-level model).
 //
 //     var machine = try Home.Interleaving.makeMachine()
 //     let outputs = try machine.send(.press)

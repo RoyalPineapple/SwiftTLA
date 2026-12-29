@@ -182,14 +182,39 @@ struct DependencyOrderTests {
     }
 }
 
-// Four actual process sites with the same label, alternating owned and
-// linked members. The raw visit preserves the declared order after the input.
-private enum AlternatingNetwork: AliasedSites {
+// Only the first member receives the holder's single external binding.
+private protocol ArmingSites: AliasedSites where OwnAction == ReadinessWitness.Action {}
+
+extension ArmingSites {
+    static var _ownerInputs: [String: String] { ["arm": "arm"] }
+    static func _visitOwnerInputs(_: Model, _ visit: (Action) throws -> Void) throws {
+        try visit(.arm(failAt: 2))
+    }
+    static func _ownAction(_ action: Action) -> OwnAction? {
+        action == .arm(failAt: 2) ? action : nil
+    }
+    static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall {
+        try ReadinessWitness._systemFormalCall(for: action)
+    }
+    static func perform(_ action: OwnAction, on model: inout Model) throws -> TransitionEffectObservation? {
+        guard case .arm(let failAt) = action else { throw SystemMachineError.memberMismatch }
+        var members = model.members
+        var first = try members[0].machine(as: ReadinessWitness.self)
+        first.arm(failAt: failAt)
+        members[0] = SystemMemberState(first)
+        model = SerialSites(members)
+        return nil
+    }
+}
+
+// Four equal labels alternate between owned and linked members in declaration order.
+private enum AlternatingNetwork: ArmingSites {
     typealias Model = SerialSites
     @TaskLocal static var projections: Locked<Int>?
 
-    static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] {
-        projections?.withLock { $0 += 1 }
+    static func store(_ model: Model, into storage: SystemModels) throws -> [SystemMemberState] {
+        // Count source projections separately from installing the input result.
+        if storage.members.isEmpty { projections?.withLock { $0 += 1 } }
         return model.members
     }
 
@@ -200,16 +225,12 @@ private enum AlternatingNetwork: AliasedSites {
                          action: { $0 }, memberAction: { $0 }, property: { $0 })
         }
     }
-    static var passthroughs: [SystemPassthrough<Self>] {
-        [.init(member: 0, ReadinessWitness.self, SystemAction<Action>(.arm(failAt: 2)),
-               written: "arm", name: "arm", action: { $0 }, memberAction: { $0 })]
-    }
 }
 
 // A leaf machine owns the claim for its own poll assertion. The held call
 // through the generated branch instead raises the real evaluation error
 // already exercised by earlierFault. Only site 1 receives the input.
-private enum FailingNetwork: AliasedSites {
+private enum FailingNetwork: ArmingSites {
     typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
@@ -221,10 +242,6 @@ private enum FailingNetwork: AliasedSites {
                 memberAction: { $0 == .poll ? ._inside_witness(.poll) : nil },
                 property: { switch $0 { case .witness(let property): return property } })
         }
-    }
-    static var passthroughs: [SystemPassthrough<Self>] {
-        [.init(member: 0, ReadinessWitness.self, SystemAction<Action>(.arm(failAt: 2)),
-               written: "arm", name: "arm", action: { $0 }, memberAction: { $0 })]
     }
 }
 
