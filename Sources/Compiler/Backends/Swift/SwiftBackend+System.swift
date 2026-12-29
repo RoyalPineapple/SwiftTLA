@@ -1165,6 +1165,7 @@ extension SwiftBackend {
 
         /// The machine of the system, as a model holding it names it.
         public typealias Machine = \(checked)
+        public static var _checkerSubject: \(checked).Type { \(checked).self }
 
         \(queries.owner)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))

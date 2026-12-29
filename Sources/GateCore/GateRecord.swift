@@ -213,6 +213,7 @@ extension Gate.Result.Binding {
                 public typealias Configuration = _SwiftTLASystem.Configuration
                 public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
                 public typealias Machine = Interleaving
+                public static var _checkerSubject: Interleaving.Type { Interleaving.self }
                 public nonisolated static var _swiftTLAGateRecorded: Swift.Bool { \(parameter).\(role)Recorded }
             }
             """

@@ -734,6 +734,7 @@ package enum SwiftBackend {
             let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
             declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
         }
+        declarations.append("public static var _checkerSubject: \(raw: compilation.machineName).Type { \(raw: compilation.machineName).self }")
         let machineConformance = compilation.api.actions.isEmpty
             ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
         let owner = compilation.typeName

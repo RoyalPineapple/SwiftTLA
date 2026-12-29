@@ -79,7 +79,7 @@ public struct CheckMacro: ExpressionMacro {
         }
         let childParameters = signature(checkCaptures)
         #else
-        let childParameters = ""
+        let childParameters = signature(captures)
         let preparation = ""
         #endif
         let receipt = parameter("receipt")
