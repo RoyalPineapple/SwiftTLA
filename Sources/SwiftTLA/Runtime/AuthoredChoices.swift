@@ -68,7 +68,7 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// only when every choice and every refusal comes before its first write. When every run is refused, the last refusal
 /// is thrown.
 ///
-/// Inside a run that already enumerates choices (a check, which tries every value: `forEachSuccessor`, `everyPick`; or
+/// Inside a run that already enumerates choices (a check, which tries every value, or
 /// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script, in a run that
 /// takes only steps with one outcome (`_ModelRun` without a picker), a choice among several values refuses `step`
 /// before its first write and the run stops there (`ambiguousAction`). An isolated value has no enclosing
@@ -108,16 +108,6 @@ func firstBinding(accepting attempt: () throws -> Bool) rethrows -> Bool {
             return false
         }
     }
-}
-
-/// A check observes every occurrence, even equal outcomes of different choices.
-func everyPick<Outcome>(_ run: () throws -> Outcome?) rethrows -> [Outcome] {
-    var outcomes: [Outcome] = []
-    _ = try firstBinding {
-        if let outcome = try run() { outcomes.append(outcome) }
-        return false
-    }
-    return outcomes
 }
 
 extension SystemMemberModel {

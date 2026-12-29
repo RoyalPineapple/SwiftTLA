@@ -369,9 +369,7 @@ extension SystemMachine {
             if let inside, selected == nil, enabled == nil, replay == nil,
                ChoicePicker.picking?.selection == .trial, Root._fixedTurns == nil {
                 let roster = TurnRoster(root, fixed: nil)
-                try visitBindingsAtSite(roster.turns, choosing: true, matching: {
-                    ($0 as? _OwnedTurn)?.number == inside
-                }) {
+                try roster.visit(at: inside) {
                     try offer($0)
                     return true
                 }

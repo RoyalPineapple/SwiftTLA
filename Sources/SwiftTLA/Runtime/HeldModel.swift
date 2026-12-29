@@ -36,30 +36,6 @@ struct _ModelRun<Model: _LinkedModel> {
     /// Whether the run has taken a step.
     var moved = false
 
-    /// Judge the settled root after routing. A child can move and have its
-    /// output consumed without changing the enclosing model. Reading a
-    /// service reply still counts even when the value is unchanged.
-    func isQuiet(_ turns: [Model._Turn], services: ServiceCalls? = nil, taking take: (inout Model, Model._Turn) throws -> Bool = {
-        try $0._take($1, includeStutters: false)
-    }) throws -> Bool {
-        for turn in turns {
-            let moves = try firstBinding {
-                var copy = model
-                let ran: Bool
-                if let services {
-                    let (result, replies) = try services.reading(0) { try take(&copy, turn) }
-                    if !replies.isEmpty { return true }
-                    ran = result
-                } else {
-                    ran = try take(&copy, turn)
-                }
-                return ran && (!copy._said.isEmpty || !model._sameTurnState(as: copy))
-            }
-            if moves { return false }
-        }
-        return true
-    }
-
     mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, committed: inout Int,
                                             services: ServiceCalls?, store: (Model, Bool) throws -> Machine,
                                             deliver: ([Model._Said], Machine) throws -> Void) throws {
@@ -155,15 +131,14 @@ struct _ModelRun<Model: _LinkedModel> {
             guard let apply else { throw ExplorationError.configurationMismatch }
             return try taking(apply)
         } turn: {
-            if active.execution.committed == active.execution.stepLimit {
-                if try isQuiet(roster.turns, services: services, taking: take) { return false }
-                try settled()
-                throw MachineRunError.stillRunning(steps: active.execution.committed)
-            }
             if let addresses = roster.addresses { try active.reconcile(addresses) }
-            let selected = try active.execution.next(count: roster.count,
-                                              oldestFirst: oldest) { position, _ -> Void? in
-                try turn(position) ? () : nil
+            let selected = try active.execution.next(count: roster.count, oldestFirst: oldest) { position, admitted -> Void? in
+                if !admitted {
+                    guard try roster.canMove(at: position, on: model, services: services, using: take) else { return nil }
+                    try settled()
+                    return ()
+                }
+                return try turn(position) ? () : nil
             }
             return selected != nil
         } publish: {
@@ -193,7 +168,7 @@ extension _OwnedTurn {
 /// when the site is reached through several owned members or has no instances.
 struct TurnRoster<Model: _LinkedModel> {
     let count: Int
-    let turns: [Model._Turn]
+    private let turns: [Model._Turn]
     private let offsets: [Int]
     let fixed: Bool
     let addresses: [_OwnedTurn?]?
@@ -236,24 +211,57 @@ struct TurnRoster<Model: _LinkedModel> {
         offsets = starts
     }
 
-    func take(_ position: Int, on model: inout Model, using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+    private func bindings(at position: Int) -> ArraySlice<Model._Turn> {
         let index = position - 1
-        if offsets.isEmpty { return try index < turns.count && attempt(&model, turns[index]) }
-        guard offsets.indices.contains(position) else { return false }
-        let range = offsets[index]..<offsets[position]
-        if range.isEmpty { return false }
-        if range.count == 1 { return try attempt(&model, turns[range.lowerBound]) }
-        if let picker = ChoicePicker.picking {
-            let start = picker.index(below: range.count)
-            for offset in 0..<range.count {
-                let binding = range.lowerBound + (start + offset) % range.count
-                if try attempt(&model, turns[binding]) { return true }
+        if offsets.isEmpty { return turns.dropFirst(index).prefix(1) }
+        guard offsets.indices.contains(position) else { return [] }
+        return turns[offsets[index]..<offsets[position]]
+    }
+
+    /// The scheduler still asks the same site at the budget boundary. A
+    /// possible move on a detached value is enough. Never draw or consume.
+    func canMove(at position: Int, on model: Model, services: ServiceCalls? = nil,
+                 using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+        for turn in bindings(at: position) {
+            let moves = try firstBinding {
+                var copy = model
+                if let services {
+                    let (ran, replies) = try services.reading(position) { try attempt(&copy, turn) }
+                    return ran || !replies.isEmpty
+                }
+                return try attempt(&copy, turn)
             }
-            return false
+            if moves { return true }
+        }
+        return false
+    }
+
+    func visit(at position: Int, _ offer: (Model._Turn) throws -> Bool) rethrows {
+        let bindings = bindings(at: position)
+        let offset = bindings.count > 1 ? ChoicePicker.picking?.index(below: bindings.count) ?? 0 : 0
+        for binding in bindings.dropFirst(offset) {
+            if try !offer(binding) { return }
+        }
+        for binding in bindings.prefix(offset) {
+            if try !offer(binding) { return }
+        }
+    }
+
+    func take(_ position: Int, on model: inout Model, using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+        let bindings = bindings(at: position)
+        guard let first = bindings.first else { return false }
+        if bindings.count == 1 { return try attempt(&model, first) }
+        if ChoicePicker.picking != nil {
+            var moved = false
+            try visit(at: position) { turn in
+                moved = try attempt(&model, turn)
+                return !moved
+            }
+            return moved
         }
         // Without a picker only a unique legal outcome may commit.
         var chosen: Model?
-        for turn in turns[range] {
+        for turn in bindings {
             var next = model
             let ran = try attempt(&next, turn)
             if ChoiceScript.current?.ambiguous == true { return false }
