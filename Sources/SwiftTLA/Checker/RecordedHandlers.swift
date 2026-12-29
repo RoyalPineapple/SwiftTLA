@@ -1,17 +1,3 @@
-/// The checker asks for these sites only when it has a trace to explain.
-@_documentation(visibility: internal)
-public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
-    let sender: Int
-    let method: String
-    let location: AuthoredBranchLocation?
-
-    public init(from sender: Int, method: String, location: AuthoredBranchLocation?) {
-        self.sender = sender
-        self.method = method
-        self.location = location
-    }
-}
-
 /// Defer formatting until a report needs this particular occurrence.
 struct HandlerInvocation: Equatable, Sendable {
     let owner: String
