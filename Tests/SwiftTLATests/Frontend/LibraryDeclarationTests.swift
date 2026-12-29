@@ -2,6 +2,7 @@ import Foundation
 import enum SwiftTLAGateCore.Gate
 import SharedTypeFixtures
 import SwiftTLAMacros
+import SwiftTLATesting
 @testable import LinkedLibraryFixtures
 import Testing
 @testable import UpstreamParity
@@ -9,6 +10,20 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
+    @Test("The imported claim fails on the pulse before the private handler drains it")
+    func pendingPulseWitness() async throws {
+        let report = try await #check(LibraryPulseCounter.self, failing: \.caughtUp)
+        #expect(report.outcome == .violated("caughtUp"))
+        let steps = try #require(report.trace?.steps)
+        try #require(steps.count == 2)
+        let events = try #require(steps[1].turn?.events)
+        #expect(events.moves.map(\.path) == ["source"])
+        #expect(events.moves.map(\.action) == ["fire"])
+        #expect(events.pending.map(\.effect) == ["pulse"])
+        #expect(events.delivered.isEmpty)
+        #expect(steps[1].state["counter.count"] == "0")
+    }
+
     @Test("An imported helper sees the pending pulse and the private handler's committed effect")
     func importedHelperInMemberOnlyHolder() throws {
         var machine = try LibraryPulseCounter.Interleaving.makeMachine()
