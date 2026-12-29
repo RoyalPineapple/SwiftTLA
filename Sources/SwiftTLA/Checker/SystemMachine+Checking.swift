@@ -87,19 +87,18 @@ extension SystemMachine {
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
         var carried = SystemConfiguration(value: configuration)
         carried.pools = pools
-        // A root choice is the outer dimension, followed by member choices in
-        // declaration order. Build each root once with its selected members.
-        var alternatives: [[Self]] = []
+        // Each construction receives its actual member values. Keep the
+        // holder's choice outermost, as it is for a holder without links.
+        var byOwnerChoice: [[Self]] = []
         try ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
             let members = zip(starts, taken).map { $0[$1] }
             let parts = SystemModels(members: members, configuration: carried)
             for (index, model) in try Spec._networkRoots(parts).enumerated() {
-                if index == alternatives.count { alternatives.append([]) }
-                alternatives[index].append(Self(members: members, queues: queues, configuration: carried,
-                                                owner: NetworkOwner(model)))
+                if index == byOwnerChoice.count { byOwnerChoice.append([]) }
+                byOwnerChoice[index].append(Self(members: members, queues: queues, configuration: carried, owner: NetworkOwner(model)))
             }
         }
-        let result = alternatives.count == 1 ? alternatives[0] : alternatives.flatMap { $0 }
+        let result = byOwnerChoice.flatMap { $0 }
         try checking?.checkHolder(Spec.self, starts: result) { try $0._systemModelForStep() }
         return result
     }

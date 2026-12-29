@@ -205,8 +205,8 @@ extension DependencyOrderTests {
             try member.step(.arm(failAt: 2))
             return SystemMemberState(member)
         }
-        return .init(members: members, queues: [], configuration: .init(value: EmptyModelConfiguration()),
-                     owner: NetworkOwner(ReadinessTree()))
+        return .init(members: members, queues: [],
+                     configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(ReadinessTree()))
     }
 
     @Test("The outside offer follows exactly the last holding site, before the final runner")

@@ -33,11 +33,11 @@ struct AuthoredSourceParsingTests {
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
         let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext()
-        let attributes = try declaration.memberBlock.members.map { member in
+        let attributes = try declaration.memberBlock.members.flatMap { member in
             try IsolatedHost.expansion(of: attribute, attachedTo: declaration,
-                providingAttributesFor: member.decl, in: context).map(\.trimmedDescription)
+                providingAttributesFor: member.decl, in: context)
         }
-        #expect(attributes == [["@_TLAFiniteEnum"], ["@_TLAVariantValue"], ["@_TLAStateField"], []])
+        #expect(attributes.map(\.trimmedDescription) == ["@_TLAFiniteEnum", "@_TLAVariantValue", "@_TLAStateField"])
         #expect(context.diagnostics.isEmpty)
     }
 

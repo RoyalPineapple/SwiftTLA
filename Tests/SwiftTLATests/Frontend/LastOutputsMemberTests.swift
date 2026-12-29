@@ -1,6 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
 
@@ -68,7 +69,7 @@ struct LastOutputsMemberTests {
 
     @Test("a model with members has an unavailable lastOutputs and names each member's model")
     func holderHasNoLastOutputs() throws {
-        let holder = """
+        let holder = Parser.parse(source: """
             @TLAModel
             struct HolderL {
                 @Outputs enum Output: Hashable, Sendable { case heard }
@@ -84,13 +85,15 @@ struct LastOutputsMemberTests {
                     outputs.heard()
                 }
             }
-            """
-        let sources = ["HolderL.swift": holder, "Lamp.swift": Self.lamp]
-        let target = try MacroExpansionHost.EngineTarget(names: Array(sources.keys)) { name in
-            Parser.parse(source: try #require(sources[name]))
-        }
-        let source = try #require(target.expand(only: "HolderL.swift").first)
-        let expanded = source.source.filter { !$0.isWhitespace }
+            """)
+        let checked = Gate.engineDeclarations(in: [("Lamp.swift", Parser.parse(source: Self.lamp)), ("HolderL.swift", holder)])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let owner = try #require(checked.declarations["HolderL.swift"])
+        let context = BasicMacroExpansionContext()
+        let text = try MacroExpansionHost.expandEngineModel(holder, in: context, prepared: owner)
+        let expanded = text.filter { !$0.isWhitespace }
+        let diagnostics = context.diagnostics.map(\.message)
+        #expect(diagnostics.isEmpty, "\(diagnostics)")
         #expect(expanded.contains("""
             @available(*,unavailable,message:"Amodelwithmemberskeepsnooutputsinitsstate,soaclaimcannotreadthem.")\
             varlastOutputs:[Output]{[]}

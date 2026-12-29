@@ -899,13 +899,6 @@ public struct SystemModels: Sendable {
 }
 
 extension SystemModels {
-    /// A linked copy executes in its own box. Its enclosing wire already
-    /// identifies the copy. Only a synchronous owned call needs a caller ID.
-    public func linkedCopies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
-        -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
-        try mapCopies(index, as: Machine.self) { _, machine in try load(machine) }
-    }
-
     /// The author's structs of the copies at `index`, a dictionary member whose machine is `Machine`, by id.
     public func copies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
         -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
@@ -914,6 +907,14 @@ extension SystemModels {
             Machine._bindCaller(&model, id: id)
             return model
         }
+    }
+
+    /// A linked copy takes its own step. Its enclosing box addresses the
+    /// outputs of that step with the copy's ID, including any supplied sends.
+    @_documentation(visibility: internal)
+    public func _linkedCopies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
+        -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
+        try mapCopies(index, as: Machine.self) { _, machine in try load(machine) }
     }
 
     @_documentation(visibility: internal)

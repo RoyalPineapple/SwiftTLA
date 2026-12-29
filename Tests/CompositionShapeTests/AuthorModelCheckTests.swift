@@ -32,13 +32,10 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
         self.name = name
         verify = { try Self.verifyClaims(Spec.self, name: name, copies: copies) }
         composition = {
-            guard let start = try? SystemMachine<Spec>.initialMachines(copies: copies).first,
-                  let model = try? start._systemModel(),
-                  let inputs = try? start.withIDPools({
-                      try start.inputCandidates()
-                  })
-            else { return nil }
-            return LinkedComposition(composing: model, inputs: inputs)
+            guard let start = try? SystemMachine<Spec>.initialMachines(copies: copies).first else { return nil }
+            return try? start.withIDPools {
+                try LinkedComposition(offering: start._systemModel())
+            }
         }
     }
 

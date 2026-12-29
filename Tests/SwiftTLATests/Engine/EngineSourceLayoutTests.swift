@@ -270,18 +270,17 @@ struct EngineSourceLayoutTests {
             #expect(expanded.contains(declaration))
         }
         let file = Parser.parse(source: expanded)
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "EngineCounter" })
+        let state = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "State" })
+        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
         let extensions = file.statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
         func targets(conformingTo name: String) -> [String] {
             extensions.filter { declaration in
                 declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == name } == true
             }.map { $0.extendedType.trimmedDescription }
         }
-        let counter = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "EngineCounter" })
-        let state = try #require(counter.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "State" })
-        let conformances = try #require(state.inheritanceClause).inheritedTypes.map { $0.type.trimmedDescription }
-        #expect(conformances.contains("SwiftTLA._AuthoredModelState"))
         #expect(targets(conformingTo: "SwiftTLA.GeneratedModelConfiguration") == ["EngineCounter.Configuration"])
         #expect(targets(conformingTo: "SwiftTLA.FiniteTLAValueDomain") == ["EngineCounter.Phase"])
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
@@ -351,8 +350,34 @@ struct EngineSourceLayoutTests {
             #expect(!expanded.contains(marker))
         }
         #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
-        try Self.checkDefault("pinger", type: "Pinger", in: expanded)
-        try Self.checkDefault("ponger", type: "Ponger", in: expanded)
+        let file = Parser.parse(source: expanded)
+        try #require(!file.hasError)
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "PingPair" })
+        try Self.expectMember("pinger", type: "Pinger", in: model)
+        try Self.expectMember("ponger", type: "Ponger", in: model)
+    }
+
+    /// The authored constructor supplies a missing member only. A selected
+    /// start must fill the same slot without constructing another value.
+    private static func expectMember(_ role: String, type: String, in model: StructDeclSyntax, linked: Bool = false) throws {
+        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
+        let member = try #require(fields.first { $0.pattern.trimmedDescription == role })
+        #expect(member.typeAnnotation?.type.trimmedDescription == type)
+        let storage = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
+        let slot = try #require(fields.first { $0.pattern.trimmedDescription == "_" + role })
+        #expect(slot.typeAnnotation?.type.trimmedDescription == storage)
+        #expect(slot.initializer == nil)
+        let start = try #require(fields.first { $0.pattern.trimmedDescription == "_swiftTLAStart_" + role })
+        #expect(start.typeAnnotation?.type.trimmedDescription == storage)
+        guard case .getter(let body)? = start.accessorBlock?.accessors, body.count == 1,
+              case .expr(let expression)? = body.first?.item else {
+            Issue.record("Expected a single start value for \(role)")
+            return
+        }
+        let choice = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(role) ?? \(type)()"
+        let expected = linked ? ".init(\(choice), role: \(String(reflecting: role)))" : choice
+        #expect(expression.trimmedDescription == expected)
     }
 
     @Test("An inferred linked property retains its authored type and constructor when expanded")
@@ -364,24 +389,10 @@ struct EngineSourceLayoutTests {
                 @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory)
             }
             """)
-        try Self.checkDefault("inventory", type: "Inventory", in: expanded)
-    }
-
-    /// The start may construct the child. Loading a saved member must bypass its default.
-    private static func checkDefault(_ name: String, type: String, in expanded: String) throws {
         let file = Parser.parse(source: expanded)
-        #expect(!file.hasError)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self)?.bindings.first }
-        let field = try #require(fields.first { $0.pattern.trimmedDescription == name })
-        #expect(field.typeAnnotation?.type.trimmedDescription == type)
-        #expect(field.initializer == nil)
-        let start = try #require(fields.first { $0.pattern.trimmedDescription == "_swiftTLAStart_" + name })
-        let body = try #require(start.accessorBlock)
-        let operators = body.tokens(viewMode: .sourceAccurate).map(\.text)
-        let fallback = try #require(operators.firstIndex(of: "??"))
-        #expect(operators.prefix(fallback).contains("_" + name))
-        #expect(operators.dropFirst(fallback + 1).prefix(3).elementsEqual([type, "(", ")"]))
+        try Self.expectMember("inventory", type: "Inventory", in: model, linked: true)
+        #expect(!file.hasError)
     }
 
     @Test("a shared type and a library in one file become plain Swift that a plugin can link")
