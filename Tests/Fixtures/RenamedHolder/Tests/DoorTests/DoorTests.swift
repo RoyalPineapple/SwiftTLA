@@ -1,5 +1,6 @@
 @testable import DoorClient
 import RelayKit
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -27,10 +28,12 @@ import Testing
 @Test func receiptAppliesOnlyToTheCheckedReceiver() {
     #expect(Bell._swiftTLAGateRecorded)
     #expect(Door._swiftTLAGateRecorded)
-    #expect(!Forwarder<SpareBell>._swiftTLAGateRecorded)
+    let unbound: Any.Type = Forwarder<SpareBell>.self
+    #expect(!(unbound is any CheckableModel.Type))
 }
 
 @Test func aliasReceiptIsLimitedToTheCheckedPayload() {
     #expect(Inbox._swiftTLAGateRecorded)
-    #expect(!SendableInbox<Int>._swiftTLAGateRecorded)
+    let unbound: Any.Type = SendableInbox<Int>.self
+    #expect(!(unbound is any CheckableModel.Type))
 }

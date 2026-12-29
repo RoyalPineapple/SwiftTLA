@@ -1,32 +1,9 @@
 import SwiftSyntax
 
 extension Gate.Result.Binding {
-    /// Constrain the original nominal type. Extending an alias would move the
-    /// receipt onto a different receiver when a client edits the alias alone.
-    package func source(in target: String) -> String {
-        let arguments = receivers.map(\.name) + payloads
-        let constraints = zip(parameters, arguments).map { parameter, argument in
-            "\(parameter) == \(argument)"
-        }.joined(separator: ", ")
-        var checks = [
-            "Self._swiftTLADeclaration?.digest == \(String(reflecting: template.digest))"
-        ]
-        for receiver in receivers {
-            checks.append("\(receiver.name)._swiftTLAGateRecorded")
-            checks.append("\(receiver.name)._swiftTLADeclaration?.digest == \(String(reflecting: receiver.digest))")
-        }
-        checks.append("SwiftTLAGateRecord()._record_\(target).contains(\(String(reflecting: alias.key)))")
+    package var dependencyImport: String {
         let needsAccess = !owner.stepResults.isEmpty || owner.authoredInputs?.isEmpty == false
-        let predicate = checks.joined(separator: "\n            && ")
-        return """
-            \(needsAccess ? "@_spi(SwiftTLABinding) " : "")import \(module)
-            extension \(module).\(template.name) where \(constraints) {
-                nonisolated static var _swiftTLAGateRecorded: Swift.Bool { _swiftTLABindingReceipt }
-                nonisolated static var _swiftTLABindingReceipt: Swift.Bool {
-                    \(predicate)
-                }
-            }
-            """
+        return "\(needsAccess ? "@_spi(SwiftTLABinding) " : "")import \(module)"
     }
 }
 
@@ -229,8 +206,14 @@ extension Gate.Result.Binding {
                 }
             }
             """
-        // Resolve the concrete, digest-checked overload in the receipt. An
-        // unspecialized holder has neither this selection nor its machine.
+        // The projection type-checks the alias against this exact application.
+        // Compare only declarations compiled independently of the specialization.
+        let holder = "\(module).\(template.name)<\(argument)>"
+        var checks = ["\(holder)._swiftTLADeclaration?.digest == \(String(reflecting: template.digest))"]
+        for receiver in receivers {
+            checks.append("\(receiver.name)._swiftTLAGateRecorded")
+            checks.append("\(receiver.name)._swiftTLADeclaration?.digest == \(String(reflecting: receiver.digest))")
+        }
         return """
             @_documentation(visibility: internal)
             \(access)enum \(machineScope) {
@@ -240,7 +223,7 @@ extension Gate.Result.Binding {
             extension \(argument): \(role) {
                 \(access)typealias \(role)Plan = \(machineScope)._SwiftTLASystem
                 \(access)nonisolated static var \(role)Recorded: Swift.Bool {
-                    \(module).\(template.name)<\(argument)>._swiftTLABindingReceipt
+                    \(checks.joined(separator: "\n            && "))
                 }
             }
             """

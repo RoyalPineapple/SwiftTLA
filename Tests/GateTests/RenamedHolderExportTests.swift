@@ -189,12 +189,12 @@ struct RenamedHolderExportTests {
             libraries: ["RelayKit": [("Forwarder.swift", library)]])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let binding = try #require(result.bindings.first)
-        let source = binding.source(in: "DoorClient")
-        #expect(source.contains("extension RelayKit.Forwarder where M == Bell"))
-        #expect(source.contains("Bell._swiftTLAGateRecorded"))
-        #expect(source.contains("Bell._swiftTLADeclaration?.digest"))
-        #expect(source.contains(binding.alias.key))
-        #expect(!source.contains("extension Door {"))
+        #expect(binding.module == "RelayKit")
+        #expect(binding.template.name == "Forwarder")
+        #expect(binding.parameters == ["M"])
+        #expect(binding.receivers.map(\.name) == ["Bell"])
+        #expect(binding.alias.name == "Door")
+        #expect(binding.owner.model?.name.swift == "Door")
     }
 
     @Test func aRejectedReceiverCannotSupplyAConcreteBinding() {
@@ -306,12 +306,11 @@ struct RenamedHolderExportTests {
         #expect(module.configuration.contains("bounded"))
         let binding = try #require(result.bindings.first)
         #expect(binding.receivers.isEmpty)
-        let record = binding.source(in: "DoorClient")
-        #expect(record.contains("extension RelayKit.SendableInbox where Payload == Swift.Bool"))
-        #expect(record.contains(binding.alias.key))
-        #expect(record.contains(binding.template.digest))
-        #expect(!record.contains("extension Inbox"))
-        #expect(!record.contains("&& \n"))
+        #expect(binding.template.name == "SendableInbox")
+        #expect(binding.payloads == ["Swift.Bool"])
+        #expect(binding.parameters == ["Payload"])
+        #expect(binding.alias.name == "Inbox")
+        #expect(binding.owner.model?.name.swift == "Inbox")
     }
 
     @Test func valueAliasesCannotDuplicateAReceiptByQualifyingBool() {

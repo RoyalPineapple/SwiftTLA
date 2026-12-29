@@ -389,6 +389,9 @@ extension ModelExpansion {
                 SwiftTLAGateRecord.\(raw: required)
             }
             """
+        // An open template does not name a checked root. The actual bound
+        // receiver supplies the conformance and operation plan in the client.
+        if header.parameters.isTemplate { return [witness, judgement] }
         return [record, symmetry, witness, judgement]
     }
 

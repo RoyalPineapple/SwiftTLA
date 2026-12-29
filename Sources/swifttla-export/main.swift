@@ -187,8 +187,7 @@ if let record, let module {
     } catch {
         fail("cannot bind the checked model in \(module): \(error)")
     }
-    let bindings = result.bindings.sorted { $0.alias.key < $1.alias.key }
-        .map { $0.source(in: module) }.joined(separator: "\n")
+    let imports = Set(result.bindings.map(\.dependencyImport)).sorted().joined(separator: "\n")
     let values = result.storedFamilies.map { type, family, access in
         let shape = family.shape
         let cases = shape.cases.map { item in
@@ -204,6 +203,7 @@ if let record, let module {
     let text = """
         \(recordHeader)
         import SwiftTLA
+        \(imports)
         \(result.demandDeclarations(module: module))
         \(result.settingDeclarations(module: module))
         \(result.enabledDeclarations(module: module))
@@ -216,7 +216,7 @@ if let record, let module {
             package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }
 
-        """ + result.publicationDeclarations() + (bindings.isEmpty ? "" : bindings + "\n") + values.joined()
+        """ + result.publicationDeclarations() + values.joined()
             + (machines.isEmpty ? "" : "\n" + machines + "\n")
     if checkOnly {
         if (try? String(contentsOf: record, encoding: .utf8)) != text { stale.append(record.path) }

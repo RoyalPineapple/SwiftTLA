@@ -58,7 +58,6 @@ struct SendableInboxTests {
         #expect(SendableInbox<Int>._swiftTLASentByHolder?.contains("payload") == true)
         // An unrecorded value has no machine. Its typed Swift input still
         // distinguishes values a holder must supply from ordinary actions.
-        #expect(!SendableInbox<Int>._swiftTLAGateRecorded)
         #expect(SendableInbox<Int>._sentByHolder(.put(payload: 1)))
         #expect(!SendableInbox<Int>._sentByHolder(.pop))
         var viaMachine = start
