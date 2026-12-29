@@ -112,22 +112,6 @@ public enum _LinkedFormal {
             return TLARecord.Field(name == machinePosition ? position ?? name : name, entry.value)
         }))
     }
-
-    /// A message that calls an action, as the export writes it: `[action |-> <<>>]` without arguments, and
-    /// `[action |-> [label |-> value, ...]]` with them, each argument under its name in `labels`.
-    public static func message(_ call: FormalActionCall?, labels: [String]) -> TLAValue {
-        guard let call else { preconditionFailure("A model's action has a formal call.") }
-        guard !call.arguments.isEmpty, labels.count == call.arguments.count else {
-            return .record(TLARecord([.init(call.name, .tuple(call.arguments))]))
-        }
-        return .record(TLARecord([.init(call.name, .record(TLARecord(zip(labels, call.arguments).map { .init($0, $1) })))]))
-    }
-
-    /// A message that carries an output: `[output |-> <<>>]`, or its fields.
-    public static func message(_ output: TransitionEffectObservation) -> TLAValue {
-        guard let value = try? output.formalValue else { preconditionFailure("A model's output has a formal value.") }
-        return value
-    }
 }
 
 private extension TLAValue {
@@ -142,9 +126,6 @@ extension _LinkedComposable {
 }
 
 extension _LinkedComposable {
-    @_documentation(visibility: internal)
-    public static func _returnSlots(_ action: _Action) -> Int { _sends(_linkedInput(action))[0] }
-
     @_documentation(visibility: internal)
     public static func _returnSlots<M: SystemMemberMachine>(_ machine: M, _ site: Int) throws -> Int
         where M.SystemModel == Self {

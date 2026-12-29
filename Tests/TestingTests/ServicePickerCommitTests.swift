@@ -14,10 +14,8 @@ struct ServicePickerCommitTests {
         var _said: [Never] = []
 
         func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) { try visit(.read) }
-        static var _strong: Bool { false }
         static func _sends(_ turn: Turn) -> LinkSlots { .none }
         static func _sends(_ input: Input) -> LinkSlots { .none }
-        static func _port(_ said: Never) -> Int {}
         mutating func _apply(_ input: Input) -> Bool { false }
 
         mutating func _take(_ turn: Turn) -> Bool {

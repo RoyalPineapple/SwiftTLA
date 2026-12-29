@@ -65,7 +65,7 @@ struct _HeldExport<Sink: _NativeProjectionSink>: _HeldFieldVisitor {
     @inlinable mutating func setting<Value: Hashable>(_ left: Value, _ right: @autoclosure () throws -> Value) {}
 }
 
-/// The composer's key for a state: the author's struct itself, told apart by every field it stores.
+/// State identity compares every stored field of the authored model.
 @_documentation(visibility: internal)
 public struct _HeldKey<Fields: _HeldFields>: Hashable {
     public let model: Fields.HeldModel

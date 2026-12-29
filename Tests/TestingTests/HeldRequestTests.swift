@@ -69,7 +69,7 @@ struct HeldRequestTests {
         #expect(client._said.isEmpty)
         #expect(client._linkedKey == pending)
         let reply = try _linkedResult(answer, operation: address.operation)
-        let input = try #require(WideBudgetClient._linkedAnswered(reply, to: address))
+        let input = WideBudgetClient._Input._answer(reply, address)
         let accepted = client._apply(input)
         try #require(accepted)
         #expect(client._said.isEmpty)

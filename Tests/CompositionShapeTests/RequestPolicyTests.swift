@@ -186,7 +186,7 @@ struct RequestPolicyTests {
         let moved = probe._take(child)
         try #require(moved && probe.settled && !caller.settled)
         let result = try _linkedResult(true, operation: address.operation)
-        let answer = try #require(Holder._linkedAnswered(result, to: address))
+        let answer = Holder._Input._answer(result, address)
         let accepted = caller._apply(answer)
         try #require(accepted)
         #expect(!caller.settled && caller.search.pending)

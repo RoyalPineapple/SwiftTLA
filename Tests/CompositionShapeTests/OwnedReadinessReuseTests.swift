@@ -208,9 +208,7 @@ private struct CountedTree: _LinkedComposable, _HeldFields {
     typealias _Action = Int
     typealias _Input = Int
     typealias _Turn = _OwnedTurn
-    typealias _Output = Never
     var _said: [Never] = []
-    static var _strong: Bool { false }
     var _linkedKey: AnyHashable { tree._linkedKey }
     var _linkedFormal: TLAValue { tree._linkedFormal }
     static func _holdsActions(_ turn: _Turn) -> Bool { ReadinessTree._holdsActions(turn) }
@@ -233,11 +231,7 @@ private struct CountedTree: _LinkedComposable, _HeldFields {
     }
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }
-    static func _port(_ said: Never) -> Int {}
-    static func _linkedOutput(_ said: Never) -> Never? {}
-    static func _linkedOutputFormal(_ output: Never) -> TLAValue {}
     static func _linkedInput(_ action: Int) -> Int { action }
-    static func _linkedFormal(_ input: Int) -> TLAValue { .int(input) }
     static func _linkedName(_ input: Int) -> String { String(input) }
     func _visitLinkedInputs(_: (Int) throws -> Void) throws {}
     mutating func _apply(_: Int) -> Bool { false }

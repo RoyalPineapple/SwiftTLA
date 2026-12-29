@@ -31,8 +31,7 @@ public protocol SystemMemberMachine: StateMachine {
     /// The action `action` as a wire's delivery names it: its formal name and values.
     @_documentation(visibility: internal)
     static func _systemFormalCall(for action: Action) throws -> FormalActionCall
-    /// The names of `action`'s arguments, in the order of its formal call's: a message that calls it writes them as a
-    /// record (`_LinkedFormal.message`).
+    /// Field names in the same order as the arguments of the formal call.
     @_documentation(visibility: internal)
     static func _systemFormalLabels(for action: Action) -> [String]
     /// Generated identities and typed bindings for reusable checker evidence.
@@ -149,7 +148,7 @@ extension SystemMemberMachine {
 
     public static func _systemFormalLabels(for _: Action) -> [String] { [] }
 
-    /// A model without members has no `@Linked` member, so no other actor takes any of its inside steps.
+    /// A model without members has no linked deliveries to schedule.
     public static var _systemLinkedRunners: [Set<Int>] { [] }
 
     /// A model without members has no `@Linked` member whose outputs it takes.

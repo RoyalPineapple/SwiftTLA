@@ -16,7 +16,6 @@ struct OwnedTurnTests {
         #expect(report.claims["completion"] == .held)
         #expect(report.claims["resolution"] == .held)
         #expect(report.witnesses["finished"]?.steps.count == 3)
-        // The public report names the lifted step. The composer exposes the process owning it.
         #expect(report.fairnessAssumed == ["weak middle.leaf.finish"])
         print("OwnedTurn report \(report)")
     }
@@ -35,10 +34,6 @@ struct OwnedTurnTests {
         [value.middle.leaf.phase, value.middle.code, value.code]
     }
 
-    private func observedEvents(_ value: Outer) throws -> [Outer.Output] {
-        try value._said.map { said in try #require(Outer._linkedOutput(said)) }
-    }
-
     private var expected: [[Int]: Row] {
         [
             [0, 0, 0]: Row(operation: "start", events: [], destination: [1, 0, 0]),
@@ -47,8 +42,8 @@ struct OwnedTurnTests {
         ]
     }
 
-    /// The composer drops events leaving the top. Replay the very same generated dispatch on the
-    /// stored source to read the batch before it drains. Its complete target must match the graph.
+    /// Dispatch on the stored source to read the batch before it drains.
+    /// The complete destination must match the retained graph.
     private func checkDispatch(_ source: Outer, name: String, target: Outer) throws {
         let inputs: [Outer._Input] = [.start, .reset]
         let row = try #require(expected[fields(source)])
@@ -67,7 +62,7 @@ struct OwnedTurnTests {
         for (operation, dispatch) in requests + processes {
             var copy = source
             let ran = dispatch(&copy)
-            let events = try observedEvents(copy)
+            let events: [Outer.Output] = copy._said
             if !ran {
                 #expect(copy._linkedKey == source._linkedKey)
                 #expect(copy._linkedFormal == source._linkedFormal)
@@ -83,7 +78,7 @@ struct OwnedTurnTests {
                 let repeated = dispatch(&retry)
                 #expect(!repeated)
                 #expect(retry._linkedKey == copy._linkedKey)
-                #expect(try observedEvents(retry) == events)
+                #expect(retry._said == events)
             }
             copy._said.removeAll()
             #expect(copy._linkedKey == destination._linkedKey)

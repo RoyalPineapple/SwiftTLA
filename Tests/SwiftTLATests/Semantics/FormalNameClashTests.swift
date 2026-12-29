@@ -20,7 +20,7 @@ struct FormalNameClashTests {
         let names = try exportedNames("ClashingExactAction")
         #expect(names.action == "number" && names.field == "number2")
         let machine = ModelRun(ClashingExactAction())
-        #expect(ClashingExactAction._linkedFormal(.numberIt) == .record(TLARecord([.init("number", .tuple([]))])))
+        #expect(try ClashingExactAction._systemFormalCall(for: .numberIt) == FormalActionCall(name: "number", arguments: []))
         #expect(machine.formal("number2") == .int(0))
     }
 

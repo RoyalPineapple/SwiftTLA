@@ -196,7 +196,6 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
         canonical(projection.entries.map(\.value))
     }
 
-    /// The same ordering for the composer, whose formal state is one record.
     func canonical(_ values: [TLAValue]) -> [TLAValue] {
         var held: Set<TLAValue> = []
         for value in values { Self.collect(value, of: moved, into: &held) }
