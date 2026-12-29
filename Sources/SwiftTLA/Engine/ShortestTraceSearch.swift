@@ -1588,71 +1588,6 @@ package struct ShortestTraceSearch {
         return try actionCandidates().contains(action)
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        5
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        guard Self._isInput(action) else {
-            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-        }
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-        case 1:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .admit = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 2:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .take = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 3:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .scan = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 4:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .startTrace = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 5:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .extendTrace = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2196,7 +2131,7 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -2593,7 +2528,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("13df8819226197f5f2a0e4d25d9c9a04979973d58c9de5f8c08ab7f0af1bbc5d", _build, [])
+        return ("c9bfb31f6b14feb2aee43234f3e6075ecd99f3b58f21c6b6369d7a115d56be69", _build, [])
     }
 
     @_documentation(visibility: internal)

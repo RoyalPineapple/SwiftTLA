@@ -688,29 +688,6 @@ struct Replay {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: Self._effectObservations(in: next))]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
         try snapshot._value__swiftTLA_effects_3.map(OutputRequests.describe)
     }
@@ -1111,7 +1088,7 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1399,7 +1376,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("80d4134586bbfb0b3cf940b8a8d6e756006a44a3db11679d0f54212100e21d38", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1d0bede55584ba680238cb0f062391718bbd84c8948e58635abbb7458998b2a0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

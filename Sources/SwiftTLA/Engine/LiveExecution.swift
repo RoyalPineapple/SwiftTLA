@@ -1031,29 +1031,6 @@ package struct LiveExecution {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1422,7 +1399,7 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1758,7 +1735,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("ce22085cfa88bd55baf40f9d7faf6143adcd3427cebea07ebb5f507fda1df26d", _build, [])
+        return ("36ede9f5672cfa88492a7f253e2d6b07e5929482f3c0b9387079ed94dc66d69e", _build, [])
     }
 
     @_documentation(visibility: internal)

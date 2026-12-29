@@ -745,29 +745,6 @@ package struct LinkedPartition {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1111,7 +1088,7 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1371,7 +1348,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("7f2b2bfe240011cd04a024fe5e9fce086bd0daf2bd55c66136f9a0623acd4ca5", _build, [])
+        return ("09c2b262042d62319ab19b3441679f1c0e72437f7a3cbbb650440ef943803038", _build, [])
     }
 
     @_documentation(visibility: internal)

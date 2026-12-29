@@ -1966,79 +1966,6 @@ struct FairCycleSearch {
         return try actionCandidates().contains(action)
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        6
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        guard Self._isInput(action) else {
-            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-        }
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: Self._effectObservations(in: next))]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-        case 1:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .start = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 2:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .take = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 3:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .scan = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 4:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .startCycle = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 5:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .extendCycle = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 6:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .answer = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        default:
-            return []
-        }
-    }
-
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
         try snapshot._value__swiftTLA_effects_22.map(OutputRequests.describe)
     }
@@ -2727,7 +2654,7 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -3312,7 +3239,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("a8eb2140b149aaaeef6a08249c44b054086db76e99ad02e47c567ba3462ccbaa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("20b3a38bd5294263ad94e3a9dced0307bc843db32d396bd6aef7e4b3b6403af0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

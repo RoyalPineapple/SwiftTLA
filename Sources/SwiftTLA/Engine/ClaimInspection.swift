@@ -801,29 +801,6 @@ struct ClaimInspection {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: Self._effectObservations(in: next))]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
         try snapshot._value__swiftTLA_effects_5.map(OutputRequests.describe)
     }
@@ -1284,7 +1261,7 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1653,7 +1630,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("45daec28493577e6abe0b8b127ed525e69b966b5a31591a938cd2a6fac6f68f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("723b58e8683f60d954c3298f6fa76f59829fe90c764b1f5ada882ee41e8e9844", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

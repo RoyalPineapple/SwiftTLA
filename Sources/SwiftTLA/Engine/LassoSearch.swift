@@ -1944,7 +1944,7 @@ struct LassoSearch {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -2540,7 +2540,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("111200cf4ddca03f3c86e7b82f7955b3714899c37df5561f6cca57512e0e8a81", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("8b5b9b88a8d32782bf07db3a318f763fbcf303aa9dfafcc44958f29aae07733f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

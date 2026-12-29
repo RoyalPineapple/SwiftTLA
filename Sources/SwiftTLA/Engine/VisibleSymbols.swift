@@ -1481,63 +1481,6 @@ package struct VisibleSymbols {
         return try actionCandidates().contains(action)
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        4
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        guard Self._isInput(action) else {
-            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-        }
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-        case 1:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .nextModule = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 2:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .nextSymbol = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 3:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .qualify = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 4:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .insert = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1943,7 +1886,7 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -2309,7 +2252,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("89103b801b246b5dc7d60fbb473168a3268db047bc8bfb2751319c67c37770e5", _build, [])
+        return ("43297469ad9237a8848f435bd996df90244278dc2427fcc4214dbd46253d97f1", _build, [])
     }
 
     @_documentation(visibility: internal)

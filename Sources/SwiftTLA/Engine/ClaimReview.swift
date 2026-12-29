@@ -1085,7 +1085,7 @@ struct ClaimReview {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -1452,7 +1452,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("d0354263b153f83b7e7b61276b8769c0dab9a525f23083f8b77145a724ca9ffb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("1e7acdd6d2286466aa96bf3e0f6f693fec0887d37ec3243f14e3a374139d22a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

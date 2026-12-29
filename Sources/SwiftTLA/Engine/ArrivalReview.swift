@@ -1933,7 +1933,7 @@ struct ArrivalReview {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -2391,7 +2391,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("1e698dffff915c12a8866edc0da9d34896af9ba19b3ecdc2dd96598880e721b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("3d288003f3c01a1c43701fca02e0c2802560b24a17b119070b875981765fab0a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

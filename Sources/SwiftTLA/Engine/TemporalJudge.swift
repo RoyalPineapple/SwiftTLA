@@ -2745,7 +2745,7 @@ struct TemporalJudge {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -3434,7 +3434,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("cd7b2eb7c5720d769946354129a761b7b0bec8d84c34d224c1c5a6f66c1016a7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("b6f0455021c1b8bd3411b3045a85a4f94dfcf66e12da27d2e167b2f86ce11cd7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

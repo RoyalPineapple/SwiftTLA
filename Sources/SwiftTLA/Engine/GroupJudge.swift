@@ -612,29 +612,6 @@ struct GroupJudge {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: Self._effectObservations(in: next))]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
         try snapshot._value__swiftTLA_effects_2.map(OutputRequests.describe)
     }
@@ -1005,7 +982,7 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1237,7 +1214,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("61cdd22d7eecf7deb97e7f37517dfc9b0b01a90469982a0cb77fd8bf97a8274e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("67deb1b7834ae3a4d4681e3e0112b23a724d63bd86518dbe3fed2047c1111f29", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
