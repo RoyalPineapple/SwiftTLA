@@ -62,7 +62,7 @@ struct QuietMemberTests {
         var committed = 0
         var stores = 0
         try _runOnModel(
-            &machine, input: .unlock, committed: &committed, loaded: StartupStore(),
+            &machine, input: .unlock, committed: &committed, services: nil, loaded: StartupStore(),
             store: { model in
                 stores += 1
                 return try start._systemStored(model)
