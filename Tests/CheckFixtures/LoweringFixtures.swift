@@ -115,3 +115,91 @@ struct SeparateDesks {
     @Invariant var noDenials: Bool { first != 2 && second != 2 }
     @Reachable var bothWin: Bool { first == 3 && second == 3 }
 }
+
+/// Lowering.tla is closed. Each client competes with delivery at the same
+/// scheduling level. An external input must instead wait for a quiet desk.
+@TLAModel
+struct SharedClients {
+    let capacity: Int
+    @Owned private(set) var system: SharedDesk
+
+    init(capacity: Int) {
+        self.capacity = capacity
+        system = SharedDesk(capacity: capacity)
+    }
+
+    @Process private static func postFirstLoop() async throws {
+        while true { try await postFirst() }
+    }
+
+    @Step private mutating func postFirst() throws(Refusal) {
+        try system.postFirst()
+    }
+
+    @Process private static func postSecondLoop() async throws {
+        while true { try await postSecond() }
+    }
+
+    @Step private mutating func postSecond() throws(Refusal) {
+        try system.postSecond()
+    }
+
+    @Process private static func acceptLoop() async throws {
+        while true { try await accept() }
+    }
+
+    @Step private mutating func accept() throws(Refusal) {
+        try system.accept()
+    }
+    @Temporal var completed: TemporalProperty {
+        .eventually(system.first >= 2 && system.second >= 2)
+    }
+}
+
+/// Lowering.tla is closed. Each client competes with delivery at the same
+/// scheduling level. An external input must instead wait for a quiet desk.
+@TLAModel
+struct SeparateClients {
+    let capacity: Int
+    @Owned private(set) var system: SeparateDesks
+
+    init(capacity: Int) {
+        self.capacity = capacity
+        system = SeparateDesks(capacity: capacity)
+    }
+
+    @Process private static func postFirstLoop() async throws {
+        while true { try await postFirst() }
+    }
+
+    @Step private mutating func postFirst() throws(Refusal) {
+        try system.postFirst()
+    }
+
+    @Process private static func postSecondLoop() async throws {
+        while true { try await postSecond() }
+    }
+
+    @Step private mutating func postSecond() throws(Refusal) {
+        try system.postSecond()
+    }
+
+    @Process private static func acceptLeftLoop() async throws {
+        while true { try await acceptLeft() }
+    }
+
+    @Step private mutating func acceptLeft() throws(Refusal) {
+        try system.acceptLeft()
+    }
+
+    @Process private static func acceptRightLoop() async throws {
+        while true { try await acceptRight() }
+    }
+
+    @Step private mutating func acceptRight() throws(Refusal) {
+        try system.acceptRight()
+    }
+    @Temporal var completed: TemporalProperty {
+        .eventually(system.first >= 2 && system.second >= 2)
+    }
+}
