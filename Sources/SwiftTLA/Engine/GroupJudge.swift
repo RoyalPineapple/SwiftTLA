@@ -871,10 +871,11 @@ struct GroupJudge {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                 committed: &_committed, services: _services, loaded: _loaded, store: {
+                                 committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0)
             },
                                  unmoved: {
@@ -1215,7 +1216,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4a61d98eed7081e4ddaf175d36d84d5f9b56a6cfacc0638650849d0eaff2b31c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d4c470f04e1f029c357d1676984c8408d393500911bf18d0acbdc09a1eca9070", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

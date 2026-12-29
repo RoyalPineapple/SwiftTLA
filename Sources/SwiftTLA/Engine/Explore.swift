@@ -2818,6 +2818,11 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        ExplorationControl._requiresOldestFirst || ArrivalReview._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -3299,7 +3304,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("4d33ddfc4e458446f469c2d1d955b55b72a6c8ec82a8b44f408b22ad64c7d6fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("e3aa84006239c08c352f1f053852aace403842fe014774cb81b0743ccd630b5f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

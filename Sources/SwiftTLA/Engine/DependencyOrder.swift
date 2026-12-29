@@ -1570,6 +1570,7 @@ package struct DependencyOrder {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.rank = []
@@ -1578,7 +1579,7 @@ package struct DependencyOrder {
         self.path = []
         self.cycle = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -2036,7 +2037,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("6429da67e2ebc3a9e3d83b0d80ed2359b176d66cbf57ca551f5243657fb349f4", _build, [])
+        return ("abdbe71e4e03cabfeae082e6b7be57e32a8498d6fa04fd5bf98a8b43238f0a94", _build, [])
     }
 
     @_documentation(visibility: internal)

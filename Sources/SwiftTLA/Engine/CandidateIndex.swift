@@ -1294,12 +1294,13 @@ package struct CandidateIndex {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.kept = []
         self.slots = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1739,7 +1740,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("07c6ae5ea879123b97ff37fa3089fd943e48f0fc1037c65ac948c6bb2c141e07", _build, [])
+        return ("dfac9a108bd5be5e13abeb9f2c1c2fc67938dc28e0355ccf2d8b08b4c4627d49", _build, [])
     }
 
     @_documentation(visibility: internal)

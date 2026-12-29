@@ -998,12 +998,13 @@ public struct LeasePool {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.pending = [:]
         self.retired = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1488,7 +1489,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("db17d75b79401e21a57ceee8467a34659368a67cb4a45e2ee8ed4a2167de6d53", _build, [])
+        return ("5fc4d7b3bcae47afc2a3d48d0cda06f8845db4acc672639accafacbc066e40b1", _build, [])
     }
 
     @_documentation(visibility: internal)

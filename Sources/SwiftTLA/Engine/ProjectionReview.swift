@@ -1887,10 +1887,11 @@ package struct ProjectionReview {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                 committed: &_committed, services: _services, loaded: _loaded, store: {
+                                 committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                  deliver: _deliver)
@@ -2613,7 +2614,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("a3a6ce9291e500206f4f87dcfa2a6a3ee79a4705a2053ad5deb533b06c863019", _build, [])
+        return ("3f358f072f1498bbb0f1a681b4ce7a56409dc76eb32a02492e56ca643e362ce4", _build, [])
     }
 
     @_documentation(visibility: internal)

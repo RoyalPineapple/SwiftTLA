@@ -1360,6 +1360,11 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        TarjanSplitter._requiresOldestFirst || GroupJudge._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -1642,7 +1647,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("330ac882114a707d8d3116eb4a6e1e61f9fbffcb5e8a9e68cebef9e658328549", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("a0a369be104127e85c726c5324687e4779bd49cc60519cb36a94388dc3cf633c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -2821,6 +2821,11 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        PathSearch._requiresOldestFirst || FairLoopSearch._requiresOldestFirst || LassoSearch._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -3352,7 +3357,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("daf51938bf433ab07c01d010786eb26c826f780c2d4881e3ced744c51014ef72", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("01df42ba3fc84043a10e6047d80b57de2a334a446e23b512378ea687d0d43afa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

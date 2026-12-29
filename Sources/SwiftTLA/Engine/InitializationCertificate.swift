@@ -1478,11 +1478,12 @@ package struct InitializationCertificate {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.initializedBy = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1920,7 +1921,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("6e87b922531c668aa348e40f62eb7e7b617e7b8e91a9ba39cdcf9efe4d4a2d4f", _build, [])
+        return ("28d68d3ba060d677c87ba70b6ca5db53e6538b24308aa1b41199220ef7d6ad55", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1195,12 +1195,13 @@ package struct NumericFold {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.negative = []
         self.nonnegative = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1561,7 +1562,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("2318abf35542a51e3160b864aaccac77030e080146f9ee5b67f547dc9a412524", _build, [])
+        return ("32ba58114cc9bdc91a92c0aba031ef7a2f63c039739d5dbefa9bcc41c7875278", _build, [])
     }
 
     @_documentation(visibility: internal)

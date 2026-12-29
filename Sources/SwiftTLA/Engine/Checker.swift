@@ -4164,6 +4164,11 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        Explore._requiresOldestFirst || PathSearch._requiresOldestFirst || Replay._requiresOldestFirst || TemporalJudge._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -4906,7 +4911,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("a7184bcddfc5e0b7aefbe61062b10a1924516c18affd3b49102135475b5f7d64", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("5fd46361d8379683043646a6c7b8a54022e6e74e3eea6cd4f99d33b661460435", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

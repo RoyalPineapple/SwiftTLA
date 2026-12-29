@@ -1391,11 +1391,12 @@ package struct AdmissionPolicy {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.claims = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1949,7 +1950,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("3295e46b7c4a750da05d42dd593bc75f2ba5439863f70838cc9a1df3cb357bfd", _build, [])
+        return ("1a09b8b9815f7b010de51929e1bba94f89c2507d4a33146dfd09e01633a54720", _build, [])
     }
 
     @_documentation(visibility: internal)

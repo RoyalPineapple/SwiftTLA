@@ -1617,6 +1617,7 @@ struct BipartiteMatching {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.partner = []
@@ -1626,7 +1627,7 @@ struct BipartiteMatching {
         self.via = []
         self.cursor = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -2082,7 +2083,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("62382fd4a2c0e61f33b39ab17bc51dcfc5818d14bdeff4d3c017e029d6c0fcf2", _build, [])
+        return ("6a7a83aef9b7b540bb418175ed7062425602ed485a8edc7a551866bbc3c68e0a", _build, [])
     }
 
     @_documentation(visibility: internal)

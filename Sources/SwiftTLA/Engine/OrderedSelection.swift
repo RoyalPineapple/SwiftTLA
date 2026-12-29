@@ -794,10 +794,11 @@ package struct OrderedSelection {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                 committed: &_committed, services: _services, loaded: _loaded, store: {
+                                 committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                  deliver: _deliver)
@@ -1075,7 +1076,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("eb58f4d24258b0c4c6a59e420ba726cfdaff76f74e0cd52b0c4e5e8f600f4834", _build, [])
+        return ("dc0bd549f04e15ee085df8070120e8ad5a695047bdf788becfc200047d03d203", _build, [])
     }
 
     @_documentation(visibility: internal)

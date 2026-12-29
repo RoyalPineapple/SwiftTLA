@@ -1744,6 +1744,7 @@ package struct VisibleSymbols {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.start = []
@@ -1751,7 +1752,7 @@ package struct VisibleSymbols {
         self.pairAtoms = []
         self.pairSymbols = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -2247,7 +2248,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("ed161d5a7fc73abc2e4161e477823e8284df1d666f15b11339be116b25863b55", _build, [])
+        return ("173007e31bf49c9517b5fff5b53f5cdd224c10f92e43d645c2fee20666c43cae", _build, [])
     }
 
     @_documentation(visibility: internal)

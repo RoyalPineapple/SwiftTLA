@@ -1205,6 +1205,7 @@ struct Scheduler {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.order = []
@@ -1212,7 +1213,7 @@ struct Scheduler {
         self.ready = []
         self.overtaken = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1649,7 +1650,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("507a9406cf796aebb318ad82d9681b5fd5555bbbc0e08e9cc81b7bd424ea29d8", _build, [])
+        return ("be40711e93681965cd534b906db5b15421dcbb05eef7e6f834979eb68ee33d63", _build, [])
     }
 
     @_documentation(visibility: internal)

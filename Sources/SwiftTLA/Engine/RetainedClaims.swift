@@ -1271,6 +1271,11 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        ProjectionReview._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -1484,7 +1489,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("026c97a5ed069c263d8e709314a1d29ebc56de57f6b5c62850735c3203ad9f48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("49215d04af11bcb725620c2fb211d497023932cbc7debe1b8358d87b011b345c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

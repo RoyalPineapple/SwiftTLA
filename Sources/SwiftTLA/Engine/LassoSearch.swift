@@ -2014,6 +2014,11 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        FairCycleSearch._requiresOldestFirst || PathSearch._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -2466,7 +2471,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("7b108be31b0b7a3ca75a66ce0a183cc4e16626f7e6b88749a83b913eb2d394ba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("e0255b14657f9f1c7988dbd8a21a58b28c7cd8fc8c5ac75691d459b8abe07364", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

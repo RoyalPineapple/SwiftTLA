@@ -1263,12 +1263,13 @@ package struct FiniteDomainOperations {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.points = []
         self.picked = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, services: _services, loaded: _loaded, store: {
+                                     committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 $0
             },
                                      deliver: _deliver)
@@ -1702,7 +1703,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("d8294d2d5ccb1fee3bbf23d18febf5e162eb6e8d69dd7f0deda7d0886c8f6b68", _build, [])
+        return ("3347052c3ad30e3a1d4d452158b030cdee3b6af2b75b0218e2b4583e057b8cd3", _build, [])
     }
 
     @_documentation(visibility: internal)

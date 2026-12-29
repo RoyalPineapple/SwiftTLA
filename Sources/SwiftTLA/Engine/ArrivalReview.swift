@@ -2035,6 +2035,11 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType {
+        ClaimReview._requiresOldestFirst
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -2355,7 +2360,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("ad7dfc9f1c5cbcdf3659389a97f27e711505efa80d70ceee63b985fe0f141558", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("f71eae4005502a10ef5f1a7bf367cb769786d94527f68128854e20dbcabcb687", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

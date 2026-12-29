@@ -1014,10 +1014,11 @@ struct Replay {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
                                          deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                 committed: &_committed, services: _services, loaded: _loaded, store: {
+                                 committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
                 try Self._ownedProjection($0)
             },
                                  unmoved: {
@@ -1375,7 +1376,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("ae867a47cca3570c19290cdab860962d96c70bac0060d73136e818921cfa9317", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c0724f240d5b74a4b203ecbc4b7fdd3e714ab3faec92ad880525b3f0daca3538", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
