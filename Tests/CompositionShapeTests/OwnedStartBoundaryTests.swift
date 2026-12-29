@@ -49,6 +49,10 @@ private enum DeclaredNetwork: ManualRoot {
     typealias Model = LampRoom
     static var _hasLinkedMembers: Bool { true }
     static func _networkRoots(_ parts: SystemModels) throws -> [Model] { [LampRoom()] }
+    static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
+    static func store(_ model: Model, into models: SystemModels) throws -> [SystemMemberState] {
+        [try models.stored(0, as: LampShelf.Interleaving.self, model.shelf)]
+    }
 }
 private enum BadInitializer: ManualRoot {
     typealias Model = LampRoom
@@ -78,6 +82,8 @@ struct OwnedStartBoundaryTests {
     @Test func declaredNetworkSkipsTypedStart() throws {
         let start = try #require(try SystemMachine<DeclaredNetwork>.initialMachines().first)
         #expect(start.snapshot.owned == nil)
+        let shelf = try #require(start.snapshot.members.first?.base as? LampShelf.Interleaving)
+        #expect(try !shelf._liveState.lamp.on)
         let direct = try #require(try LampRoom.Interleaving.initialMachines().first)
         #expect(start.snapshot.owner == direct.snapshot.owner)
         #expect(start.snapshot != direct.snapshot)

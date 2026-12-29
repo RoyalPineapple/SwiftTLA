@@ -30,8 +30,20 @@ struct OwnedCallerHallTests {
                     if message.baseName == "_return_issue" { answers += 1 } else { requests += 1 }
                 }
             }
-            guard let reply = messages.first(where: { $0.baseName == "_return_issue" && $0.address?.retired == true }),
-                  let lease = reply.lease, to.leases.disposition(lease) == .invalid else { return }
+            guard let reply = messages.first(where: { $0.baseName == "_return_issue" && $0.address?.retired == true }) else { return }
+            let lease = try #require(reply.lease)
+            #expect(from.leases.disposition(lease) == .retire)
+            guard action == .deliver_desk_outputs else {
+                #expect(to.queues.flatMap(\.pending).contains { $0.address == reply.address && $0.baseName == reply.baseName })
+                return
+            }
+            // Interned targets can number their tickets differently. Follow the
+            // actual delivery to check the source ticket and compare its full state.
+            var delivery = OwnedCallerHall.Interleaving(snapshot: from)
+            try delivery.step(action)
+            #expect(delivery.snapshot == to)
+            #expect(delivery.snapshot.leases.disposition(lease) == .invalid)
+            #expect(delivery.snapshot.members == from.members)
             retired += 1
             if before.contains(where: { $0.number == reply.address?.copy }) { reopened += 1 }
             #expect(to.members == from.members)

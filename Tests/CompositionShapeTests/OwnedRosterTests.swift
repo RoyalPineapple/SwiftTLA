@@ -49,8 +49,14 @@ extension OwnedRosterTests {
             Issue.record("A holder must expose its live roster")
             return
         }
-        let current = try #require(after.ms[second])
-        #expect(fields.value(named: "ms") == .function([second.tlaValue: current._linkedFormal]))
+        #expect(after.ms.isEmpty)
+        #expect(after.standby.count == 1)
+        let current = try #require(after.standby[second])
+        #expect(current._finished)
+        #expect(fields.value(named: "ms") == .tuple([]))
+        #expect(fields.value(named: "standby") == .function([second.tlaValue: current._linkedFormal]))
+        let original = try idle._liveState
+        #expect(original.ms[first] != nil && original.standby.isEmpty)
         var removed = idle
         let silent = try removed.send(.remove(id: first))
         #expect(silent.isEmpty)
