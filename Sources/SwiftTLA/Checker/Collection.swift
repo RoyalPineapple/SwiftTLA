@@ -131,7 +131,10 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         guard id == sources.count else { throw ExplorationError.configurationMismatch }
         if !Self.projectsStoredValues { additional.append(machine) }
         sources.append(.init(permitted: true))
-        if initial { ids[machine.snapshot] = id }
+        if initial {
+            ids[machine.snapshot] = id
+            startAnswers[machine.snapshot] = nil
+        }
     }
 
     mutating func retained(_ slot: Int, redirect: M?) {
@@ -224,7 +227,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
 
     mutating func checked(_ machine: M, holds: Bool, initial: Bool) {
         if collecting {
-            if initial { startAnswers[machine.snapshot] = holds }
+            if initial && ids[machine.snapshot] == nil { startAnswers[machine.snapshot] = holds }
         } else {
             let id = intern(machine)
             sources[id].permitted = holds
@@ -323,6 +326,7 @@ extension CheckerRun {
         // a discovery prefix but never in an inside-only suffix.
         var labels = Array(repeating: -2, count: rows.graph.targets.count)
         for id in evidence.sources.indices {
+            try Task.checkCancellation()
             if let parent = try rows.discovery.predecessor(id) {
                 guard labels.indices.contains(parent.slot - 1) else { throw SettleCheckError.noWitness }
                 if labels[parent.slot - 1] == -2 { return nil }

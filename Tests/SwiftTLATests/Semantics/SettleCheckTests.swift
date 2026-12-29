@@ -244,6 +244,34 @@ struct SettleCheckTests {
         }
     }
 
+    @Test("A VIEW self-edge asks for the missing concrete suffix, keeping every physical turn")
+    func redirectedRows() throws {
+        typealias Machine = RunawayCounter
+        let start = try Machine.makeMachine()
+        var checking = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
+        checking.collectRuns = true
+        let result = try CheckerRun.validate(initialMachines: [start], maximumStates: 100,
+            checking: checking.retainingGraph, stopOnViolation: false, stopOnReachability: false,
+            fairness: [], retaining: true, identity: { machine, _ in machine.started }) { _ in }
+        let retained = try #require(result.graph)
+        #expect(retained.topology.targets == [2, 2])
+        var evidence = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
+        // Only the two representatives have been expanded. The first
+        // redirected arrival is turn 1, distinct from its VIEW leader.
+        try #require(evidence.sources.map(\.complete) == [true, true, false])
+        #expect(evidence.machine(at: 2).turn == 1)
+        guard case .runsForever(let path, let anchor) = try Machine._checkSettling(
+            from: [start], maximumStates: 4, evidence: &evidence) else {
+            Issue.record("An omitted concrete row did not produce its full fair cycle")
+            return
+        }
+        #expect(path.map(\.machine.turn) == [0, 0, 1, 2, 0])
+        #expect(anchor == 1)
+        #expect(evidence.sources.map(\.complete) == [true, true, true, true])
+        #expect(evidence.turns.count == 4)
+        #expect(retained.topology.targets == [2, 2])
+    }
+
     @Test("The physical prefix reaches the later cycle start after the outside input")
     func concreteDiscoveryAndLoop() throws {
         typealias Machine = RunawayCounter
