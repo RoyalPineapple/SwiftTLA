@@ -3,8 +3,8 @@ import SwiftTLA
 import enum SwiftTLAGateCore.Gate
 
 extension SwiftBackend {
-    package static func machineBindings(_ result: Gate.Result) throws -> String {
-        try result.machineBindings { binding in
+    package static func machineBindings(_ result: Gate.Result, clientModule: String) throws -> String {
+        try result.machineBindings(clientModule: clientModule) { binding in
             guard let owner = binding.owner.model, owner.fields.allSatisfy({ SystemQueries.owned($0.storage) }) else {
                 throw SourceParseDiagnostic(message: "This binding requires an entirely owned value.", source: binding.declaration)
             }

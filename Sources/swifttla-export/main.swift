@@ -183,7 +183,7 @@ if let record, let module {
     // A concrete payload or owned receiver is judged by the client target.
     let machines: String
     do {
-        machines = try SwiftBackend.machineBindings(result)
+        machines = try SwiftBackend.machineBindings(result, clientModule: module)
     } catch {
         fail("cannot bind the checked model in \(module): \(error)")
     }

@@ -97,7 +97,7 @@ extension Gate.Result {
     /// Each imported nominal holder has exactly one conformance per client.
     /// The client compiler supplies complete, checked members by receipt key.
     /// Missing entries leave the original binding receipt alone.
-    package func machineBindings(_ render: (Binding) throws -> (members: String, fields: String, shared: String)) throws -> String {
+    package func machineBindings(clientModule: String, _ render: (Binding) throws -> (members: String, fields: String, shared: String)) throws -> String {
         var declarations: [String] = []
         var shared: [String: (fields: String, members: String)] = [:]
         for binding in bindings.sorted(by: { $0.alias.key < $1.alias.key }) {
@@ -122,7 +122,8 @@ extension Gate.Result {
                                                       fields: emitted.fields, members: emitted.shared))
                 shared[role] = (emitted.fields, emitted.shared)
             }
-            declarations.append(binding.specialization(role: role, argument: argument, access: access, members: emitted.members))
+            declarations.append(binding.specialization(clientModule: clientModule, role: role, argument: argument,
+                                                       access: access, members: emitted.members))
         }
         return declarations.joined(separator: "\n")
     }
@@ -177,7 +178,7 @@ extension Gate.Result.Binding {
             @_documentation(visibility: internal)
             public protocol \(role): \(receiver) {
                 associatedtype \(role)Plan: \(role)Operations where \(role)Plan.Model == \(holder)<Self>
-                nonisolated static var \(role)Recorded: Swift.Bool { get }
+                nonisolated static var \(role)Symmetry: SwiftTLA.ValueSymmetryRecord? { get }
             }
             extension \(holder): SwiftTLA.CheckableModel, SwiftTLA.SystemMemberModel,
                 SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
@@ -187,12 +188,14 @@ extension Gate.Result.Binding {
                 public typealias Configuration = _SwiftTLASystem.Configuration
                 public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
                 public static var _checkerSubject: Interleaving.Type { Interleaving.self }
-                public nonisolated static var _swiftTLAGateRecorded: Swift.Bool { \(parameter).\(role)Recorded }
+||||||| parent of 057f31f09 (Require the bound reduction facts at #check and retire the separate authorization Boolean)
+                public typealias Machine = Interleaving
+                public nonisolated static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(parameter).\(role)Symmetry }
             }
             """
     }
 
-    fileprivate func specialization(role: String, argument: String, access: String, members: String) -> String {
+    fileprivate func specialization(clientModule: String, role: String, argument: String, access: String, members: String) -> String {
         // A payload leaf's owned snapshot projects the authored value itself.
         let projection = payloads.isEmpty ? "" : """
             extension SwiftTLA.SystemMachine where Spec == \(machineScope)._SwiftTLASystem {
@@ -207,7 +210,7 @@ extension Gate.Result.Binding {
         let holder = "\(module).\(template.name)<\(argument)>"
         var checks = ["\(holder)._swiftTLADeclaration?.digest == \(String(reflecting: template.digest))"]
         for receiver in receivers {
-            checks.append("\(receiver.name)._swiftTLAGateRecorded")
+            checks.append("\(receiver.name)._swiftTLAValueSymmetry != nil")
             checks.append("\(receiver.name)._swiftTLADeclaration?.digest == \(String(reflecting: receiver.digest))")
         }
         return """
@@ -218,8 +221,9 @@ extension Gate.Result.Binding {
             \(projection)
             extension \(argument): \(role) {
                 \(access)typealias \(role)Plan = \(machineScope)._SwiftTLASystem
-                \(access)nonisolated static var \(role)Recorded: Swift.Bool {
-                    \(checks.joined(separator: "\n            && "))
+                \(access)nonisolated static var \(role)Symmetry: SwiftTLA.ValueSymmetryRecord? {
+                    guard \(checks.joined(separator: ",\n            ")) else { return nil }
+                    return SwiftTLA.SwiftTLAGateRecord().\(alias.factName(module: clientModule)).symmetry
                 }
             }
             """

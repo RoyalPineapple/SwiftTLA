@@ -125,7 +125,7 @@ func missingGateRecord(_ model: String) -> String {
 @_documentation(visibility: internal)
 public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    gateRecorded: Bool, sentByHolder: String?, checking: @Sendable () async -> ExitTest.Result?,
+    valueSymmetry: ValueSymmetryRecord?, sentByHolder: String?, checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?,
     replaying: @Sendable (String) async -> ExitTest.Result? = { _ in nil }
 ) async throws(CheckReportUnavailable) -> CheckReport {
@@ -134,7 +134,7 @@ public func _checkModel(
     // takes the model, or a hand-written type that names another model's machine, can change what the model means
     // where the macro cannot see it; only the gate, which reads the whole module, refuses that. So a model is checked
     // only with the current gate record of the target that declares it.
-    guard gateRecorded else {
+    guard valueSymmetry != nil else {
         Issue.record(Comment(rawValue: missingGateRecord(model)), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }

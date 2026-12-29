@@ -5,10 +5,10 @@ import Testing
 
 struct UpstreamGateRecordTests {
     @Test func bothModelMacrosUseTheSameTargetRecord() {
-        #expect(HourClockModel._swiftTLAGateRecorded)
-        #expect(APGermanControlModel._swiftTLAGateRecorded)
-        #expect(APGermanDataModel._swiftTLAGateRecorded)
-        #expect(GermanCMPWithMutexModel._swiftTLAGateRecorded)
+        #expect(HourClockModel._swiftTLAValueSymmetry != nil)
+        #expect(APGermanControlModel._swiftTLAValueSymmetry != nil)
+        #expect(APGermanDataModel._swiftTLAValueSymmetry != nil)
+        #expect(GermanCMPWithMutexModel._swiftTLAValueSymmetry != nil)
     }
 
     @Test func aCheckInAnotherTargetUsesTheModelsRecord() async throws {

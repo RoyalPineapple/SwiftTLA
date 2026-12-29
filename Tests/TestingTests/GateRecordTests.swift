@@ -32,7 +32,7 @@ private struct PrivateCounter {
 
 extension GateRecordTests {
     @Test func aTestableImportCannotSupplyTheCurrentModulesRecord() async {
-        #expect(!PrivateCounter._swiftTLAGateRecorded)
+        #expect(PrivateCounter._swiftTLAValueSymmetry == nil)
         #expect(privateCounterIsRecorded)
         await Self.expectRefused("PrivateCounter") { _ = try await #check(PrivateCounter.self) }
     }
@@ -40,11 +40,11 @@ extension GateRecordTests {
 
 extension GateRecordTests {
     @Test func equallyNamedNestedModelsHaveTheirOwnRecords() {
-        #expect(CounterScope.Counter._swiftTLAGateRecorded)
-        #expect(LeftCounter._swiftTLAGateRecorded)
-        #expect(RightCounter._swiftTLAGateRecorded)
-        #expect(LeftCounter.Counter._swiftTLAGateRecorded)
-        #expect(RightCounter.Counter._swiftTLAGateRecorded)
+        #expect(CounterScope.Counter._swiftTLAValueSymmetry != nil)
+        #expect(LeftCounter._swiftTLAValueSymmetry != nil)
+        #expect(RightCounter._swiftTLAValueSymmetry != nil)
+        #expect(LeftCounter.Counter._swiftTLAValueSymmetry != nil)
+        #expect(RightCounter.Counter._swiftTLAValueSymmetry != nil)
         #expect(CounterScope.Counter._swiftTLADeclaration?.name == "CounterScope.Counter")
         #expect(LeftCounter.Counter._swiftTLADeclaration?.name == "LeftCounter.Counter")
         #expect(RightCounter.Counter._swiftTLADeclaration?.name == "RightCounter.Counter")
@@ -55,13 +55,13 @@ extension GateRecordTests {
     }
 
     @Test func everyComparisonFamilyCarriesItsOwnRecord() {
-        #expect(IndependentAtomicSteps._swiftTLAGateRecorded)
-        #expect(SymmetryConformanceScope2._swiftTLAGateRecorded)
-        #expect(UnfairTemporalMatrix._swiftTLAGateRecorded)
-        #expect(WeaklyFairTemporalMatrix._swiftTLAGateRecorded)
-        #expect(StronglyFairTemporalMatrix._swiftTLAGateRecorded)
-        #expect(OrderedOverflowModel._swiftTLAGateRecorded)
-        #expect(CheckedAdditionPrefixInitialModel._swiftTLAGateRecorded)
+        #expect(IndependentAtomicSteps._swiftTLAValueSymmetry != nil)
+        #expect(SymmetryConformanceScope2._swiftTLAValueSymmetry != nil)
+        #expect(UnfairTemporalMatrix._swiftTLAValueSymmetry != nil)
+        #expect(WeaklyFairTemporalMatrix._swiftTLAValueSymmetry != nil)
+        #expect(StronglyFairTemporalMatrix._swiftTLAValueSymmetry != nil)
+        #expect(OrderedOverflowModel._swiftTLAValueSymmetry != nil)
+        #expect(CheckedAdditionPrefixInitialModel._swiftTLAValueSymmetry != nil)
     }
 }
 
@@ -131,9 +131,9 @@ extension GateRecordTests {
     }
 
     @Test func movedFixturesCarryTheirRecord() {
-        #expect(TwoRingCascade._swiftTLAGateRecorded)
-        #expect(CommitHolder._swiftTLAGateRecorded)
-        #expect(CopiesRoom._swiftTLAGateRecorded)
-        #expect(ConfiguredNestedWriters._swiftTLAGateRecorded)
+        #expect(TwoRingCascade._swiftTLAValueSymmetry != nil)
+        #expect(CommitHolder._swiftTLAValueSymmetry != nil)
+        #expect(CopiesRoom._swiftTLAValueSymmetry != nil)
+        #expect(ConfiguredNestedWriters._swiftTLAValueSymmetry != nil)
     }
 }

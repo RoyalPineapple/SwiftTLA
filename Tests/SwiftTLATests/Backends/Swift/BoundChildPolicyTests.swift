@@ -37,7 +37,7 @@ struct BoundChildPolicyTests {
         let model = try #require(accepted.models.first { $0.name.swift == "Stockroom" })
         #expect(model.claims.contains { $0.name.swift == "receiver.unchanged" && $0.role == .constraint })
         #expect(model.claims.contains { $0.name.swift == "receiver.validStock" && $0.role == .assumption })
-        let source = try SwiftBackend.machineBindings(accepted)
+        let source = try SwiftBackend.machineBindings(accepted, clientModule: "DoorClient")
         #expect(source.contains("Inventory.Subject.self"))
         #expect(source.contains("Inventory._initialValues("))
         // Repointing an alias after generation must break the actual projection.
@@ -45,7 +45,7 @@ struct BoundChildPolicyTests {
 
         let rejected = try checked(receiverCheck, payloadCheck)
         do {
-            _ = try SwiftBackend.machineBindings(rejected)
+            _ = try SwiftBackend.machineBindings(rejected, clientModule: "DoorClient")
             Issue.record("The direct payload start discarded \(payloadCheck)")
         } catch let error as SourceParseDiagnostic {
             #expect(error.message.contains(path), "\(error)")

@@ -7,9 +7,9 @@ struct SharedLibraryClientTests {
     private typealias Phase = SharedPhaseLibrary.SharedPhase
 
     @Test func theDeclaredMacroChecksEveryModelInTheTarget() {
-        #expect(AdmissionGate._swiftTLAGateRecorded)
-        #expect(ReleaseGate._swiftTLAGateRecorded)
-        #expect(PolicyGate._swiftTLAGateRecorded)
+        #expect(AdmissionGate._swiftTLAValueSymmetry != nil)
+        #expect(ReleaseGate._swiftTLAValueSymmetry != nil)
+        #expect(PolicyGate._swiftTLAValueSymmetry != nil)
     }
 
     @Test func admissionConsumesSharedPhase() throws {

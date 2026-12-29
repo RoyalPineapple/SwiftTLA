@@ -209,7 +209,7 @@ public func _assumedSetting<Source: TLAValueType, Target: TLAValueType>(_ value:
 public protocol AssumptionModel {
     associatedtype Configuration: Sendable = EmptyModelConfiguration
     @_documentation(visibility: internal)
-    static var _swiftTLAGateRecorded: Bool { get }
+    static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { get }
     /// The Swift names of the model's `@Assumption` properties, in declaration order.
     @_documentation(visibility: internal)
     static var _assumptionNames: [String] { get }

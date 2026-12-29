@@ -19,4 +19,4 @@ private struct PrivateCounter {
     @Action mutating func reset() { value = 0 }
 }
 
-package var privateCounterIsRecorded: Bool { PrivateCounter._swiftTLAGateRecorded }
+package var privateCounterIsRecorded: Bool { PrivateCounter._swiftTLAValueSymmetry != nil }

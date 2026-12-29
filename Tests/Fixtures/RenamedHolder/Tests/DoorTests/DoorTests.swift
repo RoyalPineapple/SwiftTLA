@@ -26,14 +26,14 @@ import Testing
 }
 
 @Test func receiptAppliesOnlyToTheCheckedReceiver() {
-    #expect(Bell._swiftTLAGateRecorded)
-    #expect(Door._swiftTLAGateRecorded)
+    #expect(Bell._swiftTLAValueSymmetry != nil)
+    #expect(Door._swiftTLAValueSymmetry != nil)
     let unbound: Any.Type = Forwarder<SpareBell>.self
     #expect(!(unbound is any CheckableModel.Type))
 }
 
 @Test func aliasReceiptIsLimitedToTheCheckedPayload() {
-    #expect(Inbox._swiftTLAGateRecorded)
+    #expect(Inbox._swiftTLAValueSymmetry != nil)
     let unbound: Any.Type = SendableInbox<Int>.self
     #expect(!(unbound is any CheckableModel.Type))
 }

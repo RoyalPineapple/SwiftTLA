@@ -372,12 +372,6 @@ extension ModelExpansion {
                 }
                 """]
         }
-        let record: DeclSyntax = """
-            @_documentation(visibility: internal)
-            public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
-                _swiftTLAValueSymmetry != nil
-            }
-            """
         let facts: String
         if judged {
             // The declaration alone suffices to execute. The module may still have
@@ -397,7 +391,7 @@ extension ModelExpansion {
                 \(raw: facts)
             }
             """
-        return [record, symmetry, witness]
+        return [symmetry, witness]
     }
 
     private static func emitMembers(

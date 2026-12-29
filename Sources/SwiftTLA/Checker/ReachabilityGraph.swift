@@ -249,8 +249,6 @@ public protocol CheckableModel: _AuthoredStepAssertions {
     @_documentation(visibility: internal)
     static var _checkerSubject: Subject.Type { get }
     @_documentation(visibility: internal)
-    static var _swiftTLAGateRecorded: Bool { get }
-    @_documentation(visibility: internal)
     static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { get }
     @_documentation(visibility: internal)
     static var _swiftTLADeclaration: (name: String, digest: String)? { get }
@@ -264,7 +262,6 @@ public protocol CheckableModel: _AuthoredStepAssertions {
 }
 
 extension CheckableModel {
-    public static var _swiftTLAGateRecorded: Bool { false }
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
     public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { nil }
