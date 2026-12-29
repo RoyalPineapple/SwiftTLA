@@ -130,8 +130,24 @@ struct CompositionShapeTests {
         let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/LinkedCopies/T_LC_Reopen.graph")
         let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
         try shape.check(Set(held))
-        let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .machineActor)
-        #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty && verdict.steps > 0, "\(verdict)")
+        typealias M = T_LC_Reopen.Subject
+        let start = try #require(try M.initialMachines(copies: ["ms": 2]).first)
+        let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 1_000,
+            checking: ModelChecks(properties: Set(M.Property.allCases), checkDeadlock: false))
+        #expect(graph.safetyViolations.isEmpty)
+        let oracle = CheckedGraph(graph)
+        let ids = MemberID<M_NNN>.pool(2)
+        for id in ids {
+            let log = StepLog<M>()
+            let actor = try await MachineActor(machine: start, observing: { log.append($0) }, handler: nil)
+            for key in ids { try await actor.send(.add(id: key)) }
+            try await actor.send(.reopen(id: id))
+            try await actor.settle()
+            let committed = log.all
+            #expect(oracle.refuses(committed, from: start.snapshot, requireTerminal: true) == nil)
+            let final = try await actor.model
+            #expect(final.heard == Set(ids) && final.reopened)
+        }
     }
 
     @Test(arguments: compiledShapes.filter { $0.name.hasPrefix("AW_") })
