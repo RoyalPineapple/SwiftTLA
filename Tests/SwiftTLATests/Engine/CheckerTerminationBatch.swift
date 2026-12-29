@@ -15,6 +15,7 @@ struct CheckerTerminationBatch {
     let variables: String
     let invariants: [String]
     let fairness: String
+    let judgeTurns: [String]
 
     init() throws {
         let folder = "../../Sources/EngineModels/"
@@ -30,7 +31,11 @@ struct CheckerTerminationBatch {
         try #require(lines.contains("answers == <>(verdict > 0 \\/ noInitialStates)"))
         try #require(lines.contains("checker_explore_exploration_terminates == <>(checker.explore.exploration.phase = \"done\")"))
         let properties = config.components(separatedBy: "\n").filter { $0.hasPrefix("PROPERTY ") }
-        try #require(Set(properties) == ["PROPERTY answers", "PROPERTY checker_explore_exploration_terminates"])
+        try #require(Set(properties) == ["PROPERTY answers", "PROPERTY checker_explore_exploration_terminates",
+                                         "PROPERTY checker_judge_loops_finishes", "PROPERTY checker_judge_lassos_answers"])
+        let turns = model.actions.filter { $0.name.tla.hasPrefix("checker_judge_") }
+        try #require(!turns.isEmpty && turns.allSatisfy { $0.parameters.isEmpty })
+        judgeTurns = turns.map(\.name.tla)
         let prefix = "Spec == Init /\\ [][Next]_vars "
         let definition = try #require(lines.first { $0.hasPrefix(prefix) })
         let declaration = try #require(lines.first { $0.hasPrefix("VARIABLES ") })
@@ -53,7 +58,7 @@ struct CheckerTerminationBatch {
             "budget <- \(c.budget), withholdConfirmation <- \(c.withholdConfirmation ? "TRUE" : "FALSE")"
         }
         let operations = ["begin", "arrive(state)", "noMoreArrivals", "answer", "checker_paths_start",
-                          "checker_paths_take", "checker_paths_scan", "checker_paths_write"]
+                          "checker_paths_take", "checker_paths_scan", "checker_paths_write"] + judgeTurns
         let definitions = (operations + invariants).map { "\($0) == \(select($0))" }
         let source = """
         ---- MODULE CheckerFamily ----
@@ -71,11 +76,14 @@ struct CheckerTerminationBatch {
         Spec == Init /\\ [][Next]_allVars \(fairness)
         answers == C0!answers
         checker_explore_exploration_terminates == C0!checker_explore_exploration_terminates
+        checker_judge_loops_finishes == C0!checker_judge_loops_finishes
+        checker_judge_lassos_answers == C0!checker_judge_lassos_answers
         ====
         """
         let checks = invariants.map { "INVARIANT \($0)" }
         let config = (["SPECIFICATION Spec"] + checks + ["PROPERTY answers", "PROPERTY checker_explore_exploration_terminates",
-                                                          "CHECK_DEADLOCK FALSE"]).joined(separator: "\n")
+                                                          "PROPERTY checker_judge_loops_finishes",
+                                                          "PROPERTY checker_judge_lassos_answers", "CHECK_DEADLOCK FALSE"]).joined(separator: "\n")
         let (outcome, log) = try pinnedTLCRun(
             modules: [("CheckerFamily", source), ("CheckerSelfCheck", module)], root: "CheckerFamily", cfg: config, id: id,
             dependencies: [.init(importingModule: "CheckerFamily", importedModule: "CheckerSelfCheck", structuralPath: [])])

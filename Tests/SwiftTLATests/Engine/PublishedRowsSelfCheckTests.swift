@@ -54,8 +54,7 @@ struct PublishedRowsSelfCheckTests {
     @Test("Pinned TLC sees storage corruption at publication and the false trace only after the lying answer",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true], [false, true])
     func externalPublication(forge: Bool, lie: Bool) throws {
-        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
-                       "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker"]
+        let imports = CheckerTerminationTLCTests.imports
         let subject = "SelfChecks/PublishedRowsSelfCheck"
         let id = "published-rows-\(forge)-\(lie)"
         // In the shipped module the five prefix assertions are unconditional action safety

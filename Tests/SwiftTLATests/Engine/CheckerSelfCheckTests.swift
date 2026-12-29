@@ -10,6 +10,9 @@ struct CheckerSelfCheckTests {
     private static let termination: Set<Machine.Property> = [
         .answers, .checker(.explore(.exploration(.terminates)))
     ]
+    private static let allProgress = termination.union([
+        .checker(.judge(.loops(.finishes))), .checker(.judge(.lassos(.answers)))
+    ])
 
     private static func check(_ configuration: CheckerSelfCheck.Configuration) throws -> Int {
         let machine = try Machine.makeMachine(configuration: configuration)
@@ -24,9 +27,9 @@ struct CheckerSelfCheckTests {
         try #require(invariants.contains(.neverABug))
         try #require(invariants.allSatisfy { result.propertyResults[$0]?.observed == .satisfied },
                      "Safety on \(configuration)\n\(result)")
-        try #require(Set(graph.temporalResults.keys) == Self.termination,
+        try #require(Set(graph.temporalResults.keys) == Self.allProgress,
                      "Unexpected temporal selection on \(configuration)\n\(result)")
-        for claim in Self.termination {
+        for claim in Self.allProgress {
             try #require(graph.temporalResults[claim]?.status == .satisfied,
                          "Progress of \(claim) on \(configuration)\n\(result)")
         }
@@ -111,7 +114,7 @@ struct CheckerSelfCheckTests {
         }
     }
 
-    @Test("TLC checks both progress claims on the same 34 Checker batches", .enabled(if: pinnedTLCIsInstalled))
+    @Test("TLC checks every progress claim on the same 34 Checker batches", .enabled(if: pinnedTLCIsInstalled))
     func comparesSmallGraphs() throws {
         let comparison = try CheckerTerminationBatch()
         let batches = Self.batches()

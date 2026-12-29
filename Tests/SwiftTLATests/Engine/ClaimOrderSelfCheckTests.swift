@@ -37,8 +37,10 @@ struct ClaimOrderSelfCheckTests {
             try #require(report.propertyResults[claim]?.observed == .satisfied, "\(claim)\n\(report)")
         }
         let exploration = Machine.Property.checker(.explore(.exploration(.terminates)))
-        try #require(Set(graph.temporalResults.keys) == [.finished, exploration])
-        try #require(graph.temporalResults[exploration]?.status == .satisfied)
+        let childClaims: Set<Machine.Property> = [exploration, .checker(.judge(.loops(.finishes))),
+                                                    .checker(.judge(.lassos(.answers)))]
+        try #require(Set(graph.temporalResults.keys) == childClaims.union([.finished]))
+        for claim in childClaims { try #require(graph.temporalResults[claim]?.status == .satisfied) }
         let completion = try #require(graph.temporalResults[.finished])
         try #require(completion.status == (withholdFirst ? .violated : .satisfied), "\(report)")
         if withholdFirst {
@@ -93,8 +95,7 @@ struct ClaimOrderSelfCheckTests {
     @Test("TLC agrees on both answers and on the unanswered judgment or confirmation",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func exportedClaims(parallelMoves: Bool) throws {
-        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
-                       "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker"]
+        let imports = CheckerTerminationTLCTests.imports
         let subject = "SelfChecks/ClaimOrderSelfCheck"
         let id = parallelMoves ? "claim-confirmation" : "claim-order"
         let responsive = CheckRequest<Machine>("responsive", configuration: .init(parallelMoves: parallelMoves, withholdFirst: false),
@@ -108,7 +109,7 @@ struct ClaimOrderSelfCheckTests {
         let spec = try checkedScenario(stalled, in: "../../Sources/EngineModels/\(subject).swift",
                                        importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         let exploration = "checker_explore_exploration_terminates"
-        try #require(spec.temporalNames == ["finished", exploration])
+        try #require(spec.temporalNames == ["finished", exploration, "checker_judge_loops_finishes", "checker_judge_lassos_answers"])
         let safety = spec.checkNames.subtracting(spec.temporalNames)
         let (count, _) = try pinnedTLCDistinctStates(spec, id: "\(id)-wait", checking: safety.union([exploration]))
         #expect(count == (parallelMoves ? 15 : 10))

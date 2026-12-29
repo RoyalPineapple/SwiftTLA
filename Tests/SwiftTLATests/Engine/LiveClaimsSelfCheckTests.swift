@@ -22,7 +22,8 @@ struct LiveClaimsSelfCheckTests {
             try #require(report.propertyResults[claim]?.observed == .satisfied, "\(claim)\n\(report)")
         }
         let exploration = Machine.Property.checker(.explore(.exploration(.terminates)))
-        let expected: Set<Machine.Property> = [.answeredBoth, exploration, .judge(.loops(.finishes)), .judge(.lassos(.answers))]
+        let expected: Set<Machine.Property> = [.answeredBoth, exploration, .checker(.judge(.loops(.finishes))),
+                                                .checker(.judge(.lassos(.answers)))]
         try #require(Set(graph.temporalResults.keys) == expected)
         for claim in expected.subtracting([.answeredBoth]) {
             try #require(graph.temporalResults[claim]?.status == .satisfied, "\(claim)\n\(report)")
@@ -76,10 +77,7 @@ struct LiveClaimsSelfCheckTests {
     @Test("TLC confirms both published answers and detects a missing physical confirmation",
           .enabled(if: pinnedTLCIsInstalled))
     func exportedAnswers() throws {
-        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
-                       "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker",
-                       "TemporalClaims", "TarjanSplitter", "GroupJudge",
-                       "FairLoopSearch", "FairCycleSearch", "LassoSearch", "TemporalJudge"]
+        let imports = CheckerTerminationTLCTests.imports
         let subject = "SelfChecks/LiveClaimsSelfCheck"
         let responsive = CheckRequest<Machine>("live", configuration: .init(withholdConfirmation: false),
                                                checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
@@ -90,7 +88,7 @@ struct LiveClaimsSelfCheckTests {
         let spec = try checkedScenario(stalled, in: "../../Sources/EngineModels/\(subject).swift",
             importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         try #require(spec.temporalNames == ["answeredBoth", "checker_explore_exploration_terminates",
-                                            "judge_loops_finishes", "judge_lassos_answers"])
+                                            "checker_judge_loops_finishes", "checker_judge_lassos_answers"])
         let (count, _) = try pinnedTLCDistinctStates(spec, id: "live-claims-wait",
             checking: spec.checkNames.subtracting(["answeredBoth"]))
         // The positive run takes exactly one additional step, confirming the pending edge.
