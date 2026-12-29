@@ -566,7 +566,7 @@ struct ClaimReview {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_inspection: try _parts.model(0, as: ClaimInspection.Subject.self))
+        let _members = _SwiftTLAInitialMembers(_inspection: try _parts.model(0, as: ClaimInspection._checkerSubject))
         return try _holderStarts(configuration: .init()) { _ in
             _members
         }
@@ -708,8 +708,8 @@ struct ClaimReview {
     public struct OwnedState {
         public let `stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType
         public let `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `inspection`: ClaimInspection.Subject._OwnedState
-        public init(`stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType, `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType, `inspection`: ClaimInspection.Subject._OwnedState) {
+        public let `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState
+        public init(`stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType, `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType, `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState) {
             self.`stopOnViolation` = `stopOnViolation`
             self.`stopOnReachability` = `stopOnReachability`
             self.`inspection` = `inspection`
@@ -722,13 +722,13 @@ struct ClaimReview {
     private init(_swiftTLAOwned _state: OwnedState) {
         self.`_swiftTLAState_stopOnViolation` = _state.stopOnViolation
         self.`_swiftTLAState_stopOnReachability` = _state.stopOnReachability
-        self._inspection = ClaimInspection.Subject._ownedModel(_state.`inspection`)
+        self._inspection = SwiftTLA._CheckedSubject<ClaimInspection>._ownedModel(_state.`inspection`)
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ClaimReview.Subject.Property
+        fileprivate let _property: ClaimReview.Interleaving.Property
         fileprivate let _read: @Sendable (ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ClaimReview.Subject.Property, read: @escaping @Sendable (ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ClaimReview.Interleaving.Property, read: @escaping @Sendable (ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -749,7 +749,7 @@ struct ClaimReview {
         }
         public typealias _OwnedState = ClaimReview.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, inspection: ClaimInspection.Subject._ownedState(_model._inspection))
+            _OwnedState(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, inspection: SwiftTLA._CheckedSubject<ClaimInspection>._ownedState(_model._inspection))
         }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
             Model(_swiftTLAOwned: state)
@@ -869,7 +869,7 @@ struct ClaimReview {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(ClaimReview.Action)
-        case `_inside_inspection`(ClaimInspection.Subject.Action)
+        case `_inside_inspection`(SwiftTLA._CheckedSubject<ClaimInspection>.Action)
         case `_input_begin`(ClaimReview.Action)
         public static var `begin`: ClaimReview._SystemCall_begin<Action> {
             SystemActions().`begin`._value
@@ -1027,7 +1027,7 @@ struct ClaimReview {
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `beginsWithoutAnswers`
-        case `inspection`(ClaimInspection.Subject.Property)
+        case `inspection`(SwiftTLA._CheckedSubject<ClaimInspection>.Property)
 
             public static var allCases: [Property] {
                 [.`beginsWithoutAnswers`] + _SwiftTLASystem.memberProperties
@@ -1046,7 +1046,7 @@ struct ClaimReview {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(ClaimInspection.Subject.self, role: "inspection",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<ClaimInspection>.self, role: "inspection",
 
                 action: Action.`_inside_inspection`,
                 memberAction: { action in
@@ -1079,7 +1079,7 @@ struct ClaimReview {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 0, ClaimInspection.Subject.self,
+            SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<ClaimInspection>.self,
                 method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`inspected`(_output))
@@ -1124,7 +1124,7 @@ struct ClaimReview {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> ClaimReview {
         var _system = try _models._root(as: Model.self)
-        _system.`_inspection` = try _models.model(0, as: ClaimInspection.Subject.self)
+        _system.`_inspection` = try _models.model(0, as: SwiftTLA._CheckedSubject<ClaimInspection>.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1133,7 +1133,7 @@ struct ClaimReview {
 
         public static func bindCaller<Caller>(_ _model: inout ClaimReview, id _id: SwiftTLA.MemberID<Caller>) {
         _model.`_inspection`._swiftTLAStartCopy()
-        ClaimInspection.Subject._bindCaller(&_model.`_inspection`, id: _id)
+        ClaimInspection._checkerSubject._bindCaller(&_model.`_inspection`, id: _id)
         }
 
         public static func _said(_ _model: inout ClaimReview) -> [SwiftTLA.TransitionEffectObservation] {
@@ -1153,7 +1153,7 @@ struct ClaimReview {
 
         public static func store(_ _model: ClaimReview, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: ClaimInspection.Subject.self, _model.`_inspection`)]
+            [try _models.stored(0, as: SwiftTLA._CheckedSubject<ClaimInspection>.self, _model.`_inspection`)]
         }
     }
 
@@ -1445,7 +1445,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("164c0c237252c928b0ce974fa11c781d73f9a4b78147de10aac82d54c602c70c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("6a03505f9bec7876e39a41f06a952982e2299873f75267755691de420ddbea94", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

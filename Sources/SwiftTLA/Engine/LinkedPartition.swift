@@ -1188,9 +1188,9 @@ package struct LinkedPartition {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: LinkedPartition.Subject.Property
+        fileprivate let _property: LinkedPartition.Property
         fileprivate let _read: @Sendable (LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: LinkedPartition.Subject.Property, read: @escaping @Sendable (LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: LinkedPartition.Property, read: @escaping @Sendable (LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1371,7 +1371,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("0ea14b78dbc0f47ab41a8123b9c888484968dba4e29990fed1d1876eb4833222", _build, [])
+        return ("15ca91c1d079e08d4eaa76359200fb3cd03965caeb4840401e05ba0996299431", _build, [])
     }
 
     @_documentation(visibility: internal)

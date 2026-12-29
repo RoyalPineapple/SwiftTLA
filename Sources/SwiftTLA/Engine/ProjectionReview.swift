@@ -2256,9 +2256,9 @@ package struct ProjectionReview {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ProjectionReview.Subject.Property
+        fileprivate let _property: ProjectionReview.Property
         fileprivate let _read: @Sendable (ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ProjectionReview.Subject.Property, read: @escaping @Sendable (ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ProjectionReview.Property, read: @escaping @Sendable (ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2668,7 +2668,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("78fcbc38cbed3887ce3f0321629f6d9417f85df6aed92ff990020af61759a4cd", _build, [])
+        return ("a6d1f86a66b0c9b1cb1bd687879446fc407308ebd17b48b2de77961f4c14a8e1", _build, [])
     }
 
     @_documentation(visibility: internal)

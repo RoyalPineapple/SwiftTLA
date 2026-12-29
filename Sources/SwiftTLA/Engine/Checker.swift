@@ -2280,7 +2280,7 @@ struct Checker {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_explore: try _parts.model(0, as: Explore.Subject.self), _paths: try _parts.model(1, as: PathSearch.Subject.self), _replay: try _parts.model(2, as: Replay.Subject.self), _judge: try _parts.model(3, as: TemporalJudge.Subject.self))
+        let _members = _SwiftTLAInitialMembers(_explore: try _parts.model(0, as: Explore._checkerSubject), _paths: try _parts.model(1, as: PathSearch._checkerSubject), _replay: try _parts.model(2, as: Replay._checkerSubject), _judge: try _parts.model(3, as: TemporalJudge._checkerSubject))
         return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
             _members
         }
@@ -2812,11 +2812,11 @@ struct Checker {
         public let `leadTrace`: Trace
         public let `temporalStatus`: TemporalStatus
         public let `temporalTrace`: Trace
-        public let `explore`: Explore.Subject._OwnedState
-        public let `paths`: PathSearch.Subject._OwnedState
-        public let `replay`: Replay.Subject._OwnedState
-        public let `judge`: TemporalJudge.Subject._OwnedState
-        public init(`claim`: SwiftTLA.TLAValue.IntegerLiteralType, `acceptsFinite`: [Bool], `checksMoves`: SwiftTLA.TLAValue.BooleanLiteralType, `boundaryVisit`: [Int], `boundarySource`: [Int], `visits`: SwiftTLA.TLAValue.IntegerLiteralType, `projected`: [Int], `graph`: StateGraph, `tracing`: SwiftTLA.TLAValue.IntegerLiteralType, `leadTrace`: Trace, `temporalStatus`: TemporalStatus, `temporalTrace`: Trace, `explore`: Explore.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState, `replay`: Replay.Subject._OwnedState, `judge`: TemporalJudge.Subject._OwnedState) {
+        public let `explore`: SwiftTLA._CheckedSubject<Explore>._OwnedState
+        public let `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState
+        public let `replay`: SwiftTLA._CheckedSubject<Replay>._OwnedState
+        public let `judge`: SwiftTLA._CheckedSubject<TemporalJudge>._OwnedState
+        public init(`claim`: SwiftTLA.TLAValue.IntegerLiteralType, `acceptsFinite`: [Bool], `checksMoves`: SwiftTLA.TLAValue.BooleanLiteralType, `boundaryVisit`: [Int], `boundarySource`: [Int], `visits`: SwiftTLA.TLAValue.IntegerLiteralType, `projected`: [Int], `graph`: StateGraph, `tracing`: SwiftTLA.TLAValue.IntegerLiteralType, `leadTrace`: Trace, `temporalStatus`: TemporalStatus, `temporalTrace`: Trace, `explore`: SwiftTLA._CheckedSubject<Explore>._OwnedState, `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState, `replay`: SwiftTLA._CheckedSubject<Replay>._OwnedState, `judge`: SwiftTLA._CheckedSubject<TemporalJudge>._OwnedState) {
             self.`claim` = `claim`
             self.`acceptsFinite` = `acceptsFinite`
             self.`checksMoves` = `checksMoves`
@@ -2838,9 +2838,9 @@ struct Checker {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Checker.Subject.Property
+        fileprivate let _property: Checker.Interleaving.Property
         fileprivate let _read: @Sendable (Checker) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Checker.Subject.Property, read: @escaping @Sendable (Checker) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: Checker.Interleaving.Property, read: @escaping @Sendable (Checker) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2877,7 +2877,7 @@ struct Checker {
         }
         public typealias _OwnedState = Checker.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(claim: _model.claim, acceptsFinite: _model.acceptsFinite, checksMoves: _model.checksMoves, boundaryVisit: _model.boundaryVisit, boundarySource: _model.boundarySource, visits: _model.visits, projected: _model.projected, graph: _model.graph, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalStatus: _model.temporalStatus, temporalTrace: _model.temporalTrace, explore: Explore.Subject._ownedState(_model._explore), paths: PathSearch.Subject._ownedState(_model._paths), replay: Replay.Subject._ownedState(_model._replay), judge: TemporalJudge.Subject._ownedState(_model._judge))
+            _OwnedState(claim: _model.claim, acceptsFinite: _model.acceptsFinite, checksMoves: _model.checksMoves, boundaryVisit: _model.boundaryVisit, boundarySource: _model.boundarySource, visits: _model.visits, projected: _model.projected, graph: _model.graph, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalStatus: _model.temporalStatus, temporalTrace: _model.temporalTrace, explore: SwiftTLA._CheckedSubject<Explore>._ownedState(_model._explore), paths: SwiftTLA._CheckedSubject<PathSearch>._ownedState(_model._paths), replay: SwiftTLA._CheckedSubject<Replay>._ownedState(_model._replay), judge: SwiftTLA._CheckedSubject<TemporalJudge>._ownedState(_model._judge))
         }
 
         public typealias _Invariant = Checker.Invariant
@@ -3200,10 +3200,10 @@ struct Checker {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(Checker.Action)
-        case `_inside_explore`(Explore.Subject.Action)
-        case `_inside_paths`(PathSearch.Subject.Action)
-        case `_inside_replay`(Replay.Subject.Action)
-        case `_inside_judge`(TemporalJudge.Subject.Action)
+        case `_inside_explore`(SwiftTLA._CheckedSubject<Explore>.Action)
+        case `_inside_paths`(SwiftTLA._CheckedSubject<PathSearch>.Action)
+        case `_inside_replay`(SwiftTLA._CheckedSubject<Replay>.Action)
+        case `_inside_judge`(SwiftTLA._CheckedSubject<TemporalJudge>.Action)
         case `_input_scopes`(Checker.Action)
         public static var `scopes`: Checker._SystemCall_scopes<Action> {
             SystemActions().`scopes`._value
@@ -3880,10 +3880,10 @@ struct Checker {
             case `confirmationMatchesGraph`
         case `receiptBoundToAnArrival`
         case `temporalOrder`
-        case `explore`(Explore.Subject.Property)
-        case `paths`(PathSearch.Subject.Property)
-        case `replay`(Replay.Subject.Property)
-        case `judge`(TemporalJudge.Subject.Property)
+        case `explore`(SwiftTLA._CheckedSubject<Explore>.Property)
+        case `paths`(SwiftTLA._CheckedSubject<PathSearch>.Property)
+        case `replay`(SwiftTLA._CheckedSubject<Replay>.Property)
+        case `judge`(SwiftTLA._CheckedSubject<TemporalJudge>.Property)
 
             public static var allCases: [Property] {
                 [.`confirmationMatchesGraph`, .`receiptBoundToAnArrival`, .`temporalOrder`] + _SwiftTLASystem.memberProperties
@@ -3911,7 +3911,7 @@ struct Checker {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(Explore.Subject.self, role: "explore",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<Explore>.self, role: "explore",
                 configuration: { _configuration in
                     Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`)
                 },
@@ -3923,7 +3923,7 @@ struct Checker {
                     return memberAction
                 },
                 property: Property.`explore`),
-            SwiftTLA.SystemMember(PathSearch.Subject.self, role: "paths",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<PathSearch>.self, role: "paths",
 
                 action: Action.`_inside_paths`,
                 memberAction: { action in
@@ -3933,7 +3933,7 @@ struct Checker {
                     return memberAction
                 },
                 property: Property.`paths`),
-            SwiftTLA.SystemMember(Replay.Subject.self, role: "replay",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<Replay>.self, role: "replay",
 
                 action: Action.`_inside_replay`,
                 memberAction: { action in
@@ -3943,7 +3943,7 @@ struct Checker {
                     return memberAction
                 },
                 property: Property.`replay`),
-            SwiftTLA.SystemMember(TemporalJudge.Subject.self, role: "judge",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<TemporalJudge>.self, role: "judge",
 
                 action: Action.`_inside_judge`,
                 memberAction: { action in
@@ -3982,25 +3982,25 @@ struct Checker {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 3, TemporalJudge.Subject.self,
+            SwiftTLA.SystemHandler(from: 3, SwiftTLA._CheckedSubject<TemporalJudge>.self,
                 method: "analyzed", location: .init(file: "Checker.swift", line: 211, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`analyzed`(_output))
                 },
                 dropping: []),
-            SwiftTLA.SystemHandler(from: 0, Explore.Subject.self,
+            SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<Explore>.self,
                 method: "explored", location: .init(file: "Checker.swift", line: 271, column: 5, endLine: 293, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`explored`(_output))
                 },
                 dropping: []),
-            SwiftTLA.SystemHandler(from: 1, PathSearch.Subject.self,
+            SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<PathSearch>.self,
                 method: "found", location: .init(file: "Checker.swift", line: 415, column: 5, endLine: 422, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`found`(_output))
                 },
                 dropping: []),
-            SwiftTLA.SystemHandler(from: 2, Replay.Subject.self,
+            SwiftTLA.SystemHandler(from: 2, SwiftTLA._CheckedSubject<Replay>.self,
                 method: "replayed", location: .init(file: "Checker.swift", line: 424, column: 5, endLine: 444, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`replayed`(_output))
@@ -4093,10 +4093,10 @@ struct Checker {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Checker {
         var _system = try _models._root(as: Model.self)
-        _system.`_explore` = try _models.model(0, as: Explore.Subject.self)
-        _system.`_paths` = try _models.model(1, as: PathSearch.Subject.self)
-        _system.`_replay` = try _models.model(2, as: Replay.Subject.self)
-        _system.`_judge` = try _models.model(3, as: TemporalJudge.Subject.self)
+        _system.`_explore` = try _models.model(0, as: SwiftTLA._CheckedSubject<Explore>.self)
+        _system.`_paths` = try _models.model(1, as: SwiftTLA._CheckedSubject<PathSearch>.self)
+        _system.`_replay` = try _models.model(2, as: SwiftTLA._CheckedSubject<Replay>.self)
+        _system.`_judge` = try _models.model(3, as: SwiftTLA._CheckedSubject<TemporalJudge>.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -4105,13 +4105,13 @@ struct Checker {
 
         public static func bindCaller<Caller>(_ _model: inout Checker, id _id: SwiftTLA.MemberID<Caller>) {
         _model.`_explore`._swiftTLAStartCopy()
-        Explore.Subject._bindCaller(&_model.`_explore`, id: _id)
+        Explore._checkerSubject._bindCaller(&_model.`_explore`, id: _id)
         _model.`_paths`._swiftTLAStartCopy()
-        PathSearch.Subject._bindCaller(&_model.`_paths`, id: _id)
+        PathSearch._checkerSubject._bindCaller(&_model.`_paths`, id: _id)
         _model.`_replay`._swiftTLAStartCopy()
-        Replay.Subject._bindCaller(&_model.`_replay`, id: _id)
+        Replay._checkerSubject._bindCaller(&_model.`_replay`, id: _id)
         _model.`_judge`._swiftTLAStartCopy()
-        TemporalJudge.Subject._bindCaller(&_model.`_judge`, id: _id)
+        TemporalJudge._checkerSubject._bindCaller(&_model.`_judge`, id: _id)
         }
 
         public static func _said(_ _model: inout Checker) -> [SwiftTLA.TransitionEffectObservation] {
@@ -4131,10 +4131,10 @@ struct Checker {
 
         public static func store(_ _model: Checker, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: Explore.Subject.self, _model.`_explore`),
-                try _models.stored(1, as: PathSearch.Subject.self, _model.`_paths`),
-                try _models.stored(2, as: Replay.Subject.self, _model.`_replay`),
-                try _models.stored(3, as: TemporalJudge.Subject.self, _model.`_judge`)]
+            [try _models.stored(0, as: SwiftTLA._CheckedSubject<Explore>.self, _model.`_explore`),
+                try _models.stored(1, as: SwiftTLA._CheckedSubject<PathSearch>.self, _model.`_paths`),
+                try _models.stored(2, as: SwiftTLA._CheckedSubject<Replay>.self, _model.`_replay`),
+                try _models.stored(3, as: SwiftTLA._CheckedSubject<TemporalJudge>.self, _model.`_judge`)]
         }
     }
 
@@ -4930,7 +4930,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("3bdb942809aa8ab318e81ad136968e19bb0d62d4910d935cf52249aa9b51c2ba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("45ceb53bbee83b70ae1fe68a685f559b450a75a3ab8679ae0efaf0b919a25b73", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

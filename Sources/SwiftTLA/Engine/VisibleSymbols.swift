@@ -2032,9 +2032,9 @@ package struct VisibleSymbols {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: VisibleSymbols.Subject.Property
+        fileprivate let _property: VisibleSymbols.Property
         fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: VisibleSymbols.Subject.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: VisibleSymbols.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2065,9 +2065,9 @@ package struct VisibleSymbols {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: VisibleSymbols.Subject.Property
+        fileprivate let _property: VisibleSymbols.Property
 
-        private init(_ property: VisibleSymbols.Subject.Property) {
+        private init(_ property: VisibleSymbols.Property) {
             self._property = property
 
         }
@@ -2333,7 +2333,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("5297b518340e8a1fb5ccf3b3ae775b62de7b8ce3a39ab5f25053bb6511dbad3b", _build, [])
+        return ("ce94efeb76e3cee45b50fa6f47f586e418cda938150cc8c448d5a2594b4b7d8a", _build, [])
     }
 
     @_documentation(visibility: internal)

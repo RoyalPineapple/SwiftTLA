@@ -1866,9 +1866,9 @@ package struct StronglyConnectedComponents {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: StronglyConnectedComponents.Subject.Property
+        fileprivate let _property: StronglyConnectedComponents.Property
         fileprivate let _read: @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: StronglyConnectedComponents.Subject.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: StronglyConnectedComponents.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1939,9 +1939,9 @@ package struct StronglyConnectedComponents {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: StronglyConnectedComponents.Subject.Property
+        fileprivate let _property: StronglyConnectedComponents.Property
 
-        private init(_ property: StronglyConnectedComponents.Subject.Property) {
+        private init(_ property: StronglyConnectedComponents.Property) {
             self._property = property
 
         }
@@ -2146,7 +2146,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("736f8555f732c5b8e72c5764e98fbdc848fd90272657feec0812b3a609029e3e", _build, [])
+        return ("6b74a9c792c9b822500fe1b02ac457fedc345bd3a128437e83d03d1758487ae4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1020,7 +1020,7 @@ struct LassoSearch {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_cycles: try _parts.model(0, as: FairCycleSearch.Subject.self), _paths: try _parts.model(1, as: PathSearch.Subject.self))
+        let _members = _SwiftTLAInitialMembers(_cycles: try _parts.model(0, as: FairCycleSearch._checkerSubject), _paths: try _parts.model(1, as: PathSearch._checkerSubject))
         return try _holderStarts(configuration: .init()) { _ in
             _members
         }
@@ -1515,9 +1515,9 @@ struct LassoSearch {
         public let `loop`: [Int]
         public let `loopMoves`: [Int]
         public let `best`: Trace
-        public let `cycles`: FairCycleSearch.Subject._OwnedState
-        public let `paths`: PathSearch.Subject._OwnedState
-        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [Int], `actionRanks`: [Int], `region`: LassoRegion, `groups`: [Set<Int>], `group`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [Int], `eligible`: Set<Int>, `layer`: SwiftTLA.TLAValue.IntegerLiteralType, `nearest`: Set<Int>, `required`: [Bool], `offsets`: [Int], `targets`: [Int], `moves`: [Int], `takes`: [Bool], `root`: SwiftTLA.TLAValue.IntegerLiteralType, `starts`: [Int], `start`: SwiftTLA.TLAValue.IntegerLiteralType, `triggers`: [Int], `trigger`: SwiftTLA.TLAValue.IntegerLiteralType, `first`: Trace, `loop`: [Int], `loopMoves`: [Int], `best`: Trace, `cycles`: FairCycleSearch.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState) {
+        public let `cycles`: SwiftTLA._CheckedSubject<FairCycleSearch>._OwnedState
+        public let `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState
+        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [Int], `actionRanks`: [Int], `region`: LassoRegion, `groups`: [Set<Int>], `group`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [Int], `eligible`: Set<Int>, `layer`: SwiftTLA.TLAValue.IntegerLiteralType, `nearest`: Set<Int>, `required`: [Bool], `offsets`: [Int], `targets`: [Int], `moves`: [Int], `takes`: [Bool], `root`: SwiftTLA.TLAValue.IntegerLiteralType, `starts`: [Int], `start`: SwiftTLA.TLAValue.IntegerLiteralType, `triggers`: [Int], `trigger`: SwiftTLA.TLAValue.IntegerLiteralType, `first`: Trace, `loop`: [Int], `loopMoves`: [Int], `best`: Trace, `cycles`: SwiftTLA._CheckedSubject<FairCycleSearch>._OwnedState, `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState) {
             self.`phase` = `phase`
             self.`graph` = `graph`
             self.`fairness` = `fairness`
@@ -1579,14 +1579,14 @@ struct LassoSearch {
         self.`_swiftTLAState_loop` = _state.loop
         self.`_swiftTLAState_loopMoves` = _state.loopMoves
         self.`_swiftTLAState_best` = _state.best
-        self._cycles = FairCycleSearch.Subject._ownedModel(_state.`cycles`)
-        self._paths = PathSearch.Subject._ownedModel(_state.`paths`)
+        self._cycles = SwiftTLA._CheckedSubject<FairCycleSearch>._ownedModel(_state.`cycles`)
+        self._paths = SwiftTLA._CheckedSubject<PathSearch>._ownedModel(_state.`paths`)
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: LassoSearch.Subject.Property
+        fileprivate let _property: LassoSearch.Interleaving.Property
         fileprivate let _read: @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: LassoSearch.Subject.Property, read: @escaping @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: LassoSearch.Interleaving.Property, read: @escaping @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1607,7 +1607,7 @@ struct LassoSearch {
         }
         public typealias _OwnedState = LassoSearch.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best, cycles: FairCycleSearch.Subject._ownedState(_model._cycles), paths: PathSearch.Subject._ownedState(_model._paths))
+            _OwnedState(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best, cycles: SwiftTLA._CheckedSubject<FairCycleSearch>._ownedState(_model._cycles), paths: SwiftTLA._CheckedSubject<PathSearch>._ownedState(_model._paths))
         }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
             Model(_swiftTLAOwned: state)
@@ -1756,8 +1756,8 @@ struct LassoSearch {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(LassoSearch.Action)
-        case `_inside_cycles`(FairCycleSearch.Subject.Action)
-        case `_inside_paths`(PathSearch.Subject.Action)
+        case `_inside_cycles`(SwiftTLA._CheckedSubject<FairCycleSearch>.Action)
+        case `_inside_paths`(SwiftTLA._CheckedSubject<PathSearch>.Action)
         case `_input_find`(LassoSearch.Action)
         public static var `find`: LassoSearch._SystemCall_find<Action> {
             SystemActions().`find`._value
@@ -1829,8 +1829,8 @@ struct LassoSearch {
         public enum Property: Hashable, CaseIterable, Sendable {
             case `witnessCloses`
         case `answers`
-        case `cycles`(FairCycleSearch.Subject.Property)
-        case `paths`(PathSearch.Subject.Property)
+        case `cycles`(SwiftTLA._CheckedSubject<FairCycleSearch>.Property)
+        case `paths`(SwiftTLA._CheckedSubject<PathSearch>.Property)
 
             public static var allCases: [Property] {
                 [.`witnessCloses`, .`answers`] + _SwiftTLASystem.memberProperties
@@ -1852,7 +1852,7 @@ struct LassoSearch {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(FairCycleSearch.Subject.self, role: "cycles",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<FairCycleSearch>.self, role: "cycles",
 
                 action: Action.`_inside_cycles`,
                 memberAction: { action in
@@ -1862,7 +1862,7 @@ struct LassoSearch {
                     return memberAction
                 },
                 property: Property.`cycles`),
-            SwiftTLA.SystemMember(PathSearch.Subject.self, role: "paths",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<PathSearch>.self, role: "paths",
 
                 action: Action.`_inside_paths`,
                 memberAction: { action in
@@ -1912,13 +1912,13 @@ struct LassoSearch {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 0, FairCycleSearch.Subject.self,
+            SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<FairCycleSearch>.self,
                 method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`answered`(_output))
                 },
                 dropping: []),
-            SwiftTLA.SystemHandler(from: 1, PathSearch.Subject.self,
+            SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<PathSearch>.self,
                 method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`received`(_output))
@@ -1959,8 +1959,8 @@ struct LassoSearch {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> LassoSearch {
         var _system = try _models._root(as: Model.self)
-        _system.`_cycles` = try _models.model(0, as: FairCycleSearch.Subject.self)
-        _system.`_paths` = try _models.model(1, as: PathSearch.Subject.self)
+        _system.`_cycles` = try _models.model(0, as: SwiftTLA._CheckedSubject<FairCycleSearch>.self)
+        _system.`_paths` = try _models.model(1, as: SwiftTLA._CheckedSubject<PathSearch>.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1969,9 +1969,9 @@ struct LassoSearch {
 
         public static func bindCaller<Caller>(_ _model: inout LassoSearch, id _id: SwiftTLA.MemberID<Caller>) {
         _model.`_cycles`._swiftTLAStartCopy()
-        FairCycleSearch.Subject._bindCaller(&_model.`_cycles`, id: _id)
+        FairCycleSearch._checkerSubject._bindCaller(&_model.`_cycles`, id: _id)
         _model.`_paths`._swiftTLAStartCopy()
-        PathSearch.Subject._bindCaller(&_model.`_paths`, id: _id)
+        PathSearch._checkerSubject._bindCaller(&_model.`_paths`, id: _id)
         }
 
         public static func _said(_ _model: inout LassoSearch) -> [SwiftTLA.TransitionEffectObservation] {
@@ -1991,8 +1991,8 @@ struct LassoSearch {
 
         public static func store(_ _model: LassoSearch, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: FairCycleSearch.Subject.self, _model.`_cycles`),
-                try _models.stored(1, as: PathSearch.Subject.self, _model.`_paths`)]
+            [try _models.stored(0, as: SwiftTLA._CheckedSubject<FairCycleSearch>.self, _model.`_cycles`),
+                try _models.stored(1, as: SwiftTLA._CheckedSubject<PathSearch>.self, _model.`_paths`)]
         }
     }
 
@@ -2492,7 +2492,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("f52423814eec0d4759e6635bcc51456cbed30b0c30e14a34cca9cb0fede8e602", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("5c209672ddb6fee117726146cd1a30d08378f7c48b9ceadd843da78ca6f86a8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

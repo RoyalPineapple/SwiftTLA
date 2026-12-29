@@ -1508,9 +1508,9 @@ package struct FiniteDomainOperations {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: FiniteDomainOperations.Subject.Property
+        fileprivate let _property: FiniteDomainOperations.Property
         fileprivate let _read: @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: FiniteDomainOperations.Subject.Property, read: @escaping @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: FiniteDomainOperations.Property, read: @escaping @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1739,7 +1739,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("c2febb9beefc261146db024f7f1411918197581a813dff5fe2b2890299ad5727", _build, [])
+        return ("d8d0946cb4bfe44be3430607acdb0f324d94b5de5a04b23f41e587a71ab711cb", _build, [])
     }
 
     @_documentation(visibility: internal)

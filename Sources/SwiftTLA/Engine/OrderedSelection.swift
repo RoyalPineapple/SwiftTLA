@@ -931,9 +931,9 @@ package struct OrderedSelection {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: OrderedSelection.Subject.Property
+        fileprivate let _property: OrderedSelection.Property
         fileprivate let _read: @Sendable (OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: OrderedSelection.Subject.Property, read: @escaping @Sendable (OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: OrderedSelection.Property, read: @escaping @Sendable (OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1106,7 +1106,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("84c5603ff39559269261fd8a485c474ec87e0188c202bbc53d1a89c10060a979", _build, [])
+        return ("c4f9edd6ebaea95db41cb2a95c2592caeb9766f8263b60411f65859051e1a5dc", _build, [])
     }
 
     @_documentation(visibility: internal)

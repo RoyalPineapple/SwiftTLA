@@ -1299,9 +1299,9 @@ package struct ChoiceEnumeration {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ChoiceEnumeration.Subject.Property
+        fileprivate let _property: ChoiceEnumeration.Property
         fileprivate let _read: @Sendable (ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ChoiceEnumeration.Subject.Property, read: @escaping @Sendable (ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ChoiceEnumeration.Property, read: @escaping @Sendable (ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1526,7 +1526,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("16adbdd5fbfe0ddf639635e9a80c9dcaf0a70eb4f6371c87f35ab82b01185738", _build, [])
+        return ("b0360deefbea560cdd9490f00271fc96edf0675c9ea5c0fa9b185d4996a09908", _build, [])
     }
 
     @_documentation(visibility: internal)

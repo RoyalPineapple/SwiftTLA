@@ -1247,9 +1247,9 @@ public struct LeasePool {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: LeasePool.Subject.Property
+        fileprivate let _property: LeasePool.Property
         fileprivate let _read: @Sendable (LeasePool) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: LeasePool.Subject.Property, read: @escaping @Sendable (LeasePool) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: LeasePool.Property, read: @escaping @Sendable (LeasePool) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1493,7 +1493,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("07a821c038fccacd8e0c8efcd85f0366801f58739ac8cdd055627163d7c9a7c2", _build, [])
+        return ("84947e59b64a5092c2a050f5c141151a578e0c7807b95c853864d0b38684fc80", _build, [])
     }
 
     @_documentation(visibility: internal)

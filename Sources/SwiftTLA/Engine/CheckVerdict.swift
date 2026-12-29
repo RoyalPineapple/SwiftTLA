@@ -1943,9 +1943,9 @@ package struct CheckVerdict {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: CheckVerdict.Subject.Property
+        fileprivate let _property: CheckVerdict.Property
         fileprivate let _read: @Sendable (CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: CheckVerdict.Subject.Property, read: @escaping @Sendable (CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: CheckVerdict.Property, read: @escaping @Sendable (CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2272,7 +2272,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("727eaccd72181cb2873a78b40f4ca18023d81c2e76f5849b8c2000f6045936c9", _build, [])
+        return ("954e1d5bab8042144dc907ad839a67770f0984821ff3d77baa7b563e1e578a2b", _build, [])
     }
 
     @_documentation(visibility: internal)

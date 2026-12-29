@@ -1933,9 +1933,9 @@ package struct ReplayControl {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ReplayControl.Subject.Property
+        fileprivate let _property: ReplayControl.Property
         fileprivate let _read: @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ReplayControl.Subject.Property, read: @escaping @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ReplayControl.Property, read: @escaping @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2270,7 +2270,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c3eb868d9d793af417fa48d68eb94c108446eec05a86e028451474654d60379b", _build, [])
+        return ("7597dd75e6586807a8598c6e136c9fe8e970efb5c196ee48e30a88d3ae64b170", _build, [])
     }
 
     @_documentation(visibility: internal)

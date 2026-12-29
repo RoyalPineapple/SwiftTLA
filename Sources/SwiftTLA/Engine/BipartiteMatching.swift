@@ -1914,9 +1914,9 @@ struct BipartiteMatching {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: BipartiteMatching.Subject.Property
+        fileprivate let _property: BipartiteMatching.Property
         fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: BipartiteMatching.Subject.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: BipartiteMatching.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1952,9 +1952,9 @@ struct BipartiteMatching {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: BipartiteMatching.Subject.Property
+        fileprivate let _property: BipartiteMatching.Property
 
-        private init(_ property: BipartiteMatching.Subject.Property) {
+        private init(_ property: BipartiteMatching.Property) {
             self._property = property
 
         }
@@ -2172,7 +2172,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("bbc809a3a6870240807924029c7183c0763e29ade4763ebbc352beca32af9a5c", _build, [])
+        return ("a209082cac73f760232611622b3083dbbfa8d977b98138b2105691d42a5483a3", _build, [])
     }
 
     @_documentation(visibility: internal)

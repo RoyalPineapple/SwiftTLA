@@ -3095,9 +3095,9 @@ struct SystemScheduling {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: SystemScheduling.Subject.Property
+        fileprivate let _property: SystemScheduling.Property
         fileprivate let _read: @Sendable (SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: SystemScheduling.Subject.Property, read: @escaping @Sendable (SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SystemScheduling.Property, read: @escaping @Sendable (SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -3465,7 +3465,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("85f071666b3c794e6d8a564f51ac1b412c30bc02bb29f92dea8a285ff04e1e36", _build, [])
+        return ("537a58a102989c2962f866da85e9e73ec28978ca817a6d5dcb229dfa8bf8d977", _build, [])
     }
 
     @_documentation(visibility: internal)

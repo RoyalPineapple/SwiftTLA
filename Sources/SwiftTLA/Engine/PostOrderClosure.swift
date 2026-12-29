@@ -1881,9 +1881,9 @@ package struct PostOrderClosure {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: PostOrderClosure.Subject.Property
+        fileprivate let _property: PostOrderClosure.Property
         fileprivate let _read: @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: PostOrderClosure.Subject.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: PostOrderClosure.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1924,9 +1924,9 @@ package struct PostOrderClosure {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: PostOrderClosure.Subject.Property
+        fileprivate let _property: PostOrderClosure.Property
 
-        private init(_ property: PostOrderClosure.Subject.Property) {
+        private init(_ property: PostOrderClosure.Property) {
             self._property = property
 
         }
@@ -2154,7 +2154,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("2085b37abf58f17c3ccae78763749e16cf10b2103b976358f01d48ba7bc1bbd3", _build, [])
+        return ("33c09dd2b12cac0d9a5acc41cdffe5e2f9439aea2a523eff38821202d587768e", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2969,9 +2969,9 @@ struct FairCycleSearch {
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: FairCycleSearch.Subject.Property
+        fileprivate let _property: FairCycleSearch.Property
         fileprivate let _read: @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: FairCycleSearch.Subject.Property, read: @escaping @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: FairCycleSearch.Property, read: @escaping @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -3042,9 +3042,9 @@ struct FairCycleSearch {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: FairCycleSearch.Subject.Property
+        fileprivate let _property: FairCycleSearch.Property
 
-        private init(_ property: FairCycleSearch.Subject.Property) {
+        private init(_ property: FairCycleSearch.Property) {
             self._property = property
 
         }
@@ -3419,7 +3419,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("0cd9f3a774e38c4072637de4713d2023ba4e60ed7d210b9051e162dbba2158ed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1f11cdf6f51b3b5c0125aac1e9918ba40dc99c0f4d763a56e79e5126c32ca377", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

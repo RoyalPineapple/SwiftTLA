@@ -2362,9 +2362,9 @@ package struct ValueNumbering {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ValueNumbering.Subject.Property
+        fileprivate let _property: ValueNumbering.Property
         fileprivate let _read: @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ValueNumbering.Subject.Property, read: @escaping @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ValueNumbering.Property, read: @escaping @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2405,9 +2405,9 @@ package struct ValueNumbering {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: ValueNumbering.Subject.Property
+        fileprivate let _property: ValueNumbering.Property
 
-        private init(_ property: ValueNumbering.Subject.Property) {
+        private init(_ property: ValueNumbering.Property) {
             self._property = property
 
         }
@@ -2665,7 +2665,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("3e2be4bca541f8838e88b73c5bd5dfba2676e11d882082160a667b8a4395573f", _build, [])
+        return ("cd90841d30374a29bec9e9cebd7a69c61384c42845e0f395f232c94624b97035", _build, [])
     }
 
     @_documentation(visibility: internal)

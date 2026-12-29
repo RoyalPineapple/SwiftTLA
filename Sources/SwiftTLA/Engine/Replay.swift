@@ -1209,9 +1209,9 @@ struct Replay {
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Replay.Subject.Property
+        fileprivate let _property: Replay.Property
         fileprivate let _read: @Sendable (Replay) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Replay.Subject.Property, read: @escaping @Sendable (Replay) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: Replay.Property, read: @escaping @Sendable (Replay) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1402,7 +1402,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("75c3687441894eb32e553e4008c9b66dd65a599cc4ece7ac9b33455a56809d24", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("14546345effa5ead5728632e4d508ebf516d89bdb7b603cc3ca8086c6bfe8148", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

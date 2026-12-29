@@ -1270,9 +1270,9 @@ package struct OutcomeDispatch {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: OutcomeDispatch.Subject.Property
+        fileprivate let _property: OutcomeDispatch.Property
         fileprivate let _read: @Sendable (OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: OutcomeDispatch.Subject.Property, read: @escaping @Sendable (OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: OutcomeDispatch.Property, read: @escaping @Sendable (OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1485,7 +1485,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("dcdec3a36e49bb6d2817e2eaabca601e407db140d57d89c863f68b983b7a98cc", _build, [])
+        return ("2db93fdeaed119238f9ff3ac74400e6e1a0727484e88958c36daf1064dc71913", _build, [])
     }
 
     @_documentation(visibility: internal)

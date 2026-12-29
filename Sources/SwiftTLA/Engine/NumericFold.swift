@@ -1411,9 +1411,9 @@ package struct NumericFold {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: NumericFold.Subject.Property
+        fileprivate let _property: NumericFold.Property
         fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: NumericFold.Subject.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: NumericFold.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1439,9 +1439,9 @@ package struct NumericFold {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: NumericFold.Subject.Property
+        fileprivate let _property: NumericFold.Property
 
-        private init(_ property: NumericFold.Subject.Property) {
+        private init(_ property: NumericFold.Property) {
             self._property = property
 
         }
@@ -1620,7 +1620,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("9f2c6a6261e6ac9ac255bd36d71d9f5a26e9f9cc5427509d33b71c662105ecbc", _build, [])
+        return ("9ff7d23f4a2dc0ddfa42def7d70bfeaf66636dd017585c5b84de1a87c36668ea", _build, [])
     }
 
     @_documentation(visibility: internal)

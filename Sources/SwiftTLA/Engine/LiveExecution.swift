@@ -1391,9 +1391,9 @@ package struct LiveExecution {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: LiveExecution.Subject.Property
+        fileprivate let _property: LiveExecution.Property
         fileprivate let _read: @Sendable (LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: LiveExecution.Subject.Property, read: @escaping @Sendable (LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: LiveExecution.Property, read: @escaping @Sendable (LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1622,7 +1622,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("218558e75b58ded6d19795b7ea41ba12be9e30ab89f320209fefa1886b35bba4", _build, [])
+        return ("f0cdc1d9a8b3d1a75dbf4a25b2acbfc79607e40d66155832ea472611a35a723b", _build, [])
     }
 
     @_documentation(visibility: internal)

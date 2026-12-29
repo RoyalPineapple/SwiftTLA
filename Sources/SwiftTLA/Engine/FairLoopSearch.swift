@@ -565,7 +565,7 @@ struct FairLoopSearch {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_splitter: try _parts.model(0, as: TarjanSplitter.Subject.self), _judge: try _parts.model(1, as: GroupJudge.Subject.self))
+        let _members = _SwiftTLAInitialMembers(_splitter: try _parts.model(0, as: TarjanSplitter._checkerSubject), _judge: try _parts.model(1, as: GroupJudge._checkerSubject))
         return try _holderStarts(configuration: .init()) { _ in
             _members
         }
@@ -928,9 +928,9 @@ struct FairLoopSearch {
         public let `retry`: Set<Int>
         public let `fair`: [Set<Int>]
         public let `rejected`: [Set<Int>]
-        public let `splitter`: TarjanSplitter.Subject._OwnedState
-        public let `judge`: GroupJudge.Subject._OwnedState
-        public init(`searching`: SwiftTLA.TLAValue.BooleanLiteralType, `graph`: StateGraph, `fairness`: Fairness, `meeting`: [Bool], `waiting`: [Set<Int>], `retry`: Set<Int>, `fair`: [Set<Int>], `rejected`: [Set<Int>], `splitter`: TarjanSplitter.Subject._OwnedState, `judge`: GroupJudge.Subject._OwnedState) {
+        public let `splitter`: SwiftTLA._CheckedSubject<TarjanSplitter>._OwnedState
+        public let `judge`: SwiftTLA._CheckedSubject<GroupJudge>._OwnedState
+        public init(`searching`: SwiftTLA.TLAValue.BooleanLiteralType, `graph`: StateGraph, `fairness`: Fairness, `meeting`: [Bool], `waiting`: [Set<Int>], `retry`: Set<Int>, `fair`: [Set<Int>], `rejected`: [Set<Int>], `splitter`: SwiftTLA._CheckedSubject<TarjanSplitter>._OwnedState, `judge`: SwiftTLA._CheckedSubject<GroupJudge>._OwnedState) {
             self.`searching` = `searching`
             self.`graph` = `graph`
             self.`fairness` = `fairness`
@@ -956,14 +956,14 @@ struct FairLoopSearch {
         self.`_swiftTLAState_retry` = _state.retry
         self.`_swiftTLAState_fair` = _state.fair
         self.`_swiftTLAState_rejected` = _state.rejected
-        self._splitter = TarjanSplitter.Subject._ownedModel(_state.`splitter`)
-        self._judge = GroupJudge.Subject._ownedModel(_state.`judge`)
+        self._splitter = SwiftTLA._CheckedSubject<TarjanSplitter>._ownedModel(_state.`splitter`)
+        self._judge = SwiftTLA._CheckedSubject<GroupJudge>._ownedModel(_state.`judge`)
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: FairLoopSearch.Subject.Property
+        fileprivate let _property: FairLoopSearch.Interleaving.Property
         fileprivate let _read: @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: FairLoopSearch.Subject.Property, read: @escaping @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: FairLoopSearch.Interleaving.Property, read: @escaping @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -992,7 +992,7 @@ struct FairLoopSearch {
         }
         public typealias _OwnedState = FairLoopSearch.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(searching: _model.searching, graph: _model.graph, fairness: _model.fairness, meeting: _model.meeting, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected, splitter: TarjanSplitter.Subject._ownedState(_model._splitter), judge: GroupJudge.Subject._ownedState(_model._judge))
+            _OwnedState(searching: _model.searching, graph: _model.graph, fairness: _model.fairness, meeting: _model.meeting, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected, splitter: SwiftTLA._CheckedSubject<TarjanSplitter>._ownedState(_model._splitter), judge: SwiftTLA._CheckedSubject<GroupJudge>._ownedState(_model._judge))
         }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
             Model(_swiftTLAOwned: state)
@@ -1115,8 +1115,8 @@ struct FairLoopSearch {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(FairLoopSearch.Action)
-        case `_inside_splitter`(TarjanSplitter.Subject.Action)
-        case `_inside_judge`(GroupJudge.Subject.Action)
+        case `_inside_splitter`(SwiftTLA._CheckedSubject<TarjanSplitter>.Action)
+        case `_inside_judge`(SwiftTLA._CheckedSubject<GroupJudge>.Action)
         case `_input_search`(FairLoopSearch.Action)
         public static var `search`: FairLoopSearch._SystemCall_search<Action> {
             SystemActions().`search`._value
@@ -1173,8 +1173,8 @@ struct FairLoopSearch {
             case `fairGroupsAreFair`
         case `retriesShrink`
         case `finishes`
-        case `splitter`(TarjanSplitter.Subject.Property)
-        case `judge`(GroupJudge.Subject.Property)
+        case `splitter`(SwiftTLA._CheckedSubject<TarjanSplitter>.Property)
+        case `judge`(SwiftTLA._CheckedSubject<GroupJudge>.Property)
 
             public static var allCases: [Property] {
                 [.`fairGroupsAreFair`, .`retriesShrink`, .`finishes`] + _SwiftTLASystem.memberProperties
@@ -1196,7 +1196,7 @@ struct FairLoopSearch {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(TarjanSplitter.Subject.self, role: "splitter",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<TarjanSplitter>.self, role: "splitter",
 
                 action: Action.`_inside_splitter`,
                 memberAction: { action in
@@ -1206,7 +1206,7 @@ struct FairLoopSearch {
                     return memberAction
                 },
                 property: Property.`splitter`),
-            SwiftTLA.SystemMember(GroupJudge.Subject.self, role: "judge",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<GroupJudge>.self, role: "judge",
 
                 action: Action.`_inside_judge`,
                 memberAction: { action in
@@ -1256,13 +1256,13 @@ struct FairLoopSearch {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 0, TarjanSplitter.Subject.self,
+            SwiftTLA.SystemHandler(from: 0, SwiftTLA._CheckedSubject<TarjanSplitter>.self,
                 method: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
                 },
                 dropping: []),
-            SwiftTLA.SystemHandler(from: 1, GroupJudge.Subject.self,
+            SwiftTLA.SystemHandler(from: 1, SwiftTLA._CheckedSubject<GroupJudge>.self,
                 method: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`judgeSaid`(_output))
@@ -1305,8 +1305,8 @@ struct FairLoopSearch {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairLoopSearch {
         var _system = try _models._root(as: Model.self)
-        _system.`_splitter` = try _models.model(0, as: TarjanSplitter.Subject.self)
-        _system.`_judge` = try _models.model(1, as: GroupJudge.Subject.self)
+        _system.`_splitter` = try _models.model(0, as: SwiftTLA._CheckedSubject<TarjanSplitter>.self)
+        _system.`_judge` = try _models.model(1, as: SwiftTLA._CheckedSubject<GroupJudge>.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1315,9 +1315,9 @@ struct FairLoopSearch {
 
         public static func bindCaller<Caller>(_ _model: inout FairLoopSearch, id _id: SwiftTLA.MemberID<Caller>) {
         _model.`_splitter`._swiftTLAStartCopy()
-        TarjanSplitter.Subject._bindCaller(&_model.`_splitter`, id: _id)
+        TarjanSplitter._checkerSubject._bindCaller(&_model.`_splitter`, id: _id)
         _model.`_judge`._swiftTLAStartCopy()
-        GroupJudge.Subject._bindCaller(&_model.`_judge`, id: _id)
+        GroupJudge._checkerSubject._bindCaller(&_model.`_judge`, id: _id)
         }
 
         public static func _said(_ _model: inout FairLoopSearch) -> [SwiftTLA.TransitionEffectObservation] {
@@ -1337,8 +1337,8 @@ struct FairLoopSearch {
 
         public static func store(_ _model: FairLoopSearch, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: TarjanSplitter.Subject.self, _model.`_splitter`),
-                try _models.stored(1, as: GroupJudge.Subject.self, _model.`_judge`)]
+            [try _models.stored(0, as: SwiftTLA._CheckedSubject<TarjanSplitter>.self, _model.`_splitter`),
+                try _models.stored(1, as: SwiftTLA._CheckedSubject<GroupJudge>.self, _model.`_judge`)]
         }
     }
 
@@ -1668,7 +1668,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("dec1ade386d5fe316e36a32d4d1989f54c74caf9a95826659b4b019e791554a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("3b0d0b87e6a5bd84117441b88c14fc9383f12ac41f36b339bed44c683cab5e20", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

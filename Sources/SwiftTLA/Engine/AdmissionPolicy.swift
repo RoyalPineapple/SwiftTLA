@@ -1689,9 +1689,9 @@ package struct AdmissionPolicy {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: AdmissionPolicy.Subject.Property
+        fileprivate let _property: AdmissionPolicy.Property
         fileprivate let _read: @Sendable (AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: AdmissionPolicy.Subject.Property, read: @escaping @Sendable (AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: AdmissionPolicy.Property, read: @escaping @Sendable (AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2006,7 +2006,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("3215edf8e7f6886192a41d937a4104bdf0e1b5b757b81d471a2b0cd374f94de0", _build, [])
+        return ("91234bd04efdbe679678160ff632f58193f84ec9786b1cfb3b834897eb06e7f3", _build, [])
     }
 
     @_documentation(visibility: internal)

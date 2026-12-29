@@ -2032,9 +2032,9 @@ struct TarjanSplitter {
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: TarjanSplitter.Subject.Property
+        fileprivate let _property: TarjanSplitter.Property
         fileprivate let _read: @Sendable (TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: TarjanSplitter.Subject.Property, read: @escaping @Sendable (TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: TarjanSplitter.Property, read: @escaping @Sendable (TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2361,7 +2361,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("c9c73b66bd801c7b33b4d706d2f6eb792dd674871d9d5908968575e3a2b334f3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c5387fc52e513eb5e08c6478203283764b7185834ee520381d3ecb441f68f139", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

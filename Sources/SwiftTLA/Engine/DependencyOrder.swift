@@ -1855,9 +1855,9 @@ package struct DependencyOrder {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: DependencyOrder.Subject.Property
+        fileprivate let _property: DependencyOrder.Property
         fileprivate let _read: @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: DependencyOrder.Subject.Property, read: @escaping @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: DependencyOrder.Property, read: @escaping @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1898,9 +1898,9 @@ package struct DependencyOrder {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: DependencyOrder.Subject.Property
+        fileprivate let _property: DependencyOrder.Property
 
-        private init(_ property: DependencyOrder.Subject.Property) {
+        private init(_ property: DependencyOrder.Property) {
             self._property = property
 
         }
@@ -2116,7 +2116,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("fcca7126f95f88acd761943ca3a3f7da5ba37f0ece835a74e12cc19904967620", _build, [])
+        return ("5d0daacc5d18eea046a176c7cc0a51e4dd519e41f7c81dfece7fcf69b7f1b54a", _build, [])
     }
 
     @_documentation(visibility: internal)

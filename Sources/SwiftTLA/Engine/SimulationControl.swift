@@ -2828,9 +2828,9 @@ struct SimulationControl {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: SimulationControl.Subject.Property
+        fileprivate let _property: SimulationControl.Property
         fileprivate let _read: @Sendable (SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: SimulationControl.Subject.Property, read: @escaping @Sendable (SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: SimulationControl.Property, read: @escaping @Sendable (SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -3221,7 +3221,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("e5ca613994a07b6c0eabdf9c688adda3cec05fe7150dd66dc3e411a2ce6bc4e2", _build, [])
+        return ("d980ce1c71a7fa036aabc5755697039d7de32cd6d3c60fedd04c35022a9a78ab", _build, [])
     }
 
     @_documentation(visibility: internal)

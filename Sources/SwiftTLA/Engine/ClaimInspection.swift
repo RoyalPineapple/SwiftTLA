@@ -1412,9 +1412,9 @@ struct ClaimInspection {
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ClaimInspection.Subject.Property
+        fileprivate let _property: ClaimInspection.Property
         fileprivate let _read: @Sendable (ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ClaimInspection.Subject.Property, read: @escaping @Sendable (ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ClaimInspection.Property, read: @escaping @Sendable (ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1658,7 +1658,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("1d57633653633ba774f5c3941ff269a1bc1d1741e87a1e7cde6e6d0b7cde3c1b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("37ab33a7c1adbb215cdcc4652dd68a36185f21accb1d5eed97cab14e0847710d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1430,9 +1430,9 @@ package struct InsideRun {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: InsideRun.Subject.Property
+        fileprivate let _property: InsideRun.Property
         fileprivate let _read: @Sendable (InsideRun) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: InsideRun.Subject.Property, read: @escaping @Sendable (InsideRun) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: InsideRun.Property, read: @escaping @Sendable (InsideRun) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1645,7 +1645,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("042c7d47c27dcb3d8890c5c04e91118665504ef632bd8385792ec17c2c51d57e", _build, [])
+        return ("8a734355529ee43a19bd6b3db1166bbe77bcd4f85b1e6b50cf7f063ea2f0a916", _build, [])
     }
 
     @_documentation(visibility: internal)

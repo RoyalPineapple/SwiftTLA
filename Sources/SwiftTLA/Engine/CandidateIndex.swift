@@ -1530,9 +1530,9 @@ package struct CandidateIndex {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: CandidateIndex.Subject.Property
+        fileprivate let _property: CandidateIndex.Property
         fileprivate let _read: @Sendable (CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: CandidateIndex.Subject.Property, read: @escaping @Sendable (CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: CandidateIndex.Property, read: @escaping @Sendable (CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1773,7 +1773,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("185b6f3b27f33c1afa7fd85a50031493be1d3e1d2cb7992e351c75981f09d616", _build, [])
+        return ("3315e639f27dac5e1368bb3b106d60ad5c6a1a2f82ed9b9abf603ac4329fec56", _build, [])
     }
 
     @_documentation(visibility: internal)

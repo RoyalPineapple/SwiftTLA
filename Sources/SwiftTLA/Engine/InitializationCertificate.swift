@@ -1760,9 +1760,9 @@ package struct InitializationCertificate {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: InitializationCertificate.Subject.Property
+        fileprivate let _property: InitializationCertificate.Property
         fileprivate let _read: @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: InitializationCertificate.Subject.Property, read: @escaping @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: InitializationCertificate.Property, read: @escaping @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1793,9 +1793,9 @@ package struct InitializationCertificate {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: InitializationCertificate.Subject.Property
+        fileprivate let _property: InitializationCertificate.Property
 
-        private init(_ property: InitializationCertificate.Subject.Property) {
+        private init(_ property: InitializationCertificate.Property) {
             self._property = property
 
         }
@@ -1998,7 +1998,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("52ebc5a9089ea36f02db69793542fbca01be054be31d0966acb5fa4626e44a98", _build, [])
+        return ("dec69cbc23b9ac4ec1ab28e3573ff34ca67afc76d5908e4b7750106c6d368179", _build, [])
     }
 
     @_documentation(visibility: internal)

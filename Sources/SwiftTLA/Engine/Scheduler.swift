@@ -1258,9 +1258,9 @@ struct Scheduler {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Scheduler.Subject.Property
+        fileprivate let _property: Scheduler.Property
         fileprivate let _read: @Sendable (Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Scheduler.Subject.Property, read: @escaping @Sendable (Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: Scheduler.Property, read: @escaping @Sendable (Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1483,7 +1483,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f447009e662168422e4ba7f72d05ca2313b267923d4b7cd70a1debb0850fed26", _build, [])
+        return ("697777a1108e460a1464f7c3adcba21ffa43d8bf4c2ced1c3566249804cc04b8", _build, [])
     }
 
     @_documentation(visibility: internal)

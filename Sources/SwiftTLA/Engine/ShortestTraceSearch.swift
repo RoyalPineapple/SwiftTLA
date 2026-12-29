@@ -2312,9 +2312,9 @@ package struct ShortestTraceSearch {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ShortestTraceSearch.Subject.Property
+        fileprivate let _property: ShortestTraceSearch.Property
         fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ShortestTraceSearch.Subject.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ShortestTraceSearch.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2385,9 +2385,9 @@ package struct ShortestTraceSearch {
     }
 
     public struct CheckedInvariant: Sendable {
-        fileprivate let _property: ShortestTraceSearch.Subject.Property
+        fileprivate let _property: ShortestTraceSearch.Property
 
-        private init(_ property: ShortestTraceSearch.Subject.Property) {
+        private init(_ property: ShortestTraceSearch.Property) {
             self._property = property
 
         }
@@ -2640,7 +2640,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("bcda72a45966cdada0775c5bfe9dfb3e3efea23394cdbee2143d6b9b99382129", _build, [])
+        return ("ab2509d13bd9574d724c5d02ce61dc2094466c38072bdec04c8ce5c7d1a06fc4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -951,9 +951,9 @@ package struct GlobalFreezePolicy {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: GlobalFreezePolicy.Subject.Property
+        fileprivate let _property: GlobalFreezePolicy.Property
         fileprivate let _read: @Sendable (GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: GlobalFreezePolicy.Subject.Property, read: @escaping @Sendable (GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: GlobalFreezePolicy.Property, read: @escaping @Sendable (GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1166,7 +1166,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("b48d9dedbbc25af79f3debafbd2c879b81dd357bc567b323a2197aaa16201b37", _build, [])
+        return ("bab37a81c37913a1ef776acd13d3f27ba37cbe5c5351ae83faec12de7c7786f0", _build, [])
     }
 
     @_documentation(visibility: internal)

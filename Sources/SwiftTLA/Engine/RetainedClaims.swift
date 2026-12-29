@@ -588,7 +588,7 @@ struct RetainedClaims {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ProjectionReview.Subject.self))
+        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ProjectionReview._checkerSubject))
         return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
             _members
         }
@@ -827,8 +827,8 @@ struct RetainedClaims {
 
     public struct OwnedState {
         public let `published`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `review`: ProjectionReview.Subject._OwnedState
-        public init(`published`: SwiftTLA.TLAValue.BooleanLiteralType, `review`: ProjectionReview.Subject._OwnedState) {
+        public let `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState
+        public init(`published`: SwiftTLA.TLAValue.BooleanLiteralType, `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState) {
             self.`published` = `published`
             self.`review` = `review`
         }
@@ -836,9 +836,9 @@ struct RetainedClaims {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: RetainedClaims.Subject.Property
+        fileprivate let _property: RetainedClaims.Interleaving.Property
         fileprivate let _read: @Sendable (RetainedClaims) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: RetainedClaims.Subject.Property, read: @escaping @Sendable (RetainedClaims) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: RetainedClaims.Interleaving.Property, read: @escaping @Sendable (RetainedClaims) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -859,7 +859,7 @@ struct RetainedClaims {
         }
         public typealias _OwnedState = RetainedClaims.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(published: _model.published, review: ProjectionReview.Subject._ownedState(_model._review))
+            _OwnedState(published: _model.published, review: SwiftTLA._CheckedSubject<ProjectionReview>._ownedState(_model._review))
         }
 
         public typealias _Invariant = RetainedClaims.Invariant
@@ -986,7 +986,7 @@ struct RetainedClaims {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(RetainedClaims.Action)
-        case `_inside_review`(ProjectionReview.Subject.Action)
+        case `_inside_review`(SwiftTLA._CheckedSubject<ProjectionReview>.Action)
         case `_input_answerTransition`(RetainedClaims.Action)
         public static var `answerTransition`: RetainedClaims._SystemCall_answerTransition<Action> {
             SystemActions().`answerTransition`._value
@@ -1108,7 +1108,7 @@ struct RetainedClaims {
         public enum Property: Hashable, CaseIterable, Sendable {
             case `publishedOnlyAtAQuestionOrVerdict`
         case `answers`
-        case `review`(ProjectionReview.Subject.Property)
+        case `review`(SwiftTLA._CheckedSubject<ProjectionReview>.Property)
 
             public static var allCases: [Property] {
                 [.`publishedOnlyAtAQuestionOrVerdict`, .`answers`] + _SwiftTLASystem.memberProperties
@@ -1127,7 +1127,7 @@ struct RetainedClaims {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(ProjectionReview.Subject.self, role: "review",
+            SwiftTLA.SystemMember(SwiftTLA._CheckedSubject<ProjectionReview>.self, role: "review",
                 configuration: { _configuration in
                     ProjectionReview.Configuration(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`)
                 },
@@ -1192,7 +1192,7 @@ struct RetainedClaims {
         }
 
         /// Every effect of `review` is taken: by a method that handles its outputs, or as an output of the model's own.
-        private enum `_EveryEffectOf_review`: ProjectionReview.Subject.SystemEffects._EveryEffect {
+        private enum `_EveryEffectOf_review`: SwiftTLA._CheckedSubject<ProjectionReview>.SystemEffects._EveryEffect {
 
         }
 
@@ -1217,7 +1217,7 @@ struct RetainedClaims {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> RetainedClaims {
         var _system = try _models._root(as: Model.self)
-        _system.`_review` = try _models.model(0, as: ProjectionReview.Subject.self)
+        _system.`_review` = try _models.model(0, as: SwiftTLA._CheckedSubject<ProjectionReview>.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1226,7 +1226,7 @@ struct RetainedClaims {
 
         public static func bindCaller<Caller>(_ _model: inout RetainedClaims, id _id: SwiftTLA.MemberID<Caller>) {
         _model.`_review`._swiftTLAStartCopy()
-        ProjectionReview.Subject._bindCaller(&_model.`_review`, id: _id)
+        ProjectionReview._checkerSubject._bindCaller(&_model.`_review`, id: _id)
         }
 
         public static func _said(_ _model: inout RetainedClaims) -> [SwiftTLA.TransitionEffectObservation] {
@@ -1246,7 +1246,7 @@ struct RetainedClaims {
 
         public static func store(_ _model: RetainedClaims, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: ProjectionReview.Subject.self, _model.`_review`)]
+            [try _models.stored(0, as: SwiftTLA._CheckedSubject<ProjectionReview>.self, _model.`_review`)]
         }
     }
 
@@ -1504,7 +1504,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("36f9c6131b379e560561625a9c682745981c96e9e6e5737f478721beb870ef7d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("843d9b6ca98f49bd3b7e61c0eca035d550361b481a71457cf3af47cb57285e66", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

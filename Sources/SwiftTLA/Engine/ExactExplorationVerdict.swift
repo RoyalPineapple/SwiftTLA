@@ -1142,9 +1142,9 @@ package struct ExactExplorationVerdict {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ExactExplorationVerdict.Subject.Property
+        fileprivate let _property: ExactExplorationVerdict.Property
         fileprivate let _read: @Sendable (ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ExactExplorationVerdict.Subject.Property, read: @escaping @Sendable (ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ExactExplorationVerdict.Property, read: @escaping @Sendable (ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1355,7 +1355,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("11972d176613640d7fe024198fadadd51e21ce593e735a256001c498e1efa1ee", _build, [])
+        return ("ee7923f2be01d3f779c6ccefaa74e69c5047cfd109552ab4840d580b6ebf9d72", _build, [])
     }
 
     @_documentation(visibility: internal)

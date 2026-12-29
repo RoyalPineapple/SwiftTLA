@@ -2850,9 +2850,9 @@ struct PathSearch {
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: PathSearch.Subject.Property
+        fileprivate let _property: PathSearch.Property
         fileprivate let _read: @Sendable (PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: PathSearch.Subject.Property, read: @escaping @Sendable (PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: PathSearch.Property, read: @escaping @Sendable (PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -3179,7 +3179,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("748a26c1dc5d28cf5d54c757a6e53142f6b6f067eec5688a69e7bbb1cbf0a842", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4dc4627c6c979629983c79a9b3a7d804c518fb248c6fd2831503a75d2e1ed36b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

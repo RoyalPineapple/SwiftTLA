@@ -2133,9 +2133,9 @@ struct ExplorationControl {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: ExplorationControl.Subject.Property
+        fileprivate let _property: ExplorationControl.Property
         fileprivate let _read: @Sendable (ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ExplorationControl.Subject.Property, read: @escaping @Sendable (ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ExplorationControl.Property, read: @escaping @Sendable (ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -2444,7 +2444,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("20de313a5c2abcc9f8549a900d66395c19e8323be3996af4ee27c87290f462c5", _build, [])
+        return ("5415e30a4f287410dcd9157fa615d22c3cd8f3671a6699e9e3d86a515e3c0cdc", _build, [])
     }
 
     @_documentation(visibility: internal)
