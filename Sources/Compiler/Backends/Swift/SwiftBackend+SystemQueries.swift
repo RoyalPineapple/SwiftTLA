@@ -100,8 +100,8 @@ extension SwiftBackend {
             let roles = system.members.filter { !$0.isLinked }
             var loads: [String] = []
             var argumentsByField: [String: String] = [:]
-            if let part = system.own, let own {
-                let properties = part.view.memberBlock.members.compactMap(Gate.StoredProperty.init)
+            if let own {
+                let properties = host.memberBlock.members.compactMap(Gate.StoredProperty.init)
                 let emitter = SwiftEmitter(model: own)
                 for variable in own.api.variables {
                     let name = variable.argumentLabel
