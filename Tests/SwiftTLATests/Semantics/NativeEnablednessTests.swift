@@ -197,3 +197,103 @@ extension NativeEnablednessTests {
     }
 }
 #endif
+
+extension NativeEnablednessTests {
+    @Test("An authored getter supplies its actual prefix to the declared or sampled visit", arguments: [false, true])
+    func resumesLeafChoice(sampled: Bool) throws {
+        let machine = try EnabledChoiceLeaf.makeMachine()
+        let source = PendingSource(machine, order: sampled ? .sampled : .declared)
+        var values: [Int] = []
+        var receipts: [RecordedChoice] = []
+        try source.collect {
+            #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+            let repeated = try _AuthoredCursor.enabled(on: machine, for: .choose) { _ in
+                Issue.record("The admission getter did not leave its first choice on this source")
+            }
+            #expect(repeated)
+            try machine.visitOutcomes(for: sampled ? .choose : nil) { outcome in
+                if case .step(let step) = outcome {
+                    values.append(step.successor.value)
+                    receipts.append(try #require(recordedChoice()))
+                    #expect(try machine.isEnabled(.choose))
+                }
+                return true
+            }
+        }
+        #expect(values == [1, 1, 2])
+        #expect(receipts == (1...3).map { RecordedChoice(taken: [$0], sizes: [4], values: [.int($0)]) })
+        for (index, receipt) in receipts.enumerated() {
+            var replay: [Int] = []
+            try withRecordedChoice(receipt) {
+                try machine.visitOutcomes(for: .choose) { outcome in
+                    if case .step(let step) = outcome {
+                        #expect(recordedChoice() == receipt)
+                        replay.append(step.successor.value)
+                    }
+                    return true
+                }
+            }
+            #expect(replay == [values[index]])
+        }
+    }
+
+    @Test("Repeated probes, early stop and a later evaluation fault consume exactly the demanded arms",
+          arguments: [false, true])
+    func countedLeafPrefix(stop: Bool) throws {
+        enum Abort: Error { case stop }
+        let machine = try EnabledChoiceLeaf.makeMachine()
+        var attempts: [Int] = []
+        var delivered: [[Int]] = []
+        func produce(_ cursor: _AuthoredCursor?,
+                     _ emit: (EnabledChoiceLeaf, TransitionEffectObservation?) throws -> Void) throws {
+            try _forEachAuthoredSuccessor(of: machine, resuming: cursor, { _ in
+                let choice = try _oneOf(0...3)
+                attempts.append(choice)
+                try _when(choice > 0, "first arm refuses")
+                if choice == 2 { throw NativeMachineEvaluationError.divisionByZero }
+            }, { try emit($0, nil) })
+        }
+        try PendingSource(machine).collect {
+            for _ in 0..<2 {
+                let ready = try _AuthoredCursor.enabled(on: machine, for: .choose) { try produce(nil, $0) }
+                #expect(ready)
+            }
+            #expect(attempts == [0, 1])
+            do {
+                try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, produce) { _, _ in
+                    delivered.append(try #require(recordedChoice()).taken)
+                    if stop { throw Abort.stop }
+                }
+                Issue.record("Expected an early stop or the first evaluation fault")
+            } catch Abort.stop {
+                #expect(stop)
+            } catch NativeMachineEvaluationError.divisionByZero {
+                #expect(!stop)
+            }
+        }
+        #expect(delivered == [[1]])
+        #expect(attempts == (stop ? [0, 1] : [0, 1, 2]))
+    }
+
+    @Test("Short circuiting does not probe a leaf, and an exhausted refusal is reused only at its source")
+    func refusedLeaf() throws {
+        let guarded = try GuardedEnabledness.makeMachine()
+        let source = PendingSource(guarded)
+        try source.collect {
+            #expect(try guarded.satisfiesStateConstraint())
+            #expect(try guarded.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
+            let leaf = try #require(LeafSource.collecting(guarded))
+            #expect(leaf.bindings.withLock { $0.isEmpty })
+        }
+        let machine = try BoundStepEnabledness.makeMachine(configuration: .init(choices: [1, 2]))
+        let other = try BoundStepEnabledness.makeMachine(configuration: .init(choices: []))
+        try PendingSource(machine).collect {
+            #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+            #expect(LeafSource.collecting(other) == nil)
+            try _AuthoredCursor.visit(on: machine, for: .finish, selected: false, { _, _ in
+                Issue.record("The exhausted finish binding ran again")
+            }, { _, _ in Issue.record("An unavailable finish succeeded") })
+        }
+        #expect(LeafSource.collecting(machine) == nil)
+    }
+}

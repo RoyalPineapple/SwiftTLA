@@ -90,3 +90,17 @@ struct TransitionOnlyEnabledness {
 
     @TLAName("Admitted") @ActionConstraint func admitted(next: Self) -> Bool { mayProceed && next.ticket == 1 }
 }
+
+/// The first arm refuses. The next two share an endpoint, but each has its own receipt.
+@TLAModel
+struct EnabledChoiceLeaf {
+    private(set) var value = 0
+
+    @Action mutating func choose() throws {
+        let arm = try #oneOf(0...3)
+        try #when(arm > 0)
+        value = arm == 3 ? 2 : 1
+    }
+
+    @Invariant var ready: Bool { isEnabled(.action(.choose)) }
+}
