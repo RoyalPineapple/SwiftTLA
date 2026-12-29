@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 
 /// Whether the pinned TLC is installed for this run: FINITE_GRAPH_TOOL_ROOT names its folder.
 var pinnedTLCIsInstalled: Bool { ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil }
@@ -72,4 +72,51 @@ func pinnedTLCToolchain() throws -> (ResolvedTLCToolchain, TLCReferencePin) {
     let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolRoot)
     let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: project, pin: pin)
     return (tools, pin)
+}
+
+func observePinnedGraph(_ bundle: TLAModuleBundle, labels: [RenderedAction], callbacks: Int? = nil) throws -> GraphRun {
+    let (tools, pin) = try pinnedTLCToolchain()
+    let launch = try FiniteGraphCase(id: bundle.root.name,
+        exploration: .init(maximumStateLimit: 128, symmetryReduction: .disabled),
+        moduleSHA256: SHA256.hex(Data(bundle.tla.utf8)), cfgSHA256: SHA256.hex(Data(bundle.cfg.utf8)),
+        arguments: ["-workers", "1", "-fp", "1"], environment: [:], pin: pin,
+        renderedActions: labels)
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let work = root.appendingPathComponent("work")
+    let retained = root.appendingPathComponent("observed")
+    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+    let request = TLCProcessRequest(javaExecutable: tools.java, jar: tools.jar, bridgeJar: tools.bridgeJar,
+        bundle: bundle, graphEvents: work.appendingPathComponent("events.jsonl"),
+        traceOutput: work.appendingPathComponent("counterexample.json"),
+        workingDirectory: work, finiteGraphCase: launch, runID: UUID(), invocation: .finiteGraph,
+        referenceArtifacts: tools.artifacts)
+    do {
+        let capture = try TLCProcessAdapter().capture(request, retainingIn: retained)
+        try #require(capture.outcome == .completed, "Evidence at \(retained.path)")
+        // The canonical graph coalesces equal initial states. Check callback
+        // multiplicity separately, without depending on TLC enumeration order.
+        struct Event: Decodable {
+            struct Invocation: Decodable {}
+            let type: String
+            let resolvedActions: [Invocation]?
+        }
+        let events = try Data(contentsOf: retained.appendingPathComponent("graph-events.jsonl"))
+        let decoder = JSONDecoder()
+        let records = try events.split(separator: 10).map {
+            try decoder.decode(Event.self, from: Data($0))
+        }
+        let starts = records.filter { $0.type == "initial" }
+        let count = capture.graph.graph.initialStateKeys.count
+        try #require(starts.count == count)
+        if let callbacks {
+            let rows = records.filter { $0.type == "transition" }
+            try #require(rows.count == callbacks)
+            try #require(rows.allSatisfy { $0.resolvedActions?.count == 1 })
+        }
+        try FileManager.default.removeItem(at: root)
+        return capture.graph
+    } catch {
+        print("Graph evidence at \(retained.path)")
+        throw error
+    }
 }

@@ -328,7 +328,8 @@ package enum NativeValidationRunner {
             stopOnReachability: preparation.decisive,
             checking: preparation.checking,
             fairness: preparation.fairness, fairnessFailure: preparation.fairnessFailure,
-            retaining: preparation.needsGraph, to: directory.appendingPathComponent("machine.bin.gz"))
+            retaining: preparation.needsGraph, linked: (rendered as? CheckedGraphSpecification)?.linkedProjection,
+            to: directory.appendingPathComponent("machine.bin.gz"))
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
             graph: graph, maximumStates: maximumStates)
         return try publish(report, to: directory)

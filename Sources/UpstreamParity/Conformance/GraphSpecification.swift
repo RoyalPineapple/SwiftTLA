@@ -72,6 +72,7 @@ struct CheckedGraphSpecification: GraphSpecification {
     let tlaBundle: TLAModuleBundle
     let actions: [RenderedAction]
     let positionProjection: PositionProjection?
+    let linkedProjection: LinkedProjection?
     let projectionStartFailure: InitialEvaluationFailure?
     let checksDeadlock: Bool
     var isAssumptionsOnly: Bool { module.checks.assumptionsOnly }
@@ -234,10 +235,15 @@ struct CheckedGraphSpecification: GraphSpecification {
         checksDeadlock = deadlock
         self.behavior = behavior
         module = exported
+        let linked = try LinkedProjection(model: model, names: exported.identifiers)
+        linkedProjection = linked
         // Process projection may already have requested a start. Preserve its terminal
         // error so validation cannot repeat a failing initializer to recover evidence.
         do {
-            let position = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
+            let position = try PositionProjection(model: model, names: exported.identifiers, nativeStart: {
+                guard let start = try nativeStart?() else { return nil }
+                return try linked?.state(start) ?? start
+            })
             positionProjection = position
             projectionStartFailure = nil
         } catch let failure as InitialEvaluationFailure {

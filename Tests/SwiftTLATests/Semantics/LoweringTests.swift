@@ -1,8 +1,9 @@
 @testable import CheckFixtures
-import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLATesting
+import SwiftTLAExport
 import Testing
+@testable import UpstreamParity
 
 /// Packet 7, Lowering.tla. Check Wanted at every physical source in the
 /// production graph. The labels come from the operation, never from a delta
@@ -279,24 +280,67 @@ struct LoweringTests {
         #expect(split.claims["bothWin"] == .reached)
     }
 
+    /// One physical graph. TLC additionally names a stutter when every
+    /// process is done, including while its final message waits on a wire.
+    /// Require exactly those loops, separately from all physical actions.
+    private func match<Spec: SystemSpecification>(
+        _ machine: SystemMachine<Spec>.Type, name: String, states: Int, moves: Int,
+        file: String = "LinkedStockFixtures"
+    ) throws where Spec.Configuration == EmptyModelConfiguration {
+        typealias M = SystemMachine<Spec>
+        let check = CheckRequest<M>(name, checking: Set(Spec.Property.allCases), deadlock: nil)
+        let report = try check.checkReport(maximumStates: 100)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        try #require(graph.states.count == states && graph.edgeCount == moves)
+        for claim in Spec.Property.allCases {
+            #expect(report.propertyResults[claim]?.observed == .satisfied)
+        }
+        let source = try checkedFixture("../CheckFixtures/\(file).swift")
+        let declaration = try #require(source.models.first { $0.name.swift == name }, "\(source.diagnostics)")
+        let module = try declaration.exported()
+        let mapping = try #require(try LinkedProjection(model: declaration, names: module.identifiers))
+        let bundle = TLAModuleBundle.external(root: .init(name: name, tla: module.tla, cfg: module.configuration))
+        let end = try #require(module.identifiers.terminating?.text)
+        let labels = (module.identifiers.orderedActions.map(\.text) + [end]).map {
+            RenderedAction(sourceName: $0, arguments: [], renderedName: $0)
+        }
+        var keys: [M.Identity: CanonicalState] = [:]
+        var finished: Set<CanonicalEdge> = []
+        var physical: Set<CanonicalEdge> = []
+        for state in graph.states {
+            let at = M(snapshot: state)
+            let key = try CanonicalState(mapping.state(at.exportedProjection(of: state)))
+            keys[state] = key
+            if try !at._hasUnfinishedProcess {
+                finished.insert(.init(source: key.key, action: end, target: key.key))
+            }
+        }
+        try graph.forEachEdge { from, action, to in
+            let call = try M(snapshot: from).formalCall(for: action)
+            let label = mapping.action(call).description
+            let edge = CanonicalEdge(source: try #require(keys[from]).key, action: label, target: try #require(keys[to]).key)
+            #expect(physical.insert(edge).inserted)
+        }
+        let actual = try observePinnedGraph(bundle, labels: labels)
+        try #require(actual.isComplete && actual.outcome == .noViolation)
+        #expect(actual.graph.states.count == states)
+        #expect(Set(actual.graph.states.values) == Set(keys.values))
+        let initial = try graph.initialStates.map { try #require(keys[$0]).key }
+        #expect(actual.graph.initialStateKeys == Set(initial))
+        #expect(Set(actual.graph.edges.filter { $0.action == end }) == finished)
+        #expect(Set(actual.graph.edges.filter { $0.action != end }) == physical)
+    }
+
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
-        func match<Spec: SystemSpecification>(
-            _ machine: SystemMachine<Spec>.Type, name: String, file: String = "LinkedStockFixtures"
-        ) throws where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
-            let check = CheckRequest<SystemMachine<Spec>>(name, checking: Set(Spec.Property.allCases), deadlock: nil,
-                starts: { _ in try machine.initialMachines(configuration: .init()) })
-            let rendered = try checkedScenario(check, in: "../CheckFixtures/\(file).swift")
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            try expectCompleteConfiguredTLCMatch(scenario: check, caseID: name, rendered: rendered,
-                                                  maximumStates: 100, in: directory)
-        }
-        try match(OneOutlet1.Interleaving.self, name: "OneOutlet1")
-        try match(OneOutlet2.Interleaving.self, name: "OneOutlet2")
-        try match(TwoOutlets1.Interleaving.self, name: "TwoOutlets1")
-        try match(TwoOutlets2.Interleaving.self, name: "TwoOutlets2")
-        try match(SingleCounters.Interleaving.self, name: "SingleCounters", file: "DirectedCallsFixtures")
-        try match(NarrowCounters.Interleaving.self, name: "NarrowCounters", file: "DirectedCallsFixtures")
+        try match(OneOutlet1.Interleaving.self, name: "OneOutlet1", states: 15, moves: 16)
+        try match(OneOutlet2.Interleaving.self, name: "OneOutlet2", states: 17, moves: 20)
+        try match(TwoOutlets1.Interleaving.self, name: "TwoOutlets1", states: 16, moves: 24)
+        try match(TwoOutlets2.Interleaving.self, name: "TwoOutlets2", states: 16, moves: 24)
+        try match(SingleCounters.Interleaving.self, name: "SingleCounters", states: 27, moves: 36, file: "DirectedCallsFixtures")
+        try match(NarrowCounters.Interleaving.self, name: "NarrowCounters", states: 29, moves: 40, file: "DirectedCallsFixtures")
     }
 }

@@ -40,7 +40,7 @@ package enum MachineValidationEvidence {
         stopOnReachability: Bool = false,
         checking: ModelChecks<Scenario.Property>? = nil,
         fairness: [MachineFairnessCondition<Scenario.Machine.Identity, Scenario.Machine.Action>] = [],
-        fairnessFailure: (any Error)? = nil, retaining: Bool = false, to output: URL
+        fairnessFailure: (any Error)? = nil, retaining: Bool = false, linked: LinkedProjection? = nil, to output: URL
     ) throws -> (summary: MachineValidationSummary<Scenario.Property>, graph: CheckedGraph<Scenario.Machine>?) {
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let propertyNames = scenario.formalPropertyNames
@@ -81,7 +81,8 @@ package enum MachineValidationEvidence {
                 throw BinaryGraphEvidenceError.invalid("action count")
             }
             actionIDs[action] = id
-            try writer.action(id: id, name: machine.formalCall(for: action).description)
+            let call = try machine.formalCall(for: action)
+            try writer.action(id: id, name: (linked?.action(call) ?? call).description)
             previousAction = (action, id)
             return id
         }
@@ -120,7 +121,7 @@ package enum MachineValidationEvidence {
                     projection: {
                         let full = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
                         if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
-                        return full
+                        return try linked?.state(full) ?? full
                     })
                 return nil
             }
