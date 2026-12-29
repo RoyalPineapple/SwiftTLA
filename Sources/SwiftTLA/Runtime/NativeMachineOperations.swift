@@ -570,10 +570,10 @@ public enum _NativeMachineOperations: Sendable {
         var fold = try NumericFold.makeMachine(configuration: .init(
             operands: operands, minimum: Int.min, maximum: Int.max))
         _ = try withoutPicking { try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max)) }
-        guard !fold.state.overflow else {
+        guard !fold.overflow else {
             throw NativeMachineEvaluationError.integerOverflow(.summation, operands: operands)
         }
-        return fold.state.total
+        return fold.total
     }
 
     public static func integerRange(_ lower: Int, _ upper: Int) throws -> Set<Int> {

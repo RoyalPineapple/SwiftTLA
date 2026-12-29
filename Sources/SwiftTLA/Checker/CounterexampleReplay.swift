@@ -47,8 +47,8 @@ extension StateMachine {
         var dispatchFailure: (any Error)?
         var before: Identity?
         var next: Action?
-        while control.state.phase != .done {
-            let state = control.state
+        while control.phase != .done {
+            let state = control
             let index = state.step
             switch state.phase {
             case .shape:
@@ -74,7 +74,7 @@ extension StateMachine {
                 break
             }
         }
-        let result = control.state
+        let result = control
         switch result.verdict {
         case .malformed: throw CounterexampleReplayError.malformedTrace(step: result.step)
         case .branchMismatch: throw CounterexampleReplayError.branchEvidenceMismatch(step: result.step)

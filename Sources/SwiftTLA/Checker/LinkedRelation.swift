@@ -75,15 +75,15 @@ struct LinkedGraph: Sendable {
                     if steps < limit { continue }
                     if limit < configuration.stepBound { throw LinkedPlanError.budget }
                     throw LinkedRefinementFailure(examined: steps / round * rows.count,
-                        reason: RunToCompletionError.stepLimitExceeded(limit: limit, location: machine.state.pc.rawValue))
+                        reason: RunToCompletionError.stepLimitExceeded(limit: limit, location: machine.pc.rawValue))
                 }
             }
         } catch is CancellationError {
             throw CancellationError()
         } catch let error where !(error is LinkedPlanError || error is LinkedRefinementFailure) {
-            throw LinkedRefinementFailure(examined: steps / round * rows.count + machine.state.next.count, reason: error)
+            throw LinkedRefinementFailure(examined: steps / round * rows.count + machine.next.count, reason: error)
         }
-        let result = machine.state
+        let result = machine
         var classes: [Int: Int] = [:], witnesses: [Int] = []
         let mapping = result.blocks.enumerated().map { index, block in
             if let number = classes[block] { return number }

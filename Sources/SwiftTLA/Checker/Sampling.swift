@@ -47,12 +47,12 @@ package enum Sampling {
         do {
             let result = try sample(initialMachines, checking: checking, behavior: behavior, fairness: fairness,
                 onTrace: onTrace, control: &control, exclusions: &exclusions, using: &generator)
-            if let exclusions { onCompletion?(control.state.tracesDone, exclusions) }
+            if let exclusions { onCompletion?(control.tracesDone, exclusions) }
             return result
         } catch {
             // A throw is a step too: the failure action of the phase it interrupts. A run that
             // found no initial state has already ended.
-            switch control.state.phase {
+            switch control.phase {
             case .admitting: try control.step(.initialFailure)
             case .walking: try control.step(.walkFailure)
             case .finishing: try control.step(.finishFailure)
@@ -144,7 +144,7 @@ package enum Sampling {
                 exclusions?.initialStateCandidates += 1
             }
         }
-        guard control.state.eligible else {
+        guard control.eligible else {
             try control.step(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
@@ -157,7 +157,7 @@ package enum Sampling {
             let result = try walk(from: eligibleInitial, first: first, checking: checking, claims: claims,
                 control: &control, exclusions: &exclusions, using: &generator)
             try onTrace?(result)
-            if SimulationControl.canContinue(result: control.state.result, tracesDone: control.state.tracesDone,
+            if SimulationControl.canContinue(result: control.result, tracesDone: control.tracesDone,
                                              traceCount: control.configuration.traceCount) {
                 try control.step(.continueRun)
             } else {
@@ -283,9 +283,9 @@ package enum Sampling {
             rank: Int.random(in: 0..<initialMachines.count, using: &generator))
         var machine = initialMachines[initialIndex].machine
         var path = SamplePath<Machine>(start: machine.snapshot, readings: initialMachines[initialIndex].readings)
-        while SimulationControl.hasDepthRemaining(depth: control.state.depth, limit: control.configuration.maximumDepth) {
+        while SimulationControl.hasDepthRemaining(depth: control.depth, limit: control.configuration.maximumDepth) {
             try Task.checkCancellation()
-            let (nextLevel, overflow) = control.state.depth.addingReportingOverflow(2)
+            let (nextLevel, overflow) = control.depth.addingReportingOverflow(2)
             guard !overflow else { throw ExplorationError.levelOverflow }
             let retain = claims.needsAnalysis && !claims.fairness.isEmpty
             var visit = try SampledVisit(machine)
@@ -297,20 +297,20 @@ package enum Sampling {
                     exclusions: &exclusions)
                 try control.step(.inspectAction(raw: observed.hasRawSuccessor,
                     violation: observed.failure != nil, hasEligible: !observed.eligible.isEmpty))
-                if control.state.inspection == .violation {
+                if control.inspection == .violation {
                     guard let (boundary, failures) = observed.failure else { throw ExplorationError.configurationMismatch }
                     try control.step(.successorViolation)
                     return .counterexample(.init(violations: failures.map(SafetyViolation.invariant),
                         trace: path.trace + [(visit.actions[slot], boundary)], checking: checking, configurationSource: first))
                 }
-                if control.state.inspection == .selected {
+                if control.inspection == .selected {
                     selected = (slot, observed.eligible)
                     break
                 }
             }
             guard let selected else {
                 if retain { path.visits.append(visit) }
-                let stopped = checking.checkDeadlock ? try machine._isStopped(hasSuccessor: control.state.rawSuccessorSeen) : false
+                let stopped = checking.checkDeadlock ? try machine._isStopped(hasSuccessor: control.rawSuccessorSeen) : false
                 if SimulationControl.exhausted(checkDeadlock: checking.checkDeadlock, stopped: stopped) == .deadlock {
                     try control.step(.deadlock)
                     return .counterexample(.init(violations: [.deadlock], trace: path.trace, checking: checking,
@@ -330,7 +330,7 @@ package enum Sampling {
             path.append(visit.actions[selected.slot], machine.snapshot, readings: picked.readings)
             try control.step(.step)
         }
-        if control.state.phase == .walking { try control.step(.reachMaximumDepth) }
+        if control.phase == .walking { try control.step(.reachMaximumDepth) }
         return try conclude(path, claims: claims, first: first, terminal: machine, control: &control)
     }
 
@@ -418,7 +418,7 @@ package enum Sampling {
         _ path: SamplePath<Machine>, claims: SampleClaims<Machine>, first: Machine, terminal: Machine,
         control: inout SimulationControl
     ) throws -> NativeSimulationResult<Machine> {
-        let reason: SimulationStopReason = control.state.result == .maximumDepth ? .maximumDepth : .deadEnd
+        let reason: SimulationStopReason = control.result == .maximumDepth ? .maximumDepth : .deadEnd
         if claims.needsAnalysis {
             let evidence = try claims.fairness.isEmpty ? nil : observeFairness(
                 path, terminal: reason == .maximumDepth ? terminal : nil,
