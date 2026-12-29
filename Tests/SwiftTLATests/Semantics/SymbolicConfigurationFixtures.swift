@@ -34,8 +34,8 @@ struct SymbolicConfigurationModel {
 }
 
 extension SymbolicConfigurationModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [.init("example", label: "Example", configuration: try .init(members: [1, 2], input: [1, 2], limit: 1_000_000_000),
-              checking: Set(Machine.Property.allCases))]
+              checking: Set(Subject.Property.allCases))]
     }
 }

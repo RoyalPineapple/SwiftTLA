@@ -157,7 +157,7 @@ struct GeneratedAtomicUpdateProofTests {
                 let models = try GeneratedScalarConditionalOverflowProofModel.Subject.initialMachines()
                 for var machine in models where machine.state.left < machine.state.right && machine.state.increment == 0 {
                     try machine.send(.choose)
-                    let expected = GeneratedScalarConditionalOverflowProofModel.State(
+                    let expected = GeneratedScalarConditionalOverflowProofModel(
                         left: Int.max, right: Int.max, selected: true, increment: 0)
                     let label = try machine.formalCall(for: .choose)
                     print("success \(label.name == "choose" && label.arguments.isEmpty && machine.state == expected)")
@@ -167,7 +167,7 @@ struct GeneratedAtomicUpdateProofTests {
                 if var machine = renamed.first(where: { $0.state.left < $0.state.right }) {
                     try machine.send(.choose)
                     let label = try machine.formalCall(for: .choose)
-                    let expected = GeneratedScalarConditionalProofModel.State(left: 2, right: 3, selected: true)
+                    let expected = GeneratedScalarConditionalProofModel(left: 2, right: 3, selected: true)
                     print("renamed label \(label.name == "rawValue" && label.arguments.isEmpty && machine.state == expected)")
                 } else {
                     print("renamed label false")

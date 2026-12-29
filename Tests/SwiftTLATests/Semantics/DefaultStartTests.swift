@@ -9,7 +9,7 @@ struct DefaultStartTests {
         #expect(try CounterWithFixedStart.initialMachines().map { $0.state.count } == [4])
         let source = try String(contentsOf: testSourceFile("DefaultStartFixtures.swift"), encoding: .utf8)
         let model = try checkedModel(source: source, declaration: "CounterWithFixedStart")
-        let referenceSource = source.replacingOccurrences(of: "\n    static var initial: State { .init(count: 4) }\n", with: "")
+        let referenceSource = source.replacingOccurrences(of: "\n    static var initial: Self { .init(count: 4) }\n", with: "")
         #expect(referenceSource != source)
         let reference = try checkedModel(source: referenceSource, declaration: "CounterWithFixedStart")
         #expect(try model.exported() == reference.exported())
@@ -28,7 +28,7 @@ struct DefaultStartTests {
         let source = try String(contentsOf: testSourceFile("DefaultStartFixtures.swift"), encoding: .utf8)
         let model = try checkedModel(source: source, declaration: "CounterWithDefault")
         let reference = try checkedModel(source: source.replacingOccurrences(
-            of: "static var initial: State { .init(count: 2 + 1) }", with: ""), declaration: "CounterWithDefault")
+            of: "static var initial: Self { .init(count: 2 + 1) }", with: ""), declaration: "CounterWithDefault")
         #expect(try model.exported() == reference.exported())
     }
 }

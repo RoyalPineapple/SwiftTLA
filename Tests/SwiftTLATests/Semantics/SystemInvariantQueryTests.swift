@@ -9,8 +9,8 @@ struct SystemInvariantQueryTests {
         var valid = 0
         for phase in ReviewOwner.Inspection.Phase.allCases {
             for pending in [false, true] {
-                let inspection = ReviewOwner.Inspection.State(phase: phase, probe: phase == .temporal)
-                let resolution = ReviewOwner.Resolution.State(pending: pending, finished: false)
+                let inspection = ReviewOwner.Inspection(phase: phase, probe: phase == .temporal)
+                let resolution = ReviewOwner.Resolution(pending: pending, finished: false)
                 let state = ReviewOwner.OwnedState(inspection: inspection, resolution: resolution)
                 let expected = pending == (phase != .idle)
                 #expect(inspection.satisfies(.probeWasRequested))
@@ -64,12 +64,12 @@ struct SystemInvariantQueryTests {
             let before = machine.snapshot
             #expect(try machine.satisfies(.awaitingReply))
             #expect(try machine.satisfies(.replyRequiresSend))
-            #expect(try !machine.ownedState.own.confirmed)
+            #expect(try !machine.ownedState.confirmed)
             #expect(machine.snapshot == before)
             let pending = try #require(before.queues.firstIndex { !$0.pending.isEmpty })
             try machine.step(machine.wires[pending].delivery)
         }
-        #expect(try machine.ownedState.own.confirmed)
+        #expect(try machine.ownedState.confirmed)
         #expect(try !machine.satisfies(.awaitingReply))
         #expect(try machine.satisfies(.replyRequiresSend))
     }
@@ -113,7 +113,7 @@ struct SystemInvariantQueryTests {
         let projected = try machine.ownedState
         #expect(projected.workers[ids[0]] == nil)
         #expect(projected.workers[ids[1]]?.jobs == 1)
-        #expect(projected.own.finished == 0)
+        #expect(projected.finished == 0)
     }
 
     @Test("A second level of ownership keeps the role path")

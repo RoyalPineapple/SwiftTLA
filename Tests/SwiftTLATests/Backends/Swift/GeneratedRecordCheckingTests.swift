@@ -16,15 +16,15 @@ struct GeneratedRecordCheckingTests {
             #expect(Set(sameCount.map { $0.state.localPacket[0]!.count }) == [1, 2])
         }
         let initialState = initial.state
-        let changedHistory = GeneratedSwiftRecord.State(packet: initialState.packet,
+        let changedHistory = GeneratedSwiftRecord(packet: initialState.packet,
             previousCount: initialState.previousCount,
             history: [GeneratedSwiftRecord.Packet(count: 9, ready: false)], archive: initialState.archive, lookup: initialState.lookup,
             localPacket: initialState.localPacket)
-        let changedArchive = GeneratedSwiftRecord.State(packet: initialState.packet,
+        let changedArchive = GeneratedSwiftRecord(packet: initialState.packet,
             previousCount: initialState.previousCount, history: initialState.history,
             archive: [GeneratedSwiftRecord.Packet(count: 9, ready: false), .init(count: 1, ready: false)], lookup: initialState.lookup,
             localPacket: initialState.localPacket)
-        let sameState = GeneratedSwiftRecord.State(packet: initialState.packet,
+        let sameState = GeneratedSwiftRecord(packet: initialState.packet,
             previousCount: initialState.previousCount, history: initialState.history,
             archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: initialState.lookup,
             localPacket: initialState.localPacket)

@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 /// Runs the committed machine the product runs to its end.
-private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure.State {
+private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure {
     var machine = try PostOrderClosure.makeMachine(configuration: .init(successors: successors, roots: roots))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)

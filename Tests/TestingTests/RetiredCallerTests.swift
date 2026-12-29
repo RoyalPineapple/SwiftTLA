@@ -173,7 +173,7 @@ struct RetiredCallerTests {
 }
 
 extension RetiredCallerTests {
-    private func projected(_ machine: Machine, name: String) throws -> TLAValue {
+    private func projected(_ machine: Subject, name: String) throws -> TLAValue {
         let entries = try machine.formalProjection(of: machine.snapshot).entries
         let field = try #require(entries.first {
             $0.token.description.hasPrefix("buyers") && $0.token.description.lowercased().hasSuffix(name)
@@ -181,7 +181,7 @@ extension RetiredCallerTests {
         return field.value
     }
 
-    private func checkFairTurn(_ machine: Machine, id: MemberID<Checkout>, otherID: MemberID<Checkout>) throws {
+    private func checkFairTurn(_ machine: Subject, id: MemberID<Checkout>, otherID: MemberID<Checkout>) throws {
         let conditions = try machine.fairnessConditions()
         let prefix = "buyers[\(id)]."
         let otherPrefix = "buyers[\(otherID)]."
@@ -201,7 +201,7 @@ extension RetiredCallerTests {
     func boundCopyTemplate() throws {
         let id = MemberID<Checkout>(number: 1)
         let otherID = MemberID<Checkout>(number: 2)
-        let starts = try Machine.initialMachines(copies: ["buyers": 2])
+        let starts = try Subject.initialMachines(copies: ["buyers": 2])
         var machine = try #require(starts.first)
         var turns: [RecordedTurn] = []
 

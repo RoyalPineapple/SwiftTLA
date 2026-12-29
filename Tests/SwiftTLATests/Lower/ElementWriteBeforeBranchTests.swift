@@ -12,7 +12,7 @@ private struct PlainTally: Equatable {
 
     init(width: Int) { counts = Array(repeating: 0, count: width) }
 
-    init(_ state: ElementWriteBeforeBranch.State) {
+    init(_ state: ElementWriteBeforeBranch) {
         counts = state.counts
         cursor = state.cursor
         firsts = state.firsts

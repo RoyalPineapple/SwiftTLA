@@ -29,7 +29,7 @@ struct SymbolicRecordConstructionModel {
 }
 
 extension SymbolicRecordConstructionModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [.init("configured", label: "Configured", configuration: try .init(start: Payload(value: 2)), checking: [], deadlock: nil)]
     }
 }

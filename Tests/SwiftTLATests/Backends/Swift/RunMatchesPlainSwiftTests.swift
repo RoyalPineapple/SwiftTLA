@@ -73,7 +73,7 @@ private struct PlainCollectionWrites: Equatable {
 
     init() {}
 
-    init(_ state: ConditionalCollectionWrites.State, done: Bool) {
+    init(_ state: ConditionalCollectionWrites, done: Bool) {
         (items, seen, counts, cursor, total, self.done) = (state.items, state.seen, state.counts, state.cursor, state.total, done)
     }
 

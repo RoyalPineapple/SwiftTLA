@@ -86,7 +86,7 @@ struct TypedProcessTransitionTests {
         @main struct Client {
             typealias Customer = TypedCustomerTurn
             typealias Machine = Customer
-            typealias State = Customer.State
+            typealias State = Customer
             typealias Action = Customer.Action
 
             struct Mismatch: Error { let observation: String }

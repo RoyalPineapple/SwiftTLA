@@ -96,7 +96,7 @@ extension ExecutableFieldIdentityFixtures {
                 let entry = try Counter.Subject.makeMachine()
                 let before = entry.snapshot
                 precondition(entry.state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
-                let expected = Counter.State(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
+                let expected = Counter(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
                 var visited: [Counter.Subject.Identity] = []
                 let found = try entry.visitSuccessors { label, next in
                     precondition(label == .tick)

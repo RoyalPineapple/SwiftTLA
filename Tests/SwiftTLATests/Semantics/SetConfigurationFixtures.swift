@@ -24,8 +24,8 @@ struct SetConfiguredMachine {
 }
 
 extension SetConfiguredMachine {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    static func scenarios() throws -> [CheckRequest<Subject>] {
+        let properties = Set(Subject.Property.allCases)
         return [
             .init("oneNode", label: "One node", configuration: try .init(nodes: [1], quorum: 1),
                  checking: properties, deadlock: .violated),

@@ -22,7 +22,7 @@ struct StructNamedHelperTests {
     func readsCurrentInput() throws {
         let initial = try ReadCurrent.makeMachine()
         let successors = try initial.successors(for: .run)
-        let expected: Set<ReadCurrent.State> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
+        let expected: Set<ReadCurrent> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
         #expect(Set(successors.map(\.state)) == expected)
         #expect(try successors.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
@@ -37,7 +37,7 @@ struct StructNamedHelperTests {
         let initial = try ReadCurrentStep.makeMachine()
         #expect(initial._hasUnfinishedProcess)
         let successors = try initial.successors(for: .update)
-        let expected: Set<ReadCurrentStep.State> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
+        let expected: Set<ReadCurrentStep> = [.init(input: 2, output: 5), .init(input: 7, output: 10)]
         #expect(successors.count == 2)
         #expect(Set(successors.map(\.state)) == expected)
         #expect(successors.allSatisfy { !$0._hasUnfinishedProcess })

@@ -6,7 +6,7 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 /// Runs the generated machine to its end.
-private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SwiftTLAEngineModels.ShortestTraceSearch.State {
+private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SwiftTLAEngineModels.ShortestTraceSearch {
     var machine = try SwiftTLAEngineModels.ShortestTraceSearch.makeMachine(configuration: graph.configuration(goal: goal))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)

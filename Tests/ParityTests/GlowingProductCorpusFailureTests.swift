@@ -11,7 +11,7 @@ struct GlowingProductCorpusFailureTests {
     @Test("Annealing past Int.max stops the process")
     func annealingOverflow() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let state = GlowingProductModel.State(tee: .hot, primer: 2, longTemplate: 1,
+            let state = GlowingProductModel(tee: .hot, primer: 2, longTemplate: 1,
                 shortTemplate: 2, tinyTemplate: 0, longHybrid: Int.max, shortHybrid: Int.max,
                 tinyHybrid: 0, longLongDouble: 0, shortLongDouble: 0, tinyShortDouble: 0,
                 product: 0, stage: .ready, cycle: 0)

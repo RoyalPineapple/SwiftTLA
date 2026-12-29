@@ -10,7 +10,7 @@ private struct PlainSetSteps: Equatable {
     var cursor: Int
     var stride: Int
 
-    init(_ state: InPlaceSetSteps.State) {
+    init(_ state: InPlaceSetSteps) {
         members = Set(Array(state.members))
         cursor = state.cursor
         stride = state.stride
@@ -47,7 +47,7 @@ private struct PlainDictionarySteps: Equatable {
     var cursor: Int
     var stride: Int
 
-    init(_ state: InPlaceDictionarySteps.State) {
+    init(_ state: InPlaceDictionarySteps) {
         flags = Dictionary(uniqueKeysWithValues: state.flags.map { ($0.key, $0.value) })
         rows = Dictionary(uniqueKeysWithValues: state.rows.map { ($0.key, $0.value) })
         cursor = state.cursor
@@ -82,7 +82,7 @@ private struct PlainPairedSteps: Equatable {
     var cursor: Int
     var stride: Int
 
-    init(_ state: InPlacePairedSteps.State) {
+    init(_ state: InPlacePairedSteps) {
         members = Set(Array(state.members))
         counts = Dictionary(uniqueKeysWithValues: state.counts.map { ($0.key, $0.value) })
         log = state.log.map { $0 }
@@ -118,7 +118,7 @@ private struct PlainPayloadSteps: Equatable {
     var counts: [Int: Int]
     var stride: Int
 
-    init(_ state: InPlacePayloadSteps.State) {
+    init(_ state: InPlacePayloadSteps) {
         members = Set(Array(state.members))
         counts = Dictionary(uniqueKeysWithValues: state.counts.map { ($0.key, $0.value) })
         stride = state.stride
@@ -162,7 +162,7 @@ private struct PlainArraySteps: Equatable {
     var partner: Int
     var stride: Int
 
-    init(_ state: InPlaceArraySteps.State) {
+    init(_ state: InPlaceArraySteps) {
         row = state.row.map { $0 }
         cursor = state.cursor
         partner = state.partner

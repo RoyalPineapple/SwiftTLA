@@ -197,7 +197,7 @@ struct GeneratedRefinementBehaviorTests {
         #expect(rendered.cfg.contains("CONSTANT flag = TRUE\n"))
         #expect(alternate.cfg.contains("CONSTANT flag = FALSE\n"))
         #expect(rendered.root.tla == alternate.root.tla)
-        let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
+        let concreteField = try #require(ConfiguredCounter.fieldIdentities[\ConfiguredCounter.value]?.formalName)
         let nested = try checkedMapping("ConfiguredCounter", in: counter,
             configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true), importing: [fixture],
             properties: """

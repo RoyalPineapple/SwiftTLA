@@ -10,7 +10,7 @@ struct TraceReplayCounter {
 }
 
 extension TraceReplayCounter {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Subject>] {
         [.init("infinite", label: "Infinite", checking: [], expectingViolations: [.BelowThree])]
     }
 }
@@ -24,7 +24,7 @@ struct TraceReplayInitialFailure {
 }
 
 extension TraceReplayInitialFailure {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Subject>] {
         [
             .init("initialFailure", label: "Initial failure", checking: [], expectingViolations: [.BelowThree]),
             .init("sampledFailure", checking: [], expectingViolations: [.BelowThree], deadlock: nil,
@@ -65,7 +65,7 @@ struct TraceReplayDeadlock {
 }
 
 extension TraceReplayDeadlock {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Subject>] {
         [.init("deadlock", label: "Deadlock", checking: [], deadlock: .violated)]
     }
 }
@@ -82,7 +82,7 @@ struct TraceReplayQueries {
 }
 
 extension TraceReplayQueries {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Subject>] {
         [.init("mixedQueries", label: "Mixed queries", checking: [.Started, .ReachedTwo, .Later], expectingViolations: [.BelowThree])]
     }
 }

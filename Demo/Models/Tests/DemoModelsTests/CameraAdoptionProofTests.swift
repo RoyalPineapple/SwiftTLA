@@ -5,7 +5,7 @@ import XCTest
 final class CameraAdoptionProofTests: XCTestCase {
     func testGeneratedMachineInitializesWithCompleteTypedState() throws {
         let machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-        let state: CameraWorkflow.State = machine.state
+        let state: CameraWorkflow = machine.state
 
         XCTAssertEqual(state.phase, .starting)
     }
@@ -182,7 +182,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testGeneratedApplicationValuesAreSendable() throws {
-        requireSendable(CameraWorkflow.State.self)
+        requireSendable(CameraWorkflow.self)
         requireSendable(CameraWorkflow.Action.self)
         requireSendable(CameraWorkflow.Actor.self)
     }

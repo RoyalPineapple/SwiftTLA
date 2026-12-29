@@ -6,7 +6,7 @@ public struct PreferredLevelStart {
     @TLAName("Level") private(set) public var level: Int = #anyOf(0...2)
     private(set) public var enabled: Bool = false
 
-    public static var initial: State { .init(level: 1, enabled: false) }
+    public static var initial: Self { .init(level: 1, enabled: false) }
 
     @Action mutating func advance() throws {
         try #when(level < 2)

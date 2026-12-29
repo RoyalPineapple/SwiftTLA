@@ -49,7 +49,7 @@ struct SimulationControlModelTests {
     private let pick: SimulationControl.Action = .inspectAction(raw: true, violation: false, hasEligible: true)
     private let violationObservation: SimulationControl.Action = .inspectAction(raw: true, violation: true, hasEligible: false)
 
-    private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl.State {
+    private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl {
         var machine = try SimulationControl.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
         for step in steps { try machine.send(step) }
         return machine.state

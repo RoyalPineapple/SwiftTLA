@@ -145,7 +145,7 @@ struct TransitionPlacementTests {
     private static let foreignClient = """
         @main struct Client {
             static func main() {
-                precondition(OrdinarySwift.State().value)
+                precondition(OrdinarySwift().value)
             }
         }
         """

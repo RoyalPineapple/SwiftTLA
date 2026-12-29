@@ -26,8 +26,8 @@ struct ConfiguredLocalFamilyTests {
 }
 
 extension ConfiguredLocalFamilyModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    static func scenarios() throws -> [CheckRequest<Subject>] {
+        let properties = Set(Subject.Property.allCases)
         return [
             .init("empty", label: "Empty", configuration: .init(members: []), checking: properties),
             .init("one", label: "One", configuration: .init(members: [7]), checking: properties),

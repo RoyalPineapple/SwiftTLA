@@ -96,7 +96,7 @@ struct GeneratedSwiftRecordTests {
         let initial = try GeneratedSwiftRecord.makeMachine().state
         let zero = GeneratedSwiftRecord.Packet(count: 0, ready: false)
         let one = GeneratedSwiftRecord.Packet(count: 1, ready: false)
-        func state(zeroValue: Int, oneValue: Int) -> GeneratedSwiftRecord.State {
+        func state(zeroValue: Int, oneValue: Int) -> GeneratedSwiftRecord {
             .init(packet: initial.packet, previousCount: initial.previousCount, history: initial.history,
                 archive: initial.archive, lookup: [one: oneValue, zero: zeroValue])
         }

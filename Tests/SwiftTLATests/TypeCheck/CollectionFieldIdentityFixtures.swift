@@ -70,7 +70,7 @@ enum CollectionFieldIdentityFixtures {
                 print("host", directSet.sorted(), directArray)
                 for entry in starts {
                     let cursor = entry.state.cursor
-                    let initial = Model.State(members: [1, 4], values: [2, 2], cursor: cursor, spare: 1,
+                    let initial = Model(members: [1, 4], values: [2, 2], cursor: cursor, spare: 1,
                                               observed: 0, maximum: Int.max, ready: true)
                     precondition(entry.state == initial)
                     var removal = initial
@@ -82,7 +82,7 @@ enum CollectionFieldIdentityFixtures {
                     insertion.values = cursor == 1 ? [2, 2, 2] : [2, 2, 4]
                     insertion.observed = 1
                     insertion.ready = false
-                    let expected: [Model.Action: Model.State] = [.removeMember: removal, .appendValue: insertion]
+                    let expected: [Model.Action: Model] = [.removeMember: removal, .appendValue: insertion]
                     var destinations: [Model.Action: [Model.Subject.Identity]] = [:]
                     for label in expected.keys {
                         destinations[label] = try entry.successors(for: label).map(\.snapshot)

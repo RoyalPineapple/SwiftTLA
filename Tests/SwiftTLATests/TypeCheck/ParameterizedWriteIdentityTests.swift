@@ -15,7 +15,7 @@ import Testing
         let before = entry.snapshot
         #expect(entry.state == .init(x: 0, y: 0, z: 0))
 
-        let expected: [(Model.Action, Model.State)] = [
+        let expected: [(Model.Action, Model)] = [
             (.advance(delta: 1), .init(x: 2, y: 1, z: 0)),
             (.distinct(delta: 1), .init(x: 2, y: 1, z: 0)),
             (.branch(delta: 1), .init(x: 3, y: 2, z: 0)),

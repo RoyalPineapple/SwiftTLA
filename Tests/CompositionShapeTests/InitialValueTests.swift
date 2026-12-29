@@ -9,7 +9,7 @@ struct InitialValueTests {
         for root in roots {
             let saved = try root.ownedState
             let model = try root._systemModel()
-            #expect(model.mark == saved.own.mark)
+            #expect(model.mark == saved.mark)
             #expect(model.leaf.value == saved.leaf.value)
             selected.append(model.mark * 2 + model.leaf.value)
         }
@@ -23,14 +23,14 @@ struct InitialValueTests {
             #expect(inputs.filter { $0 == .clear }.count == 1)
             try machine.step(.clear)
             let waiting = try machine.ownedState
-            #expect(waiting.own.mark == start.own.mark)
+            #expect(waiting.mark == start.mark)
             #expect(waiting.leaf.value == 0)
             let deliveries = try machine.actionCandidates().filter { $0 != .clear }
             try #require(deliveries.count == 1)
             let delivery = deliveries[0]
             try machine.step(delivery)
             let delivered = try machine._systemModelForStep()
-            #expect(delivered.mark == start.own.mark)
+            #expect(delivered.mark == start.mark)
             #expect(delivered.leaf.value == 0)
             let fields = try machine.describeFieldsForReport(machine.snapshot)
             #expect(fields.contains { $0.name == "bell.rang" && $0.value == "true" })

@@ -14,10 +14,10 @@ struct SupersededAssignmentTests {
         #expect(starts.map(\.state.limit).sorted() == [Int.max - 1, Int.max])
         let success = try #require(starts.first { $0.state.limit == Int.max - 1 })
         let failure = try #require(starts.first { $0.state.limit == Int.max })
-        #expect(success.state == Model.State(count: 0, note: 0, flagged: false, limit: Int.max - 1))
-        #expect(failure.state == Model.State(count: 0, note: 0, flagged: false, limit: Int.max))
+        #expect(success.state == Model(count: 0, note: 0, flagged: false, limit: Int.max - 1))
+        #expect(failure.state == Model(count: 0, note: 0, flagged: false, limit: Int.max))
 
-        let target = Model.State(count: 6, note: 7, flagged: true, limit: Int.max - 1)
+        let target = Model(count: 6, note: 7, flagged: true, limit: Int.max - 1)
         #expect(try success.successors(for: .advance).map(\.state) == [target])
         var committed = success
         try committed.send(.advance)

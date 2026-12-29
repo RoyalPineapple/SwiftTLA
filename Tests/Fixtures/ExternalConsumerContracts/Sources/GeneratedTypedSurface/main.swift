@@ -35,7 +35,7 @@ public struct GeneratedTypedSurface: Sendable {
 private func requireSendable<Value: Sendable>(_: Value.Type) {}
 
 requireSendable(GeneratedTypedSurface.self)
-requireSendable(GeneratedTypedSurface.State.self)
+requireSendable(GeneratedTypedSurface.self)
 requireSendable(GeneratedTypedSurface.Action.self)
 requireSendable(GeneratedTypedSurface.Packet.self)
 
@@ -43,7 +43,7 @@ var machine = try GeneratedTypedSurface.makeMachine()
 // An authored Swift String field is stored in precomposed form (_NativeString(sourceString:)),
 // so the machine returns text that is equal to this decomposed source but not byte-identical.
 let sourceText = "e\u{301}"
-let requested = GeneratedTypedSurface.State(value: machine.state.value,
+let requested = GeneratedTypedSurface(value: machine.state.value,
   packet: .init(count: machine.state.packet.count, ready: machine.state.packet.ready,
     labels: machine.state.packet.labels, text: "\(sourceText)"), archive: machine.state.archive)
 guard try GeneratedTypedSurface.makeMachine(requested).snapshot == machine.snapshot else {
@@ -89,7 +89,7 @@ struct SparseDictionarySurface {
   private(set) var flags: Flags = [0: true, 2: false]
   private(set) var value: Int = #anyOf(1...2)
 
-  static var initial: State { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
+  static var initial: Self { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
 
   @Action mutating func update() { values[2] = value }
   @Action mutating func copyFlag() { flags[2] = flags[0]! }

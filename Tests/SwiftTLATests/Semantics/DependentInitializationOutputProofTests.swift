@@ -17,7 +17,7 @@ struct DependentInitializationOutputProofTests {
         #expect(Set(machines.map { [$0.state.seed, $0.state.choice] }) == [[0, 0], [1, 0], [1, 1]])
         for seed in [-1, 0, 1, 2] {
             for choice in [-1, 0, 1, 2] {
-                let selected = DependentInitializationOutputProofModel.State(seed: seed, choice: choice)
+                let selected = DependentInitializationOutputProofModel(seed: seed, choice: choice)
                 if (seed == 0 && choice == 0) || (seed == 1 && (choice == 0 || choice == 1)) {
                     #expect(try DependentInitializationOutputProofModel.makeMachine(selected).state == selected)
                 } else {

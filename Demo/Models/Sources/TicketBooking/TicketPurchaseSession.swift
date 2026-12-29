@@ -12,11 +12,11 @@ extension TicketOffice {
 
         private final class Authorization: Sendable {}
 
-        private var machine: Machine
+        private var machine: Subject
         private var authorizations: [Int: Authorization] = [:]
 
         public init(configuration: Configuration) throws {
-            machine = try Machine.makeMachine(configuration: configuration)
+            machine = try Subject.makeMachine(configuration: configuration)
         }
 
         public var state: State { machine.state }

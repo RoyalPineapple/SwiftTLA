@@ -50,7 +50,7 @@ struct PublicDispatchAgreementTests {
                 return true
             }
             let found = !visited.isEmpty
-            let expected = receipts.map { Choice.State(mode: mode, receipt: $0, unchanged: 17) }
+            let expected = receipts.map { Choice(mode: mode, receipt: $0, unchanged: 17) }
             #expect(found == !expected.isEmpty)
             #expect(try entry.successors(for: action).map(\.state).sorted { $0.receipt < $1.receipt } == expected)
             let snapshots = try entry.successors(for: action).map(\.snapshot)
@@ -150,7 +150,7 @@ struct PublicDispatchAgreementTests {
         try #require(checked.count == 1)
         let omitted = checked[0].snapshot
 
-        let freeze = try FreezeOnFirstHit<Model.State>([\.bins], whenContaining: 1)
+        let freeze = try FreezeOnFirstHit<Model>([\.bins], whenContaining: 1)
         let scenario = CheckRequest<Model.Subject>("firstOnly", checking: [], deadlock: nil, freezing: freeze)
         let frozen = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         guard case .exhausted(let graph) = frozen.outcome else {

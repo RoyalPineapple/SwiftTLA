@@ -53,8 +53,8 @@ struct GeneratedInitialStateNestingTests {
     }
 
     /// A start with every variable the test does not name at 0. The generated `State` initializer takes each field.
-    static func state(c0: Int, c1: Int, c2: Int, v5: Int = 0, v12: Int = 0) -> Model.State {
-        Model.State(c0: c0, v0: 0, v1: 0, v2: 0, v3: 0, v4: 0, v5: v5, c1: c1,
+    static func state(c0: Int, c1: Int, c2: Int, v5: Int = 0, v12: Int = 0) -> Model {
+        Model(c0: c0, v0: 0, v1: 0, v2: 0, v3: 0, v4: 0, v5: v5, c1: c1,
                     v6: 0, v7: 0, v8: 0, v9: 0, v10: 0, v11: 0, c2: c2, v12: v12)
     }
 

@@ -240,7 +240,7 @@ public struct MergeSortRun: SortRun {
     }
 
     /// The front of each run that still has a value: the positions `compare` looks at.
-    private func fronts(_ state: MergeSort.State) -> [Int] {
+    private func fronts(_ state: MergeSort) -> [Int] {
         (state.left < state.middle ? [state.left - 1] : []) + (state.right < state.high ? [state.right - 1] : [])
     }
 

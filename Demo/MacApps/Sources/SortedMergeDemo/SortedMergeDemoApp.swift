@@ -39,7 +39,7 @@ private func summary(of values: [Int]) -> String {
     return values.count > 20 ? "\(shown), … (\(values.count) values)" : "[\(shown)]"
 }
 
-private func describe(_ state: SortedMerge.State) -> String {
+private func describe(_ state: SortedMerge) -> String {
     "left taken \(state.leftTaken) · right taken \(state.rightTaken) · candidate \(state.candidate) · merged \(summary(of: state.merged))"
 }
 

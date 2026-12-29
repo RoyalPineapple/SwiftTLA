@@ -27,8 +27,8 @@ struct StateProjectionPerEvaluationTests {
 
     private typealias Model = ProjectedStatePerEvaluationModel
 
-    private func values(_ first: Int, _ second: Int, rounds: Int) -> Model.State {
-        Model.State(values: ["a": first, "b": second], rounds: rounds)
+    private func values(_ first: Int, _ second: Int, rounds: Int) -> Model {
+        Model(values: ["a": first, "b": second], rounds: rounds)
     }
 
     @Test("Successors, invariant verdicts and action constraint verdicts follow the specification")

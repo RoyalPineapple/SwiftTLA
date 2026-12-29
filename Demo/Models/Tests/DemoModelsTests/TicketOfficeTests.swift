@@ -66,7 +66,7 @@ final class TicketOfficeTests: XCTestCase {
     }
 
     /// The authorization callback starts a second purchase before returning the first result.
-    private func race(reserveFirst: Bool) async throws -> TicketOffice.State {
+    private func race(reserveFirst: Bool) async throws -> TicketOffice {
         let office = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: reserveFirst))
         try await office.purchase(for: 1) {
             do {

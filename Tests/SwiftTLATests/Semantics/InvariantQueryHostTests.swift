@@ -19,14 +19,14 @@ struct InvariantQueryHostTests {
     @Test func valuesBypassStartSelectionAndConstraints() throws {
         let starts = try RequestedSeats.initialMachines()
         #expect(Set(starts.map { $0.state.chosen }) == [1, 2])
-        #expect(RequestedSeats.State(chosen: 1).satisfies(.one))
-        #expect(!RequestedSeats.State(chosen: 0).satisfiesAll)
-        #expect(!RequestedSeats.State(chosen: 2).satisfies(.one))
+        #expect(RequestedSeats(chosen: 1).satisfies(.one))
+        #expect(!RequestedSeats(chosen: 0).satisfiesAll)
+        #expect(!RequestedSeats(chosen: 2).satisfies(.one))
     }
 
     @Test func recursivePredicateReadsTheSuppliedValue() {
-        let valid = RecursiveHelperLedger.State(entries: [2, 1], balance: 3)
-        let invalid = RecursiveHelperLedger.State(entries: [2, 1], balance: 4)
+        let valid = RecursiveHelperLedger(entries: [2, 1], balance: 3)
+        let invalid = RecursiveHelperLedger(entries: [2, 1], balance: 4)
         #expect(valid.satisfies(.balanceNeverExceedsTheEntries))
         #expect(valid.satisfiesAll)
         #expect(!invalid.satisfies(.balanceNeverExceedsTheEntries))

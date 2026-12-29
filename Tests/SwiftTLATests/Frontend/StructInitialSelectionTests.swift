@@ -50,7 +50,7 @@ struct StructInitialSelectionTests {
             @TLAName("RightFormal") private(set) var right: Int
             private(set) var left: Int
             init() { right = #anyOf(0...1); left = #anyOf(0...1) }
-            static var initial: State { .init(\(arguments)) }
+            static var initial: Self { .init(\(arguments)) }
             @Action mutating func stay() throws { try #when(true) }
         }
         """

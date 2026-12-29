@@ -90,9 +90,9 @@ struct GeneratedFormalIdentitySourceTests {
 
     @Test("generated state compares enum aliases by formal identity")
     func publicStateCoalescesFormalEnumAliases() {
-        let on = FormalAliasStateModel.State(status: .on)
-        let alias = FormalAliasStateModel.State(status: .alias)
-        let off = FormalAliasStateModel.State(status: .off)
+        let on = FormalAliasStateModel(status: .on)
+        let alias = FormalAliasStateModel(status: .alias)
+        let off = FormalAliasStateModel(status: .off)
         #expect(on.status != alias.status)
         #expect(on == alias)
         #expect(on != off)

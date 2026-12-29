@@ -30,8 +30,8 @@ struct DecisiveCounter {
 }
 
 extension DecisiveCounter {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    static func scenarios() throws -> [CheckRequest<Subject>] {
+        let properties = Set(Subject.Property.allCases)
         return [
             .init("infinite", label: "Infinite", configuration: .init(start: 0, unbounded: true),
                  checking: properties, expectingViolations: [.belowThree]),
@@ -60,7 +60,7 @@ struct DecisiveConstraintCounter {
 }
 
 extension DecisiveConstraintCounter {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        [.init("boundary", label: "Boundary", checking: Set(Machine.Property.allCases), expectingViolations: [.belowTwo])]
+    static func scenarios() throws -> [CheckRequest<Subject>] {
+        [.init("boundary", label: "Boundary", checking: Set(Subject.Property.allCases), expectingViolations: [.belowTwo])]
     }
 }

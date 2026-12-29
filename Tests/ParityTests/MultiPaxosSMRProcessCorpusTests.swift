@@ -66,7 +66,7 @@ struct MultiPaxosSMRProcessCorpusTests {
     private func advance(
         _ machine: inout MultiPaxosSMRModel,
         _ replica: MultiPaxosSMRModel.Atom,
-        matching predicate: (MultiPaxosSMRModel.State) -> Bool
+        matching predicate: (MultiPaxosSMRModel) -> Bool
     ) throws {
         let matched = try machine.successors().filter { $0.action == .rloop(process: replica) && predicate($0.machine.state) }
         try #require(matched.count == 1)

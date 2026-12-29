@@ -239,7 +239,7 @@ struct AbstractGraphCorpusCheckingTests {
 
         init(start: Machine) { machines = [start] }
 
-        mutating func append(_ action: Machine.Action, matching predicate: (Machine.State) -> Bool) throws {
+        mutating func append(_ action: Machine.Action, matching predicate: (Machine) -> Bool) throws {
             let source = current
             let candidates = try source.successors().filter { $0.action == action && predicate($0.machine.state) }
             try #require(candidates.count == 1)

@@ -33,7 +33,7 @@ struct DraftSaveTests {
     func publicDraftSaveSurface() async throws {
         let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
         let start = try DraftSave.makeMachine(configuration: configuration)
-        let state: DraftSave.State = start.state
+        let state: DraftSave = start.state
         let restored = try DraftSave.makeMachine(state, configuration: configuration)
         #expect(restored.snapshot == start.snapshot)
 

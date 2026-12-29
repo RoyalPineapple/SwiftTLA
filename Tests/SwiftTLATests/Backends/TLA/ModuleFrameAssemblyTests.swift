@@ -16,8 +16,8 @@ struct ModuleFrameAssemblyTests {
     func frameWritesLinkedRefinement() throws {
         let target = LinkedFrameTarget.Configuration(N: 1, enabled: true, allowedValues: [1, 2], minimum: -1)
         let additional = try target.formalParameters().entries.filter { $0.token.description != "N" }
-        let sourceField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let targetField = try #require(LinkedFrameTarget.State.fieldIdentities[\LinkedFrameTarget.State.value]?.formalName)
+        let sourceField = try #require(ConfiguredCounter.fieldIdentities[\ConfiguredCounter.value]?.formalName)
+        let targetField = try #require(LinkedFrameTarget.fieldIdentities[\LinkedFrameTarget.value]?.formalName)
         #expect(targetField == "value")
         func linked(_ names: [String]) throws -> TLAModuleBundle {
             let properties = names.map { name in

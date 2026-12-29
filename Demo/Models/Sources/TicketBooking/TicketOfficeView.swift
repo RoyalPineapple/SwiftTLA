@@ -77,7 +77,7 @@ public struct TicketOfficeView: View {
         }
     }
 
-    private func seat(_ state: TicketOffice.State) -> some View {
+    private func seat(_ state: TicketOffice) -> some View {
         HStack(spacing: 16) {
             Image(systemName: "chair.lounge.fill").font(.title)
             Text("A1").font(.title2.bold().monospacedDigit())
@@ -101,7 +101,7 @@ public struct TicketOfficeView: View {
         .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func buyerPanel(_ buyer: Int, state: TicketOffice.State) -> some View {
+    private func buyerPanel(_ buyer: Int, state: TicketOffice) -> some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {

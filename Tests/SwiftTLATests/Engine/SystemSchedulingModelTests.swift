@@ -91,13 +91,13 @@ struct SystemSchedulingModelTests {
         print("SystemScheduling: two wires, \(graph.transitions.count) states")
     }
 
-    private static func enabled(_ state: SystemScheduling.State, _ configuration: Configuration) -> [Int] {
+    private static func enabled(_ state: SystemScheduling, _ configuration: Configuration) -> [Int] {
         SystemScheduling.enabledSteps(length: state.length, accepting: state.accepting, replies: state.replies,
                                       ready: state.ready, processes: configuration.processes,
                                       capacities: configuration.capacities)
     }
 
-    private static func next(_ state: SystemScheduling.State, _ configuration: Configuration) -> Int {
+    private static func next(_ state: SystemScheduling, _ configuration: Configuration) -> Int {
         SystemScheduling.nextToRun(order: state.order, enabled: enabled(state, configuration),
                                    oldestFirst: configuration.oldestFirst)
     }
@@ -374,9 +374,9 @@ struct SystemSchedulingModelTests {
     }
 
     /// Sends the steps to a fresh machine for three process steps.
-    private func replay(_ steps: [Machine.Action], oldestFirst: Bool) throws -> [SystemScheduling.State] {
+    private func replay(_ steps: [Machine.Action], oldestFirst: Bool) throws -> [SystemScheduling] {
         var machine = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
-        var states: [SystemScheduling.State] = []
+        var states: [SystemScheduling] = []
         for step in steps {
             try machine.send(step)
             states.append(machine.state)
@@ -494,7 +494,7 @@ extension SystemSchedulingModelTests {
     @Test("An earlier pick cannot satisfy a new obligation while the same process stays ready")
     func progressPhasesRequireFreshPicks() throws {
         for oldestFirst in [false, true] {
-            var machine = try Machine.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
+            var machine = try Subject.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
             try machine.send(.enable(step: 1))
             try machine.send(.enable(step: 2))
             #expect(machine.state.progress == [false, false])
@@ -512,7 +512,7 @@ extension SystemSchedulingModelTests {
     func wireAndProcessPhases() throws {
         let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 1,
                                    capacities: [2], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: config)
+        var machine = try Subject.makeMachine(configuration: config)
         try machine.send(.input(box: 1, first: 1, second: 1))
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
@@ -541,7 +541,7 @@ extension SystemSchedulingModelTests {
     func admissionBelongsToThePick() throws {
         let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
                                    capacities: [1], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: config)
+        var machine = try Subject.makeMachine(configuration: config)
         try machine.send(.input(box: 1, first: 1, second: 0))
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
@@ -552,7 +552,7 @@ extension SystemSchedulingModelTests {
         #expect(try machine.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1).isEmpty)
         var wrong = machine.state
         wrong.ranAdmitted = false
-        let rejected = Machine._machineForRefinement(wrong, configuration: config)
+        let rejected = Subject._machineForRefinement(wrong, configuration: config)
         #expect(try rejected.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1) == [.insideSendsAreAdmitted])
     }
 }

@@ -18,7 +18,7 @@ enum ContractError: Error { case failed }
 // Type-check the public contract from a client that knows only the model.
 enum CheckTypes<M: ModelDefinition> {
     static func state(of machine: M.Subject, action: M.Action, configuration: M.Configuration,
-                      effects: M.Effects.Type) throws -> M.State {
+                      effects: M.Effects.Type) throws -> M {
         _ = try machine.formalCall(for: action)
         return machine.state
     }
@@ -28,7 +28,7 @@ enum CheckTypes<M: ModelDefinition> {
 func exercise() async throws {
     let driver = Driver()
     let session = try Recorder.makeMachine().connect { command, _ in driver.record(command) }
-    let initial: Recorder.State = try CheckTypes<Recorder>.state(of: session.machine, action: .cancel,
+    let initial: Recorder = try CheckTypes<Recorder>.state(of: session.machine, action: .cancel,
         configuration: .init(), effects: Recorder.Output.self)
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }

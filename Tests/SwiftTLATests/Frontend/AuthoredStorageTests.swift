@@ -69,8 +69,8 @@ struct AuthoredStorageTests {
         #expect(try other.successors(for: .advance).isEmpty)
     }
 
-    private func state(_ label: String, _ count: Int, a: Set<Model.Node>, b: Set<Model.Node>) -> Model.State {
-        Model.State(note: Model.Note(label: label, count: count),
+    private func state(_ label: String, _ count: Int, a: Set<Model.Node>, b: Set<Model.Node>) -> Model {
+        Model(note: Model.Note(label: label, count: count),
                     counts: [1: count == 1 ? 1 : 0, 2: count == 2 ? 1 : 0],
                     links: [.a: a, .b: b])
     }
@@ -79,7 +79,7 @@ struct AuthoredStorageTests {
     func reachableStates() throws {
         // Hand-derived: one write of x or y (each counted once) or one mark with t, which counts nothing,
         // and each node may link to b once.
-        var expected: [Model.State] = []
+        var expected: [Model] = []
         for (label, count) in [("start", 0), ("x", 1), ("y", 2), ("t", 3)] {
             for a: Set<Model.Node> in [[], [.b]] {
                 for b: Set<Model.Node> in [[], [.b]] { expected.append(state(label, count, a: a, b: b)) }

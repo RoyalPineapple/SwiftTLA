@@ -43,7 +43,7 @@ struct GermanProtocolLinkedModelTests {
         let initial = start.state
         for first in [CacheState.invalid, .shared, .exclusive] {
             for second in [CacheState.invalid, .shared, .exclusive] {
-                let state = APGermanControlModel.State(
+                let state = APGermanControlModel(
                     cache: TotalMap([.n1: first, .n2: second]),
                     requestChannel: initial.requestChannel, responseChannel: initial.responseChannel,
                     acknowledgementChannel: initial.acknowledgementChannel,

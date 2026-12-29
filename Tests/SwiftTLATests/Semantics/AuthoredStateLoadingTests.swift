@@ -45,7 +45,7 @@ struct AuthoredStateLoadingTests {
     func suppliedValueSkipsDefault() async {
         await #expect(processExitsWith: .success) {
             for value in [17, -4] {
-                let state = MissingStartPair.MissingStartElement.State(value: value)
+                let state = MissingStartPair.MissingStartElement(value: value)
                 precondition(state.satisfies(.nonnegative) == (value >= 0))
                 var restored = MissingStartPair.MissingStartElement._ownedModel(state)
                 precondition(restored.value == value && restored.nonnegative == (value >= 0))

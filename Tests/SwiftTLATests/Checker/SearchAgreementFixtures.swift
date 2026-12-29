@@ -67,7 +67,7 @@ struct SearchAgreementViewedCounter {
 }
 
 extension SearchAgreementViewedCounter {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [.init("byPhase", checking: [], view: "byPhase")]
     }
 }
@@ -94,7 +94,7 @@ struct SearchAgreementViewedInvariants {
 }
 
 extension SearchAgreementViewedInvariants {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [
             .init("merged", checking: [.historyBelowTwo], deadlock: nil, view: "byPhase"),
             .init("separate", checking: [.phaseStaysZero], deadlock: nil, view: "byPhase")

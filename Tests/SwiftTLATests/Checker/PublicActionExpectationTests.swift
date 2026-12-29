@@ -92,7 +92,7 @@ struct PublicActionExpectationTests {
         }
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let machine = try Model.Subject.makeMachine()
-            let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
+            let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
                 from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
             guard machine.state.count == .max - 1 else { return }
             atTrap {
@@ -105,11 +105,11 @@ struct PublicActionExpectationTests {
 
     private func selectedOverflowExport() throws -> (
         rendered: any GraphSpecification,
-        expected: PublicActionExpectation<NestedAdditionOverflowModel.State, NestedAdditionOverflowModel.Action>
+        expected: PublicActionExpectation<NestedAdditionOverflowModel, NestedAdditionOverflowModel.Action>
     ) {
         typealias Model = NestedAdditionOverflowModel
         let machine = try Model.Subject.makeMachine()
-        let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
+        let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
             from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         // The author's turn traps on the overflow, so the generated machine is checked by `overflowStopsTheProcess`.
         let contract = try expected._formalContract(state: { state in
@@ -147,7 +147,7 @@ struct PublicActionExpectationTests {
         #expect(try tlcVerdict(check, id: "later-overflow") == .satisfied)
     }
 
-    private func foldProjection(of state: StandardFoldLibraryModel.State) throws -> TLAStateProjection {
+    private func foldProjection(of state: StandardFoldLibraryModel) throws -> TLAStateProjection {
         let elements = try #require(TLAStateProjection.Token(validating: "elements"))
         let total = try #require(TLAStateProjection.Token(validating: "total"))
         // The successful targets are reached states. Their totals differ from the initial total of zero.
@@ -162,7 +162,7 @@ struct PublicActionExpectationTests {
         machine: StandardFoldLibraryModel
     ) {
         typealias Model = StandardFoldLibraryModel
-        typealias Expectation = PublicActionExpectation<Model.State, Model.Action>
+        typealias Expectation = PublicActionExpectation<Model, Model.Action>
         let machine = try Model.Subject.makeMachine()
         var empty = machine.state
         empty.total = 5
@@ -237,11 +237,11 @@ struct PublicActionExpectationTests {
 
     private func impossibleOverflowExport() throws -> (
         check: RenderedPublicActionCheck,
-        expectation: PublicActionExpectation<GeneratedSkipFrameModel.State, GeneratedSkipFrameModel.Action>
+        expectation: PublicActionExpectation<GeneratedSkipFrameModel, GeneratedSkipFrameModel.Action>
     ) {
         typealias Model = GeneratedSkipFrameModel
         let machine = try Model.Subject.makeMachine()
-        let impossible = PublicActionExpectation<Model.State, Model.Action>("impossible", sending: .stay,
+        let impossible = PublicActionExpectation<Model, Model.Action>("impossible", sending: .stay,
             from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         let contract = try impossible._formalContract(state: { state in
             let start = try Model.Subject.makeMachine(state)

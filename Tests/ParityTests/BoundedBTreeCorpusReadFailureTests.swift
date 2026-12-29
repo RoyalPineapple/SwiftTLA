@@ -43,7 +43,7 @@ struct BoundedBTreeCorpusReadFailureTests {
     private func machineAtGetValue(request arguments: BoundedBTree.Argument) throws -> BoundedBTree {
         let config = BoundedBTree.Configuration(maxKey: 1, maxNode: 1, capacity: 1, values: [.x])
         let initial = try BoundedBTree.makeMachine(configuration: config).state
-        let state = BoundedBTree.State(isLeaf: initial.isLeaf, keysOf: initial.keysOf,
+        let state = BoundedBTree(isLeaf: initial.isLeaf, keysOf: initial.keysOf,
             childOf: initial.childOf, lastOf: initial.lastOf, valOf: initial.valOf,
             root: initial.root, focus: initial.focus, toSplit: initial.toSplit,
             op: initial.op, args: arguments, ret: initial.ret, phase: .getValue)

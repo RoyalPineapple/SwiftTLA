@@ -18,7 +18,7 @@ struct ScenarioExpectations {
 
 extension ScenarioExpectations {
     /// The goal is expected to stay unreachable, and the counter to stop at its limit.
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [
             .init("expectedUnreachableGoal", label: "Expected unreachable goal", configuration: .init(limit: 2),
                  checking: [.Bounded], expectingViolations: [.BeyondLimit], deadlock: .violated)

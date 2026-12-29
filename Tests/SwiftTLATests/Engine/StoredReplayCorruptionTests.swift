@@ -40,7 +40,7 @@ struct StoredReplayCorruptionTests {
         return machine
     }
 
-    private func reject(_ machine: PathSearch, changing edit: (inout PathSearch.State) -> Void) throws {
+    private func reject(_ machine: PathSearch, changing edit: (inout PathSearch) -> Void) throws {
         var state = machine.state
         edit(&state)
         let forged = try PathSearch._machineForRefinement(state, carrying: machine.snapshot._swiftTLACarried)

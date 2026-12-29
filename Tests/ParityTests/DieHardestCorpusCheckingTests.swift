@@ -96,7 +96,7 @@ struct DieHardestCorpusCheckingTests {
         try application.send(action)
         #expect(destinations.contains(application.snapshot))
 
-        func data(_ states: [DieHardestParallelModel.State]) throws -> Data {
+        func data(_ states: [DieHardestParallelModel]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
                 [index + 1, [
                     "c1": Dictionary(uniqueKeysWithValues: state.c1.keys.map { ($0.rawValue, state.c1[$0]) }),
@@ -120,7 +120,7 @@ struct DieHardestCorpusCheckingTests {
         #expect(replay.final.state == states.last)
         let fastCopy = [[0, 0], [1, 0], [1, 0], [0, 0], [0, 3], [1, 2], [1, 2]]
         let delayed = states.enumerated().map { index, state in
-            DieHardestParallelModel.State(c1: state.c1,
+            DieHardestParallelModel(c1: state.c1,
                 c2: TotalMap([.j1: fastCopy[index][0], .j2: fastCopy[index][1]]), s1: state.s1, s2: state.s2)
         }
         let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel.request)

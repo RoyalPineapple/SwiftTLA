@@ -24,7 +24,7 @@ public final class MergeSession {
     public struct Step: Identifiable, Sendable {
         public let id: Int
         public let action: SortedMerge.Action
-        public let state: SortedMerge.State
+        public let state: SortedMerge
         /// The control location after the step: the one action that can run next.
         public let next: SortedMerge.Action?
     }

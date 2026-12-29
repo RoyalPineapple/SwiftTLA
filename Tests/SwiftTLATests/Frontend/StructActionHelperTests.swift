@@ -14,7 +14,7 @@ struct StructActionHelperTests {
     func preservesChoice() throws {
         let machine = try ActionHelperMachine.makeMachine()
         let successors = try machine.successors(for: .sample)
-        let expected: Set<ActionHelperMachine.State> = [.init(input: 1, output: 1), .init(input: 1, output: 2)]
+        let expected: Set<ActionHelperMachine> = [.init(input: 1, output: 1), .init(input: 1, output: 2)]
         #expect(Set(successors.map(\.state)) == expected)
     }
 

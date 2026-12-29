@@ -59,22 +59,22 @@ struct ParameterAndModelValueNames {
 }
 
 extension LabeledParametersModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [.init("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
     }
 }
 
 extension UpstreamDeclarationNames {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        [.init("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
+    static func scenarios() throws -> [CheckRequest<Subject>] {
+        [.init("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Subject.Property.allCases))]
     }
 }
 
 extension ParameterAndModelValueNames {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Subject>] {
         [
-            .init("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
-            .init("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
+            .init("Same", configuration: try .init(leader: .leader), checking: Set(Subject.Property.allCases)),
+            .init("Different", configuration: try .init(leader: .other), checking: Set(Subject.Property.allCases))
         ]
     }
 }

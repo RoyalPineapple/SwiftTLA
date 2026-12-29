@@ -235,7 +235,7 @@ struct GeneratorDriverAgreementTests {
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
         // The plugin compiled the same helpers into this test target.
-        #expect(PublicStateDefaults.State().count == 2)
-        #expect(PublicStateDefaults.State().open)
+        #expect(PublicStateDefaults().count == 2)
+        #expect(PublicStateDefaults().open)
     }
 }

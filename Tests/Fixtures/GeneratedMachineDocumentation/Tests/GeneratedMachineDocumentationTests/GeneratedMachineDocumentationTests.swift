@@ -66,7 +66,7 @@ struct GeneratedMachineDocumentationTests {
           arguments: [(12, 59, 58, 12, 59, 59), (16, 19, 59, 16, 20, 0),
                       (12, 59, 59, 13, 0, 0)])
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
-        let initial = ClockModel.State(hour: time.0, minute: time.1, second: time.2)
+        let initial = ClockModel(hour: time.0, minute: time.1, second: time.2)
         var machine = try ClockModel.makeMachine(initial)
         let transitionBefore = machine.state
         try machine.step(.tick)

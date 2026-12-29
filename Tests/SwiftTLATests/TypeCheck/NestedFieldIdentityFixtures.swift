@@ -84,7 +84,7 @@ enum NestedFieldIdentityFixtures {
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
                     let y = entry.state.y
-                    let initial = Model.State(y: y)
+                    let initial = Model(y: y)
                     precondition(entry.state == initial)
                     var arithmetic = initial
                     arithmetic.x = 5
@@ -106,7 +106,7 @@ enum NestedFieldIdentityFixtures {
                     lazyBooleans.either = true
                     lazyBooleans.both = false
                     lazyBooleans.ready = false
-                    let expected: [Model.Action: Model.State] = [
+                    let expected: [Model.Action: Model] = [
                         .combine: arithmetic, .compare: comparisons, .lazy: lazyBooleans
                     ]
                     var destinations: [Model.Action: [Model.Subject.Identity]] = [:]

@@ -14,7 +14,7 @@ private struct PlainKeySteps: Equatable {
     var cursor: Int
     var stride: Int
 
-    init(_ state: DictionaryKeySteps.State) {
+    init(_ state: DictionaryKeySteps) {
         table = Dictionary(uniqueKeysWithValues: state.table.map { ($0.key, $0.value) })
         flags = Dictionary(uniqueKeysWithValues: state.flags.map { ($0.key, $0.value) })
         cursor = state.cursor

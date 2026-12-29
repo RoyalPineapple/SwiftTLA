@@ -55,7 +55,6 @@ struct InvariantQueryTests {
 
     @Test func selectedGetterDoesNotEvaluateAnotherClaim() throws {
         let machine = try PartialQuery.makeMachine()
-        #expect(PartialQuery.State().satisfies(.zero))
         #expect(PartialQuery().satisfies(.zero))
         #expect(try machine.snapshot.satisfies(.zero))
         #expect(try machine.satisfies(.zero))
@@ -64,7 +63,7 @@ struct InvariantQueryTests {
     #if os(macOS) || os(Linux)
     @Test func selectingThePartialGetterStillTraps() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let state = PartialQuery.State(denominator: 0)
+            let state = PartialQuery(denominator: 0)
             atTrap { state.satisfies(.partial) }
         })
     }
@@ -72,9 +71,9 @@ struct InvariantQueryTests {
 
     @Test func availabilityAndConfiguration() throws {
         let one = QueryInputs.Configuration(capacity: 1)
-        let outside = QueryInputs.State(count: 2)
-        #expect(!outside.satisfies(.fits, configuration: one))
-        #expect(outside.satisfies(.fits, configuration: .init(capacity: 2)))
+        let outside = QueryInputs(capacity: 1, count: 2)
+        #expect(!outside.satisfies(.fits))
+        #expect(QueryInputs(capacity: 2, count: 2).satisfies(.fits))
         var machine = try QueryInputs.makeMachine(configuration: one)
         let original = machine.snapshot
         #expect(try machine.satisfies(.canAdd))
@@ -84,7 +83,7 @@ struct InvariantQueryTests {
         let full = machine.snapshot
         #expect(try !machine.satisfies(.canAdd))
         #expect(try !machine.satisfiesAll)
-        #expect(try full.satisfies(.fits, configuration: one))
+        #expect(full.satisfies(.fits))
         #expect(try machine.violatedInvariants(atLevel: 1) == [.canAdd])
         #expect(Set([machine.snapshot, original, full]).count == 2)
     }
@@ -98,16 +97,16 @@ struct InvariantQueryTests {
             @_spi(Checking) import SwiftTLA
             @main struct Client {
                 static func main() throws {
-                    precondition(Seat.State().satisfiesAll)
-                    precondition(!Seat.State(booked: [1, 2]).satisfies(.oneSeat))
+                    precondition(Seat().satisfiesAll)
+                    precondition(!Seat(booked: [1, 2]).satisfies(.oneSeat))
                     let model = Seat(pending: [1], booked: [2])
                     precondition(model.satisfies(.oneSeat) && !model.satisfiesAll)
                     var machine = try BookableSeat.makeMachine()
                     try machine.send(.book)
                     guard try machine.snapshot.satisfies(.oneSeat), try machine.satisfiesAll else { fatalError() }
-                    let state = CapacityLimit.State(booked: [1, 2])
-                    precondition(!state.satisfies(.withinCapacity, configuration: .init(capacity: 1)))
-                    precondition(state.satisfies(.withinCapacity, configuration: .init(capacity: 2)))
+                    let state = CapacityLimit(capacity: 1, booked: [1, 2])
+                    precondition(!state.satisfies(.withinCapacity))
+                    precondition(CapacityLimit(capacity: 2, booked: [1, 2]).satisfies(.withinCapacity))
                 }
             }
             """
@@ -131,7 +130,6 @@ struct InvariantQueryTests {
                 static func verify(expected: Bool) throws {
                     let model = Booking(sales: 1)
                     precondition(model.one == expected && model.satisfies(.one) == expected)
-                    precondition(Booking.State(sales: 1).satisfies(.one) == expected)
                     var machine = try Booking.makeMachine()
                     let report = try machine.checkReport(properties: [.OnlyOne], checkDeadlock: false, maximumStates: 4)
                     try machine.send(.sell)
@@ -152,13 +150,11 @@ struct InvariantQueryTests {
 
     @Test func wrongReceiversAndWrongKindsDoNotCompile() throws {
         let invalid = [
-            ("_ = state.satisfies(.below)", "missing argument for parameter 'configuration'"),
-            ("_ = state.satisfies(.ready, configuration: config)", "has no member 'ready'"),
-            ("_ = state.satisfies(.goal, configuration: config)", "has no member 'goal'"),
-            ("_ = state.satisfies(.live, configuration: config)", "has no member 'live'"),
-            ("_ = state.satisfies(Other.Invariant.below, configuration: config)", "cannot convert value of type 'Other.Invariant'"),
-            ("_ = state.satisfiesAll(configuration: config)", "has no member 'satisfiesAll'"),
-            ("_ = Worker.State().satisfies(.complete)", "has no member 'complete'")
+            ("_ = Configured(count: 1)", "missing argument for parameter 'maximum'"),
+            ("_ = state.satisfies(.goal)", "has no member 'goal'"),
+            ("_ = state.satisfies(.live)", "has no member 'live'"),
+            ("_ = state.satisfies(Other.Invariant.below)", "cannot convert value of type 'Other.Invariant'"),
+            ("_ = Worker().satisfies(.below)", "has no member 'below'")
         ]
         let setup = #"""
             @_spi(Checking) import SwiftTLA
@@ -185,8 +181,7 @@ struct InvariantQueryTests {
             }
             @main struct Client {
                 static func main() {
-                    let state = Configured.State()
-                    let config = Configured.Configuration(maximum: 1)
+                    let state = Configured(maximum: 1)
             """#
         let lines = setup.components(separatedBy: "\n")
         let source = (lines + invalid.map { $0.0 } + ["}", "}"]).joined(separator: "\n")

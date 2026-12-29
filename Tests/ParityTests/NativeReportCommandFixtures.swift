@@ -30,7 +30,7 @@ let nativeReportCommandCatalog = withPublishedPorts {
 }
 
 extension ReportCommandClock {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Subject>] {
         [.init("midnight", checking: [.validTime], deadlock: nil, interactions: .init([
             .init("midnightRollover", sending: .tick,
                   from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))

@@ -121,7 +121,7 @@ enum NestedFieldIdentityProbeFixtures {
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
                     let y = entry.state.y
-                    let initial = SignedNestedIdentity.State(x: 6, y: y, delta: 3, divisor: 3, zero: 0,
+                    let initial = SignedNestedIdentity(x: 6, y: y, delta: 3, divisor: 3, zero: 0,
                         unread: 17, sum: 0, product: 0, quotient: 0, remainder: 0, ready: true, decoy: false,
                         lt: true, le: false, gt: false, ge: false, eq: false, ne: true, inverted: false,
                         either: false, both: true)
@@ -155,7 +155,7 @@ enum NestedFieldIdentityProbeFixtures {
                 let starts = try WideNestedIdentity.initialMachines()
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
-                    let initial = WideNestedIdentity.State(x: 6, y: entry.state.y, unread: 17, maximum: Int.max,
+                    let initial = WideNestedIdentity(x: 6, y: entry.state.y, unread: 17, maximum: Int.max,
                         sum: 0, ready: true, decoy: false, either: false, both: true)
                     precondition(entry.state == initial)
                     var booleans = initial
