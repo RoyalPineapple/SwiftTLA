@@ -826,6 +826,7 @@ public struct SystemModels: Sendable {
     let configuration: SystemConfiguration
     let owner: NetworkOwner?
     let child: [WireStorage.Role: WireStorage]
+    private let supplied: [SystemLinkReference]?
     let leases: LinkedLeases
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
@@ -833,8 +834,10 @@ public struct SystemModels: Sendable {
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
-         leases: LinkedLeases = LinkedLeases(), child: [WireStorage.Role: WireStorage] = [:]) {
+         leases: LinkedLeases = LinkedLeases(), child: [WireStorage.Role: WireStorage] = [:],
+         supplied: [SystemLinkReference]? = nil) {
         self.child = child
+        self.supplied = supplied
         self.members = members
         self.configuration = configuration
         self.owner = owner
@@ -851,6 +854,7 @@ public struct SystemModels: Sendable {
         self.owner = owner
         leases = LinkedLeases()
         child = [:]
+        supplied = nil
         observed = (queues: queues, wires: wires, isIdle: isIdle)
     }
 
@@ -927,11 +931,22 @@ public struct SystemModels: Sendable {
         }
     }
 
+    private func install<Machine: SystemMemberMachine>(
+        _ model: Machine.SystemModel, as _: Machine.Type, at index: Int, bindings: [SystemLinkReference]
+    ) throws -> Machine {
+        let names = Set(bindings.filter { $0.box == index }.map(\.requirement))
+        let context = SystemLinkReference.Start(supplied: names, pools: configuration.pools)
+        return try SystemLinkReference.$enclosing.withValue(context) { try Machine._ownedProjection(model) }
+    }
+
     private func project<Machine: SystemMemberMachine>(
         _ index: Int, copy: Int?, as _: Machine.Type, _ model: Machine.SystemModel
     ) throws -> Machine {
         let role = WireStorage.Role(index: index, copy: copy)
-        guard let storage = child[role] else { return try Machine._ownedProjection(model) }
+        guard let storage = child[role] else {
+            guard let supplied else { return try Machine._ownedProjection(model) }
+            return try install(model, as: Machine.self, at: index, bindings: supplied)
+        }
         guard let provider = Machine.self as? any LinkedProvider.Type,
               let restored = try provider.mounting(model, on: storage) as? Machine else {
             throw SystemMachineError.memberMismatch
@@ -1019,22 +1034,10 @@ extension SystemModels {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self)
             .filter { !replacing.contains(MemberID(number: $0.number)) }.map { ($0.number, $0.machine) })
-        var fresh: Machine?
         return SystemMemberState(copies: try models.map { id, model in
-            let template: Machine
-            if let machine = before[id.number] {
-                template = machine
-            } else if let fresh {
-                template = fresh
-            } else {
-                let names = Set(bindings.filter { $0.box == index }.map(\.requirement))
-                let context = SystemLinkReference.Start(supplied: names, pools: configuration.pools)
-                let starts = try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
-                guard let start = starts.first else { throw SystemMachineError.memberMismatch }
-                template = try start._systemStep().member
-                fresh = template
-            }
-            return SystemMemberCopy(number: id.number, machine: try template._systemStored(model))
+            let machine = try before[id.number]?._systemStored(model)
+                ?? install(model, as: Machine.self, at: index, bindings: bindings)
+            return SystemMemberCopy(number: id.number, machine: machine)
         })
     }
 }

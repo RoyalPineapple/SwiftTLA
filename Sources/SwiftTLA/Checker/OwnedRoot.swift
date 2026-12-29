@@ -48,8 +48,23 @@ extension SystemMachine {
     }
 
     public static func _ownedProjection(_ model: Spec.Model) throws -> Self {
-        guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
-        return Self(owned: value, configuration: SystemConfiguration(value: Spec._refinementConfiguration(of: model)))
+        let configuration = SystemConfiguration(value: Spec._refinementConfiguration(of: model),
+                                                pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools())
+        if !Spec._hasLinkedMembers {
+            guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+            return Self(owned: value, configuration: configuration)
+        }
+
+        // A newly inserted copy has already run its own initializer. Bind
+        // those exact values and empty endpoints without enumerating starts.
+        guard Set(Spec._requirements) == SystemLinkReference.supplied else {
+            throw SystemMachineError.unresolvedLink(Spec.name)
+        }
+        let context = SystemModels(members: [], configuration: configuration, supplied: Spec._bindings)
+        let members = try Spec.store(model, into: context)
+        let owner = try Spec.updatedOwner(NetworkOwner(model), members, configuration)
+        let queues = Self.wires(for: members).map { Mailbox<TransitionEffectObservation>(capacity: $0.capacity) }
+        return Self(members: members, queues: queues, configuration: configuration, owner: owner)
     }
 }
 

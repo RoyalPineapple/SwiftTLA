@@ -44,6 +44,23 @@ struct LinkedRunTests {
         #expect(try hub.isIdle)
     }
 
+    @Test("Installing an inserted copy keeps its supplied value without evaluating the trapping default")
+    func installedCopy() async {
+        await #expect(processExitsWith: .success) {
+            typealias Element = MissingStartPair.MissingStartElement
+            let id = MemberID<Element>(number: 1)
+            let context = SystemModels(members: [SystemMemberState(copies: [])],
+                                       configuration: .init(value: EmptyModelConfiguration()))
+            var doors = LinkedCopies<Element>([:], role: "lamps")
+            doors.insert(Element(value: 17), forKey: id)
+            let installed = try context.storedCopies(0, as: Element.Subject.self, doors)
+            let copies = try installed.copies(as: Element.Subject.self)
+            precondition(copies.count == 1 && copies[0].number == 1)
+            let actual = try copies[0].machine._systemModelForStep()
+            precondition(actual.value == 17)
+        }
+    }
+
     @Test func equalIDsInIndependentActorsNeverShareDelivery() async throws {
         let left = try await Hub.Actor()
         let right = try await Hub.Actor()
