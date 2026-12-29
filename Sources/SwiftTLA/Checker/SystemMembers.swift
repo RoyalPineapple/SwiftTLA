@@ -543,7 +543,7 @@ extension SystemSpecification {
             try bind?(&model, services)
             do {
                 try _TakenOutputs.capture(in: taken) { try body(&model) }
-            } catch let refusal as Refusal where refusal.mailboxFull {
+            } catch let refusal as Refusal where refusal.rejectedDemand != nil {
                 try visit(.capacityRejected)
                 throw refusal
             }

@@ -65,12 +65,10 @@ extension Driver {
                     }
                 }
             } catch let refusal as Refusal {
-                // Classify a refusal without consulting its human-readable
-                // message. Only Driver admits or executes the operation.
-                let demand = M.plan(of: request.input).toHolder
-                guard demand < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                capacityRejected = capacityRejected || refusal.mailboxFull ||
-                    !outbox.admits(demand, reserving: request.ticket == nil ? 0 : 1)
+                if let count = refusal.rejectedDemand {
+                    guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+                    capacityRejected = true
+                }
                 throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in

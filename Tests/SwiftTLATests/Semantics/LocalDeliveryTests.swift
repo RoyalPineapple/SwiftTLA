@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-import SwiftTLA
+@_spi(SwiftTLABinding) @testable import SwiftTLA
 import Testing
 
 struct LocalDeliveryTests {
@@ -60,6 +60,28 @@ struct LocalDeliveryTests {
             #expect(driver.inbox.pending.map(\.ticket) == [7, 9])
             #expect(driver.outbox.pending.isEmpty)
         }
+    }
+
+    @Test("The driver distinguishes a failed reservation from a receiver guard")
+    func refusedBeforeOrInsideReceiver() throws {
+        for capacity in [2, 3] {
+            var driver = try start(stock: 1, room: capacity)._systemModelForStep()
+            try driver.post(.take(amount: 2), ticket: 7)
+            let before = driver.structuralIdentity
+            do {
+                try driver._swiftTLAStep_deliver()
+                Issue.record("An overdrawn request cannot be serviced")
+            } catch {
+                if capacity == 2 {
+                    #expect(error.rejectedDemand == 2)
+                    #expect(error.description == "outbox full")
+                } else {
+                    #expect(error.rejectedDemand == nil)
+                }
+            }
+            #expect(driver.structuralIdentity == before)
+        }
+        #expect(Refusal(reason: "outbox full").rejectedDemand == nil)
     }
 
     @Test(arguments: [0, 1, 2, 3])

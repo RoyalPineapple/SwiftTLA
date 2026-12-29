@@ -52,7 +52,7 @@ public struct Driver<M: Model> {
         // Reserve their combined bound before the first write, even on a quiet branch.
         let events = M.plan(of: request.input).toHolder
         let replySlots = request.ticket == nil ? 0 : 1
-        try #when(outbox.admits(events, reserving: replySlots), "outbox full")
+        guard outbox.admits(events, reserving: replySlots) else { throw .outboxFull(events) }
         let reply = try receiver.step(request.input)
         inbox.removeFirst()
         if let ticket = request.ticket {

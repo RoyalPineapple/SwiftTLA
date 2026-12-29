@@ -60,7 +60,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     public func send(_ action: _CheckedSubject<Member>.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
         guard !_CheckedSubject<Member>._hasReply(action) else { throw LinkedDoorError.requiresCaller }
-        if let inbox, !inbox.hasRoom(for: 1) { throw Refusal(fullMailbox: "A copy's inbox has no room") }
+        if let inbox, !inbox.hasRoom(for: 1) { throw Refusal(fullMailbox: "A copy's inbox has no room", demand: 1) }
         let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
         var message = TransitionEffectObservation.door(action, named: role, call: call)
         message.copyNumber = copyNumber
