@@ -1,16 +1,5 @@
-/// A model in a system of linked models: a `@Linked` member, or the model that holds them. The running system
-/// (`LinkedActor`) and the checker (`LinkedComposition`) drive it through this one protocol, and both run the same
-/// methods: each step is the author's own code, taken in place on the model's value. Only the checker copies a value
-/// before a step.
-///
-/// The macro writes the conformance. Everything in it is static data from the gate, or a call of the author's own
-/// method in place: no decision lives here. The decisions are `AdmissionRules.hasRoom` (is there room for a step)
-/// and `SystemScheduling`'s order and budget rules (which step next, and when a run stops).
-///
-/// What a step emits leaves it through one slot, `_said`, in the order the step emitted it: the model's outputs (to
-/// its holder), its sends on links (`$member.send`, a requirement's `$role.send`), its awaited requests, and its
-/// answers to awaited requests. `_port` names the link each one leaves by. The holder's wiring decides which mailbox a
-/// link leads to and what message the receiver takes; the model never knows.
+/// A model's bound inputs, internal turns and ordered emissions. The
+/// generated subject owns the value in both checking and execution.
 public protocol _LinkedModel: Sendable {
     // The associated types start with `_`, so an author's own nested `Input`, `Turn` or `Said` never clashes with them
     // once the macro adds the conformance.
@@ -66,12 +55,6 @@ public protocol _LinkedModel: Sendable {
     /// `_apply` does not look: the composer explores no action while such a turn can run, and an actor runs such a
     /// turn before it delivers a request.
     static func _holdsActions(_ turn: _Turn) -> Bool
-    /// Only an incoming action can be held by a busy owned member. Replies and outputs can still arrive.
-    static func _isRequest(_ input: _Input) -> Bool
-    /// Takes `input` in place as a request a caller awaits: the answer, or nil when `#when` refused it before any
-    /// write, and nothing was written. The answer goes back to the caller through the model's outbox, which counts it
-    /// as one more message on port 0.
-    mutating func _answer(_ input: _Input) -> TransitionEffectObservation?
 }
 
 extension _LinkedModel {
@@ -89,10 +72,6 @@ extension _LinkedModel {
     /// A model takes its actions between any of its turns unless it says otherwise.
     @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
 
-    /// Models without linked members have no returning messages.
-    @inlinable public static func _isRequest(_ input: _Input) -> Bool { true }
-
-    // swiftlint:disable unavailable_function
     /// The standalone roster keeps each member separate. Owned holders supply
     /// their site width as part of the same walk that binds their turns.
     @inlinable public func _turnSites<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) -> Int {
@@ -103,12 +82,6 @@ extension _LinkedModel {
         }
         return count
     }
-
-    /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
-    public mutating func _answer(_: _Input) -> TransitionEffectObservation? {
-        preconditionFailure("Only an action that returns a value is awaited.")
-    }
-    // swiftlint:enable unavailable_function
 
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {

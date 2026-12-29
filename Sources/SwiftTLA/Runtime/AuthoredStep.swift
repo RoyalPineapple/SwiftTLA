@@ -482,14 +482,14 @@ enum _TakenOutputs {
     /// One attempt owns the observations, including any requests from nested accessors.
     static func capture<R>(in log: Locked<Capture>?, _ body: () throws -> R) rethrows -> R {
         guard let log else { return try body() }
-        _ = watchers.add(1)
-        defer { _ = watchers.add(-1) }
+        watchers.withLock { $0 += 1 }
+        defer { watchers.withLock { $0 -= 1 } }
         return try $scope.withValue(.attempt(log), operation: body)
     }
 
     // Avoid reading task-local storage when there is no report in progress.
-    private static let watchers = LinkCounter(0)
-    static var active: Locked<Capture>? { watchers.load() == 0 ? nil : observer }
+    private static let watchers = Locked(0)
+    static var active: Locked<Capture>? { watchers.withLock({ $0 }) == 0 ? nil : observer }
 
     static func record(_ output: @autoclosure () -> TransitionEffectObservation, from role: @autoclosure () -> String,
                        handler: String, location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil) {

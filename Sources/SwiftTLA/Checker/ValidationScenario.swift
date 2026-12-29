@@ -167,7 +167,7 @@ package final class AssumptionPrints: Sendable {
     /// Told the Swift name of each assumption before it runs: `#check` writes it where a crash report can read it.
     @TaskLocal package static var willEvaluate: (@Sendable (String) -> Void)?
 
-    private let events = LinkLock<[AssumptionPrint<TLAValue>]>([])
+    private let events = Locked<[AssumptionPrint<TLAValue>]>([])
 
     func append(_ event: AssumptionPrint<TLAValue>) { events.withLock { $0.append(event) } }
 
