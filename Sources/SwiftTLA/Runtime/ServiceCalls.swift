@@ -93,13 +93,14 @@ public func _serviceAttempt<Domain: Collection, Failures: Collection>(
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
 ) throws -> (Bool, Domain.Element, Failures.Element)
 where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable & Equatable {
-    let outcome: Result<Domain.Element, Failures.Element>
-    if let calls = services {
-        outcome = try calls.attempt(site: site, call)
-    } else {
-        outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(try _oneOf(domain()))
+    guard let calls = services else {
+        if try _oneOf([false, true]) {
+            let failure = try _oneOf(failures())
+            return (false, try _first(domain()), failure)
+        }
+        return (true, try _oneOf(domain()), try _first(failures()))
     }
-    switch outcome {
+    switch try calls.attempt(site: site, call) {
     case .success(let reply): return (true, try _checked(reply, in: domain(), site: site), try _first(failures()))
     case .failure(let error): return (false, try _first(domain()), try _checked(error, in: failures(), site: site))
     }
@@ -112,13 +113,11 @@ public func _serviceAttemptReturn<Failures: Collection>(
     _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
 ) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable & Equatable {
-    let outcome: Result<Void, Failures.Element>
-    if let calls = services {
-        outcome = try calls.attempt(site: site, call)
-    } else {
-        outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(())
+    guard let calls = services else {
+        if try _oneOf([false, true]) { return (false, try _oneOf(failures())) }
+        return (true, try _first(failures()))
     }
-    switch outcome {
+    switch try calls.attempt(site: site, call) {
     case .success: return (true, try _first(failures()))
     case .failure(let error): return (false, try _checked(error, in: failures(), site: site))
     }

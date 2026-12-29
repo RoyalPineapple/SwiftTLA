@@ -3,6 +3,38 @@ import SwiftTLATesting
 import Testing
 
 struct ServiceClaimSelectionTests {
+    @Test("A checked service reads each reply and error domain once per choice")
+    func selectedServiceDomains() throws {
+        enum Failure: Error { case declined }
+        var values = 0
+        var errors = 0
+        func replies() -> [Int] { values += 1; return [17] }
+        func failures() -> [Failure] { errors += 1; return [.declined] }
+        for branch in [0, 1] {
+            let script = ChoiceScript()
+            script.start([branch, 0])
+            let (accepted, value, error) = try ChoiceScript.$current.withValue(script) {
+                try _serviceAttempt(replies(), failures(), site: "submit", services: nil) {
+                    _ async throws(Failure) -> Int in fatalError("A check cannot run the gateway")
+                }
+            }
+            #expect(accepted == (branch == 0))
+            #expect(value == 17 && error == .declined)
+            #expect(values == branch + 1)
+            #expect(errors == branch + 1)
+        }
+
+        let script = ChoiceScript()
+        script.start([1, 0])
+        let (finished, error) = try ChoiceScript.$current.withValue(script) {
+            try _serviceAttemptReturn(failures(), site: "cancel", services: nil) {
+                _ async throws(Failure) in fatalError("A check cannot run the gateway")
+            }
+        }
+        #expect(!finished && error == .declined)
+        #expect(errors == 3)
+    }
+
     @Test("The first runnable turn consumes one slot, a refused turn consumes none")
     func selectedOnly() throws {
         var execution = LiveExecution(stepLimit: 1)
