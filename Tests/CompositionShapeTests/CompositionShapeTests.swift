@@ -10,11 +10,6 @@ enum Gap: Sendable {
     /// The system machine does not run copies that hold members of their own: it refuses to build them
     /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
     case copiesThatHoldMembers
-    /// A holder whose process awaits a linked member's answer: `#check`'s search on the system machine throws
-    /// `memberMismatch` routing the answer back, so `#check` gives no verdict, and the runs have no check graph to be
-    /// confirmed against (no run evidence yet). The composer gives TLC's graph (ComposedShapeTests). Goes with the system
-    /// machine, when `#check` moves to the composer.
-    case awaitsAMember
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -35,22 +30,27 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
         self.name = name
         self.copies = copies
         self.gap = gap
-        @Sendable func explore(_ copies: [String: Int]?) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
+        @Sendable func explore(_ copies: [String: Int]?, completion: Bool = false) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
             typealias M = SystemMachine<Spec>
             let starts = try M.initialMachines(copies: copies ?? [:])
-            let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
+            let report = try CheckRequest<M>(name, checking: completion ? Set(M.Property.allCases) : [],
+                deadlock: completion ? .satisfied : nil,
                 starts: { _ in starts })
                 .checkReport(maximumStates: 100_000)
+            if completion {
+                try AuthorModelShape.verifyCompletion(report, name: name)
+            }
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
             return (starts, graph)
         }
         confirmRuns = { seeds, runtime in
             let (starts, graph) = try explore(copies)
-            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime,
+                                                      requireTerminal: name.hasPrefix("AW_"))
         }
         graph = { copies in
             typealias M = SystemMachine<Spec>
-            let graph = try explore(copies).graph
+            let graph = try explore(copies, completion: name.hasPrefix("AW_")).graph
             var index: [M.Snapshot: Int] = [:]
             var states: [[String]] = []
             func node(_ snapshot: M.Snapshot) throws -> Int {
@@ -122,8 +122,17 @@ struct CompositionShapeTests {
         #expect(try empty._liveState.workers.isEmpty)
     }
 
-    @Test(arguments: compiledShapes)
+    @Test(arguments: compiledShapes.filter { $0.name.hasPrefix("AW_") })
+    func awaitedReply(_ shape: CompiledShape) throws {
+        try compare(shape)
+    }
+
+    @Test(arguments: compiledShapes.filter { !$0.name.hasPrefix("AW_") })
     func compiledShape(_ shape: CompiledShape) throws {
+        try compare(shape)
+    }
+
+    private func compare(_ shape: CompiledShape) throws {
         let held = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))
         switch shape.gap {
         case nil:
@@ -141,13 +150,6 @@ struct CompositionShapeTests {
                 Issue.record("\(shape.name) now builds its copies: remove its gap")
             } catch {
                 #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
-            }
-        case .awaitsAMember:
-            do {
-                _ = try shape.graph(shape.copies)
-                Issue.record("\(shape.name) now checks on #check's search: remove its gap")
-            } catch {
-                #expect("\(error)".contains("memberMismatch"), "\(shape.name): \(error)")
             }
         }
     }

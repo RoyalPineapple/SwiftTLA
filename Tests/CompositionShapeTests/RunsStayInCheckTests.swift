@@ -70,7 +70,7 @@ struct CheckedGraph<Machine: StateMachine>: Sendable {
     }
 
     /// Why `steps`, a run from `start`, is not a path of the graph; nil when it is.
-    func refuses(_ steps: [CommittedStep<Machine>], from start: Machine.Snapshot) -> String? {
+    func refuses(_ steps: [CommittedStep<Machine>], from start: Machine.Snapshot, requireTerminal: Bool) -> String? {
         guard starts.contains(start) else { return "the run starts outside the check's starts" }
         var at = start
         for (number, step) in steps.enumerated() {
@@ -82,6 +82,9 @@ struct CheckedGraph<Machine: StateMachine>: Sendable {
                 return "step \(number + 1) takes input \(input), but the check's edge is labelled \(actions)"
             }
             at = step.after
+        }
+        if requireTerminal && edges.keys.contains(where: { $0.source == at }) {
+            return "the actor settled with another step enabled"
         }
         return nil
     }
@@ -104,7 +107,7 @@ enum RunsStayInCheck {
     static let inputsPerRun = 24
 
     static func confirm<Machine: ActorMachine>(
-        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime
+        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime, requireTerminal: Bool = false
     ) async throws -> RunVerdict where Machine.Gateway == NoServices {
         var verdict = RunVerdict()
         for seed in seeds {
@@ -121,7 +124,7 @@ enum RunsStayInCheck {
                 verdict.runs += 1
                 verdict.steps += steps.count
                 verdict.inputs += steps.filter { $0.input != nil }.count
-                if let why = graph.refuses(steps, from: start.snapshot) { verdict.outside.append("seed \(seed): \(why)") }
+                if let why = graph.refuses(steps, from: start.snapshot, requireTerminal: requireTerminal) { verdict.outside.append("seed \(seed): \(why)") }
             }
         }
         return verdict
@@ -212,8 +215,13 @@ let singleModels: [SingleModel] = [
 
 @Suite("A running model takes only steps its check took")
 struct RunsStayInCheckTests {
-    /// Every shape that works: its recorded runs are paths of its check.
-    @Test(arguments: compiledShapes.filter { $0.gap == nil })
+    /// Closed processes must finish at an actual sink of the checked graph.
+    @Test(arguments: compiledShapes.filter { $0.name.hasPrefix("AW_") })
+    func awaitedRunFinishes(_ shape: CompiledShape) async throws {
+        try await recordedRunsArePathsOfTheCheck(shape)
+    }
+
+    @Test(arguments: compiledShapes.filter { $0.gap == nil && !$0.name.hasPrefix("AW_") })
     func recordedRunsArePathsOfTheCheck(_ shape: CompiledShape) async throws {
         let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .machineActor)
         #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(shape.name): \(verdict)")

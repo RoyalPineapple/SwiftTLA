@@ -1110,11 +1110,12 @@ struct ClaimReview {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout ClaimReview) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout ClaimReview) throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = ClaimReview._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
             _ = try _model._performStep(_request)
+            return nil
         }
 
         public static func store(_ _model: ClaimReview, into _models: SwiftTLA.SystemModels) throws
@@ -1457,7 +1458,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("62fb7cbde8f7d7b841b25a036b03f5b7c440f06ce39bfb4809af20f8ba6b2c25", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("6340305f2737e986ea5a1a891edbbd0bf5b7f25c90051344794988d0a4e21cb0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

@@ -3451,11 +3451,12 @@ struct Checker {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout Checker) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout Checker) throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = Checker._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
             _ = try _model._performStep(_request)
+            return nil
         }
 
         public static func store(_ _model: Checker, into _models: SwiftTLA.SystemModels) throws
@@ -4158,7 +4159,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("f694c16ab019e6acddc6612ab113c0fef35bf6d130818906c380f6c2748dead3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("172e1e2b3ea6d2c27d4dd0db73815ba96703af58fb2b4f220738460ce9a975f0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     @_documentation(visibility: internal)

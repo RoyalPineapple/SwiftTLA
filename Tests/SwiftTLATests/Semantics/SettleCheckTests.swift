@@ -8,13 +8,13 @@ struct SettleCheckTests {
     @Test func refusedArmDoesNotCountAPoke() throws {
         var gated = GatedWaiter()
         try gated.arm()
-        var fast = GatedHost(waiter: gated)
+        var fast = GatedHost(waiter: gated, pokes: 0)
         #expect(throws: Refusal.self) { try fast.poke() }
         #expect(fast.pokes == 0 && fast.waiter.armed)
 
         var counting = SlowWaiter()
         try counting.arm()
-        var slow = SlowHost(waiter: counting)
+        var slow = SlowHost(waiter: counting, pokes: 0)
         #expect(throws: Refusal.self) { try slow.poke() }
         #expect(slow.pokes == 0 && slow.waiter.armed && slow.waiter.count == 0)
     }

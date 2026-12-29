@@ -3,7 +3,7 @@
 // Each shape's wiring, as the macro will write it from the holders' `@Linked` members and requirements: member 0 is
 // the top model, and each port of a model says which mailbox that link leads to and what message the receiver takes.
 // Built the way the shape generator builds the shapes' Swift: a top (T_L1's holder, WL_L1's wrapper around a linked
-// holder, or AW's awaiter), Svc beside the member when the member has a link, the member, and its linked Bell. One
+// holder), Svc beside the member when the member has a link, the member, and its linked Bell. One
 // wiring makes both the composer's composition and the actors' running system (`ShapeSystem`).
 
 /// A port's route for a case the port never carries (`_port` sends only its own cases there).
@@ -28,7 +28,6 @@ enum LinkedShapes {
         case "T_L1": return top(shape)
         case "WL_L1": return wrapped(shape)
         case "WO_L1": return owned(shape)
-        case "AW": return awaited(shape)
         default: preconditionFailure("No wiring for \(name).")
         }
     }
@@ -38,7 +37,7 @@ enum LinkedShapes {
         var composition = ShapeSystem(Holder<Shape>(), inputs: [.ring], ports: holderPorts(
             own: .leaves, member: memberNumber(Shape.self, after: 1)))
         linkMember(Shape.self, into: &composition, heldBy: 0, holderSvc: HolderInput.svc,
-                   output: { Routed(to: 0, HolderInput.m($0)) }, answer: nil, route: 0)
+                   output: { Routed(to: 0, HolderInput.m($0)) })
         return composition
     }
 
@@ -53,7 +52,7 @@ enum LinkedShapes {
                 return Routed(to: 0, Wrapper.Input.p(heard))
             }, member: memberNumber(Shape.self, after: 2)))
         linkMember(Shape.self, into: &composition, heldBy: 1, holderSvc: HolderInput.svc,
-                   output: { Routed(to: 1, HolderInput.m($0)) }, answer: nil, route: 0)
+                   output: { Routed(to: 1, HolderInput.m($0)) })
         return composition
     }
 
@@ -63,19 +62,7 @@ enum LinkedShapes {
         var composition = ShapeSystem(OwnedWrapper<Shape>(), inputs: [.ring], ports: holderPorts(
             own: .leaves, member: memberNumber(Shape.self, after: 1)))
         linkMember(Shape.self, into: &composition, heldBy: 0, within: ["p"], holderSvc: HolderInput.svc,
-                   output: { Routed(to: 0, HolderInput.m($0)) }, answer: nil, route: 0)
-        return composition
-    }
-
-    /// AW_xyz: the awaiter's process awaits `m.ask()`; m's answer leaves by m's outbox, to the top.
-    static func awaited<Shape: MemberShape>(_ shape: Shape.Type) -> ShapeSystem {
-        let m = memberNumber(Shape.self, after: 1)
-        var composition = ShapeSystem(Awaiter(), inputs: [], ports: [
-            .to(.inbox(of: m)) { Routed(to: m, $0) }
-        ])
-        linkMember(Asking<Shape>.self, into: &composition, heldBy: 0, holderSvc: Awaiter.Input.svc,
-                   output: { Routed(to: 0, Awaiter.Input.m($0)) },
-                   answer: { Routed(to: 0, Awaiter.Input.mAnsweredAsk($0, $1)) }, route: 1)
+                   output: { Routed(to: 0, HolderInput.m($0)) })
         return composition
     }
 
@@ -101,12 +88,10 @@ enum LinkedShapes {
     }
 
     /// Adds Svc (when the member has a link), the member `m`, and its linked Bell `inner` (when it has one), held by
-    /// `holder`. `output` and `answer` route what m's outbox carries to its holder. `route` is the export's number of
-    /// m's own call route (its `try await svc.ask()`): 1 when the top's process awaits m first (AW), else 0.
+    /// `holder`.
     static func linkMember<Shape: MemberShape, HolderSvc: Hashable & Sendable>(
         _ shape: Shape.Type, into composition: inout ShapeSystem, heldBy holder: Int, within: [String] = [],
-        holderSvc: @escaping @Sendable (Svc.Output) -> HolderSvc, output: @escaping @Sendable (Done) -> Routed,
-        answer: (@Sendable (Caller, Bool) -> Routed)?, route: Int
+        holderSvc: @escaping @Sendable (Svc.Output) -> HolderSvc, output: @escaping @Sendable (Done) -> Routed
     ) {
         let first = composition.members.count
         let m = memberNumber(Shape.self, after: first)
@@ -117,7 +102,7 @@ enum LinkedShapes {
                     case .output(let pong): return Routed(to: holder, holderSvc(pong))
                     case .answerAsk(let caller, let result):
                         // The answer goes to its caller, m, not to Svc's holder.
-                        guard Shape.svc == .await, caller.route == route else { notOnThisPort() }
+                        guard Shape.svc == .await, caller.route == 0 else { notOnThisPort() }
                         return Routed(to: m, MemberInput.svcAnsweredAsk(caller, result))
                     }
                 }
@@ -125,7 +110,7 @@ enum LinkedShapes {
         }
         let svcPort: ShapePort<MemberSaid> = Shape.svc == .none ? unusedPort() : .to(.inbox(of: first)) { said in
             guard case .svc(let input) = said else { notOnThisPort() }
-            return Routed(to: first, routed(input, route: route))
+            return Routed(to: first, input)
         }
         let innerPort: ShapePort<MemberSaid> = Shape.inner != .linked ? unusedPort() : .to(.inbox(of: m + 1)) { said in
             guard case .inner(let input) = said else { notOnThisPort() }
@@ -133,13 +118,8 @@ enum LinkedShapes {
         }
         composition.link(Member<Shape>(), role: "m", heldBy: holder, within: within, outputsHandler: "memberSaid", ports: [
             .to(.outbox(of: m)) { said in
-                switch said {
-                case .output(let done): return output(done)
-                case .answerAsk(let caller, let result):
-                    guard let answer else { notOnThisPort() }
-                    return answer(caller, result)
-                case .svc, .inner: notOnThisPort()
-                }
+                guard case .output(let done) = said else { notOnThisPort() }
+                return output(done)
             },
             svcPort, innerPort,
         ])

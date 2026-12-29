@@ -1917,11 +1917,12 @@ struct LassoSearch {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout LassoSearch) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout LassoSearch) throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = LassoSearch._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
             _ = try _model._performStep(_request)
+            return nil
         }
 
         public static func store(_ _model: LassoSearch, into _models: SwiftTLA.SystemModels) throws
@@ -2483,7 +2484,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("a39f0c0989a040941fb08244466a8cc19bf96a4be60e4b8499ba06bbb59a7710", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("7bd2ec7173be338f70b245e1fc155481fd5a854756cbff0c3e6c3eb74af12d6b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

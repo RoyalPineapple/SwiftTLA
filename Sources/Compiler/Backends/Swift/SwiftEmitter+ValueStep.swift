@@ -126,7 +126,7 @@ extension SwiftEmitter {
                 lifts.append("case \(pattern): return .\(name)\(ValueStep.payload(carried))")
             }
             if returnsValue(method.name) {
-                answers.append("case .\(name)(let _value): return try? SwiftTLA._linkedResult(_value, "
+                answers.append("case .\(name)(let _value): return try SwiftTLA._linkedResult(_value, "
                     + "operation: Self._LinkedOperation_\(method.name))")
             }
         }
@@ -145,9 +145,16 @@ extension SwiftEmitter {
 
             \(steps.dispatch())
             """)
-        guard !answers.isEmpty, holder == nil || holder?.holdsOnlyOwned == true || holder?.holdsOnlyLinked == true else {
-            return members
-        }
+        guard !answers.isEmpty else { return members }
+        if answers.count < inputs.count { answers.append("default: return nil") }
+        members += try nativeDeclarations("""
+            fileprivate static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+                switch reply {
+                \(answers.joined(separator: "\n"))
+                }
+            }
+            """)
+        guard holder == nil || holder?.holdsOnlyOwned == true || holder?.holdsOnlyLinked == true else { return members }
         // Unwrap a composed request before calling the same operation as step.
         // On a linked holder, publish its sends only after a successful reply.
         let linked = holder?.holdsOnlyLinked == true
@@ -177,14 +184,11 @@ extension SwiftEmitter {
             guard let _sent, let reply = _reply else { return nil }
             _swiftTLARecordSent(_sent)
             """ : "guard let reply = try? step(request) else { return nil }"
-        if answers.count < inputs.count { answers.append("default: return nil") }
         members += try nativeDeclarations("""
             public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
                 \(lift)
                 \(call)
-                switch reply {
-                \(answers.joined(separator: "\n"))
-                }
+                return try? Self._stepResponse(reply)
             }
             """)
         return members

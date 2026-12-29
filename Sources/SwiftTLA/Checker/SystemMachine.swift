@@ -484,7 +484,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     // Network projections include explicit silent turns. Only movement
                     // after routing occupies the holder for input admission.
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
-                                                   outputs: routed.outputs, branch: branch)
+                                                   outputs: routed.outputs, reply: step.reply, branch: branch)
                     if _TakenOutputs.recording {
                         result.receipt = TurnReceipt(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
                                                      inside: site, outputs: routed.outputs)

@@ -42,11 +42,15 @@ def member_src(p, i, k, q=False):
     if i == "L": L.append("    @Linked var inner = Bell()")
     if k != "N": L.append("    @Linked var svc: Svc")
     throws = " throws" if (i == "L" or k == "S") else ""
-    L.append(f"    @Action mutating func ring(){throws} {{")
+    # The waiting parent's second request acknowledges the actual ring.
+    confirming = q and p == "P"
+    result = " -> Bool" if confirming else ""
+    L.append(f"    @Action mutating func ring(){throws}{result} {{")
     if i == "O": L.append("        inner.ring()")
     if i == "L": L.append("        try $inner.send(.ring)")
     if k == "S": L.append("        try $svc.send(.ping)")
     L.append("        rung = true")
+    if confirming: L.append("        return rung")
     if p == "N" and i == "N": L.append("        outputs.done()")
     L.append("    }")
     if q: L.append("    @Action mutating func ask() -> Bool {\n        asked = true\n        return true\n    }")
@@ -192,14 +196,23 @@ def await_src(name, p, i, k, twin):
     if k != "N": L.append("    @Linked var svc = Svc()")
     L.append(f"    @Linked var m = {init}")
     L.append("    private(set) var got = false")
-    L.append("    @Process private mutating func go() async throws {\n        got = try await m.ask()\n    }")
+    if p == "P":
+        L.append("    private(set) var finished = false")
+        if k == "S": L.append("    private(set) var ponged = false")
+        L.append("    private(set) var rang = false")
+    L.append("    @Process private mutating func go() async throws {")
+    L.append("        got = try await m.ask()")
+    if p == "P": L.append("        rang = try await m.ring()")
+    L.append("    }")
     L.append("    @Outputs(of: \\Self.$m)")
-    L.append(f"    private mutating func memberSaid(_ output: {M}.Output) {{\n        switch output {{\n        case .done: break\n        }}\n    }}")
+    on_done = "finished = true" if p == "P" else "break"
+    L.append(f"    private mutating func memberSaid(_ output: {M}.Output) {{\n        switch output {{\n        case .done: {on_done}\n        }}\n    }}")
     if k != "N":
         L.append("    @Outputs(of: \\Self.$svc)")
-        L.append("    private mutating func svcSaid(_ output: Svc.Output) {\n        switch output {\n        case .pong: break\n        }\n    }")
-    L.append("    @Reachable var done: Bool { got }")
-    L.append("    @Eventually var settles: Bool { got }")
+        L.append("    private mutating func svcSaid(_ output: Svc.Output) {\n        switch output {\n        case .pong: " + ("ponged = true" if p == "P" and k == "S" else "break") + "\n        }\n    }")
+    done = "got" if p != "P" else "got && rang && finished" + (" && ponged" if k == "S" else "")
+    L.append(f"    @Reachable var done: Bool {{ {done} }}")
+    L.append(f"    @Eventually var settles: Bool {{ {done} }}")
     if twin: L.append("    @Invariant var neverDone: Bool { !done }")
     L.append("}")
     return "\n".join(L) + "\n"
@@ -217,8 +230,6 @@ def shapes():
 # Why a shape does not work yet. Each gap names the cause; see shapes.json.
 def gap(s):
     member = s["p"] + s["i"] + s["k"]
-    if s["kind"] == "AW" and member not in ("NNN", "PNN"):
-        return "awaitsAMember"
     if s["count"] == "C":
         # Owned copies whose process awaits an answer on a link their holder gives them stay refused too: their holder
         # would take an input before the copy's call is made (WL_OC_PNA gave 59 states, TLC 58).

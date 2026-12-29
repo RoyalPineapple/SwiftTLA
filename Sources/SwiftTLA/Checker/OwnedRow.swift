@@ -9,6 +9,7 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
     fileprivate struct Success: Sendable {
         let attempt: Int
         let value: any _LinkedComposable
+        let reply: TransitionEffectObservation?
         let run: ChoiceScript.Run
         let taken: [HandlerInvocation]?
     }
@@ -117,7 +118,7 @@ extension SystemMachine {
                 if requested, enabled == nil, let action { try yield(.attempt(action)) }
             }
 
-            func deliver(_ next: Root, taken: [HandlerInvocation]?) throws {
+            func deliver(_ next: Root, reply: TransitionEffectObservation?, taken: [HandlerInvocation]?) throws {
                 guard let action else { throw SystemMachineError.memberMismatch }
                 let observations = next._said.compactMap(Root._ownedObservation)
                 precondition(observations.count == next._said.count, "Missing public output observation")
@@ -130,7 +131,7 @@ extension SystemMachine {
                 }
                 guard requested else { return }
                 try selectedScript?.verifyRecordedAttempt()
-                var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, visible: moves)
+                var step = MachineStep<Self>(action: action, successor: after, inside: number, outputs: observations, reply: reply, visible: moves)
                 if let taken {
                     step.receipt = TurnReceipt(taken: taken, inside: number, outputs: observations)
                 }
@@ -180,7 +181,7 @@ extension SystemMachine {
                             script.run.withLock { $0 = hit.run }
                             if !ready, let key { shared?.sites.withLock { $0[key] = .consumed(true) } }
                             ready = true
-                            try deliver(next, taken: hit.taken)
+                            try deliver(next, reply: hit.reply, taken: hit.taken)
                         }
                         while attempts < prefix.attempts {
                             try attempt()
@@ -200,11 +201,30 @@ extension SystemMachine {
                             try attempt()
                             if collecting { prefix.attempts += 1 }
                             var next = root
+                            var reply: TransitionEffectObservation?
                             let taken = reporting ? Locked(_TakenOutputs.Capture()) : nil
                             let took: Bool
                             do {
                                 let (accepted, failure) = try _firstFailedAssert {
-                                    try _TakenOutputs.capture(in: taken) { try operation(&next) }
+                                    try _TakenOutputs.capture(in: taken) {
+                                        if let action, turn == nil, Self._hasReply(action) {
+                                            guard let own = Spec._ownAction(action), var model = next as? Spec.Model else {
+                                                throw SystemMachineError.memberMismatch
+                                            }
+                                            do {
+                                                reply = try Spec.perform(own, on: &model)
+                                            } catch let refusal as Refusal {
+                                                RefusalReasons.noteIfCollecting(refusal)
+                                                return false
+                                            }
+                                            guard let result = model as? Root, reply != nil else {
+                                                throw SystemMachineError.memberMismatch
+                                            }
+                                            next = result
+                                            return true
+                                        }
+                                        return try operation(&next)
+                                    }
                                 }
                                 if let failure { throw failure }
                                 took = accepted
@@ -217,7 +237,7 @@ extension SystemMachine {
                                 if collecting {
                                     let run = script.run.withLock { $0 }
                                     let handlers = taken?.withLock { $0.taken }
-                                    prefix.successes.append(.init(attempt: prefix.attempts, value: next, run: run, taken: handlers))
+                                    prefix.successes.append(.init(attempt: prefix.attempts, value: next, reply: reply, run: run, taken: handlers))
                                 }
                                 if !exhaustive {
                                     if let shared, let key { shared.save(prefix, at: key) }
@@ -229,7 +249,7 @@ extension SystemMachine {
                             }
                             if !ready, let shared, let key { shared.sites.withLock { $0[key] = .consumed(true) } }
                             ready = true
-                            try deliver(next, taken: taken?.withLock { $0.taken })
+                            try deliver(next, reply: reply, taken: taken?.withLock { $0.taken })
                         } while script.advance()
                     }
                     if let shared, let key {

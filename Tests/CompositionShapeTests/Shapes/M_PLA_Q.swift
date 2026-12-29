@@ -11,9 +11,10 @@ struct M_PLA_Q {
     private(set) var reply = false
     @Linked var inner = Bell()
     @Linked var svc: Svc
-    @Action mutating func ring() throws {
+    @Action mutating func ring() throws -> Bool {
         try $inner.send(.ring)
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

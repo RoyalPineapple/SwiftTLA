@@ -72,7 +72,7 @@ extension SwiftBackend {
                     \(invocation)
                     return true
                 """)
-            perform.append("case .\(name)\(pattern): \(invocation)")
+            perform.append("case .\(name)\(pattern): \(invocation); return nil")
             let actual = names.map { $0 + ".tlaValue" }.joined(separator: ", ")
             let labels = header.parameters.map { String(reflecting: $0.label) }.joined(separator: ", ")
             let label = String(reflecting: input.name.tla ?? name)
@@ -98,7 +98,7 @@ extension SwiftBackend {
             public static func _apply(_ _action: Action, on _model: inout Model, admitted _admitted: Swift.Bool) -> Swift.Bool {
                 \(dispatch)
             }
-            public static func perform(_ _action: OwnAction, on _model: inout Model) throws {
+            public static func perform(_ _action: OwnAction, on _model: inout Model) throws -> SwiftTLA.TransitionEffectObservation? {
                 switch _action {
                 \(perform.joined(separator: "\n"))
                 }

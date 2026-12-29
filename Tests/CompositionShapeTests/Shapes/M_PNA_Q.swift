@@ -9,8 +9,9 @@ struct M_PNA_Q {
     private(set) var asked = false
     private(set) var reply = false
     @Linked var svc: Svc
-    @Action mutating func ring() {
+    @Action mutating func ring() -> Bool {
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

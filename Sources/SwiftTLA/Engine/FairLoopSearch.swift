@@ -1283,11 +1283,12 @@ struct FairLoopSearch {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout FairLoopSearch) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout FairLoopSearch) throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = FairLoopSearch._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
             _ = try _model._performStep(_request)
+            return nil
         }
 
         public static func store(_ _model: FairLoopSearch, into _models: SwiftTLA.SystemModels) throws
@@ -1679,7 +1680,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("f769ea8fbedbeb852b7d3c61a09ae82f50e7cfd714d3b1fd4748e644e9fff7be", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("cc1988e117bb898c40333bc419b116c96f4f9e6726bf96cf5434e063e7675860", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -289,6 +289,6 @@ private enum Polling: SystemSpecification {
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
     static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
-    static func perform(_: Never, on _: inout Model) throws {}
+    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { [] }
 }

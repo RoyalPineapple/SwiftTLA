@@ -7,9 +7,7 @@ import Testing
 /// caller asked, past its outputs to its holder.
 @Suite("Linked shapes run on actors within the composer's graph", .timeLimit(.minutes(2)))
 struct LinkedShapeRunTests {
-    /// Every shape with an awaited call: the AW shapes (the top awaits `m.ask()`), and the T_L1 and WL_L1 shapes whose
-    /// member awaits `svc.ask()`.
-    static let awaitedShapes = LinkedCompositionGraphTests.shapes.filter { $0.hasPrefix("AW_") || $0.hasSuffix("A") }
+    static let awaitedShapes = LinkedCompositionGraphTests.shapes.filter { $0.hasSuffix("A") }
     static let otherShapes = LinkedCompositionGraphTests.shapes.filter { !awaitedShapes.contains($0) }
 
     static let runs = 300

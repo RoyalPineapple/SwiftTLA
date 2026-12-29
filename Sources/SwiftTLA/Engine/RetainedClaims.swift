@@ -1202,11 +1202,12 @@ struct RetainedClaims {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout RetainedClaims) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout RetainedClaims) throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = RetainedClaims._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
             _ = try _model._performStep(_request)
+            return nil
         }
 
         public static func store(_ _model: RetainedClaims, into _models: SwiftTLA.SystemModels) throws
@@ -1522,7 +1523,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("cc8890752587352991be08cbc96a51fd8080a7e28e79542137336fbacdb55023", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("b0ca88e61399302dea1eed0571e5c5ecf42f098fc801cc51c161497a1c1d48f4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

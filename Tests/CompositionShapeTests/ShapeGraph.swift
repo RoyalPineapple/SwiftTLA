@@ -17,7 +17,7 @@ struct ShapeGraph: Equatable {
 
     /// The fields the generator gives its models (scripts/composition-shapes.py).
     static let authorFields = ["rung", "heard", "sent", "sentIDs", "innerHeard", "rang", "pinged", "asked", "ponged",
-                               "got", "reply"]
+                               "got", "finished", "reply"]
 
     // MARK: TLC's graph, as Tests/Fixtures/CompositionShapes holds it
 

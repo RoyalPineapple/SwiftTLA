@@ -47,6 +47,13 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
         let stopping: ValidationExpectation? = System._checksStopping ? .satisfied : nil
         let report = try CheckRequest<System>(name, checking: selected, deadlock: stopping,
             starts: { _ in try System.initialMachines(copies: copies) }).checkReport(maximumStates: 100_000)
+        try verifyCompletion(report, name: name)
+    }
+
+    static func verifyCompletion<Spec: SystemSpecification>(_ report: CheckReport<SystemMachine<Spec>>, name: String) throws {
+        typealias System = SystemMachine<Spec>
+        let selected = Set(System.Property.allCases)
+        let stopping: ValidationExpectation? = System._checksStopping ? .satisfied : nil
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(name): \(report)")
             return

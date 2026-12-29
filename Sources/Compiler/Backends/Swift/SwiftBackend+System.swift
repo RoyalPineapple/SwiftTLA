@@ -524,11 +524,18 @@ extension SwiftBackend {
             """
     }
 
-    private static func performSource(_ system: WiredSystemSyntax.System, owner: String) -> String {
-        guard let own = system.own, !own.actions.isEmpty else { return "" }
+    private static func performSource(_ compiled: MacroCompilation?, owner: String) -> String {
+        // Never and an empty Action enum are both uninhabited. A process-only
+        // owner has turn cases, but none may enter through the input route.
+        guard let compiled, !compiled.api.actions.isEmpty || !compiled.surface.actionCases.isEmpty else { return "" }
+        guard !compiled.inputActions.isEmpty else { return "throw SwiftTLA.SystemMachineError.memberMismatch" }
+        let emitter = SwiftEmitter(model: compiled)
+        let returns = compiled.inputActions.contains { emitter.returnsValue($0.method.name) }
+        let result = returns ? "return try Model._stepResponse(_model._performStep(_request))"
+            : "_ = try _model._performStep(_request)\nreturn nil"
         return """
             guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }
-            _ = try _model._performStep(_request)
+            \(result)
             """
     }
 
@@ -1232,8 +1239,8 @@ extension SwiftBackend {
             }
             """ : "")
 
-            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName)) throws {
-                \(performSource(system, owner: typeName))
+            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName)) throws -> SwiftTLA.TransitionEffectObservation? {
+                \(performSource(compiled, owner: typeName))
             }
 
             public static func store(_ _model: \(typeName), into _models: SwiftTLA.SystemModels) throws
@@ -1957,7 +1964,7 @@ extension SwiftBackend {
         for action in own.actions {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
-                + "try _SwiftTLASystem.perform(_own, on: &$0) }")
+                + "_ = try _SwiftTLASystem.perform(_own, on: &$0) }")
         }
         for member in links {
             let role = name(member.handle), type = member.typeName

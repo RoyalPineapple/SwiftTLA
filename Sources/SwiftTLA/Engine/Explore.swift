@@ -2724,11 +2724,12 @@ struct Explore {
         return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
-        public static func perform(_ _action: OwnAction, on _model: inout Explore) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout Explore) throws -> SwiftTLA.TransitionEffectObservation? {
             guard let _request = Explore._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
             _ = try _model._performStep(_request)
+            return nil
         }
 
         public static func store(_ _model: Explore, into _models: SwiftTLA.SystemModels) throws
@@ -3313,7 +3314,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("c1fd187c92dfd81610f3dd004f62af13348274882ffe6f25727f8f325b1d01a6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("76c9f02af925673670040ae4429769c9b19ebf7699f61e6ac61389ce72697bfb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

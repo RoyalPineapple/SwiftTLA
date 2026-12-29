@@ -349,7 +349,7 @@ public protocol SystemSpecification: Sendable {
     /// A dictionary client may use the links supplied by its holder.
     static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>)
     /// Runs the author's method of the own action `action` on `model`.
-    static func perform(_ action: OwnAction, on model: inout Model) throws
+    static func perform(_ action: OwnAction, on model: inout Model) throws -> TransitionEffectObservation?
     /// Each member's machine in declaration order.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model.
@@ -425,7 +425,12 @@ extension SystemSpecification {
             guard let own = _ownAction(action) else { throw SystemMachineError.memberMismatch }
             guard admits(action) else { return try visit(action, .capacityRejected) }
             do {
-                try visitOwn(models, { try perform(own, on: &$0) }) { try visit(action, $0) }
+                var response: TransitionEffectObservation?
+                try visitOwn(models, { response = try perform(own, on: &$0) }) { event in
+                    guard case .step(var step, let branch, let taken, let nested) = event else { return try visit(action, event) }
+                    step.reply = response
+                    try visit(action, .step(step, branch: branch, taken: taken, nested: nested))
+                }
             } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             }
@@ -1007,6 +1012,7 @@ struct SystemBoxRequest: Sendable {
 struct SystemBoxStep: Sendable {
     /// Nil for a member-only change. The holder is never a member slot.
     var owner: NetworkOwner?
+    var reply: TransitionEffectObservation?
     let members: [SystemBoxState]
     var requests: [SystemBoxRequest]
 

@@ -4,9 +4,7 @@
 // one member, M_xyz, whose three letters say whether it has a process (x: N, P), what it holds inside (y: nothing, an
 // owned Bell, a linked Bell) and its link to Svc (z: none, a send from `ring`, an await from its process). Each letter
 // is a static flag of the member's `MemberShape`, and each flag adds exactly the lines the generator adds for it, so
-// one conformance stands for the fifteen members (and their `_Q` variants, with an awaited `ask() -> Bool`). The
-// holders are the generator's three: the one-member holder (T_L1, and P_ inside WL_L1), the wrapper (WL_L1) and the
-// awaiter (AW). Authored lines are kept as written: `outputs.done()` is `_said.append(.output(.done))`,
+// one conformance stands for the fifteen members. The awaited top-level shapes use their generated Swift directly.
 // `try $svc.send(.ping)` is `_said.append(.svc(.ping))`, `try #when(c)` is a guard before any write.
 
 /// What a member holds inside: the generator's middle letter.
@@ -14,18 +12,12 @@ enum InnerBell: Hashable, Sendable { case none, owned, linked }
 /// The member's link to Svc: the generator's last letter.
 enum SvcLink: Hashable, Sendable { case none, send, await }
 
-/// One member variant, M_xyz (and M_xyz_Q when `asks`).
+/// One member variant, M_xyz.
 protocol MemberShape: Sendable {
     /// `@Fair` and `@Process static func run()`, with `@Step finish`.
     static var process: Bool { get }
     static var inner: InnerBell { get }
     static var svc: SvcLink { get }
-    /// The `_Q` variant: an `@Action ask() -> Bool` that the AW shapes' holder awaits.
-    static var asks: Bool { get }
-}
-
-extension MemberShape {
-    static var asks: Bool { false }
 }
 
 enum NNN: MemberShape { static let process = false, inner = InnerBell.none, svc = SvcLink.none }
@@ -44,14 +36,6 @@ enum PLN: MemberShape { static let process = true, inner = InnerBell.linked, svc
 enum PLS: MemberShape { static let process = true, inner = InnerBell.linked, svc = SvcLink.send }
 enum PLA: MemberShape { static let process = true, inner = InnerBell.linked, svc = SvcLink.await }
 
-/// M_xyz_Q: the member with `@Action ask() -> Bool { asked = true; return true }` added.
-enum Asking<Base: MemberShape>: MemberShape {
-    static var process: Bool { Base.process }
-    static var inner: InnerBell { Base.inner }
-    static var svc: SvcLink { Base.svc }
-    static var asks: Bool { true }
-}
-
 // MARK: - The member
 
 /// Every member says `done`.
@@ -61,8 +45,6 @@ enum Done: Hashable, Sendable { case done }
 enum MemberInput: Hashable, Sendable, TLAValueConvertible {
     /// `@Action ring()`, from its holder.
     case ring
-    /// `@Action ask() -> Bool`, awaited by its holder (the `_Q` variants).
-    case ask(Caller)
     /// Its linked Bell's output, to `@Outputs(of: \Self.$inner) innerSaid`.
     case inner(Bell.Output)
     /// Svc's answer to the member's own `try await svc.ask()`.
@@ -71,18 +53,16 @@ enum MemberInput: Hashable, Sendable, TLAValueConvertible {
     var tlaValue: TLAValue {
         switch self {
         case .ring: message("ring")
-        case .ask(let caller): request("ask", caller)
         case .inner(.rang): message("rang")
         case .svcAnsweredAsk(let caller, let result): answered("ask", caller, .bool(result))
         }
     }
 }
 
-/// Everything a member says. Ports: 0 its outbox (outputs and answers, to its holder or caller), 1 Svc's inbox,
+/// Everything a member says. Ports: 0 its outbox to its holder, 1 Svc's inbox,
 /// 2 its linked Bell's inbox.
 enum MemberSaid: Hashable, Sendable {
     case output(Done)
-    case answerAsk(Caller, Bool)
     case svc(Svc.Input)
     case inner(Bell.Input)
 }
@@ -97,7 +77,6 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
     enum Position: String, Hashable, Sendable { case askOfSvc, finish, Done }
 
     private(set) var rung = false
-    private(set) var asked = false
     private(set) var innerHeard = false
     private(set) var reply = false
     /// `@Owned private(set) var inner = Bell()`: the owned Bell lives in the member's value.
@@ -124,11 +103,6 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
         if Shape.svc == .send { _said.append(.svc(.ping)) }
         rung = true
         if !Shape.process && Shape.inner == .none { _said.append(.output(.done)) }
-    }
-
-    mutating func ask() -> Bool {
-        asked = true
-        return true
     }
 
     mutating func innerSaid(_ output: Bell.Output) {
@@ -166,14 +140,13 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
         case .ring:
             LinkSlots([!Shape.process && Shape.inner != .linked ? 1 : 0, Shape.svc == .send ? 1 : 0,
                        Shape.inner == .linked ? 1 : 0])
-        case .ask: LinkSlots([1])
         case .inner: LinkSlots([Shape.process ? 0 : 1])
         case .svcAnsweredAsk: .none
         }
     }
     static func _port(_ said: MemberSaid) -> Int {
         switch said {
-        case .output, .answerAsk: 0
+        case .output: 0
         case .svc: 1
         case .inner: 2
         }
@@ -198,9 +171,6 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
     mutating func _apply(_ input: MemberInput) -> Bool {
         switch input {
         case .ring: ring()
-        case .ask(let caller):
-            precondition(Shape.asks, "Only a _Q member has ask().")
-            _said.append(.answerAsk(caller, ask()))
         case .inner(let output): innerSaid(output)
         case .svcAnsweredAsk(let caller, let result):
             guard waiting, position == .askOfSvc, caller.site == 0, !caller.retired else { return false }
@@ -213,7 +183,6 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
 
     var tlaValue: TLAValue {
         var fields: [TLARecord.Field] = [.init("rung", .bool(rung))]
-        if Shape.asks { fields.append(.init("asked", .bool(asked))) }
         if Shape.inner != .none { fields.append(.init("innerHeard", .bool(innerHeard))) }
         if Shape.inner == .owned { fields.append(.init("inner", inner.tlaValue)) }
         if Shape.process { fields.append(.init("position", .string(position.rawValue))) }
@@ -409,68 +378,4 @@ struct Wrapper: _LinkedModel, Hashable, TLAValueConvertible {
         return true
     }
     var tlaValue: TLAValue { .record(["heard": .bool(heard), "sent": .bool(sent)]) }
-}
-
-/// AW_xyz: `@Linked var m = M_xyz_Q()` (and `@Linked var svc = Svc()` when m has a link),
-/// `@Process mutating func go() { got = try await m.ask() }`, `memberSaid(.done) { break }`, `svcSaid(.pong) { break }`.
-/// Its process is two turns: `askOfM` sends the request and waits; the answer's delivery (from m's outbox) stores it
-/// and moves on; `afterAskOfM` writes `got`.
-struct Awaiter: _LinkedModel, Hashable, TLAValueConvertible {
-    enum Turn: Hashable, Sendable { case askOfM, afterAskOfM }
-    enum Position: String, Hashable, Sendable { case askOfM, afterAskOfM, Done }
-    enum Input: Hashable, Sendable, TLAValueConvertible {
-        case m(Done)
-        case mAnsweredAsk(Caller, Bool)
-        case svc(Svc.Output)
-        var tlaValue: TLAValue {
-            switch self {
-            case .m(.done): message("done")
-            case .mAnsweredAsk(let caller, let result): answered("ask", caller, .bool(result))
-            case .svc(.pong): message("pong")
-            }
-        }
-    }
-    private(set) var got = false
-    var position = Position.askOfM
-    var callValue: Bool?
-    var waiting = false
-    var _said: [MemberInput] = []
-
-    func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) {
-        try visit(.askOfM)
-        try visit(.afterAskOfM)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: Turn) -> LinkSlots { turn == .askOfM ? LinkSlots([1]) : .none }
-    static func _sends(_ input: Input) -> LinkSlots { .none }
-    static func _port(_ said: MemberInput) -> Int { 0 }
-    mutating func _take(_ turn: Turn) -> Bool {
-        switch turn {
-        case .askOfM:
-            guard position == .askOfM, !waiting else { return false }
-            _said.append(.ask(Caller()))
-            waiting = true
-        case .afterAskOfM:
-            guard position == .afterAskOfM, let callValue else { return false }
-            got = callValue
-            position = .Done
-        }
-        return true
-    }
-    mutating func _apply(_ input: Input) -> Bool {
-        switch input {
-        case .m(.done), .svc(.pong): break
-        case .mAnsweredAsk(let caller, let result):
-            guard waiting, position == .askOfM, caller.site == 0, !caller.retired else { return false }
-            callValue = result
-            waiting = false
-            position = .afterAskOfM
-        }
-        return true
-    }
-    var tlaValue: TLAValue {
-        .record(["got": .bool(got), "position": .string(position.rawValue),
-                 "processCallValue_0": callValue.map(TLAValue.bool) ?? .constant("None"),
-                 "process_waiting": .bool(waiting)])
-    }
 }
