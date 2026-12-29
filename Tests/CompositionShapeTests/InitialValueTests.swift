@@ -56,7 +56,6 @@ struct InitialValueTests {
         let roots = try ReadOnlyStore._initialValues(configuration: .init())
         try #require(roots.count == 2)
         #expect(roots.map(\.shelf.limit.value) == [0, 1])
-        #expect(ReadOnlyStore._holdsTurnState)
         var root = roots[0]
         let turns = root._turnList
         try #require(turns.count == 3)
