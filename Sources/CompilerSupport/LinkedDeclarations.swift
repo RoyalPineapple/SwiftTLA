@@ -24,16 +24,17 @@ package struct LinkedDeclarations: Sendable {
     /// Keep every distinct declaration even when the Swift names or sources coincide.
     private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
-    /// The generator is built with the previous engine. Its linked types and
-    /// helpers can already be stale on the first regeneration.
-    /// nil means this expansion has no source census. A complete target
-    /// with no remaining declarations is a real, empty environment.
-    @TaskLocal package static var sourceDeclarations: [String: TLALinkage]?
+    /// The gate uses folded imports. The formal parser and identity walk use
+    /// the same target's original declarations, even on a bootstrap build.
+    package struct Target: Sendable {
+        package var byName: [String: TLALinkage] = [:]
+        package var syntax: [String: DeclSyntax] = [:]
+        package var imports: [DeclSyntax] = []
+        package init() {}
+    }
 
-    /// One target's already parsed, normalized declarations, installed alongside its linkages.
-    /// The expansion copies these values into its parser, which may run on another compiler stack.
-    @TaskLocal package static var targetSyntax: [String: DeclSyntax] = [:]
-    package let declarations: [String: DeclSyntax]
+    package let target: Target?
+    package var declarations: [String: DeclSyntax] { target?.syntax ?? [:] }
 
     /// The identity of a declaration linked from source.
     private enum SourceDeclaration: TLALinked {
@@ -42,8 +43,8 @@ package struct LinkedDeclarations: Sendable {
     }
 
     /// The source of each `@TLAShared` declaration with one candidate, for the gate's declaration read
-    /// (`Gate.linkedShared`).
-    package var sharedSourceTexts: [String] {
+    /// before the formal parser resolves nested references.
+    private var sharedSourceTexts: [String] {
         sharedSources.keys.sorted().compactMap { name in
             sharedSources[name].flatMap { $0.count == 1 ? $0.values.first?.text : nil }
         }
@@ -58,7 +59,7 @@ package struct LinkedDeclarations: Sendable {
         }
     }
 
-    package init(_ linked: [any TLALinked.Type]) {
+    package init(_ linked: [any TLALinked.Type], target: Target? = nil) {
         var modules: [String: [ObjectIdentifier: (type: any TLALinked.Type, module: TLASpec)]] = [:]
         var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]
         var sharedSources: [String: [ObjectIdentifier: SharedSource]] = [:]
@@ -73,8 +74,8 @@ package struct LinkedDeclarations: Sendable {
                 sharedSources[name, default: [:]][identity] = SharedSource(type: entry, text: source)
             }
         }
-        let current = Self.sourceDeclarations ?? [:]
-        self.declarations = Self.targetSyntax
+        let current = target?.byName ?? [:]
+        self.target = target
         for entry in linked where current[entry.tlaSwiftName] == nil {
             register(entry, name: entry.tlaSwiftName, linkage: entry.tlaLinkage)
         }

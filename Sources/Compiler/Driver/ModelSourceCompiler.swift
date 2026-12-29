@@ -11,6 +11,9 @@ import enum SwiftTLAGateCore.Gate
 // MARK: - Shared parsing and verification
 
 package enum ModelSourceCompiler {
+    package static let standardLinks = LinkedDeclarations(TLAStandardLibrary.linked)
+    package static let standardImports = Gate.declarations(standardLinks.gateSourceTexts)
+
     package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
         Gate.modelAttribute(in: declaration)
     }
@@ -41,7 +44,7 @@ package enum ModelSourceCompiler {
 
     /// Keep the exact declaration that supplied the machine for State, Action and initializer generation.
     package static func parseForExpansion(
-        _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
+        _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = standardLinks,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
         own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
@@ -49,7 +52,7 @@ package enum ModelSourceCompiler {
         // The layout and the checked facts are a pair. A view with its member calls
         // blanked out must never acquire facts by being checked as an independent leaf.
         guard let input = own?.view ?? declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
-        let read = try verifiedModel(input, linked: LinkedDeclarations(linked), armLocation: armLocation,
+        let read = try verifiedModel(input, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation, ownPart: own != nil, checked: own?.storage ?? checked, targetBinding: targetBinding)
         return (read.model, read.source.authored, read.source.declarations)
     }
@@ -160,9 +163,8 @@ package enum ModelSourceCompiler {
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
-        let checked = checked ?? Gate.$linkedShared.withValue(linked.gateSourceTexts) {
-            Gate.check(declaration: model)
-        }
+        let checked = checked ?? Gate.check(declaration: model,
+            shared: linked.target?.imports ?? Gate.declarations(linked.gateSourceTexts))
         // The attached macro stops at the same refusals.
         if let issue = checked.bodyErrors.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
         // The gate reads a typed `throws(SomeError)`, but the generated machine takes only the library's refusal so far.
@@ -363,14 +365,14 @@ public struct CompiledModel: Sendable {
         declaration original: D, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
-        let declaration = try AuthoredSwiftSource.complete(original)
-        try ModelSourceCompiler.requireStructAuthoring(declaration)
-        try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
+        try self.init(declaration: original, fileName: fileName, fileID: fileID, links: LinkedDeclarations(linked))
     }
 
-    private init<D: DeclGroupSyntax & NamedDeclSyntax>(
-        complete declaration: D, original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
+    package init<D: DeclGroupSyntax & NamedDeclSyntax>(
+        declaration original: D, fileName: String = "<source>", fileID: String? = nil, links: LinkedDeclarations
     ) throws {
+        let declaration = try AuthoredSwiftSource.complete(original)
+        try ModelSourceCompiler.requireStructAuthoring(declaration)
         let converter = SourceLocationConverter(fileName: fileName, tree: original.root)
         let base = original.position.utf8Offset
         let portable = fileID ?? "\(declaration.name.text)/\(AuthoredBranchLocation.baseName(of: fileName))"
@@ -382,7 +384,7 @@ public struct CompiledModel: Sendable {
         }
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
         let verified = try ModelSourceCompiler.verifiedModel(declaration.detached,
-            linked: LinkedDeclarations(linked),
+            linked: links,
             armLocation: { location(from: $0, through: $1) },
             invariantLocation: { location(from: $0, through: $0) })
         compilation = verified.model

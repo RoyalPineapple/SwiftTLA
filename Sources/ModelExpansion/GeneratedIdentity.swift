@@ -8,7 +8,8 @@ extension ModelExpansion {
     /// Hash the members already being emitted. Only a directly executed
     /// dependency belongs here. A linked service supplies its checked behavior.
     static func identified(_ members: [DeclSyntax], model: StructDeclSyntax, system: WiredSystemSyntax.System?,
-                           declarations: [DeclSyntax] = [], effects: String? = nil, dependencies: [String: String]) -> [DeclSyntax] {
+                           links: LinkedDeclarations, declarations: [DeclSyntax] = [], effects: String? = nil,
+                           dependencies: [String: String]) -> [DeclSyntax] {
         // A macro has no reliable view of the client's custom conditions or
         // the implementations supplied for generic parameters.
         guard model.genericParameterClause == nil,
@@ -16,9 +17,9 @@ extension ModelExpansion {
         var inputs = dependencies
         if system != nil {
             // Handlers and member-using actions are absent from the lowered own
-            // view. Account for the plugin's Swift helper environment here. A
+            // view. Account for the target's Swift helper environment here. A
             // linked machine is never a helper or a shared value declaration.
-            let current = LinkedDeclarations.sourceDeclarations ?? [:]
+            let current = links.target?.byName ?? [:]
             for (name, declaration) in current {
                 switch declaration {
                 case .source(let source), .librarySource(let source): inputs["plugin:" + name] = source
