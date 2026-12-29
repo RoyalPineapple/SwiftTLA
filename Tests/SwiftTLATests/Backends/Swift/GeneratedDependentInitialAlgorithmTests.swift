@@ -9,10 +9,10 @@ struct GeneratedDependentInitialAlgorithmTests {
         #expect(machines.count == 2)
         #expect(Set(machines.map { $0.state.seed }) == [false, true])
         for machine in machines {
-            #expect(machine.state.mirrors[.left] == (machine.state.seed ? .active : .inactive))
-            #expect(machine.state.mirrors[.right] == .inactive)
+            #expect(machine.mirrors[.left] == (machine.seed ? .active : .inactive))
+            #expect(machine.mirrors[.right] == .inactive)
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: mirrors) == .function([
-                .string("left"): .string(machine.state.seed ? "active" : "inactive"),
+                .string("left"): .string(machine.seed ? "active" : "inactive"),
                 .string("right"): .string("inactive")
             ]))
         }

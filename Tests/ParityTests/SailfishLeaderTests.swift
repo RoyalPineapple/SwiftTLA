@@ -19,7 +19,7 @@ struct SailfishLeaderTests {
         for round in 1...4 {
             for node in nodes {
                 let action: SailfishConsensus.Action = node == .n1 ? .byzantineNode : .correctNode(node: node)
-                let edgeCount = machine.state.es.count + (round == 1 ? 1 : nodes.count)
+                let edgeCount = machine.es.count + (round == 1 ? 1 : nodes.count)
                 let next = try machine.successors(for: action)
                 machine = try #require(next.first {
                     $0.state.vs.contains(vertex(node, round)) && $0.state.es.count == edgeCount
@@ -30,7 +30,7 @@ struct SailfishLeaderTests {
         // The schedule rotates back to n1. Omitting n4 still supplies three vertices,
         // so the ordinary delivery quorum alone cannot distinguish these choices.
         func citesPreviousLeader(_ node: Node, _ successor: SailfishConsensus) -> Bool {
-            successor.state.es.contains(.init(source: vertex(node, 5), target: vertex(.n4, 4)))
+            successor.es.contains(.init(source: vertex(node, 5), target: vertex(.n4, 4)))
         }
         let first = try machine.successors(for: .byzantineNode)
         #expect(first.contains { citesPreviousLeader(.n1, $0) })

@@ -40,7 +40,7 @@ struct AsyncTerminationDetectionCorpusExecutionTests {
         })
         let outcomes = try source.successors().filter { $0.action == .deactivateNode(node: 0) }
         #expect(outcomes.count == 2)
-        #expect(outcomes.allSatisfy { $0.machine.state.active[0] == false })
-        #expect(Set(outcomes.map { $0.machine.state.terminationDetected }) == [false, true])
+        #expect(outcomes.allSatisfy { $0.machine.active[0] == false })
+        #expect(Set(outcomes.map { $0.machine.terminationDetected }) == [false, true])
     }
 }

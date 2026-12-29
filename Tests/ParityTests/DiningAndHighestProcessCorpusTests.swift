@@ -51,14 +51,14 @@ struct DiningAndHighestProcessCorpusTests {
             try position("lb")
             for index in input.indices {
                 try machine.step(.scanNextValue)
-                #expect(machine.state.nextIndex == index + 2)
-                #expect(machine.state.highest == input[...index].max())
+                #expect(machine.nextIndex == index + 2)
+                #expect(machine.highest == input[...index].max())
                 try position("lb")
             }
-            let atEnd = machine.state
+            let atEnd = machine
             try machine.step(.scanNextValue)
             try position("Done")
-            #expect(machine.state == atEnd)
+            #expect(machine == atEnd)
             let enabled = try machine.enabledActions()
             #expect(enabled.count == 1)
             let terminal = try #require(enabled.first)

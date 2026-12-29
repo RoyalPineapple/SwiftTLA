@@ -36,10 +36,10 @@ struct ProcessClientBoundaryTests {
                     let enabled = try machine.enabledActions()
                     precondition(enabled == [.advance])
                     try machine.step(.advance)
-                    precondition(machine.state.count == 1)
+                    precondition(machine.count == 1)
                     try machine.step(.finish)
                     let remaining = try machine.enabledActions()
-                    precondition(remaining == [.Terminating] && machine.state.count == 1)
+                    precondition(remaining == [.Terminating] && machine.count == 1)
                     print("generated turn committed")
                 }
             }

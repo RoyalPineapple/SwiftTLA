@@ -9,7 +9,7 @@ struct ReplyEnablednessTests {
         let start = try ReturningTarget.makeMachine()
         let outcomes = try start.successors(for: .increment)
         #expect(outcomes.map { $0.state.count } == [1])
-        #expect(start.state.count == 0)
+        #expect(start.count == 0)
     }
 
     @Test func aTypedReplyReadsEnablednessFromTheSourceMachine() throws {
@@ -35,7 +35,7 @@ struct ReplyEnablednessTests {
             #expect(machine.snapshot == before)
         }
 
-        #expect(initial.state.ticket == 2)
+        #expect(initial.ticket == 2)
         try checkReply(initial, expected: true)
         var switched = initial
         try switched.send(.switchTicket)

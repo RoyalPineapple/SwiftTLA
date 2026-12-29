@@ -21,7 +21,7 @@ struct StructInitialSelectionTests {
         let swapped = try Model.Subject.makeMachine(.init(right: 0, left: 1))
         #expect(swapped.snapshot != preferred.snapshot)
         let starts = try Model.Subject.initialMachines()
-        #expect(Set(starts.map(\.state)) == [
+        #expect(Set(starts) == [
             .init(right: 0, left: 0), .init(right: 0, left: 1),
             .init(right: 1, left: 0), .init(right: 1, left: 1)
         ])

@@ -40,17 +40,17 @@ private func chainConfiguration<Key: TLAKey>(_ a: Key, _ b: Key, _ c: Key, empty
 
 private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.Configuration) throws {
     var machine = try KeyedChains<Key>.Subject.makeMachine(configuration: configuration)
-    #expect(machine.state.inputChains == configuration.chains)
-    #expect(machine.state.last.isEmpty && machine.state.seen.isEmpty && machine.state.visited == 0)
+    #expect(machine.inputChains == configuration.chains)
+    #expect(machine.last.isEmpty && machine.seen.isEmpty && machine.visited == 0)
     for (index, expected) in configuration.expected.enumerated() {
         try machine.send(.qualify)
-        #expect(machine.state.visited == index + 1)
-        #expect(machine.state.last == expected)
-        #expect(machine.state.seen == Set(configuration.expected.prefix(index + 1)))
-        #expect(machine.state.inputChains == configuration.chains)
+        #expect(machine.visited == index + 1)
+        #expect(machine.last == expected)
+        #expect(machine.seen == Set(configuration.expected.prefix(index + 1)))
+        #expect(machine.inputChains == configuration.chains)
     }
-    #expect(machine.state.seen == configuration.expectedDistinct)
-    #expect(machine.state.seen.count == 4)
+    #expect(machine.seen == configuration.expectedDistinct)
+    #expect(machine.seen.count == 4)
     #expect(try machine.successors(for: .qualify).isEmpty)
 }
 
@@ -128,7 +128,7 @@ struct KeyTypeParameterTests {
         #expect(ModuleName.defaultValue.rawValue.isEmpty && ModuleName.formalValueShape == .string)
         var machine = try KeyedVisit<ModuleName>.Subject.makeMachine(configuration: .init(keys: [root, leaf]))
         try machine.send(.insert(key: root))
-        #expect(machine.state.last == [root])
+        #expect(machine.last == [root])
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         #expect(graph.transitions.count == 2)
     }
@@ -162,7 +162,7 @@ struct KeyTypeParameterTests {
         let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: [key])
         var machine = try KeyedVisit<SwiftTLA.ModelValue>.Subject.makeMachine(configuration: configuration)
         try machine.send(.insert(key: key))
-        #expect(machine.state.last == [key] && machine.state.seen == [key])
+        #expect(machine.last == [key] && machine.seen == [key])
 
         let bundle = try visitExport(configuration).tlaBundle
         #expect(bundle.cfg.contains("CONSTANT Key = {NEXT}\n"))

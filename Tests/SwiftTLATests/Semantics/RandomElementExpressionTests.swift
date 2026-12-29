@@ -17,8 +17,8 @@ struct RandomElementExpressionTests {
         let successors = try machine.successors()
         #expect(successors.count == 20)
         for choice in 1...2 {
-            let matching = successors.filter { $0.machine.state.chosen == choice }
-            #expect(Set(matching.map(\.machine.state.drawn)) == Set(10...19))
+            let matching = successors.filter { $0.machine.chosen == choice }
+            #expect(Set(matching.map(\.machine.drawn)) == Set(10...19))
         }
         let tla = try CheckedTurn(machine: AuthoredPairChoiceModel.self, in: "RandomElementFixtures.swift").bundle.tla
         #expect(!tla.contains("RandomElement("))

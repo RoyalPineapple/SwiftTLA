@@ -192,13 +192,13 @@ struct DieHardestCorpusCheckingTests {
     func preservesInterleavedChecking() throws {
         let scenario = try DieHardestChecks.mcDieHardest.request
         let initial = try DieHardestModel.makeMachine(configuration: scenario.configuration)
-        #expect(initial.state.c1 == TotalMap([.j1: 0, .j2: 0]))
-        #expect(initial.state.c2 == TotalMap([.j1: 0, .j2: 0, .j3: 0]))
+        #expect(initial.c1 == TotalMap([.j1: 0, .j2: 0]))
+        #expect(initial.c2 == TotalMap([.j1: 0, .j2: 0, .j3: 0]))
         var stutteringJugs = initial
         for count in 1...100 {
             let next = try #require(try stutteringJugs.successors().first {
-                $0.machine.state.c1 == initial.state.c1 && $0.machine.state.c2 == initial.state.c2
-                    && $0.machine.state.s1 == count && $0.machine.state.s2 == 0
+                $0.machine.c1 == initial.c1 && $0.machine.c2 == initial.c2
+                    && $0.machine.s1 == count && $0.machine.s2 == 0
             })
             stutteringJugs = next.machine
         }

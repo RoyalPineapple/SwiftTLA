@@ -60,7 +60,7 @@ struct HourClockCorpusStateGraphTests {
         for (state, edges) in graph.transitions {
             let expected = try #require(next[state.state.hr])
             #expect(edges.map(\.action) == [.tick])
-            #expect(edges.map(\.target.state.hr) == [expected])
+            #expect(edges.map(\.target.hr) == [expected])
         }
         #expect(graph.deadlockedStates.isEmpty)
     }

@@ -31,7 +31,7 @@ struct EmitterGapBenchmarkTests {
         var length = 0
         let time = try fastest(rounds: 5) {
             let machine = try StronglyConnectedComponents.makeMachine(configuration: configuration)
-            length = machine.state.index.count
+            length = machine.index.count
         }
         #expect(length == count)
         print("emitter-gap-benchmark makeMachine states=\(count) time=\(time)"
@@ -49,7 +49,7 @@ struct EmitterGapBenchmarkTests {
         let time = try fastest(rounds: 5) {
             var machine = try ElementWriteBeforeBranch.makeMachine(configuration: configuration)
             _ = try machine.runToCompletion(maximumSteps: count + 3)
-            repeats = machine.state.repeats
+            repeats = machine.repeats
         }
         #expect(repeats == count - width)
         print("emitter-gap-benchmark elementWriteBeforeBranch steps=\(count) width=\(width) time=\(time)"

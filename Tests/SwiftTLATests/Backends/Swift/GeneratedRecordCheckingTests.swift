@@ -61,7 +61,7 @@ struct GeneratedRecordCheckingTests {
         let summary = try CheckerRun.run(initialMachines: machines, maximumStates: 5,
             checking: .init(properties: [.Bounded], checkDeadlock: false), stopOnViolation: false) { event in
             if case .state(_, let snapshot, _, _, _) = event {
-                streamedCounts.append(snapshot.state.packet.count)
+                streamedCounts.append(snapshot.packet.count)
             }
         }
         #expect(summary.states == 5)

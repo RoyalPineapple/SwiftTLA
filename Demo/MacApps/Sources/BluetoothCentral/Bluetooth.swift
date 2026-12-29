@@ -64,7 +64,7 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
         try Bluetooth(machine: BluetoothLink.Central.live())
     }
 
-    public var phase: BluetoothLink.Central.Phase { session.machine.state.phase }
+    public var phase: BluetoothLink.Central.Phase { session.machine.phase }
     public var canStartScan: Bool { (try? session.machine.isEnabled(.startScan)) == true }
     public var canStopScan: Bool { (try? session.machine.isEnabled(.stopScan)) == true }
 

@@ -45,7 +45,7 @@ struct ArgumentDomainMembershipTests {
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 0, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 4, verdict: .rejected))))
         try machine.send(.complete(report: .init(attempt: 1, verdict: .accepted)))
-        #expect(machine.state.accepted == 1)
+        #expect(machine.accepted == 1)
         let before = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "report is not one of its @In values")) {
             try machine.send(.complete(report: .init(attempt: 0, verdict: .accepted)))
@@ -70,7 +70,7 @@ struct ArgumentDomainMembershipTests {
         #expect(successors.count == expected.count)
         #expect(Set(successors.map(\.action)) == expected)
         for (action, successor) in successors {
-            #expect(action == .complete(report: successor.state.last))
+            #expect(action == .complete(report: successor.last))
             #expect(try initial.isEnabled(action))
             var sent = initial
             try sent.send(action)
@@ -90,7 +90,7 @@ struct ArgumentDomainMembershipTests {
                 let expected = member ? [number] : []
                 #expect(built.contains(action) == member, "\(action)")
                 #expect(try machine.isEnabled(action) == member, "\(action)")
-                #expect(yielded[action, default: []].map { $0.machine.state.last } == expected, "\(action)")
+                #expect(yielded[action, default: []].map { $0.machine.last } == expected, "\(action)")
                 var visited: [Shapes.Identity] = []
                 #expect(try machine.visitSuccessors(for: action) {
                     visited.append($0.snapshot)
@@ -122,11 +122,11 @@ struct ArgumentDomainMembershipTests {
         // Two, the number `inUnion` records, is in the range.
         #expect(try machine.isEnabled(.probeUnion))
         try machine.send(.probeUnion)
-        #expect(machine.state.last == 12)
+        #expect(machine.last == 12)
         #expect(try !machine.isEnabled(.probeUnion))
         try machine.send(.inRange(value: 1))
         try machine.send(.probeUnion)
-        #expect(machine.state.last == 12)
+        #expect(machine.last == 12)
     }
 
     @Test("the checker offers a domain's values once each, in the order of formal values")
@@ -163,7 +163,7 @@ struct ArgumentDomainMembershipTests {
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "size is not one of its @In values")) { try sent.send(.sized(size: 1)) }
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "chosen is not one of its @In values")) { try sent.send(.lit(light: .amber)) }
         try sent.send(.sized(size: 7))
-        #expect(sent.state.last == 7)
+        #expect(sent.last == 7)
     }
 }
 

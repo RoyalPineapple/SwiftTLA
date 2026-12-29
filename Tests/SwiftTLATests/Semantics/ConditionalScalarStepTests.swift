@@ -77,8 +77,8 @@ struct ConditionalScalarStepTests {
         var disabled = 0
         for start in try Machine.initialMachines(configuration: .init(input: input)) {
             var machine = start
-            var plain = PlainScan(cursor: start.state.cursor, total: start.state.total, bound: start.state.bound,
-                parked: start.state.parked)
+            var plain = PlainScan(cursor: start.cursor, total: start.total, bound: start.bound,
+                parked: start.parked)
             walk: while plain.label != .done {
                 var moved = false
                 for action in [Machine.Action.scan, .settle] {
@@ -118,7 +118,7 @@ extension ConditionalScalarStepTests {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try ConditionalScalarScan.makeMachine(
                 .init(cursor: 0, total: Int.max, bound: 1, parked: 0), configuration: .init(input: [2]))
-            guard machine.state.total == .max, machine.state.cursor == 0 else { return }
+            guard machine.total == .max, machine.cursor == 0 else { return }
             try atTrap { try machine.step(.scan) }
         })
     }
@@ -128,7 +128,7 @@ extension ConditionalScalarStepTests {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try ConditionalScalarScan.makeMachine(
                 .init(cursor: 0, total: 0, bound: 1, parked: 0), configuration: .init(input: []))
-            guard machine.state.cursor < machine.state.bound else { return }
+            guard machine.cursor < machine.bound else { return }
             try atTrap { try machine.step(.scan) }
         })
     }

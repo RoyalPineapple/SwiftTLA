@@ -16,7 +16,7 @@ extension AssignmentFamilyTests {
                     try current.step(action)
                     let matches = try original.successors(for: action)
                     precondition(matches.map(\.snapshot) == [current.snapshot])
-                    print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
+                    print("\(name)=\(current.x),\(current.y),\(current.z),\(current.tail)")
                 }
 
                 typealias Initial = AssignmentFamilyInitialization
@@ -24,7 +24,7 @@ extension AssignmentFamilyTests {
                 guard accepted.count == 1, let start = accepted.first else {
                     fatalError("Expected one initialized state")
                 }
-                print("initial=\(start.state.x),\(start.state.y),\(start.state.z)")
+                print("initial=\(start.x),\(start.y),\(start.z)")
             }
         }
         """#

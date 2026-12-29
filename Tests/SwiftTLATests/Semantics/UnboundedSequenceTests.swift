@@ -9,9 +9,9 @@ struct UnboundedSequenceTests {
     func selectedInputAndExport() throws {
         for input in [[], [1, 2], Array(repeating: 2, count: 10_000)] {
             var machine = try UnboundedSequenceModel.makeMachine(.init(sequence: input))
-            #expect(machine.state.sequence == input)
+            #expect(machine.sequence == input)
             try machine.step(.append)
-            #expect(machine.state.sequence == input + [1])
+            #expect(machine.sequence == input + [1])
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
             try UnboundedSequenceModel.makeMachine(.init(sequence: [1, 3]))

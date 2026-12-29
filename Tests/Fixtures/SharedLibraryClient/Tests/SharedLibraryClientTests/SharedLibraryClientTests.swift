@@ -14,19 +14,19 @@ struct SharedLibraryClientTests {
 
     @Test func admissionConsumesSharedPhase() throws {
         var machine = try AdmissionGate.Subject.makeMachine()
-        #expect(machine.state.phase == Phase.available)
+        #expect(machine.phase == Phase.available)
         #expect(try machine.isEnabled(.admit))
         try machine.send(.admit)
-        #expect(machine.state.phase == Phase.occupied)
+        #expect(machine.phase == Phase.occupied)
         #expect(try !machine.isEnabled(.admit))
     }
 
     @Test func releaseConsumesTheSameSharedPhase() throws {
         var machine = try ReleaseGate.Subject.makeMachine()
-        #expect(machine.state.phase == Phase.occupied)
+        #expect(machine.phase == Phase.occupied)
         #expect(try machine.isEnabled(.release))
         try machine.send(.release)
-        #expect(machine.state.phase == Phase.available)
+        #expect(machine.phase == Phase.available)
         #expect(try !machine.isEnabled(.release))
     }
 
@@ -47,7 +47,7 @@ struct SharedLibraryClientTests {
         for input in cases {
             var machine = try PolicyGate.Subject.makeMachine(.init(ready: input.ready, locked: input.locked, admitted: false))
             try machine.send(.evaluateAdmission)
-            #expect(machine.state == .init(ready: input.ready, locked: input.locked, admitted: input.admitted))
+            #expect(machine == .init(ready: input.ready, locked: input.locked, admitted: input.admitted))
         }
     }
 }

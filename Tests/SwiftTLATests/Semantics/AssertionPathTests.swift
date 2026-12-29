@@ -42,7 +42,7 @@ struct AssertionPathTests {
     func runToCompletionPassesATrueAssertion() async throws {
         var machine = try TrueAssertion.makeMachine()
         _ = try machine.runToCompletion(maximumSteps: 4)
-        #expect(machine.state.log == [1])
+        #expect(machine.log == [1])
     }
     #endif
 

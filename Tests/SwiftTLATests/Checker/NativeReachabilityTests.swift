@@ -14,7 +14,7 @@ import SwiftTLA
         #expect(initialEdges.count == 1)
         #expect(initialEdges.first?.target == entered.snapshot)
         let choices = try #require(graph.transitions[entered.snapshot])
-        #expect(Set(choices.map { $0.target.state.value }) == [1, 2])
+        #expect(Set(choices.map { $0.target.value }) == [1, 2])
         #expect(choices.allSatisfy { $0.action == .choose })
         #expect(graph.transitions.count == 4)
         var application = initial
@@ -45,7 +45,7 @@ import SwiftTLA
                 case 1:
                     let transitionBefore = dispatched.state
                     try dispatched.step(action)
-                    #expect(transitionBefore == machine.state)
+                    #expect(transitionBefore == machine)
                     #expect(dispatched.state == successors[0].state)
                     #expect(dispatched.snapshot == successors[0].snapshot)
                 default:

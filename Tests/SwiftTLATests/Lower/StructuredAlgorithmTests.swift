@@ -54,14 +54,14 @@ struct StructuredAlgorithmTests {
     @Test("record-valued map updates survive the reader, lowering, and generated state")
     func generatedStateRetainsNestedTypedRecordUpdate() throws {
         var machine = try StructuredCarModel.makeMachine()
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.open(process: .north))
 
         #expect(transitionBefore.cars[.north]?.floor == 1)
         #expect(transitionBefore.cars[.north]?.door == .closed)
-        #expect(machine.state.cars[.north]?.floor == 1)
-        #expect(machine.state.cars[.north]?.door == .open)
-        #expect(machine.state.cars[.south]?.floor == 2)
-        #expect(machine.state.cars[.south]?.door == .closed)
+        #expect(machine.cars[.north]?.floor == 1)
+        #expect(machine.cars[.north]?.door == .open)
+        #expect(machine.cars[.south]?.floor == 2)
+        #expect(machine.cars[.south]?.door == .closed)
     }
 }

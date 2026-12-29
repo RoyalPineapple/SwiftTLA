@@ -38,7 +38,7 @@ enum ExecutableFieldIdentityFixtures {
             static func main() throws {
                 typealias Model = ExecutableTwins
                 let starts = try Model.Subject.initialMachines()
-                precondition(starts.map(\.state.second).sorted() == [0, 8])
+                precondition(starts.map(\.second).sorted() == [0, 8])
                 for entry in [0, 8] {
                     let start = try Model.Subject.makeMachine(.init(second: entry))
                     precondition(start.state == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
@@ -48,7 +48,7 @@ enum ExecutableFieldIdentityFixtures {
                     try machine.step(.copyTwin)
                     precondition(destinations == [machine.snapshot])
                     let expected = 1 + entry
-                    precondition(machine.state == .init(first: 1, second: expected, result: expected, unread: 17, ready: false, decoy: false))
+                    precondition(machine == .init(first: 1, second: expected, result: expected, unread: 17, ready: false, decoy: false))
                     let committed = machine.snapshot
                     let enabled = try machine.enabledActions()
                     precondition(enabled.isEmpty)
@@ -57,7 +57,7 @@ enum ExecutableFieldIdentityFixtures {
                         preconditionFailure("A disabled action committed")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(machine.snapshot == committed)
-                    print("entry", entry, "copied", machine.state.result)
+                    print("entry", entry, "copied", machine.result)
                 }
             }
         }

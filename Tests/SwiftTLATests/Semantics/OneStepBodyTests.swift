@@ -66,7 +66,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                     let successors = edges[before] ?? []
                     precondition(successors.count == 1, "Expected exactly one enabled action at each prefix")
                     precondition(successors[0].action == action && successors[0].target == sent.snapshot)
-                    precondition(sent.state.value == (index + 1) * delta && sent.state.written)
+                    precondition(sent.value == (index + 1) * delta && sent.written)
                 }
                 var ran = initial
                 let completed = try ran.runToCompletion(maximumSteps: actions.count)
@@ -91,7 +91,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                 for _ in 0..<runs {
                     var machine = initial
                     try body(&machine)
-                    total += machine.state.value
+                    total += machine.value
                 }
                 let elapsed = ContinuousClock.now - start
                 precondition(total == steps * delta)

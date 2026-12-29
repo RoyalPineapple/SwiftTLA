@@ -112,7 +112,7 @@ struct FormalUnionTests {
         #expect(snapshot.value(for: queue) == .tuple([.tuple([.int(1), .record(["type": .string("tok"), "q": .int(1)])])]))
         #expect(try !machine.isEnabled(.hasTokenFields))
         #expect(try machine.isEnabled(.hasPayloadFields))
-        #expect(machine.state.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
+        #expect(machine.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
         #expect(try machine.isEnabled(.inspect))
         #expect(try !machine.isEnabled(.consume))
     }

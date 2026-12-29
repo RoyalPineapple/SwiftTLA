@@ -8,7 +8,7 @@ struct SwiftHelperLocalTests {
         for action: SwiftHelperLocalsModel.Action in [.skipped, .success] {
             var machine = ModelRun(SwiftHelperLocalsModel())
             try machine.send(action)
-            #expect(machine.state.result == 7)
+            #expect(machine.result == 7)
         }
     }
 

@@ -31,15 +31,15 @@ struct VariantPatternContractTests {
     func machineAgreesWithTheSwiftHelpers() throws {
         var machine = try Model.Subject.makeMachine()
         try machine.send(.promise(manager: .r1))
-        #expect(Model.replies(machine.state.msgs, .r1) == [Model.Reply(bal: 0, val: .prepared)])
-        #expect(Model.replies(machine.state.msgs, .r2).isEmpty)
+        #expect(Model.replies(machine.msgs, .r1) == [Model.Reply(bal: 0, val: .prepared)])
+        #expect(Model.replies(machine.msgs, .r2).isEmpty)
         try machine.send(.vote(manager: .r1))
-        #expect(Model.voted(machine.state.msgs, .r1, 0))
-        #expect(!Model.voted(machine.state.msgs, .r2, 0))
+        #expect(Model.voted(machine.msgs, .r1, 0))
+        #expect(!Model.voted(machine.msgs, .r2, 0))
         try machine.send(.promise(manager: .r2))
         try machine.send(.vote(manager: .r2))
         try machine.send(.decide)
-        #expect(machine.state.msgs.contains(.commit))
+        #expect(machine.msgs.contains(.commit))
 
         let graph = try CheckRequest<Model.Subject>(
             "patterns", checking: Set(Model.Subject.Property.allCases)).explore(maximumStates: 1_000)

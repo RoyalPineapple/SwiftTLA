@@ -96,15 +96,15 @@ struct RetryFairnessTests {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         func key(_ snapshot: Family.Snapshot) throws -> FamilyState {
             func member(_ id: Int) -> Member {
-                if snapshot.state.finished.contains(id) { return .done }
-                return snapshot.state.pulsing.contains(id) ? .pulsing : .quiet
+                if snapshot.finished.contains(id) { return .done }
+                return snapshot.pulsing.contains(id) ? .pulsing : .quiet
             }
             let key = FamilyState(member(1), member(2))
             let projection = try machine.formalProjection(of: snapshot)
             #expect(projection.value(for: pc) == .function([
                 .int(1): .string(key.left.position), .int(2): .string(key.right.position)
             ]))
-            #expect(snapshot.state.pulsing.isSuperset(of: snapshot.state.finished))
+            #expect(snapshot.pulsing.isSuperset(of: snapshot.finished))
             return key
         }
 
@@ -171,7 +171,7 @@ struct RetryFairnessTests {
             let active = try #require(scopes.first { $0.matches(finish) })
             #expect(active.isStrong == (strong == 1))
             for machine in cycle {
-                #expect(try machine.isEnabled(finish) == machine.state.eligible)
+                #expect(try machine.isEnabled(finish) == machine.eligible)
             }
             #expect(try unmetScopes(scopes, loop: cycle, actions: witness.cycleActions)
                 == (strong == 0 ? [] : [active.name]))
@@ -190,15 +190,15 @@ struct RetryFairnessTests {
         func key(_ snapshot: Toggle.Snapshot) throws -> ToggleState {
             let position = try machine.formalProjection(of: snapshot).value(for: pc)
             if position == .string("Done") {
-                #expect(snapshot.state.eligible && snapshot.state.completed)
+                #expect(snapshot.eligible && snapshot.completed)
                 return .done
             }
             #expect(position == .string("retry"))
-            if snapshot.state.completed {
-                #expect(snapshot.state.eligible)
+            if snapshot.completed {
+                #expect(snapshot.eligible)
                 return .completed
             }
-            return snapshot.state.eligible ? .eligible : .quiet
+            return snapshot.eligible ? .eligible : .quiet
         }
 
         let expected: Set<Edge<ToggleState, Toggle.Action>> = [

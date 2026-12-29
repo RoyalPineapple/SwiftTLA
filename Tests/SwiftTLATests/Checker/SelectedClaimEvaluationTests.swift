@@ -15,8 +15,8 @@ struct SelectedClaimEvaluationTests {
         let rows = graph.transitions
         #expect(rows.keys.map { $0.state.count }.sorted() == [0, 1, 2])
         for (start, steps) in rows {
-            let count = start.state.count
-            #expect(steps.map { $0.target.state.count } == (count == 2 ? [] : [count + 1]))
+            let count = start.count
+            #expect(steps.map { $0.target.count } == (count == 2 ? [] : [count + 1]))
         }
     }
 

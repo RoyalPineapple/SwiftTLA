@@ -12,13 +12,13 @@ struct ProjectionReviewModelTests {
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
-        #expect(machine.state.approvedEdges == 1 && machine.state.approvedProbes == 0)
+        #expect(machine.approvedEdges == 1 && machine.approvedProbes == 0)
         try machine.step(.scanEdge)
-        #expect(machine.state.phase == .probing && machine.state.edge == 1)
+        #expect(machine.phase == .probing && machine.edge == 1)
         try machine.step(.answerTransition(allowed: false))
-        #expect(machine.state.verdict == .transitionFailure)
-        #expect(machine.state.rejectedEdge == 1)
-        #expect(machine.state.phase == .done)
+        #expect(machine.verdict == .transitionFailure)
+        #expect(machine.rejectedEdge == 1)
+        #expect(machine.phase == .done)
     }
 
     @Test("Every possible observation sequence maintains the invariants and terminates",
@@ -90,14 +90,14 @@ struct ProjectionReviewModelTests {
         for action in actions {
             try machine.step(action)
         }
-        #expect(machine.state.verdict == .satisfied)
+        #expect(machine.verdict == .satisfied)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var skipped = machine.state
+        var skipped = machine
         skipped.approvedEdges = 0
         let noApproval = Search.Subject._machineForRefinement(skipped, configuration: config)
         #expect(try noApproval.violatedInvariants(checking: [.everyPreviousEdgeWasApproved], atLevel: 1)
             == [.everyPreviousEdgeWasApproved])
-        var premature = machine.state
+        var premature = machine
         premature.initial = 0
         let noInitialApproval = Search.Subject._machineForRefinement(premature, configuration: config)
         #expect(try noInitialApproval.violatedInvariants(checking: [.satisfiedExhaustsEveryCheck], atLevel: 1)
@@ -127,12 +127,12 @@ struct ProjectionReviewModelTests {
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         for _ in 0..<4 { try machine.step(.scanEdge) }
-        #expect(machine.state.verdict == .viewOmitted)
-        #expect(machine.state.approvedProbes == 0)
+        #expect(machine.verdict == .viewOmitted)
+        #expect(machine.approvedProbes == 0)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
         // All cursors are exhausted, so omission alone must invalidate a forged full proof.
-        var forged = machine.state
+        var forged = machine
         forged.verdict = .satisfied
         let full = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
             redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)

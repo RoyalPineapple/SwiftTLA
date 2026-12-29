@@ -93,8 +93,8 @@ struct PublicActionExpectationTests {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let machine = try Model.Subject.makeMachine()
             let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
-                from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-            guard machine.state.count == .max - 1 else { return }
+                from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+            guard machine.count == .max - 1 else { return }
             atTrap {
                 expected._check(make: { try Model.Subject.makeMachine($0) },
                     send: { try $0.step($1) }, state: { $0.state })
@@ -110,7 +110,7 @@ struct PublicActionExpectationTests {
         typealias Model = NestedAdditionOverflowModel
         let machine = try Model.Subject.makeMachine()
         let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
-            from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+            from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         // The author's turn traps on the overflow, so the generated machine is checked by `overflowStopsTheProcess`.
         let contract = try expected._formalContract(state: { state in
             let start = try Model.Subject.makeMachine(state)
@@ -164,17 +164,17 @@ struct PublicActionExpectationTests {
         typealias Model = StandardFoldLibraryModel
         typealias Expectation = PublicActionExpectation<Model, Model.Action>
         let machine = try Model.Subject.makeMachine()
-        var empty = machine.state
+        var empty = machine
         empty.total = 5
-        var folded = machine.state
+        var folded = machine
         folded.total = -35
         let expectations: [Expectation] = [
-            .init("first-mapping", sending: .overflow, from: machine.state,
+            .init("first-mapping", sending: .overflow, from: machine,
                 toFailWith: .integerOverflow(.addition, operands: [.max, 3])),
-            .init("later-mapping", sending: .overflow, from: machine.state,
+            .init("later-mapping", sending: .overflow, from: machine,
                 toFailWith: .integerOverflow(.addition, operands: [.max, 2])),
-            .init("empty", sending: .empty, from: machine.state, toProduce: empty),
-            .init("folded", sending: .fold, from: machine.state, toProduce: folded)
+            .init("empty", sending: .empty, from: machine, toProduce: empty),
+            .init("folded", sending: .fold, from: machine, toProduce: folded)
         ]
         let contracts = try expectations.map { expectation in
             try expectation._formalContract(state: foldProjection(of:), call: machine.formalCall(for:))
@@ -193,7 +193,7 @@ struct PublicActionExpectationTests {
                 send: { try $0.send($1) }, state: { $0.state }).verdict
         }
         #expect(native == [.passed, .passed])
-        #expect(try foldProjection(of: machine.state) == machine.formalProjection(of: machine.snapshot))
+        #expect(try foldProjection(of: machine) == machine.formalProjection(of: machine.snapshot))
         #expect(rendered.publicActionChecks.map(\.name) == expectations.map(\.reference.name))
         let overflow = try machine.formalCall(for: .overflow).name
         let actual = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first { $0.hasPrefix("\(overflow) == ") })
@@ -242,7 +242,7 @@ struct PublicActionExpectationTests {
         typealias Model = GeneratedSkipFrameModel
         let machine = try Model.Subject.makeMachine()
         let impossible = PublicActionExpectation<Model, Model.Action>("impossible", sending: .stay,
-            from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+            from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         let contract = try impossible._formalContract(state: { state in
             let start = try Model.Subject.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)

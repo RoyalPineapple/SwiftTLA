@@ -5,9 +5,9 @@ struct LiveAdmissionTests {
     @Test func ordinaryStepsNeverReadCheckerPredicates() throws {
         var machine = try LiveClaimTripwire.makeMachine()
         try machine.send(.write(value: 1))
-        #expect(machine.state.slot == 2)
+        #expect(machine.slot == 2)
         try machine.step(.write(value: 0))
-        #expect(machine.state.slot == 1)
+        #expect(machine.slot == 1)
     }
 
     @Test func ordinaryInputsStillObeyTheDeclaredDomain() {

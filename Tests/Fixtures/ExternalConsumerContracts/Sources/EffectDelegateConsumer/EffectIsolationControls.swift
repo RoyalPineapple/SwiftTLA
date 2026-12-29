@@ -36,7 +36,7 @@ actor RecorderWorker {
             observed.append(command)
         }
         try session.send(.cancel)
-        guard observed == expectedRecorderRequests, session.machine.state.attempt == 8
+        guard observed == expectedRecorderRequests, session.machine.attempt == 8
         else { throw ContractError.failed }
         recordBoundary("neutral-worker delivered in order")
     }

@@ -7,7 +7,7 @@ struct StructUnionShapeTests {
         var machine = try AliasedUnionActionDomain.makeMachine()
         #expect(try machine.enabledActions() == [.insert(entry: .first(.reference))])
         try machine.send(.insert(entry: .first(.reference)))
-        #expect(machine.state.pending == [.first(.reference)])
+        #expect(machine.pending == [.first(.reference)])
     }
 
     @Test("A helper's declared result types its string and model-value branches")
@@ -24,11 +24,11 @@ struct StructUnionShapeTests {
     @Test("An assigned sequence selects its union alternative before typing its elements")
     func nestedUnionSequenceAssignment() throws {
         var machine = try NestedUnionSequenceAssignment.makeMachine()
-        #expect(machine.state.arguments == .second(.reference))
+        #expect(machine.arguments == .second(.reference))
         try machine.send(.insert(key: 2, token: .reference))
-        let entries = try #require(machine.state.arguments.firstValue?.entries)
+        let entries = try #require(machine.arguments.firstValue?.entries)
         #expect(entries == [.first(.init(value: 2)), .second(.reference)])
-        #expect(machine.state.arguments.tlaValue == .record([
+        #expect(machine.arguments.tlaValue == .record([
             "entries": .tuple([.record(["value": .int(2)]), .constant("reference")])
         ]))
     }
@@ -52,6 +52,6 @@ extension StructUnionShapeTests {
     func localSequence() throws {
         var machine = try AnnotatedVertexSet.makeMachine()
         try machine.send(.insert(member: .a))
-        #expect(machine.state.vertices == [[.first(.a), .second(.init(value: 1))]])
+        #expect(machine.vertices == [[.first(.a), .second(.init(value: 1))]])
     }
 }

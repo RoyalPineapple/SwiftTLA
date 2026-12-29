@@ -153,20 +153,20 @@ struct TotalMapReadingTests {
         typealias Model = TotalMapGrid
         let columns = [1: 0, 2: 0]
         var machine = try Model.Subject.makeMachine()
-        #expect(machine.state.marks.keys == [.top, .bottom])
-        #expect(machine.state.marks.values.allSatisfy { $0.tlaValue == columns.tlaValue })
-        #expect(machine.state.filled.values.allSatisfy { $0.isEmpty })
+        #expect(machine.marks.keys == [.top, .bottom])
+        #expect(machine.marks.values.allSatisfy { $0.tlaValue == columns.tlaValue })
+        #expect(machine.filled.values.allSatisfy { $0.isEmpty })
 
         try machine.send(.mark(row: .top, column: 2))
-        #expect(machine.state.marks[.top].tlaValue == [1: 0, 2: 1].tlaValue)
-        #expect(machine.state.marks[.bottom].tlaValue == columns.tlaValue)
-        #expect(machine.state.filled[.top] == [2])
-        #expect(machine.state.filled[.bottom].isEmpty)
+        #expect(machine.marks[.top].tlaValue == [1: 0, 2: 1].tlaValue)
+        #expect(machine.marks[.bottom].tlaValue == columns.tlaValue)
+        #expect(machine.filled[.top] == [2])
+        #expect(machine.filled[.bottom].isEmpty)
 
         try machine.send(.mark(row: .top, column: 1))
-        #expect(machine.state.marks[.top][1] == 2)
-        #expect(machine.state.marks[.top][2] == 1)
-        #expect(machine.state.filled[.top] == [1, 2])
+        #expect(machine.marks[.top][1] == 2)
+        #expect(machine.marks[.top][2] == 1)
+        #expect(machine.filled[.top] == [1, 2])
     }
 
     @Test("Every order of marks is reached once: five states for each row, twenty-five in all")

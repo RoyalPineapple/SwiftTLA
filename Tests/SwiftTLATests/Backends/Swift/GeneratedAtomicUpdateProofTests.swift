@@ -155,12 +155,12 @@ struct GeneratedAtomicUpdateProofTests {
         @main struct ObserveConditionalOverflow {
             static func main() throws {
                 let models = try GeneratedScalarConditionalOverflowProofModel.Subject.initialMachines()
-                for var machine in models where machine.state.left < machine.state.right && machine.state.increment == 0 {
+                for var machine in models where machine.left < machine.right && machine.increment == 0 {
                     try machine.send(.choose)
                     let expected = GeneratedScalarConditionalOverflowProofModel(
                         left: Int.max, right: Int.max, selected: true, increment: 0)
                     let label = try machine.formalCall(for: .choose)
-                    print("success \(label.name == "choose" && label.arguments.isEmpty && machine.state == expected)")
+                    print("success \(label.name == "choose" && label.arguments.isEmpty && machine == expected)")
                 }
 
                 let renamed = try GeneratedScalarConditionalProofModel.initialMachines()
@@ -168,7 +168,7 @@ struct GeneratedAtomicUpdateProofTests {
                     try machine.send(.choose)
                     let label = try machine.formalCall(for: .choose)
                     let expected = GeneratedScalarConditionalProofModel(left: 2, right: 3, selected: true)
-                    print("renamed label \(label.name == "rawValue" && label.arguments.isEmpty && machine.state == expected)")
+                    print("renamed label \(label.name == "rawValue" && label.arguments.isEmpty && machine == expected)")
                 } else {
                     print("renamed label false")
                 }
@@ -200,7 +200,7 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(source.components(separatedBy: "GeneratedAtomicCopyProofModel()").count == 2)
         #expect(source.contains("State(first:_model.first,second:_model.second)"))
         let start = try GeneratedAtomicCopyProofModel.makeMachine()
-        #expect(start.state.first == 0 && start.state.second == 1)
+        #expect(start.first == 0 && start.second == 1)
         let visitors = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }
         try #require(visitors.count == 1)
         let parameters = try #require(visitors.first?.signature.parameterClause.parameters)
@@ -230,10 +230,10 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(rendered.contains("Init ==\n    /\\ flag = FALSE\n    /\\ mirror = FALSE"))
 
         let machine = try GeneratedBooleanEqualityProofModel.makeMachine()
-        #expect(machine.state.flag == false && machine.state.mirror == false)
+        #expect(machine.flag == false && machine.mirror == false)
         #expect(try machine.formalCall(for: .compare).name == "compare")
         let successor = try #require(machine.successors(for: .compare).first)
-        #expect(successor.state.flag && successor.state.mirror == false)
+        #expect(successor.flag && successor.mirror == false)
     }
 
     @Test("A fallible captured equality keeps its checked operand and operator")
@@ -245,8 +245,8 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(machines.count == 2)
         let passing = try #require(machines.first { $0.state.left == 2 })
         let successor = try #require(passing.successors(for: .compare).first)
-        #expect(successor.state.left == 2 && successor.state.right == 3)
-        #expect(successor.state.matched)
+        #expect(successor.left == 2 && successor.right == 3)
+        #expect(successor.matched)
     }
 
     @Test("A captured scalar predicate keeps its compiled comparison and negation")
@@ -268,9 +268,9 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(checkedTLA.contains(#"LET result == ~left < right IN"#))
 
         var machine = try GeneratedPredicateCaptureProofModel.makeMachine()
-        #expect(machine.state.left == 2 && machine.state.right == 3)
+        #expect(machine.left == 2 && machine.right == 3)
         try machine.send(.compare)
-        #expect(machine.state.matched == false)
+        #expect(machine.matched == false)
     }
 
     @Test("A generated scalar guard evaluates its compiled predicate")
@@ -297,15 +297,15 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(machines.count == 2)
         let machine = try #require(machines.first { $0.state.left == "alpha" })
         let disabled = try #require(machines.first { $0.state.left == "beta" })
-        #expect(machine.state.left == "alpha")
-        #expect(machine.state.right == "alpha")
-        #expect(!machine.state.advanced)
+        #expect(machine.left == "alpha")
+        #expect(machine.right == "alpha")
+        #expect(!machine.advanced)
         let successors = try machine.successors(for: .advance)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(successor.state.left == "alpha")
-        #expect(successor.state.right == "alpha")
-        #expect(successor.state.advanced)
+        #expect(successor.left == "alpha")
+        #expect(successor.right == "alpha")
+        #expect(successor.advanced)
         #expect(disabled.state.right == "alpha")
         #expect(!disabled.state.advanced)
         #expect(try disabled.successors(for: .advance).isEmpty)
@@ -325,12 +325,12 @@ struct GeneratedAtomicUpdateProofTests {
 
         let machines = try GeneratedScalarConditionalProofModel.initialMachines()
         #expect(machines.count == 2)
-        #expect(Set(machines.map(\.state.left)) == Set([2, 4]))
+        #expect(Set(machines.map(\.left)) == Set([2, 4]))
         #expect(machines.allSatisfy { $0.state.right == 3 && !$0.state.selected })
         for machine in machines {
             var selected = machine
             try selected.send(.choose)
-            #expect(selected.state.selected == (machine.state.left < machine.state.right))
+            #expect(selected.selected == (machine.left < machine.right))
         }
     }
 
@@ -386,13 +386,13 @@ struct GeneratedAtomicUpdateProofTests {
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(machine.state.first == 0 && machine.state.second == 1)
-        #expect(successor.state.first == 1 && successor.state.second == 1)
+        #expect(machine.first == 0 && machine.second == 1)
+        #expect(successor.first == 1 && successor.second == 1)
         let dispatched = try machine.successors()
         #expect(dispatched.count == 1)
         #expect(dispatched.first?.action == .copy)
-        #expect(dispatched.first?.machine.state.first == 1)
-        #expect(dispatched.first?.machine.state.second == 1)
+        #expect(dispatched.first?.machine.first == 1)
+        #expect(dispatched.first?.machine.second == 1)
     }
 
     private func compiledProofModel(named name: String = "GeneratedAtomicCopyProofModel") throws -> MacroCompilation {

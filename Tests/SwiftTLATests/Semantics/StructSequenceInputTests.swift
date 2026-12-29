@@ -17,10 +17,10 @@ struct StructSequenceInputTests {
         #expect(Array.allSorted(of: [3, 1, 3], counts: [2]) == expected)
 
         for var start in starts {
-            let row = start.state.row
+            let row = start.row
             try start.send(.fold)
-            #expect(start.state.difference == row[0] - row[1])
-            #expect(start.state.repeatedProduct == 4)
+            #expect(start.difference == row[0] - row[1])
+            #expect(start.repeatedProduct == 4)
             #expect(try start.violatedInvariants(atLevel: 1).isEmpty)
         }
 
@@ -39,7 +39,7 @@ struct StructSequenceInputTests {
         let row = [1, 3, 1, 3, 1]
         var machine = try Model.Subject.makeMachine(.init(row: row), configuration: configuration)
         try machine.send(.keep)
-        #expect(machine.state.row == row)
+        #expect(machine.row == row)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
             try Model.Subject.makeMachine(.init(row: [2]), configuration: configuration)
         }

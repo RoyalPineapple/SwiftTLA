@@ -137,7 +137,7 @@ func askForCycle(_ configuration: FairCycleSearchSelfCheck.Configuration,
         replies.append(contentsOf: outputs)
     }
     try #require(committed <= configuration.stepBound)
-    try #require(!machine.state.searching)
+    try #require(!machine.searching)
     try #require(replies.count == 1)
     return replies[0]
 }

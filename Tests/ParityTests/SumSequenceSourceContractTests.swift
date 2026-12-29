@@ -18,9 +18,9 @@ struct SumSequenceSourceContractTests {
                 try machine.step(.accumulate)
                 #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             }
-            #expect(machine.state.seq == input)
-            #expect(machine.state.sum == input.reduce(0, +))
-            #expect(machine.state.n == input.count + 1)
+            #expect(machine.seq == input)
+            #expect(machine.sum == input.reduce(0, +))
+            #expect(machine.n == input.count + 1)
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
             try SumSequenceModel.makeMachine(

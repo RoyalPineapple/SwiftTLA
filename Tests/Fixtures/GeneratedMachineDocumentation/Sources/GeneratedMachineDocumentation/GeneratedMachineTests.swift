@@ -4,14 +4,14 @@ import SwiftTLA
 
 func runGeneratedMachineTesting() throws {
     var machine = try BoundedCounter.makeMachine()
-    let transitionBefore = machine.state
+    let transitionBefore = machine
     try machine.step(.advance)
-    let beforeFailure = machine.state
+    let beforeFailure = machine
 
     assert(transitionBefore.value == 0)
     let isEnabled = try machine.isEnabled(.advance)
     assert(isEnabled == false)
-    assert(machine.state.value == 1)
+    assert(machine.value == 1)
 
     var rejected = false
     do {
@@ -20,5 +20,5 @@ func runGeneratedMachineTesting() throws {
         rejected = true
     }
     assert(rejected)
-    assert(machine.state == beforeFailure)
+    assert(machine == beforeFailure)
 }

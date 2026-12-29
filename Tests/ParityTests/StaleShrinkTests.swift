@@ -27,7 +27,7 @@ struct StaleShrinkTests {
                 !$0.state.holds.contains(node)
             })
         }
-        #expect(machine.state.holds.isEmpty)
+        #expect(machine.holds.isEmpty)
     }
 
     @Test("The staggered announcements defeat the lower-ID rule even with four ticks of delay")
@@ -43,6 +43,6 @@ struct StaleShrinkTests {
             })
             try machine.send(.advanceTime)
         }
-        #expect(machine.state.holds.isEmpty)
+        #expect(machine.holds.isEmpty)
     }
 }

@@ -20,12 +20,12 @@ struct ViewRefinementTests {
         var replay = initial
         try replay.send(.advance)
         #expect(replay.snapshot == source)
-        #expect(replay.state.history == 1)
+        #expect(replay.history == 1)
         try replay.send(action)
         #expect(action == .advance)
         #expect(replay.snapshot == target)
-        #expect(replay.state.history == 2)
-        #expect(replay.state.phase == initial.state.phase)
+        #expect(replay.history == 2)
+        #expect(replay.phase == initial.phase)
         try #require(fullReport.propertyResults[.History]?.observed == .violated)
         #expect(fullReport.selectionSummary == .failed)
 
@@ -98,7 +98,7 @@ struct ViewRefinementTests {
         }
         #expect(action == .advance)
         #expect(source.state.history == 0)
-        #expect(target.state.history == 1)
+        #expect(target.history == 1)
         var replay = try #require(try scenario(view: "phaseOnly", property: .ScaledHistory).initialMachines().first)
         #expect(replay.snapshot == source)
         try replay.send(action)
@@ -107,7 +107,7 @@ struct ViewRefinementTests {
         #expect(redirect.target == source)
         #expect(try replay.successor(for: redirect.action, matching: source) == nil)
         try replay.send(redirect.action)
-        #expect(replay.state.history == 2)
+        #expect(replay.history == 2)
         #expect(replay.snapshot != source)
         #expect(bad.propertyResults[.ScaledHistory]?.observed == .violated)
         #expect(bad.selectionSummary == .failed)
@@ -123,7 +123,7 @@ struct ViewRefinementTests {
         try abstractNext.send(.advance)
         try #require(throws: ExplorationError.refinementUnavailable(.viewOmittedSnapshots)) {
             try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
-                snapshot.state.history == 0 ? abstractStart : abstractNext
+                snapshot.history == 0 ? abstractStart : abstractNext
             }
         }
         print("Semantic probe · view-omission · refinement=unavailable")

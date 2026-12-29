@@ -302,7 +302,7 @@ struct ChildProcessCheckTests {
         for order in [[0, 1], [1, 0], [1, 0, 2]] {
             let selected = try BranchingStart.makeMachine(
                 .init(divisor: 1, quotient: 1), configuration: .init(order: order))
-            #expect(selected.state.divisor == 1 && selected.state.quotient == 1)
+            #expect(selected.divisor == 1 && selected.quotient == 1)
         }
         let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))
         #expect(offered.map(\.state.divisor) == [2, 1])
@@ -339,7 +339,7 @@ struct ChildProcessCheckTests {
     @Test("a model whose own init traps is reported as a crash while building the starting states, not started")
     func trappingInit() async throws {
         let start = try #require(TrappingStart.initialMachines(configuration: .init(length: 3)).first)
-        #expect(start.state.doubled == [2, 4, 6])
+        #expect(start.doubled == [2, 4, 6])
 
         var report: CheckReport?
         try await withKnownIssue {

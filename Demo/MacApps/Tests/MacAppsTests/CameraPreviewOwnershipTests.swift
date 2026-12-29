@@ -19,7 +19,7 @@ final class CameraPreviewOwnershipTests: XCTestCase {
         try machine.send(.preview(item: 1))
         media.player = first
         driver.playbackEnded(first)
-        XCTAssertEqual(machine.state.phase, .live)
+        XCTAssertEqual(machine.phase, .live)
 
         let replacement = AVPlayer()
         try machine.send(.preview(item: 2))
@@ -30,6 +30,6 @@ final class CameraPreviewOwnershipTests: XCTestCase {
         XCTAssertTrue(media.player === replacement)
 
         driver.playbackEnded(replacement)
-        XCTAssertEqual(machine.state.phase, .live)
+        XCTAssertEqual(machine.phase, .live)
     }
 }

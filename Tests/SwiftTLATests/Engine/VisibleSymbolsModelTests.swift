@@ -118,7 +118,7 @@ struct VisibleSymbolsModelTests {
         var machine = try VisibleSymbols.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var missing = machine.state
+        var missing = machine
         missing.members.removeLast()
         missing.start[missing.module] -= 1
         let missingSymbol = try VisibleSymbols._machineForRefinement(

@@ -94,7 +94,7 @@ struct ViewWitnessReplayTests {
             #expect(path.first?.state == replay.snapshot)
             try replay.send(#require(path.last?.action))
             #expect(path.last?.state == replay.snapshot)
-            #expect(replay.state.history == 1)
+            #expect(replay.history == 1)
 
             if omitted {
                 guard case .exhausted(let graph) = report.outcome, case .notReachedWithinView? = report.goals[.atEnd] else {
@@ -238,8 +238,8 @@ struct ViewWitnessReplayTests {
         try terminal.send(.advance)
         let middle = terminal.snapshot
         try terminal.send(.abandon)
-        #expect(terminal.state.phase == initial.state.phase)
-        #expect(terminal.state.history == 2)
+        #expect(terminal.phase == initial.phase)
+        #expect(terminal.history == 2)
         #expect(try terminal.successors().isEmpty)
         let redirected = try #require(graph.transitions[middle]?.first { $0.action == .abandon })
         #expect(redirected.target == (usesView ? initial.snapshot : terminal.snapshot))
@@ -274,7 +274,7 @@ struct ViewWitnessReplayTests {
                 #expect(try replay.isEnabled(action))
                 try replay.send(action)
                 #expect(replay.snapshot == target)
-                #expect(replay.state.history != before.state.history)
+                #expect(replay.history != before.state.history)
             }
             #expect(replay.snapshot == initial.snapshot)
         }
@@ -289,7 +289,7 @@ struct ViewWitnessReplayTests {
         var terminal = start
         try terminal.send(.advance)
         try terminal.send(.advance)
-        #expect(start.state.phase == terminal.state.phase)
+        #expect(start.phase == terminal.phase)
 
         for initial in [[terminal, terminal], [terminal, start], [start, terminal]] {
             let result = try ReachabilityGraph<Machine>.check(initialMachines: initial, maximumStates: 4,

@@ -27,8 +27,8 @@ struct RandomChoiceTests {
             var generator = SeededGenerator(state: seed)
             var machine = start
             let outputs = try machine.send(.drive, using: &generator)
-            #expect(outputs == [.arrived(stop: machine.state.stop)])
-            taken.insert(machine.state.stop)
+            #expect(outputs == [.arrived(stop: machine.stop)])
+            taken.insert(machine.stop)
         }
         #expect(taken == checked)
     }
@@ -40,7 +40,7 @@ struct RandomChoiceTests {
             var machine = try RandomStop.makeMachine()
             return try (0..<20).map { _ in
                 try machine.send(.drive, using: &generator)
-                return machine.state.stop
+                return machine.stop
             }
         }
         #expect(try run(seed: 42) == run(seed: 42))
@@ -56,7 +56,7 @@ struct RandomChoiceTests {
         for _ in 0..<runs {
             var machine = start
             try machine.send(.pick, using: &generator)
-            if machine.state.value == 1 { ones += 1 }
+            if machine.value == 1 { ones += 1 }
         }
         // 2/3 of 3,000 is 2,000; the bounds are more than five standard deviations wide.
         #expect((1_870...2_130).contains(ones))

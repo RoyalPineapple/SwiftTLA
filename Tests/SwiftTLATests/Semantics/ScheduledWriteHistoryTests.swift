@@ -14,7 +14,7 @@ import UpstreamParity
         let start = try GuardedDivisionChoices.makeMachine()
         let next = try start.successors(for: .divide)
         #expect(next.map(\.state.result).sorted() == [3, 6])
-        #expect(start.state.result == 0)
+        #expect(start.result == 0)
         let turn = try CheckedTurn(machine: GuardedDivisionChoices.self, in: fixture)
         let action = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("divide == ") })
         #expect(action.contains(#"\E divisor \in 0..2"#))

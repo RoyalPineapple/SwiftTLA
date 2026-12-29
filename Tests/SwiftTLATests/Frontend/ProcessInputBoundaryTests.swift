@@ -31,7 +31,7 @@ struct ProcessInputBoundaryTests {
         #expect(replay.snapshot == posted.snapshot)
         try replay.step(.finish)
         #expect(replay.snapshot == completed.snapshot)
-        #expect(replay.state.done)
+        #expect(replay.done)
         #expect(try replay.isEnabled(.Terminating))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Terminating is a step inside the model, not an input")) {
             _ = try replay._liveInputOutcomes(.Terminating)

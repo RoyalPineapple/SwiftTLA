@@ -7,7 +7,7 @@ import Testing
         var machine = try LoopingSwitch.makeMachine()
         let start = machine.snapshot
         try machine.step(.flip)
-        #expect(machine.state.on)
+        #expect(machine.on)
         try machine.step(.flip)
         #expect(machine.snapshot == start)
     }

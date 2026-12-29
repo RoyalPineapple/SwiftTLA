@@ -12,11 +12,11 @@ struct GeneratedDuplicateSuccessorTests {
     func generatedMachineSendsOneSemanticTransition() throws {
         var machine = try GeneratedDuplicateSuccessor.makeMachine()
 
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.choose)
 
         #expect(transitionBefore.selected == 0)
-        #expect(machine.state.selected == 1)
+        #expect(machine.selected == 1)
 
         let initial = try GeneratedDuplicateSuccessor.makeMachine()
         var raw: [GeneratedDuplicateSuccessor.Identity] = []
@@ -34,6 +34,6 @@ struct GeneratedDuplicateSuccessorTests {
         try #require(listed.count == 1)
         #expect(raw.count > 1 && raw.allSatisfy { $0 == listed[0].machine.snapshot })
         #expect(visited == [listed[0].machine.snapshot])
-        #expect(visited[0].state == machine.state)
+        #expect(visited[0].state == machine)
     }
 }

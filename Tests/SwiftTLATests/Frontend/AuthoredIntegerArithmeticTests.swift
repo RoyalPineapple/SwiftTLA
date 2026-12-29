@@ -45,7 +45,7 @@ import Testing
         for action: SignedDivisionOutputModel.Action in [.divide, .rawLocal, .stateDivide, .helperDivide] {
             var machine = try SignedDivisionOutputModel.makeMachine()
             try machine.send(action)
-            #expect(machine.state.quotient == expected, "\(action)")
+            #expect(machine.quotient == expected, "\(action)")
         }
     }
 
@@ -61,7 +61,7 @@ import Testing
         for (action, expected) in cases {
             var machine = try SignedModuloOutputModel.makeMachine()
             try machine.send(action)
-            #expect(machine.state.remainder == expected, "\(action)")
+            #expect(machine.remainder == expected, "\(action)")
         }
     }
 
@@ -70,7 +70,7 @@ import Testing
     func remainderOverflow() async {
         expectTrap(.remainderOverflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try SignedModuloOutputModel.makeMachine()
-            guard machine.state.minimum == .min, machine.state.minusOne == -1 else { return }
+            guard machine.minimum == .min, machine.minusOne == -1 else { return }
             try atTrap { try machine.send(.overflowRemainder) }
         })
     }
@@ -112,18 +112,18 @@ import Testing
         try #require(starts.count == 6)
         try #require(starts.contains { $0.state.dividend == -7 && $0.state.divisor == 3 })
         for var start in starts {
-            let lhs = start.state.dividend
-            let rhs = start.state.divisor
+            let lhs = start.dividend
+            let rhs = start.divisor
             try start.send(.compute)
             if lhs == -7 && rhs == 3 {
                 // Formal division rounds down. The authored action uses Swift's truncation toward zero.
                 #expect(try _NativeMachineOperations.divide(lhs, rhs) == -3)
                 #expect(try _NativeMachineOperations.modulo(lhs, rhs) == 2)
-                #expect(start.state.quotient == -2)
-                #expect(start.state.remainder == -1)
+                #expect(start.quotient == -2)
+                #expect(start.remainder == -1)
             }
-            try #require(start.state.quotient == lhs / rhs)
-            try #require(start.state.remainder == lhs % rhs)
+            try #require(start.quotient == lhs / rhs)
+            try #require(start.remainder == lhs % rhs)
         }
         print("Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
     }

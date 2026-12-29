@@ -9,7 +9,7 @@ struct SwiftActionSpellingTests {
         let actions: [Machine.Action] = [.café, .caf_, .`switch`]
         #expect(Set(actions).count == 3)
         #expect(successors.map(\.action) == actions)
-        #expect(successors.map(\.machine.state.value) == [1, 2, 3])
+        #expect(successors.map(\.machine.value) == [1, 2, 3])
         let formal = try successors.map { try initial.formalCall(for: $0.action) }
         #expect(formal == [
             FormalActionCall(name: "Drink", arguments: []),
@@ -24,7 +24,7 @@ struct SwiftActionSpellingTests {
             try sent.send(successor.action)
             #expect(sent.snapshot == successor.machine.snapshot)
         }
-        #expect(initial.state.value == 0)
+        #expect(initial.value == 0)
     }
 
     @Test func eachSpellingFindsItsOwnCounterexample() throws {

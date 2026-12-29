@@ -29,12 +29,12 @@ struct GermanProtocolLinkedModelTests {
         #expect(Set(starts.map { $0.state.memoryData }) == [.d1, .d2])
         #expect(starts.allSatisfy { $0.state.latestData == $0.state.memoryData })
         let start = try #require(starts.first)
-        #expect(start.state.requester == .noNode)
+        #expect(start.requester == .noNode)
         #expect(try Set(start.enabledActions()) == [.sendRequest(node: .n1), .sendRequest(node: .n2)])
         let outgoing = try start.successors().filter { $0.action == .sendRequest(node: .n1) }
         #expect(outgoing.count == 2)
-        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestShared })
-        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestExclusive })
+        #expect(outgoing.contains { $0.machine.requestChannel[.n1].cmd == .requestShared })
+        #expect(outgoing.contains { $0.machine.requestChannel[.n1].cmd == .requestExclusive })
     }
 
     @Test func exclusiveOwnershipRequiresEveryOtherCacheToBeInvalid() throws {

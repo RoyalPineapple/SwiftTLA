@@ -10,7 +10,7 @@ private func generatedOrder(_ dependencies: [[Int]]) throws -> (order: [Int], cy
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(dependencies)")
     #expect(try machine.enabledActions() == [.Terminating])
-    return (machine.state.order, machine.state.cycle, steps)
+    return (machine.order, machine.cycle, steps)
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
@@ -28,8 +28,8 @@ struct DependencyOrderModelTests {
         let configuration = DependencyOrder.Configuration(dependencies: [[2], [3], [2]])
         var machine = try DependencyOrder.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        #expect(machine.state.cycle == [2, 3, 2])
-        var wrong = machine.state
+        #expect(machine.cycle == [2, 3, 2])
+        var wrong = machine
         wrong.cycle = [3, 2, 3]
         let corrupted = try DependencyOrder._machineForRefinement(
             wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)

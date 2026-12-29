@@ -21,7 +21,7 @@ struct GeneratedPairPatternTests {
         } catch {
             Issue.record("Expected ambiguous action, received \(error)")
         }
-        #expect(machine.state.selected == 0)
+        #expect(machine.selected == 0)
         let successors = try machine.successors(for: .choose)
         #expect(Set(successors.map { $0.state.selected }) == [1, 2])
         for successor in successors {

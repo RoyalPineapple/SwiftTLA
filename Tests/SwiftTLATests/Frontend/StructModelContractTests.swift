@@ -9,9 +9,9 @@ struct StructModelContractTests {
     func handshake() throws {
         var machine = try StructHandshake.makeMachine()
         try machine.send(.produce)
-        #expect(machine.state.p == 1 && machine.state.c == 0)
+        #expect(machine.p == 1 && machine.c == 0)
         try machine.send(.consume)
-        #expect(machine.state.p == 1 && machine.state.c == 1)
+        #expect(machine.p == 1 && machine.c == 1)
         let graph = try CheckRequest<StructHandshake>(
             "handshake", checking: Set(StructHandshake.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")

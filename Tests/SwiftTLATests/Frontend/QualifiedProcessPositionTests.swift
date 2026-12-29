@@ -10,7 +10,7 @@ struct QualifiedProcessPositionTests {
         var machine = try Machine.makeMachine()
         let turns: [Machine.Action] = [.advance, .finish]
         for (index, turn) in turns.enumerated() {
-            #expect(machine.state.progress == index)
+            #expect(machine.progress == index)
             let violations = try machine.violatedInvariants(atLevel: index + 1)
             let reachable = try machine.matchedReachabilityProperties()
             let enabled = try machine.enabledActions()
@@ -19,7 +19,7 @@ struct QualifiedProcessPositionTests {
             #expect(enabled == [turn])
             try machine.step(turn)
         }
-        #expect(machine.state.progress == 2)
+        #expect(machine.progress == 2)
         let violations = try machine.violatedInvariants(atLevel: 3)
         let reachable = try machine.matchedReachabilityProperties()
         let enabled = try machine.enabledActions()
@@ -57,12 +57,12 @@ struct QualifiedProcessPositionTests {
             #expect(Set(initial) == [.mark(process: first), .mark(process: second)])
             try check(machine, 1)
             try machine.step(.mark(process: first))
-            #expect(machine.state.completed == [first])
+            #expect(machine.completed == [first])
             let remaining = try machine.enabledActions()
             #expect(remaining == [.mark(process: second)])
             try check(machine, 2)
             try machine.step(.mark(process: second))
-            #expect(machine.state.completed == [0, 1])
+            #expect(machine.completed == [0, 1])
             try check(machine, 3)
             let finished = try machine.enabledActions()
             #expect(finished == [.Terminating])

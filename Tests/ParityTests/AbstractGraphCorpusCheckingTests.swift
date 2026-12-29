@@ -31,8 +31,8 @@ struct AbstractGraphCorpusCheckingTests {
         try #require(starts.count == 1)
         let start = try #require(starts.first)
         #expect(try start.assumptionsHold())
-        #expect(start.state.s == [1])
-        #expect(start.state.c.isEmpty)
+        #expect(start.s == [1])
+        #expect(start.c.isEmpty)
         #expect(!Machine.hasActionConstraint)
 
         // The explored nodes and the new targets after each choice are fixed witness data.
@@ -45,20 +45,20 @@ struct AbstractGraphCorpusCheckingTests {
         var replay = Replay(start: start)
         try replay.append(.initial) { $0.c == [1] && $0.levels == [1: 0] }
         for (depth, batch) in batches.enumerated() {
-            let remaining = replay.current.state.s.subtracting([batch.node])
+            let remaining = replay.current.s.subtracting([batch.node])
             try replay.append(.explore) { $0.s == remaining }
             let pending = Set(batch.targets.map { AbstractGraphChecker.Pending(
                 first: depth + 1, second: $0, third: batch.node) })
-            #expect(replay.current.state.successors == pending)
+            #expect(replay.current.successors == pending)
             for target in batch.targets {
-                let visited = replay.current.state.c.union([target])
+                let visited = replay.current.c.union([target])
                 try replay.append(.each) { $0.c == visited && $0.levels[target] == depth + 1 }
             }
         }
         try #require(replay.machines.count == 34)
-        #expect(replay.current.state.done)
-        #expect(replay.current.state.counterexample == [21])
-        #expect(!replay.current.state.c.contains(50))
+        #expect(replay.current.done)
+        #expect(replay.current.counterexample == [21])
+        #expect(!replay.current.c.contains(50))
 
         for length in 2...path.count {
             let suffix = Array(path.suffix(length))
@@ -66,9 +66,9 @@ struct AbstractGraphCorpusCheckingTests {
         }
         try #require(replay.machines.count == 43)
         let terminal = replay.current
-        #expect(terminal.state.counterexample == path)
-        #expect(terminal.state.s == [5, 8, 13, 20, 25, 26, 28, 36, 37, 39, 41, 43, 47])
-        #expect(terminal.state.successors.isEmpty)
+        #expect(terminal.counterexample == path)
+        #expect(terminal.s == [5, 8, 13, 20, 25, 26, 28, 36, 37, 39, 41, 43, 47])
+        #expect(terminal.successors.isEmpty)
 
         // Terminating is enabled at the preceding state too, but cannot take the trace step.
         let beforeTraceEnd = replay.machines[replay.machines.count - 2]
@@ -133,7 +133,7 @@ struct AbstractGraphCorpusCheckingTests {
         for node in [1, 35, 3, 34, 9, 49, 22, 4, 8, 42, 13] {
             try replay.exploreAndDrain(node)
         }
-        try #require(replay.current.state.c.count == 27)
+        try #require(replay.current.c.count == 27)
 
         func pair(_ first: Int, _ second: Int) -> [[Int]] {
             [[first], [first, second], [second], [second, first]]
@@ -173,8 +173,8 @@ struct AbstractGraphCorpusCheckingTests {
         // Test each block from one shared incoming prefix and carry only its first result onward.
         for block in blocks {
             let incoming = replay
-            let expectedDiscovered = incoming.current.state.c.union(block.discovered)
-            #expect(incoming.current.state.c.isDisjoint(with: block.discovered))
+            let expectedDiscovered = incoming.current.c.union(block.discovered)
+            #expect(incoming.current.c.isDisjoint(with: block.discovered))
             var keys: Set<FrontierAndParents> = []
             for (index, order) in block.orders.enumerated() {
                 var branch = incoming
@@ -183,7 +183,7 @@ struct AbstractGraphCorpusCheckingTests {
                 }
                 let state = branch.current.state
                 #expect(state.c == expectedDiscovered)
-                #expect(state.s == incoming.current.state.s.union(block.discovered).subtracting(order))
+                #expect(state.s == incoming.current.s.union(block.discovered).subtracting(order))
                 #expect(block.nextChoices.union([16]).isSubset(of: state.s))
                 #expect(state.successors.isEmpty)
                 let inserted = keys.insert(.init(frontier: state.s, parents: state.tree)).inserted
@@ -197,23 +197,23 @@ struct AbstractGraphCorpusCheckingTests {
         for node in removals {
             var single = replay
             try single.exploreAndDrain(node)
-            #expect(single.current.state.s == beforeRemovals.s.subtracting([node]))
-            #expect(single.current.state.c == beforeRemovals.c)
-            #expect(single.current.state.tree == beforeRemovals.tree)
-            #expect(single.current.state.levels == beforeRemovals.levels)
+            #expect(single.current.s == beforeRemovals.s.subtracting([node]))
+            #expect(single.current.c == beforeRemovals.c)
+            #expect(single.current.tree == beforeRemovals.tree)
+            #expect(single.current.levels == beforeRemovals.levels)
         }
         for node in removals.reversed() {
             try replay.exploreAndDrain(node)
         }
-        #expect(replay.current.state.s == beforeRemovals.s.subtracting(removals))
-        #expect(replay.current.state.c == beforeRemovals.c)
-        #expect(replay.current.state.tree == beforeRemovals.tree)
+        #expect(replay.current.s == beforeRemovals.s.subtracting(removals))
+        #expect(replay.current.c == beforeRemovals.c)
+        #expect(replay.current.tree == beforeRemovals.tree)
 
         try replay.exploreAndDrain(16)
-        #expect(replay.current.state.done)
-        #expect(replay.current.state.counterexample == [16, 50])
+        #expect(replay.current.done)
+        #expect(replay.current.counterexample == [16, 50])
         for node in [20, 35, 1] {
-            let expected = [node] + replay.current.state.counterexample
+            let expected = [node] + replay.current.counterexample
             try replay.append(.trace) { $0.counterexample == expected }
         }
         let terminal = replay.current
@@ -241,7 +241,7 @@ struct AbstractGraphCorpusCheckingTests {
 
         mutating func append(_ action: Machine.Action, matching predicate: (Machine) -> Bool) throws {
             let source = current
-            let candidates = try source.successors().filter { $0.action == action && predicate($0.machine.state) }
+            let candidates = try source.successors().filter { $0.action == action && predicate($0.machine) }
             try #require(candidates.count == 1)
             let target = try #require(candidates.first).machine.snapshot
             let replayed = try #require(try source.successor(for: action, matching: target))
@@ -252,21 +252,21 @@ struct AbstractGraphCorpusCheckingTests {
         }
 
         mutating func exploreAndDrain(_ node: Int) throws {
-            let frontier = current.state.s
+            let frontier = current.s
             try #require(frontier.contains(node))
             let remaining = frontier.subtracting([node])
             try append(.explore) { $0.s == remaining }
-            let targets = current.state.successors.map(\.second).sorted()
+            let targets = current.successors.map(\.second).sorted()
             for target in targets {
-                let visited = current.state.c.union([target])
+                let visited = current.c.union([target])
                 try append(.each) { $0.c == visited }
             }
-            try #require(current.state.successors.isEmpty)
+            try #require(current.successors.isEmpty)
         }
 
         func validateProjections() throws {
             for machine in machines {
-                let state = machine.state
+                let state = machine
                 let projection = try machine.formalProjection(of: machine.snapshot)
                 let expected: [String: TLAValue] = [
                     "S": state.s.tlaValue, "C": state.c.tlaValue, "successors": state.successors.tlaValue,

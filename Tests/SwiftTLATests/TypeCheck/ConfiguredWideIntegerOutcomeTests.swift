@@ -10,9 +10,9 @@ struct ConfiguredWideIntegerOutcomeTests {
     func wideValuesCommit() throws {
         var machine = try ConfiguredWideIntegerSuccessModel.makeMachine()
         try machine.send(.add)
-        #expect(machine.state.small == 2_147_483_648)
-        #expect(machine.state.maximum == Int.max)
-        #expect(machine.state.committed)
+        #expect(machine.small == 2_147_483_648)
+        #expect(machine.maximum == Int.max)
+        #expect(machine.committed)
         typealias Machine = ConfiguredWideIntegerSuccessModel
         let request = CheckRequest<Machine>("wideSuccess", checking: Set(Machine.Property.allCases))
         let rendered = try checkedScenario(request, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
@@ -63,9 +63,9 @@ struct ConfiguredWideIntegerOutcomeTests {
     func selectedArmDeterminesTheFailure() throws {
         var machine = try ConditionalArithmeticModel.makeMachine()
         try machine.send(.copy)
-        #expect(machine.state.first == 2 && machine.state.second == 2)
+        #expect(machine.first == 2 && machine.second == 2)
         try machine.send(.arm)
-        #expect(machine.state.armed)
+        #expect(machine.armed)
         let turn = try CheckedTurn(machine: ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         let program = try compiledFixture(ConditionalArithmeticModel.self, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift").program
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)

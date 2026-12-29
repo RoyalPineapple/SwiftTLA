@@ -27,9 +27,9 @@ struct LexicalBindingTests {
     func preservesSavedValues() throws {
         var machine = try SavedValuesMachine.makeMachine()
         try machine.step(.save)
-        #expect(machine.state.value == 9)
-        #expect(machine.state.result == 123)
-        #expect(machine.state.valid)
+        #expect(machine.value == 9)
+        #expect(machine.result == 123)
+        #expect(machine.valid)
         let graph = try ReachabilityGraph(initialMachines: SavedValuesMachine.initialMachines(), maximumStates: 2)
         #expect(graph.transitions.count == 2)
         #expect(graph.safetyViolations.isEmpty)

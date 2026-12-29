@@ -204,7 +204,7 @@ struct RunMatchesPlainSwiftTests {
             let start = try ConditionalCollectionWrites.makeMachine(configuration: .init(script: script))
             // The algorithm has ended when only the terminating action is enabled.
             plain.check(start, view: { machine in
-                PlainCollectionWrites(machine.state, done: (try? machine.enabledActions()) == [.Terminating])
+                PlainCollectionWrites(machine, done: (try? machine.enabledActions()) == [.Terminating])
             }, run: { try $0.runToCompletion(maximumSteps: $1) })
         }
         // The scripts reach every kind of end: the last step, an index past the end in an arm, an overflow.
@@ -231,9 +231,9 @@ struct RunMatchesPlainSwiftTests {
         }
         for start in try Machine.initialMachines() {
             plain.check(start, view: { machine in
-                PlainSendBetween(items: machine.state.items, rounds: machine.state.rounds, label: label(of: machine) ?? .done)
+                PlainSendBetween(items: machine.items, rounds: machine.rounds, label: label(of: machine) ?? .done)
             }, run: { try $0.runToCompletion(maximumSteps: $1) })
-            #expect(start.state.items.isEmpty)
+            #expect(start.items.isEmpty)
         }
     }
 
@@ -257,8 +257,8 @@ struct RunMatchesPlainSwiftTests {
                 #expect(plain.states.last?.merged == Array(Set(left + right)).sorted())
                 let start = try Machine.makeMachine(configuration: .init(left: left, right: right))
                 plain.check(start, view: { machine in
-                    PlainMerge(leftTaken: machine.state.leftTaken, rightTaken: machine.state.rightTaken,
-                        candidate: machine.state.candidate, merged: machine.state.merged, label: label(of: machine) ?? .done)
+                    PlainMerge(leftTaken: machine.leftTaken, rightTaken: machine.rightTaken,
+                        candidate: machine.candidate, merged: machine.merged, label: label(of: machine) ?? .done)
                 }, run: { try $0.runToCompletion(maximumSteps: $1) })
             }
         }

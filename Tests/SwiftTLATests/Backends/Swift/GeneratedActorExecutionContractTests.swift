@@ -13,12 +13,12 @@ struct GeneratedActorExecutionContractTests {
             .pass(from: 1, to: 2, round: 3)
         ]
 
-        #expect(await actor.state == machine.state)
+        #expect(await actor.state == machine)
 
         for action in schedule {
             try machine.send(action)
             try await actor.send(action)
-            #expect(await actor.state == machine.state)
+            #expect(await actor.state == machine)
         }
     }
 
@@ -47,7 +47,7 @@ struct GeneratedActorExecutionContractTests {
         try machine.send(action)
         #expect(submissions.filter { $0 == .applied }.count == 1)
         #expect(submissions.filter { $0 == .disabled }.count == 1)
-        #expect(await actor.state == machine.state)
+        #expect(await actor.state == machine)
     }
 
     private func submit(

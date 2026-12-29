@@ -148,10 +148,10 @@ struct TemporalFairLassoGraphTests {
         let slots: [EdgeListWalk.Action] = [.followEdge1, .followEdge2, .followEdge3, .followEdge4]
         var machine = start
         func walk(_ states: [Int], actions: [FairnessGraphAction?]) throws {
-            try #require(states.first == machine.state.node - 1, comment)
+            try #require(states.first == machine.node - 1, comment)
             try #require(states.count == actions.count + 1, comment)
             for (destination, action) in zip(states.dropFirst(), actions) {
-                let source = machine.state.node - 1
+                let source = machine.node - 1
                 try #require(graph.rows.indices.contains(source), comment)
                 if let action {
                     guard let slot = graph.rows[source].firstIndex(where: { $0.action == action && $0.target == destination }) else {
@@ -162,7 +162,7 @@ struct TemporalFairLassoGraphTests {
                 } else {
                     #expect(destination == source, comment)
                 }
-                try #require(machine.state.node == destination + 1, comment)
+                try #require(machine.node == destination + 1, comment)
             }
         }
 

@@ -45,8 +45,8 @@ struct LinkedRestorationContractTests {
                 #expect(blocked.isEmpty)
             }
         }
-        #expect(start.state.count == 0)
-        #expect(start.state.debug == 0)
+        #expect(start.count == 0)
+        #expect(start.debug == 0)
     }
 
     private func requireCounted(_ requests: [TransitionEffectObservation], value: Int) throws {

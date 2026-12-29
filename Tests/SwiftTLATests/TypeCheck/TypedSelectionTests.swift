@@ -78,13 +78,13 @@ struct TypedSelectionTests {
     func selectionUsesCurrentState() throws {
         var machine = try IncreasingSelection.makeMachine()
         for _ in 0..<3 {
-            guard machine.state.cursor < 3 else { break }
-            let previous = machine.state.cursor
+            guard machine.cursor < 3 else { break }
+            let previous = machine.cursor
             #expect(try machine.enabledActions() == [.advance])
             try machine.step(.advance)
-            #expect(machine.state.cursor == previous + 1)
+            #expect(machine.cursor == previous + 1)
         }
-        #expect(machine.state.cursor == 3)
+        #expect(machine.cursor == 3)
     }
 
     @Test("Integer selection retains its compiled choice and exact formal output")
@@ -113,10 +113,10 @@ struct TypedSelectionTests {
         #expect(choice.predicate.kind == .bool(true))
 
         var machine = try BooleanSelection.makeMachine()
-        #expect(machine.state.flag)
+        #expect(machine.flag)
         #expect(try machine.enabledActions() == [.select])
         try machine.step(.select)
-        #expect(!machine.state.flag)
+        #expect(!machine.flag)
         #expect(try machine.enabledActions() == [.Terminating])
         let completed = machine.snapshot
         try machine.step(.Terminating)
@@ -141,9 +141,9 @@ struct TypedSelectionTests {
         }
 
         var machine = try EnumSelection.makeMachine()
-        #expect(machine.state.selected == .zed)
+        #expect(machine.selected == .zed)
         try machine.step(.select)
-        #expect(machine.state.selected == .alpha)
+        #expect(machine.selected == .alpha)
 
         #expect(try definition(turn).contains(#"selected' = (LET candidates == {each \in {"zed", "alpha"} : TRUE} IN IF "alpha" \in candidates THEN "alpha" ELSE "zed")"#))
     }
@@ -156,9 +156,9 @@ struct TypedSelectionTests {
         #expect(literalMembers(choice.domain) == [.string("alpha"), .string("zed")])
 
         var machine = try StringSelection.makeMachine()
-        #expect(machine.state.selected == "zed")
+        #expect(machine.selected == "zed")
         try machine.step(.select)
-        #expect(machine.state.selected == "alpha")
+        #expect(machine.selected == "alpha")
 
         try checkStringOrder(turn, domain: #"{"zed", "alpha"}"#)
     }
@@ -172,7 +172,7 @@ struct TypedSelectionTests {
 
         var machine = try CanonicalUnicodeStringSelection.makeMachine()
         try machine.step(.select)
-        #expect(machine.state.selected == "z")
+        #expect(machine.selected == "z")
 
         try checkStringOrder(turn, domain: #"{"__SwiftTLA_UTF8_V1__C3A9", "z"}"#)
     }
@@ -181,7 +181,7 @@ struct TypedSelectionTests {
     func stateDependentStringSelectionUsesLeastMember() throws {
         var machine = try StateDependentUnicodeStringSelection.makeMachine()
         try machine.step(.select)
-        #expect(machine.state.selected == "z")
+        #expect(machine.selected == "z")
 
         let turn = try selection(StateDependentUnicodeStringSelection.self)
         try checkStringOrder(turn, domain: "candidates")
@@ -207,9 +207,9 @@ struct TypedSelectionTests {
         }
 
         var machine = try SequenceSelection.makeMachine()
-        #expect(machine.state.selected == [2])
+        #expect(machine.selected == [2])
         try machine.step(.select)
-        #expect(machine.state.selected == [1])
+        #expect(machine.selected == [1])
 
         let safe = try turn.safety("select")
         #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "Done" ELSE FALSE"#))
@@ -258,9 +258,9 @@ struct TypedSelectionTests {
         let machines = try ConditionalSelectionFailure.initialMachines()
         #expect(machines.count == 2)
         // The start with `attempt` set reaches the empty choice: `conditionalSelectionFailureStops` covers it.
-        for var machine in machines where !machine.state.attempt {
+        for var machine in machines where !machine.attempt {
             try machine.step(.select)
-            #expect(machine.state.selected == 2)
+            #expect(machine.selected == 2)
         }
 
         let turn = try selection(ConditionalSelectionFailure.self)
@@ -280,7 +280,7 @@ struct TypedSelectionTests {
     func dynamicSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicSequenceSelection.makeMachine()
         try machine.step(.select)
-        #expect(machine.state.selected == [1])
+        #expect(machine.selected == [1])
 
         let turn = try selection(DynamicSequenceSelection.self)
         #expect(try definition(turn).contains(#"first[index] < other[index]"#))
@@ -291,7 +291,7 @@ struct TypedSelectionTests {
     func dynamicBooleanSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicBooleanSequenceSelection.makeMachine()
         try machine.step(.select)
-        #expect(machine.state.selected == [false])
+        #expect(machine.selected == [false])
 
         let turn = try selection(DynamicBooleanSequenceSelection.self)
         #expect(try definition(turn).contains(#"first[index] = FALSE /\ other[index] = TRUE"#))
@@ -308,7 +308,7 @@ extension TypedSelectionTests {
             var machine = try IncreasingSelection.makeMachine()
             for expected in 1...3 {
                 try machine.step(.advance)
-                guard machine.state.cursor == expected else { return }
+                guard machine.cursor == expected else { return }
             }
             try atTrap { try machine.step(.advance) }
         })
@@ -361,7 +361,7 @@ extension TypedSelectionTests {
     func nestedSelectionOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try NestedOverflowSelection.makeMachine()
-            guard machine.state.cursor == 0 else { return }
+            guard machine.cursor == 0 else { return }
             try atTrap { try machine.step(.advance) }
         })
     }

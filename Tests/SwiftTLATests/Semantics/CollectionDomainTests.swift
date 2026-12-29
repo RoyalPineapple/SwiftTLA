@@ -28,13 +28,13 @@ struct CollectionDomainTests {
         #expect(machines.count == rows.count)
         #expect(Set(machines.map { $0.state.row }) == rows)
         for machine in machines {
-            let expected: Set<Set<Int>> = switch machine.state.row {
+            let expected: Set<Set<Int>> = switch machine.row {
             case []: [[]]
             case [1, 1]: [[], [1]]
             case [2, 2]: [[], [2]]
             default: [[], [1], [2], [1, 2]]
             }
-            let choices = try machine.successors().filter { $0.action == .choose }.map { $0.machine.state.chosen }
+            let choices = try machine.successors().filter { $0.action == .choose }.map { $0.machine.chosen }
             #expect(choices.count == expected.count)
             #expect(Set(choices) == expected)
         }
@@ -128,7 +128,7 @@ struct CollectionDomainTests {
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.safetyViolations.count == 5)
         for (snapshot, failures) in graph.safetyViolations {
-            #expect(snapshot.state.row == [9])
+            #expect(snapshot.row == [9])
             #expect(failures == [.invariant(.Members)])
         }
         let tla = try checkedScenario(scenario, in: "CollectionDomainFixtures.swift").tlaBundle.tla

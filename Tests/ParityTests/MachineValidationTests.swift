@@ -19,7 +19,7 @@ struct MachineValidationTests {
             identity: { $0.state.value % 2 }
         ) { event in
             switch event {
-            case .state(let id, let snapshot, _, _, _): states[id] = snapshot.state.value
+            case .state(let id, let snapshot, _, _, _): states[id] = snapshot.value
             case .edge(let source, _, let target): edges.insert("\(source)->\(target)")
             default: break
             }
@@ -39,11 +39,11 @@ struct MachineValidationTests {
         let starts = try ConstraintBoundaryCounter.initialMachines(configuration: configuration)
         let checking = ModelChecks<ConstraintBoundaryCounter.Property>(
             properties: [.Bounded], checkDeadlock: false)
-        func identity(_ machine: ConstraintBoundaryCounter) -> Int { machine.state.count % 2 }
+        func identity(_ machine: ConstraintBoundaryCounter) -> Int { machine.count % 2 }
         func emit(_ event: MachineValidationEvent<ConstraintBoundaryCounter>) {
             switch event {
             case .edge(let source, _, let target): edges.insert("\(source)->\(target)")
-            case .invariantFailure(_, let snapshot, _, _): failures.append(snapshot.state.count)
+            case .invariantFailure(_, let snapshot, _, _): failures.append(snapshot.count)
             default: break
             }
         }
@@ -69,8 +69,8 @@ struct MachineValidationTests {
             maximumStates: 3, checking: .init(properties: [.Bounded], checkDeadlock: false),
             stopOnViolation: false, stopOnReachability: false, fairness: [], retaining: false,
             identity: { machine, _ in
-                evaluated.append(machine.state.count)
-                return machine.state.count % 2
+                evaluated.append(machine.count)
+                return machine.count % 2
             }, project: { value in .evaluated(EvaluatedIntegerView(value: value)) }
         ) { observation in
             switch observation.event {
@@ -81,13 +81,13 @@ struct MachineValidationTests {
                 }
                 var projected = _NativeProjectionCollector()
                 try projected.field(view, key) { key, sink in try key._visitFormalValue(into: &sink) }
-                #expect(try projected.projection().value(for: view) == .int(snapshot.state.count % 2))
+                #expect(try projected.projection().value(for: view) == .int(snapshot.count % 2))
                 discovered.append(try #require(observation.checkingLevel))
             case .invariantFailure(_, let snapshot, let predecessor, let action):
                 #expect(observation.identity == nil)
                 #expect(predecessor == 1 && action == .advance)
                 #expect(observation.checkingLevel == 3)
-                failures.append(snapshot.state.count)
+                failures.append(snapshot.count)
             default: break
             }
         }
@@ -108,9 +108,9 @@ struct MachineValidationTests {
         ) { event in
             switch event {
             case .state(_, let snapshot, let initial, _, _) where initial:
-                initialValues.append(snapshot.state.count)
+                initialValues.append(snapshot.count)
             case .invariantFailure(_, let snapshot, _, _):
-                failures.append(snapshot.state.count)
+                failures.append(snapshot.count)
             default: break
             }
         }
@@ -150,7 +150,7 @@ struct MachineValidationTests {
         ) { event in
             switch event {
             case .state(let id, let snapshot, let initial, _, _):
-                states[id] = snapshot.state.value
+                states[id] = snapshot.value
                 if initial { initials.insert(id) }
             case .edge(let source, _, let target):
                 edges.insert("\(source)->\(target)")
@@ -179,7 +179,7 @@ struct MachineValidationTests {
             let edges = try #require(transitions.first { $0.key.state.value == value }?.value)
             #expect(edges.count == 1)
             #expect(edges[0].action == .advance)
-            #expect(edges[0].target.state.value == value + 1)
+            #expect(edges[0].target.value == value + 1)
         }
         #expect(transitions.first { $0.key.state.value == 2 }?.value.isEmpty == true)
     }
@@ -194,7 +194,7 @@ struct MachineValidationTests {
         ) { event in
             if case .invariantFailure(let property, let snapshot, let predecessor, _) = event,
                property == .BelowTwo {
-                failure = (snapshot.state.value, predecessor)
+                failure = (snapshot.value, predecessor)
             }
         }
         if case .decisiveViolation = result.completion {} else { Issue.record("Expected an early violation") }
@@ -214,7 +214,7 @@ struct MachineValidationTests {
             stopOnViolation: true, stopOnReachability: true
         ) { event in
             if case .reachability(_, let snapshot, _, _) = event {
-                witnessed = snapshot.state.value
+                witnessed = snapshot.value
             }
         }
         if case .decisiveReachability = result.completion {} else {
@@ -297,7 +297,7 @@ struct MachineValidationTests {
         #expect(fault.before.count == 1)
         #expect(fault.before.first?.name == "divisor" && fault.before.first?.value == .int(0))
         let selected = try InitialFailureWithSiblingModel.makeMachine(.init(divisor: 1, quotient: 1))
-        #expect(selected.state.quotient == 1)
+        #expect(selected.quotient == 1)
     }
 
     @Test("Startup parity uses the source-bound TLC event without any graph")

@@ -11,7 +11,7 @@ struct ProcedureDonePositionTests {
 
         func check(position: DoneWorker.Position, value: Int, action: Machine.Action, depth: Int) throws {
             #expect(try machine._systemModel().position == position)
-            #expect(machine.state.value == value)
+            #expect(machine.value == value)
             #expect(machine._hasUnfinishedProcess == (position != .finished))
             #expect(try machine.enabledActions() == [action])
             let projection = try machine.formalProjection(of: machine.snapshot)

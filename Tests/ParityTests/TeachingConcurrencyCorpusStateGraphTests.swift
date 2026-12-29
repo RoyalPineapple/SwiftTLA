@@ -15,8 +15,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let start = try #require(try scenario.initialMachines().first)
         #expect(try start.fairnessConditions().isEmpty)
         let ids = 0..<5
-        #expect(start.state.flags == TotalMap(keys: ids, repeating: 0))
-        #expect(start.state.observations == TotalMap(keys: ids, repeating: 0))
+        #expect(start.flags == TotalMap(keys: ids, repeating: 0))
+        #expect(start.observations == TotalMap(keys: ids, repeating: 0))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a")) })
@@ -44,8 +44,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let start = try #require(try scenario.initialMachines().first)
         #expect(try start.fairnessConditions().isEmpty)
         let ids = 0..<8
-        #expect(start.state.flags == TotalMap(keys: ids, repeating: Set([0])))
-        #expect(start.state.observations == TotalMap(keys: ids, repeating: 0))
+        #expect(start.flags == TotalMap(keys: ids, repeating: Set([0])))
+        #expect(start.observations == TotalMap(keys: ids, repeating: 0))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a1")) })

@@ -18,7 +18,7 @@ actor DeliveryWorker {
         try session.send(action)
     }
 
-    var stage: Int { session?.machine.state.stage ?? -1 }
+    var stage: Int { session?.machine.stage ?? -1 }
     /// The committed machine, a Sendable value. The session itself cannot leave this actor.
     var machine: EnumEffectDelivery? { session?.machine }
 

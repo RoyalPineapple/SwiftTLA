@@ -127,7 +127,7 @@ struct NativeGraphExportTests {
             _ = try counterexample(exported.checks.deadlock)
             let temporal = try counterexample(exported.checks.properties["ReachesThree"])
             #expect(temporal.cycleStartIndex != nil)
-            if initial.state.value == 0 {
+            if initial.value == 0 {
                 #expect(exported.checks.properties["BelowTwo"] == .satisfied)
                 #expect(temporal.steps.map(\.action) == [nil, nil])
             } else {

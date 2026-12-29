@@ -40,7 +40,7 @@ struct StructCheckingClauseTests {
             #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
             var machine = try BoundedClauseCounter.makeMachine(configuration: configuration)
             for _ in 0..<states { try machine.send(.advance) }
-            #expect(machine.state.value == states)
+            #expect(machine.value == states)
             #expect(try !machine.satisfiesStateConstraint())
             let bundle = try checkedScenario(scenario, in: fixture).tlaBundle
             #expect(bundle.tla.contains("ASSUME"))

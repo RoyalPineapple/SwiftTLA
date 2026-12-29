@@ -52,7 +52,7 @@ struct SendableInboxTests {
         try queue.step(.put(payload: true))
         #expect(start.structuralIdentity != queue.structuralIdentity)
         let machine = try SendableInbox<Bool>.Subject.makeMachine()
-        #expect(machine.state.pending.isEmpty)
+        #expect(machine.pending.isEmpty)
         #expect(SendableInbox<Bool>._swiftTLASentByHolder == nil)
         #expect(!SendableInbox<Bool>.Subject._sentByHolder(.put(payload: false)))
         #expect(SendableInbox<Int>._swiftTLASentByHolder?.contains("payload") == true)
@@ -99,7 +99,7 @@ struct SendableInboxTests {
         ("pop", .pop, Refusal(reason: "empty"))
     ]
     let initial = try #require(starts.first)
-    try #require(key(initial.state.hasAccepted, initial.state.pending) == "-")
+    try #require(key(initial.hasAccepted, initial.pending) == "-")
     var direct: [String: Inbox] = ["-": Inbox()]
     var total = 0
     var declined = 0
@@ -118,14 +118,14 @@ struct SendableInboxTests {
             switch input {
             case .put(let payload):
                 label = payload ? "put(true)" : "put(false)"
-                #expect(next.state.pending == here.state.pending + [payload])
+                #expect(next.pending == here.state.pending + [payload])
             case .pop:
                 label = "pop"
                 #expect(!here.state.pending.isEmpty)
-                #expect(next.state.pending == Array(here.state.pending.dropFirst()))
+                #expect(next.pending == Array(here.state.pending.dropFirst()))
             }
-            #expect(next.state.hasAccepted)
-            #expect(expected[label] == key(next.state.hasAccepted, next.state.pending))
+            #expect(next.hasAccepted)
+            #expect(expected[label] == key(next.hasAccepted, next.pending))
             enabled.append(label)
             work.append(next)
         }

@@ -20,8 +20,8 @@ struct GlobalFreezePolicyModelTests {
                         if admissible {
                             for field in 0..<2 where levels[field] == 0 && hits[field] { expected[field] = 2 }
                         }
-                        #expect(model.state.admitted == admissible)
-                        #expect(model.state.result == expected)
+                        #expect(model.admitted == admissible)
+                        #expect(model.result == expected)
                         #expect(try model.violatedInvariants(atLevel: 1).isEmpty)
                     }
                 }
@@ -35,7 +35,7 @@ struct GlobalFreezePolicyModelTests {
             changed: [true, true], containsGoal: [true, false])
         var model = try GlobalFreezePolicy.makeMachine(configuration: config)
         try model.step(.decide)
-        #expect(!model.state.admitted && model.state.result == [0, 1])
+        #expect(!model.admitted && model.result == [0, 1])
         var corrupted = model.state
         corrupted.result = [2, 1]
         let mutant = GlobalFreezePolicy._machineForRefinement(corrupted, configuration: config)

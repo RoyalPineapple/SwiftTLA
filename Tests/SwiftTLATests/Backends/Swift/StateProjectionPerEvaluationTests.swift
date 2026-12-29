@@ -50,7 +50,7 @@ struct StateProjectionPerEvaluationTests {
             for action in Model.Action.allCases {
                 for successor in try machine.successors(for: action) {
                     #expect(try machine.satisfiesActionConstraint(to: successor))
-                    if !reached.contains(where: { $0.state == successor.state }) { reached.append(successor) }
+                    if !reached.contains(where: { $0.state == successor }) { reached.append(successor) }
                 }
             }
         }

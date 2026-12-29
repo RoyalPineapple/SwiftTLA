@@ -40,26 +40,26 @@ private enum Algorithm: String, CaseIterable, Sendable {
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            return (machine.state.items, steps, bound)
+            return (machine.items, steps, bound)
         case .insertion:
             var machine = try InsertionSort.makeMachine(configuration: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            return (machine.state.items, steps, bound)
+            return (machine.items, steps, bound)
         case .selection:
             var machine = try SelectionSort.makeMachine(configuration: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            return (machine.state.items, steps, bound)
+            return (machine.items, steps, bound)
         case .merge:
             var machine = try MergeSort.makeMachine(configuration: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            #expect(machine.state.output.isEmpty)
-            return (machine.state.items, steps, bound)
+            #expect(machine.output.isEmpty)
+            return (machine.items, steps, bound)
         }
     }
 

@@ -69,16 +69,16 @@ struct RecursiveDataContractTests {
     @Test("the generated machine stores the authored Tree and computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
         var machine = try SearchTreeProbe.makeMachine()
-        #expect(machine.state.tree == .leaf)
+        #expect(machine.tree == .leaf)
         try machine.send(.insertTwo)
         try machine.send(.insertOne)
         try machine.send(.insertThree)
-        #expect(machine.state.tree == .node(.node(.leaf, 1, .leaf), 2, .node(.leaf, 3, .leaf)))
-        #expect(machine.state.tree == SearchTreeProbe.insert(SearchTreeProbe.insert(
+        #expect(machine.tree == .node(.node(.leaf, 1, .leaf), 2, .node(.leaf, 3, .leaf)))
+        #expect(machine.tree == SearchTreeProbe.insert(SearchTreeProbe.insert(
             SearchTreeProbe.insert(.leaf, 2), 1), 3))
-        #expect(SearchTreeProbe.size(machine.state.tree) == 3)
+        #expect(SearchTreeProbe.size(machine.tree) == 3)
         try machine.send(.insertTwo)
-        #expect(machine.state.tree == .node(.node(.leaf, 1, .leaf), 2, .node(.leaf, 3, .leaf)))
+        #expect(machine.tree == .node(.node(.leaf, 1, .leaf), 2, .node(.leaf, 3, .leaf)))
     }
 
     /// The hand count in `SearchTreeProbe`'s documentation: 15 trees.
@@ -97,7 +97,7 @@ struct RecursiveDataContractTests {
         var machine = try NamedEventProbe.makeMachine()
         try machine.send(.start)
         try machine.send(.repeatLast)
-        #expect(machine.state.event == .named(label: "go", count: 2))
+        #expect(machine.event == .named(label: "go", count: 2))
         #expect(NamedEventProbe.Event.named(label: "go", count: 2).tlaValue == .record(TLARecord([
             .init("tag", .string("named")), .init("label", "go".tlaValue), .init("count", .int(2)),
         ])))
@@ -172,9 +172,9 @@ struct RecursiveDataContractTests {
     func nestedVariantTypeOKChecksPayloadInline() throws {
         typealias Model = NestedVariantTypeOKProbe
         var machine = try Model.Subject.makeMachine()
-        #expect(machine.state.envelope == .empty)
+        #expect(machine.envelope == .empty)
         try machine.send(.store)
-        #expect(machine.state.envelope == .nested(.number(1)))
+        #expect(machine.envelope == .nested(.number(1)))
 
         let tla = try checkedModel(source: String(contentsOf: Self.fixtureURL, encoding: .utf8), declaration: "NestedVariantTypeOKProbe").exported().tla
         #expect(tla.contains("IF envelope.tag = \"nested\" THEN DOMAIN envelope = {\"tag\", \"values\"} "

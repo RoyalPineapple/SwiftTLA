@@ -21,7 +21,7 @@ struct CheckedViewInvariantTests {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedViewInvariantMachine.makeMachine()
             try machine.step(.zero)
-            guard machine.state.slot.secondValue?.id == 0 else { return }
+            guard machine.slot.secondValue?.id == 0 else { return }
             try atTrap { try machine.violatedInvariants(checking: [.EarlierFailure], atLevel: 1) }
         })
     }
@@ -31,7 +31,7 @@ struct CheckedViewInvariantTests {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedViewInvariantMachine.makeMachine()
             try machine.step(.replace)
-            guard machine.state.slot.secondValue == nil else { return }
+            guard machine.slot.secondValue == nil else { return }
             try atTrap { try machine.violatedInvariants(checking: [.WithinLimit], atLevel: 1) }
         })
     }
@@ -41,7 +41,7 @@ struct CheckedViewInvariantTests {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedViewInvariantMachine.makeMachine()
             try machine.step(.replace)
-            guard machine.state.slot.firstValue?.code == 0 else { return }
+            guard machine.slot.firstValue?.code == 0 else { return }
             try atTrap { try machine.violatedInvariants(checking: [.RequiredView], atLevel: 1) }
         })
     }
@@ -52,7 +52,7 @@ struct CheckedViewInvariantTests {
         var machine = try CheckedViewInvariantMachine.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.SkippedView, .RequiredView], atLevel: 0).isEmpty)
         try machine.step(.replace)
-        #expect(machine.state.slot.firstValue?.code == 0)
+        #expect(machine.slot.firstValue?.code == 0)
         #expect(try machine.violatedInvariants(checking: [.SkippedView], atLevel: 1).isEmpty)
     }
 

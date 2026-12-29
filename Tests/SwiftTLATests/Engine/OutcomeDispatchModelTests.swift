@@ -13,7 +13,7 @@ struct OutcomeDispatchModelTests {
         var failuresAt = Set<Int>()
         var completed = 0
         for snapshot in graph.transitions.keys {
-            let state = snapshot.state
+            let state = snapshot
             switch state.phase {
             case .visiting:
                 #expect(state.observations.allSatisfy { $0 })
@@ -49,7 +49,7 @@ struct OutcomeDispatchModelTests {
         #expect(machine.snapshot == stopped)
 
         // Saturation hides this extra success from the counter. The observed prefix still exposes it.
-        var wrong = machine.state
+        var wrong = machine
         wrong.observations.append(true)
         let corrupted = OutcomeDispatch._machineForRefinement(wrong, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.firstFaultEndsTheScan], atLevel: 1) == [.firstFaultEndsTheScan])

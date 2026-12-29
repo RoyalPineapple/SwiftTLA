@@ -46,12 +46,12 @@ struct LeastCircularSubstringCorpusModuleContractTests {
       #expect(machines.count == expected.2)
       #expect(Set(machines.map { $0.state.input }).count == expected.2)
       for machine in machines {
-        #expect(machine.state.length == machine.state.input.count)
-        #expect(Set(machine.state.input.keys) == Set(0..<machine.state.length))
-        #expect(machine.state.input.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
-        #expect(machine.state.input.count <= expected.1)
-        #expect(machine.state.failureLinks == TotalMap(keys: 0...machine.state.length * 2, repeating: -1))
-        #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
+        #expect(machine.length == machine.input.count)
+        #expect(Set(machine.input.keys) == Set(0..<machine.length))
+        #expect(machine.input.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
+        #expect(machine.input.count <= expected.1)
+        #expect(machine.failureLinks == TotalMap(keys: 0...machine.length * 2, repeating: -1))
+        #expect(machine.matched == -1 && machine.cursor == 1 && machine.bestStart == 0)
       }
     }
     let registered = try renderCorpusValidation(LeastCircularSubstringChecks.small.request)

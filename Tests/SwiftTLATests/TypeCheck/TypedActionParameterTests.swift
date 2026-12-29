@@ -76,7 +76,7 @@ struct TypedActionParameterTests {
         for member in [1, 2] {
             var selected = machine
             try selected.send(.select(member: member))
-            #expect(selected.state.value == member && selected.state.copied == member)
+            #expect(selected.value == member && selected.copied == member)
             #expect(try machine.formalCall(for: .select(member: member)) ==
                 FormalActionCall(name: "select", arguments: [.int(member)]))
         }
@@ -91,7 +91,7 @@ struct TypedActionParameterTests {
         for selection in [1, 2] {
             var next = machine
             try next.send(.choose(selection: selection))
-            #expect(next.state.result == selection + 1)
+            #expect(next.result == selection + 1)
             #expect(try machine.formalCall(for: .choose(selection: selection)) ==
                 FormalActionCall(name: "choose", arguments: [.int(selection)]))
             #expect(try next.formalProjection(of: next.snapshot).value(for: result) == .int(selection + 1))
@@ -157,10 +157,10 @@ extension TypedActionParameterTests {
             for value in [1, 2] {
                 var next = machine
                 try next.send(.replace(key: key, value: value))
-                #expect(next.state.table[key] == value)
-                #expect(next.state.partial == [key: value])
-                #expect(next.state.sequence.element(at: 0) == value)
-                #expect(next.state.sequence.element(at: 1) == 0)
+                #expect(next.table[key] == value)
+                #expect(next.partial == [key: value])
+                #expect(next.sequence.element(at: 0) == value)
+                #expect(next.sequence.element(at: 1) == 0)
                 #expect(try machine.formalCall(for: .replace(key: key, value: value)) ==
                     FormalActionCall(name: "replace", arguments: [.string(key.rawValue), .int(value)]))
                 let projected = try next.formalProjection(of: next.snapshot)

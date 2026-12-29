@@ -43,26 +43,26 @@ var machine = try GeneratedTypedSurface.makeMachine()
 // An authored Swift String field is stored in precomposed form (_NativeString(sourceString:)),
 // so the machine returns text that is equal to this decomposed source but not byte-identical.
 let sourceText = "e\u{301}"
-let requested = GeneratedTypedSurface(value: machine.state.value,
-  packet: .init(count: machine.state.packet.count, ready: machine.state.packet.ready,
-    labels: machine.state.packet.labels, text: "\(sourceText)"), archive: machine.state.archive)
+let requested = GeneratedTypedSurface(value: machine.value,
+  packet: .init(count: machine.packet.count, ready: machine.packet.ready,
+    labels: machine.packet.labels, text: "\(sourceText)"), archive: machine.archive)
 guard try GeneratedTypedSurface.makeMachine(requested).snapshot == machine.snapshot else {
   throw FixtureError.invalidTransition
 }
 let action: GeneratedTypedSurface.Action = .advance
-let transitionBefore = machine.state
+let transitionBefore = machine
 try machine.send(action)
 
 guard transitionBefore.value == 0,
-      machine.state.value == 1,
+      machine.value == 1,
       transitionBefore.packet.count == 0 && !transitionBefore.packet.ready,
-      machine.state.packet.count == 1 && machine.state.packet.ready,
+      machine.packet.count == 1 && machine.packet.ready,
       transitionBefore.packet.labels == [.advance],
-      machine.state.packet.labels == [.advance],
+      machine.packet.labels == [.advance],
       transitionBefore.packet.text == sourceText,
-      machine.state.packet.text == sourceText,
+      machine.packet.text == sourceText,
       transitionBefore.archive.map(\.count).sorted() == [0, 1],
-      machine.state.archive.map(\.count).sorted() == [0, 1] else {
+      machine.archive.map(\.count).sorted() == [0, 1] else {
   throw FixtureError.invalidTransition
 }
 
@@ -99,7 +99,7 @@ private func checkSparseDictionarySurface() throws {
   typealias Machine = SparseDictionarySurface
   let starts = try Machine.initialMachines()
   let initialFlags: SparseDictionarySurface.Flags = [0: true, 2: false]
-  guard starts.count == 2, Set(starts.map(\.state.value)) == [1, 2],
+  guard starts.count == 2, Set(starts.map(\.value)) == [1, 2],
         starts.allSatisfy({ $0.state.values == [0: 7, 2: 9] && $0.state.flags == initialFlags }) else {
     throw FixtureError.invalidTransition
   }
@@ -117,17 +117,17 @@ private func checkSparseDictionarySurface() throws {
   }
   try preferred.send(.update)
   try selected.send(.update)
-  let updated: SparseDictionarySurface.Slots = preferred.state.values
-  guard updated == [0: 7, 2: 2], selected.state.values == [0: 7, 2: 1],
-        updated[1] == nil, preferred.state.flags == initialFlags, selected.state.flags == initialFlags else {
+  let updated: SparseDictionarySurface.Slots = preferred.values
+  guard updated == [0: 7, 2: 2], selected.values == [0: 7, 2: 1],
+        updated[1] == nil, preferred.flags == initialFlags, selected.flags == initialFlags else {
     throw FixtureError.invalidTransition
   }
 
   try preferred.send(.copyFlag)
-  let copied: SparseDictionarySurface.Flags = preferred.state.flags
+  let copied: SparseDictionarySurface.Flags = preferred.flags
   let projection = try preferred.formalProjection(of: preferred.snapshot)
   guard let flagsToken = TLAStateProjection.Token(validating: "flags"),
-        copied == [0: true, 2: true], preferred.state.values == updated,
+        copied == [0: true, 2: true], preferred.values == updated,
         projection.value(for: flagsToken) == copied.tlaValue else {
     throw FixtureError.invalidTransition
   }

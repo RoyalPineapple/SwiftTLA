@@ -8,7 +8,7 @@ struct EnabledActionPayloadTests {
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
         try machine.send(.move(step: 1))
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(try machine.enabledActions().isEmpty)
         #expect(try machine.violatedInvariants(atLevel: 2).isEmpty)
     }

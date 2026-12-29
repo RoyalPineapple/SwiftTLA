@@ -83,13 +83,13 @@ struct ChoiceEnumerationModelTests {
         }
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
-        var repeated = machine.state
+        var repeated = machine
         repeated.ended[1] = 2
         let duplicate = ChoiceEnumeration._machineForRefinement(repeated, configuration: configuration)
         #expect(try duplicate.violatedInvariants(checking: [.noCombinationRunsTwice], atLevel: 1)
             == [.noCombinationRunsTwice])
 
-        var skipped = machine.state
+        var skipped = machine
         skipped.ended[2] = 0
         let premature = ChoiceEnumeration._machineForRefinement(skipped, configuration: configuration)
         #expect(try premature.violatedInvariants(checking: [.everyCombinationRuns], atLevel: 1)
@@ -103,12 +103,12 @@ struct ChoiceEnumerationModelTests {
         try machine.send(.ask)
         try machine.send(.ask)
         try machine.send(.endRun)
-        #expect(machine.state.script == [1] && machine.state.orderNodes == [1])
-        var stale = machine.state
+        #expect(machine.script == [1] && machine.orderNodes == [1])
+        var stale = machine
         stale.orderNodes[0] = 2
         let staleCache = ChoiceEnumeration._machineForRefinement(stale, configuration: configuration)
         #expect(try staleCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
-        var missing = machine.state
+        var missing = machine
         missing.orderCount = 0
         missing.orderNodes = []
         let droppedCache = ChoiceEnumeration._machineForRefinement(missing, configuration: configuration)

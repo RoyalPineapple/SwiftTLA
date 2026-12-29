@@ -20,12 +20,12 @@ struct QueensCorpusStateGraphTests {
         #expect(graph.temporalResults.isEmpty)
         let terminal = try #require(graph.transitions.keys.first { $0.state.pending.isEmpty })
         #expect(graph.transitions.keys.filter { $0.state.pending.isEmpty }.count == 1)
-        #expect(terminal.state.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
+        #expect(terminal.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
         #expect(graph.transitions[terminal]?.isEmpty == true)
         #expect(!graph.safetyViolations.isEmpty)
         for (snapshot, violations) in graph.safetyViolations {
             #expect(violations == [.invariant(.NoSolutions)])
-            #expect(!snapshot.state.solutions.isEmpty)
+            #expect(!snapshot.solutions.isEmpty)
         }
 
         struct Edge: Hashable {
@@ -45,14 +45,14 @@ struct QueensCorpusStateGraphTests {
             let successors = try machine.successors(for: .placeQueen)
             var sent = machine
             if successors.isEmpty {
-                #expect(machine.state.pending.isEmpty)
+                #expect(machine.pending.isEmpty)
                 #expect(try machine.enabledActions().isEmpty)
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A #oneOf has no value to choose")) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             } else if successors.count == 1 {
                 let transitionBefore = sent.state
                 try sent.send(.placeQueen)
-                #expect(transitionBefore == machine.state)
+                #expect(transitionBefore == machine)
                 #expect(sent.state == successors[0].state)
                 #expect(sent.snapshot == successors[0].snapshot)
             } else {

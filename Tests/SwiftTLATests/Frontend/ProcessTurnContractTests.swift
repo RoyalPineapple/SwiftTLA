@@ -19,8 +19,8 @@ struct ProcessTurnContractTests {
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try machine.step(.record) }
             #expect(machine.snapshot == before)
             try machine.step(.scan)
-            #expect(machine.state.count == count)
-            #expect(machine.state.total == 0)
+            #expect(machine.count == count)
+            #expect(machine.total == 0)
             let projected = try machine.formalProjection(of: machine.snapshot)
             #expect(projected.value(for: position) == .string("Scan"))
             #expect(projected.value(for: saved) == .int(value))
@@ -33,7 +33,7 @@ struct ProcessTurnContractTests {
         #expect(completed.value(for: position) == .string("Record"))
         #expect(completed.value(for: saved) == .int(3))
         try machine.step(.record)
-        #expect(machine.state.total == 3)
+        #expect(machine.total == 3)
         let graph = try CheckRequest<PendingScan>("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 5)
@@ -77,15 +77,15 @@ struct ProcessTurnContractTests {
         try #require(graph.transitions.count == 3)
         for (start, edges) in graph.transitions {
             // At zero the step waits for ever: a pending turn that changes nothing is no edge.
-            if start.state.count == 0 {
+            if start.count == 0 {
                 #expect(edges.isEmpty)
                 continue
             }
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            if start.state.count == 1 {
+            if start.count == 1 {
                 #expect(edge.action == .increment)
-                #expect(edge.target.state.count == 2)
+                #expect(edge.target.count == 2)
             } else {
                 #expect(edge.action == .Terminating)
                 #expect(edge.target == start)
@@ -127,7 +127,7 @@ struct ProcessTurnContractTests {
             try #require(successors.count == 1)
             try machine.step(.prepare)
             #expect(machine.snapshot == successors[0].snapshot)
-            #expect(machine.state == .init(prepared: prepared, credit: credit))
+            #expect(machine == .init(prepared: prepared, credit: credit))
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string(next))
         }
 
@@ -138,10 +138,10 @@ struct ProcessTurnContractTests {
         try #require(successors.count == 1)
         try machine.step(.transfer)
         #expect(machine.snapshot == successors[0].snapshot)
-        #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42))
+        #expect(machine == .init(prepared: 2, debit: 7, credit: 42))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
         try machine.step(.settle)
-        #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
+        #expect(machine == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
     }
 
@@ -154,7 +154,7 @@ struct ProcessTurnContractTests {
             var machine = try ProcessTransfer.makeMachine(.init(credit: .max))
             try machine.step(.prepare)
             try machine.step(.prepare)
-            guard machine.state.prepared == 2, machine.state.credit == .max else { return }
+            guard machine.prepared == 2, machine.credit == .max else { return }
             try atTrap { try machine.step(.transfer) }
         })
     }
@@ -232,9 +232,9 @@ struct ProcessTurnContractTests {
         #expect(bothResults.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(2)]))
         #expect(bothResults.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("record")]))
         try machine.step(.record(process: 1))
-        #expect(machine.state.total == 1)
+        #expect(machine.total == 1)
         try machine.step(.record(process: 2))
-        #expect(machine.state.total == 3)
+        #expect(machine.total == 3)
     }
 
     @Test("A peer can overwrite the source entry but cannot replace the returned result")
@@ -246,9 +246,9 @@ struct ProcessTurnContractTests {
         var machine = try CheckedSharedSource.makeMachine()
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
-        #expect(machine.state.saved[1] == 2)
+        #expect(machine.saved[1] == 2)
         try machine.step(.record(process: 1))
-        #expect(machine.state.total == 1)
+        #expect(machine.total == 1)
     }
 
     @Test("A linked call does not discard the isolated return slot of a process family")

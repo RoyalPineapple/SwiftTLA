@@ -224,10 +224,10 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
     func contextualCollectionAccessExecutesNatively() throws {
         var machine = try ContextualCollectionModel.makeMachine()
         try machine.send(.update)
-        #expect(machine.state.table[.first] == .second)
-        #expect(machine.state.table[.second] == .first)
+        #expect(machine.table[.first] == .second)
+        #expect(machine.table[.second] == .first)
         try machine.send(.read)
-        #expect(machine.state.selected == .second)
+        #expect(machine.selected == .second)
     }
 
     @Test("concrete functions and pairs preserve typed values and fail closed")
@@ -357,11 +357,11 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
     func generatedMachineUsesTypedCollectionOperators() throws {
 
         var machine = try TypedCollectionGeneratedModel.makeMachine()
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.send(.keepEvenSquares)
 
         #expect(transitionBefore.values == [1, 2, 3, 4])
-        #expect(machine.state.values == [4, 16])
+        #expect(machine.values == [4, 16])
         #expect(try export("TypedCollectionGeneratedModel").contains("keepEvenSquares"))
     }
 
@@ -391,7 +391,7 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
     func generatedMachineFoldsEveryPositionFromTheRight() throws {
         var machine = try FoldGeneratedModel.makeMachine()
         try machine.send(.fold)
-        #expect(machine.state.total == 2)
+        #expect(machine.total == 2)
 
         let rendered = try export("FoldGeneratedModel")
         #expect(rendered.contains("total' = SwiftSequenceFold0(values, 4)"))
@@ -440,17 +440,17 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
 
         var machine = try TypedQuantifierGeneratedModel.makeMachine()
         try machine.send(.findEven)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.allPositive)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.emptyAll)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.emptyAny)
-        #expect(!machine.state.result)
+        #expect(!machine.result)
         try machine.send(.updateMembers)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.falseBeforeError)
-        #expect(!machine.state.result)
+        #expect(!machine.result)
         #expect(try export("TypedQuantifierGeneratedModel").contains("\\E"))
     }
 }

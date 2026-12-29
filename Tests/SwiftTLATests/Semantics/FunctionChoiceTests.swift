@@ -8,10 +8,10 @@ struct FunctionChoiceTests {
     func picksTheFirstMapInFormalOrder() throws {
         var machine = try FunctionChoice.makeMachine()
         try machine.send(.pick)
-        #expect(machine.state.pairing[.signerA] == .keyA)
-        #expect(machine.state.pairing[.signerB] == .keyB)
-        #expect(machine.state.shortest == [.keyA: 1])
-        #expect(machine.state.lowest == [.keyA: 1, .keyB: 5])
+        #expect(machine.pairing[.signerA] == .keyA)
+        #expect(machine.pairing[.signerB] == .keyB)
+        #expect(machine.shortest == [.keyA: 1])
+        #expect(machine.lowest == [.keyA: 1, .keyB: 5])
 
         let result = try FunctionChoice.makeMachine()
             .check(properties: [.picksTheFirstInFormalOrder], checkDeadlock: false, maximumStates: 10)

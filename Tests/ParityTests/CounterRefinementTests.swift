@@ -14,7 +14,7 @@ struct CounterRefinementTests {
         try machine.step(.read(process: 2))
         try machine.step(.write(process: 1))
         try machine.step(.write(process: 2))
-        #expect(machine.state.counter == 1)
+        #expect(machine.counter == 1)
         // Both threads are done; only the Terminating stutter remains.
         #expect(try machine.successors().map { $0.0 } == [.Terminating])
 
@@ -35,8 +35,8 @@ struct CounterRefinementTests {
         try machine.step(.write(process: 1))
         try machine.step(.read(process: 2))
         try machine.step(.write(process: 2))
-        #expect(machine.state.counter == 2)
-        #expect(machine.state.lockOwner == 0)
+        #expect(machine.counter == 2)
+        #expect(machine.lockOwner == 0)
         // Both threads are done; only the Terminating stutter remains.
         #expect(try machine.successors().map { $0.0 } == [.Terminating])
 

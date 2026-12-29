@@ -30,7 +30,7 @@ private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEnt
     let bound = machine.configuration.stepBound
     #expect(try machine.runToCompletion(maximumSteps: bound) < bound)
     #expect(try machine.enabledActions() == [.Terminating])
-    let certificate = machine.state
+    let certificate = machine
     switch certificate.reason {
     case 0: return .certified
     case 1: return .completeState(entry: certificate.offendingEntry)

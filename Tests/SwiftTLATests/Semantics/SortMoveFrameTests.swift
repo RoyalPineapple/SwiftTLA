@@ -46,7 +46,7 @@ extension SortAlgorithm {
             let run = try MergeSortRun(input: input)
             // The rule of the model's invariant `itemsArePermutationOfInputOutsideTheCopyBack`.
             return try finish(try recordedMoves(of: run, limit: run.machine.configuration.stepBound) { run in
-                let state = run.machine.state
+                let state = run.machine
                 return state.copied > state.low && state.copied < state.high
             })
         }

@@ -32,12 +32,12 @@ struct ConfiguredCounterExecutionTests {
         for limit in [2, 4] {
             let configuration = try ConfiguredCounter.Configuration(limit: limit, stopAtLimit: true)
             var machine = try ConfiguredCounter.makeMachine(configuration: configuration)
-            #expect(machine.state.value == 0)
-            #expect(machine.state.previous == 0)
-            #expect(machine.state.copied == 0)
+            #expect(machine.value == 0)
+            #expect(machine.previous == 0)
+            #expect(machine.copied == 0)
             for value in 1...limit {
-                let before = machine.state
-                let transitionBefore = machine.state
+                let before = machine
+                let transitionBefore = machine
                 try machine.step(.advance(process: .only))
                 #expect(transitionBefore == before)
                 let expected = try projection([

@@ -96,15 +96,15 @@ struct ElementWriteBeforeBranchTests {
         var machine = try ElementWriteBeforeBranch.makeMachine(configuration: .init(width: 2, input: [1, 1, 1], limit: 2))
         try machine.step(.tally)
         try machine.step(.tally)
-        let alias = machine.state.counts
+        let alias = machine.counts
         let before = machine.snapshot
         #expect(alias == [2, 0])
-        #expect(bufferAddress(machine.state.counts) == bufferAddress(alias))
+        #expect(bufferAddress(machine.counts) == bufferAddress(alias))
         // The third step would write 3, so its guard at limit 2 says no before it writes.
         #expect(try machine.successors(for: .tally).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor] - 1] + 1 <= limit does not hold")) { try machine.step(.tally) }
         #expect(machine.snapshot == before)
-        #expect(machine.state.counts == [2, 0])
+        #expect(machine.counts == [2, 0])
         #expect(alias == [2, 0])
         withExtendedLifetime(alias) {}
     }
@@ -117,7 +117,7 @@ struct ElementWriteBeforeBranchTests {
                 configuration: .init(width: 2, input: [1, 1, 1], limit: 3))
             try machine.step(.tally)
             try machine.step(.tally)
-            guard machine.state.cursor == 2, machine.state.counts == [2, 0] else { return }
+            guard machine.cursor == 2, machine.counts == [2, 0] else { return }
             try atTrap { try machine.step(.tally) }
         })
     }

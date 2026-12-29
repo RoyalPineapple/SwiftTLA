@@ -109,7 +109,7 @@ struct TemporalEnginePolicyTests {
         #expect(reached.temporalResults[.terminates]?.status == .satisfied)
         var machine = try Model.Subject.makeMachine(configuration: config)
         try machine.step(.decide)
-        var broken = machine.state
+        var broken = machine
         broken.decision = .retainResult
         let corrupted = Model.Subject._machineForRefinement(broken, configuration: config)
         #expect(try corrupted.violatedInvariants(checking: [.omittedSnapshotsWithholdProof], atLevel: 1) == [.omittedSnapshotsWithholdProof])

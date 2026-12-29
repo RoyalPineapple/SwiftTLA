@@ -14,7 +14,7 @@ struct FunctionSpaceMembershipTests {
             let machines = try scenario.initialMachines()
             #expect(Set(machines.map { $0.state.values }) == assignments)
             for machine in machines {
-                #expect(try machine.successors().first?.machine.state.values == machine.state.values)
+                #expect(try machine.successors().first?.machine.values == machine.values)
             }
             let bundle = try checkedScenario(scenario, in: "FunctionSpaceMembershipFixtures.swift").tlaBundle
             #expect(bundle.tla.contains("size"))
@@ -31,11 +31,11 @@ struct FunctionSpaceMembershipTests {
             let machines = try scenario.initialMachines()
             #expect(machines.count == 1)
             let machine = try #require(machines.first)
-            #expect(machine.state.values == values)
-            #expect(machine.state.constants == values.mapValues { _ in -1 })
+            #expect(machine.values == values)
+            #expect(machine.constants == values.mapValues { _ in -1 })
             let successor = try #require(try machine.successors().first)
-            #expect(successor.machine.state.values == values)
-            #expect(successor.machine.state.constants == machine.state.constants)
+            #expect(successor.machine.values == values)
+            #expect(successor.machine.constants == machine.constants)
             #expect(try checkedScenario(scenario, in: "FunctionSpaceMembershipFixtures.swift").tlaBundle.tla.contains("|->"))
         }
     }
@@ -91,7 +91,7 @@ struct FunctionSpaceMembershipTests {
     func generatedMembershipAccepts() throws {
         var machine = try FunctionSpaceMembershipModel.makeMachine()
         try machine.send(.accepted)
-        #expect(machine.state.result)
+        #expect(machine.result)
     }
 }
 

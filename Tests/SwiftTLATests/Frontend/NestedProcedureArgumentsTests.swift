@@ -13,10 +13,10 @@ struct NestedProcedureArgumentsTests {
         var machine = start
         try machine.step(.put)
         #expect(machine.snapshot == checked.snapshot)
-        #expect(machine.state.number == 16)
+        #expect(machine.number == 16)
         #expect(try machine.enabledActions() == [.record])
         try machine.step(.record)
-        #expect(machine.state.number == 17)
+        #expect(machine.number == 17)
         #expect(try machine.enabledActions() == [.Terminating])
     }
 }

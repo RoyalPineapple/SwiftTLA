@@ -42,7 +42,7 @@ struct FiniteDomainOperationsModelTests {
         var machine = try FiniteDomainOperations.makeMachine(configuration: configuration)
         try machine.send(.begin)
         try machine.send(.enumerate)
-        var state = machine.state
+        var state = machine
         state.phase = .done
         let incomplete = FiniteDomainOperations._machineForRefinement(state, configuration: configuration)
         #expect(try incomplete.violatedInvariants(checking: [.completedEnumerationHasEveryPoint], atLevel: 1)

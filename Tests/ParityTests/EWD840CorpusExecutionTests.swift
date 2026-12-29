@@ -64,18 +64,18 @@ struct EWD840CorpusExecutionTests {
         for machine in initial {
             for node in 0..<configuration.nodeCount {
                 let action = EWD840Model.Action.deactivate(node: node)
-                let active = machine.state.active[node]
+                let active = machine.active[node]
                 #expect(try machine.isEnabled(action) == active)
                 guard active else { continue }
                 var next = machine
                 try next.send(action)
-                #expect(next.state.active[node] == false)
+                #expect(next.active[node] == false)
                 for other in 0..<configuration.nodeCount where other != node {
-                    #expect(next.state.active[other] == machine.state.active[other])
+                    #expect(next.active[other] == machine.active[other])
                 }
-                #expect(next.state.color == machine.state.color)
-                #expect(next.state.tokenPosition == machine.state.tokenPosition)
-                #expect(next.state.tokenColor == machine.state.tokenColor)
+                #expect(next.color == machine.color)
+                #expect(next.tokenPosition == machine.tokenPosition)
+                #expect(next.tokenColor == machine.tokenColor)
             }
         }
     }
@@ -97,9 +97,9 @@ struct EWD840CorpusExecutionTests {
         let outgoing = try #require(native.transitions[sender.snapshot])
         let sends = outgoing.filter { $0.action == .sendMessage(sender: 0) }
         #expect(sends.count == 2)
-        #expect(sends.contains { $0.target.state.active[1] == true && $0.target.state.active[2] == false })
-        #expect(sends.contains { $0.target.state.active[1] == false && $0.target.state.active[2] == true })
-        #expect(sends.allSatisfy { $0.target.state.color[0] == .black })
+        #expect(sends.contains { $0.target.active[1] == true && $0.target.active[2] == false })
+        #expect(sends.contains { $0.target.active[1] == false && $0.target.active[2] == true })
+        #expect(sends.allSatisfy { $0.target.color[0] == .black })
         let terminals = Set(native.transitions.keys.filter { native.transitions[$0]?.isEmpty == true })
         #expect(!terminals.isEmpty)
         #expect(Set(native.safetyViolations.keys) == terminals)

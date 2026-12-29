@@ -46,7 +46,7 @@ struct DraftSaveTests {
         try session.send(.save)
         #expect(requests == [.write(request: 1, revision: 1)])
         try session.send(acknowledge)
-        #expect(session.machine.state.looksSaved)
+        #expect(session.machine.looksSaved)
 
         let invariant: DraftSave.Property = .truthfulBadge
         let report = try start.checkReport(properties: [invariant], checkDeadlock: false, maximumStates: 2_048)

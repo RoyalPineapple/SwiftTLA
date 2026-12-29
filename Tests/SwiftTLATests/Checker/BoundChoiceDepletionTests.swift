@@ -11,11 +11,11 @@ struct BoundChoiceDepletionTests {
         #expect(graph.transitions.count == 13)
         #expect(graph.transitions.values.flatMap { $0 }.count == 15)
         for (snapshot, transitions) in graph.transitions {
-            let members = snapshot.state.source
-            #expect(Set(transitions.map { $0.target.state.picked }) == members)
+            let members = snapshot.source
+            #expect(Set(transitions.map { $0.target.picked }) == members)
             for transition in transitions {
                 #expect(transition.action == .pick)
-                #expect(transition.target.state.source == members.subtracting([transition.target.state.picked]))
+                #expect(transition.target.source == members.subtracting([transition.target.picked]))
             }
         }
         let terminals = Set(graph.transitions.keys.filter { $0.state.source.isEmpty })

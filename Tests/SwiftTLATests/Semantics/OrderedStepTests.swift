@@ -18,19 +18,19 @@ import SwiftSyntax
     func orderedReadsAndRepeatedWrites() throws {
         var machine = try OrderedCopyModel.makeMachine()
         let initial = machine.snapshot
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.copy)
-        let transitionAfter = machine.state
+        let transitionAfter = machine
         #expect(transitionBefore.x == 1)
         #expect(transitionBefore.y == 0)
         #expect(transitionAfter.x == 2)
         #expect(transitionAfter.y == 2)
         let afterCopy = machine.snapshot
-        let repeatedBefore = machine.state
+        let repeatedBefore = machine
         try machine.step(.repeatWrites)
         #expect(repeatedBefore == transitionAfter)
-        #expect(machine.state.x == 4)
-        #expect(machine.state.y == 2)
+        #expect(machine.x == 4)
+        #expect(machine.y == 2)
         let afterRepeat = machine.snapshot
         let initialMachines = try OrderedCopyModel.initialMachines()
         #expect(initialMachines.count == 1)
@@ -64,7 +64,7 @@ import SwiftSyntax
     func equalWritesRetainTheirOwnReadDeclarations() throws {
         var machine = try EqualWriteReadModel.makeMachine()
         try machine.step(.copy)
-        #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
+        #expect(machine.source == 7 && machine.earlier == 7 && machine.later == 7)
 
         // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
         let turn = try CheckedTurn(machine: EqualWriteReadModel.self, in: "OrderedStepFixtures.swift")
@@ -114,7 +114,7 @@ import SwiftSyntax
     func nestedAdditionStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let machine = try NestedAdditionOverflowModel.makeMachine()
-            guard machine.state.count == .max - 1 else { return }
+            guard machine.count == .max - 1 else { return }
             try atTrap { try machine.successors(for: .advance) }
         })
     }
@@ -137,8 +137,8 @@ import SwiftSyntax
         let successors = try machine.successors(for: .choose)
         #expect(successors.count == 1)
         let next = try #require(successors.first)
-        #expect(next.state.value == 2)
-        #expect(next.state.copied == 2)
+        #expect(next.value == 2)
+        #expect(next.copied == 2)
     }
 
     @Test("Assertions read the value at their position in the step")
@@ -156,7 +156,7 @@ import SwiftSyntax
         #expect(Set(ChosenAssertionModel.invariantProperties) == assertions)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 1).isEmpty)
         try machine.step(.write)
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
         // The choice of 3 fails the assertion and has no successor; the choice of 2 holds it and keeps its own.
         #expect(try machine.successors(for: .choose).map(\.state.value) == [3])
@@ -197,7 +197,7 @@ import SwiftSyntax
         #expect(start.value(for: stack) == .tuple([]))
         try machine.step(.start)
         let entered = try machine.formalProjection(of: machine.snapshot)
-        #expect(machine.state.input == 7 && machine.state.output == 0)
+        #expect(machine.input == 7 && machine.output == 0)
         #expect(entered.value(for: pc) == .string("enter"))
         #expect(entered.value(for: parameter) == .int(7))
         #expect(entered.value(for: stack) == .tuple([.record([
@@ -210,7 +210,7 @@ import SwiftSyntax
         #expect(try machine.formalCall(for: enter).name == "enter")
         try machine.step(enter)
         let returned = try machine.formalProjection(of: machine.snapshot)
-        #expect(machine.state.output == 7)
+        #expect(machine.output == 7)
         #expect(returned.value(for: parameter) == .int(0))
         #expect(returned.value(for: stack) == .tuple([]))
         #expect(returned.value(for: pc) == .string("finished"))
@@ -275,8 +275,8 @@ import SwiftSyntax
     func savedValuesAreStable() throws {
         var machine = try SavedStepValueModel.makeMachine()
         try machine.step(.advance)
-        #expect(machine.state.count == 4)
-        #expect(machine.state.copied == 3)
+        #expect(machine.count == 4)
+        #expect(machine.copied == 3)
         let graph = try ReachabilityGraph(
             initialMachines: SavedStepValueModel.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)

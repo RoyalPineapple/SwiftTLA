@@ -128,7 +128,7 @@ struct AuthoredBranchWitnessTests {
                         precondition(yields.count == (route == 0 ? 2 : 1))
                         precondition(successors.count == 1)
                         try sent.step(.advance)
-                        precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)
+                        precondition(sent.snapshot == successors[0].machine.snapshot && sent.value == 1)
                     }
                 }
 

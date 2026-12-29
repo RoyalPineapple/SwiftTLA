@@ -18,7 +18,7 @@ struct WithdrawalActionExpectationTests {
         let scenario = scenario(shortDebit: shortDebit)
         var machine = try Machine.makeMachine(configuration: scenario.configuration)
         try machine.send(.withdraw(amount: 10))
-        #expect(machine.state.balance == (shortDebit ? 11 : 10))
+        #expect(machine.balance == (shortDebit ? 11 : 10))
 
         let report = try scenario.checkReport(maximumStates: 8)
         guard case .exhausted = report.outcome else {

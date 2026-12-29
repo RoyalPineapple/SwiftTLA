@@ -7,33 +7,33 @@ struct GeneratedSwiftRecordTests {
     @Test("ordinary Swift record choices retain values and report ambiguous actions")
     func executesRecordChoices() throws {
         let machine = try GeneratedSwiftRecord.makeMachine()
-        #expect(machine.state.archive.map(\.count).sorted() == [0, 1])
+        #expect(machine.archive.map(\.count).sorted() == [0, 1])
         let sameArchive: FormalSet<GeneratedSwiftRecord.Packet> = .init([
             GeneratedSwiftRecord.Packet(count: 1, ready: false), .init(count: 0, ready: false),
             .init(count: 1, ready: false)])
         #expect(sameArchive.map(\.count) == [1, 0])
-        #expect(Set([sameArchive, machine.state.archive]).count == 1)
-        #expect(machine.state.archive.contains(.init(count: 1, ready: false)))
-        #expect(!machine.state.archive.contains(.init(count: 9, ready: false)))
-        var archive = machine.state.archive
+        #expect(Set([sameArchive, machine.archive]).count == 1)
+        #expect(machine.archive.contains(.init(count: 1, ready: false)))
+        #expect(!machine.archive.contains(.init(count: 9, ready: false)))
+        var archive = machine.archive
         #expect(!archive.insert(.init(count: 1, ready: false)).inserted)
         #expect(archive.remove(.init(count: 0, ready: false))?.count == 0)
         #expect(archive.count == 1 && archive.first?.count == 1)
         #expect(archive.update(with: .init(count: 1, ready: false))?.count == 1)
-        #expect(archive.symmetricDifference(machine.state.archive).map(\.count) == [0])
-        #expect(machine.state.lookup.count == 2)
-        #expect(machine.state.lookup[.init(count: 0, ready: false)] == 0)
-        #expect(machine.state.lookup[.init(count: 1, ready: false)] == 1)
-        #expect(machine.state.lookup[.init(count: 9, ready: false)] == nil)
-        var lookup = machine.state.lookup
+        #expect(archive.symmetricDifference(machine.archive).map(\.count) == [0])
+        #expect(machine.lookup.count == 2)
+        #expect(machine.lookup[.init(count: 0, ready: false)] == 0)
+        #expect(machine.lookup[.init(count: 1, ready: false)] == 1)
+        #expect(machine.lookup[.init(count: 9, ready: false)] == nil)
+        var lookup = machine.lookup
         #expect(lookup.updateValue(9, forKey: .init(count: 0, ready: false)) == 0)
         #expect(lookup[.init(count: 1, ready: false)] == 1)
         #expect(lookup.removeValue(forKey: .init(count: 0, ready: false)) == 9)
         #expect(lookup.count == 1 && lookup.keys.contains(.init(count: 1, ready: false)))
         let different = GeneratedSwiftRecord.Packet(count: 9, ready: false)
-        #expect(machine.state.packet != different)
-        #expect(machine.state.packet.tlaValue != different.tlaValue)
-        #expect(machine.state.packet.count == 0 && !machine.state.packet.ready)
+        #expect(machine.packet != different)
+        #expect(machine.packet.tlaValue != different.tlaValue)
+        #expect(machine.packet.count == 0 && !machine.packet.ready)
         #expect(try machine.violatedInvariants(checking: [.Bounded], atLevel: 1).isEmpty)
         for property: GeneratedSwiftRecord.Property in [.RecordCardinality, .RecordForAll, .RecordExists, .RecordMapping, .RecordSelection,
             .RecordFilterDomain, .RecordMapDomain, .RecordUnionDomain, .RecordIntersectionDomain,

@@ -77,7 +77,7 @@ struct CounterexampleTransitionsTests {
         #expect(step.action == .finish)
         #expect(step.id == 2)
         #expect(step.recordedYields == [NativeBranchYield(arm: nil)])
-        #expect(step.after.state.value == 3)
+        #expect(step.after.value == 3)
     }
 
     private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Identity)])

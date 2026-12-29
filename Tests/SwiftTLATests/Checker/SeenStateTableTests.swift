@@ -16,7 +16,7 @@ struct SeenStateTableTests {
             maximumStates: side * side, checking: checks, stopOnViolation: false) { event in
             switch event {
             case .state(let id, let snapshot, _, _, _):
-                let point = (x: snapshot.state.x, y: snapshot.state.y)
+                let point = (x: snapshot.x, y: snapshot.y)
                 #expect(id == points.count)
                 #expect(ids.updateValue(id, forKey: point.x * side + point.y) == nil)
                 points.append(point)

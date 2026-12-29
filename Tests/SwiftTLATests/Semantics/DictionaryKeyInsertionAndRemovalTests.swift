@@ -107,7 +107,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
             return
         }
         let reached = graph.transitions.keys.map { snapshot in
-            Dictionary(uniqueKeysWithValues: snapshot.state.entries.map { ($0.key, $0.value) })
+            Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.key, $0.value) })
         }
         #expect(reached.count == 27)
         #expect(Set(reached) == everyGrownDictionary)
@@ -156,12 +156,12 @@ struct DictionaryKeyInsertionAndRemovalTests {
         #expect(!insertion.contains("[table EXCEPT"))
         var machine = try DictionarySubscriptUpdates.makeMachine()
         try machine.send(.insert)
-        #expect(machine.state.box.entries[[1]] == 20)
-        #expect(machine.state.table[1] == 20)
+        #expect(machine.box.entries[[1]] == 20)
+        #expect(machine.table[1] == 20)
         try machine.send(.overwrite)
-        #expect(machine.state.box.entries[[0]] == 40)
-        #expect(machine.state.table[0] == 40)
-        #expect(machine.state.row == [40, 30])
+        #expect(machine.box.entries[[0]] == 40)
+        #expect(machine.table[0] == 40)
+        #expect(machine.row == [40, 30])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
     }
 

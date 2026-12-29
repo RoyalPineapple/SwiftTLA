@@ -51,7 +51,7 @@ struct NativeReportOutcomeTests {
     @Test("Assumption rejection throws its own error type")
     func preservesTypedFailures() throws {
         let rejected = Scenario(allowsRun: false)
-        #expect(try rejected.initialMachines().map(\.snapshot.state.value) == [0])
+        #expect(try rejected.initialMachines().map(\.snapshot.value) == [0])
         #expect(throws: ExplorationError.assumptionViolated) {
             try rejected.checkReport(maximumStates: 2)
         }

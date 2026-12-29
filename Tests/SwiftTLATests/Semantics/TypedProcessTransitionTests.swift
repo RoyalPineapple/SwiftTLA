@@ -111,9 +111,9 @@ struct TypedProcessTransitionTests {
 
             static func checkCustomer() throws {
                 let starts = try Machine.initialMachines()
-                try verify(starts.map(\.state.ticket).sorted() == [7, Int.max], "initial ticket domain")
+                try verify(starts.map(\.ticket).sorted() == [7, Int.max], "initial ticket domain")
                 var machine = try Machine.makeMachine(.init(ticket: 7))
-                try verify(machine.state == .init(ticket: 7, trail: 0, receipt: 0), "initial state")
+                try verify(machine == .init(ticket: 7, trail: 0, receipt: 0), "initial state")
                 try verify(try location(machine) == .string("collect"), "initial control")
                 let refused = machine.snapshot
                 do {
@@ -140,7 +140,7 @@ struct TypedProcessTransitionTests {
                 try verify(found && Set(arrivals.keys) == [action], "visitor action before \(action)")
                 try verify(machine.snapshot == before, "visitor changed the live \(action) entry")
                 try machine.step(action)
-                try verify(machine.state == state, "state after \(action)")
+                try verify(machine == state, "state after \(action)")
                 try verify(try location(machine) == .string(next), "control after \(action): expected \(next)")
                 try verify(arrivals[action] == [machine.snapshot], "full visitor snapshot after \(action)")
             }

@@ -43,7 +43,7 @@ struct TransitionPlacementTests {
                 static func main() throws {
                     var machine = try TransitionPlacementModel.makeMachine()
                     try machine.step(.tick)
-                    print(machine.state.value)
+                    print(machine.value)
                 }
             }
             """
@@ -179,7 +179,7 @@ struct TransitionPlacementTests {
                     try machine.step(action)
                     precondition(successors.map(\.snapshot) == [machine.snapshot])
                     let state = try machine.formalProjection(of: machine.snapshot)
-                    precondition(machine.state.value == step.value)
+                    precondition(machine.value == step.value)
                     precondition(state.value(for: pc) == .string(step.position) && state.value(for: stack) == step.stack)
                     if step.name == "Terminating" { precondition(machine.snapshot == before) }
                     names.append(call.name)

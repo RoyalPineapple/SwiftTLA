@@ -10,7 +10,7 @@ struct UnicodeChoiceTests {
         // encoded non-ASCII candidate first because its escape prefix starts with 0x5F.
         var machine = try UnicodeChoice.makeMachine()
         try machine.send(.pick)
-        try #require(machine.state.selected == FormalString(formalString: "z"))
+        try #require(machine.selected == FormalString(formalString: "z"))
 
         let scenario = CheckRequest<UnicodeChoice>("UnicodeChoice", checking: [.SelectsZ])
         let rendered = try checkedScenario(scenario, in: "UnicodeChoiceFixtures.swift")

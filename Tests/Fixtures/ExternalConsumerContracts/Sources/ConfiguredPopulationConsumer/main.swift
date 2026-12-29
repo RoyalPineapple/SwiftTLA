@@ -15,12 +15,12 @@ do {
 }
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try initialMachine(DeviceContract.self, configuration: configuration)
-guard machine.state.phase == TotalMap([.east: 0, .west: 0]), try !machine.isEnabled(.Terminating),
+guard machine.phase == TotalMap([.east: 0, .west: 0]), try !machine.isEnabled(.Terminating),
       try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
 try machine.step(.advance(process: .east))
-guard machine.state.phase == TotalMap([.east: 1, .west: 0]) else {
+guard machine.phase == TotalMap([.east: 1, .west: 0]) else {
     throw FixtureError.invalidTransition
 }
 guard try machine.formalCall(for: .advance(process: .east)) ==

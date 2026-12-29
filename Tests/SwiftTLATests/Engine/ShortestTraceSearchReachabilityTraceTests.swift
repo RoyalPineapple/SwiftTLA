@@ -21,7 +21,7 @@ private func expectReplay(
     #expect(first.state == initial.snapshot, comment)
 
     let labels: [EdgeListWalk.Action] = [.followEdge1, .followEdge2, .followEdge3, .followEdge4]
-    var node = initial.state.node - 1
+    var node = initial.node - 1
     var machine = initial
     for step in trace.dropFirst() {
         let label = try #require(step.action, comment)
@@ -81,7 +81,7 @@ struct ShortestTraceSearchReachabilityTraceTests {
             for target in graph.transitions.keys {
                 let trace = try graph.trace(to: target)
                 let start = try #require(initial.first { $0.snapshot == trace.first?.state })
-                let distance = try #require(distances[target.state.node - 1])
+                let distance = try #require(distances[target.node - 1])
                 #expect(trace.count == distance + 1)
                 try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
             }

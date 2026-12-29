@@ -33,9 +33,9 @@ struct SymbolicConfigurationTests {
         let configuration = try SymbolicConfigurationModel.Configuration(
             members: [1, 2], input: input, limit: 1_000_000_000)
         var machine = try SymbolicConfigurationModel.makeMachine(configuration: configuration)
-        #expect(machine.state.sequence == input)
+        #expect(machine.sequence == input)
         try machine.step(.append)
-        #expect(machine.state.sequence == input + [1])
+        #expect(machine.sequence == input + [1])
 
         let empty = try SymbolicConfigurationModel.Configuration(members: [], input: [], limit: 0)
         #expect(try SymbolicConfigurationModel.makeMachine(configuration: empty).state.sequence.isEmpty)

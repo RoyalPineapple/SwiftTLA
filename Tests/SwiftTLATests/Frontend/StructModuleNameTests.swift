@@ -8,7 +8,7 @@ struct StructModuleNameTests {
     @Test("The macro and source compiler both evaluate the complete initializer RHS")
     func compoundInitializer() throws {
         let machine = try NamedCounter.makeMachine(configuration: .init(start: 3))
-        #expect(machine.state.count == 2)
+        #expect(machine.count == 2)
         let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
         let parameter = try #require(model.program.layout.parameters.first)
         let entry = try #require(model.program.behavior.initializations.first)
@@ -33,9 +33,9 @@ struct StructModuleNameTests {
         #expect(model.program.identity.value == scenario.compilationIdentity)
 
         var machine = try NamedCounter.makeMachine(configuration: configuration)
-        #expect(machine.state.count == 5)
+        #expect(machine.count == 5)
         try machine.send(.advance)
-        #expect(machine.state.count == 6)
+        #expect(machine.count == 6)
     }
 
     @Test("Without @TLAName the compiler uses the Swift declaration name")

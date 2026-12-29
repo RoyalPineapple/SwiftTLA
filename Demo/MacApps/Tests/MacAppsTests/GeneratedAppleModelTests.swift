@@ -69,14 +69,14 @@ final class GeneratedAppleModelTests: XCTestCase {
 
         try session.send(.startScan)
         XCTAssertEqual(requests, [.connectionsLost, .startScanning])
-        let scanning = session.machine.state
+        let scanning = session.machine
         XCTAssertEqual(scanning.phase, .scanning)
         XCTAssertFalse(try session.machine.isEnabled(.startScan))
         XCTAssertTrue(try session.machine.isEnabled(.stopScan))
 
         try session.send(.stopScan)
         XCTAssertEqual(requests, [.connectionsLost, .startScanning, .stopScanning])
-        let poweredOn = session.machine.state
+        let poweredOn = session.machine
         XCTAssertEqual(poweredOn.phase, .poweredOn)
     }
 
@@ -93,7 +93,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         try session.send(.connect)
         try session.send(.connected)
         try session.send(.disconnect)
-        XCTAssertEqual(session.machine.state.phase, .disconnected)
+        XCTAssertEqual(session.machine.phase, .disconnected)
         XCTAssertEqual(try session.machine.describeEffects(arrivingAt: session.machine.snapshot), [])
         XCTAssertEqual(commands, ["requestLink"])
     }
@@ -104,10 +104,10 @@ final class GeneratedAppleModelTests: XCTestCase {
         try machine.send(.connected)
         try machine.send(.beginDiscovery)
         try machine.send(.finishDiscovery)
-        let ready = machine.state
+        let ready = machine
         XCTAssertEqual(ready.phase, .ready)
         try machine.send(.disconnect)
-        let disconnected = machine.state
+        let disconnected = machine
         XCTAssertEqual(disconnected.phase, .disconnected)
 
         var failedDiscovery = try BluetoothLink.Device.makeMachine()

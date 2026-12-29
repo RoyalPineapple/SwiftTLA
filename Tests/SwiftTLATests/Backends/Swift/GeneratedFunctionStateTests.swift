@@ -5,12 +5,12 @@ struct GeneratedFunctionStateTests {
     @Test("a bound function mapping replaces typed state through generated transitions")
     func replacesFunctionState() throws {
         var machine = try GeneratedFunctionStateModel.makeMachine()
-        #expect(machine.state.clock[.one] == 0)
-        #expect(machine.state.clock[.two] == 0)
+        #expect(machine.clock[.one] == 0)
+        #expect(machine.clock[.two] == 0)
 
         try machine.send(.replace)
-        #expect(machine.state.clock[.one] == 10)
-        #expect(machine.state.clock[.two] == 20)
+        #expect(machine.clock[.one] == 10)
+        #expect(machine.clock[.two] == 20)
         let clock = try #require(TLAStateProjection.Token(validating: "clock"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: clock)
             == .function([.int(1): .int(10), .int(2): .int(20)]))

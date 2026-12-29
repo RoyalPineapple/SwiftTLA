@@ -30,7 +30,7 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     }
 
     public var name: String { peripheral.name ?? "Unnamed device" }
-    public var phase: BluetoothLink.Device.Phase { session.machine.state.phase }
+    public var phase: BluetoothLink.Device.Phase { session.machine.phase }
     public func isEnabled(_ action: BluetoothLink.Device.Action) -> Bool {
         owns(peripheral) && (try? session.machine.isEnabled(action)) == true
     }

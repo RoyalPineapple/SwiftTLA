@@ -10,9 +10,9 @@ struct ClaimStrengthTests {
             offsets: [0, 1, 2, 3, 3, 4], labels: [0, 0, 0, 0], targets: [2, 3, 3, 2])
         var machine = try LinkedPartition.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        #expect(machine.state.blocks == [0, 1, 1, 3, 0])
+        #expect(machine.blocks == [0, 1, 1, 3, 0])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var finest = machine.state
+        var finest = machine
         finest.blocks = [0, 1, 2, 3, 4]
         let wrong = LinkedPartition._machineForRefinement(finest, configuration: configuration)
         #expect(try wrong.violatedInvariants(checking: [.stable], atLevel: 1) == [.stable])
@@ -21,7 +21,7 @@ struct ClaimStrengthTests {
     @Test("an answer that lists a group twice fails answerCoversTheRequest")
     func tarjanSplitterRejectsDuplicateGroup() throws {
         let machine = try TarjanSplitter.makeMachine()
-        var twice = machine.state
+        var twice = machine
         twice.graph = StateGraph(count: 2, offsets: [0, 0, 0], targets: [], initial: [])
         twice.nodes = [1]
         twice.groups = [[1], [1]]
@@ -33,7 +33,7 @@ struct ClaimStrengthTests {
     @Test("an arrival that needed the probe and finished without it fails requiredProbeRan")
     func claimInspectionRejectsSkippedProbe() throws {
         let machine = try ClaimInspection.makeMachine()
-        var skipped = machine.state
+        var skipped = machine
         skipped.probe = true
         let wrong = try ClaimInspection._machineForRefinement(skipped, carrying: machine.snapshot._swiftTLACarried)
         #expect(try wrong.violatedInvariants(atLevel: 1) == [.requiredProbeRan])

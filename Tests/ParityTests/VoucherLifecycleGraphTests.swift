@@ -23,7 +23,7 @@ struct VoucherLifecycleGraphTests {
         let issued = graph.transitions.keys.filter { $0.state.voucherStatus[.v1] == .valid }
         #expect(!issued.isEmpty)
         for snapshot in issued {
-            #expect(snapshot.state.preparedParticipants == [.holder1, .issuer1])
+            #expect(snapshot.preparedParticipants == [.holder1, .issuer1])
         }
     }
 }

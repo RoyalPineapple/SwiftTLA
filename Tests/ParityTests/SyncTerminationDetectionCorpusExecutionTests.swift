@@ -20,9 +20,9 @@ struct SyncTerminationDetectionCorpusExecutionTests {
             .filter { $0.action == .terminate(node: 0) }
         #expect(outcomes.count == 2)
         #expect(outcomes.allSatisfy {
-            $0.target.state.active[0] == false && $0.target.state.active[1] == false
+            $0.target.active[0] == false && $0.target.active[1] == false
         })
-        #expect(Set(outcomes.map { $0.target.state.terminationDetected }) == [false, true])
+        #expect(Set(outcomes.map { $0.target.terminationDetected }) == [false, true])
         #expect(graph.safetyViolations.isEmpty)
     }
 
@@ -36,7 +36,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         let outcomes = try #require(graph.transitions[source.snapshot])
             .filter { $0.action == .wakeUp(node: 0, destination: 1) }
         #expect(outcomes.count == 1)
-        #expect(outcomes[0].target.state.active[1] == true)
+        #expect(outcomes[0].target.active[1] == true)
 
         let rendered = try renderCorpusValidation(CheckRequest<SyncTerminationDetectionModel>(
             "TwoNodes", configuration: .init(nodeCount: 2), checking: [.TypeOK]))

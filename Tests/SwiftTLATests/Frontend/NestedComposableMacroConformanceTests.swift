@@ -17,7 +17,7 @@ struct NestedComposableMacroConformanceTests {
             guard visited.insert(machine.snapshot).inserted else { continue }
             let raw = try machine.successors()
             #expect(raw.count == 6)
-            let rawEdges = raw.map { ($0.action, $0.machine.state.value) }
+            let rawEdges = raw.map { ($0.action, $0.machine.value) }
             for branch in [1, 2] {
                 for selected in 1...3 {
                     #expect(rawEdges.contains { $0.0 == .choose(branch: branch) && $0.1 == selected })
@@ -30,9 +30,9 @@ struct NestedComposableMacroConformanceTests {
             #expect(checked.count == 4)
             #expect(retained.count == checked.count)
             for edge in retained {
-                #expect(checked.contains { $0.action == edge.0 && $0.target.state.value == edge.1 })
+                #expect(checked.contains { $0.action == edge.0 && $0.target.value == edge.1 })
             }
-            pending.append(contentsOf: raw.filter { $0.machine.state.value <= 2 }.map(\.machine))
+            pending.append(contentsOf: raw.filter { $0.machine.value <= 2 }.map(\.machine))
         }
         #expect(visited.count == 3)
     }
@@ -42,9 +42,9 @@ struct NestedComposableMacroConformanceTests {
         var machine = try NestedComposedCounter.makeMachine()
         let actor = try await NestedComposedCounter.Actor()
 
-        let machineBefore = machine.state
+        let machineBefore = machine
         try machine.send(.advance)
-        let machineAfter = machine.state
+        let machineAfter = machine
         try await actor.send(.advance)
         #expect(machineBefore.count == 0)
         #expect(machineAfter.count == 1)
@@ -65,7 +65,7 @@ struct NestedComposableMacroConformanceTests {
         #expect(available.contains(selected))
         var machine = try EndToEndThreeParameterActionMachine.makeMachine()
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(machine.state.value == 222)
+        #expect(machine.value == 222)
         try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
     }
 

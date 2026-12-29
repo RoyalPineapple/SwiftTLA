@@ -5,7 +5,7 @@ import Testing
 struct AuthoredActionPayloadTests {
     @Test func sendsRecordWithEnumField() throws {
         let starts = try SubmissionModel.initialMachines()
-        try #require(starts.map(\.state.lastAttempt) == [0])
+        try #require(starts.map(\.lastAttempt) == [0])
         let start = try #require(starts.first)
         var edges = Set<String>()
         for source in [0, 7] {

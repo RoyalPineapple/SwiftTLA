@@ -19,7 +19,7 @@ struct LinkedKeywordTests {
         #expect(reply.baseName == "_return_RecordSample")
         let returned = try reply.value(as: LinkedKeywordService._LinkedResult_switch.self)
         #expect(returned == 6)
-        #expect(machine.state.consumed == 0)
+        #expect(machine.consumed == 0)
     }
 
     private func advance(_ machine: LinkedKeywordCaller.Subject) throws -> LinkedKeywordCaller.Subject {

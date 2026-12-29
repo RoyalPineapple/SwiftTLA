@@ -180,7 +180,7 @@ extension SequenceFoldExportTests {
             var machine = ModelRun(Model())
             try machine.send(prepare)
             try machine.send(succeeds)
-            #expect(machine.state.result == 0)
+            #expect(machine.result == 0)
         }
         let turn = try foldTurn(SequenceModuloDirectionMachine.self)
         let leftSafe = try turn.safety("foldLeft")
@@ -232,9 +232,9 @@ extension SequenceFoldExportTests {
     func flagFoldDirections() throws {
         var machine = ModelRun(FlagFoldMachine())
         try machine.send(.scan)
-        #expect(machine.state.finished)
-        #expect(!machine.state.forward)
-        #expect(machine.state.backward)
+        #expect(machine.finished)
+        #expect(!machine.forward)
+        #expect(machine.backward)
 
         let turn = try foldTurn(FlagFoldMachine.self)
         let name = try #require(TLAName("Directions"))
@@ -365,13 +365,13 @@ struct SequenceFoldExportTrapTests {
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(SequenceModuloDirectionMachine())
             _ = try machine.send(.prepareForward)
-            guard machine.state.values == [2, 3, 4] else { return }
+            guard machine.values == [2, 3, 4] else { return }
             try atTrap { try machine.send(.foldRight) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = ModelRun(SequenceModuloDirectionMachine())
             _ = try machine.send(.prepareBackward)
-            guard machine.state.values == [4, 3, 2] else { return }
+            guard machine.values == [4, 3, 2] else { return }
             try atTrap { try machine.send(.foldLeft) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {

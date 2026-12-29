@@ -7,7 +7,7 @@ struct StructActionHelperTests {
     func preservesCallOrderAndScope() throws {
         var machine = try ActionHelperMachine.makeMachine()
         try machine.send(.twice)
-        #expect(machine.state == .init(input: 3, output: 13))
+        #expect(machine == .init(input: 3, output: 13))
     }
 
     @Test("A helper's nondeterministic choice sees the action's preceding write")
@@ -22,14 +22,14 @@ struct StructActionHelperTests {
     func capturesArgumentsAtTheCallSite() throws {
         var machine = try ActionHelperMachine.makeMachine()
         try machine.send(.relay)
-        #expect(machine.state == .init(input: 13, output: 313))
+        #expect(machine == .init(input: 13, output: 313))
     }
 
     @Test("A helper preserves a concrete union alternative and a distinct scalar argument")
     func capturesUnionArgument() throws {
         var machine = try ActionHelperUnionMachine.makeMachine()
         try machine.send(.sign)
-        #expect(machine.state == .init(count: 3, block: .second(.init(amount: 1)), signer: 5))
+        #expect(machine == .init(count: 3, block: .second(.init(amount: 1)), signer: 5))
     }
 
     @Test("Cyclic, overloaded and shadowed helper calls are rejected", arguments: [

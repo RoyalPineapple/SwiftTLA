@@ -103,11 +103,11 @@ struct DerivedKeySymmetryTests {
 
         let transitions = graph.transitions
         #expect(graph.initialStates == [initial.snapshot])
-        #expect(initial.state.last.isEmpty && initial.state.seen.isEmpty)
+        #expect(initial.last.isEmpty && initial.seen.isEmpty)
         #expect(Set(transitions.keys.map(\.state.last)) == histories, "root \(first)")
         #expect(transitions.count == histories.count)
         let edges = transitions.flatMap { source, successors in
-            successors.map { RootedEdge(source: source.state.last, action: $0.action, target: $0.target.state.last) }
+            successors.map { RootedEdge(source: source.state.last, action: $0.action, target: $0.target.last) }
         }
         #expect(Set(edges) == expectedEdges, "root \(first)")
         #expect(edges.count == expectedEdges.count)
@@ -116,9 +116,9 @@ struct DerivedKeySymmetryTests {
         #expect(graph.safetyViolations.values.allSatisfy { $0 == [.deadlock] })
 
         for snapshot in transitions.keys {
-            #expect(snapshot.state.seen == Set(snapshot.state.last))
+            #expect(snapshot.seen == Set(snapshot.last))
             let trace = try graph.trace(to: snapshot)
-            #expect(trace.count == snapshot.state.last.count + 1)
+            #expect(trace.count == snapshot.last.count + 1)
             #expect(trace.first?.state == initial.snapshot)
             #expect(trace.first?.action == nil)
             var replay = initial

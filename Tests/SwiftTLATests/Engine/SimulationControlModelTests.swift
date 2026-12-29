@@ -52,7 +52,7 @@ struct SimulationControlModelTests {
     private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl {
         var machine = try SimulationControl.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
         for step in steps { try machine.send(step) }
-        return machine.state
+        return machine
     }
 
     // The sequences below are the steps the simulator sends, written out by reading MachineSimulation.swift.

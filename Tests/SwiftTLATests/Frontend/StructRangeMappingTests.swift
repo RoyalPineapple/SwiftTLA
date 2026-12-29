@@ -7,13 +7,13 @@ struct StructRangeMappingTests {
     func configuredRange() throws {
         for (start, end) in [(3, 7), (0, 0), (Int.min, Int.min + 1)] {
             var machine = try RangeMapping.makeMachine(configuration: .init(start: start, end: end))
-            #expect(machine.state.closed == Array(start...end))
-            #expect(machine.state.halfOpen == Array(start..<end))
+            #expect(machine.closed == Array(start...end))
+            #expect(machine.halfOpen == Array(start..<end))
             let image = Set((start...end).map { $0 % 2 })
-            #expect(machine.state.image == image)
+            #expect(machine.image == image)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             try machine.send(.refresh)
-            #expect(machine.state.image == Set(image.map { $0 + 1 }))
+            #expect(machine.image == Set(image.map { $0 + 1 }))
         }
     }
 }
@@ -23,12 +23,12 @@ extension StructRangeMappingTests {
     func images(count: Int) throws {
         var machine = try CollectionImages.makeMachine(configuration: .init(count: count))
         var expected = CollectionImages(count: count)
-        #expect(machine.state.items == expected.items)
-        #expect(machine.state.sums == expected.sums)
+        #expect(machine.items == expected.items)
+        #expect(machine.sums == expected.sums)
         try machine.send(.extend)
         expected.extend()
-        #expect(machine.state.items == expected.items)
-        #expect(machine.state.sums == expected.sums)
+        #expect(machine.items == expected.items)
+        #expect(machine.sums == expected.sums)
     }
 }
 
@@ -37,14 +37,14 @@ extension StructRangeMappingTests {
     func orderedFilter() throws {
         var machine = try FilteredOffsets.makeMachine()
         try machine.send(.select)
-        #expect(machine.state.chosen == 48)
+        #expect(machine.chosen == 48)
     }
 
     @Test("Set consumes the flattened image of an ordered range filter")
     func filteredSetImage() throws {
         var machine = try FilteredSetImages.makeMachine()
         try machine.send(.collect)
-        #expect(machine.state.image == [0, 4, 5, 6, 7, 8, 9])
+        #expect(machine.image == [0, 4, 5, 6, 7, 8, 9])
     }
 }
 
@@ -60,7 +60,7 @@ extension StructRangeMappingTests {
         for (members, expected) in cases {
             var machine = try GenericPermutationImage.makeMachine(configuration: .init(members: members))
             try machine.send(.collect)
-            #expect(machine.state.orderings == expected)
+            #expect(machine.orderings == expected)
         }
     }
 }

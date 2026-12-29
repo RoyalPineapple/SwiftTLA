@@ -44,13 +44,13 @@ struct InvariantQueryTests {
     @Test func positionBelongsToTheSnapshot() throws {
         var machine = try ReservationProgress.makeMachine()
         let start = machine.snapshot
-        #expect(start.state.satisfies(.validValue))
+        #expect(start.satisfies(.validValue))
         #expect(try start.satisfies(.consistent))
         try machine.step(.finish)
         #expect(try machine.satisfies(.consistent))
         #expect(try machine.snapshot.satisfiesAll)
         #expect(try start.satisfiesAll)
-        #expect(start.state != machine.state)
+        #expect(start != machine)
     }
 
     @Test func selectedGetterDoesNotEvaluateAnotherClaim() throws {

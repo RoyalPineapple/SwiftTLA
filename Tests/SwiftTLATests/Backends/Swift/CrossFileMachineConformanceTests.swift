@@ -88,7 +88,7 @@ struct CrossFileMachineConformanceTests {
             var seen: Set<CrossFileChoice.Identity> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
-                pending.append(contentsOf: try machine.successors().filter { $0.machine.state.value <= 2 }.map(\.machine))
+                pending.append(contentsOf: try machine.successors().filter { $0.machine.value <= 2 }.map(\.machine))
             }
             return seen.count == reached.count ? reached : []
         }
@@ -101,7 +101,7 @@ struct CrossFileMachineConformanceTests {
             var seen: Set<CrossFileConfiguredChoice.Identity> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
-                pending.append(contentsOf: try machine.successors().filter { $0.machine.state.value <= 2 }.map(\.machine))
+                pending.append(contentsOf: try machine.successors().filter { $0.machine.value <= 2 }.map(\.machine))
             }
             return seen.count == reached.count ? reached : []
         }

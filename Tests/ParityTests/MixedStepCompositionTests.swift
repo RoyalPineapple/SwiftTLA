@@ -12,7 +12,7 @@ struct MixedStepCompositionTests {
         let advance = MixedStepComposition.Action.advance(process: .only)
         #expect(try initial.enabledActions() == [advance])
         let advanced = try #require(try initial.successors(for: advance).first)
-        #expect(advanced.state.value == 1)
+        #expect(advanced.value == 1)
         let reset = try #require(try advanced.successors(for: .reset).first)
         #expect(reset.state.value == 0)
         #expect(reset.snapshot != initial.snapshot)

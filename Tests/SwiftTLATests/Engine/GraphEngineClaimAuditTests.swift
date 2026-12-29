@@ -10,14 +10,14 @@ struct GraphEngineClaimAuditTests {
         var machine = try ShortestTraceSearch.makeMachine(configuration: config)
         _ = try machine.runToCompletion(maximumSteps: config.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(machine.state.trace == [2, 3])
-        var roots = machine.state
+        #expect(machine.trace == [2, 3])
+        var roots = machine
         roots.queue = [1, 2, 3]
         let wrongRoots = try ShortestTraceSearch._machineForRefinement(
             roots, carrying: machine.snapshot._swiftTLACarried, configuration: config)
         #expect(try wrongRoots.violatedInvariants(checking: [.initialRootsKeepFirstOccurrence], atLevel: 1)
             == [.initialRootsKeepFirstOccurrence])
-        var parent = machine.state
+        var parent = machine
         parent.parent[2] = 1
         parent.parentEdge[2] = 1
         let wrongParent = try ShortestTraceSearch._machineForRefinement(
@@ -32,7 +32,7 @@ struct GraphEngineClaimAuditTests {
         var machine = try StronglyConnectedComponents.makeMachine(configuration: config)
         _ = try machine.runToCompletion(maximumSteps: config.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var reversed = machine.state
+        var reversed = machine
         reversed.component.swapAt(0, 1)
         let corrupted = try StronglyConnectedComponents._machineForRefinement(
             reversed, carrying: machine.snapshot._swiftTLACarried, configuration: config)
@@ -46,8 +46,8 @@ struct GraphEngineClaimAuditTests {
             strong: [true], takes: [false], enabled: [true], required: [false], root: 1)
         let machine = try completedSearch(config)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(!machine.state.found)
-        var forged = machine.state
+        #expect(!machine.found)
+        var forged = machine
         forged.status[0] = 2
         let corrupted = try FairCycleSearch._machineForRefinement(
             forged, carrying: machine.snapshot._swiftTLACarried)
@@ -67,7 +67,7 @@ struct GraphEngineClaimAuditTests {
         try machine.step(.scanEdge)
         var failing = machine
         try machine.step(.answerTransition(allowed: true))
-        var missing = machine.state
+        var missing = machine
         missing.approvedProbes = 0
         let skipped = ProjectionReview._machineForRefinement(missing, configuration: config)
         #expect(try skipped.violatedInvariants(checking: [.everyNonstutterWasProbed], atLevel: 1)

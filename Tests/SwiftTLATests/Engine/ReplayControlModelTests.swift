@@ -45,9 +45,9 @@ struct ReplayControlModelTests {
                     if configuration { break }
                     try model.step(.answerSnapshot(matches: step != failureStep || failure != .snapshotMismatch))
                 }
-                #expect(model.state.verdict == failure)
-                #expect(model.state.step == failureStep)
-                #expect(model.state.phase == .done)
+                #expect(model.verdict == failure)
+                #expect(model.step == failureStep)
+                #expect(model.phase == .done)
                 #expect(try model.violatedInvariants(atLevel: 1).isEmpty)
             }
         }

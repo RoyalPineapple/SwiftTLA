@@ -122,7 +122,7 @@ struct ActionConstraintCheckingTests {
     func laterBranchTrapStopsTheProcess() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let start = try ActionConstrainedMixedOutcomeModel.makeMachine()
-            guard start.state.result == 0, start.state.divisor == 0 else { return }
+            guard start.result == 0, start.divisor == 0 else { return }
             try atTrap { try ReachabilityGraph(initialMachines: [start], maximumStates: 100) }
         })
     }

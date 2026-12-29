@@ -94,7 +94,7 @@ struct AuthoredStateLoadingTests {
             let initial = try machine.violatedInvariants(atLevel: 1)
             precondition(initial.isEmpty)
             try machine.step(.step)
-            precondition(machine.state == .init(divisor: 1, quotient: 1, steps: 1))
+            precondition(machine == .init(divisor: 1, quotient: 1, steps: 1))
             let after = try machine.violatedInvariants(atLevel: 2)
             precondition(after.isEmpty)
         } catch {

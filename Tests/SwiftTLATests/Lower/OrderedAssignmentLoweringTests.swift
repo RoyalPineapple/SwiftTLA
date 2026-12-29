@@ -547,7 +547,7 @@ struct OrderedAssignmentLoweringTests {
         _ = try compiled.nativeMembers()
 
         let machine = try OrderedAlgorithmCopyProofModel.makeMachine()
-        #expect(machine.state.first == 1 && machine.state.second == 2)
+        #expect(machine.first == 1 && machine.second == 2)
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
         #expect(successors.first?.state.first == 2)
@@ -566,7 +566,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .string("copy"))
         let successors = try machine.successors(for: .copy)
         let successor = try #require(successors.count == 1 ? successors.first : nil)
-        #expect(successor.state.first == 2 && successor.state.second == 2)
+        #expect(successor.first == 2 && successor.second == 2)
         #expect(try successor.formalProjection(of: successor.snapshot).value(for: pc)
             == .string("finish"))
     }
@@ -578,8 +578,8 @@ struct OrderedAssignmentLoweringTests {
         let successors = try initial.successors()
         try #require(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(successor.machine.state.first == 5)
-        #expect(successor.machine.state.second == 4)
+        #expect(successor.machine.first == 5)
+        #expect(successor.machine.second == 4)
     }
 
     @Test("Generated ordered Int validation retains initial failures and selected checks")

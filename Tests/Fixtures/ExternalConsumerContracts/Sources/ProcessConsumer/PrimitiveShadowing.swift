@@ -25,9 +25,9 @@ func checkPrimitiveShadowing() throws {
     var machine = try PrimitiveShadowingModel.makeMachine()
     try machine.send(.advance)
 
-    let count: Swift.Int = machine.state.count
-    let ready: Swift.Bool = machine.state.ready
-    let note: Swift.String = machine.state.note
+    let count: Swift.Int = machine.count
+    let ready: Swift.Bool = machine.ready
+    let note: Swift.String = machine.note
     guard count == 1, ready, note == "ready" else { throw PrimitiveShadowingError.invalidTransition }
     print("Primitive shadowing passed")
 }

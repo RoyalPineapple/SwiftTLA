@@ -7,9 +7,9 @@ struct MachineWordTests {
         var machine = try FinishedPositionModel.makeMachine()
         for _ in 0..<3 { try machine.step(.tick) }
         try machine.step(.close)
-        #expect(machine.state.count == 2)
+        #expect(machine.count == 2)
         // The default position is the first step. `close` sees `.close` only from the machine's program counter.
-        #expect(machine.state.closedAtClose)
+        #expect(machine.closedAtClose)
         #expect(try machine.violatedInvariants(atLevel: 5).isEmpty)
 
         let graph = try ReachabilityGraph(initialMachines: FinishedPositionModel.initialMachines(), maximumStates: 10)
@@ -21,7 +21,7 @@ struct MachineWordTests {
     func enablednessInAnAction() throws {
         var machine = try EnabledTicketModel.makeMachine()
         try machine.step(.watch)
-        #expect(machine.state.watched == 1)
+        #expect(machine.watched == 1)
         try machine.step(.take(ticket: 2))
         #expect(try machine.isEnabled(.watch))
         try machine.step(.take(ticket: 1))

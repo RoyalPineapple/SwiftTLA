@@ -11,8 +11,8 @@ struct BoundedBTreeCorpusReadFailureTests {
     func keyRequest() throws {
         var machine = try machineAtGetValue(request: .key(1))
         try machine.send(.getValue)
-        #expect(machine.state.ret == .atom(.missing))
-        #expect(machine.state.phase == .ready)
+        #expect(machine.ret == .atom(.missing))
+        #expect(machine.phase == .ready)
     }
 
     @Test("GetValue refuses a request that is not a read", arguments: [

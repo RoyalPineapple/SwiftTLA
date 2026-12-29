@@ -21,12 +21,12 @@ struct SetConfigurationTests {
         #expect(first.checkNames == ["Members", "Quorum"])
         for scenario in scenarios {
             var machine = try #require(scenario.initialMachines().first)
-            let transitionBefore = machine.state
+            let transitionBefore = machine
             let snapshot = machine.snapshot
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "adopt is a step inside the model, not an input")) { try machine.send(.adopt) }
             #expect(machine.snapshot == snapshot)
             try machine.step(.adopt)
-            let selected: Set<Int> = machine.state.selected
+            let selected: Set<Int> = machine.selected
             #expect(selected == scenario.configuration.nodes)
             #expect(transitionBefore.selected.isEmpty)
             let graph = try scenario.explore(maximumStates: 10)

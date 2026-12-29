@@ -85,7 +85,7 @@ private struct SeatPolicyEvidence: CustomTestStringConvertible {
         if let source = witness.invariantLocation(for: .oneSeat) {
             lines.append("oneSeat · \(source.description)")
         }
-        lines.append("Initial · pending \(initial.state.pending.sorted()), booked \(initial.state.booked.sorted())")
+        lines.append("Initial · pending \(initial.pending.sorted()), booked \(initial.booked.sorted())")
         for step in witness.transitions {
             let before = step.before.state
             let after = step.after.state

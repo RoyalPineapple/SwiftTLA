@@ -28,19 +28,19 @@ struct LockHSCorpusStutteringTests {
         let initial = try LockHSModel.makeMachine()
         var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.state.locations[1] == .acquiring })
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
-        let acquired = machine.state
+        let acquired = machine
         #expect(acquired.lock == 0 && acquired.locations[1] == .criticalSection)
         #expect(acquired.acquisition == .acquire(ctxt: 1, val: .two))
         #expect(acquired.turnHistory == 1)
         #expect(try !machine.isEnabled(.advanceOutsideAcquisition))
         #expect(try !machine.isEnabled(.acquireLockOrAdvanceHistory(process: 2)))
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
-        #expect(machine.state.turnHistory == 2)
-        #expect(machine.state.acquisition == .acquire(ctxt: 1, val: .one))
-        #expect(machine.state.locations == acquired.locations && machine.state.lock == acquired.lock)
+        #expect(machine.turnHistory == 2)
+        #expect(machine.acquisition == .acquire(ctxt: 1, val: .one))
+        #expect(machine.locations == acquired.locations && machine.lock == acquired.lock)
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
-        #expect(machine.state.acquisition == .idle)
-        #expect(machine.state.locations == acquired.locations && machine.state.lock == acquired.lock && machine.state.turnHistory == 2)
+        #expect(machine.acquisition == .idle)
+        #expect(machine.locations == acquired.locations && machine.lock == acquired.lock && machine.turnHistory == 2)
         #expect(try machine.isEnabled(.advanceOutsideAcquisition))
     }
 }

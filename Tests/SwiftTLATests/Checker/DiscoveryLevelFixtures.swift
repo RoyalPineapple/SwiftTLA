@@ -31,7 +31,7 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
         [:]
     }
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
-        let node = machine.state.node
+        let node = machine.node
         let expectedLevel = node == 256 ? 3 : Int.bitWidth - node.leadingZeroBitCount
         guard level == expectedLevel else { throw Failure.wrongLevel }
         return []

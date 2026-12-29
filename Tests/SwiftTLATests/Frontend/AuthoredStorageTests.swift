@@ -46,11 +46,11 @@ struct AuthoredStorageTests {
         #expect(Set([configuration, composedConfiguration]).count == 1)
 
         var machine = try AuthoredStringModel.makeMachine(configuration: configuration)
-        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
-        var equivalentState = machine.state
+        #expect(machine.label.utf8.elementsEqual(composed.utf8))
+        var equivalentState = machine
         equivalentState.label = decomposed
-        #expect(machine.state == equivalentState)
-        #expect(Set([machine.state, equivalentState]).count == 1)
+        #expect(machine == equivalentState)
+        #expect(Set([machine, equivalentState]).count == 1)
         let raw = AuthoredStringModel._machineForRefinement(equivalentState, configuration: configuration)
         let label = try #require(TLAStateProjection.Token(validating: "label"))
         #expect(try raw.formalProjection(of: raw.snapshot).value(for: label) == .string(composed))
@@ -58,13 +58,13 @@ struct AuthoredStorageTests {
         String._formalHash(composed, into: &formal)
         String._formalHash(decomposed, into: &equivalentFormal)
         #expect(formal.finalize() == equivalentFormal.finalize())
-        #expect(machine.state.label.tlaValue == decomposed.tlaValue)
+        #expect(machine.label.tlaValue == decomposed.tlaValue)
 
         let selected = try AuthoredStringModel.makeMachine(equivalentState, configuration: configuration)
         #expect(selected.snapshot == machine.snapshot)
-        #expect(selected.state.label.utf8.elementsEqual(composed.utf8))
+        #expect(selected.label.utf8.elementsEqual(composed.utf8))
         try machine.send(.advance)
-        #expect(machine.state.advanced)
+        #expect(machine.advanced)
         let other = try AuthoredStringModel.makeMachine(configuration: .init(needle: "e"))
         #expect(try other.successors(for: .advance).isEmpty)
     }
@@ -93,7 +93,7 @@ struct AuthoredStorageTests {
             let machine = reached[index]
             index += 1
             #expect(try machine.violatedInvariants(atLevel: 0).isEmpty)
-            for (_, successor) in try machine.successors() where !reached.contains(where: { $0.state == successor.state }) {
+            for (_, successor) in try machine.successors() where !reached.contains(where: { $0.state == successor }) {
                 reached.append(successor)
             }
         }

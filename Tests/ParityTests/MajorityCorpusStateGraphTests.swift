@@ -55,7 +55,7 @@ struct MajorityCorpusStateGraphTests {
                 #expect(try machine.enabledActions() == [.next])
                 let transitionBefore = next.state
                 try next.send(.next)
-                #expect(transitionBefore == machine.state)
+                #expect(transitionBefore == machine)
                 edges.insert(Edge(source: machine.snapshot, action: .next, target: next.snapshot))
                 pending.append(next)
             }

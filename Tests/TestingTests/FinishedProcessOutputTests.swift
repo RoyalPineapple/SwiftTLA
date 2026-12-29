@@ -18,7 +18,7 @@ struct FinishedProcessOutputTests {
     func outputOnce() throws {
         var machine = try LastSaleCounter.makeMachine()
         #expect(try machine.send(.pay) == [.sold(ticket: 0)])
-        #expect(machine.state.nowServing == 1)
+        #expect(machine.nowServing == 1)
     }
 
     @Test("A refused input carries the reason its #when gives")

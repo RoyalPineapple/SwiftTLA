@@ -11,7 +11,7 @@ struct SingleLaneBridgeCorpusStateGraphTests {
     func adjacentLanes() throws {
         let run = SingleLaneBridgeChecks.adjacentLanes.request
         let machine = try SingleLaneBridgeModel.makeMachine(configuration: run.configuration)
-        #expect(machine.state.waiting == [.leftOne, .rightOne])
+        #expect(machine.waiting == [.leftOne, .rightOne])
         #expect(try machine.isEnabled(.enterBridge))
     }
 

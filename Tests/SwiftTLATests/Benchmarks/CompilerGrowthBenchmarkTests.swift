@@ -132,7 +132,7 @@ private struct GrowthSample: Sendable {
                         }
                         try machine.step(action)
                         precondition(found && edges.count == 1 && edges[0].0 == action && edges[0].1 == machine.snapshot)
-                        precondition(machine.state.value == (index + 1) * delta(branch: branch) && machine.state.ready)
+                        precondition(machine.value == (index + 1) * delta(branch: branch) && machine.ready)
                     }
                     \#(terminalCheck)
 
@@ -158,7 +158,7 @@ private struct GrowthSample: Sendable {
                     let started = ContinuousClock.now
                     try sendGrowthActions(actions, through: &machines)
                     let elapsed = ContinuousClock.now - started
-                    let results = machines.map(\.state.value)
+                    let results = machines.map(\.value)
                     let expected = inputs.map { $0.value + actions.count * delta(branch: $0.branch) }
                     precondition(results == expected)
                     print("compiler-growth-runtime sends=\(runs * actions.count) wall=\(elapsed)"

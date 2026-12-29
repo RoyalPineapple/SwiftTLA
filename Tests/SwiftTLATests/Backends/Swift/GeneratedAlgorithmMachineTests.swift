@@ -29,7 +29,7 @@ struct GeneratedAlgorithmMachineTests {
         let call = try machine.formalCall(for: .Terminating)
         #expect(call.name == "Terminating")
         try machine.step(.Terminating)
-        #expect(machine.state.value == 4)
+        #expect(machine.value == 4)
     }
 
     @Test("the compiler-owned terminal case is a real case and the finished process's control edge")
@@ -60,7 +60,7 @@ struct GeneratedAlgorithmMachineTests {
 
         try machine.step(.advance)
         let done = machine.snapshot
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(try machine.enabledActions() == [.Terminating])
         let edges = try machine.successors()
         #expect(edges.map(\.action).map(label) == ["Terminating"])
@@ -89,21 +89,21 @@ struct GeneratedAlgorithmMachineTests {
     @Test("a bounded Algorithm generates the ordinary typed state machine")
     func generatedAlgorithmUsesTheSharedLowering() throws {
         var machine = try GeneratedAlgorithmCounter.makeMachine()
-        #expect(machine.state.count == 0)
+        #expect(machine.count == 0)
         let action = GeneratedAlgorithmCounter.Action.increment(process: .left)
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(action)
         #expect(transitionBefore.count == 0)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 
     @Test("a generated machine accepts one declared initial state")
     func generatedMachineAcceptsDeclaredInitialState() throws {
         var machine = try SeededCounterMachine.makeMachine(.init(value: 2))
 
-        #expect(machine.state.value == 2)
+        #expect(machine.value == 2)
         try machine.step(.advance)
-        #expect(machine.state.value == 0)
+        #expect(machine.value == 0)
     }
 
     @Test("a generated machine rejects an initial state outside Init")

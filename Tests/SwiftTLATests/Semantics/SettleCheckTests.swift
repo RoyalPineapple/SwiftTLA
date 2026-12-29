@@ -73,7 +73,7 @@ struct SettleCheckTests {
         #expect(path.first?.action == nil)
         #expect(path.count - 1 - cycleStart == 3)
         #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
-        #expect(path.map(\.machine.state.turn) == [0, 0, 1, 2, 0])
+        #expect(path.map(\.machine.turn) == [0, 0, 1, 2, 0])
     }
 
     @Test("A model with no input is left alone, though its process runs for ever")
@@ -101,7 +101,7 @@ struct SettleCheckTests {
         #expect(steps == limit + 1)
         #expect(guardSteps == limit)
         #expect(path.count == 2)
-        #expect(path.last?.machine.state.remaining == limit + 1)
+        #expect(path.last?.machine.remaining == limit + 1)
     }
 
     @Test("The library's own run of a model has no guard: a run past it finishes")
@@ -111,7 +111,7 @@ struct SettleCheckTests {
         var guarded = machine
         #expect(throws: MachineRunError.stillRunning(steps: limit)) { try guarded.send(.go) }
         try machine.sendTakingOnlyOutcome(.go)
-        #expect(machine.state.remaining == 0)
+        #expect(machine.remaining == 0)
     }
 
     @Test("A step waiting with .pending is not a step: the run stops, and the check agrees")
@@ -121,7 +121,7 @@ struct SettleCheckTests {
         else { Issue.record("PendingHandoff did not settle"); return }
         #expect(longest == 1)
         try machine.send(.offer)
-        #expect(machine.state.taken)
+        #expect(machine.taken)
     }
 
     @Test("A member that waits with a turn that changes nothing keeps no one busy: its holder takes its input")
@@ -249,7 +249,7 @@ struct SettleCheckTests {
         else { Issue.record("The physical cycle did not replay"); return }
         #expect(anchor > 0)
         #expect(path.first?.machine.snapshot == start.snapshot)
-        #expect(path.map(\.machine.state.turn) == [0, 0, 1, 2, 0])
+        #expect(path.map(\.machine.turn) == [0, 0, 1, 2, 0])
         #expect(evidence.sources.count == collected.sources.count)
         #expect(evidence.turns.count == collected.turns.count)
         #expect(path.last?.machine.snapshot == path[anchor].machine.snapshot)

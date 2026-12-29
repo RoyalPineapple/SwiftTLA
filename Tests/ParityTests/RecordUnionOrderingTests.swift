@@ -19,12 +19,12 @@ struct RecordUnionOrderingTests {
         try machine.send(.create)
         for balance in 1...3 {
             try machine.send(.advance)
-            #expect(machine.state.value == .first(.init(
+            #expect(machine.value == .first(.init(
                 block: .init(account: "NoBlock", balance: balance), signature: "NoBlock")))
         }
         #expect(try machine.enabledActions() == [.clear])
         try machine.send(.clear)
-        #expect(machine.state.value == .second(.noBlock))
+        #expect(machine.value == .second(.noBlock))
         let graph = try ReachabilityGraph(initialMachines: Model.Subject.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 6)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 9)
@@ -34,7 +34,7 @@ struct RecordUnionOrderingTests {
     func preservesSentinelIdentity() throws {
         typealias Model = RecordUnionSentinelModel
         let machines = try Model.Subject.initialMachines()
-        let values = machines.map(\.state.value)
+        let values = machines.map(\.value)
         #expect(values.count == 3)
         let valueToken = try #require(TLAStateProjection.Token(validating: "value"))
         let projectedValues = try machines.map { machine in
@@ -95,10 +95,10 @@ struct RecordUnionOrderingTests {
         #expect(values[4] == .second(.second(.init(a: [], c: false))))
         #expect(values[5] == .second(.second(.init(a: [1], c: true))))
         for var machine in machines {
-            let before = machine.state.value
+            let before = machine.value
             #expect(RecordUnionOrderingModel.Value(formalValue: before.tlaValue) == before)
             try machine.send(.finish)
-            #expect(machine.state.value == before)
+            #expect(machine.value == before)
         }
     }
 
@@ -115,7 +115,7 @@ struct RecordUnionOrderingTests {
     func preservesSignedBlockAlternatives() throws {
         typealias Model = SignedBlockAlternativesModel
         let machines = try Model.Subject.initialMachines()
-        let values = machines.map(\.state.value)
+        let values = machines.map(\.value)
         #expect(values.count == 6)
         #expect(Set(values).count == 6)
         let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 12)
@@ -129,14 +129,14 @@ struct RecordUnionOrderingTests {
         let formal = projectedValues.map { CompiledValue(formal: $0) }
         #expect(formal == formal.sorted())
         for var machine in machines {
-            let before = machine.state.value
+            let before = machine.value
             let projected = try #require(try machine.formalProjection(of: machine.snapshot).value(for: valueToken))
             let decoded = try #require(Model.Value(formalValue: projected))
             #expect(decoded.tlaValue == projected)
-            #expect(machine.state.ledger == ["hash": .second(.value)])
-            #expect(machine.state.pending == [.second(.value)])
+            #expect(machine.ledger == ["hash": .second(.value)])
+            #expect(machine.pending == [.second(.value)])
             try machine.send(.finish)
-            #expect(machine.state.value == before)
+            #expect(machine.value == before)
         }
         #expect(Model.Value(formalValue: .record(["block": .record(["type": .string("genesis")])])) == nil)
     }

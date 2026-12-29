@@ -6,8 +6,8 @@ struct MappedDictionaryTests {
     func chainedDictionaryLookup() throws {
         var machine = ModelRun(ChainedDictionaryMapping())
         try machine.send(.advance)
-        #expect(machine.state.copied == [1: true, 2: false])
+        #expect(machine.copied == [1: true, 2: false])
         try machine.send(.advance)
-        #expect(machine.state.copied == [1: false, 2: true])
+        #expect(machine.copied == [1: false, 2: true])
     }
 }

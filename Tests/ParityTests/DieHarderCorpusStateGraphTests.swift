@@ -19,7 +19,7 @@ struct DieHarderCorpusStateGraphTests {
         var machine = try DieHarderModel.makeMachine(configuration: configuration)
         #expect(try machine.assumptionsHold())
         try machine.send(.fillJug(j: .flask))
-        #expect(machine.state.contents == TotalMap([.flask: 7]))
+        #expect(machine.contents == TotalMap([.flask: 7]))
     }
 
     @Test("DieHarder reference declarations pin both original configurations and their shared module")
@@ -84,12 +84,12 @@ struct DieHarderCorpusStateGraphTests {
         var machine = try DieHarderModel.makeMachine(configuration: scenario.configuration)
         try machine.send(.fillJug(j: .j2))
         try machine.send(.jugToJug(j: .j2, k: .j1))
-        #expect(machine.state.contents == TotalMap([.j1: 3, .j2: 2]))
+        #expect(machine.contents == TotalMap([.j1: 3, .j2: 2]))
         try machine.send(.emptyJug(j: .j1))
         try machine.send(.jugToJug(j: .j2, k: .j1))
-        #expect(machine.state.contents == TotalMap([.j1: 2, .j2: 0]))
+        #expect(machine.contents == TotalMap([.j1: 2, .j2: 0]))
         try machine.send(.fillJug(j: .j2))
         try machine.send(.jugToJug(j: .j2, k: .j1))
-        #expect(machine.state.contents == TotalMap([.j1: 3, .j2: 4]))
+        #expect(machine.contents == TotalMap([.j1: 3, .j2: 4]))
     }
 }

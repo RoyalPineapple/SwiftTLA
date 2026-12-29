@@ -12,15 +12,15 @@ struct DictionaryConfigurationTests {
         let starts = try Model.Subject.initialMachines()
         let initialFlags: Model.Flags = [0: true, 2: false]
         #expect(starts.count == 2)
-        #expect(Set(starts.map(\.state.value)) == [1, 2])
+        #expect(Set(starts.map(\.value)) == [1, 2])
         #expect(starts.allSatisfy { $0.state.flags == initialFlags })
 
         var preferred = try Model.Subject.makeMachine()
         #expect(preferred.state == Model.initial)
         try preferred.send(.copyFlag)
-        let copied: Model.Flags = preferred.state.flags
+        let copied: Model.Flags = preferred.flags
         #expect(copied == [0: true, 2: true])
-        #expect(preferred.state.value == 2)
+        #expect(preferred.value == 2)
     }
 
     @Test("dictionary bindings preserve typed configuration, generated state, and complete graphs")
@@ -49,9 +49,9 @@ struct DictionaryConfigurationTests {
         let configuration = ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])
         var machine = try ConfiguredDictionaryValues.makeMachine(configuration: configuration)
-        #expect(machine.state.contents == configuration.capacity)
+        #expect(machine.contents == configuration.capacity)
         try machine.send(.fill(jug: "small"))
-        #expect(machine.state.contents == ["small": 3, "big": 5])
+        #expect(machine.contents == ["small": 3, "big": 5])
     }
 
     @Test("the dictionary assumption rejects missing keys, extra keys, and invalid values", arguments: [

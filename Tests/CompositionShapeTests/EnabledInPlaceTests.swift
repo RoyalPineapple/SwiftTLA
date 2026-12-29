@@ -39,7 +39,7 @@ struct EnabledInPlaceTests {
         }
         try machine.send(.open)
         try machine.send(.step)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 
     @Test("An own-only input makes a choice before its guard and preserves the member")

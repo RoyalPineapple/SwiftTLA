@@ -32,9 +32,9 @@ struct ParameterizedAtomicStepTests {
         #expect(try !machine.isEnabled(.transfer(source: 1, destination: 0)))
         #expect(try !machine.isEnabled(.select(member: 2)))
         try machine.send(.select(member: 1))
-        #expect(machine.state.value == 1 && machine.state.copied == 1)
+        #expect(machine.value == 1 && machine.copied == 1)
         try machine.send(.transfer(source: 1, destination: 0))
-        #expect(machine.state.value == 0 && machine.state.copied == 0)
+        #expect(machine.value == 0 && machine.copied == 0)
     }
 
     @Test("supplying an argument does not enable a configured empty domain")
@@ -130,7 +130,7 @@ struct ParameterizedAtomicStepTests {
         #expect(machine.snapshot == before)
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(machine.state.value == 182)
+        #expect(machine.value == 182)
 
         let request = CheckRequest<Model.Subject>("Cartesian", checking: [], deadlock: nil)
         let rendered = try checkedScenario(request, in: "ThreeArgumentActionFixtures.swift")

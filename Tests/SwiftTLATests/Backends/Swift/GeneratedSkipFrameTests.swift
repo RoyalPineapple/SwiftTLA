@@ -47,8 +47,8 @@ struct GeneratedSkipFrameTests {
         let successors = try machine.successors(for: .stay)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(machine.state.value == 0)
-        #expect(successor.state.value == 0)
+        #expect(machine.value == 0)
+        #expect(successor.value == 0)
         #expect(try machine.formalCall(for: .stay).name == "stay")
     }
 }

@@ -29,8 +29,8 @@ private func generatedNumbering(_ dag: NumberedDAG) throws -> Numbering {
     let bound = machine.configuration.stepBound
     #expect(try machine.runToCompletion(maximumSteps: bound) < bound, "\(dag)")
     #expect(try machine.enabledActions() == [.Terminating])
-    return Numbering(value: machine.state.value, counts: machine.state.counts, costs: machine.state.costs,
-                     order: machine.state.order)
+    return Numbering(value: machine.value, counts: machine.counts, costs: machine.costs,
+                     order: machine.order)
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
@@ -87,7 +87,7 @@ struct ValueNumberingModelTests {
             #expect(try machine.enabledActions() == [step])
             try machine.step(step)
         }
-        #expect(machine.state.number == 1)
+        #expect(machine.number == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let token = try #require(TLAStateProjection.Token(validating: field))
         #expect(projection.value(for: token) == .int(1))
@@ -100,7 +100,7 @@ struct ValueNumberingModelTests {
         let configuration = ValueNumbering.Configuration(code: [1, 0], children: [[], []], roots: [1])
         var machine = try ValueNumbering.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        var wrong = machine.state
+        var wrong = machine
         wrong.visited[1] = true
         let corrupted = try ValueNumbering._machineForRefinement(
             wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
@@ -133,7 +133,7 @@ struct ValueNumberingModelTests {
         let configuration = ValueNumbering.Configuration(code: [1, 2, 3], children: [[2, 3], [], []], roots: [1, 2])
         var machine = try ValueNumbering.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        let state = machine.state
+        let state = machine
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
         var mispriced = state

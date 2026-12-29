@@ -10,8 +10,8 @@ private func reached(_ successors: [[Int]], seeds: [Int]) throws -> [Bool] {
     let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
     #expect(steps < configuration.stepBound, "\(successors), seeds \(seeds)")
     #expect(try machine.enabledActions() == [.Terminating])
-    #expect(try ShortestTraceSearch.run(configuration) == machine.state)
-    return machine.state.level.map { $0 > 0 }
+    #expect(try ShortestTraceSearch.run(configuration) == machine)
+    return machine.level.map { $0 > 0 }
 }
 
 /// What a checked run with no goal found: nil when it exhausted the graph with no violation and the run

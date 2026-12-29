@@ -14,7 +14,7 @@ struct BreadthFirstExplorationTests {
         for (source, edges) in graph.transitions {
             let node = source.state.node
             let expected: Set<Int> = node > 128 ? [] : (node == 3 || node == 128 ? [256] : [node * 2, node * 2 + 1])
-            #expect(Set(edges.map { $0.target.state.node }) == expected)
+            #expect(Set(edges.map { $0.target.node }) == expected)
             #expect(edges.allSatisfy { $0.action == .advance })
             #expect(graph.safetyViolations[source] == (expected.isEmpty ? [.deadlock] : nil))
         }

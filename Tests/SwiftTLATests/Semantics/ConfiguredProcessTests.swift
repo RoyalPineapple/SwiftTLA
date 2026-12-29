@@ -19,7 +19,7 @@ struct ConfiguredProcessTests {
             for action in actions {
                 try machine.step(action)
             }
-            #expect(machine.state.selected == population)
+            #expect(machine.selected == population)
             let finished = try machine.formalProjection(of: machine.snapshot)
             #expect(finished.value(for: visited) == .function(Dictionary(uniqueKeysWithValues: population.map { (.int($0), .bool(true)) })))
             #expect(try machine.enabledActions() == [.Terminating])

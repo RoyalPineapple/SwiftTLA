@@ -17,7 +17,7 @@ public struct BubbleSortRun: SortRun {
     }
 
     public mutating func step() throws -> SortFrame {
-        let before = machine.state
+        let before = machine
         let pair = [before.cursor - 1, before.cursor]
         switch try location(machine.enabledActions()) {
         case .compare:
@@ -28,9 +28,9 @@ public struct BubbleSortRun: SortRun {
                 return frame(compared: pair, written: pair, note: "Out of order: swap")
             case .finish:
                 try take(.finish)
-                return .sorted(machine.state.items)
+                return .sorted(machine.items)
             case .compare, .Terminating:
-                return machine.state.unsettled < before.unsettled
+                return machine.unsettled < before.unsettled
                     ? frame(note: "The largest value has reached its place")
                     : frame(compared: pair, note: "In order: move on")
             }
@@ -39,15 +39,15 @@ public struct BubbleSortRun: SortRun {
             return frame(written: pair, note: "Out of order: swap")
         case .finish:
             try take(.finish)
-            return .sorted(machine.state.items)
+            return .sorted(machine.items)
         case .Terminating:
-            return .sorted(machine.state.items)
+            return .sorted(machine.items)
         }
     }
 
     public mutating func runToEnd() throws -> SortFrame {
         machineSteps += try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-        return .sorted(machine.state.items)
+        return .sorted(machine.items)
     }
 
     private mutating func take(_ action: BubbleSort.Action) throws {
@@ -57,7 +57,7 @@ public struct BubbleSortRun: SortRun {
 
     /// Positions after `unsettled` hold their final values.
     private func frame(compared: [Int] = [], written: [Int] = [], note: String) -> SortFrame {
-        let state = machine.state
+        let state = machine
         return SortFrame(items: state.items, compared: compared, written: written,
                          settled: Set(state.unsettled..<state.items.count), note: note)
     }
@@ -76,7 +76,7 @@ public struct InsertionSortRun: SortRun {
     }
 
     public mutating func step() throws -> SortFrame {
-        let before = machine.state
+        let before = machine
         // The sliding value and its left neighbour. At the front there is no neighbour.
         let pair = before.cursor > 1 ? [before.cursor - 2, before.cursor - 1] : [before.cursor - 1]
         switch try location(machine.enabledActions()) {
@@ -88,7 +88,7 @@ public struct InsertionSortRun: SortRun {
                 return frame(compared: pair, written: pair, note: "Slide the new value left")
             case .finish:
                 try take(.finish)
-                return .sorted(machine.state.items)
+                return .sorted(machine.items)
             case .compare, .Terminating:
                 return frame(compared: pair, note: "The new value is in place")
             }
@@ -97,15 +97,15 @@ public struct InsertionSortRun: SortRun {
             return frame(written: pair, note: "Slide the new value left")
         case .finish:
             try take(.finish)
-            return .sorted(machine.state.items)
+            return .sorted(machine.items)
         case .Terminating:
-            return .sorted(machine.state.items)
+            return .sorted(machine.items)
         }
     }
 
     public mutating func runToEnd() throws -> SortFrame {
         machineSteps += try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-        return .sorted(machine.state.items)
+        return .sorted(machine.items)
     }
 
     private mutating func take(_ action: InsertionSort.Action) throws {
@@ -115,7 +115,7 @@ public struct InsertionSortRun: SortRun {
 
     /// Positions before `next` are in order among themselves, apart from the sliding value.
     private func frame(compared: [Int] = [], written: [Int] = [], note: String) -> SortFrame {
-        let state = machine.state
+        let state = machine
         return SortFrame(items: state.items, compared: compared, written: written,
                          settled: Set(0..<(state.next - 1)), note: note)
     }
@@ -134,7 +134,7 @@ public struct SelectionSortRun: SortRun {
     }
 
     public mutating func step() throws -> SortFrame {
-        let before = machine.state
+        let before = machine
         let placed = [before.start - 1, before.smallest - 1]
         switch try location(machine.enabledActions()) {
         case .scan:
@@ -145,7 +145,7 @@ public struct SelectionSortRun: SortRun {
                 return frame(written: placed, note: "Put the smallest value next")
             case .finish:
                 try take(.finish)
-                return .sorted(machine.state.items)
+                return .sorted(machine.items)
             case .scan, .Terminating:
                 return frame(compared: [before.smallest - 1, before.cursor - 1], note: "Look for the smallest value left")
             }
@@ -154,15 +154,15 @@ public struct SelectionSortRun: SortRun {
             return frame(written: placed, note: "Put the smallest value next")
         case .finish:
             try take(.finish)
-            return .sorted(machine.state.items)
+            return .sorted(machine.items)
         case .Terminating:
-            return .sorted(machine.state.items)
+            return .sorted(machine.items)
         }
     }
 
     public mutating func runToEnd() throws -> SortFrame {
         machineSteps += try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-        return .sorted(machine.state.items)
+        return .sorted(machine.items)
     }
 
     private mutating func take(_ action: SelectionSort.Action) throws {
@@ -172,7 +172,7 @@ public struct SelectionSortRun: SortRun {
 
     /// Positions before `start` hold their final values.
     private func frame(compared: [Int] = [], written: [Int] = [], note: String) -> SortFrame {
-        let state = machine.state
+        let state = machine
         return SortFrame(items: state.items, compared: compared, written: written,
                          settled: Set(0..<(state.start - 1)), note: note)
     }
@@ -197,7 +197,7 @@ public struct MergeSortRun: SortRun {
 
     public mutating func step() throws -> SortFrame {
         while true {
-            let before = machine.state
+            let before = machine
             switch try location(machine.enabledActions()) {
             case .compare:
                 try take(.compare)
@@ -222,16 +222,16 @@ public struct MergeSortRun: SortRun {
                 return frame(written: [before.copied - 1], runs: false, note: "Copy the merged run back")
             case .finish:
                 try take(.finish)
-                return .sorted(machine.state.items)
+                return .sorted(machine.items)
             case .Terminating:
-                return .sorted(machine.state.items)
+                return .sorted(machine.items)
             }
         }
     }
 
     public mutating func runToEnd() throws -> SortFrame {
         machineSteps += try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-        return .sorted(machine.state.items)
+        return .sorted(machine.items)
     }
 
     private mutating func take(_ action: MergeSort.Action) throws {
@@ -246,7 +246,7 @@ public struct MergeSortRun: SortRun {
 
     /// The runs are `low ..< middle` and `middle ..< high`.
     private func frame(compared: [Int] = [], written: [Int] = [], runs: Bool, note: String) -> SortFrame {
-        let state = machine.state
+        let state = machine
         return SortFrame(items: state.items, compared: compared, written: written, output: state.output,
                          runs: runs ? [(state.low - 1)..<(state.middle - 1), (state.middle - 1)..<(state.high - 1)] : [],
                          note: note)

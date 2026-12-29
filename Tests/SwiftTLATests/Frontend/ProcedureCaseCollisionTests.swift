@@ -42,7 +42,7 @@ struct ProcedureCaseCollisionTests {
                 _ = try machine._liveInputOutcomes(row.action)
             }
             try machine.step(row.action)
-            #expect(machine.state.value == row.value)
+            #expect(machine.value == row.value)
             #expect(try machine._systemModel().position == row.position)
         }
 
@@ -54,10 +54,10 @@ struct ProcedureCaseCollisionTests {
         try machine.step(.Terminating_3)
         #expect(machine.snapshot == finished)
         try machine.send(.procedure_Measure_done)
-        #expect(machine.state.value == 4)
+        #expect(machine.value == 4)
         #expect(try Set(machine.enabledActions()) == [.Terminating, .Terminating_3])
         try machine.send(.Terminating)
-        #expect(machine.state.value == 5)
+        #expect(machine.value == 5)
         #expect(try machine.enabledActions() == [.Terminating_3])
         let end = machine.snapshot
         try machine.step(.Terminating_3)

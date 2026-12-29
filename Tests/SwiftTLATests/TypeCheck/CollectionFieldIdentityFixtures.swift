@@ -62,14 +62,14 @@ enum CollectionFieldIdentityFixtures {
             static func main() throws {
                 typealias Model = CollectionIdentity
                 let starts = try Model.Subject.initialMachines()
-                precondition(starts.map(\.state.cursor).sorted() == [1, 3])
+                precondition(starts.map(\.cursor).sorted() == [1, 3])
                 var directSet: Swift.Set<Int> = [1, 4]
                 var directArray: [Int] = [2, 2]
                 directSet.remove(1)
                 directArray.append(2)
                 print("host", directSet.sorted(), directArray)
                 for entry in starts {
-                    let cursor = entry.state.cursor
+                    let cursor = entry.cursor
                     let initial = Model(members: [1, 4], values: [2, 2], cursor: cursor, spare: 1,
                                               observed: 0, maximum: Int.max, ready: true)
                     precondition(entry.state == initial)

@@ -36,15 +36,15 @@ struct LearnProofsCorpusCheckingTests {
     @Test("AddTwo preserves the unbounded upstream transition without control state")
     func preservesAddTwo() throws {
         var machine = try AddTwoModel.makeMachine()
-        #expect(machine.state.x == 0)
+        #expect(machine.x == 0)
         for step in 1...100 {
             let successors = try machine.successors()
             #expect(successors.count == 1)
             let next = try #require(successors.first)
             #expect(next.action == .next)
-            #expect(next.machine.state.x == step * 2)
+            #expect(next.machine.x == step * 2)
             try machine.send(.next)
-            #expect(machine.state == next.machine.state)
+            #expect(machine == next.machine)
         }
         let path = projectURL("Examples/Sources/UpstreamPorts/LearnProofs/AddTwo.swift")
         let rendered = try CheckedGraphSpecification(file: path.path, declaration: "AddTwoModel")

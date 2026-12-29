@@ -28,8 +28,8 @@ struct SearchAgreementTests {
             stopOnViolation: true, identity: { machine, _ in identity(machine) }, _generatedView: generatedView
         ) { event in
             switch event {
-            case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
-            case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.state.value
+            case .state(_, let snapshot, _, _, _): values.append(snapshot.value)
+            case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.value
             default: break
             }
         }
@@ -79,7 +79,7 @@ struct SearchAgreementTests {
         let summary = try CheckerRun.run(
             initialMachines: [start], maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
-            stopOnViolation: false, identity: { machine, _ in machine.state.value }, _generatedView: true
+            stopOnViolation: false, identity: { machine, _ in machine.value }, _generatedView: true
         ) { _ in }
         #expect(summary.stateComparison == comparison)
         #expect(summary.completion == .exhausted)
@@ -198,7 +198,7 @@ struct SearchAgreementTests {
         var matches: [Int] = []
         let streamed = try CheckerRun.run(initialMachines: [initial], maximumStates: 10,
             checking: checks, stopOnViolation: false) { event in
-            if case .reachability(.Positive, let snapshot, _, _) = event { matches.append(snapshot.state.value) }
+            if case .reachability(.Positive, let snapshot, _, _) = event { matches.append(snapshot.value) }
         }
         #expect(streamed.completion == .exhausted)
         #expect(streamed.reachedProperties == [.Positive])

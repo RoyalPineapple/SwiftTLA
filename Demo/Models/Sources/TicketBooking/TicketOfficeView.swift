@@ -188,8 +188,8 @@ public struct TicketOfficeView: View {
     private func traceRow(label: String, snapshot: TicketOffice.Identity) -> some View {
         GridRow {
             Text(label)
-            Text(names(snapshot.state.pending))
-            Text(names(snapshot.state.booked))
+            Text(names(snapshot.pending))
+            Text(names(snapshot.booked))
         }
     }
 

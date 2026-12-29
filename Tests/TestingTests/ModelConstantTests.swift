@@ -10,9 +10,9 @@ struct ModelConstantTests {
     @Test("a field starts at a constant named through `Self` or the model")
     func startingValues() throws {
         let machine = ModelRun(StockRoom())
-        #expect(machine.state.onHand == TotalMap<StockRoom.Item, Int>(repeating: 3))
-        #expect(machine.state.onOrder == 0)
-        #expect(machine.state.open)
+        #expect(machine.onHand == TotalMap<StockRoom.Item, Int>(repeating: 3))
+        #expect(machine.onOrder == 0)
+        #expect(machine.open)
     }
 
     @Test("the checker visits every stock level from none to a full delivery")

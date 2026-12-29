@@ -25,7 +25,7 @@ struct SpanningTreeCorpusConfigurationTests {
     @Test func relaxationKeepsEveryShorterDistance() throws {
         let graph = try APSpanTreeChecks.upstream.request.explore(maximumStates: 10)
         let distances = graph.transitions.keys.map { snapshot in
-            let distance = snapshot.state.distanceFromRoot
+            let distance = snapshot.distanceFromRoot
             return [distance[.n1], distance[.n2], distance[.n3]]
         }
         #expect(Set(distances) == [[0, 3, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]])

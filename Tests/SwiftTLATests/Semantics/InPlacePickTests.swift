@@ -37,7 +37,7 @@ struct InPlacePickTests {
             var generator = SeededGenerator(state: seed)
             var machine = start
             try machine.send(.roll, using: &generator)
-            taken.insert(machine.state.value)
+            taken.insert(machine.value)
         }
         #expect(taken == checked)
     }
@@ -167,7 +167,7 @@ struct InPlacePickTests {
         for _ in 0..<64 {
             var machine = try DiceWorker.makeMachine()
             _ = try machine.runToCompletion(maximumSteps: 4)
-            rolled.insert(machine.state.rolled)
+            rolled.insert(machine.rolled)
         }
         #expect(rolled == [1, 3])
     }

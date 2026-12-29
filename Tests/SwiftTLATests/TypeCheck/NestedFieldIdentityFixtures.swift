@@ -81,9 +81,9 @@ enum NestedFieldIdentityFixtures {
             static func main() throws {
                 typealias Model = NestedIdentity
                 let starts = try Model.Subject.initialMachines()
-                precondition(starts.map(\.state.y).sorted() == [2, 5])
+                precondition(starts.map(\.y).sorted() == [2, 5])
                 for entry in starts {
-                    let y = entry.state.y
+                    let y = entry.y
                     let initial = Model(y: y)
                     precondition(entry.state == initial)
                     var arithmetic = initial

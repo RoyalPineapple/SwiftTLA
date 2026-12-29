@@ -999,13 +999,13 @@ struct CompilerPipelineCanonicalizationTests {
         let repeatedRendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
         var machine = ModelRun(CompilerPipelineAlgorithmModel())
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.increment)
 
         #expect(repeated.identity == compilation.identity)
         #expect(rendered == repeatedRendered)
         #expect(transitionBefore.count == 0)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 
     @Test("duplicate declarations fail with an actionable typed diagnostic")

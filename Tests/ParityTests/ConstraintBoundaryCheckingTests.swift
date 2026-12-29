@@ -9,7 +9,7 @@ struct ConstraintBoundaryCheckingTests {
         let targets = try #require(graph.reachabilityTargets[.excluded])
         #expect(targets.count == 1)
         let target = try #require(targets.first)
-        #expect(target.state.count == 2)
+        #expect(target.count == 2)
         #expect(graph.transitions[target] == nil)
         #expect(try graph.trace(to: target).map { $0.state.state.count } == [0, 1, 2])
         var machine = try ConstraintReachabilityCounter.makeMachine()
@@ -29,7 +29,7 @@ struct ConstraintBoundaryCheckingTests {
         try machine.step(.advance)
         #expect(try machine.isEnabled(.advance))
         try machine.step(.advance)
-        #expect(machine.state.count == 2)
+        #expect(machine.count == 2)
         #expect(try !machine.satisfiesStateConstraint())
 
         let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.initialMachines(configuration: configuration),
@@ -57,7 +57,7 @@ struct ConstraintBoundaryCheckingTests {
         try machine.step(.advance)
         #expect(try graph.formalProjection(of: boundary) == machine.formalProjection(of: machine.snapshot))
         try machine.step(.advance)
-        #expect(machine.state.count == 3)
+        #expect(machine.count == 3)
         #expect(throws: ExplorationError.traceTargetNotReachable) { try graph.formalProjection(of: machine.snapshot) }
         #expect(throws: ExplorationError.traceTargetNotReachable) { try graph.trace(to: machine.snapshot) }
         #expect(throws: EvidenceFormatError.invalidField(record: "ConstraintBoundaryCounter",

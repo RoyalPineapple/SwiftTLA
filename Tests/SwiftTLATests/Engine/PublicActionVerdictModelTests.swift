@@ -22,7 +22,7 @@ struct PublicActionVerdictModelTests {
                         }
                         var machine = try PublicActionVerdict.makeMachine()
                         try machine.send(.inspect(expected: expected, observed: observed, matches: matches, unchanged: unchanged))
-                        #expect(machine.state.verdict == verdict)
+                        #expect(machine.verdict == verdict)
                         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
                     }
                 }

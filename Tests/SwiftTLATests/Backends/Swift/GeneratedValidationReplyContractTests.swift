@@ -16,8 +16,8 @@ struct GeneratedValidationReplyContractTests {
             let selected = try Machine.makeMachine(start.state)
             let states = try selected.successors(for: .tick)
             let next = try #require(states.first)
-            #expect(next.state.offset == start.state.offset)
-            #expect(next.state.quotient == start.state.quotient + 1)
+            #expect(next.offset == start.offset)
+            #expect(next.quotient == start.quotient + 1)
         }
     }
 
@@ -63,7 +63,7 @@ struct GeneratedValidationReplyContractTests {
         try #require(responses.count == 1)
         let step = responses[0]
         #expect(step.action == .advance)
-        #expect(step.successor.state.count == 3 && step.successor.state.advanced)
+        #expect(step.successor.count == 3 && step.successor.advanced)
         let reply = try #require(step.reply)
         let value = try reply.value(as: Int.self)
         #expect(value == 3)
@@ -75,7 +75,7 @@ struct GeneratedValidationReplyContractTests {
         var stops: [Int] = []
         try van.visitOutcomes(for: .drive) { outcome in
             if case .step(let step) = outcome {
-                let stop = step.successor.state.stop
+                let stop = step.successor.stop
                 let said = try step.outputs.map { try $0.value(as: RandomStop.Output.self) }
                 #expect(said == [.arrived(stop: stop)])
                 #expect(step.reply == nil && step.branch == NativeBranchYield(arm: nil))
@@ -99,12 +99,12 @@ struct GeneratedValidationReplyContractTests {
             }
             return true
         }
-        #expect(raw.map(\.successor.state.value) == [1, 1, 2])
+        #expect(raw.map(\.successor.value) == [1, 1, 2])
         #expect(picks == [[0], [1], [2]])
         #expect(raw.allSatisfy { $0.branch == NativeBranchYield(arm: nil) })
         var distinct: [Int] = []
         let found = try start.visitSuccessors(for: .pick) { next in
-            distinct.append(next.state.value)
+            distinct.append(next.value)
             return true
         }
         #expect(found)
@@ -124,7 +124,7 @@ struct GeneratedValidationReplyContractTests {
             try start.visitOutcomes(for: nil) { outcome in
                 switch outcome {
                 case .attempt(let action): attempts.append(action)
-                case .step(let step): raw.append(step.successor.state.value)
+                case .step(let step): raw.append(step.successor.value)
                 case .capacityRejected: Issue.record("unexpected capacity refusal")
                 }
                 return true
@@ -138,7 +138,7 @@ struct GeneratedValidationReplyContractTests {
         var distinct: [Int] = []
         do {
             _ = try start.visitSuccessors(for: .pick) { next in
-                distinct.append(next.state.value)
+                distinct.append(next.value)
                 return true
             }
             Issue.record("The distinct walk swallowed its evaluation failure")
@@ -146,7 +146,7 @@ struct GeneratedValidationReplyContractTests {
             #expect(reason == expected.reason)
         }
         #expect(distinct == [1])
-        #expect(start.state.value == 0)
+        #expect(start.value == 0)
     }
 
     @Test("A decisive visitor never evaluates the bad sibling and its own errors pass through")
@@ -154,7 +154,7 @@ struct GeneratedValidationReplyContractTests {
         let start = try LaterArmFault.makeMachine()
         var reached: [Int] = []
         let found = try start.visitSuccessors(for: .pick) { next in
-            reached.append(next.state.value)
+            reached.append(next.value)
             return false
         }
         #expect(found)

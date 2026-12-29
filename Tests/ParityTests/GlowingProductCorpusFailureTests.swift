@@ -17,7 +17,7 @@ struct GlowingProductCorpusFailureTests {
                 product: 0, stage: .ready, cycle: 0)
             var machine = GlowingProductModel._machineForRefinement(state,
                 configuration: .init(initialDNA: 5, initialPrimer: 5))
-            guard machine.state.longHybrid == .max, machine.state.shortHybrid == .max else { return }
+            guard machine.longHybrid == .max, machine.shortHybrid == .max else { return }
             try atTrap { try machine.send(.anneal) }
         })
     }

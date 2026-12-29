@@ -11,7 +11,7 @@ struct ArrayMutationTests {
             var expected = [4, 5, 6]
             expected.remove(at: index)
             try machine.send(.remove(index: index))
-            #expect(machine.state.items == expected)
+            #expect(machine.items == expected)
         }
     }
 
@@ -19,20 +19,20 @@ struct ArrayMutationTests {
     func appendBatch() throws {
         var machine = try ScheduledItems.makeMachine()
         try machine.send(.append)
-        #expect(machine.state.items == [4, 5, 6, 7, 7])
-        #expect(machine.state.batch == [7, 7])
+        #expect(machine.items == [4, 5, 6, 7, 7])
+        #expect(machine.batch == [7, 7])
     }
 
     @Test("Swapping the first and last item agrees with Swift array indexing")
     func swapEndpoints() throws {
         var machine = try SwappableItems.makeMachine()
-        var expected = machine.state.items
+        var expected = machine.items
         let last = expected.count - 1
         expected.swapAt(0, last)
         let successors = try machine.successors(for: .swap(last: last))
         #expect(successors.map(\.state.items) == [expected])
         try machine.send(.swap(last: last))
-        #expect(machine.state.items == expected)
+        #expect(machine.items == expected)
     }
 
     @Test("The swap uses one-based positions in the formal action")
@@ -58,7 +58,7 @@ struct ArrayMutationTests {
     func swapOutOfBounds() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try SwappableItems.makeMachine()
-            try atTrap { try machine.step(.swap(last: machine.state.items.count)) }
+            try atTrap { try machine.step(.swap(last: machine.items.count)) }
         })
     }
     #endif

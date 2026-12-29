@@ -42,9 +42,9 @@ struct SelectedInitialStateTests {
     func validatesDependentInitialization() throws {
         let initial = SelectedInitialStateModel(value: 100_000, copy: 100_001, neighbor: 100_001)
         var machine = try SelectedInitialStateModel.makeMachine(initial)
-        #expect(machine.state == initial)
+        #expect(machine == initial)
         try machine.step(.advance)
-        #expect(machine.state.value == 100_001)
+        #expect(machine.value == 100_001)
 
         for invalid in [
             SelectedInitialStateModel(value: -1, copy: 0, neighbor: 0),

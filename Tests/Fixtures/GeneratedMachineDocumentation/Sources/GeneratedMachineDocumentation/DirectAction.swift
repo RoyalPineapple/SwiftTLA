@@ -5,10 +5,10 @@ import SwiftTLA
 func runDirectAction() throws {
     var machine = try BoundedCounter.makeMachine()
     let actions = try machine.enabledActions()
-    let transitionBefore = machine.state
+    let transitionBefore = machine
     try machine.step(.advance)
 
     assert(actions == [.advance])
     assert(transitionBefore.value == 0)
-    assert(machine.state.value == 1)
+    assert(machine.value == 1)
 }

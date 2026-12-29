@@ -9,7 +9,7 @@ struct ActionDomainTests {
     func selectsByFormalRecordIdentity() throws {
         var machine = try SelectedRecordAction.makeMachine()
         let allowed = SelectedRecordAction.Packet(count: 1, ready: false)
-        let outside = machine.state.query
+        let outside = machine.query
         #expect(outside != allowed)
         #expect(try !machine.isEnabled(.write(packet: outside)))
         #expect(try !machine.isEnabled(.probe))
@@ -18,7 +18,7 @@ struct ActionDomainTests {
         #expect(machine.snapshot == before)
         try machine.send(.write(packet: allowed))
         try machine.send(.probe)
-        #expect(machine.state.seen)
+        #expect(machine.seen)
     }
 
     @Test("Deep set operations preserve argument membership, grouping and the following action")
@@ -27,9 +27,9 @@ struct ActionDomainTests {
         #expect(try machine.actionCandidates() == [.select(item: 2), .select(item: 3), .reset])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "item is not one of its @In values")) { try machine.send(.select(item: 1)) }
         try machine.send(.select(item: 2))
-        #expect(machine.state.value == 2)
+        #expect(machine.value == 2)
         try machine.send(.reset)
-        #expect(machine.state.value == 0)
+        #expect(machine.value == 0)
     }
 
     @Test("enabled-action dependencies in domains determine evaluation order")

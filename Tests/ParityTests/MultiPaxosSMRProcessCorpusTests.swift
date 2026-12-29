@@ -38,16 +38,16 @@ struct MultiPaxosSMRProcessCorpusTests {
         try advance(&machine, .s1) { $0.node[.s1].insts[1].cmd == .atom(.r1) }
         try advance(&machine, .s2) { $0.node[.s2].insts[1].cmd == .atom(.r1) }
         try advance(&machine, .s1) { $0.node[.s1].commitUpTo == 2 }
-        #expect(machine.state.pending.isEmpty)
-        #expect(machine.state.observed == [
+        #expect(machine.pending.isEmpty)
+        #expect(machine.observed == [
             .request(cmd: .w1), .ack(cmd: .w1, val: .noValue),
             .request(cmd: .r1), .ack(cmd: .r1, val: .atom(.w1))
         ])
 
-        let committed = machine.state
+        let committed = machine
         for replica in [MultiPaxosSMRModel.Atom.s1, .s2, .s3] {
             try machine.step(.rloop(process: replica))
-            #expect(machine.state == committed)
+            #expect(machine == committed)
         }
         let completed = try machine.formalProjection(of: machine.snapshot)
         let expected = Dictionary(uniqueKeysWithValues: [MultiPaxosSMRModel.Atom.s1, .s2, .s3].map { replica in
@@ -68,7 +68,7 @@ struct MultiPaxosSMRProcessCorpusTests {
         _ replica: MultiPaxosSMRModel.Atom,
         matching predicate: (MultiPaxosSMRModel) -> Bool
     ) throws {
-        let matched = try machine.successors().filter { $0.action == .rloop(process: replica) && predicate($0.machine.state) }
+        let matched = try machine.successors().filter { $0.action == .rloop(process: replica) && predicate($0.machine) }
         try #require(matched.count == 1)
         machine = try #require(matched.first).machine
     }

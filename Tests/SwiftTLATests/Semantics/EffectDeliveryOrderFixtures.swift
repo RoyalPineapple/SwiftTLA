@@ -130,11 +130,11 @@ struct EffectDeliverySession {
         }
         state = {
             guard let session = holder.session else { throw DeliveryFixtureError.released }
-            return DeliveryState(stage: session.machine.state.stage)
+            return DeliveryState(stage: session.machine.stage)
         }
         release = { holder.session = nil }
         close = { holder.session?.close() }
-        log.readStage = { holder.session?.machine.state.stage ?? -1 }
+        log.readStage = { holder.session?.machine.stage ?? -1 }
     }
 }
 

@@ -36,7 +36,7 @@ struct IntegerBoundComparisonTests {
             static func main() throws {
                 var machine = try BoundComparisonModel.makeMachine()
                 try machine.step(.tick)
-                precondition(machine.state.value == 4)
+                precondition(machine.value == 4)
                 print("BOUND 4")
             }
         }

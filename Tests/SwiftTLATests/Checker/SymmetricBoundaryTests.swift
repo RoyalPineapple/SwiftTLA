@@ -26,11 +26,11 @@ struct SymmetricBoundaryTests {
             return
         }
         let starts = try Model.Subject.initialMachines()
-        #expect(Set(starts.map(\.state.owner)) == [.a, .b])
+        #expect(Set(starts.map(\.owner)) == [.a, .b])
         #expect(graph.initialStates == Set(starts.map(\.snapshot)))
         #expect(graph.transitions.count == 4)
         for start in starts {
-            let mine = start.state.owner
+            let mine = start.owner
             let other: Model.Member = mine == .a ? .b : .a
             let advance: Model.Action = .advance(member: mine)
             #expect(try start.isEnabled(advance))

@@ -37,19 +37,19 @@ struct RecursiveHelperContractTests {
     func machineAgreesWithTheSwiftHelpers() throws {
         var machine = try Ledger.Subject.makeMachine()
         try machine.send(.settle)
-        #expect(machine.state.balance == 3)
-        #expect(machine.state.balance == Ledger.total(machine.state.entries))
+        #expect(machine.balance == 3)
+        #expect(machine.balance == Ledger.total(machine.entries))
         try machine.send(.post)
         try machine.send(.settle)
-        #expect(machine.state.entries == [2, 1, 1])
-        #expect(machine.state.balance == Ledger.totalFrom(machine.state.entries, 0))
-        #expect(machine.state.balance == 4)
+        #expect(machine.entries == [2, 1, 1])
+        #expect(machine.balance == Ledger.totalFrom(machine.entries, 0))
+        #expect(machine.balance == 4)
         try machine.send(.post)
         try machine.send(.post)
         // The entries now total 6, so the guard `total(entries) < 6` is false.
-        #expect(Ledger.total(machine.state.entries) == 6)
+        #expect(Ledger.total(machine.entries) == 6)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Self.total(entries) < 6 does not hold")) { try machine.send(.post) }
-        #expect(Ledger.length(machine.state.entries) == 5)
+        #expect(Ledger.length(machine.entries) == 5)
     }
 
     /// The entries have two to five elements (totals 3 to 6). The balance is 0 or a total reached so far: two
@@ -84,14 +84,14 @@ struct RecursiveHelperContractTests {
         typealias Order = LexicographicOrderHelper
         var machine = try Order.Subject.makeMachine()
         try machine.send(.compare)
-        #expect(machine.state.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
-        #expect(machine.state.ordered)
+        #expect(machine.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
+        #expect(machine.ordered)
         try machine.send(.exchange)
         try machine.send(.compare)
-        #expect(machine.state.left == [1, 3, 0])
-        #expect(machine.state.right == [1, 2])
-        #expect(machine.state.ordered == Order.isLexLeq([1, 3, 0], [1, 2], 0))
-        #expect(!machine.state.ordered)
+        #expect(machine.left == [1, 3, 0])
+        #expect(machine.right == [1, 2])
+        #expect(machine.ordered == Order.isLexLeq([1, 3, 0], [1, 2], 0))
+        #expect(!machine.ordered)
     }
 
     // MARK: - The rules of a recursive helper

@@ -93,7 +93,7 @@ enum DictionaryKeyExtensionFixture {
 
     private static func observer(nested: Bool) -> String {
         let variable = nested ? "box" : "entries"
-        let storedDictionary = nested ? "machine.state.box.entries" : "machine.state.entries"
+        let storedDictionary = nested ? "machine.box.entries" : "machine.entries"
         let projectedDictionary = nested ? """
             guard case .record(let box)? = projected, box.value(named: "note") == .int(7) else { return nil }
             return box.value(named: "entries")

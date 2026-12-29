@@ -25,14 +25,14 @@ struct FormalUnicodeKeyTransitionTests {
             #expect(entry.value == .int(expected))
         }
 
-        #expect(machine.state.values.count == 1)
-        #expect(machine.state.values[composed] == 10)
-        #expect(machine.state.values[decomposed] == 10)
+        #expect(machine.values.count == 1)
+        #expect(machine.values[composed] == 10)
+        #expect(machine.values[decomposed] == 10)
         try checkProjection(10)
         try machine.send(.update)
-        #expect(machine.state.updated)
-        #expect(machine.state.values.count == 1)
-        #expect(machine.state.values[composed] == 21)
+        #expect(machine.updated)
+        #expect(machine.values.count == 1)
+        #expect(machine.values[composed] == 21)
         try checkProjection(21)
 
         let rendered = try renderModel()

@@ -60,12 +60,12 @@ struct ProcessEffectTests {
         #expect(received.map(\.output) == [.done(job: 2)])
         // The state is the state after `finish`, the step that made the output.
         #expect(received.map(\.current) == [0])
-        #expect(session.machine.state.current == 0 && session.machine.state.inbox.isEmpty)
+        #expect(session.machine.current == 0 && session.machine.inbox.isEmpty)
 
         // The machine alone takes the same steps and returns the output.
         var machine = try JobWorker.makeMachine()
         #expect(try machine.send(.submit(job: 1)) == [.done(job: 1)])
-        #expect(machine.state.inbox.isEmpty && machine.state.current == 0)
+        #expect(machine.inbox.isEmpty && machine.current == 0)
     }
 
     @Test("The TLA+ export assigns the requests of a process step")

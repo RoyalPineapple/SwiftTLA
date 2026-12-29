@@ -17,7 +17,7 @@ struct MultipleStartTests {
                 let top = try #require(state.values.first?.base as? LinkedKeyed<StartingLimit>)
                 return top.value.value
             }
-            #expect(values == Array(machine.state.value...2))
+            #expect(values == Array(machine.value...2))
         }
     }
 

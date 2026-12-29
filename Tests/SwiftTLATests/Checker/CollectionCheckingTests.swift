@@ -12,11 +12,11 @@ struct CollectionCheckingTests {
         #expect(graph.safetyViolations.isEmpty)
         let empty = try #require(graph.transitions.first { $0.key.state.seen.isEmpty }?.value)
         #expect(empty.count == 1)
-        #expect(empty.contains { $0.action == .add && $0.target.state.seen == Set([1]) })
+        #expect(empty.contains { $0.action == .add && $0.target.seen == Set([1]) })
         let occupied = try #require(graph.transitions.first { $0.key.state.seen == Set([1]) }?.value)
         #expect(occupied.count == 2)
-        #expect(occupied.contains { $0.action == .add && $0.target.state.seen == Set([1]) })
-        #expect(occupied.contains { $0.action == .remove && $0.target.state.seen.isEmpty })
+        #expect(occupied.contains { $0.action == .add && $0.target.seen == Set([1]) })
+        #expect(occupied.contains { $0.action == .remove && $0.target.seen.isEmpty })
         let tla = try CheckedTurn(machine: SetStepMachine.self, in: "CollectionCheckingFixtures.swift").bundle.tla
         #expect(tla.contains(#"seen' = seen \union {1}"#))
         #expect(tla.contains(#"seen' = seen \ {1}"#))
@@ -37,7 +37,7 @@ struct CollectionCheckingTests {
         for (source, target) in [([Int](), [1]), ([1], [1, 1])] {
             let outgoing = try #require(graph.transitions.first { $0.key.state.values == source }?.value)
             #expect(outgoing.count == 1)
-            #expect(outgoing.contains { $0.action == .append && $0.target.state.values == target })
+            #expect(outgoing.contains { $0.action == .append && $0.target.values == target })
         }
         var committed = try ArrayStepMachine.makeMachine()
         for expected in [[1], [1, 1]] {
@@ -52,7 +52,7 @@ struct CollectionCheckingTests {
             #expect(yields == [.init(arm: nil)])
             try committed.send(.append)
             #expect(reached == [committed.snapshot])
-            #expect(committed.snapshot.state.values == expected)
+            #expect(committed.snapshot.values == expected)
         }
         let full = committed.snapshot
         var offered: [ArrayStepMachine.Action] = []
@@ -84,8 +84,8 @@ struct CollectionCheckingTests {
         let outgoing = try #require(graph.transitions.first { $0.key.state.front == [1] }?.value)
         #expect(outgoing.count == 1)
         #expect(outgoing.contains {
-            $0.action == .combine && $0.target.state.front == [1, 2, 2]
-                && $0.target.state.back == [2, 2]
+            $0.action == .combine && $0.target.front == [1, 2, 2]
+                && $0.target.back == [2, 2]
         })
         let bundle = try CheckedTurn(machine: SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"front' = front \o back"#))
@@ -98,9 +98,9 @@ struct CollectionCheckingTests {
         #expect(machines.count == 4)
         let machine = try #require(machines.first { $0.state.frontLength == 1 && $0.state.backLength == 2 })
         let successor = try #require(machine.successors(for: .combine).first)
-        #expect(successor.state.front == [1, 2, 2])
-        #expect(successor.state.back == [2, 2])
-        #expect(successor.state.frontLength == 1 && successor.state.backLength == 2)
+        #expect(successor.front == [1, 2, 2])
+        #expect(successor.back == [2, 2])
+        #expect(successor.frontLength == 1 && successor.backLength == 2)
         let bundle = try CheckedTurn(machine: FallibleSequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"combine_defined == frontLength <= Len(front) /\ backLength <= Len(back)"#))
         #expect(bundle.cfg.contains(#"INVARIANT combine_defined"#))
@@ -111,14 +111,14 @@ struct CollectionCheckingTests {
         let machines = try FallibleSequenceAppendMachine.initialMachines()
         #expect(machines.count == 2)
         for machine in machines {
-            #expect(machine.state.values == [1])
+            #expect(machine.values == [1])
         }
         let machine = try #require(machines.first { $0.state.length == 1 })
         let successors = try machine.successors(for: .append)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(successor.state.values == [1, 3])
-        #expect(successor.state.length == 1)
+        #expect(successor.values == [1, 3])
+        #expect(successor.length == 1)
         let bundle = try CheckedTurn(machine: FallibleSequenceAppendMachine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"append_defined == length <= Len(values)"#))
         #expect(bundle.cfg.contains(#"INVARIANT append_defined"#))
@@ -129,15 +129,15 @@ struct CollectionCheckingTests {
         let machines = try FallibleSequenceLengthMachine.initialMachines()
         #expect(machines.count == 2)
         for machine in machines {
-            #expect(machine.state.values == [1])
-            #expect(machine.state.result == 0)
+            #expect(machine.values == [1])
+            #expect(machine.result == 0)
         }
         let machine = try #require(machines.first { $0.state.length == 1 })
         let successors = try machine.successors(for: .measure)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(successor.state.result == 1)
-        #expect(successor.state.values == [1] && successor.state.length == 1)
+        #expect(successor.result == 1)
+        #expect(successor.values == [1] && successor.length == 1)
         let bundle = try CheckedTurn(machine: FallibleSequenceLengthMachine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"measure_defined == length <= Len(values)"#))
         #expect(bundle.cfg.contains(#"INVARIANT measure_defined"#))
@@ -148,12 +148,12 @@ struct CollectionCheckingTests {
         let machines = try FallibleSequenceHeadMachine.initialMachines()
         #expect(machines.count == 3)
         for machine in machines {
-            #expect(machine.state.values == [1] && machine.state.result == 0)
+            #expect(machine.values == [1] && machine.result == 0)
         }
         let machine = try #require(machines.first { $0.state.length == 1 })
         let successor = try #require(try machine.successors(for: .readHead).first)
-        #expect(successor.state.result == 1)
-        #expect(successor.state.values == [1] && successor.state.length == 1)
+        #expect(successor.result == 1)
+        #expect(successor.values == [1] && successor.length == 1)
         let bundle = try CheckedTurn(machine: FallibleSequenceHeadMachine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"firstEntry_defined(entries) == 0 \in 0..Len(entries) - 1"#))
         #expect(bundle.tla.contains(#"readHead_defined == length <= Len(values) /\ firstEntry_defined(SubSeq(values,"#))
@@ -172,7 +172,7 @@ struct CollectionCheckingTests {
         #expect(graph.safetyViolations.first?.value == [.deadlock])
         let outgoing = try #require(graph.transitions.first { $0.key.state.phase == 1 }?.value)
         #expect(outgoing.count == 1)
-        #expect(outgoing.contains { $0.action == .prepare && $0.target.state.phase == 2 })
+        #expect(outgoing.contains { $0.action == .prepare && $0.target.phase == 2 })
     }
 
     #if os(macOS) || os(Linux)
@@ -181,7 +181,7 @@ struct CollectionCheckingTests {
         expectTrap(.prefix, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             guard var machine = try FallibleSequenceAppendMachine.initialMachines()
                 .first(where: { $0.state.length == 2 }) else { return }
-            guard machine.state.values.count == 1 else { return }
+            guard machine.values.count == 1 else { return }
             try atTrap { try machine.step(.append) }
         })
     }

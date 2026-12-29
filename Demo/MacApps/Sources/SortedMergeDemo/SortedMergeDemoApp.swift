@@ -115,7 +115,7 @@ private struct MergeWindow: View {
             Text(reason).foregroundStyle(.red)
         }
         if let machine = session.machine, session.status != .running {
-            Text(describe(machine.state)).textSelection(.enabled)
+            Text(describe(machine)).textSelection(.enabled)
         }
     }
 

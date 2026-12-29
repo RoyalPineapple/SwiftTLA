@@ -55,7 +55,7 @@ private enum FeatureShape: String {
 
         struct Feature {
             private var machine: Counter.Subject
-            var value: Int { machine.state.value }
+            var value: Int { machine.value }
 
             init() throws {
                 machine = try Counter.Subject.makeMachine()

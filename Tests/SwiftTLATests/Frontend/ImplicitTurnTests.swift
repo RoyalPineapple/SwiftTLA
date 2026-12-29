@@ -14,11 +14,11 @@ struct ImplicitTurnTests {
             #expect(source.state.reserved == source.state.answered)
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            #expect(edge.target.state.reserved && edge.target.state.answered)
+            #expect(edge.target.reserved && edge.target.answered)
             #expect((edge.target == source) == source.state.answered)
         }
         let live = try #require(try start._liveInsideOutcomes(1).first)
-        #expect(live.machine.state.reserved && live.machine.state.answered)
+        #expect(live.machine.reserved && live.machine.answered)
         #expect(try live.machine._liveInsideOutcomes(1).isEmpty)
     }
 
@@ -30,8 +30,8 @@ struct ImplicitTurnTests {
             let action = try #require(actions.first)
             #expect((action == .credit) == (balance == 8))
             try machine.step(action)
-            #expect(machine.state.balance == balance)
-            #expect(machine.state.done == done)
+            #expect(machine.balance == balance)
+            #expect(machine.done == done)
         }
         #expect(try machine.enabledActions() == [.Terminating])
     }
@@ -91,19 +91,19 @@ extension ImplicitTurnTests {
         for (source, edges) in first.transitions {
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            #expect(edge.target.state.count == 8 && edge.target.state.observed == 4)
+            #expect(edge.target.count == 8 && edge.target.observed == 4)
             #expect((source == edge.target) == (source.state.count == 8))
         }
         for (source, edges) in second.transitions {
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            #expect(edge.target.state.count == 8 && edge.target.state.observed == 4)
+            #expect(edge.target.count == 8 && edge.target.observed == 4)
             #expect((source == edge.target) == (source.state.count == 8))
         }
         let implicitLive = try #require(try inferred._liveInsideOutcomes(1).first)
         let namedLive = try #require(try named._liveInsideOutcomes(1).first)
-        #expect(implicitLive.machine.state.count == 8 && implicitLive.machine.state.observed == 4)
-        #expect(namedLive.machine.state.count == 8 && namedLive.machine.state.observed == 4)
+        #expect(implicitLive.machine.count == 8 && implicitLive.machine.observed == 4)
+        #expect(namedLive.machine.count == 8 && namedLive.machine.observed == 4)
     }
 }
 

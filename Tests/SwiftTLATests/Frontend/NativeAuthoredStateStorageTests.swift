@@ -10,8 +10,8 @@ struct NativeAuthoredStateStorageTests {
         var subject = try Model.Subject.makeMachine()
         let original = subject.snapshot
         try subject.step(.shift)
-        #expect(original.state.values[.first] == 0)
-        #expect(original.state.members[.first] == [])
+        #expect(original.values[.first] == 0)
+        #expect(original.members[.first] == [])
         #expect(subject.state.values[.first] == 2)
         #expect(subject.state.members[.first] == [.first])
         #expect(Set([original, subject.snapshot]).count == 2)
@@ -26,7 +26,7 @@ struct NativeAuthoredStateStorageTests {
     @Test("Successors and invariant verdicts follow the specification")
     func behaviourFollowsTheSpecification() throws {
         let initial = try Model.Subject.makeMachine()
-        #expect(initial.state.values == [.first: 0, .second: 1])
+        #expect(initial.values == [.first: 0, .second: 1])
         #expect(try initial.violatedInvariants(atLevel: 0).isEmpty)
         let successors = try initial.successors(for: .shift)
         #expect(successors.map(\.state.values) == [[.first: 2, .second: 1]])

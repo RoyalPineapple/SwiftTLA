@@ -23,9 +23,9 @@ struct CheckVerdictModelTests {
                         deadlock: deadlock, stateLimit: stateLimit)
                     var machine = try CheckVerdict.makeMachine(configuration: config)
                     try machine.send(.finish)
-                    #expect(machine.state.report == expected)
-                    #expect(machine.state.firstViolation == (firstViolation ?? -1))
-                    #expect(machine.state.firstUndetermined == (firstUndetermined ?? -1))
+                    #expect(machine.report == expected)
+                    #expect(machine.firstViolation == (firstViolation ?? -1))
+                    #expect(machine.firstUndetermined == (firstUndetermined ?? -1))
                     #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
                 }
             }
@@ -44,7 +44,7 @@ struct CheckVerdictModelTests {
                     for value in values { try machine.send(.record(observed: value, explicit: .satisfied, goal: false)) }
                     let expected: CheckVerdict.Summary = values.contains(.violated) ? .failed
                         : (values.contains(.undetermined) ? .undetermined : .metWithinScope)
-                    #expect(machine.state.summary == expected)
+                    #expect(machine.summary == expected)
                     #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
                 }
             }
@@ -61,11 +61,11 @@ struct CheckVerdictModelTests {
             deadlock: .notSelected, stateLimit: false)
         var machine = try CheckVerdict.makeMachine(configuration: configuration)
         try machine.send(.record(observed: .violated, explicit: .undetermined, goal: true))
-        #expect(machine.state.summary == .noRequirements)
-        #expect(machine.state.lastClaim == .notReached)
-        #expect(machine.state.selectedRequirements == 0)
+        #expect(machine.summary == .noRequirements)
+        #expect(machine.lastClaim == .notReached)
+        #expect(machine.selectedRequirements == 0)
         try machine.send(.finish)
-        var wrong = machine.state
+        var wrong = machine
         #expect(try machine.satisfies(.firstFindingIsSelectedInNameOrder))
         #expect(try machine.snapshot.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
         wrong.firstViolation = 1

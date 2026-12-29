@@ -19,7 +19,7 @@ struct StructEnablednessTests {
         try machine.send(.raise(to: 2))
         #expect(try machine.enabledActions() == [.next])
         try machine.send(.next)
-        #expect(machine.state.value == 3)
+        #expect(machine.value == 3)
         #expect(try machine.enabledActions().isEmpty)
 
         let text = try checkedScenario(scenario, in: "StructEnablednessFixtures.swift").tlaBundle.tla

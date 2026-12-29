@@ -17,7 +17,7 @@ struct EnabledStateViewTests {
         var changed = original
         try changed.step(.consume)
         let used = changed.snapshot
-        #expect(start.state.ready && !used.state.ready)
+        #expect(start.ready && !used.state.ready)
         #expect(try original.isEnabled(.consume))
         #expect(try !changed.isEnabled(.consume))
 

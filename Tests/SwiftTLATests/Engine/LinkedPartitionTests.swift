@@ -126,13 +126,13 @@ struct LinkedPartitionTests {
 
         var machine = try LinkedPartition.makeMachine(configuration: configuration)
         var rounds = Rounds()
-        while !machine.state.done {
+        while !machine.done {
             try #require(rounds.steps < configuration.stepBound)
-            let before = machine.state
+            let before = machine
             let successors = try machine.successors()
             try #require(successors.count == 1)
             let taken = try #require(successors.first)
-            let after = taken.machine.state
+            let after = taken.machine
             rounds.steps += 1
             switch taken.action {
             case .Terminating:
@@ -170,7 +170,7 @@ struct LinkedPartitionTests {
             #expect(try machine.violatedInvariants(checking: [.stable, .phaseMatchesRows], atLevel: rounds.steps).isEmpty)
         }
 
-        #expect(machine.state.blocks == generated.blocks)
+        #expect(machine.blocks == generated.blocks)
         let terminal = try machine.successors()
         #expect(terminal.map(\.action) == [.Terminating])
         #expect(terminal.first?.machine.snapshot == machine.snapshot)

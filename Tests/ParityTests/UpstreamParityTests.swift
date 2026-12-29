@@ -78,14 +78,14 @@ struct UpstreamParityTests {
                     var next = machine
                     guard let successor = successors.first else {
                         #expect { try next.send(action) } throws: { isRefusal($0) }
-                        #expect(next.state == machine.state)
+                        #expect(next.state == machine)
                         continue
                     }
                     try #require(successors.count == 1)
                     let transitionBefore = next.state
                     try next.send(action)
-                    #expect(transitionBefore == machine.state)
-                    #expect(next.state == successor.state)
+                    #expect(transitionBefore == machine)
+                    #expect(next.state == successor)
                     edges.insert(Edge(source: machine.snapshot, action: action, target: next.snapshot))
                     pending.append(next)
                 }
@@ -142,7 +142,7 @@ struct UpstreamParityTests {
                     case 1:
                         let transitionBefore = sent.state
                         try sent.send(action)
-                        #expect(transitionBefore == machine.state)
+                        #expect(transitionBefore == machine)
                         #expect(sent.state == candidates[0].state)
                         #expect(sent.snapshot == candidates[0].snapshot)
                     default:

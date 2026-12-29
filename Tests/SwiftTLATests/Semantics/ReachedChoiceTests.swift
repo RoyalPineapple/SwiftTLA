@@ -10,7 +10,7 @@ struct ReachedChoiceTests {
         for (ready, choices, expected) in [(false, [], [2]), (true, [], []), (true, [false, true], [1, 2])] {
             var machine = try ReachedChoiceModel.makeMachine(configuration: .init(allowsPreparation: ready))
             if ready { try machine.send(.prepare(populated: !choices.isEmpty)) }
-            try #require(machine.state.ready == ready && machine.state.choices == choices)
+            try #require(machine.ready == ready && machine.choices == choices)
             let successors = try machine.successors(for: .step)
             #expect(successors.map(\.state.count).sorted() == expected)
             #expect(successors.allSatisfy { $0.state.ready == ready && $0.state.choices == choices })
@@ -66,7 +66,7 @@ struct ReachedChoiceTests {
     ) throws -> ChainedChoiceModel {
         var machine = try ChainedChoiceModel.makeMachine()
         try machine.send(.prepare(prefer: preferred, input: divisor, firstSize: first.count, populateSecond: !second.isEmpty))
-        let state = machine.state
+        let state = machine
         try #require(state.preferred == preferred && state.divisor == divisor && state.first == first && state.second == second)
         return machine
     }
@@ -78,7 +78,7 @@ extension ReachedChoiceTests {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try ChainedChoiceModel.makeMachine()
             _ = try machine.send(.prepare(prefer: false, input: 0, firstSize: 0, populateSecond: false))
-            guard !machine.state.preferred, machine.state.divisor == 0, machine.state.first.isEmpty else { return }
+            guard !machine.preferred, machine.divisor == 0, machine.first.isEmpty else { return }
             try atTrap { try machine.successors(for: .step) }
         })
     }

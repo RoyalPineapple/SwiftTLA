@@ -71,13 +71,13 @@ struct SystemFollowsSchedulingModelTests {
         throws {
         for (index, answer) in try answers(system).enumerated() {
             let step = index + 1
-            if step <= Spec.wires.count, answer.taken != model.state.accepting.contains(step) {
+            if step <= Spec.wires.count, answer.taken != model.accepting.contains(step) {
                 try model.step(answer.taken ? .accept(wire: step) : .refuse(wire: step))
             }
-            if step > Spec.wires.count, answer.taken != model.state.ready.contains(step) {
+            if step > Spec.wires.count, answer.taken != model.ready.contains(step) {
                 try model.step(answer.taken ? .enable(step: step) : .disable(step: step))
             }
-            if answer.reply != model.state.replies[index] {
+            if answer.reply != model.replies[index] {
                 try model.step(.answer(step: step, sending: answer.reply))
             }
         }
@@ -166,9 +166,9 @@ struct SystemFollowsSchedulingModelTests {
                     made += outcome.requests
                 }
                 try model.step(.pick)
-                #expect(model.state.ran == next.number)
-                #expect(model.state.order == run.order)
-                #expect(model.state.length == system.snapshot.queues.map(\.pending.count))
+                #expect(model.ran == next.number)
+                #expect(model.order == run.order)
+                #expect(model.length == system.snapshot.queues.map(\.pending.count))
                 picked.append(next.number)
                 try #require(picked.count < 100, "the system does not become quiet")
             }

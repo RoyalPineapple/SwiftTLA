@@ -37,11 +37,11 @@ struct PendingTurnTests {
     func loneWaitReturnsFromSend() throws {
         var machine = try PendingLoneWait.makeMachine()
         try machine.send(.poke)
-        #expect(machine.state.pokes == 1)
+        #expect(machine.pokes == 1)
         try machine.send(.unlock)
         try machine.send(.poke)
-        #expect(machine.state.pokes == 2)
-        #expect(machine.state.open)
+        #expect(machine.pokes == 2)
+        #expect(machine.open)
     }
 
     @Test("step refuses a lone waiting turn, as the checker has no successor for it")

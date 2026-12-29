@@ -122,18 +122,18 @@ struct PublicDispatchAgreementTests {
             [.init(action: .choose, receipt: 6), .init(action: .choose, receipt: 8),
              .init(action: .chooseExplicitly(branch: 1), receipt: 6), .init(action: .chooseExplicitly(branch: 2), receipt: 8)]
         ]
-        #expect(starts.map(\.state.mode).sorted() == [0, 1, 2, 3])
+        #expect(starts.map(\.mode).sorted() == [0, 1, 2, 3])
         #expect(graph.states.count == 8)
         #expect(graph.edgeCount == 10)
         for start in starts {
-            let expected = expectations[start.state.mode]
+            let expected = expectations[start.mode]
             let actual = graph.transitions[start.snapshot, default: []]
             // Mode 2 has two distinct choices of choose with the same receipt.
             let choices = actual.filter { $0.action == .choose }
-            #expect(choices.count == [0, 1, 2, 2][start.state.mode])
-            #expect(actual.count == expected.count + (start.state.mode == 2 ? 1 : 0))
-            #expect(Set(actual.map { Edge(action: $0.action, receipt: $0.target.state.receipt) }) == expected)
-            #expect(actual.allSatisfy { $0.target.state.mode == start.state.mode && $0.target.state.unchanged == 17 })
+            #expect(choices.count == [0, 1, 2, 2][start.mode])
+            #expect(actual.count == expected.count + (start.mode == 2 ? 1 : 0))
+            #expect(Set(actual.map { Edge(action: $0.action, receipt: $0.target.receipt) }) == expected)
+            #expect(actual.allSatisfy { $0.target.mode == start.mode && $0.target.unchanged == 17 })
         }
     }
 

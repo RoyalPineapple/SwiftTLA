@@ -11,7 +11,7 @@ struct SupersededAssignmentTests {
     @Test("A superseded assignment keeps only its last write, and earlier writes to other fields stand")
     func supersededOverflowRollsBack() throws {
         let starts = try Model.Subject.initialMachines()
-        #expect(starts.map(\.state.limit).sorted() == [Int.max - 1, Int.max])
+        #expect(starts.map(\.limit).sorted() == [Int.max - 1, Int.max])
         let success = try #require(starts.first { $0.state.limit == Int.max - 1 })
         let failure = try #require(starts.first { $0.state.limit == Int.max })
         #expect(success.state == Model(count: 0, note: 0, flagged: false, limit: Int.max - 1))

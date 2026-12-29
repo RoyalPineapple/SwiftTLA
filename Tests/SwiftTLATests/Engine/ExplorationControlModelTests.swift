@@ -42,7 +42,7 @@ struct ExplorationControlModelTests {
     func rejectsOpenFault() throws {
         let configuration = Control.Configuration(budget: 1)
         let machine = try Control.Subject.makeMachine(configuration: configuration)
-        var corrupted = machine.state
+        var corrupted = machine
         corrupted.outcome = .evaluationFailure
         let changed = Control.Subject._machineForRefinement(corrupted, configuration: configuration)
         #expect(try changed.violatedInvariants(checking: [.failureClosesTheSearch], atLevel: 1) == [.failureClosesTheSearch])
@@ -72,7 +72,7 @@ struct ExplorationControlModelTests {
         let configuration = Control.Configuration(budget: 2)
         var machine = try Control.Subject.makeMachine(configuration: configuration)
         try machine.step(.admitInitial)
-        var premature = machine.state
+        var premature = machine
         premature.phase = .done
         premature.outcome = .stateLimit
         let budget = Control.Subject._machineForRefinement(premature, configuration: configuration)
@@ -81,7 +81,7 @@ struct ExplorationControlModelTests {
         try machine.step(.finishAdmission)
         try machine.step(.startLayer)
         try machine.step(.takeSource)
-        var wrongSource = machine.state
+        var wrongSource = machine
         wrongSource.layerStart = wrongSource.head
         let layer = Control.Subject._machineForRefinement(wrongSource, configuration: configuration)
         #expect(try layer.violatedInvariants(checking: [.visitingOnlyWhileExpanding], atLevel: 1) == [.visitingOnlyWhileExpanding])

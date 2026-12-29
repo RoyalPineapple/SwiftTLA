@@ -17,8 +17,8 @@ import UpstreamParity
         for lhs in 1...2 {
             for rhs in 3...4 {
                 let machine = try CartesianInitialSelection.makeMachine(.init(left: lhs, right: rhs))
-                #expect(machine.state.left == lhs)
-                #expect(machine.state.right == rhs)
+                #expect(machine.left == lhs)
+                #expect(machine.right == rhs)
             }
         }
         // With no selection, the machine starts from one of the initial states.
@@ -95,18 +95,18 @@ import UpstreamParity
         #expect(duplicate.state.count == 1)
 
         var machine = try HiddenControlAlternatives.makeMachine()
-        let before = machine.state
+        let before = machine
         let successors = try machine.successors()
         #expect(successors.count == 2)
         #expect(successors.allSatisfy { $0.action == .select })
         #expect(Set(successors.map { $0.machine.snapshot }).count == 2)
-        #expect(Set(successors.map { $0.machine.state.count }) == [0])
+        #expect(Set(successors.map { $0.machine.count }) == [0])
         #expect(try machine.enabledActions() == [.select])
         do {
             try machine._step(.select)
             Issue.record("Public equality must not merge distinct hidden control states")
         } catch GeneratedMachineError.ambiguousAction {}
-        #expect(machine.state == before)
+        #expect(machine == before)
         #expect(try machine.enabledActions() == [.select])
     }
 
@@ -120,7 +120,7 @@ import UpstreamParity
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4)
         #expect(graph.transitions.count == 4)
         #expect(graph.transitions[initial.snapshot]?.count == 3)
-        #expect(Set(graph.transitions[initial.snapshot, default: []].map { $0.target.state.y }) == [2, 3, 4])
+        #expect(Set(graph.transitions[initial.snapshot, default: []].map { $0.target.y }) == [2, 3, 4])
     }
 
     @Test("Generated addition uses checked Swift execution and a matching TLA failure rule")
@@ -152,7 +152,7 @@ import UpstreamParity
         var successful = try CheckedSubtractionOverflow.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.step(.advance)
-        #expect(transitionBefore.count == 3 && successful.state.count == 4)
+        #expect(transitionBefore.count == 3 && successful.count == 4)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
@@ -169,7 +169,7 @@ import UpstreamParity
         var successful = try CheckedMultiplicationOverflow.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.step(.advance)
-        #expect(transitionBefore.count == 3 && successful.state.count == 6)
+        #expect(transitionBefore.count == 3 && successful.count == 6)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
@@ -183,7 +183,7 @@ import UpstreamParity
         var successful = try CheckedNestedNegation.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
         try successful.step(.advance)
-        #expect(transitionBefore.count == 3 && successful.state.count == -2)
+        #expect(transitionBefore.count == 3 && successful.count == -2)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
@@ -217,7 +217,7 @@ import UpstreamParity
     func arithmeticAboveTLCIntegerRange() throws {
         var machine = try CheckedExecutionBeyondTLCIntegerRange.makeMachine()
         try machine.step(.advance)
-        #expect(machine.state.count == 2_147_483_648)
+        #expect(machine.count == 2_147_483_648)
     }
 
     @Test("evidence callback errors do not become model evaluation failures")
@@ -240,7 +240,7 @@ import UpstreamParity
         var machine = try ReachableInvariantFailure.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.step(.advance)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
         #expect(try machine.violatedInvariants(atLevel: 2) == [.Zero])
     }
 }
@@ -310,7 +310,7 @@ extension NativeExecutionBoundaryTests {
     func additionOverflowStopsOnSend() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedExecutionOverflow.makeMachine()
-            guard machine.state.count == .max else { return }
+            guard machine.count == .max else { return }
             try atTrap { try machine.step(.advance) }
         })
     }
@@ -319,7 +319,7 @@ extension NativeExecutionBoundaryTests {
     func additionOverflowStopsDuringChecking() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let machine = try CheckedExecutionOverflow.makeMachine()
-            guard machine.state.count == .max else { return }
+            guard machine.count == .max else { return }
             try atTrap {
                 try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
                     checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
@@ -331,12 +331,12 @@ extension NativeExecutionBoundaryTests {
     func subtractionOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedSubtractionOverflow.makeMachine(.init(count: Int.max))
-            guard machine.state.count == .max else { return }
+            guard machine.count == .max else { return }
             try atTrap { try machine.step(.advance) }
         })
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedSubtractionUnderflow.makeMachine()
-            guard machine.state.count == -Int.max else { return }
+            guard machine.count == -Int.max else { return }
             try atTrap { try machine.step(.advance) }
         })
     }
@@ -345,7 +345,7 @@ extension NativeExecutionBoundaryTests {
     func negationOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try CheckedNestedNegation.makeMachine(.init(count: -Int.max))
-            guard machine.state.count == -Int.max else { return }
+            guard machine.count == -Int.max else { return }
             try atTrap { try machine.step(.advance) }
         })
     }

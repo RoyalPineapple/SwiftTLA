@@ -172,7 +172,7 @@ struct GuardedStepExecutionTests {
                         return
                     }
                     let index = try #require(remaining.firstIndex {
-                        $0.action == action && (pick == nil || $0.machine.state.value == pick)
+                        $0.action == action && (pick == nil || $0.machine.value == pick)
                     })
                     let target = remaining.remove(at: index).machine
                     #expect(try identity == target.formalProjection(of: target.snapshot))
@@ -227,12 +227,12 @@ struct GuardedStepExecutionTests {
     func prioritizedBranches() throws {
         for var machine in try PrioritizedStep.initialMachines() {
             let before = machine.snapshot
-            if machine.state.input == 3 {
+            if machine.input == 3 {
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "input != 3 does not hold")) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
                 try machine.step(.select)
-                #expect(machine.state.value == (machine.state.input == 0 ? 10 : 20))
+                #expect(machine.value == (machine.input == 0 ? 10 : 20))
             }
         }
     }
@@ -257,7 +257,7 @@ struct GuardedStepExecutionTests {
                 continue
             }
             try machine.step(enter)
-            #expect(machine.state.value == 1)
+            #expect(machine.value == 1)
             let projection = try machine.formalProjection(of: machine.snapshot)
             let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             let current = TLAValue.string(node.rawValue)
@@ -273,13 +273,13 @@ struct GuardedStepExecutionTests {
             }
             #expect(try machine.violatedInvariants(atLevel: 2).isEmpty)
             try machine.step(prepare)
-            #expect(machine.state.value == (bodyReady == 1 ? 3 : 1))
+            #expect(machine.value == (bodyReady == 1 ? 3 : 1))
             if bodyReady == 1 {
                 #expect(try machine.isEnabled(prepare))
                 #expect(try !machine.isEnabled(body))
                 #expect(try machine.violatedInvariants(atLevel: 3).isEmpty)
                 try machine.step(prepare)
-                #expect(machine.state.value == 3)
+                #expect(machine.value == 3)
             }
             #expect(try !machine.isEnabled(prepare))
             let before = machine.snapshot
@@ -366,9 +366,9 @@ struct GuardedStepExecutionTests {
         for var successor in successors {
             #expect(try !successor.isEnabled(.choose))
             #expect(try successor.isEnabled(.finish))
-            let state = successor.state
+            let state = successor
             try successor.step(.finish)
-            #expect(successor.state == state)
+            #expect(successor == state)
             #expect(try successor.isEnabled(.Terminating))
         }
     }
@@ -378,7 +378,7 @@ struct GuardedStepExecutionTests {
         var successful = try CheckedGuardOverflow.makeMachine(.init(count: 1))
         let transitionBefore = successful.state
         try successful.step(.advance)
-        #expect(transitionBefore.count == 1 && successful.state.count == 0)
+        #expect(transitionBefore.count == 1 && successful.count == 0)
 
         let rendered = try CheckedTurn(machine: CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
         // TypeOK is always selected beside the evaluation check.
@@ -395,7 +395,7 @@ extension GuardedStepExecutionTests {
     func guardOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let machine = try CheckedGuardOverflow.makeMachine(.init(count: Int.max))
-            guard machine.state.count == .max else { return }
+            guard machine.count == .max else { return }
             try atTrap { try machine.successors(for: .advance) }
         })
     }

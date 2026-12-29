@@ -13,7 +13,7 @@ struct PetersonCorpusExecutionTests {
             try machine.step(.raiseInterestFlag(process: process))
             try machine.step(.giveOtherProcessPriority(process: process))
         }
-        #expect(machine.state.turn == 1)
+        #expect(machine.turn == 1)
         #expect(try machine.isEnabled(.awaitPermissionToEnter(process: 1)))
         #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: 2)))
         try machine.step(.awaitPermissionToEnter(process: 1))

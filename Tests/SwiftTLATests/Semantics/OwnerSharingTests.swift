@@ -69,7 +69,7 @@ struct OwnerSharingTests {
     func firstFailure() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             let start = try CompetingCharges.makeMachine()
-            guard start.state.largest == .max, start.state.divisor == 0 else { return }
+            guard start.largest == .max, start.divisor == 0 else { return }
             try atTrap { try start.successors() }
         })
     }

@@ -36,8 +36,8 @@ struct SequentialRunToCompletionTests {
         let checked = try #require(successors.first)
         try sent.step(.advance)
         #expect(checked.snapshot == sent.snapshot)
-        #expect(sent.state.items == (input.count == 2 ? [3, 5] : [1, 4]))
-        #expect(sent.state.observed == (input.count == 2 ? 3 : 5))
+        #expect(sent.items == (input.count == 2 ? [3, 5] : [1, 4]))
+        #expect(sent.observed == (input.count == 2 ? 3 : 5))
     }
 
     @Test("a sum over the configured input run to completion equals stepping with send and equals plain Swift",
@@ -79,7 +79,7 @@ struct SequentialRunToCompletionTests {
         for _ in 0..<64 {
             var machine = start
             _ = try machine.runToCompletion(maximumSteps: 10)
-            ends.insert(machine.state.value)
+            ends.insert(machine.value)
         }
         #expect(ends == arms)
     }
@@ -95,8 +95,8 @@ struct SequentialRunToCompletionTests {
         for _ in 0..<64 {
             var machine = start
             _ = try machine.runToCompletion(maximumSteps: 10)
-            #expect(members.contains(machine.state.value))
-            ends.insert(machine.state.value)
+            #expect(members.contains(machine.value))
+            ends.insert(machine.value)
         }
         #expect(ends == members)
     }
@@ -109,7 +109,7 @@ struct SequentialRunToCompletionTests {
         #expect(throws: RunToCompletionError.deadlock(location: "wait")) {
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(machine.snapshot == stepped.snapshot)
         #expect(try stepped.enabledActions().isEmpty)
     }
@@ -200,7 +200,7 @@ struct SequentialRunToCompletionTests {
     func writesInOwnBuffer() throws {
         typealias Machine = SequentialElementWrites
         func address(_ machine: Machine) -> UnsafeRawPointer? {
-            machine.state.items.withUnsafeBufferPointer { $0.baseAddress.map(UnsafeRawPointer.init) }
+            machine.items.withUnsafeBufferPointer { $0.baseAddress.map(UnsafeRawPointer.init) }
         }
         var machine = try Machine.makeMachine(configuration: .init(size: 8))
         let start = address(machine)
@@ -211,11 +211,11 @@ struct SequentialRunToCompletionTests {
                 _ = try machine.runToCompletion(maximumSteps: 1)
             }
             #expect(address(machine) == start)
-            #expect(Array(machine.state.items.prefix(written)) == Array(1...written))
+            #expect(Array(machine.items.prefix(written)) == Array(1...written))
         }
         // The step that leaves the loop, then the end.
         #expect(try machine.runToCompletion(maximumSteps: 2) == 1)
-        #expect(machine.state.items == Array(1...8))
+        #expect(machine.items == Array(1...8))
         #expect(address(machine) == start)
 
         let report = try compiledFixture(SequentialElementWrites.self, in: fixtures).executionReport
@@ -230,8 +230,8 @@ struct SequentialRunToCompletionTests {
         #expect(throws: RunToCompletionError.deadlock(location: "stall")) {
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
-        #expect(machine.state.items == [1])
-        #expect(machine.state.value == 1)
+        #expect(machine.items == [1])
+        #expect(machine.value == 1)
         #expect(machine.snapshot == stepped.snapshot)
 
         let report = try compiledFixture(SequentialLateRefusal.self, in: fixtures).executionReport
@@ -251,21 +251,21 @@ struct SequentialRunToCompletionTests {
         var stepped = start
         var run = start
         try stepped.step(.prime)
-        #expect(stepped.state.value == 2)
+        #expect(stepped.value == 2)
         #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 1, location: "DeliverValue")) {
             _ = try run.runToCompletion(maximumSteps: 1)
         }
         #expect(run.snapshot == stepped.snapshot)
 
         try stepped.step(.publish)
-        #expect(stepped.state.value == 5)
+        #expect(stepped.value == 5)
         #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 1, location: "CloseValue")) {
             _ = try run.runToCompletion(maximumSteps: 1)
         }
         #expect(run.snapshot == stepped.snapshot)
 
         try stepped.step(.seal)
-        #expect(stepped.state.value == 10)
+        #expect(stepped.value == 10)
         #expect(try run.runToCompletion(maximumSteps: 1) == 1)
         #expect(run.snapshot == stepped.snapshot)
     }
@@ -307,13 +307,13 @@ extension SequentialRunToCompletionTests {
     func overflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try SequentialDoubling.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
-            guard machine.state.rounds == 0, machine.state.value == 1 << 61 else { return }
+            guard machine.rounds == 0, machine.value == 1 << 61 else { return }
             try atTrap { try machine.runToCompletion(maximumSteps: 10) }
         })
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try SequentialDoubling.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
             _ = try machine.step(.grow)
-            guard machine.state.rounds == 1, machine.state.value == 1 << 62 else { return }
+            guard machine.rounds == 1, machine.value == 1 << 62 else { return }
             try atTrap { try machine.step(.grow) }
         })
     }

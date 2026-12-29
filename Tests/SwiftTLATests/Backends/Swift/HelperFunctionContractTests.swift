@@ -29,17 +29,17 @@ struct HelperFunctionContractTests {
     func machineAgreesWithTheSwiftHelpers() throws {
         var machine = try Warehouse.Subject.makeMachine()
         try machine.send(.audit)
-        #expect(machine.state.counted == 12)
-        #expect(machine.state.counted == Warehouse.digits(machine.state.shelves))
+        #expect(machine.counted == 12)
+        #expect(machine.counted == Warehouse.digits(machine.shelves))
         try machine.send(.restock)
-        #expect(machine.state.shelves == [2, 2])
+        #expect(machine.shelves == [2, 2])
         // The guard reads `total(shelves) { level in level } < 4`, and the shelves now hold four items.
-        #expect(Warehouse.total(machine.state.shelves) { $0 } == 4)
+        #expect(Warehouse.total(machine.shelves) { $0 } == 4)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Self.total(shelves) { level in level } < 4 does not hold")) { try machine.send(.restock) }
         try machine.send(.ship)
         try machine.send(.audit)
-        #expect(machine.state.counted == 12)
-        #expect(machine.state.shipped == 1)
+        #expect(machine.counted == 12)
+        #expect(machine.shipped == 1)
     }
 
     /// The states are a shelf level and a shipment count (eleven pairs), and the last audit: none (eleven), at
@@ -85,7 +85,7 @@ struct HelperFunctionContractTests {
         #expect(definition.contains("inferred[index + 1 + 1]"))
         var machine = try HelperArrayLocals.makeMachine()
         try machine.send(.record)
-        #expect(machine.state.stage == 3)
+        #expect(machine.stage == 3)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
     }
 

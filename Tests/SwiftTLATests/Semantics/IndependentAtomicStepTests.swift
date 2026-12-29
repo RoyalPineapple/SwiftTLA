@@ -140,12 +140,12 @@ struct IndependentAtomicStepTests {
         #expect(!machine.isEnabled(.reset))
         #expect(!machine.isEnabled(.blocked))
         try machine.send(.advance)
-        #expect(machine.state.value == 1 && machine.state.copied == 1)
+        #expect(machine.value == 1 && machine.copied == 1)
         try machine.send(.advance)
-        #expect(machine.state.value == 2 && machine.state.copied == 2)
+        #expect(machine.value == 2 && machine.copied == 2)
         #expect(!machine.isEnabled(.advance))
         try machine.send(.reset)
-        #expect(machine.state.value == 0 && machine.state.copied == 0)
+        #expect(machine.value == 0 && machine.copied == 0)
     }
 
     @Test("native exploration retains all choices, guards, and compiler-owned assertions")

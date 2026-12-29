@@ -22,7 +22,7 @@ struct BehavioralMutationTests {
             var machine = try HourClockModel.makeMachine(.init(hr: 12))
             try machine.step(.tick)
             let inRange = try machine.violatedInvariants(checking: [.HCini], atLevel: 1).isEmpty
-            print("\(machine.state.hr),\(inRange)")
+            print("\(machine.hr),\(inRange)")
             """#)
         #expect(observation == (mutated ? "2,true" : "1,true"))
     }
@@ -130,7 +130,7 @@ struct BehavioralMutationTests {
             guard case .string(let position)? = try machine.formalProjection(of: machine.snapshot).value(for: key) else {
                 preconditionFailure("Missing process position")
             }
-            print("\(machine.state.marker),\(position)")
+            print("\(machine.marker),\(position)")
             """#)
         #expect(observation == (mutated ? "1,cleanup" : "1,finish"))
     }

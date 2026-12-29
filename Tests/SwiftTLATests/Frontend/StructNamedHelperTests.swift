@@ -10,7 +10,7 @@ struct StructNamedHelperTests {
     func capturesInput() throws {
         var machine = try NamedStateHelperCounter.makeMachine()
         try machine.send(.run)
-        #expect(machine.state == .init(input: 7, output: 5, toggled: true))
+        #expect(machine == .init(input: 7, output: 5, toggled: true))
 
         let scenario = CheckRequest<NamedStateHelperCounter>("Named", checking: [])
         let source = try checkedScenario(scenario, in: "StructNamedHelperFixtures.swift").tlaBundle.root.tla

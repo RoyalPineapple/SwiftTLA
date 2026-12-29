@@ -14,7 +14,7 @@ struct NestedActorConcurrencyTests {
         var machine = try NestedComposedCounter.makeMachine()
         let actor = try await NestedComposedCounter.Actor()
 
-        let expectedBefore = machine.state
+        let expectedBefore = machine
         #expect(actorLabel == .advance)
         #expect(expectedBefore.count == 0)
 
@@ -24,7 +24,7 @@ struct NestedActorConcurrencyTests {
         let actedAfter = await actor.state
 
         #expect(actedBefore == expectedBefore)
-        #expect(actedAfter == machine.state)
+        #expect(actedAfter == machine)
         #expect((await actor.state).count == 1)
     }
 

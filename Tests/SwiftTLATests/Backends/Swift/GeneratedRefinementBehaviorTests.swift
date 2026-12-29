@@ -21,8 +21,8 @@ struct GeneratedRefinementBehaviorTests {
     func retainsAbstractModelValues() throws {
         let configuration = ArrayValueMachine.Configuration(input: [])
         let initial = try #require(try ArrayValueMachine.initialMachines(configuration: configuration).first)
-        #expect(initial.state.row.isEmpty)
-        #expect(initial.state.choices == [.one, .two, .one])
+        #expect(initial.row.isEmpty)
+        #expect(initial.choices == [.one, .two, .one])
         let first = try #require(try ArrayValueMachine.scenarios().first)
         let target = try checkedScenario(first, in: "ArrayValueFixtures.swift").tlaBundle
         try #require(target.cfg.contains("CONSTANT one = one\n"))

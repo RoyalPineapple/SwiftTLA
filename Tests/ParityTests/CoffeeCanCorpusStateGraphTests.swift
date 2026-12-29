@@ -28,10 +28,10 @@ struct CoffeeCanCorpusStateGraphTests {
                 var next = machine
                 let transitionBefore = next.state
                 try next.send(action)
-                #expect(transitionBefore == machine.state)
+                #expect(transitionBefore == machine)
                 #expect(checked.contains { $0.action == action && $0.target == next.snapshot })
-                let before = machine.state.can
-                let after = next.state.can
+                let before = machine.can
+                let after = next.can
                 #expect(before.white % 2 == after.white % 2)
                 if action == .termination {
                     #expect(before.black + before.white == 1)

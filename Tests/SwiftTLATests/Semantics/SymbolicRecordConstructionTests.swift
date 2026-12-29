@@ -25,7 +25,7 @@ struct SymbolicRecordConstructionTests {
         let initials = try RecordActionParameterModel.initialMachines()
         #expect(initials.count == 1)
         let machine = try #require(initials.first)
-        #expect(machine.state.packet.count == 0 && !machine.state.packet.ready)
+        #expect(machine.packet.count == 0 && !machine.packet.ready)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
             try RecordActionParameterModel.makeMachine(.init(packet: .init(count: 3, ready: false)))
         }
@@ -64,7 +64,7 @@ struct SymbolicRecordConstructionTests {
         ]))
         let successors = try machine.successors()
         #expect(successors.count == 5)
-        #expect(successors.map { $0.machine.state.packet.count }.sorted() == [1, 1, 1, 2, 2])
+        #expect(successors.map { $0.machine.packet.count }.sorted() == [1, 1, 1, 2, 2])
         #expect(try machine.successors(for: .matching).map { $0.state.packet.count } == [1])
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.transitions.keys.map { $0.state.packet.count }.sorted() == [0, 1, 2])
@@ -76,12 +76,12 @@ struct SymbolicRecordConstructionTests {
             ]))
             for edge in edges {
                 if edge.action == .matching {
-                    #expect(edge.target.state.packet.count == 1)
+                    #expect(edge.target.packet.count == 1)
                 } else {
                     #expect(try machine.formalCall(for: edge.action).arguments ==
-                        [.record(["count": .int(edge.target.state.packet.count), "ready": .bool(false)])])
+                        [.record(["count": .int(edge.target.packet.count), "ready": .bool(false)])])
                 }
-                #expect(!edge.target.state.packet.ready)
+                #expect(!edge.target.packet.ready)
             }
         }
 
@@ -122,11 +122,11 @@ struct SymbolicRecordConstructionTests {
     func executesTypedRecords() throws {
         let scenario = try #require(try SymbolicRecordConstructionModel.scenarios().first)
         var machine = try #require(try scenario.initialMachines().first)
-        #expect(machine.state.packet.payload.value == 2 && !machine.state.packet.ready)
+        #expect(machine.packet.payload.value == 2 && !machine.packet.ready)
         try machine.send(.advance)
-        #expect(machine.state.packet.payload.value == 3 && machine.state.packet.ready)
+        #expect(machine.packet.payload.value == 3 && machine.packet.ready)
         try machine.send(.advance)
-        #expect(machine.state.packet.payload.value == 4 && machine.state.packet.ready)
+        #expect(machine.packet.payload.value == 4 && machine.packet.ready)
         #expect(try !machine.isEnabled(.advance))
         let graph = try scenario.explore(maximumStates: 10)
         #expect(graph.transitions.count == 3)

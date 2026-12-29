@@ -21,7 +21,7 @@ final class Camera {
         callbacks.camera = self
     }
 
-    var phase: CameraWorkflow.Phase { workflow.machine.state.phase }
+    var phase: CameraWorkflow.Phase { workflow.machine.phase }
     func isEnabled(_ action: CameraWorkflow.Action) -> Bool { (try? workflow.machine.isEnabled(action)) == true }
     func send(_ action: CameraWorkflow.Action) throws { try workflow.send(action) }
 }

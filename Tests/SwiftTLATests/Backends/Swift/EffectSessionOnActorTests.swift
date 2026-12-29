@@ -110,7 +110,7 @@ struct EffectSessionOnActorTests {
 
         let log = DeliveryLog()
         let session = machine.connect { command, _ in log.record(command) }
-        log.readStage = { session.machine.state.stage }
+        log.readStage = { session.machine.stage }
         try session.send(.reply)
 
         // `record` traps when it does not run on the main actor.

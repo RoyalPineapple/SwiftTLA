@@ -45,7 +45,7 @@ struct ConstantProjectionRefinementTests {
         let before = concrete.snapshot
         try concrete.send(.advance)
         let after = concrete.snapshot
-        #expect(before.state.stage == 0 && after.state.stage == 1)
+        #expect(before.state.stage == 0 && after.stage == 1)
         #expect(try !concrete.isEnabled(.advance))
         let retained = try #require(graph.transitions[before]?.first)
         #expect(graph.transitions[before]?.count == 1)

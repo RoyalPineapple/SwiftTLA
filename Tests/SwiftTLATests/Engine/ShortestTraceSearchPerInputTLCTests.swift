@@ -45,7 +45,7 @@ struct ShortestTraceSearchPerInputTLCTests {
         let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         try #require(steps < configuration.stepBound)
         try #require(try machine.enabledActions() == [.Terminating])
-        let final = machine.state
+        let final = machine
         #expect(final.found == !input.trace.isEmpty)
         #expect(final.trace == input.trace)
         #expect(final.traceEdges == input.traceEdges)

@@ -23,7 +23,7 @@ struct LibraryDeclarationTests {
     func linkedFunctionPreservesCheckedArithmetic() throws {
         var machine = try LibraryCounterModel.Subject.makeMachine()
         try machine.send(.advance)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 
     /// Reuse the Swift bodies supplied by the macro plugin, including an alternate
@@ -84,9 +84,9 @@ struct LibraryDeclarationTests {
         #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
 
         var machine = try Model.Subject.makeMachine(configuration: configuration)
-        #expect(machine.state.count == 0)
+        #expect(machine.count == 0)
         try machine.send(.advance)
-        #expect(machine.state.count == 4)
+        #expect(machine.count == 4)
         let selected = try original.bundle(configuration)
         #expect(selected == (try original.bundle(parameters: configuration.formalParameters())))
         try selected.validateDeclaredClosure()
@@ -152,9 +152,9 @@ struct LibraryDeclarationTests {
     @Test("The nested library definitions precede their direct and transitive consumers")
     func nestedLibraryInstancePrecedesConsumers() throws {
         var machine = try NestedLibraryModel.Subject.makeMachine()
-        #expect(!machine.state.flag)
+        #expect(!machine.flag)
         try machine.send(.advance)
-        #expect(machine.state.flag)
+        #expect(machine.flag)
 
         let bundle = try LinkedModel("NestedLibraryModel").bundle()
         try bundle.validateDeclaredClosure()

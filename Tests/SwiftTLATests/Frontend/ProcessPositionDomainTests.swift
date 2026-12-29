@@ -11,7 +11,7 @@ struct ProcessPositionDomainTests {
             try machine.step(.mark(process: id))
             #expect(try Set(machine.violatedInvariants(atLevel: id + 2)) == expected)
         }
-        #expect(machine.state.observed == [0, 1])
+        #expect(machine.observed == [0, 1])
 
         let checked = try CheckedTurn(machine: ProcessPositionDomainFixture.self, in: "ProcessPositionDomainFixtures.swift")
         for name in ["ExactDomain", "SmallerDomain", "OtherKey"] {
@@ -37,7 +37,7 @@ extension ProcessPositionDomainTests {
         ]
         for (index, row) in rows.enumerated() {
             #expect(try machine.enabledActions() == [row.action])
-            #expect(machine.state.value == row.value)
+            #expect(machine.value == row.value)
             #expect(try machine.violatedInvariants(atLevel: index + 1).isEmpty)
             #expect(try machine.matchedReachabilityProperties() == row.goals)
             let projection = try machine.formalProjection(of: machine.snapshot)
@@ -52,7 +52,7 @@ extension ProcessPositionDomainTests {
             }
             try machine.step(row.action)
         }
-        #expect(machine.state.value == 10)
+        #expect(machine.value == 10)
 
         let checked = try CheckedTurn(machine: Machine.self, in: "ProcessPositionDomainFixtures.swift")
         let process = try #require(checked.checked.processes.first)

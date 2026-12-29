@@ -51,7 +51,7 @@ struct GroundedLassoTests {
             }
             try replay.send(action)
             #expect(replay.snapshot == state)
-            #expect(replay.state.phase != before.state.phase)
+            #expect(replay.phase != before.state.phase)
             #expect(try scope.changes?(before, state) == true)
         }
         #expect(replay.snapshot == loopEntry)

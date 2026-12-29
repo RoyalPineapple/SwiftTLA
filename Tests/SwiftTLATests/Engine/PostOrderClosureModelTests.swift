@@ -11,7 +11,7 @@ private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOr
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(successors), roots \(roots)")
     #expect(try machine.enabledActions() == [.Terminating])
-    return machine.state
+    return machine
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
@@ -36,8 +36,8 @@ struct PostOrderClosureModelTests {
         let configuration = PostOrderClosure.Configuration(successors: [[2], [3], [2]], roots: [1])
         var machine = try PostOrderClosure.makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        #expect(machine.state.cycle == [2, 3, 2])
-        var wrong = machine.state
+        #expect(machine.cycle == [2, 3, 2])
+        var wrong = machine
         wrong.cycle = [3, 2, 3]
         let corrupted = try PostOrderClosure._machineForRefinement(
             wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)

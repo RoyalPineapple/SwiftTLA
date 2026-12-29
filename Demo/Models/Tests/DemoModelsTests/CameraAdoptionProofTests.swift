@@ -5,28 +5,28 @@ import XCTest
 final class CameraAdoptionProofTests: XCTestCase {
     func testGeneratedMachineInitializesWithCompleteTypedState() throws {
         let machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-        let state: CameraWorkflow = machine.state
+        let state: CameraWorkflow = machine
 
         XCTAssertEqual(state.phase, .starting)
     }
 
     func testTypedActionReplacesGeneratedState() throws {
         var machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.send(.start)
         try machine.send(.ready)
 
         XCTAssertEqual(transitionBefore.phase, .starting)
-        XCTAssertEqual(machine.state.phase, .live)
+        XCTAssertEqual(machine.phase, .live)
     }
 
     func testRejectedTypedActionPreservesGeneratedState() throws {
         var machine = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
-        let before = machine.state
+        let before = machine
         XCTAssertThrowsError(try machine.send(.record)) { error in
             XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
         }
-        XCTAssertEqual(machine.state, before)
+        XCTAssertEqual(machine, before)
     }
 
     func testCameraSettingsHaveDistinctFormalBindings() throws {
@@ -110,11 +110,11 @@ final class CameraAdoptionProofTests: XCTestCase {
             try machine.send(cancel ? .cancelRecording : .stopRecording)
             try machine.send(.writerFinished(attempt: 1))
             XCTAssertEqual(try machine.describeEffects(arrivingAt: machine.snapshot), cancel ? ["discardClip(attempt: 1)"] : ["keepClip(attempt: 1)"])
-            XCTAssertEqual(machine.state.lastSavedAttempt, 0)
+            XCTAssertEqual(machine.lastSavedAttempt, 0)
             try machine.send(cancel ? .discardCompleted(attempt: 1, outcome: .succeeded)
                 : .saveCompleted(attempt: 1, outcome: .succeeded))
-            XCTAssertEqual(machine.state.phase, .live)
-            XCTAssertEqual(machine.state.lastSavedAttempt, cancel ? 0 : 1)
+            XCTAssertEqual(machine.phase, .live)
+            XCTAssertEqual(machine.lastSavedAttempt, cancel ? 0 : 1)
         }
     }
 
@@ -138,7 +138,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         let writer = Writer()
         let session = try CameraWorkflow.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
             .connect { effect, _ in writer.handle(effect) }
-        writer.phase = { [weak session] in session?.machine.state.phase }
+        writer.phase = { [weak session] in session?.machine.phase }
         // The driver's events arrive after `send` returns, as an application sends them.
         let send = session.send
         try session.send(.start)
@@ -155,8 +155,8 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(writer.stopped, [7])
         XCTAssertEqual(writer.phaseWhenStopped, .cancelling)
         try send(.writerFinished(attempt: 7))
-        XCTAssertEqual(session.machine.state.phase, .discarding)
-        XCTAssertEqual(session.machine.state.currentAttempt, 7)
+        XCTAssertEqual(session.machine.phase, .discarding)
+        XCTAssertEqual(session.machine.currentAttempt, 7)
         XCTAssertEqual(writer.discarded, [7])
 
         let discarding = session.machine.snapshot
@@ -177,7 +177,7 @@ final class CameraAdoptionProofTests: XCTestCase {
             XCTFail("Accepted writer 7 while recording 8")
         } catch GeneratedMachineError.noMatchingSuccessor {}
         XCTAssertEqual(session.machine.snapshot, before)
-        XCTAssertEqual(session.machine.state.currentAttempt, 8)
+        XCTAssertEqual(session.machine.currentAttempt, 8)
         XCTAssertEqual(writer.discarded, [7])
     }
 

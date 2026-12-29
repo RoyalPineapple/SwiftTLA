@@ -13,9 +13,9 @@ struct StandardFoldLibraryTests {
     func checkedFoldOrder() throws {
         var machine = try StandardFoldLibraryModel.makeMachine()
         try machine.send(.fold)
-        #expect(machine.state.total == -35)
+        #expect(machine.total == -35)
         try machine.send(.empty)
-        #expect(machine.state.total == 5)
+        #expect(machine.total == 5)
     }
 
     @Test("Direct Swift uses the same choose, map and combine order")
@@ -94,7 +94,7 @@ struct StandardFoldLibraryTests {
     func preservesLocalFoldShadowing() throws {
         var machine = try LocalFoldShadowModel.makeMachine()
         try machine.send(.fold)
-        #expect(machine.state.total == 6)
+        #expect(machine.total == 6)
 
         let file = testSourceFile("../CheckFixtures/LocalFoldShadowFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
@@ -124,7 +124,7 @@ extension StandardFoldLibraryTests {
     func overflowingFoldStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             var machine = try StandardFoldLibraryModel.makeMachine()
-            guard machine.state.elements == [1, 2, 3] else { return }
+            guard machine.elements == [1, 2, 3] else { return }
             try atTrap { try machine.send(.overflow) }
         })
     }

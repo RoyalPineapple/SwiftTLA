@@ -12,7 +12,7 @@ private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SwiftTL
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound)
     #expect(try machine.enabledActions() == [.Terminating])
-    let state = machine.state
+    let state = machine
     #expect(state.found == (goal.map { state.level[$0] > 0 } ?? false))
     return state
 }

@@ -157,7 +157,7 @@ struct SystemSchedulingModelTests {
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
         #expect(machine.snapshot == initial)
         try machine.send(.input(box: 1, first: 1, second: 2))
-        #expect(machine.state.queueIDs == [[0], [0]])
+        #expect(machine.queueIDs == [[0], [0]])
         #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1).isEmpty)
     }
 
@@ -167,14 +167,14 @@ struct SystemSchedulingModelTests {
         try machine.send(.input(box: 1, first: 1, second: 0))
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
         try machine.send(.input(box: 1, first: 1, second: 0))
-        #expect(machine.state.length == [2, 0])
+        #expect(machine.length == [2, 0])
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 0)))
         // The first message goes first: the queue's window starts at the oldest.
         try machine.send(.accept(wire: 1))
         try machine.send(.pick)
-        #expect(machine.state.ran == 1)
-        #expect(machine.state.removed == [1, 0])
-        #expect(machine.state.sent == [2, 0])
+        #expect(machine.ran == 1)
+        #expect(machine.removed == [1, 0])
+        #expect(machine.sent == [2, 0])
     }
 
     @Test("FIFO preserves both IDs on an exactly full wire, then rejects reordered or wrong removal evidence")
@@ -182,22 +182,22 @@ struct SystemSchedulingModelTests {
         let configuration = Self.twoWires(capacities: [2, 1], processes: 1)
         var machine = try Machine.makeMachine(configuration: configuration)
         try machine.send(.input(box: 1, first: 1, second: 1))
-        #expect(machine.state.queueIDs == [[0, 1], []])
+        #expect(machine.queueIDs == [[0, 1], []])
         #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
         #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1).isEmpty)
 
         // The counters and length alone are unchanged by this mutation. The queue-order claim must detect it.
-        var reordered = machine.state
+        var reordered = machine
         reordered.queueIDs[0].swapAt(0, 1)
         let wrongQueue = Machine._machineForRefinement(reordered, configuration: configuration)
         #expect(try wrongQueue.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1) == [.firstInFirstOut])
 
         try machine.send(.accept(wire: 1))
         try machine.send(.pick)
-        #expect(machine.state.queueIDs == [[1], []])
-        #expect(machine.state.lastRemoved == 0)
+        #expect(machine.queueIDs == [[1], []])
+        #expect(machine.lastRemoved == 0)
         #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
-        var wrong = machine.state
+        var wrong = machine
         wrong.lastRemoved = 1
         let wrongRemoval = Machine._machineForRefinement(wrong, configuration: configuration)
         #expect(try wrongRemoval.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1) == [.firstInFirstOut])
@@ -205,11 +205,11 @@ struct SystemSchedulingModelTests {
         // An intervening process turn is not a removal. The remaining message is still the next one to deliver.
         try machine.send(.enable(step: 3))
         try machine.send(.pick)
-        #expect(machine.state.ran == 3 && machine.state.lastRemoved == -1)
-        #expect(machine.state.queueIDs == [[1], []])
+        #expect(machine.ran == 3 && machine.lastRemoved == -1)
+        #expect(machine.queueIDs == [[1], []])
         try machine.send(.pick)
-        #expect(machine.state.ran == 1 && machine.state.lastRemoved == 1)
-        #expect(machine.state.queueIDs == [[], []])
+        #expect(machine.ran == 1 && machine.lastRemoved == 1)
+        #expect(machine.queueIDs == [[], []])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
     }
 
@@ -245,17 +245,17 @@ struct SystemSchedulingModelTests {
                     try machine.send(.input(box: 1, first: 1, second: 0))
                     try machine.send(.accept(wire: 1))
                     try machine.send(route)
-                    #expect(machine.state.queueIDs == [[0]])
-                    #expect(machine.state.accepting.contains(1) == (expected != .invalid))
+                    #expect(machine.queueIDs == [[0]])
+                    #expect(machine.accepting.contains(1) == (expected != .invalid))
                     #expect(try machine.isEnabled(.pick) == (expected != .invalid))
                     if expected != .invalid {
                         try machine.send(.pick)
-                        #expect(machine.state.lastRemoved == 0)
-                        #expect(machine.state.queueIDs == [[]])
+                        #expect(machine.lastRemoved == 0)
+                        #expect(machine.queueIDs == [[]])
                     } else {
                         // Neither an invalid operation nor an invalid binding can inherit the prior accepting mark, even after retirement.
-                        #expect(machine.state.queueIDs == [[0]])
-                        #expect(SystemScheduling.isUnaccepted(queued: machine.state.length[0], accepted: false))
+                        #expect(machine.queueIDs == [[0]])
+                        #expect(SystemScheduling.isUnaccepted(queued: machine.length[0], accepted: false))
                     }
                 }
             }
@@ -379,7 +379,7 @@ struct SystemSchedulingModelTests {
         var states: [SystemScheduling] = []
         for step in steps {
             try machine.send(step)
-            states.append(machine.state)
+            states.append(machine)
         }
         return states
     }
@@ -497,14 +497,14 @@ extension SystemSchedulingModelTests {
             var machine = try Subject.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
             try machine.send(.enable(step: 1))
             try machine.send(.enable(step: 2))
-            #expect(machine.state.progress == [false, false])
+            #expect(machine.progress == [false, false])
             try machine.send(.pick)
-            #expect(machine.state.progress == [true, false])
+            #expect(machine.progress == [true, false])
             try machine.send(.pick)
-            #expect(machine.state.progress == [true, true])
+            #expect(machine.progress == [true, true])
             try machine.send(.pick)
-            #expect(machine.state.progress == [false, true])
-            #expect(machine.state.ready == [1, 2])
+            #expect(machine.progress == [false, true])
+            #expect(machine.ready == [1, 2])
         }
     }
 
@@ -516,24 +516,24 @@ extension SystemSchedulingModelTests {
         try machine.send(.input(box: 1, first: 1, second: 1))
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
-        #expect(machine.state.removed == [0])
-        #expect(machine.state.progress == [false])
+        #expect(machine.removed == [0])
+        #expect(machine.progress == [false])
         #expect(try machine._systemModel().phases == [false, false])
 
         for (removed, phase) in [(1, true), (2, true), (0, false)] {
             try machine.send(.pick)
-            #expect(machine.state.ran == 1)
-            #expect(machine.state.length == [2])
-            #expect(machine.state.removed == [removed])
-            #expect(machine.state.progress == [false])
+            #expect(machine.ran == 1)
+            #expect(machine.length == [2])
+            #expect(machine.removed == [removed])
+            #expect(machine.progress == [false])
             #expect(try machine._systemModel().phases == [phase, false])
         }
 
         try machine.send(.enable(step: 2))
         try machine.send(.pick)
-        #expect(machine.state.ran == 2)
-        #expect(machine.state.removed == [0])
-        #expect(machine.state.progress == [true])
+        #expect(machine.ran == 2)
+        #expect(machine.removed == [0])
+        #expect(machine.progress == [true])
         #expect(try machine._systemModel().phases == [false, true])
     }
 
@@ -546,11 +546,11 @@ extension SystemSchedulingModelTests {
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
         try machine.send(.pick)
-        #expect(machine.state.ranAdmitted)
-        #expect(machine.state.ranSent == 1)
-        #expect(machine.state.length == [1])
+        #expect(machine.ranAdmitted)
+        #expect(machine.ranSent == 1)
+        #expect(machine.length == [1])
         #expect(try machine.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1).isEmpty)
-        var wrong = machine.state
+        var wrong = machine
         wrong.ranAdmitted = false
         let rejected = Subject._machineForRefinement(wrong, configuration: config)
         #expect(try rejected.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1) == [.insideSendsAreAdmitted])

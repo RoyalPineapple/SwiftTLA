@@ -13,8 +13,8 @@ struct WideIntegerArithmeticTests {
         #expect(turn.bundle.tla.contains("__SwiftIntSubtract(negative, input)"))
         var machine = try WideIntegerArithmeticModel.makeMachine()
         try machine.send(.compute)
-        #expect(machine.state.product == 4_294_836_225)
-        #expect(machine.state.difference == -4_294_967_295)
+        #expect(machine.product == 4_294_836_225)
+        #expect(machine.difference == -4_294_967_295)
     }
 
     @Test("TLC completes the wide arithmetic graph without overflowing a limb operation",
@@ -44,13 +44,13 @@ struct WideIntegerArithmeticTests {
         let starts = try WideProductLimitModel.initialMachines()
         #expect(starts.count == 4)
         for var start in starts {
-            let operand = start.state.operand
+            let operand = start.operand
             let arithmetic = operand.multipliedReportingOverflow(by: 8)
             if !arithmetic.overflow {
                 try start.send(.multiply)
-                #expect(start.state.computed)
-                #expect(start.state.result == arithmetic.partialValue)
-                #expect(start.state.result == (operand < 0 ? Int.min : Int.max - 7))
+                #expect(start.computed)
+                #expect(start.result == arithmetic.partialValue)
+                #expect(start.result == (operand < 0 ? Int.min : Int.max - 7))
             }
         }
     }

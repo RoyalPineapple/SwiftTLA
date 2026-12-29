@@ -33,7 +33,7 @@ struct LiveMachineTests {
     func singleModelHasTheSameShape() throws {
         var machine = try Kettle.makeMachine()
         #expect(try machine.send(.switchOn) == [.started, .boiled])
-        #expect(machine.state.boiling)
+        #expect(machine.boiling)
 
         var received: [(output: Kettle.Output, boiling: Bool)] = []
         let session = try Kettle.makeMachine().connect { output, state in
@@ -52,10 +52,10 @@ struct LiveMachineTests {
         var machine = try TwoGates.makeMachine()
         // The first opening lets the process past its first step, and it stops at the second.
         #expect(try machine.send(.open) == [.first])
-        #expect(machine.state.passed == 1)
+        #expect(machine.passed == 1)
         // Losing the place would pass the first step again.
         #expect(try machine.send(.open) == [.second])
-        #expect(machine.state.passed == 2)
+        #expect(machine.passed == 2)
 
         let received = Locked<[TwoGates.Output]>([])
         let actor = try await MachineActor<TwoGates> { output, _, _ in
@@ -72,9 +72,9 @@ struct LiveMachineTests {
         let _: any _LinkedModel.Type = Doorman.self
         var machine = try Doorman.makeMachine()
         try machine.send(.knock)
-        #expect(machine.state.knocks == 1 && !machine.state.entered)
+        #expect(machine.knocks == 1 && !machine.entered)
         try machine.send(.openDoor)
-        #expect(machine.state.entered)
+        #expect(machine.entered)
 
         let actor = try await MachineActor<Doorman>()
         try await actor.send(.knock)
@@ -119,6 +119,6 @@ struct LiveMachineTests {
             try MachineRun<Spinner>.run(&machine, input: nil, committed: &committed) { _, _ in }
         }
         #expect(committed == bound)
-        #expect(machine.state.turn == bound % 3)
+        #expect(machine.turn == bound % 3)
     }
 }

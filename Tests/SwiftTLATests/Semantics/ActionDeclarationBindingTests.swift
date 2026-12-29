@@ -48,7 +48,7 @@ struct ActionDeclarationBindingTests {
         let original = try ActionDeclarationBindingModel.makeMachine()
         let successors = try original.successors()
         #expect(successors.map(\.action) == [.putFirst, .putSecond, .reset])
-        #expect(successors.map(\.machine.state.value) == [1, 2, 0])
+        #expect(successors.map(\.machine.value) == [1, 2, 0])
         for successor in successors {
             var sent = original
             try sent.send(successor.action)

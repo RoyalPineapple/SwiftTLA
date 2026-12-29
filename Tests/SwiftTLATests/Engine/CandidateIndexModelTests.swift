@@ -24,7 +24,7 @@ struct CandidateIndexModelTests {
     func rejectsIncompleteIndex() throws {
         let configuration = CandidateIndex.Configuration(hashes: [0, 0, 0], identities: [1, 2, 3], linearLimit: 2)
         let machine = try CandidateIndex.makeMachine(configuration: configuration)
-        var future = machine.state
+        var future = machine
         future.kept = [3]
         let futureRepresentative = CandidateIndex._machineForRefinement(future, configuration: configuration)
         #expect(try futureRepresentative.violatedInvariants(checking: [.representativesBelongToConsideredPrefix], atLevel: 1)

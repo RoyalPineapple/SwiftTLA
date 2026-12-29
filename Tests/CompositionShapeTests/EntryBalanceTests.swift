@@ -20,7 +20,7 @@ struct EntryBalanceTests {
         var balances: [Int] = []
         func run() throws -> Bool {
             try machine._liveRunOnModel(input, everyStep: true, guarded: true, committed: &committed) { _, after in
-                balances.append(after.state.balance)
+                balances.append(after.balance)
             }
         }
         if external[amount] == 5 {
@@ -33,7 +33,7 @@ struct EntryBalanceTests {
             #expect(committed == 1)
             #expect(balances == [external[amount]])
         }
-        #expect(machine.state.balance == external[amount])
+        #expect(machine.balance == external[amount])
     }
 
     @Test(arguments: 0...5)
@@ -56,7 +56,7 @@ struct EntryBalanceTests {
         } else {
             try machine.send(input)
         }
-        #expect(machine.state.balance == external[amount])
+        #expect(machine.balance == external[amount])
 
         // Exercise the receiving end of a directed request separately from its transport.
         var receiver = EntryBalance()

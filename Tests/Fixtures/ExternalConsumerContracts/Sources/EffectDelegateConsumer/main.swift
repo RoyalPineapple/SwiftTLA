@@ -20,7 +20,7 @@ enum CheckTypes<M: ModelDefinition> {
     static func state(of machine: M.Subject, action: M.Action, configuration: M.Configuration,
                       effects: M.Effects.Type) throws -> M {
         _ = try machine.formalCall(for: action)
-        return machine.state
+        return machine
     }
 }
 
@@ -46,7 +46,7 @@ func exercise() async throws {
     driver.onCommand = { _ in callbackSnapshots.append(session.machine.snapshot) }
     defer { driver.onCommand = nil }
     try session.send(.cancel)
-    guard session.machine.state.attempt == 8, driver.received == expectedRecorderRequests,
+    guard session.machine.attempt == 8, driver.received == expectedRecorderRequests,
           callbackSnapshots == Array(repeating: expectedMachine.snapshot, count: 3)
     else { throw ContractError.failed }
     recordBoundary("single-main delivered in order after commit")

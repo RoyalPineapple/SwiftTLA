@@ -33,7 +33,7 @@ struct NativeEnablednessTests {
         #expect(try machine.successors(for: .blocked).isEmpty)
         let next = try machine.successors(for: .guardedStay)
         #expect(next.count == 1)
-        #expect(next.first?.state == machine.state)
+        #expect(next.first?.state == machine)
     }
 
     @Test("State predicates preserve short-circuit enabledness")
@@ -51,13 +51,13 @@ struct NativeEnablednessTests {
     func constraintOnlyEnabledness() throws {
         typealias Machine = ConstraintOnlyEnabledness
         var machine = try Machine.makeMachine()
-        #expect(machine.state.ticket == 2)
+        #expect(machine.ticket == 2)
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.successors(for: .inspect(requested: 2)).count == 1)
         #expect(try machine.successors(for: .inspect(requested: 1)).isEmpty)
 
         try machine.send(.switchTicket)
-        #expect(machine.state.ticket == 1)
+        #expect(machine.ticket == 1)
         #expect(try machine.successors(for: .inspect(requested: 2)).isEmpty)
         #expect(try machine.successors(for: .inspect(requested: 1)).count == 1)
         #expect(try !machine.satisfiesStateConstraint())
@@ -99,8 +99,8 @@ struct NativeEnablednessTests {
         let initial = try Machine.makeMachine()
         var successor = initial
         try successor.send(.switchTicket)
-        #expect(initial.state.ticket == 2)
-        #expect(successor.state.ticket == 1)
+        #expect(initial.ticket == 2)
+        #expect(successor.ticket == 1)
         #expect(Machine.actionConstraintNames == ["Admitted"])
 
         // The same successor is admitted only from the current state where ticket 2 is enabled.

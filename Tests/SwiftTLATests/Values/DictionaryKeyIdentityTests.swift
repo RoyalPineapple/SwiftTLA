@@ -19,11 +19,11 @@ struct DictionaryKeyIdentityTests {
 
     @Test func generatedStateAndTransitionsPreserveEnumKeysAndValues() throws {
         var machine = try DictionaryKeyIdentityModel.makeMachine()
-        let ordinary: [DictionaryKeyIdentityModel.Key: Int] = machine.state.values
-        let aliased: DictionaryKeyIdentityModel.Links = machine.state.links
+        let ordinary: [DictionaryKeyIdentityModel.Key: Int] = machine.values
+        let aliased: DictionaryKeyIdentityModel.Links = machine.links
         #expect(ordinary == [.first: 1, .second: 2])
         #expect(aliased == [.first: .second, .second: .first])
-        #expect(machine.state.labels == [.first: .first, .second: .second])
+        #expect(machine.labels == [.first: .first, .second: .second])
 
         let links = try #require(TLAStateProjection.Token(validating: "links"))
         let labels = try #require(TLAStateProjection.Token(validating: "labels"))
@@ -31,12 +31,12 @@ struct DictionaryKeyIdentityTests {
         #expect(before.value(for: links) == .function([.int(1): .int(2), .int(2): .int(1)]))
         #expect(before.value(for: labels) == .function([.string("first"): .int(1), .string("second"): .int(2)]))
 
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.update)
         #expect(transitionBefore.values[.first] == 1)
-        #expect(machine.state.values == [.first: 2, .second: 2])
-        #expect(machine.state.labels == [.first: .second, .second: .second])
-        #expect(machine.state.links == transitionBefore.links)
+        #expect(machine.values == [.first: 2, .second: 2])
+        #expect(machine.labels == [.first: .second, .second: .second])
+        #expect(machine.links == transitionBefore.links)
         let after = try machine.formalProjection(of: machine.snapshot)
         #expect(after.value(for: links) == before.value(for: links))
         #expect(after.value(for: labels) == .function([.string("first"): .int(2), .string("second"): .int(2)]))
@@ -45,11 +45,11 @@ struct DictionaryKeyIdentityTests {
     @Test func authoredStateKeepsOrdinaryAndFormalDictionaryTypes() throws {
         typealias Model = AuthoredDictionaryKeyIdentityModel
         var machine = try Model.Subject.makeMachine()
-        let before: Model.Values = machine.state.values
+        let before: Model.Values = machine.values
         #expect(before == [.first: 1, .second: 2])
         try machine.step(.update)
-        let ordinary: Model.Values = machine.state.values
-        let formal: FormalDictionary<Model.Key, Int> = machine.state.formal
+        let ordinary: Model.Values = machine.values
+        let formal: FormalDictionary<Model.Key, Int> = machine.formal
         #expect(ordinary == [.first: 2, .second: 2])
         #expect(formal == [.first: 2, .second: 2])
     }
@@ -139,12 +139,12 @@ struct DictionaryKeyIdentityTests {
         #expect(machine.snapshot == original.snapshot)
         try machine.step(.mark)
         try machine.step(.update)
-        #expect(machine.state.values == ["é": 2, "spare": 9])
+        #expect(machine.values == ["é": 2, "spare": 9])
         try machine.step(.updateDecomposed)
-        #expect(machine.state.values == ["é": 7, "spare": 9])
-        #expect(machine.state.values.count == 2)
+        #expect(machine.values == ["é": 7, "spare": 9])
+        #expect(machine.values.count == 2)
         try machine.step(.discardComposed)
-        #expect(machine.state.values == ["spare": 9])
+        #expect(machine.values == ["spare": 9])
     }
 
     @Test func generatedEnumProjectionRejectsOtherRepresentations() {

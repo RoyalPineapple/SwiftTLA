@@ -7,8 +7,8 @@ struct NestedConditionalClientTests {
     func preservesEveryConditional(depth: Int) throws {
         var machine = try NestedConditionals.makeMachine(.init(depth: depth, value: 0))
         try machine.step(.advance)
-        #expect(machine.state.depth == depth)
-        #expect(machine.state.value == (depth == 18 ? 42 : 0))
+        #expect(machine.depth == depth)
+        #expect(machine.value == (depth == 18 ? 42 : 0))
         #expect(try machine.enabledActions() == [.Terminating])
     }
 }

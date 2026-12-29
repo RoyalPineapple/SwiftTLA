@@ -12,8 +12,8 @@ struct ConditionalStepProofTests {
             let successors = try machine.successors(for: .choose)
             #expect(successors.count == 1)
             let successor = try #require(successors.first)
-            #expect(successor.state.value == (machine.state.chooseFirst ? 2 : 1))
-            #expect(successor.state.chooseFirst == !machine.state.chooseFirst)
+            #expect(successor.value == (machine.chooseFirst ? 2 : 1))
+            #expect(successor.chooseFirst == !machine.chooseFirst)
             #expect(try !successor.isEnabled(.choose))
         }
         let turn = try CheckedTurn(machine: ConditionalStepProofModel.self, in: "ConditionalStepProofFixtures.swift")

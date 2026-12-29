@@ -11,21 +11,21 @@ struct GeneratedMachineDocumentationTests {
     func copiesUseTheWorkingState() throws {
         var machine = try OrderedFieldCopyModel.makeMachine()
         try machine.step(.copy)
-        let after = machine.state
+        let after = machine
         #expect(after == .init(x: 4, y: 2, z: 2))
         try machine.step(.copyThenReset)
-        #expect(machine.state == .init(x: 0, y: 7, z: 2))
+        #expect(machine == .init(x: 0, y: 7, z: 2))
         try machine.step(.resetThenCopy)
-        #expect(machine.state == .init(x: 0, y: 0, z: 2))
+        #expect(machine == .init(x: 0, y: 0, z: 2))
         try machine.step(.accumulate)
-        #expect(machine.state == .init(x: 3, y: 3, z: 2))
+        #expect(machine == .init(x: 3, y: 3, z: 2))
     }
 
     @Test("integer += updates once before the process ends")
     func integerAdditionAssignment() throws {
         var machine = try SequentialCounter.makeMachine()
         try machine.step(.advance)
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try machine.step(.advance) }
     }
 
@@ -33,7 +33,7 @@ struct GeneratedMachineDocumentationTests {
     func additionAssignmentEvaluatesTheWholeRightOperand() throws {
         var successful = try AdditionAssignmentModel.makeMachine(.init(value: 0))
         try successful.step(.advance)
-        #expect(successful.state.value == Int.max)
+        #expect(successful.value == Int.max)
     }
 
     @Test func clockPropertyIdentity() {
@@ -68,10 +68,10 @@ struct GeneratedMachineDocumentationTests {
     func readmeClockRollovers(_ time: (Int, Int, Int, Int, Int, Int)) throws {
         let initial = ClockModel(hour: time.0, minute: time.1, second: time.2)
         var machine = try ClockModel.makeMachine(initial)
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.tick)
         #expect(transitionBefore == initial)
-        #expect(machine.state == .init(hour: time.3, minute: time.4, second: time.5))
+        #expect(machine == .init(hour: time.3, minute: time.4, second: time.5))
         #expect(try machine.violatedInvariants(checking: [.validTime], atLevel: 1).isEmpty)
     }
 
@@ -151,25 +151,25 @@ struct GeneratedMachineDocumentationTests {
             #expect(machine.snapshot == before)
             guard !expected.isEmpty else { continue }
             try machine.step(.pick)
-            #expect(expected.contains(machine.state.value))
+            #expect(expected.contains(machine.value))
         }
     }
 
     @Test("bounded machine preserves state when a disabled action is rejected")
     func disabledActionRetainsSnapshot() throws {
         var machine = try BoundedCounter.makeMachine()
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.advance)
-        let beforeFailure = machine.state
+        let beforeFailure = machine
 
         #expect(transitionBefore.value == 0)
         let isEnabled = try machine.isEnabled(.advance)
         #expect(isEnabled == false)
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(throws: GeneratedMachineError.self) {
             try machine.step(.advance)
         }
-        #expect(machine.state == beforeFailure)
+        #expect(machine == beforeFailure)
     }
 
     @Test("The same advance repeats independently and stops at its sequential control boundary")

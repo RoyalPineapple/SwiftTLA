@@ -36,7 +36,7 @@ public final class DraftSaveClient {
     private let persist: (Data) throws -> Void
     private let issue: (DraftSave.Output) -> Void
 
-    public var state: DraftSave { machine.state }
+    public var state: DraftSave { machine }
     public var snapshot: DraftSave.Identity { machine.snapshot }
 
     public init(restoring data: Data? = nil, persist: @escaping (Data) throws -> Void,

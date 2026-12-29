@@ -77,13 +77,13 @@ struct EchoCorpusStateGraphTests {
         try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let received = try machine.formalProjection(of: machine.snapshot)
         #expect(received.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n1")]))
-        #expect(machine.state.inbox[.b].isEmpty)
-        let inboxAfterReceive = machine.state.inbox
+        #expect(machine.inbox[.b].isEmpty)
+        let inboxAfterReceive = machine.inbox
 
         try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let readyToAcknowledge = try machine.formalProjection(of: machine.snapshot)
         #expect(readyToAcknowledge.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n2")]))
-        #expect(machine.state.inbox == inboxAfterReceive)
+        #expect(machine.inbox == inboxAfterReceive)
         try machine.step(.acknowledgeParent(process: .b))
         #expect(try machine.enabledActions() == [.receiveUntilAllNeighborsReply(process: .a)])
 

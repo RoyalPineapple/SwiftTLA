@@ -128,7 +128,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
             XCTAssertTrue(try session.machine.isEnabled(step.action), name)
             requests.log = []
             try session.send(step.action)
-            let state = session.machine.state
+            let state = session.machine
             XCTAssertEqual(state.phase, step.phase, name)
             XCTAssertEqual(state.currentAttempt, step.attempt, name)
             XCTAssertEqual(state.lastSavedAttempt, step.saved, name)
@@ -146,7 +146,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
             XCTAssertFalse(try session.machine.isEnabled(late), "\(late)")
             XCTAssertThrowsError(try session.send(late), "\(late)")
         }
-        XCTAssertEqual(session.machine.state.currentAttempt, 5)
+        XCTAssertEqual(session.machine.currentAttempt, 5)
         XCTAssertNotEqual(session.machine.snapshot, before)
         let elapsed = clock.now - start
 
@@ -216,8 +216,8 @@ final class LiveConfigurationSessionTests: XCTestCase {
         /// Sends one action and compares both phases and the work requested since the last call.
         func expect(_ central: BluetoothLink.Central.Phase, _ device: BluetoothLink.Device.Phase, requested: [String] = [],
                     file: StaticString = #filePath, line: UInt = #line) {
-            XCTAssertEqual(self.central.machine.state.phase, central, file: file, line: line)
-            XCTAssertEqual(self.device.machine.state.phase, device, file: file, line: line)
+            XCTAssertEqual(self.central.machine.phase, central, file: file, line: line)
+            XCTAssertEqual(self.device.machine.phase, device, file: file, line: line)
             XCTAssertEqual(log, requested, file: file, line: line)
             log = []
         }

@@ -25,10 +25,10 @@ struct KVsnapCorpusExecutionTests {
         #expect(Set(projection.entries.map { $0.token.description }) == [
             "pc", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
         ])
-        #expect(native.state.tx.isEmpty)
-        #expect(Set(native.state.store.keys) == [.k1, .k2])
-        #expect(native.state.store.values.allSatisfy { $0 == .noValue })
-        #expect(native.state.missed.values.allSatisfy { $0.isEmpty })
+        #expect(native.tx.isEmpty)
+        #expect(Set(native.store.keys) == [.k1, .k2])
+        #expect(native.store.values.allSatisfy { $0 == .noValue })
+        #expect(native.missed.values.allSatisfy { $0.isEmpty })
         #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try Set(native.enabledActions()) == [
             .start(process: .t1), .start(process: .t2), .start(process: .t3)
@@ -37,8 +37,8 @@ struct KVsnapCorpusExecutionTests {
         #expect(nativeAlternatives.count == 9)
         #expect(Set(nativeAlternatives.map { $0.machine.snapshot }).count == 9)
         #expect(nativeAlternatives.allSatisfy {
-            $0.machine.state.tx == [.t1] && $0.machine.state.store == native.state.store
-                && $0.machine.state.missed == native.state.missed
+            $0.machine.tx == [.t1] && $0.machine.store == native.store
+                && $0.machine.missed == native.missed
         })
         let before = native.state
         do {
@@ -64,7 +64,7 @@ struct KVsnapCorpusExecutionTests {
                 })
             } else {
                 #expect(nativeFrontier.allSatisfy {
-                    $0.state.tx == [.t1] && $0.state.store == native.state.store
+                    $0.state.tx == [.t1] && $0.state.store == native.store
                 })
             }
         }
@@ -94,11 +94,11 @@ struct KVsnapCorpusExecutionTests {
             try machine.step(.update(process: transaction))
         }
         try machine.step(.commit(process: .t1))
-        #expect(machine.state.store[.k1] == .transaction(.t1))
-        #expect(machine.state.missed[.t2] == [.k1])
-        let beforeConflict = machine.state
+        #expect(machine.store[.k1] == .transaction(.t1))
+        #expect(machine.missed[.t2] == [.k1])
+        let beforeConflict = machine
         try machine.step(.commit(process: .t2))
-        #expect(machine.state == beforeConflict)
+        #expect(machine == beforeConflict)
         let completed = try machine.formalProjection(of: machine.snapshot)
         guard case .function(let positions) = completed.value(for: pc) else {
             Issue.record("The complete snapshot must retain the transaction positions.")

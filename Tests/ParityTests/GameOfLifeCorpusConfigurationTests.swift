@@ -44,8 +44,8 @@ struct GameOfLifeCorpusConfigurationTests {
             .init(grid: grid(vertical)), configuration: scenario.configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.send(.advanceGeneration)
-        #expect(machine.state.grid == grid(horizontal))
+        #expect(machine.grid == grid(horizontal))
         try machine.send(.advanceGeneration)
-        #expect(machine.state.grid == grid(vertical))
+        #expect(machine.grid == grid(vertical))
     }
 }

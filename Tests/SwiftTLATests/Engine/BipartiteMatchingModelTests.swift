@@ -12,7 +12,7 @@ private func generatedMatching(_ candidates: [[Int]], rightCount: Int) throws ->
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(candidates)")
     #expect(try machine.enabledActions() == [.Terminating])
-    return machine.state.failed ? nil : machine.state.partner.map { $0 - 1 }
+    return machine.failed ? nil : machine.partner.map { $0 - 1 }
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.

@@ -29,7 +29,7 @@ struct NativeCodeGenerationTests {
                 try FileManager.default.removeItem(atPath: #filePath)
                 var machine = try Counter.Subject.makeMachine()
                 try machine.step(.tick)
-                print(machine.state.count)
+                print(machine.count)
             }
         }
         """)

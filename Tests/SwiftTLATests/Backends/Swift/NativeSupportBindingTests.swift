@@ -6,9 +6,9 @@ import SwiftTLA
     func retainsLibraryInitialMeaningUnderCallerOverloads() throws {
         #expect(try NativeSupportBindingModel.initialMachines().count == 1)
         var machine = try NativeSupportBindingModel.makeMachine()
-        #expect(machine.state.seed == 0 && machine.state.count == 1)
-        #expect(machine.state.minimum == Int.min)
-        let selected = try NativeSupportBindingModel.makeMachine(machine.state)
+        #expect(machine.seed == 0 && machine.count == 1)
+        #expect(machine.minimum == Int.min)
+        let selected = try NativeSupportBindingModel.makeMachine(machine)
         #expect(selected.snapshot == machine.snapshot)
         let recorded = try #require(try machine._recordedConfiguration())
         #expect(recorded.entries.isEmpty)
@@ -16,8 +16,8 @@ import SwiftTLA
         let projection = try machine.formalProjection(of: machine.snapshot)
         #expect(projection.value(for: count) == .int(1))
         try machine.step(.advance)
-        #expect(machine.state.count == 2)
-        let invalid = machine.state
+        #expect(machine.count == 2)
+        let invalid = machine
         #expect(throws: GeneratedMachineError.invalidInitialState) {
             _ = try NativeSupportBindingModel.makeMachine(invalid)
         }

@@ -34,14 +34,14 @@ struct StoredReplayCorruptionTests {
         // the complete path, while the writer still owes its output.
         for _ in 0...graph.initial.count { try machine.step(.start) }
         try machine.step(.take)
-        for _ in 0..<graph.offsets[1] where machine.state.found == 0 { try machine.step(.scan) }
+        for _ in 0..<graph.offsets[1] where machine.found == 0 { try machine.step(.scan) }
         try machine.step(.take)
-        try #require(machine.state.phase == .writing && machine.state.walker == graph.count)
+        try #require(machine.phase == .writing && machine.walker == graph.count)
         return machine
     }
 
     private func reject(_ machine: PathSearch, changing edit: (inout PathSearch) -> Void) throws {
-        var state = machine.state
+        var state = machine
         edit(&state)
         let forged = try PathSearch._machineForRefinement(state, carrying: machine.snapshot._swiftTLACarried)
         let failures = try forged.violatedInvariants(checking: [.pathFollowsMoves], atLevel: 1)
@@ -52,13 +52,13 @@ struct StoredReplayCorruptionTests {
         for item in cases {
             var machine = try writer(item.graph)
             try machine.step(.write)
-            try #require(machine.state.path == [item.graph.count] && machine.state.walker == 1)
+            try #require(machine.path == [item.graph.count] && machine.walker == 1)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             try reject(machine) { $0.via[item.graph.count - 1] = item.forged }
 
             try machine.step(.write)
-            try #require(machine.state.path == item.path && machine.state.walker == 0)
-            try #require(machine.state.via[item.graph.count - 1] == item.slot)
+            try #require(machine.path == item.path && machine.walker == 0)
+            try #require(machine.via[item.graph.count - 1] == item.slot)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             try reject(machine) { $0.via[item.graph.count - 1] = item.forged }
             try reject(machine) { $0.keeping[item.slot - 1] = false }

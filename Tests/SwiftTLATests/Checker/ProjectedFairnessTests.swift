@@ -94,7 +94,7 @@ struct ProjectedFairnessTests {
             checking: .init(properties: [], checkDeadlock: false))
         let failure = try stalled.refinementFailure(initialMachines: [ProjectedProgress.makeMachine()]) { snapshot in
             var abstract = try ProjectedProgress.makeMachine()
-            if snapshot.state.noise == 1 { try abstract.send(.toggle) }
+            if snapshot.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }
         guard case .fairness(_, let witness) = try #require(failure) else {
@@ -106,7 +106,7 @@ struct ProjectedFairnessTests {
             checking: .init(properties: [], checkDeadlock: false))
         let accepted = try progressing.refinementFailure(initialMachines: [ProjectedStuttering.makeMachine()]) { snapshot in
             var abstract = try ProjectedStuttering.makeMachine()
-            if snapshot.state.position.noise == 1 { try abstract.send(.toggle) }
+            if snapshot.position.noise == 1 { try abstract.send(.toggle) }
             return abstract
         }
         #expect(accepted == nil)

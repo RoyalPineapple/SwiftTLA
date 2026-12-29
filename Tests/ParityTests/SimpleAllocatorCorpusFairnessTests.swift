@@ -34,7 +34,7 @@ struct SimpleAllocatorCorpusFairnessTests {
         try machine.send(.request(client: .c2, requested: [.r2]))
         try machine.send(.schedule)
         try machine.send(.allocate(client: .c1, granted: [.r1]))
-        #expect(machine.state.sched == [.c1, .c2])
+        #expect(machine.sched == [.c1, .c2])
         let waiting = machine.snapshot
         // Index 0 holds c1; index 1 holds c2 but c1, ahead of it, still wants r2. Both reasons are given, sorted.
         let refused = "(0..<index).allSatisfy { prior in unsat[sched[prior]].intersection(granted).isEmpty } does not hold; "
@@ -42,10 +42,10 @@ struct SimpleAllocatorCorpusFairnessTests {
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: refused)) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
         #expect(machine.snapshot == waiting)
         try machine.send(.allocate(client: .c1, granted: [.r2]))
-        #expect(machine.state.sched == [.c2])
+        #expect(machine.sched == [.c2])
         try machine.send(.giveBack(client: .c1, returned: [.r2]))
         try machine.send(.allocate(client: .c2, granted: [.r2]))
-        #expect(machine.state.sched.isEmpty)
+        #expect(machine.sched.isEmpty)
     }
 
     @Test("returning one of two held resources leaves the client's fair return outstanding")

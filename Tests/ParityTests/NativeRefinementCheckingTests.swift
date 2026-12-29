@@ -45,12 +45,12 @@ struct NativeRefinementCheckingTests {
                 Issue.record("All refinement, invariant, and temporal failures must be retained")
                 continue
             }
-            if initial.state.count == 0 {
+            if initial.count == 0 {
                 guard case .transition(let source, let action, let target) = failure else {
                     Issue.record("Expected the concrete edge that skips an abstract state")
                     continue
                 }
-                #expect(source.state.count == 0 && target.state.count == 2)
+                #expect(source.state.count == 0 && target.count == 2)
                 #expect(action == .advance)
                 #expect(trace.steps.map(\.action) == [nil, "advance"])
             } else {

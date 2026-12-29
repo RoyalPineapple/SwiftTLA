@@ -10,9 +10,9 @@ import Testing
         try machine.step(.sample(process: 2))
         try machine.step(.set(to: 2))
         try machine.step(.put(process: 1))
-        #expect(machine.state.total == 8)
+        #expect(machine.total == 8)
         try machine.step(.put(process: 2))
-        #expect(machine.state.total == 9)
+        #expect(machine.total == 9)
     }
 
     @Test func aSystemAndALiveMachineNumberTurnsInAwaitOrder() throws {
@@ -37,7 +37,7 @@ import Testing
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([frame]))
         let write = try #require(try machine.enabledActions().first)
         try machine.step(write)
-        #expect(machine.state.value == 7)
+        #expect(machine.value == 7)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([]))
         #expect(try machine.enabledActions() == [.ready])
         try machine.step(.ready)
@@ -58,7 +58,7 @@ import Testing
         var machine = try CheckedProgressLoop.makeMachine()
         for value in [1, 2] {
             try machine.step(.advance)
-            #expect(machine.state.value == value)
+            #expect(machine.value == value)
             let fields = try machine.formalProjection(of: machine.snapshot)
             #expect(fields.entries.map(\.token.description) == ["value"])
         }
@@ -107,7 +107,7 @@ import Testing
         try machine.step(.waitForOther(process: 0))
         #expect(try machine.isEnabled(.finish(process: 0)))
         try machine.step(.finish(process: 0))
-        #expect(machine.state.done == [0])
+        #expect(machine.done == [0])
         let graph = try ReachabilityGraph(initialMachines: CheckedHandshake.initialMachines(), maximumStates: 20)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.keys.contains { $0.state.done == [0, 1] })
@@ -149,14 +149,14 @@ import Testing
         #expect(Set(projected.entries.map(\.token.description)) == ["pc", "reserved", "observed"])
         try machine.step(.record(process: 2))
         try machine.step(.record(process: 1))
-        #expect(machine.state.observed == [5, 4])
+        #expect(machine.observed == [5, 4])
     }
 
     @Test func anAuthoredLookupUsesItsOwnKeyInsideTheMembersSavedResult() throws {
         var machine = try CheckedLookupArgument.makeMachine()
         try machine.step(.sample(process: 2))
         try machine.step(.record(process: 2))
-        #expect(machine.state.totals == [2: 11])
+        #expect(machine.totals == [2: 11])
     }
 
     @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
@@ -175,8 +175,8 @@ import Testing
         #expect(returned.value(for: stack) == .tuple([]))
         #expect(returned.value(for: slot) == .int(0))
         try machine.step(.record)
-        #expect(machine.state.value == 9)
-        #expect(machine.state.observed == 2)
+        #expect(machine.value == 9)
+        #expect(machine.observed == 2)
     }
 
     @Test func aProcedureRestoresEveryCallerSlot() throws {
@@ -197,7 +197,7 @@ import Testing
         #expect(returned.value(for: text) == .string(""))
         #expect(returned.value(for: flag) == .bool(false))
         #expect(returned.value(for: stack) == .tuple([]))
-        #expect(machine.state.received == "ready")
+        #expect(machine.received == "ready")
     }
 
     @Test func aDecisionUsedAfterTheBranchKeepsItsValue() throws {

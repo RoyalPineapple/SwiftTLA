@@ -11,7 +11,7 @@ struct SoloDonePositionTests {
         let token = try #require(TLAStateProjection.Token(validating: "pc"))
         let start = try machine.formalProjection(of: machine.snapshot)
         #expect(start.value(for: token) == .string("done"))
-        #expect(machine.state.value == 0)
+        #expect(machine.value == 0)
         #expect(try machine.enabledActions() == [.update])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process has not finished")) { try machine.step(.Terminating) }
         #expect(try machine.formalProjection(of: machine.snapshot) == start)
@@ -34,7 +34,7 @@ struct SoloDonePositionTests {
         #expect(throws: EvidenceFormatError.self) { try projection.processes[0].position("finished") }
 
         try machine.step(.update)
-        #expect(machine.state.value == 2)
+        #expect(machine.value == 2)
         #expect(try machine.enabledActions() == [.Terminating])
         let end = try machine.formalProjection(of: machine.snapshot)
         #expect(end.value(for: token) == .string("Done"))
