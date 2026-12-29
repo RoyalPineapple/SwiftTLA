@@ -32,7 +32,7 @@ public enum MachineOutcome<M: StateMachine>: Sendable {
 /// before projection, including the particular copy in the current layout.
 package struct MachineStepKey<M: StateMachine>: Hashable {
     let action: M.Action
-    let snapshot: M.Snapshot
+    let snapshot: M.Identity
     let inside: Int?
     let outputs: [TransitionEffectObservation]
     let reply: TransitionEffectObservation?

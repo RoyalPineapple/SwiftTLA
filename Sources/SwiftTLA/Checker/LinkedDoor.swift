@@ -37,14 +37,14 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
     /// step that sends it does not wait for it.
-    public func send(_ action: Member.Machine.Action) throws {
+    public func send(_ action: Member.Subject.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
-        guard !Member.Machine._hasReply(action) else { throw LinkedDoorError.requiresCaller }
+        guard !Member.Subject._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         // A copy's inbox with no room: the step waits, like a `#when` (the gate puts this send before any write).
         if let copyNumber, !LinkCopyRoom.admits(role, copy: AnyHashable(MemberID<Member>(number: copyNumber))) {
             throw Refusal(reason: "The copy's inbox has no room")
         }
-        let call = try Member.Machine._systemFormalCall(for: action)
+        let call = try Member.Subject._systemFormalCall(for: action)
         let fields = [OutputField("action", TLAValue.string(call.name))]
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
         var message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)

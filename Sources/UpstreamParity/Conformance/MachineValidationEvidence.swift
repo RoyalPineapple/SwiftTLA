@@ -39,7 +39,7 @@ package enum MachineValidationEvidence {
         maximumStates: Int, stopOnViolation: Bool,
         stopOnReachability: Bool = false,
         checking: ModelChecks<Scenario.Property>? = nil,
-        fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [],
+        fairness: [MachineFairnessCondition<Scenario.Machine.Identity, Scenario.Machine.Action>] = [],
         fairnessFailure: (any Error)? = nil, retaining: Bool = false, to output: URL
     ) throws -> (summary: MachineValidationSummary<Scenario.Property>, graph: CheckedGraph<Scenario.Machine>?) {
         let startedAt = DispatchTime.now().uptimeNanoseconds
@@ -86,7 +86,7 @@ package enum MachineValidationEvidence {
             return id
         }
 
-        func encode(_ snapshot: Scenario.Machine.Snapshot, observation: MachineValidationObservation<Scenario.Machine>,
+        func encode(_ snapshot: Scenario.Machine.Identity, observation: MachineValidationObservation<Scenario.Machine>,
                     sampled: Bool = false) throws -> [UInt8]? {
             guard let level = observation.checkingLevel else { throw ExplorationError.configurationMismatch }
             let start = sampled ? DispatchTime.now().uptimeNanoseconds : 0

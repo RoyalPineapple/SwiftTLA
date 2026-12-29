@@ -156,12 +156,12 @@ public func _boundAction<Action: Hashable & Sendable>(_ turn: _OwnedTurn, as _: 
 public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>(
     _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
-) throws(E) where Member._Turn == _BoundTurn<Member.Machine.Action>, Member.Machine: _HeldMachine {
+) throws(E) where Member._Turn == _BoundTurn<Member.Subject.Action>, Member.Subject: _HeldMachine {
     let base = number
     try model._turns { (turn: Member._Turn) throws(E) in
         try visit(turn.owned(number: base, box: box, copy: copy?.number))
     }
-    number += Member.Machine._heldTurns.count
+    number += Member.Subject._heldTurns.count
 }
 
 /// Only members that still have links reserve delivery slots for their other actors.
@@ -176,7 +176,7 @@ public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>
         try visit(_OwnedTurn(number: number + offset, box: box, turn: offset + 1, copy: copy?.number, member: _MemberTurn(turn)))
         offset += 1
     }
-    number += Member.Machine._systemInsideStepCount
+    number += Member.Subject._systemInsideStepCount
 }
 
 /// A child outside the generated model protocol, such as a leaf with a procedure.
@@ -186,7 +186,7 @@ public func _visitOwnedTurns<Member: SystemMemberModel, E: Error>(
     _: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
 ) throws(E) {
-    let count = Member.Machine._systemInsideStepCount
+    let count = Member.Subject._systemInsideStepCount
     for index in 0..<count {
         try visit(_OwnedTurn(number: number + index, box: box, turn: index + 1, copy: copy?.number))
     }
@@ -249,7 +249,7 @@ public func _holdsOwnedTurnState<Member: _LinkedModel>(_: Member.Type) -> Bool {
 @_documentation(visibility: internal)
 @_disfavoredOverload
 public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> Bool
-where Member.Machine: _HeldMachine, Member.Machine.HeldModel == Member { true }
+where Member.Subject: _HeldMachine, Member.Subject.HeldModel == Member { true }
 
 @_documentation(visibility: internal)
 @_disfavoredOverload
@@ -259,8 +259,8 @@ public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> B
 @_documentation(visibility: internal)
 @_disfavoredOverload
 public func _takeOwnedTurn<Member: SystemMemberModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
-where Member.Machine: _HeldMachine, Member.Machine.HeldModel == Member, Member.Machine.HeldTurn == Int {
-    try Member.Machine._heldTake(turn.turn, on: &model, includeStutters: includeStutters)
+where Member.Subject: _HeldMachine, Member.Subject.HeldModel == Member, Member.Subject.HeldTurn == Int {
+    try Member.Subject._heldTake(turn.turn, on: &model, includeStutters: includeStutters)
 }
 
 /// The run declines the entire value path before entering a holder with hidden frames.

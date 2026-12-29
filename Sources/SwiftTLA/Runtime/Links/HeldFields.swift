@@ -96,8 +96,8 @@ public func _ownedIdentity<Member: _HeldFields>(_ member: Member) -> _HeldKey<Me
 /// those fields, but only a _HeldMachine can also run entirely on that value.
 @_documentation(visibility: internal)
 @_disfavoredOverload
-public func _ownedIdentity<Member: SystemMemberModel>(_ member: Member) -> _HeldKey<Member.Machine>
-where Member.Machine: _HeldFields, Member.Machine.HeldModel == Member {
+public func _ownedIdentity<Member: SystemMemberModel>(_ member: Member) -> _HeldKey<Member.Subject>
+where Member.Subject: _HeldFields, Member.Subject.HeldModel == Member {
     _HeldKey(member)
 }
 
@@ -140,7 +140,7 @@ where Member.HeldModel == Member {
 @_disfavoredOverload
 public func _ownedIdentity<Member: SystemMemberModel>(
     _ copies: [MemberID<Member>: Member]
-) -> _OwnedCopyKeys<Member.Machine> where Member.Machine: _HeldFields, Member.Machine.HeldModel == Member {
+) -> _OwnedCopyKeys<Member.Subject> where Member.Subject: _HeldFields, Member.Subject.HeldModel == Member {
     _OwnedCopyKeys(copies: copies)
 }
 

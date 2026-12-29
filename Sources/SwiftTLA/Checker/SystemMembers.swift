@@ -7,7 +7,7 @@
 
 /// A model that a system can hold as a member: a model of `@Action` steps, a model with a `@Process`, or a wired model.
 /// `@TLAModel` gives the conformance to every such model. A wiring line names a member's actions and effects through it.
-public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMachine {}
+public protocol SystemMemberModel: CheckableModel where Subject: SystemMemberMachine {}
 
 /// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires
 /// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes
@@ -889,7 +889,7 @@ public struct SystemModels: Sendable {
     /// Only the system loader can turn a linked door back into member storage.
     @_documentation(visibility: internal)
     public func stored<Member: SystemMemberModel & Sendable>(
-        _ index: Int, as machine: Member.Machine.Type, _ door: LinkedDoor<Member>
+        _ index: Int, as machine: Member.Subject.Type, _ door: LinkedDoor<Member>
     ) throws -> SystemMemberState {
         try stored(index, as: machine, door.member)
     }

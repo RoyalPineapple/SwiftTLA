@@ -66,7 +66,7 @@ extension Dictionary where Key == Int, Value == TurnReceipt {
 
 extension StateMachine {
     /// A witness carries the receipt of its own edge, never a lookup by endpoints.
-    package func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot,
+    package func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity,
                                receipt: TurnReceipt?) throws -> RecordedTurn? {
         guard let system = self as? any RecordedSystem, let action, let before else {
             return try _recordedTurn(action, from: before, to: after)

@@ -87,17 +87,17 @@ extension _LinkedComposable {
     public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
 }
 
-extension _LinkedComposable where Self: SystemMemberModel, _Input == Machine.Action {
+extension _LinkedComposable where Self: SystemMemberModel, _Input == Subject.Action {
     /// A model that takes only its own actions: each is the call the export writes for it.
     @_documentation(visibility: internal)
     public static func _linkedFormal(_ input: _Input) -> TLAValue {
-        _LinkedFormal.message(try? Machine._systemFormalCall(for: input), labels: Machine._systemFormalLabels(for: input))
+        _LinkedFormal.message(try? Subject._systemFormalCall(for: input), labels: Subject._systemFormalLabels(for: input))
     }
 
     /// A model that takes only its own actions: each is named as the export names the call.
     @_documentation(visibility: internal)
     public static func _linkedName(_ input: _Input) -> String {
-        (try? Machine._systemFormalCall(for: input).name) ?? "\(input)"
+        (try? Subject._systemFormalCall(for: input).name) ?? "\(input)"
     }
 }
 
@@ -389,7 +389,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         _: [MemberID<Member>: Member], role: String, given _: [String: String] = [:],
         access _: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
     ) {
-        if Member.Machine._takesMemberTurns { unread.append(role) }
+        if Member.Subject._takesMemberTurns { unread.append(role) }
     }
 
     /// An `@Owned` member the composer cannot read yet.

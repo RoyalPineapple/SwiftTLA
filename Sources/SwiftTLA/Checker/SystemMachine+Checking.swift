@@ -811,7 +811,7 @@ enum SystemProjection {
 }
 
 extension StateMachine {
-    package func exportedProjection(of snapshot: Snapshot) throws -> TLAStateProjection {
+    package func exportedProjection(of snapshot: Identity) throws -> TLAStateProjection {
         if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
             return try system.projection(of: state, layout: .exported)
         }

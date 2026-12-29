@@ -93,7 +93,7 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     }
 
     package func run(_ machine: inout Machine) throws {
-        var path: [Machine.Snapshot] = []
+        var path: [Machine.Identity] = []
         var selected: RecordedTurn?
         let last = turns.count - 1
         try machine.replaySteps(configuration: start, count: turns.count, hasCommand: { $0 > 0 },

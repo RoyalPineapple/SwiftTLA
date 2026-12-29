@@ -381,7 +381,7 @@ extension CheckReport {
 /// The traces of the checker's own search: its counterexample, its graph's shortest paths and its fair cycles. The
 /// check does not search again for them.
 struct SearchTraces<Machine: StateMachine> {
-    typealias Path = [(action: Machine.Action?, state: Machine.Snapshot)]
+    typealias Path = [(action: Machine.Action?, state: Machine.Identity)]
 
     let search: SwiftTLA.CheckReport<Machine>
     /// A machine of the check, which describes each snapshot it is given.
@@ -452,7 +452,7 @@ struct SearchTraces<Machine: StateMachine> {
     /// The steps of `path`, each state described by `machine`.
     static func trace(_ path: Path, receipts: [Int: TurnReceipt] = [:], cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil,
                       describedBy machine: Machine) throws -> CheckReport.Trace {
-        var previous: Machine.Snapshot?
+        var previous: Machine.Identity?
         let steps = try path.enumerated().map { index, entry in
             defer { previous = entry.state }
             let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state, receipt: receipts[index])
@@ -462,7 +462,7 @@ struct SearchTraces<Machine: StateMachine> {
                                  repeatedlyPossible: untaken?.repeatedlyPossible ?? [])
     }
 
-    static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,
+    static func step(_ action: Machine.Action?, _ state: Machine.Identity, describedBy machine: Machine,
                      turn: RecordedTurn? = nil) throws
         -> CheckReport.Step {
         let call = action.map { _reportValue($0) }

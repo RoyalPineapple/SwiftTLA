@@ -8,18 +8,18 @@ public protocol StateMachine: Sendable {
     /// The authored root of this transition relation. A standalone handwritten
     /// machine without a root can be explored but cannot be borrowed by a model.
     associatedtype SystemModel = Never
-    associatedtype Snapshot: Hashable, Sendable
+    associatedtype Identity: Hashable, Sendable
     associatedtype Action: Hashable, Sendable
     associatedtype Property: Hashable, CaseIterable, Sendable
 
     /// Complete execution state, including compiler-owned control state.
-    var snapshot: Snapshot { get }
+    var snapshot: Identity { get }
     func hasSameConfiguration(as other: Self) -> Bool
     /// Explicit conversions used by independent validation and export.
-    func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection
+    func formalProjection(of snapshot: Identity) throws -> TLAStateProjection
     /// Returns false when capture should use the ordinary validated projection.
     @_documentation(visibility: internal)
-    func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool
+    func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Identity, into sink: inout Sink) throws -> Bool
     /// Reconstructs an independently sampled initial state at the formal JSON boundary.
     func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self?
     @_documentation(visibility: internal)
@@ -29,7 +29,7 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     func _recordedAction(_ call: FormalActionCall) throws -> Action?
     @_documentation(visibility: internal)
-    func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn?
+    func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity) throws -> RecordedTurn?
     static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
     /// Build-time declaration ranges for authored invariants that have source metadata.
     static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
@@ -39,11 +39,11 @@ public protocol StateMachine: Sendable {
     var copyBounds: [String: Int] { get }
     /// The largest capacity of a wire of a model with wires, which bounds every queue. Nil without a wire.
     static var wireQueueCapacity: Int? { get }
-    func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
-    func describeForReport(_ snapshot: Snapshot) throws -> String
+    func describeEffects(arrivingAt snapshot: Identity) throws -> [String]
+    func describeForReport(_ snapshot: Identity) throws -> String
     /// The state at `snapshot` field by field, as a check report shows it: each field's name and its value as Swift
     /// prints it, in the order of `describeForReport`.
-    func describeFieldsForReport(_ snapshot: Snapshot) throws -> [(name: String, value: String)]
+    func describeFieldsForReport(_ snapshot: Identity) throws -> [(name: String, value: String)]
     func formalCall(for action: Action) throws -> FormalActionCall
     static var formalPropertyNames: [Property: String] { get }
     static var propertyDisplayNames: [Property: String] { get }
@@ -67,15 +67,15 @@ public protocol StateMachine: Sendable {
     func satisfiesStateConstraint() throws -> Bool
     func satisfiesActionConstraint(to successor: Self) throws -> Bool
     /// A nil change predicate selects `_moves`.
-    func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>]
+    func fairnessConditions() throws -> [MachineFairnessCondition<Identity, Action>]
     /// Whether a step from `before` to `after` is a move for fairness: it changes the state other than the requests
     /// each turn clears first, or it makes a request. A step that only clears the requests of the step before changes
     /// nothing (the export's `moves`). By default, any change of the snapshot.
     @_documentation(visibility: internal)
-    static func _moves(from before: Snapshot, to after: Snapshot) -> Bool
-    func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>]
+    static func _moves(from before: Identity, to after: Identity) -> Bool
+    func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Identity, Identity) throws -> Bool>]
     @_documentation(visibility: internal)
-    func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Snapshot>>]
+    func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Identity>>]
     /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
     func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
     /// `level` is the behavior length: 1 for an initial state, then one per transition.
@@ -88,7 +88,7 @@ public protocol StateMachine: Sendable {
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws
     func successors() throws -> [(action: Action, machine: Self)]
     /// Finds a successor of an application action by its complete execution snapshot.
-    func successor(for action: Action, matching target: Snapshot) throws -> Self?
+    func successor(for action: Action, matching target: Identity) throws -> Self?
     /// Grounded action invocations, including disabled ones, in generated order.
     func actionCandidates() throws -> [Action]
     /// An authored observation reads the concrete exploration level.
@@ -116,13 +116,13 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     static var _formalFairnessGroupNames: [String] { get }
     @_documentation(visibility: internal)
-    func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>]
+    func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Identity, Action>]
     /// Hands the view at `view` to `visitor`: what makes two states the same under it, and how to show that value.
     @_documentation(visibility: internal)
     static func _visitView(_ view: Int, _ visitor: some _ViewVisitor<Self>) throws
     /// The view's value at `snapshot`, as the TLA+ export writes it.
     @_documentation(visibility: internal)
-    func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection
+    func _viewProjection(_ view: Int, of snapshot: Identity, atLevel level: Int) throws -> TLAStateProjection
     /// What the compiler proved about swapping the cases of the model's plain enums, read with this machine's
     /// configuration.
     @_documentation(visibility: internal)
@@ -144,23 +144,23 @@ public protocol _RefinementVisitor<Machine>: AnyObject {
     associatedtype Machine: StateMachine
     func visit<Abstract: StateMachine>(_ property: Machine.Property, initialMachines: [Abstract],
                                        abstractBehavior: ModelBehavior,
-                                       mapping: (Machine.Snapshot) throws -> Abstract) throws
+                                       mapping: (Machine.Identity) throws -> Abstract) throws
 }
 
 extension StateMachine {
-    static func takesFairMove(_ condition: MachineFairnessCondition<Snapshot, Action>,
-                              action: Action, from source: Snapshot, to target: Snapshot) throws -> Bool {
+    static func takesFairMove(_ condition: MachineFairnessCondition<Identity, Action>,
+                              action: Action, from source: Identity, to target: Identity) throws -> Bool {
         guard condition.matches(action) else { return false }
         return try projectedFairMove(condition, from: source, to: target)
     }
 
-    static func projectedFairMove(_ condition: MachineFairnessCondition<Snapshot, Action>,
-                                  from source: Snapshot, to target: Snapshot) throws -> Bool {
+    static func projectedFairMove(_ condition: MachineFairnessCondition<Identity, Action>,
+                                  from source: Identity, to target: Identity) throws -> Bool {
         try condition.changes?(source, target) ?? _moves(from: source, to: target)
     }
 
     @_documentation(visibility: internal)
-    public static func _moves(from before: Snapshot, to after: Snapshot) -> Bool { before != after }
+    public static func _moves(from before: Identity, to after: Identity) -> Bool { before != after }
 
     /// A machine the compiler wrote no facts for swaps nothing.
     @_documentation(visibility: internal)
@@ -169,7 +169,7 @@ extension StateMachine {
     /// Hand-written machines already supply independent closures. Macro-generated
     /// machines preserve the common getter and give the judge its checked selectors.
     @_documentation(visibility: internal)
-    public func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Snapshot>>] {
+    public func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Identity>>] {
         try temporalProperties(checking: checking).mapValues { $0.bound() }
     }
 
@@ -195,12 +195,12 @@ extension StateMachine {
         return SystemScheduling.isStopped(hasSuccessor: hasSuccessor, hasProcess: Self.hasProcess,
                                           unfinishedProcess: unfinished)
     }
-    public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
+    public func describeEffects(arrivingAt snapshot: Identity) throws -> [String] { [] }
     public static var _actionLocations: [String: AuthoredBranchLocation] { [:] }
 
     public func _recordedConfiguration() throws -> TLAStateProjection? { nil }
     public func _recordedAction(_ call: FormalActionCall) throws -> Action? { nil }
-    public func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn? { nil }
+    public func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity) throws -> RecordedTurn? { nil }
 
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
@@ -221,7 +221,7 @@ extension StateMachine {
     @_documentation(visibility: internal)
     public static var _formalFairnessGroupNames: [String] { _fairnessGroupNames }
     @_documentation(visibility: internal)
-    public func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>] {
+    public func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Identity, Action>] {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
@@ -229,23 +229,25 @@ extension StateMachine {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
-    public func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection {
+    public func _viewProjection(_ view: Int, of snapshot: Identity, atLevel level: Int) throws -> TLAStateProjection {
         throw ExplorationError.configurationMismatch
     }
 
     /// A machine that does not name its fields shows its whole state as one field, `state`.
-    public func describeFieldsForReport(_ snapshot: Snapshot) throws -> [(name: String, value: String)] {
+    public func describeFieldsForReport(_ snapshot: Identity) throws -> [(name: String, value: String)] {
         [(name: "state", value: try describeForReport(snapshot))]
     }
 
     @_documentation(visibility: internal)
-    public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool { false }
+    public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Identity, into sink: inout Sink) throws -> Bool { false }
 }
 
 /// A model `#check` can check: a model of its own (`ModelDefinition`) or a model with members (`SystemMemberModel`).
 /// Its machine is the one the checker explores.
 public protocol CheckableModel: _AuthoredStepAssertions {
-    associatedtype Machine: StateMachine where Machine.SystemModel == Self
+    associatedtype Subject: StateMachine where Subject.SystemModel == Self
+    @_documentation(visibility: internal)
+    static var _checkerSubject: Subject.Type { get }
     @_documentation(visibility: internal)
     static var _swiftTLAGateRecorded: Bool { get }
     @_documentation(visibility: internal)
@@ -287,8 +289,8 @@ public struct SwiftTLAGateRecord: Sendable {
 }
 
 /// The public types chosen by an executable model declaration.
-public protocol ModelDefinition: CheckableModel, Sendable where Machine: GeneratedModelMachine, Machine.State == State,
-    Machine.Action == Action, Machine.Configuration == Configuration, Machine.Effects == Effects {
+public protocol ModelDefinition: CheckableModel, Sendable where Subject: GeneratedModelMachine, Subject.State == State,
+    Subject.Action == Action, Subject.Configuration == Configuration, Subject.Effects == Effects {
     associatedtype State: Hashable & GeneratedModelFields
     associatedtype Action: Hashable & Sendable
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
@@ -374,7 +376,7 @@ extension ParameterlessGeneratedModel {
 }
 
 extension StateMachine {
-    public func successor(for action: Action, matching target: Snapshot) throws -> Self? {
+    public func successor(for action: Action, matching target: Identity) throws -> Self? {
         var match: Self?
         _ = try visitSuccessors(for: action) { candidate in
             guard candidate.snapshot == target else { return true }
@@ -438,8 +440,8 @@ public enum RefinementFailure<State: Hashable & Sendable, Action: Hashable & Sen
     case transition(source: State, action: Action, target: State)
 }
 
-public enum ReachabilityOutcome<Snapshot: Hashable & Sendable>: Equatable, Sendable {
-    case reached(Snapshot)
+public enum ReachabilityOutcome<Identity: Hashable & Sendable>: Equatable, Sendable {
+    case reached(Identity)
     /// Exhaustion without a match within the selected constraints and with no known omissions.
     case unreachable
     /// The check found no match and VIEW omitted at least one complete snapshot.
@@ -466,7 +468,7 @@ public enum NativeCounterexampleAdmission: Equatable, Sendable {
 /// A decisive safety result. Other selected properties have no established verdict.
 public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     public let violations: [SafetyViolation<Machine.Property>]
-    public let trace: [(action: Machine.Action?, state: Machine.Snapshot)]
+    public let trace: [(action: Machine.Action?, state: Machine.Identity)]
     public let checking: ModelChecks<Machine.Property>
     /// A check can probe a state that the traversal does not admit. This says nothing about public send.
     public internal(set) var admission: NativeCounterexampleAdmission = .unclassified
@@ -479,7 +481,7 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     package var reached: ReachabilityGraph<Machine>.ArrivalPaths = [:]
 
     package func reachabilityWitness(for property: Machine.Property)
-        -> [(action: Machine.Action?, state: Machine.Snapshot)]? { reached[property] }
+        -> [(action: Machine.Action?, state: Machine.Identity)]? { reached[property] }
 
     /// Zero is the starting snapshot. A transition can lack an unambiguous authored arm.
     public func branch(at step: Int) -> AuthoredBranchLocation? {
@@ -527,7 +529,7 @@ package final class CheckedGraph<Machine: StateMachine> {
 
     package func project(
         machine: Machine, starts: [Machine], checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         fairnessFailure: (any Error)? = nil, summary: MachineValidationSummary<Machine.Property>
     ) throws -> ReachabilityGraph<Machine> {
         guard summary.completion == .exhausted else { throw ExplorationError.configurationMismatch }
@@ -544,12 +546,12 @@ package final class CheckedGraph<Machine: StateMachine> {
 /// arrivals, including an excluded candidate. After publication only value observations remain.
 struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     private(set) var topology = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-    private var columns = CheckedColumns<Machine.Snapshot, Machine.Action>()
+    private var columns = CheckedColumns<Machine.Identity, Machine.Action>()
     fileprivate private(set) var continuation: (checker: CheckerRun, claim: ClaimID)?
 
     init() {}
 
-    func representative(_ id: Int) -> Machine.Snapshot { columns.states[id] }
+    func representative(_ id: Int) -> Machine.Identity { columns.states[id] }
     fileprivate var visits: [Int: Int] { columns.visits }
 
     private var rows: PhysicalRows? = .init()
@@ -626,7 +628,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         return CheckedGraph(self)
     }
 
-    fileprivate var snapshots: [Machine.Snapshot] { columns.states }
+    fileprivate var snapshots: [Machine.Identity] { columns.states }
     fileprivate var actions: [Machine.Action] { columns.moves }
     fileprivate var initialIDs: [Int] { topology.initial.map { $0 - 1 } }
     fileprivate private(set) var discovery = Discovery()
@@ -695,10 +697,10 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     private var firstBoundary: [Machine.Property: Int] = [:]
     func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
     var claims: [Machine.Property] = []
-    var conditions: [Machine.Property: TemporalCondition<_TemporalPredicate<Machine.Snapshot>>] = [:]
+    var conditions: [Machine.Property: TemporalCondition<_TemporalPredicate<Machine.Identity>>] = [:]
     private(set) var confirmedStarts: Set<Machine.Property> = []
 
-    func excludedStart(for property: Machine.Property) -> Machine.Snapshot? {
+    func excludedStart(for property: Machine.Property) -> Machine.Identity? {
         guard let probe = temporalProbeWitnesses[property],
               probe.arrival.source == nil, probe.arrival.action == nil else { return nil }
         return probe.snapshot
@@ -730,7 +732,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         currentArrival = nil
     }
 
-    mutating func admit(_ snapshot: Machine.Snapshot, id: Int, predecessor: Int?) throws {
+    mutating func admit(_ snapshot: Machine.Identity, id: Int, predecessor: Int?) throws {
         try columns.admit(snapshot, as: .init(number: id + 1))
         if predecessor == nil {
             guard rows != nil else { throw ExplorationError.configurationMismatch }
@@ -745,7 +747,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
                           occurrence: pendingMove, machine: machine, action: action, choice: choice)
     }
 
-    mutating func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int,
+    mutating func retain(_ action: Machine.Action, snapshot: Machine.Identity, redirected: Bool, local: Int,
                          source: Int, target: Int, ordinal: Int, choice: RecordedChoice?) throws {
         guard rows != nil, columns.states.indices.contains(target), columns.states.indices.contains(source),
               redirected || columns.states[target] == snapshot else { throw ExplorationError.configurationMismatch }
@@ -761,22 +763,22 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     /// A finding that can end a decisive run: a checked arrival, or a deadlocked state.
     fileprivate enum Finding {
-        case arrival(Machine.Snapshot, Arrival, [SafetyViolation<Machine.Property>])
+        case arrival(Machine.Identity, Arrival, [SafetyViolation<Machine.Property>])
         case deadlock(state: Int)
     }
 
     /// Invariants violated at the first arrival at each state, in the order the machine reports them.
-    fileprivate private(set) var violations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]] = [:]
+    fileprivate private(set) var violations: [Machine.Identity: [SafetyViolation<Machine.Property>]] = [:]
     fileprivate private(set) var deadlocked: [Int] = []
-    fileprivate private(set) var temporalProbeWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
-    fileprivate private(set) var goalWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
-    fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Snapshot>] = [:]
-    fileprivate private(set) var arrivals: [Machine.Snapshot: Arrival] = [:]
+    fileprivate private(set) var temporalProbeWitnesses: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
+    fileprivate private(set) var goalWitnesses: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)] = [:]
+    fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Identity>] = [:]
+    fileprivate private(set) var arrivals: [Machine.Identity: Arrival] = [:]
     fileprivate private(set) var firstEvaluationFailure: MachineActionEvaluationFailure<Machine.Action>?
     fileprivate private(set) var lastViolation: Finding?
     fileprivate private(set) var lastGoal: Finding?
     /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
-    private var currentArrival: (snapshot: Machine.Snapshot, arrival: Arrival, recorded: Bool)?
+    private var currentArrival: (snapshot: Machine.Identity, arrival: Arrival, recorded: Bool)?
     /// Claims bind while the candidate is live, before admission or a decisive reply.
     mutating func record(_ event: MachineValidationEvent<Machine>, decisive: Bool = false) {
         switch event {
@@ -831,10 +833,10 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     }
 
     fileprivate func trace(to finding: Finding, observing evidence: ValidationBranchEvidence? = nil) throws
-        -> (steps: [(action: Machine.Action?, state: Machine.Snapshot)], branches: [Int: ObservedBranchEvidence],
+        -> (steps: [(action: Machine.Action?, state: Machine.Identity)], branches: [Int: ObservedBranchEvidence],
             slots: [Int: Int], receipts: [Int: TurnReceipt]) {
         let goal: Int
-        let final: (action: Machine.Action, state: Machine.Snapshot)?
+        let final: (action: Machine.Action, state: Machine.Identity)?
         switch finding {
         case .deadlock(let state):
             goal = state
@@ -845,7 +847,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             final = (action, snapshot)
         }
         let prefix = try prefix(endingAt: goal)
-        var steps: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[prefix.path[0] - 1])]
+        var steps: [(action: Machine.Action?, state: Machine.Identity)] = [(nil, snapshots[prefix.path[0] - 1])]
         var branches: [Int: ObservedBranchEvidence] = [:]
         var slots: [Int: Int] = [:]
         for edge in prefix.edges {
@@ -866,7 +868,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
         var receipts: [Machine.Property: [Int: TurnReceipt]] = [:]
-        func paths(_ findings: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)]) throws
+        func paths(_ findings: [Machine.Property: (snapshot: Machine.Identity, arrival: Arrival)]) throws
             -> ReachabilityGraph<Machine>.ArrivalPaths {
             var result: ReachabilityGraph<Machine>.ArrivalPaths = [:]
             for (property, item) in findings {
@@ -889,15 +891,15 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     /// enabledness it records, and the receiver of its events.
     package typealias Search = (
         _ checking: ModelChecks<Machine.Property>, _ stopOnViolation: Bool, _ stopOnReachability: Bool,
-        _ fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        _ fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         _ retaining: Bool, _ observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Machine.Property>, graph: CheckedGraph<Machine>?)
 
-    package typealias ArrivalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
+    package typealias ArrivalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Identity)]]
     package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths, receipts: [Machine.Property: [Int: TurnReceipt]])
 
     package struct CheckObservation {
-        package let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
+        package let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>])?
         package let fairnessResolved: (Bool) -> Void
         package let partialFindings: (PartialFindings) -> Void
     }
@@ -905,28 +907,28 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private let machine: Machine
     /// Numbered topology: states in discovery order, and the edges of state `s` at
     /// positions `offsets[s]..<offsets[s + 1]` of `targets` and `actions`.
-    private let snapshots: [Machine.Snapshot]
-    private let ids: [Machine.Snapshot: Int]
+    private let snapshots: [Machine.Identity]
+    private let ids: [Machine.Identity: Int]
     private let topology: StateGraph
     private var initialIDs: [Int] { topology.initial.map { $0 - 1 } }
     private var offsets: [Int] { topology.offsets }
     private let actions: [Machine.Action]
     private let redirects: Set<Int>
     private var failedRefinementSlot: [Machine.Property: Int] = [:]
-    private let arrivals: [Machine.Snapshot: CheckedEvidence<Machine>.Arrival]
+    private let arrivals: [Machine.Identity: CheckedEvidence<Machine>.Arrival]
     private let turnReceipts: [Int: TurnReceipt]
     package private(set) var temporalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
     private let discovery: Discovery
-    public let safetyViolations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]]
+    public let safetyViolations: [Machine.Identity: [SafetyViolation<Machine.Property>]]
     /// States with no executable successor, before constraint filtering or check selection.
-    public let deadlockedStates: Set<Machine.Snapshot>
-    public let reachabilityResults: [Machine.Property: ReachabilityOutcome<Machine.Snapshot>]
-    package let reachabilityTargets: [Machine.Property: Set<Machine.Snapshot>]
-    public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
+    public let deadlockedStates: Set<Machine.Identity>
+    public let reachabilityResults: [Machine.Property: ReachabilityOutcome<Machine.Identity>]
+    package let reachabilityTargets: [Machine.Property: Set<Machine.Identity>]
+    public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Identity, Machine.Action>] = [:]
     private var refinementUnavailableReasons: [Machine.Property: NativeRefinementUnavailableReason] = [:]
-    public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
+    public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Identity, Machine.Action?>] = [:]
     private var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
-    package let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    package let selectedFairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]
     /// Selected fairness scope, then state number.
     private let firstFairVisit: [[Int]]?
     private let visits: [Int: Int]
@@ -947,7 +949,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     package enum RefinementVerdict: Sendable {
         case satisfied
-        case violated(RefinementFailure<Machine.Snapshot, Machine.Action>)
+        case violated(RefinementFailure<Machine.Identity, Machine.Action>)
         case unavailable(NativeRefinementUnavailableReason)
     }
 
@@ -984,10 +986,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         }
     }
 
-    public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
+    public var initialStates: Set<Machine.Identity> { Set(initialIDs.map { snapshots[$0] }) }
 
-    /// Snapshot-labeled graph edges. VIEW or a fingerprint collision can redirect an edge to a retained representative.
-    public var transitions: [Machine.Snapshot: [(action: Machine.Action, target: Machine.Snapshot)]] {
+    /// Identity-labeled graph edges. VIEW or a fingerprint collision can redirect an edge to a retained representative.
+    public var transitions: [Machine.Identity: [(action: Machine.Action, target: Machine.Identity)]] {
         Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
             (snapshots[source], (offsets[source]..<offsets[source + 1]).map { (actions[$0], snapshots[topology.targets[$0] - 1]) })
         })
@@ -996,17 +998,17 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package var stateCount: Int { snapshots.count }
     package var edgeCount: Int { topology.targets.count }
     /// States in discovery order.
-    package var states: [Machine.Snapshot] { snapshots }
+    package var states: [Machine.Identity] { snapshots }
 
-    package func contains(_ snapshot: Machine.Snapshot) -> Bool { ids.index(forKey: snapshot) != nil }
+    package func contains(_ snapshot: Machine.Identity) -> Bool { ids.index(forKey: snapshot) != nil }
 
     /// The actions of the edges that leave `snapshot`: the actions possible there. None for a state outside the graph.
-    package func actions(leaving snapshot: Machine.Snapshot) -> ArraySlice<Machine.Action> {
+    package func actions(leaving snapshot: Machine.Identity) -> ArraySlice<Machine.Action> {
         guard let source = ids[snapshot] else { return [] }
         return actions[offsets[source]..<offsets[source + 1]]
     }
 
-    package func forEachEdge(_ body: (Machine.Snapshot, Machine.Action, Machine.Snapshot) throws -> Void) rethrows {
+    package func forEachEdge(_ body: (Machine.Identity, Machine.Action, Machine.Identity) throws -> Void) rethrows {
         for source in snapshots.indices {
             for position in offsets[source]..<offsets[source + 1] {
                 try body(snapshots[source], actions[position], snapshots[topology.targets[position] - 1])
@@ -1021,14 +1023,14 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     }
 
     package init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
-        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) throws {
+                 behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?) throws {
         try self.init(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
             behavior: behavior, fairness: fairness, search: Self.search(initialMachines, maximumStates: maximumStates))
     }
 
     package init(
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
-        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?,
         search: Search) throws {
         guard case .exhausted(let graph) = try Self.run(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: false,
@@ -1048,7 +1050,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package static func check(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) throws -> NativeCheckResult<Machine> {
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?) throws -> NativeCheckResult<Machine> {
         try check(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
             behavior: behavior, fairness: fairness, search: Self.search(initialMachines, maximumStates: maximumStates))
     }
@@ -1056,7 +1058,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package static func check(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?,
         search: Search, observation: CheckObservation? = nil) throws -> NativeCheckResult<Machine> {
         switch try run(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
             behavior: behavior, fairness: fairness, stopOnViolation: true, stopOnReachability: nil,
@@ -1068,7 +1070,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     }
 
     package static func reachabilityWitness(initialMachines: [Machine], property: Machine.Property,
-        maximumStates: Int) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+                                            maximumStates: Int) throws -> [(action: Machine.Action?, state: Machine.Identity)]? {
         guard Machine.reachabilityProperties.contains(property) else {
             throw ExplorationError.undeclaredReachabilityProperty(String(reflecting: property))
         }
@@ -1094,19 +1096,19 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private enum Ending {
         case exhausted(ReachabilityGraph<Machine>)
         case counterexample(SafetyCounterexample<Machine>)
-        case goal([(action: Machine.Action?, state: Machine.Snapshot)])
+        case goal([(action: Machine.Action?, state: Machine.Identity)])
     }
 
     private static func run(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?,
         stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search,
         observation: CheckObservation? = nil) throws -> Ending {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let initialMachine = try _FixedConfiguration.firstStart(initialMachines)
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
-        var scopes: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = []
+        var scopes: [MachineFairnessCondition<Machine.Identity, Machine.Action>] = []
         var fairnessFailure: (any Error)?
         // Later refinement queries still need the original raw enabledness.
         if behavior == .specification {
@@ -1177,7 +1179,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package init(
         machine: Machine, starts: [Machine], rows capture: CheckedGraph<Machine>,
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         firstFairVisit: [[Int]]?, fairnessFailure: (any Error)? = nil,
         identityEvidence: ValidationIdentityEvidence? = nil, dependsOnLevel: Bool = false,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
@@ -1193,7 +1195,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         self.machine = machine
         let snapshots = capture.facts.snapshots
         self.snapshots = snapshots
-        var index: [Machine.Snapshot: Int] = [:]
+        var index: [Machine.Identity: Int] = [:]
         index.reserveCapacity(snapshots.count)
         for (number, state) in snapshots.enumerated() {
             guard index.updateValue(number, forKey: state) == nil else { throw ExplorationError.configurationMismatch }
@@ -1219,7 +1221,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         deadlockedStates = Set(capture.facts.deadlocked.map { snapshots[$0] })
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.facts.goalStates[$0] ?? []) })
-        let missing: ReachabilityOutcome<Machine.Snapshot> = switch TemporalObservations.missingGoal(
+        let missing: ReachabilityOutcome<Machine.Identity> = switch TemporalObservations.missingGoal(
             traversal: dependsOnLevel, view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots) {
         case .unreachable: .unreachable
         case .view: .notReachedWithinView
@@ -1302,15 +1304,15 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     /// A shortest path observed by this traversal, including its initial state.
     /// A checked step can require run-owned context that an application call does not receive.
-    public func trace(to target: Machine.Snapshot) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
+    public func trace(to target: Machine.Identity) throws -> [(action: Machine.Action?, state: Machine.Identity)] {
         try reportPath(to: target).steps
     }
 
-    package func reportPath(to target: Machine.Snapshot) throws
-        -> (steps: [(action: Machine.Action?, state: Machine.Snapshot)], receipts: [Int: TurnReceipt]) {
+    package func reportPath(to target: Machine.Identity) throws
+        -> (steps: [(action: Machine.Action?, state: Machine.Identity)], receipts: [Int: TurnReceipt]) {
         guard isReported(target) else { throw ExplorationError.traceTargetNotReachable }
         let goal: Int
-        var boundary: (action: Machine.Action?, state: Machine.Snapshot)?
+        var boundary: (action: Machine.Action?, state: Machine.Identity)?
         if let id = ids[target] {
             goal = id
         } else {
@@ -1321,7 +1323,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             boundary = (action, target)
         }
         let route = try CheckedEvidence<Machine>.prefix(endingAt: goal, discovery: discovery, topology: topology, redirects: redirects)
-        var path: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[route.path[0] - 1])]
+        var path: [(action: Machine.Action?, state: Machine.Identity)] = [(nil, snapshots[route.path[0] - 1])]
         path += route.edges.map { (actions[$0 - 1], snapshots[topology.targets[$0 - 1] - 1]) }
         var receipts = turnReceipts.onPath(route.edges)
         if let boundary {
@@ -1335,7 +1337,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     /// presentation order for ties. No claim evaluator or model expansion runs here.
     package func reportedViolation<Rendered>(
         of violation: SafetyViolation<Machine.Property>,
-        render: ([(action: Machine.Action?, state: Machine.Snapshot)], [Int: TurnReceipt]) throws -> Rendered,
+        render: ([(action: Machine.Action?, state: Machine.Identity)], [Int: TurnReceipt]) throws -> Rendered,
         precedes: (Rendered, Rendered) throws -> Bool) throws -> Rendered? {
         var selected: (length: Int, value: Rendered)?
         let targets = violation == .deadlock ? deadlockedStates :
@@ -1353,7 +1355,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         return selected?.value
     }
 
-    package func refinementTrace(for property: Machine.Property) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+    package func refinementTrace(for property: Machine.Property) throws -> [(action: Machine.Action?, state: Machine.Identity)]? {
         switch refinementFailures[property] {
         case .initialState(let snapshot): return [(nil, snapshot)]
         case .transition(let source, _, _):
@@ -1368,14 +1370,14 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     }
 
     /// A graph state, a violating state, or a goal witness.
-    private func isReported(_ snapshot: Machine.Snapshot) -> Bool {
+    private func isReported(_ snapshot: Machine.Identity) -> Bool {
         ids.index(forKey: snapshot) != nil || safetyViolations.index(forKey: snapshot) != nil
             || reachabilityResults.values.contains(.reached(snapshot))
     }
 }
 
 extension ReachabilityGraph {
-    package func formalProjection(of snapshot: Machine.Snapshot) throws -> TLAStateProjection {
+    package func formalProjection(of snapshot: Machine.Identity) throws -> TLAStateProjection {
         guard isReported(snapshot) else { throw ExplorationError.traceTargetNotReachable }
         return try machine.formalProjection(of: snapshot)
     }
@@ -1396,8 +1398,8 @@ extension ReachabilityGraph {
     @_documentation(visibility: internal)
     public mutating func _checkRefinement<Abstract: StateMachine>(
         _ property: Machine.Property, initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
-        mapping: (Machine.Snapshot) throws -> Abstract
-    ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
+        mapping: (Machine.Identity) throws -> Abstract
+    ) throws -> RefinementFailure<Machine.Identity, Machine.Action>? {
         do {
             var slot: Int?
             let failure = try reviewProjection(initialMachines: initialMachines, abstractBehavior: abstractBehavior,
@@ -1415,8 +1417,8 @@ extension ReachabilityGraph {
     /// evidence throws `ExplorationError.refinementUnavailable` with the reason.
     public mutating func refinementFailure<Abstract: StateMachine>(
         initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
-        mapping: (Machine.Snapshot) throws -> Abstract
-    ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
+        mapping: (Machine.Identity) throws -> Abstract
+    ) throws -> RefinementFailure<Machine.Identity, Machine.Action>? {
         var slot: Int?
         return try reviewProjection(initialMachines: initialMachines, abstractBehavior: abstractBehavior,
                                     mapping: mapping, rejectedSlot: &slot)
@@ -1424,8 +1426,8 @@ extension ReachabilityGraph {
 
     private mutating func reviewProjection<Abstract: StateMachine>(
         initialMachines: [Abstract], abstractBehavior: ModelBehavior,
-        mapping: (Machine.Snapshot) throws -> Abstract, rejectedSlot: inout Int?
-    ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
+        mapping: (Machine.Identity) throws -> Abstract, rejectedSlot: inout Int?
+    ) throws -> RefinementFailure<Machine.Identity, Machine.Action>? {
         let initial = try _FixedConfiguration.firstStart(initialMachines)
         let fairness = abstractBehavior == .specification ? try initial.fairnessConditions() : []
         for (index, machine) in initialMachines.enumerated() {
@@ -1438,17 +1440,17 @@ extension ReachabilityGraph {
             guard value.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
             return value
         }
-        var successors: [Abstract.Snapshot: [Abstract.Snapshot: Set<Abstract.Action>]] = [:]
-        func abstractSuccessors(_ machine: Abstract) throws -> [Abstract.Snapshot: Set<Abstract.Action>] {
+        var successors: [Abstract.Identity: [Abstract.Identity: Set<Abstract.Action>]] = [:]
+        func abstractSuccessors(_ machine: Abstract) throws -> [Abstract.Identity: Set<Abstract.Action>] {
             if let known = successors[machine.snapshot] { return known }
-            let result = try machine.successors().reduce(into: [Abstract.Snapshot: Set<Abstract.Action>]()) {
+            let result = try machine.successors().reduce(into: [Abstract.Identity: Set<Abstract.Action>]()) {
                 $0[$1.machine.snapshot, default: []].insert($1.action)
             }
             successors[machine.snapshot] = result
             return result
         }
         let projections = mapped.map(\.snapshot)
-        var projectionIDs: [Abstract.Snapshot: Int] = [:]
+        var projectionIDs: [Abstract.Identity: Int] = [:]
         let numbers = projections.map { snapshot in
             if let id = projectionIDs[snapshot] { return id }
             let id = projectionIDs.count
@@ -1545,7 +1547,7 @@ extension ReachabilityGraph {
 extension StateMachine {
     /// Checks each refinement claim the model makes against `graph`, which holds the model's reachable states.
     public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases))
-        throws -> [Property: RefinementFailure<Snapshot, Action>] {
+        throws -> [Property: RefinementFailure<Identity, Action>] {
         let refinements = GraphRefinements(graph)
         try _visitRefinements(checking: checking, refinements)
         graph = refinements.graph
@@ -1556,13 +1558,13 @@ extension StateMachine {
 /// Checks each refinement claim a model hands over against this graph.
 private final class GraphRefinements<Machine: StateMachine>: _RefinementVisitor {
     var graph: ReachabilityGraph<Machine>
-    var failures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
+    var failures: [Machine.Property: RefinementFailure<Machine.Identity, Machine.Action>] = [:]
 
     init(_ graph: ReachabilityGraph<Machine>) { self.graph = graph }
 
     func visit<Abstract: StateMachine>(_ property: Machine.Property, initialMachines: [Abstract],
                                        abstractBehavior: ModelBehavior,
-                                       mapping: (Machine.Snapshot) throws -> Abstract) throws {
+                                       mapping: (Machine.Identity) throws -> Abstract) throws {
         if let failure = try graph._checkRefinement(property, initialMachines: initialMachines,
                                                      abstractBehavior: abstractBehavior, mapping: mapping) {
             failures[property] = failure
@@ -1574,18 +1576,18 @@ private final class GraphRefinements<Machine: StateMachine>: _RefinementVisitor 
 /// numbered rows and enabledness. Both submit exactly the same quantified temporal question.
 struct ClaimRows<Machine: StateMachine>: Sendable {
     let topology: StateGraph
-    let snapshots: [Machine.Snapshot]
+    let snapshots: [Machine.Identity]
     let actions: [Machine.Action]
     let redirects: Set<Int>
-    let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    let fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]
     let firstFairVisit: [[Int]]?
     let visits: [Int: Int]
     var sampledEnabledness: [[Bool]]?
     var sampledMoves: [[Sampling.FairnessFacts.Progress]] = []
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
-    typealias Report = TemporalAnalysis<Machine.Snapshot, Machine.Action?>
-    typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
+    typealias Report = TemporalAnalysis<Machine.Identity, Machine.Action?>
+    typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Identity>>
 
     mutating func evaluateClaim(
         _ condition: Condition, prior: Report? = nil, receipt: FiniteSafetyReceipt, traversalDependent: Bool = false,

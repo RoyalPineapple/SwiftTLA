@@ -11,8 +11,8 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
         public let id: Int
         /// The action recorded for this arrival, when present. Replay validates missing actions.
         public let action: Machine.Action?
-        public let before: Machine.Snapshot
-        public let after: Machine.Snapshot
+        public let before: Machine.Identity
+        public let after: Machine.Identity
         /// The recorded arm's location, when available. It says nothing about dispatch uniqueness.
         public let sourceLocation: AuthoredBranchLocation?
         /// Yields attributed to this arrival by the check.
@@ -27,7 +27,7 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
     }
 
     /// The starting snapshot, when the trace has an initial entry.
-    public var initialSnapshot: Machine.Snapshot? { witness.trace.first?.state }
+    public var initialSnapshot: Machine.Identity? { witness.trace.first?.state }
 
     public var startIndex: Int { Swift.min(1, witness.trace.endIndex) }
     public var endIndex: Int { witness.trace.endIndex }

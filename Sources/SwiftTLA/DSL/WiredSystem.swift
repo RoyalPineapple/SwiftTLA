@@ -69,7 +69,7 @@ package enum SystemFormalNames {
 /// takes them (`SystemActionCall`); any other name, such as an effect, is `SystemNoAction`. A wired model lifts the
 /// entry of each `Passthrough` line into its own `Action`, so that the name works the same at every depth.
 ///
-/// `@TLAModel` writes, for each passthrough, `Member.Machine.SystemActions().name._lifted(...)`, and Swift picks what it
+/// `@TLAModel` writes, for each passthrough, `Member.Subject.SystemActions().name._lifted(...)`, and Swift picks what it
 /// is: the macro reads only the wired model's own syntax.
 public struct SystemAction<Action: Sendable>: Sendable {
     /// The action of the model that holds the table.
@@ -172,7 +172,7 @@ public func _systemActionName<Table>(_: Table, _: SystemNoAction) -> SystemNoAct
 
 /// What a `Passthrough` line names, as the generated effect family of a wired model declares it: the family's effect
 /// `output` when the member's `SystemActions` has no action of the name. `@TLAModel` writes
-/// `public static let name = _systemOutput(Effect(), Member.Machine.SystemActions().name)` for every passthrough, so
+/// `public static let name = _systemOutput(Effect(), Member.Subject.SystemActions().name)` for every passthrough, so
 /// only a passed-through effect is an `Effect` of the wired model, which a model holding it can wire, pass through or
 /// ignore.
 @_documentation(visibility: internal)
@@ -304,7 +304,7 @@ public func _systemOutputPayload(_: SystemNoPayload) -> SystemOutputPayload<Neve
 }
 
 /// Tells Swift the value type of one case of a model's `Output`: `@TLAModel` writes one type of it for each line,
-/// `static let payload = _systemOutputPayload(Member.Machine.SystemEffects._Payload().name)`.
+/// `static let payload = _systemOutputPayload(Member.Subject.SystemEffects._Payload().name)`.
 public protocol _SystemOutputPayloadProbe {
     associatedtype Value
     static var payload: SystemOutputPayload<Value> { get }

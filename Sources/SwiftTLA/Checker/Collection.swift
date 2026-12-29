@@ -75,7 +75,7 @@ package struct RunEvidence<M: StateMachine>: Sendable {
         let permitted: Bool?
     }
 
-    private var ids: [M.Snapshot: Int] = [:]
+    private var ids: [M.Identity: Int] = [:]
     private(set) var sources: [Source] = []
     private(set) var turns: [Turn] = []
     package var incomplete: Bool { sources.contains { $0.started && !$0.complete } }

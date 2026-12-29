@@ -104,7 +104,7 @@ extension SystemWire {
 }
 
 extension SystemMachine {
-    public func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn? {
+    public func _recordedTurn(_ action: Action?, from before: Identity?, to after: Identity) throws -> RecordedTurn? {
         try recordedTurn(action, from: before, to: after, receipt: nil)
     }
 
@@ -114,7 +114,7 @@ extension SystemMachine {
         return try recordedTurn(action, from: before, to: after, receipt: receipt)
     }
 
-    private func recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot,
+    private func recordedTurn(_ action: Action?, from before: Identity?, to after: Identity,
                               receipt: TurnReceipt?) throws -> RecordedTurn? {
         var events = RecordedTurn.Events()
         let members = Spec.members

@@ -8,9 +8,9 @@ public enum SimulationStopReason: Equatable, Sendable {
 public enum NativeSimulationResult<Machine: StateMachine>: Sendable {
     case counterexample(SafetyCounterexample<Machine>)
     case temporalCounterexample(property: Machine.Property,
-        witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>,
-        trace: [(action: Machine.Action?, state: Machine.Snapshot)])
-    case inconclusive(trace: [(action: Machine.Action?, state: Machine.Snapshot)], reason: SimulationStopReason)
+        witness: FairLassoWitness<Machine.Identity, Machine.Action?>,
+        trace: [(action: Machine.Action?, state: Machine.Identity)])
+    case inconclusive(trace: [(action: Machine.Action?, state: Machine.Identity)], reason: SimulationStopReason)
 }
 
 /// Samples generated-machine transitions without deduplicating revisited states.
@@ -30,7 +30,7 @@ package enum Sampling {
     package static func run<Machine: StateMachine, Generator: RandomNumberGenerator>(
         initialMachines: [Machine], maximumDepth: Int, traceCount: Int = 1,
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?,
         onTrace: ((NativeSimulationResult<Machine>) throws -> Void)? = nil,
         onCompletion: ((Int, NativeConstraintExclusions) -> Void)? = nil,
         using generator: inout Generator
@@ -64,7 +64,7 @@ package enum Sampling {
     }
 
     private typealias TemporalSafety<Machine: StateMachine> = [
-        (property: Machine.Property, finite: FiniteSafety<Machine.Snapshot>)
+        (property: Machine.Property, finite: FiniteSafety<Machine.Identity>)
     ]
 
     private typealias Arrival<Machine: StateMachine> = (
@@ -97,7 +97,7 @@ package enum Sampling {
     private static func sample<Machine: StateMachine, Generator: RandomNumberGenerator>(
         _ initialMachines: [Machine],
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?,
         onTrace: ((NativeSimulationResult<Machine>) throws -> Void)?,
         control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
@@ -118,7 +118,7 @@ package enum Sampling {
         }
         let safety: TemporalSafety<Machine> = order.compactMap { property in
             guard let condition = temporal[property] else { return nil }
-            let finite = FiniteSafety<Machine.Snapshot>(bound: condition)
+            let finite = FiniteSafety<Machine.Identity>(bound: condition)
             return finite.predicates.isEmpty ? nil : (property, finite)
         }
         var eligibleInitial: [Arrival<Machine>] = []
@@ -171,7 +171,7 @@ package enum Sampling {
         let order: [Machine.Property]
         let conditions: [Machine.Property: ClaimRows<Machine>.Condition]
         let safety: TemporalSafety<Machine>
-        let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+        let fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]
         let specification: Bool
 
         var needsAnalysis: Bool {
@@ -186,7 +186,7 @@ package enum Sampling {
     private struct SampledVisit<Machine: StateMachine> {
         let machine: Machine
         let actions: [Machine.Action]
-        private var observed: [Int: [Machine.Snapshot]] = [:]
+        private var observed: [Int: [Machine.Identity]] = [:]
         var chosen: (slot: Int, ordinal: Int)?
 
         init(_ machine: Machine) throws {
@@ -203,7 +203,7 @@ package enum Sampling {
 
         mutating func inspect(_ slot: Int, retain: Bool,
                               _ visitor: (MachineStep<Machine>, Int) throws -> Bool) throws -> Bool {
-            var raw: [Machine.Snapshot] = []
+            var raw: [Machine.Identity] = []
             let found = try produce(slot) { step in
                 if retain { raw.append(step.successor.snapshot) }
                 return try visitor(step, raw.count)
@@ -213,7 +213,7 @@ package enum Sampling {
         }
 
         /// The last consumer needs only the raw endpoints, never their admission or a draw.
-        func endpoints(_ slot: Int, configurationSource: Machine, _ visitor: (Machine.Snapshot) throws -> Bool) throws {
+        func endpoints(_ slot: Int, configurationSource: Machine, _ visitor: (Machine.Identity) throws -> Bool) throws {
             if let row = observed[slot] {
                 for state in row {
                     if try !visitor(state) { break }
@@ -240,9 +240,9 @@ package enum Sampling {
         _ slot: Int, at visit: inout SampledVisit<Machine>, retain: Bool, configurationSource: Machine,
         checking properties: Set<Machine.Property>, successorLevel: Int, temporalSafety: TemporalSafety<Machine>,
         exclusions: inout NativeConstraintExclusions?
-    ) throws -> (hasRawSuccessor: Bool, eligible: [Arrival<Machine>], failure: (Machine.Snapshot, [Machine.Property])?) {
+    ) throws -> (hasRawSuccessor: Bool, eligible: [Arrival<Machine>], failure: (Machine.Identity, [Machine.Property])?) {
         var eligible: [Arrival<Machine>] = []
-        var failure: (Machine.Snapshot, [Machine.Property])?
+        var failure: (Machine.Identity, [Machine.Property])?
         var admitted = Set<MachineStepKey<Machine>>()
         let machine = visit.machine
         let hasRawSuccessor = try visit.inspect(slot, retain: retain) { step, ordinal in
@@ -338,21 +338,21 @@ package enum Sampling {
     /// contain references into that sequence in the order each move arrived.
     /// A repeat gets another visit, even when it closes a loop.
     private struct SamplePath<Machine: StateMachine> {
-        private var ids: [Machine.Snapshot: Int]
-        private(set) var states: [Machine.Snapshot]
+        private var ids: [Machine.Identity: Int]
+        private(set) var states: [Machine.Identity]
         private var outgoing: [[Int]] = [[]]
         private var moves: [(action: Machine.Action, target: Int)] = []
         var visits: [SampledVisit<Machine>] = []
 
         private var observations: [[Machine.Property: TemporalReadings]] = []
 
-        init(start: Machine.Snapshot, readings: [Machine.Property: TemporalReadings]) {
+        init(start: Machine.Identity, readings: [Machine.Property: TemporalReadings]) {
             if !readings.isEmpty { observations = [readings] }
             states = [start]
             ids = [start: 0]
         }
 
-        mutating func append(_ action: Machine.Action, _ state: Machine.Snapshot,
+        mutating func append(_ action: Machine.Action, _ state: Machine.Identity,
                              readings: [Machine.Property: TemporalReadings]) {
             if !observations.isEmpty || !readings.isEmpty {
                 while observations.count <= moves.count { observations.append([:]) }
@@ -385,14 +385,14 @@ package enum Sampling {
             return receipt
         }
 
-        var trace: [(action: Machine.Action?, state: Machine.Snapshot)] {
+        var trace: [(action: Machine.Action?, state: Machine.Identity)] {
             [(nil, states[0])] + moves.map { ($0.action, states[$0.target]) }
         }
 
         /// A visit addresses its source before a move, or the final snapshot at the depth limit.
         func source(of visit: Int) -> Int { visit == 0 ? 0 : moves[visit - 1].target }
 
-        func rows(fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        func rows(fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
                   evidence: FairnessFacts?) -> ClaimRows<Machine> {
             var offsets = [0]
             var actions: [Machine.Action] = []
@@ -454,7 +454,7 @@ package enum Sampling {
     /// only after all earlier observations agree.
     private static func observeFairness<Machine: StateMachine>(
         _ path: SamplePath<Machine>, terminal: Machine?,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], first: Machine
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], first: Machine
     ) throws -> FairnessFacts? {
         var facts = FairnessFacts(enabled: Array(repeating: Array(repeating: false, count: path.states.count),
                                                  count: fairness.count))
@@ -472,7 +472,7 @@ package enum Sampling {
                 }
                 guard let firstMatch else { continue }
                 var ordinal = 0
-                func inspect(_ successor: Machine.Snapshot) throws -> Bool {
+                func inspect(_ successor: Machine.Identity) throws -> Bool {
                     ordinal += 1
                     for index in firstMatch..<fairness.count where !enabled[index] {
                         let condition = fairness[index]

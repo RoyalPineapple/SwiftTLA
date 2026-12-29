@@ -127,7 +127,7 @@ package enum NativeValidationRunner {
         let decisive: Bool
         let needsGraph: Bool
         let checking: ModelChecks<Scenario.Property>
-        let fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>]
+        let fairness: [MachineFairnessCondition<Scenario.Machine.Identity, Scenario.Machine.Action>]
         let fairnessFailure: (any Error)?
     }
 
@@ -175,7 +175,7 @@ package enum NativeValidationRunner {
             globalFreeze: scenario.checking.globalFreeze,
             stateComparison: stateComparison ?? scenario.checking.stateComparison)
         checking.capturesIdentityEvidence = needsGraph || (scenario.usesView && !safety.isDisjoint(with: reachability))
-        var fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = []
+        var fairness: [MachineFairnessCondition<Scenario.Machine.Identity, Scenario.Machine.Action>] = []
         var fairnessFailure: (any Error)?
         if needsGraph && scenario.behavior == .specification {
             do { fairness = try scenario.fairnessConditions(on: first) }
@@ -480,7 +480,7 @@ package enum NativeValidationRunner {
         func retain(_ sampled: NativeSimulationResult<Scenario.Machine>) throws {
             let kind: SampledWitness.Kind
             let property: String
-            let trace: [(action: Scenario.Machine.Action?, state: Scenario.Machine.Snapshot)]
+            let trace: [(action: Scenario.Machine.Action?, state: Scenario.Machine.Identity)]
             switch sampled {
             case .counterexample(let witness):
                 kind = witness.violations.contains(.deadlock) ? .deadlock : .violation

@@ -380,7 +380,7 @@ extension StateMachine {
     @_documentation(visibility: internal)
     public func _liveTurnOutcomes(_ candidates: [Action]) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        var seen: Set<Snapshot> = []
+        var seen: Set<Identity> = []
         var outcomes: [(machine: Self, requests: [TransitionEffectObservation])] = []
         for action in candidates {
             try visitOutcomes(for: action) { event in

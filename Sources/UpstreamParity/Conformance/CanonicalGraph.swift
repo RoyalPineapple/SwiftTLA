@@ -477,7 +477,7 @@ package struct NativeCanonicalStates<Snapshot: Hashable & Sendable>: Sendable {
     package let states: [CanonicalStateKey: CanonicalState]
 
     package init<Machine: StateMachine>(_ native: ReachabilityGraph<Machine>) throws
-        where Machine.Snapshot == Snapshot {
+        where Machine.Identity == Snapshot {
         var keys = NativeCanonicalKeyIndex<Snapshot>(reservingCapacity: native.stateCount)
         var states: [CanonicalStateKey: CanonicalState] = [:]
         states.reserveCapacity(native.stateCount)
@@ -498,7 +498,7 @@ package struct NativeCanonicalStates<Snapshot: Hashable & Sendable>: Sendable {
 
     package func key<Machine: StateMachine>(
         for snapshot: Snapshot, in native: ReachabilityGraph<Machine>
-    ) throws -> CanonicalStateKey where Machine.Snapshot == Snapshot {
+    ) throws -> CanonicalStateKey where Machine.Identity == Snapshot {
         return try keys.key(for: snapshot) {
             try CanonicalState(native.formalProjection(of: snapshot)).key
         }
@@ -506,7 +506,7 @@ package struct NativeCanonicalStates<Snapshot: Hashable & Sendable>: Sendable {
 
     package func idForKnownSnapshot<Machine: StateMachine>(
         _ snapshot: Snapshot, in native: ReachabilityGraph<Machine>
-    ) throws -> Int where Machine.Snapshot == Snapshot {
+    ) throws -> Int where Machine.Identity == Snapshot {
         try keys.idForKnownSnapshot(snapshot) {
             try CanonicalState(native.formalProjection(of: snapshot)).key
         }
@@ -568,7 +568,7 @@ package struct CanonicalGraph: Equatable, Sendable {
     }
 
     package init<Machine: StateMachine>(
-        _ native: ReachabilityGraph<Machine>, projectedStates: NativeCanonicalStates<Machine.Snapshot>,
+        _ native: ReachabilityGraph<Machine>, projectedStates: NativeCanonicalStates<Machine.Identity>,
         renderedActionNames: [String: String] = [:]
     ) throws {
         guard projectedStates.states.count == native.stateCount else {

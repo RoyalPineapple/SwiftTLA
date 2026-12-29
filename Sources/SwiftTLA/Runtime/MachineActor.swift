@@ -265,8 +265,8 @@ public actor MachineActor<Machine: ActorMachine> {
 public struct CommittedStep<Machine: StateMachine>: Sendable {
     /// The input the step took; nil for an inside step.
     public let input: Machine.Action?
-    public let before: Machine.Snapshot
-    public let after: Machine.Snapshot
+    public let before: Machine.Identity
+    public let after: Machine.Identity
 }
 
 extension MachineActor where Machine.Output == Never, Machine.Gateway == NoServices {

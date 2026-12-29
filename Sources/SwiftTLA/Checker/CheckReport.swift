@@ -22,7 +22,7 @@ extension StateMachine {
     public var configurationForReport: String? { nil }
     public var copyBounds: [String: Int] { [:] }
     public static var hasStateConstraintForReport: Bool? { nil }
-    public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
+    public func describeForReport(_ snapshot: Identity) throws -> String { String(describing: snapshot) }
 
     @_spi(Checking)
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
@@ -381,7 +381,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public enum Goal: Sendable {
         /// A matched arrival. The boundary flag is true for a match outside the constrained graph,
         /// false for a match inside it, and nil when the report has not classified the match.
-        case reached(path: [(action: Machine.Action?, state: Machine.Snapshot)], atConstraintBoundary: Bool?)
+        case reached(path: [(action: Machine.Action?, state: Machine.Identity)], atConstraintBoundary: Bool?)
         /// No match after exhaustion of the selected search, with no known VIEW omissions.
         case unreachable
         /// No match among checked representatives or constraint probes. VIEW omitted complete snapshots.
@@ -440,7 +440,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             "\(isStrong ? "strong" : "weak") \(name)" + (usesProjection ? " (projected progress)" : "")
         }
 
-        package init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
+        package init(_ condition: MachineFairnessCondition<Machine.Identity, Machine.Action>) {
             name = condition.name
             isStrong = condition.isStrong
             usesProjection = condition.changes != nil
@@ -501,7 +501,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let selectionSummary: SelectionSummary
     /// The actual candidate starts supplied to the traversal, before state constraints or VIEW deduplication.
     package private(set) var runs: RunEvidence<Machine>?
-    public let startingSnapshots: [Machine.Snapshot]
+    public let startingSnapshots: [Machine.Identity]
     public let context: Context
     public let maximumStates: Int
     public let checking: ModelChecks<Machine.Property>
@@ -521,7 +521,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let publicActions: [PublicActionResult]
     public let description: String
     package let goalReceipts: [Machine.Property: [Int: TurnReceipt]]
-    private let describeStartingSnapshot: @Sendable (Machine.Snapshot) throws -> String
+    private let describeStartingSnapshot: @Sendable (Machine.Identity) throws -> String
     private let exhaustedStartsMatch: Bool
 
     /// A typed summary for clients that present results without reading the diagnostic text.
@@ -574,10 +574,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     }
 
     package init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
-         behavior: ModelBehavior, fairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?,
-         scenario: Context.Scenario? = nil,
-         requirements: Requirements = .init(),
-         search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
+                 behavior: ModelBehavior, fairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>])?,
+                 scenario: Context.Scenario? = nil,
+                 requirements: Requirements = .init(),
+                 search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
         publicActions = requirements.publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking
@@ -620,13 +620,13 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         // A public state description can hide control state. Number the complete snapshots
         // encountered in this report's paths, reusing the number on a return to the same state.
-        var snapshotIDs: [Machine.Snapshot: Int] = [:]
-        func describeTraceState(_ state: Machine.Snapshot) throws -> String {
+        var snapshotIDs: [Machine.Identity: Int] = [:]
+        func describeTraceState(_ state: Machine.Identity) throws -> String {
             let id = snapshotIDs[state] ?? snapshotIDs.count
             snapshotIDs[state] = id
             return try "\(machine.describeForReport(state)) [snapshot \(id)]"
         }
-        func step(_ action: Machine.Action?, _ state: Machine.Snapshot) throws -> String {
+        func step(_ action: Machine.Action?, _ state: Machine.Identity) throws -> String {
             let label = action.map { ".\($0)" } ?? "unchanged (implicit stutter)"
             let requests = action == nil ? [] : try machine.describeEffects(arrivingAt: state)
             let effects = requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
@@ -682,7 +682,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             lines.append("\(name(property))  \(verdict)\(intent)")
         }
         func appendReachedGoal(
-            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Snapshot)], boundary: Bool?
+            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Identity)], boundary: Bool?
         ) throws {
             goals[property] = .reached(path: path, atConstraintBoundary: boundary)
             let classification = boundary.map { $0 ? " · matched at constraint boundary" : "" }

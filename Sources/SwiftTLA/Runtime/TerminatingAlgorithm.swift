@@ -24,11 +24,11 @@ extension TerminatingAlgorithm {
     }
 }
 
-extension ModelDefinition where Machine: TerminatingAlgorithm {
+extension ModelDefinition where Subject: TerminatingAlgorithm {
     /// Runs the model's algorithm from `configuration` to its end and returns its final state:
     /// `try SortedMerge.run(.init(left: left, right: right)).output`.
     public static func run(_ configuration: Configuration) throws -> State {
-        try Machine.run(configuration)
+        try Subject.run(configuration)
     }
 }
 

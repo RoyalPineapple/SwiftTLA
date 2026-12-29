@@ -101,9 +101,9 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     private let maximumStates: Int
     private var engine: CheckerRun
     private var source: Checker.Output
-    private var seen: SeenIdentities<Machine.Snapshot>
+    private var seen: SeenIdentities<Machine.Identity>
     private var waiting: [PendingSource<Machine>?] = []
-    private var expanded: [Machine.Snapshot: Bool] = [:]
+    private var expanded: [Machine.Identity: Bool] = [:]
     private var freeze: FreezeTraversal?
 
     package init(initialMachines: [Machine], maximumStates: Int, globalFreeze: GlobalFreeze? = nil) throws {
@@ -135,7 +135,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 
     private mutating func discover(_ pending: PendingSource<Machine>, permitted: Bool) throws {
         let machine = pending.machine
-        var lookup: SeenIdentities<Machine.Snapshot>.Lookup?
+        var lookup: SeenIdentities<Machine.Identity>.Lookup?
         let outcome = try engine.review(permitted: permitted, constraint: { try machine.satisfiesStateConstraint() },
             identity: {
                 let snapshot = machine.snapshot
@@ -158,7 +158,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     /// uniqueness, but no further frontier. Deadlock needs just one unfrozen move.
     @discardableResult
     package mutating func visit(
-        from snapshot: Machine.Snapshot, terminal: Bool, checkingDeadlock: Bool = false,
+        from snapshot: Machine.Identity, terminal: Bool, checkingDeadlock: Bool = false,
         begin: (Machine) throws -> Void,
         observe: (Machine.Action, Machine, Bool) throws -> Void
     ) throws -> Bool {
@@ -232,13 +232,13 @@ private struct SampledDuration {
 /// This traversal retains only the seen-state index and the pending frontier;
 /// callers persist evidence as events arrive.
 public enum MachineValidationEvent<Machine: StateMachine>: Sendable {
-    case state(id: Int, snapshot: Machine.Snapshot, initial: Bool, predecessor: Int?, action: Machine.Action?)
+    case state(id: Int, snapshot: Machine.Identity, initial: Bool, predecessor: Int?, action: Machine.Action?)
     case edge(source: Int, action: Machine.Action, target: Int)
-    case invariantFailure(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    case invariantFailure(property: Machine.Property, snapshot: Machine.Identity, predecessor: Int?, action: Machine.Action?)
     /// A finite temporal safety finding on an arrival outside retained graph topology.
-    case temporalSafetyProbeFailure(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    case temporalSafetyProbeFailure(property: Machine.Property, snapshot: Machine.Identity, predecessor: Int?, action: Machine.Action?)
     case deadlock(state: Int)
-    case reachability(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    case reachability(property: Machine.Property, snapshot: Machine.Identity, predecessor: Int?, action: Machine.Action?)
     case evaluationFailure(source: Int, action: Machine.Action, reason: NativeMachineEvaluationError)
 }
 
@@ -733,7 +733,7 @@ extension CheckerRun {
         checking: ModelChecks<Machine.Property>,
         stopOnViolation: Bool,
         stopOnReachability: Bool = false,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         try CheckerRun.runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
@@ -751,7 +751,7 @@ extension CheckerRun {
         checking: ModelChecks<Machine.Property>,
         stopOnViolation: Bool,
         stopOnReachability: Bool = false,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>] = [],
         identity: (Machine) throws -> Identity,
         emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
@@ -772,7 +772,7 @@ extension CheckerRun {
         checking: ModelChecks<Machine.Property>,
         stopOnViolation: Bool,
         stopOnReachability: Bool = false,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>] = [],
         identity: (Machine, Int) throws -> Identity,
         _generatedView generatedView: Bool = false,
         emit: (MachineValidationEvent<Machine>) throws -> Void
@@ -840,7 +840,7 @@ extension CheckerRun {
     package static func validate<Machine: StateMachine>(
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         fairnessFailure: (any Error)? = nil, retaining: Bool,
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> Validation<Machine> {
@@ -855,7 +855,7 @@ extension CheckerRun {
     package static func validate<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         fairnessFailure: (any Error)? = nil, retaining: Bool,
         identity: (Machine, Int) throws -> Identity, _generatedView generatedView: Bool = false,
         project: ((Identity) throws -> ValidationCaptureIdentity)? = nil,
@@ -875,7 +875,7 @@ extension CheckerRun {
         checking: ModelChecks<Machine.Property>,
         stopOnViolation: Bool,
         stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
         generatedView: Bool = false,
@@ -900,7 +900,7 @@ extension CheckerRun {
         initialMachines: [Machine],
         request: (checks: ModelChecks<Machine.Property>, maximumStates: Int, capture: LinkedCapture<Machine>?),
         stopping: (violation: Bool, reachability: Bool),
-        scope: (fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], failure: (any Error)?),
+        scope: (fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], failure: (any Error)?),
         identity: (Machine, Int) throws -> Identity,
         projection: (usesView: Bool, generatedView: Bool, kind: NativeSearchIdentity?, linkedReduction: Bool),
         evidence: inout CheckedEvidence<Machine>?,
@@ -938,7 +938,7 @@ extension CheckerRun {
         let comparesRepresentatives = (usesView || stateComparison == .fingerprint64 || linkedReduction)
             && (retainsGraph || checking.capturesIdentityEvidence)
         var identityEvidence: ValidationIdentityEvidence? = comparesRepresentatives ? .init() : nil
-        var identityRepresentatives: [Machine.Snapshot]? = identityEvidence == nil || retaining ? nil : []
+        var identityRepresentatives: [Machine.Identity]? = identityEvidence == nil || retaining ? nil : []
         // A VIEW merges different snapshots on purpose, so a fingerprint collision shows only as different VIEW values.
         var representativeIdentities: [Identity]? =
             identityEvidence != nil && usesView && stateComparison == .fingerprint64 ? [] : nil
@@ -1069,7 +1069,7 @@ extension CheckerRun {
         evidence?.conditions = temporalProbeConditions
         // Bind once. An all-only safety leaf has an arrival question. A conditional
         // belongs to the judge and cannot create an early finite counterexample.
-        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Snapshot>(bound: $0) }
+        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Identity>(bound: $0) }
         let ordered = bindings.keys.filter { !(bindings[$0]?.predicates.isEmpty ?? true) }.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))

@@ -102,7 +102,7 @@ package protocol ModelValidationScenario: Sendable {
     var expectations: [Property: ValidationExpectation] { get }
     var deadlockExpectation: ValidationExpectation? { get }
     func initialMachines() throws -> [Machine]
-    func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>]
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
     var selectedViewOperator: String? { get }
@@ -121,11 +121,11 @@ package protocol ModelValidationScenario: Sendable {
     func runValidation(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?)
-    func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
+    func formalIdentityProjection(of snapshot: Machine.Identity, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection
 }
 
@@ -262,9 +262,9 @@ extension ModelValidationScenario {
     package func formalInteractions() throws -> [FormalPublicActionContract] { [] }
     package func checkPublicActions() throws -> [PublicActionResult] { [] }
     package func runValidation(maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
+                               stopOnViolation: Bool, stopOnReachability: Bool,
+                               fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>] = [],
+                               emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
         try runValidation(initialMachines: initialMachines(), maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
@@ -273,7 +273,7 @@ extension ModelValidationScenario {
     package func runValidation(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
         try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
@@ -283,9 +283,9 @@ extension ModelValidationScenario {
     }
 
     package func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
+                                   stopOnViolation: Bool, stopOnReachability: Bool,
+                                   fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
+                                   observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
         try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
             fairness: fairness, retaining: false, observe: observe).summary
@@ -294,7 +294,7 @@ extension ModelValidationScenario {
     package func runValidation(
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         fairnessFailure: (any Error)? = nil, retaining: Bool, projectIdentity: Bool = true,
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
@@ -307,7 +307,7 @@ extension ModelValidationScenario {
     package func runValidation(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
@@ -317,16 +317,16 @@ extension ModelValidationScenario {
             fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
     }
 
-    package func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
+    package func formalIdentityProjection(of snapshot: Machine.Identity, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
         try machine.formalProjection(of: snapshot)
     }
 
-    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
+    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>] {
         try machine.fairnessConditions()
     }
 
-    private func nativeCheckInputs() throws -> ([Machine], [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) {
+    private func nativeCheckInputs() throws -> ([Machine], [MachineFairnessCondition<Machine.Identity, Machine.Action>]?) {
         let initial = try initialMachines()
         let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } : nil
         return (initial, fairness)
@@ -343,7 +343,7 @@ extension ModelValidationScenario {
 
     package func check(
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?
+        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]?
     ) throws -> NativeCheckResult<Machine> {
         try ReachabilityGraph.check(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, behavior: behavior, fairness: fairness,

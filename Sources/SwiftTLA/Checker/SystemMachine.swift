@@ -117,7 +117,6 @@ struct SystemConfiguration: Hashable, Sendable {
 /// The machine of a system: its boxes and its queues. Checked, it takes every order of the boxes' own steps and of
 /// the deliveries on the wires. Run, it takes the order `SystemScheduling` picks.
 public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
-    public typealias Snapshot = SystemSnapshot
     public typealias Action = Spec.Action
     public typealias Property = Spec.Property
 

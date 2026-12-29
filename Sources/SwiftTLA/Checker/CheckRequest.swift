@@ -103,14 +103,14 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
         return initial
     }
 
-    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
+    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>] {
         try fairnessGroup.map { try machine._fairnessGroupConditions($0) } ?? machine.fairnessConditions()
     }
 
     package func runValidation(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
@@ -131,7 +131,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     }
 
     package func formalIdentityProjection(
-        of snapshot: Machine.Snapshot, using machine: Machine,
+        of snapshot: Machine.Identity, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
         guard let view else { return try machine.exportedProjection(of: snapshot) }
         return try machine._viewProjection(view, of: snapshot, atLevel: level)
@@ -227,7 +227,7 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
     let checking: ModelChecks<Machine.Property>
     let stopOnViolation: Bool
     let stopOnReachability: Bool
-    let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    let fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]
     let fairnessFailure: (any Error)?
     let retaining: Bool
     let projectIdentity: Bool
@@ -236,7 +236,7 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
 
     init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
          stopOnViolation: Bool, stopOnReachability: Bool,
-         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+         fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
          fairnessFailure: (any Error)?, retaining: Bool, projectIdentity: Bool,
          observe: @escaping (MachineValidationObservation<Machine>) throws -> Void) {
         self.initialMachines = initialMachines

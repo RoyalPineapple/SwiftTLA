@@ -41,11 +41,11 @@ extension StateMachine {
     package mutating func replaySteps(
         configuration: Self, count: Int, hasCommand: (Int) -> Bool, branch: (Int) -> Bool? = { _ in nil },
         action: (Self, Int) throws -> Action?, applying apply: (inout Self, Action, Int) throws -> Void,
-        matches: (Self, Snapshot?, Action?, Int) throws -> Bool
+        matches: (Self, Identity?, Action?, Int) throws -> Bool
     ) throws -> Int {
         var control = try ReplayControl.Machine.makeMachine(configuration: .init(traceCount: count))
         var dispatchFailure: (any Error)?
-        var before: Snapshot?
+        var before: Identity?
         var next: Action?
         while control.state.phase != .done {
             let state = control.state
@@ -127,8 +127,8 @@ struct ConcreteReplay<Machine: StateMachine> {
         current = root
     }
 
-    mutating func confirm(from before: Machine.Snapshot, action: Machine.Action,
-                          target: Machine.Snapshot, ordinal: Int, choice: ChoiceReceipt?,
+    mutating func confirm(from before: Machine.Identity, action: Machine.Action,
+                          target: Machine.Identity, ordinal: Int, choice: ChoiceReceipt?,
                           at occurrence: (slot: Int, visit: Int)? = nil) throws -> Bool {
         guard let source = current, source.snapshot == before, ordinal > 0 else { return false }
         if let choice {
