@@ -102,6 +102,9 @@ final class ChoiceScript: Sendable {
     /// several values refuses the step, before its first write.
     @usableFromInline let single: Bool
 
+    /// A strict run only retains the width of the choice it refused.
+    var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
+
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
@@ -128,7 +131,8 @@ final class ChoiceScript: Sendable {
     @inlinable
     func choose(among count: Int, empty: StaticString = "A #oneOf has no value to choose") throws(Refusal) -> Int {
         guard Self.offersChoice(count: count) else { throw Refusal(reason: empty) }
-        if single, count > 1 {
+        if single {
+            if count == 1 { return 0 }
             run.withLock { $0.sizes.append(count) }
             throw Refusal(reason: "A step with several outcomes ran without a picker.")
         }
@@ -168,6 +172,7 @@ final class ChoiceScript: Sendable {
         var order = Array(values)
         if order.count > 1, let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
         let index = try choose(among: order.count, empty: empty)
+        if single { return order[index] }
         let kept = _ChoiceOrder(order)
         // The same index in a rebuilt collection can name a different value. Verify
         // before returning to the action, which may trap on a different arm.

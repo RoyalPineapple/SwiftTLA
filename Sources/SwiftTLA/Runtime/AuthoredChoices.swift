@@ -75,17 +75,8 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 @inlinable
 public func _pickInPlace<Result>(when needed: Bool = true, _ step: () throws -> Result) throws -> Result {
     guard needed, ChoiceScript.current == nil else { return try step() }
-    let standalone = ChoicePicker.current == nil && !_tracksAmbiguousPicks
-    guard let picker = standalone ? _applicationPicker() : ChoicePicker.picking else {
-        guard _tracksAmbiguousPicks else { return try step() }
-        let script = ChoiceScript(single: true)
-        do {
-            return try ChoiceScript.$current.withValue(script) { try step() }
-        } catch {
-            if script.run.withLock({ $0.sizes.contains { $0 > 1 } }) { _noteAmbiguousPick() }
-            throw error
-        }
-    }
+    let picker = ChoicePicker.current ?? _applicationPicker()
+    guard picker.picks else { return try step() }
     let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
         // When every value is refused, the refusal said is the same whatever order the values were tried in.
@@ -156,7 +147,7 @@ package enum RecordedChoiceError: Error, Equatable {
 
 /// Capture this at the successful callback, before the next odometer advance.
 package func recordedChoice(inside: Int? = nil) -> RecordedChoice? {
-    guard let script = ChoiceScript.current, script.picker == nil else { return nil }
+    guard let script = ChoiceScript.current, script.picker == nil, !script.single else { return nil }
     let run = script.run.withLock { $0 }
     var values: [TLAValue] = []
     for (position, index) in run.taken.enumerated() {
