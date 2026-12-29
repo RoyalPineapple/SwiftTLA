@@ -207,7 +207,7 @@ struct StoredReductionAdmissionTests {
             let receipt = LinkedReductionSummary(handle: name + ".reduction", behavior: nil, loaded: loaded, built: !loaded,
                 partitioned: false, bytes: 1, states: 3, edges: 2, classes: 2, operations: nil)
             return LinkedCheckScope(name: name, states: 3, edges: 2, classes: 2, fallback: nil, dependencies: [], producers: [],
-                handler: nil, capacity: 1, operations: nil, reduction: receipt)
+                handler: nil, capacity: 1, outboxCapacity: 1, operations: nil, reduction: receipt)
         }
         var report = SwiftTLATesting.CheckReport(model: "Store", outcome: SwiftTLATesting.CheckReport.Outcome.held, claims: [:], claimsLeftOut: [], constraintsApplied: [],
             fairnessAssumed: [], maximumStates: 1_000_000, distinctStates: 4, transitions: 4, depth: 4, trace: nil, witnesses: [:])

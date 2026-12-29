@@ -224,8 +224,8 @@ struct Held {
         var inbox: FieldID?
         /// `nil` when the member has no outputs.
         var outbox: FieldID?
-        /// Room in each queue, set by `@Linked(capacity:)`.
-        let capacity: Int
+        /// Aliases share the physical endpoint's two declaration-time bounds.
+        let widths: Gate.LinkWidths
         let delivery: LinkedDelivery
     }
 
@@ -397,7 +397,7 @@ struct Holding {
             fields.append(.init(name: name, type: empty.type, start: .value(empty), span: at, storage: .queue))
             scope.declare(field: name.swift, empty.type)
             owned[wire.role]?.queues = queues
-            result.append(Wire(route: wire, field: id, capacity: queues.capacity))
+            result.append(Wire(route: wire, field: id, capacity: queues.inbox == id ? queues.widths.inbox : queues.widths.outbox))
         }
         return result
     }
@@ -672,7 +672,7 @@ extension StmtReader {
                 // is a refusal at this line. A copy this step inserted above, in this block, starts empty.
                 var wait: [Stmt] = []
                 if let queues = held.queues, let inbox = queues.inbox,
-                   !(key.readFields.isEmpty && Self.roomAfterInsert(call, door: name, key: only.expression, capacity: queues.capacity)) {
+                   !(key.readFields.isEmpty && Self.roomAfterInsert(call, door: name, key: only.expression, capacity: queues.widths.inbox)) {
                     let type = inner.fields[inbox.index].type
                     guard case .dictionary(_, .array(let message)) = type else {
                         throw expressions.refuse(call, "A linked copy's mailbox is a list for each id.")
@@ -681,7 +681,7 @@ extension StmtReader {
                         let box = try Expr.apply(.dictValueOrDefault,
                             [.field(inbox, type, at: at), .local(id, copies.type, at: at), .arrayLiteral([], of: message, at: at)], at: at)
                         let after = try Expr.apply(.intAdd, [try .apply(.arrayCount, [box], at: at), .int(1, at: at)], at: at)
-                        let fits = try Expr.apply(.intLessOrEqual, [after, .int(queues.capacity, at: at)], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual, [after, .int(queues.widths.inbox, at: at)], at: at)
                         return try .apply(.or, [try .apply(.not, [present], at: at), fits], at: at)
                     }
                     inner.roomWaits.insert(at)

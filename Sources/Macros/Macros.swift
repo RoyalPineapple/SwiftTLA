@@ -195,9 +195,10 @@ public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Owne
 /// The member has two queues, each holding one message: its inbox (what `$chime.send` sends) and its outbox (its
 /// outputs on their way to the `@Outputs` method). A step that would overfill one is held back until there is room.
 /// `@Linked(capacity: 2) var chime = Chime()` lets each hold two.
+/// `@Linked(capacity: 2, outboxCapacity: 1)` gives two incoming slots and one shared output or reply slot.
 @attached(accessor, names: named(init), named(get))
 @attached(peer, names: prefixed(_), prefixed(`$`))
-public macro Linked(capacity: Int = 1) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
+public macro Linked(capacity: Int = 1, outboxCapacity: Int? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
 
 /// `@Service var payments: any PaymentProcessor`: something outside the model that its processes call, through a protocol the model
 /// declares. `let receipt = await payments.charge(total)` in a `@Process` is a service call. A check tries every answer the

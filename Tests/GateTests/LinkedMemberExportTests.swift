@@ -94,8 +94,19 @@ struct LinkedMemberExportTests {
         #expect(tla.contains("NoQueueOverfill == Len(chime_outbox) <= 10 /\\ Len(chime_inbox) <= 10"))
     }
 
+    @Test func outboxWidthBelongsToThePhysicalEndpoint() throws {
+        for (mark, incoming, outgoing) in [("@Linked(capacity: 2, outboxCapacity: 1)", 2, 1),
+                                            ("@Linked(outboxCapacity: 3)", 1, 3)] {
+            let model = try Self.model("RoomyLinkedDoorbell", replacing: "@Linked(capacity: 2)", with: mark)
+            let tla = try model.exported().tla
+            #expect(tla.contains("NoQueueOverfill == Len(chime_outbox) <= \(outgoing) /\\ Len(chime_inbox) <= \(incoming)"))
+        }
+    }
+
     @Test(arguments: ["@Linked(capacity: 0)", "@Linked(capacity: 0_0)", "@Linked(capacity: -2)",
-                      "@Linked(capacity: 1.5)", "@Linked(capacity: 1 + 1)", "@Linked(size: 2)"])
+                      "@Linked(capacity: 1.5)", "@Linked(capacity: 1 + 1)", "@Linked(size: 2)",
+                      "@Linked(capacity: 2, outboxCapacity: 0)", "@Linked(outboxCapacity: -1)",
+                      "@Linked(outboxCapacity: 1, capacity: 2)", "@Linked(outboxCapacity: 2, outboxCapacity: 3)"])
     func roomIsAPositiveNumber(_ mark: String) throws {
         let result = try Self.read(replacing: "@Linked(capacity: 2)", with: mark)
         let messages = result.diagnostics.map(\.message)

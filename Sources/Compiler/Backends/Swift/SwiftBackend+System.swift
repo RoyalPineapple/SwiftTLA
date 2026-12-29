@@ -568,7 +568,8 @@ extension SwiftBackend {
             let sources = (producers + injected).map { String(reflecting: $0) }.joined(separator: ", ")
             return """
             SwiftTLA.SystemLink(role: \(String(reflecting: member.handle)), producers: [\(sources)], receives: \(endpoint.receives),
-                handler: \(reply), dropped: [\(dropped)], capacity: \(member.capacity), returns: \(returns),
+                handler: \(reply), dropped: [\(dropped)], capacity: \(member.widths.inbox),
+                outboxCapacity: \(member.widths.outbox), returns: \(returns),
                 operations: _operations_\(member.handle))
             """
         }
@@ -802,7 +803,7 @@ extension SwiftBackend {
                             try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
                         },
                         dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
-                        capacity: \(member.capacity), delivery: .\(name(delivery))\(many ? "(_id)" : ""),
+                        capacity: \(member.widths.outbox), delivery: .\(name(delivery))\(many ? "(_id)" : ""),
                         outputs: { try \(member.typeName)._returnSlots($0, $1) })
                     """
                 }
@@ -814,7 +815,7 @@ extension SwiftBackend {
                 try addWire(wire, receive) { box in
                     """
                     SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName)._checkerSubject, from: \(parent),
-                        role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.capacity),
+                        role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.widths.inbox),
                         \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""),
                         receiver: \(member.typeName).self,
                         input: \(member.typeName)._deliveryInput,
@@ -827,7 +828,7 @@ extension SwiftBackend {
                 try addWire(wire, delivery, condition: "_awaits_\(handle)") { box in
                     """
                     SwiftTLA.SystemWire<\(specification)>(
-                        returningFrom: \(box), capacity: \(member.capacity), delivery: .\(name(delivery)),
+                        returningFrom: \(box), capacity: \(member.widths.outbox), delivery: .\(name(delivery)),
                         receiver: \(member.typeName).self, reply: \(member.typeName)._stepResponse)
                     """
                 }

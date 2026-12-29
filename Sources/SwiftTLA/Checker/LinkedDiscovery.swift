@@ -11,6 +11,7 @@ public struct LinkedCheckScope: Codable, Equatable, Sendable {
     public let producers: [String]
     public let handler: String?
     public let capacity: Int
+    public let outboxCapacity: Int
     public let operations: [String]?
     public let reduction: LinkedReductionSummary?
     /// Rows this check's refinement examined for this member, including a refinement that ran out. Nil when it
@@ -163,7 +164,7 @@ package struct LinkedSearch: Sendable {
                 roles.append(.init(name: node.path, states: result.states, edges: result.edges,
                                    classes: result.table?.classes ?? result.states, fallback: result.fallback,
                                    dependencies: dependencies, producers: route.producers, handler: route.handler, capacity: route.capacity,
-                                   operations: route.operations?.sorted(),
+                                   outboxCapacity: route.outboxCapacity, operations: route.operations?.sorted(),
                                    reduction: result.receipt?.attributed(to: origin),
                                    refinementStates: origin ? result.refined : nil))
             } else if !children.boundaries.isEmpty {

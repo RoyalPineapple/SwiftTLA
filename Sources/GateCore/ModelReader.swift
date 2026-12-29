@@ -191,7 +191,7 @@ struct ModelReader {
         typealias Constructor = (type: String, settings: [[String]: LabeledExprSyntax])
         struct Declared {
             let name: String, field: FieldID, member: Member, node: VariableDeclSyntax
-            var capacity: Int?
+            var widths: Gate.LinkWidths?
             var queues: Held.Queues?
             /// Copies of the member keyed by `MemberID`, rather than one member.
             var copies = false
@@ -359,7 +359,7 @@ struct ModelReader {
                             throw expressions.refuse(variable, "`\(member.model.name.swift)` is linked, so `\(sent.name.swift)` "
                                 + "needs the values of `\(parameter.name.swift)`: give them with `@In(...)`, or hold it `@Owned`.")
                         }
-                        owned.append(.init(name: door, field: field, member: member, node: variable, capacity: role.capacity,
+                        owned.append(.init(name: door, field: field, member: member, node: variable, widths: role.bound ?? .init(),
                             copies: key != nil, constructor: constructor))
                         continue
                     }
@@ -489,10 +489,10 @@ struct ModelReader {
                 return LinkedCalls.Route(path: [], process: process.function.name.text, site: nil, copy: nil, family: family)
             }
             for index in owned.indices {
-                guard let capacity = owned[index].capacity else { continue }
+                guard let widths = owned[index].widths else { continue }
                 let routes = ownRoutes + (recipients[owned[index].name] ?? [])
                 let delivery = LinkedDelivery(member: owned[index].member, address: LinkedCalls.address(routes))
-                owned[index].queues = Held.Queues(capacity: capacity, delivery: delivery)
+                owned[index].queues = Held.Queues(widths: widths, delivery: delivery)
             }
         } catch { refusals.append(error) }
 
