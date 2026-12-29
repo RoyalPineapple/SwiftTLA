@@ -3,6 +3,45 @@
 import Testing
 
 struct BoundRouteAdmissionTests {
+    @Test("The recipient binds one physical outbox for all retained events and one inbox for every alias")
+    func uniqueRecipients() throws {
+        func publications<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>) throws -> [Int] {
+            try SystemMachine<Spec>.validateRoutes(Spec._links)
+            let routes = subject.shape(for: subject.snapshot.members).routes
+            let receiver = try #require(Spec.members.firstIndex { $0.role == "pair" })
+            try #require(routes.wires.filter { $0.sender == receiver }.count == 1)
+            let slot = try #require(routes.outbox(for: receiver, copy: nil))
+            return [TwoPosts.Output.notice, .changed].map {
+                let message = TwoPosts._Outputs._observation($0)
+                let destination = routes.destination(of: message, from: receiver, sender: receiver, owner: Spec.members.count)
+                #expect(destination == 0 || destination == slot + 1)
+                return destination
+            }
+        }
+        let one = try publications(SelectOne.Interleaving.makeMachine())
+        let both = try publications(SelectBoth.Interleaving.makeMachine())
+        #expect(one == [0, 1])
+        #expect(both == [1, 1])
+
+        func forwarded<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>) throws -> [String] {
+            try SystemMachine<Spec>.validateRoutes(Spec._links)
+            let routes = subject.shape(for: subject.snapshot.members).routes
+            let sender = try #require(Spec.members.firstIndex { $0.role == "board" })
+            return try ["left", "right"].map { name in
+                let effect = LinkedDoorSend.effectName(name)
+                let binding = try #require(routes.binding(from: sender, effect: effect))
+                let call = try RoomSink._systemFormalCall(for: .accept)
+                let request = TransitionEffectObservation.door(RoomSink.Action.accept, named: binding.target, call: call)
+                let owner = Spec.members.count
+                let slot = routes.destination(of: request, from: sender, sender: owner, owner: owner)
+                try #require(routes.wires.indices.contains(slot - 1))
+                return Spec.members[routes.wires[slot - 1].linkedMember].role
+            }
+        }
+        #expect(try forwarded(RoomHall.Interleaving.makeMachine()) == ["sink", "sink"])
+        #expect(try forwarded(RoomSplitHall.Interleaving.makeMachine()) == ["first", "second"])
+    }
+
     @Test("The recipient reserves only retained publications while preserving their FIFO order")
     func roomForVisibleEvents() throws {
         var one = try SelectOne.Interleaving.makeMachine()

@@ -92,6 +92,14 @@ struct LinkedCopiesTests {
         try machine.send(.pair(id: first))
         #expect(try machine._liveState.lit == [second])
         #expect(try machine.isIdle)
+        // The reused ID has a fresh inbox and publication queue. Its next
+        // response must identify that ID, leaving the surviving sibling lit.
+        try machine.step(.toggle(id: first))
+        #expect(machine.snapshot.queues.map(\.pending.count) == [0, 0, 1, 0])
+        try machine.step(.deliver_self__send_lights(first))
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0, 0, 0])
+        try machine.step(.deliver_lights_outputs(first))
+        #expect(try machine._liveState.lit == [first, second])
     }
 
     @Test("The root drains every live copy and parks again after removing a copy")
