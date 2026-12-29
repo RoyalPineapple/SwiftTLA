@@ -52,6 +52,7 @@ extension SwiftBackend {
             + heldSteps(system, receipt: receipt, host: host)
             + systemSource(system, memberSettings: memberSettings, declaration: host, sites: sites, queries: queries, calls: calls,
                                 compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
+            + ownedFormal(system) + finishedHolder(system) + "\n"
             + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
             + linkedHolderSource(system, own: own, capacity: capacity)
         guard let own, let part else {
@@ -1486,13 +1487,18 @@ extension SwiftBackend {
         }
         let kept = SwiftEmitter.embeddedLocals(process).map { ", locals: " + $0 } ?? ""
         let members = system.members.filter { !$0.isLinked }.map { member in
-            "SwiftTLA._LinkedFormal.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle)), in: &_formal)"
+            let role = "self.`\(member.handle)`"
+            let value = member.isCopies ? "SwiftTLA._LinkedFormal.copies(\(role)) { $0._linkedFormal }" : role + "._linkedFormal"
+            return ".init(\(String(reflecting: member.handle)), \(value))"
         }
-        let own = system.own == nil ? "SwiftTLA.TLAValue.record(SwiftTLA.TLARecord([]))"
-            : "SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(position)\(kept))"
+        let fields = members.isEmpty ? "" : ", members: [\n" + members.joined(separator: ",\n") + "\n]"
         return """
-            \(members.isEmpty ? "return " + own : "var _formal = " + own)
-            \(members.joined(separator: "\n"))\(members.isEmpty ? "" : "\nreturn _formal")
+
+            @_documentation(visibility: internal)
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(position)\(kept)\(fields))
+            }
+
             """
     }
 
@@ -1811,7 +1817,6 @@ extension SwiftBackend {
             }
             """
         return """
-            \(finishedHolder(system))
             @_documentation(visibility: internal)
             public typealias _Input = Interleaving.Action
             @_documentation(visibility: internal)
@@ -1858,10 +1863,6 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public var _linkedKey: SwiftTLA._LinkedKey {
                 SwiftTLA._LinkedKey(structuralIdentity)
-            }
-            @_documentation(visibility: internal)
-            public var _linkedFormal: SwiftTLA.TLAValue {
-                \(ownedFormal(system))
             }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2067,7 +2068,6 @@ extension SwiftBackend {
             }
             """
         return """
-            \(finishedProcesses(positions: []))
             @_documentation(visibility: internal)
             public typealias _Action = Interleaving.Action
             @_documentation(visibility: internal)
@@ -2108,10 +2108,6 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Self>(self)) }
-            @_documentation(visibility: internal)
-            public var _linkedFormal: SwiftTLA.TLAValue {
-                \(owned.isEmpty ? "SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))" : ownedFormal(system))
-            }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
                 switch _input {

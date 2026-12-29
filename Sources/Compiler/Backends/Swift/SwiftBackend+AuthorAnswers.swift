@@ -14,13 +14,11 @@ extension SwiftBackend {
 
     /// Owned processes share their holder's completion condition.
     package static func finishedHolder(_ system: WiredSystemSyntax.System) -> String {
-        let positions = system.own.map { Gate.NativeStorage($0.view, checked: $0.storage).positions } ?? []
-        let ownFinished = positions.map { position in
-            position.family != nil ? "\(position.storage).values.allSatisfy { $0 == .finished }"
-                : "\(position.storage) == .finished"
+        let owner = system.own?.hasProcess == true ? ["_SwiftTLASystem._ownerFinished(self)"] : []
+        let finished = owner + system.members.filter { !$0.isLinked }.map { member in
+            let role = "self.`\(member.handle)`"
+            return member.isCopies ? "\(role).values.allSatisfy { $0._finished }" : "\(role)._finished"
         }
-        let memberFinished = system.members.map { "SwiftTLA._ownedMemberFinished(self.`\($0.handle)`)" }
-        let finished = ownFinished + memberFinished
         return """
             @_documentation(visibility: internal)
             public var _finished: SwiftTLA.TLAValue.BooleanLiteralType { \(finished.isEmpty ? "true" : finished.joined(separator: " && ")) }

@@ -66,7 +66,7 @@ extension SwiftBackend {
                 try SwiftTLA._visitOwnedTurns(_model.\(role), box: 1, copy: nil, number: &_number, _visit)
                 """
             childName = "return _turn.name(\(String(reflecting: role)), SwiftTLA._ownedTurnName(\(child).self, _turn))"
-            complete += " && SwiftTLA._ownedMemberFinished(_model.\(role))"
+            complete += " && _model.\(role)._finished"
             childCase = """
                         case 1:
                             return try _root._swiftTLAWith_\(role) { try SwiftTLA._takeOwnedTurn(_turn, on: &$0, includeStutters: true) }

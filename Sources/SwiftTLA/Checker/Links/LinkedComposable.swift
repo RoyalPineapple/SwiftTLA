@@ -86,13 +86,19 @@ public enum _LinkedFormal {
     /// An owned member the composer cannot read yet: never composed (`_LinkWiring.owned`).
     public static func owned<Member>(_: Member, role _: String, in _: inout TLAValue) {}
 
+    /// The empty function is the empty tuple in the exported model.
+    public static func copies<Member>(_ copies: [MemberID<Member>: Member], _ record: (Member) -> TLAValue) -> TLAValue {
+        copies.isEmpty ? .tuple([]) : .function(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.tlaValue, record($0.value)) }))
+    }
+
     static let effectsVariable = "requestedEffects"
     static let machinePosition = "pc"
 
     /// A model's state: the record of its formal variables.
     /// A model's state as the export writes it, its process's position, the machine's `pc`, named `position`.
     /// `locals` are the values the process keeps, by the machine's name for each, and whether it may be missing.
-    public static func record(_ projection: TLAStateProjection?, position: String? = nil, locals: [String: Bool] = [:]) -> TLAValue {
+    public static func record(_ projection: TLAStateProjection?, position: String? = nil,
+                              locals: [String: Bool] = [:], members: [TLARecord.Field] = []) -> TLAValue {
         guard let projection else { preconditionFailure("A model's state has a formal projection.") }
         // Queues carry emitted messages separately from the receiver’s fields.
         return .record(TLARecord(projection.entries.filter { $0.token.description != effectsVariable }.map { entry in
@@ -114,7 +120,7 @@ public enum _LinkedFormal {
                 return TLARecord.Field(String(name.dropFirst("process_".count)), value)
             }
             return TLARecord.Field(name == machinePosition ? position ?? name : name, entry.value)
-        }))
+        } + members))
     }
 }
 

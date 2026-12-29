@@ -462,10 +462,9 @@ extension ModelExpansion {
         }
         return try compiledMembers(model: declaration, declaration: declaration, separateSurface: separateSurface, checked: checked,
             in: context) { compiled in
-            // The one model protocol's members, when the extension macro gives the conformance for the same answer.
-            let linked = compiled.surface.emitsValueStep ? try checked.flatMap {
+            let linked = try checked.flatMap {
                 try singleLinkedMembers(of: declaration, checked: $0, compiled: compiled)
-            } : nil
+            }
             return try SwiftBackend.members(for: compiled) + (linked ?? []).map { DeclSyntax(stringLiteral: $0) }
         }
     }
@@ -925,7 +924,7 @@ extension ModelExpansion {
     /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult, compiled: MacroCompilation) throws -> [String]? {
-        guard let formal = checked.model else { return nil }
+        guard compiled.surface.emitsValueStep || compiled.isSystemMember, let formal = checked.model else { return nil }
         let says = declaresOutputs(model)
         let capacity = SwiftBackend.Capacity(effects: checked.effects, receipt: nil, links: [], outputs: says, source: model)
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
@@ -934,6 +933,16 @@ extension ModelExpansion {
             return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
         } ?? ""
         let kept = formal.processes.first?.plan?.locals.isEmpty == false ? ", locals: Self._embeddedLocals" : ""
+        // A stored member always supplies its fields and completion condition,
+        // even when a procedure prevents direct turn dispatch.
+        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
+        let projection = """
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(positionName)\(kept))
+            }
+            """
+        let completion = SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? [])
+        guard compiled.surface.emitsValueStep else { return [projection, completion] }
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let families = checked.processes.contains { $0.family != nil }
         let site = families ? "_turn.site" : "_turn"
@@ -951,7 +960,6 @@ extension ModelExpansion {
         let turnNames = turns.enumerated().map { turn in
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
-        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -1014,11 +1022,7 @@ extension ModelExpansion {
             }
             """,
             "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(self.structuralIdentity) }",
-            """
-            public var _linkedFormal: SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(positionName)\(kept))
-            }
-            """,
+            projection,
             """
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
                 (try? Self._systemFormalCall(for: _input).name) ?? "\\(_input)"
@@ -1048,7 +1052,7 @@ extension ModelExpansion {
                 """)
             }
             """)
-        members.append(SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? []))
+        members.append(completion)
         return members
     }
 

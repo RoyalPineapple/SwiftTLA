@@ -89,6 +89,14 @@ struct ConfiguredCompositionTests {
                 return
             }
             let exported = Dictionary(uniqueKeysWithValues: record.fields.map { ($0.name, $0.value) })
+            guard case .record(let local) = model._linkedFormal else {
+                Issue.record("The authored value must expose its owned fields")
+                return
+            }
+            #expect(local.value(named: "lamp") == model.lamp._linkedFormal)
+            #expect(local.value(named: "service") == nil && local.value(named: "factor") == nil)
+            #expect(local.value(named: "position") == exported["position"])
+            #expect(model._finished == (model.answer == 3 * factor))
             let position = try #require(fields["pc"])
             #expect(exported["position"] == position)
             #expect(exported["pc"] == nil)

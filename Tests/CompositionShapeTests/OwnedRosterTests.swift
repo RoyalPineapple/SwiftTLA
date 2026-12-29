@@ -30,6 +30,11 @@ extension OwnedRosterTests {
         let second = MemberID<M_PNN>(number: 2)
         var idle = try #require(starts.first)
         #expect(try !idle._hasUnfinishedProcess)
+        guard case .record(let empty) = try idle._liveState._linkedFormal else {
+            Issue.record("A holder must expose its empty roster")
+            return
+        }
+        #expect(empty.value(named: "ms") == .tuple([]))
         let inserted = try idle.send(.insert(id: first))
         #expect(inserted.isEmpty)
         // The new copy is waiting for its ring, so it is quiet but unfinished.
@@ -39,6 +44,13 @@ extension OwnedRosterTests {
         #expect(replies == [.answered])
         #expect(try replaced._liveState.heard == [second])
         #expect(try !replaced._hasUnfinishedProcess)
+        let after = try replaced._liveState
+        guard case .record(let fields) = after._linkedFormal else {
+            Issue.record("A holder must expose its live roster")
+            return
+        }
+        let current = try #require(after.ms[second])
+        #expect(fields.value(named: "ms") == .function([second.tlaValue: current._linkedFormal]))
         var removed = idle
         let silent = try removed.send(.remove(id: first))
         #expect(silent.isEmpty)

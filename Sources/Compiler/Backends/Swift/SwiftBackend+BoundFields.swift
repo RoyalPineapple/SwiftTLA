@@ -85,12 +85,9 @@ extension SwiftBackend {
                 SwiftTLA._LinkedKey(structuralIdentity)
             }
             public var _linkedFormal: SwiftTLA.TLAValue {
-                guard case .record(let _own) = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)) else {
-                    Swift.preconditionFailure("An owned model projects a state record.")
-                }
-                return .record(SwiftTLA.TLARecord(_own.fields + [
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), members: [
                     \(children.joined(separator: ",\n"))
-                ]))
+                ])
             }
             """
         return (walk, identity)
