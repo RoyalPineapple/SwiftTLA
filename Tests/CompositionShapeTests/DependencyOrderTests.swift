@@ -163,6 +163,13 @@ struct DependencyOrderTests {
 // outside input. An input may pass immediately after 3, ahead of site 4.
 private enum AlternatingNetwork: AliasedSites {
     typealias Model = SerialSites
+    @TaskLocal static var projections: Locked<Int>?
+
+    static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] {
+        projections?.withLock { $0 += 1 }
+        return model.members
+    }
+
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
         (1...4).map { number in
@@ -207,6 +214,22 @@ extension DependencyOrderTests {
         }
         return .init(members: members, queues: [],
                      configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
+    }
+
+    @Test("The same live roster supplies every input and turn in one visit")
+    func bindsTheSourceOnce() throws {
+        let source = try network()
+        let count = Locked(0)
+        var row: [Int?] = []
+        try AlternatingNetwork.$projections.withValue(count) {
+            // A supplied input leaves the separate quietness comparison out of this observation.
+            try source.visitNetwork(for: nil, quiet: false) { event in
+                if case .step(let step) = event { row.append(step.inside) }
+                return true
+            }
+        }
+        #expect(row == [nil, 1, 1, 2, 2, 3, 3, 4, 4])
+        #expect(count.withLock { $0 } == 1)
     }
 
     @Test("The outside offer follows exactly the last holding site, before the final runner")

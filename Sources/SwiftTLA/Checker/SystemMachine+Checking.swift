@@ -766,7 +766,8 @@ extension SystemMachine: SystemMemberMachine {
         if let root = snapshot.owned {
             try visitOwned(root.value, selected: selected, inside: number, inputs: false, qualified: true, visit)
         } else {
-            try visitInside(number, for: selected, visit)
+            let models = snapshot.models
+            try visitInside(number, from: models, on: shape(for: models.members), for: selected, visit)
         }
     }
 
@@ -791,9 +792,11 @@ extension SystemMachine: SystemMemberMachine {
             guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
             return Self(owned: value, configuration: snapshot.configuration)
         }
-        let members = try Spec.store(model, into: snapshot.models)
+        let models = snapshot.models
+        let members = try Spec.store(model, into: models)
         let owner = try Spec.updatedOwner(NetworkOwner(model), members, snapshot.configuration)
-        return Self(members: members, queues: aligned(snapshot.physicalQueues, to: Self.wires(for: members)),
+        let queues = Self.aligned(snapshot.physicalQueues, from: shape(for: models.members).wires, to: Self.wires(for: members))
+        return Self(members: members, queues: queues,
                     configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
     }
 
@@ -806,9 +809,11 @@ extension SystemMachine: SystemMemberMachine {
     /// request made inside a member with members is that member's to take first.
     public func _systemAbsorbing(_ made: [_AuthoredRequest],
                                  _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws {
-        try Spec.absorb(made, into: snapshot.members) { step in
+        let models = snapshot.models
+        let wires = snapshot.owned == nil ? shape(for: models.members).wires : []
+        try Spec.absorb(made, into: models.members) { step in
             guard let step else { return try visit(nil, []) }
-            try sending(step, onto: snapshot.physicalQueues, leases: snapshot.leases) { result, _ in
+            try sending(step, from: models, on: wires, onto: snapshot.physicalQueues, leases: snapshot.leases) { result, _ in
                 try visit(result?.member, result?.outputs ?? [])
             }
         }
