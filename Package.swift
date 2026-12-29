@@ -223,15 +223,10 @@ let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
     && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Examples/Sources/UpstreamPorts")
 if hasPorts {
     package.targets += [
-        // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
+        // The German protocol's shared types (@TLAShared) imported by UpstreamPorts.
         .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
             path: "Examples/Sources/GermanProtocolTypes", swiftSettings: settings),
-        .macro(name: "UpstreamModelPlugin", dependencies: [
-            "SwiftTLA", "SwiftTLAModelExpansion", "GermanProtocolTypes",
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], path: "Examples/Plugins/UpstreamModelPlugin", swiftSettings: settings),
-        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACheckedModel", "GermanProtocolTypes", "UpstreamModelPlugin"],
+        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACheckedModel", "GermanProtocolTypes"],
             path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings,
             plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],
@@ -275,13 +270,8 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         path: "Demo/Models/Sources/AccessoryPolicy", swiftSettings: settings))
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
-    package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
-        "SharedTypeFixtures", "SwiftTLA", "SwiftTLAModelExpansion",
-        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-        .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-    ], path: "Tests/LibraryFixturePlugin", swiftSettings: settings))
     package.targets.append(.target(name: "LinkedLibraryFixtures", dependencies: [
-        "SwiftTLA", "SwiftTLAMacros", "SharedTypeFixtures", "LibraryFixturePlugin"
+        "SwiftTLA", "SwiftTLAMacros", "SharedTypeFixtures"
     ], path: "Tests/LinkedLibraryFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]))
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts"] : []
     package.targets.append(

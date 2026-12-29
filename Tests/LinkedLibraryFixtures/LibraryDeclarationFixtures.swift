@@ -2,17 +2,6 @@ import SharedTypeFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@attached(member, names: arbitrary)
-@attached(memberAttribute)
-@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
-          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
-          _PublicActionChecking,
-          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
-          names: named(init), named(_heldFields))
-private macro TLAModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
-
 @TLAModel
 struct LibraryCounterModel {
     private(set) var count = 0
@@ -20,7 +9,7 @@ struct LibraryCounterModel {
     @Action mutating func advance() { count = CounterLibrary.advance(count) }
 }
 
-/// A model with an owned member under the plugin's own macro: it gets the same output graph as under @TLAModel.
+/// The child executes the imported library through a synchronous owned call.
 @TLAModel
 struct LibraryHoldingModel {
     @Owned private(set) var counter = LibraryCounterModel()

@@ -1,5 +1,5 @@
 // The German protocol's shared value types. GermanCMPWithMutex, APGermanControl and APGermanData name them, and
-// their refinement mappings pass them with `from:`. UpstreamModelPlugin links this module.
+// their refinement mappings pass them with `from:`.
 // https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/GermanControl.tla
 
 import SwiftTLA

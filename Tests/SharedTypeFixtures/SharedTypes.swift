@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
-// Shared declarations in their own module, as a model plugin links them (`@TLAModelPlugin(SharedPhase.self, ...)`).
+// Declarations shared by models through an ordinary module import.
 // SharedDeclarationTests compiles models that name them with the same linked list.
 
 @TLAShared

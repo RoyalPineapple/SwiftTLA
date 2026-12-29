@@ -9,8 +9,8 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
-    @Test("The plugin's own model macro binds the action to the owned counter")
-    func pluginMacroModelWithMembers() throws {
+    @Test("An owned counter runs the imported library action")
+    func importedLibraryInOwnedMember() throws {
         let starts = try LibraryHoldingModel.Interleaving.initialMachines()
         try #require(starts.count == 1)
         var machine = starts[0]
@@ -26,7 +26,7 @@ struct LibraryDeclarationTests {
         #expect(machine.count == 1)
     }
 
-    /// Reuse the Swift bodies supplied by the macro plugin, including an alternate
+    /// Check the imported Swift bodies, including an alternate
     /// linked type with the same Swift name for the wrong-body control.
     private struct LinkedModel {
         let compiled: CompiledModel
@@ -35,15 +35,13 @@ struct LibraryDeclarationTests {
 
         init(_ name: String, counter: any TLALinked.Type = CounterLibrary.self) throws {
             let file = testSourceFile("../LinkedLibraryFixtures/LibraryDeclarationFixtures.swift")
-            let plugin = testSourceFile("../LibraryFixturePlugin/Plugin.swift")
             let linked: [any TLALinked.Type] = [counter, NestedOuterLibrary.self, NestedInnerLibrary.self]
             self.name = name
             compiled = try CompiledModel(contentsOf: file, declarationNamed: name, linked: TLAStandardLibrary.linked + linked)
-            result = try Self.check(source: String(contentsOf: file, encoding: .utf8), linked: linked,
-                plugin: String(contentsOf: plugin, encoding: .utf8))
+            result = try Self.check(source: String(contentsOf: file, encoding: .utf8), linked: linked)
         }
 
-        static func check(source: String, linked: [any TLALinked.Type], plugin: String? = nil) throws -> Gate.Result {
+        static func check(source: String, linked: [any TLALinked.Type]) throws -> Gate.Result {
             var files: [(file: String, source: String)] = []
             var seen: Set<ObjectIdentifier> = []
             for library in linked where seen.insert(ObjectIdentifier(library)).inserted {
@@ -52,10 +50,7 @@ struct LibraryDeclarationTests {
                 }
                 files.append(("Library\(files.count).swift", "@TLALibrary " + body))
             }
-            var libraries = ["SharedTypeFixtures": files]
-            if let plugin { libraries["LibraryFixturePlugin"] = [("Plugin.swift", plugin)] }
-            let input = plugin == nil && !files.isEmpty ? "import SharedTypeFixtures\n" + source : source
-            return Gate.check(sources: [("Model.swift", input)], libraries: libraries)
+            return Gate.check(sources: [("Model.swift", source)], libraries: ["SharedTypeFixtures": files])
         }
 
         func bundle(_ configuration: ConfiguredLibraryModel.Configuration) throws -> TLAModuleBundle {
@@ -189,7 +184,8 @@ struct LibraryDeclarationTests {
 
     private static func counterBundle(_ source: String, linked: [any TLALinked.Type]) throws -> TLAModuleBundle {
         let compiled = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
-        let result = try LinkedModel.check(source: source, linked: linked)
+        let input = linked.isEmpty ? source : "import SharedTypeFixtures\n" + source
+        let result = try LinkedModel.check(source: input, linked: linked)
         return try CheckedGraphSpecification(result: result, declaration: "LibraryCounter",
             validation: ("Counter", compiled.program.identity)).tlaBundle
     }
@@ -201,6 +197,9 @@ struct LibraryDeclarationTests {
         #expect(bundle.tla.contains("CounterLibrary_plusOne("))
         #expect(bundle.tla.contains("CounterLibrary_advance("))
         #expect(!bundle.tla.contains("unused("))
+        let unimported = try LinkedModel.check(source: source, linked: [CounterLibrary.self])
+        #expect(!unimported.diagnostics.isEmpty)
+        #expect(unimported.declarations.isEmpty)
         let missing = try LinkedModel.check(source: source, linked: [])
         #expect(!missing.diagnostics.isEmpty)
         do {
