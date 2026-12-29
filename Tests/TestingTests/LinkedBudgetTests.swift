@@ -134,7 +134,7 @@ struct LinkedBudgetTests {
             #expect(replies.count == 1)
             #expect(replies.map(\.receiver) == ["client"])
             #expect(replies.map(\.arguments) == [[reply]])
-            try request.verifyLinkedWitness(on: root, property: goal, turns: turns)
+            try request.verifyLinkedWitness(initial: starts, property: goal, turns: turns)
         }
         #expect(reports[1].witnesses == reports[2].witnesses)
     }

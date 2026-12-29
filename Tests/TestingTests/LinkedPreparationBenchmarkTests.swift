@@ -318,7 +318,7 @@ struct LinkedPreparationBenchmarkTests {
                         if turns.count != witness.steps.count {
                             equivalent = false
                         } else {
-                            try request.verifyLinkedWitness(on: root, property: goal, turns: turns)
+                            try request.verifyLinkedWitness(initial: initial, property: goal, turns: turns)
                         }
                     }
                     let validationMs = Self.milliseconds(since: validationStart)

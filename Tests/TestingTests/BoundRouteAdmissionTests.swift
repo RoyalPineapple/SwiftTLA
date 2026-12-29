@@ -195,13 +195,13 @@ struct BoundRouteAdmissionTests {
         for turn in turns {
             #expect(turn.reply?.arguments == [.bool(true)])
             #expect(turn.events.pending.map(\.receiver) == ["first", "first", "second"])
-            let replay = try Replay(configuration: start.configuration, turns: [initial, turn], cycleStart: nil, property: .noPost)
+            let replay = try Replay(initial: [start], turns: [initial, turn], cycleStart: nil, property: .noPost)
             var subject = replay.start
             try replay.run(&subject)
             #expect(subject.snapshot == row[0].machine.snapshot)
         }
         func reject(_ wrong: RecordedTurn) throws {
-            let replay = try Replay(configuration: start.configuration, turns: [initial, wrong], cycleStart: nil, property: .noPost)
+            let replay = try Replay(initial: [start], turns: [initial, wrong], cycleStart: nil, property: .noPost)
             var subject = replay.start
             do {
                 try replay.run(&subject)

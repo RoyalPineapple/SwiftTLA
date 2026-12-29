@@ -127,7 +127,7 @@ protocol LinkedProvider: Sendable {
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
     func returning(_ message: any Sendable, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine
-    func verify(_ turns: [RecordedTurn], property: Int?) throws
+    static func verify<M: StateMachine>(initial: [M], property: M.Property?, turns: [RecordedTurn]) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
     func ownerFields() throws -> [TLARecord.Field]
@@ -147,9 +147,13 @@ extension SystemMachine: LinkedProvider {
         return Self(snapshot: SystemSnapshot(Spec.self, owner: NetworkOwner(model), transport: storage))
     }
 
-    func verify(_ turns: [RecordedTurn], property: Int?) throws {
-        let replay = try SystemReplay<Spec>(configuration: configuration, copies: copyBounds,
-            turns: turns, cycleStart: nil, property: property.map { Array(Property.allCases)[$0] })
+    static func verify<M: StateMachine>(initial: [M], property: M.Property?, turns: [RecordedTurn]) throws {
+        guard let starts = initial as? [Self] else { throw LinkedPlanError.replay }
+        let goal = try property.map { value -> Property in
+            guard let claimed = value as? Property else { throw LinkedPlanError.replay }
+            return claimed
+        }
+        let replay = try SystemReplay<Spec>(initial: starts, turns: turns, cycleStart: nil, property: goal)
         var value = replay.start
         try replay.run(&value)
     }

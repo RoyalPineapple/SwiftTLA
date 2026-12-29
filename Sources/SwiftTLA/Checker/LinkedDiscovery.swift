@@ -383,11 +383,9 @@ extension CheckRequest {
     }
 
     /// `property` nil checks that the trace ends in a stop.
-    package func verifyLinkedWitness(on machine: Machine, property: Machine.Property?, turns: [RecordedTurn]) throws {
-        guard let provider = machine as? any LinkedProvider else { throw LinkedPlanError.replay }
-        guard let property else { return try provider.verify(turns, property: nil) }
-        guard let position = Array(Machine.Property.allCases).firstIndex(of: property) else { throw LinkedPlanError.replay }
-        try provider.verify(turns, property: position)
+    package func verifyLinkedWitness(initial: [Machine], property: Machine.Property?, turns: [RecordedTurn]) throws {
+        guard let provider = Machine.self as? any LinkedProvider.Type else { throw LinkedPlanError.replay }
+        try provider.verify(initial: initial, property: property, turns: turns)
     }
 
     package func linkedSearch(initial: [Machine], maximumStates: Int, recovery: Bool = false,

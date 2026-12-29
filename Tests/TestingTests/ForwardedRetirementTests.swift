@@ -180,7 +180,7 @@ struct ForwardedRetirementTests {
 
         // Replay the manually chosen schedule with the full forwarded addresses.
         let replay = try SystemReplay<ForwardedRetirementStore._SwiftTLASystem>(
-            configuration: start.configuration, copies: ["shop.buyers": 1], turns: turns, cycleStart: nil, property: .reinserted)
+            initial: starts, turns: turns, cycleStart: nil, property: .reinserted)
         var verified = replay.start
         try replay.run(&verified)
         #expect(verified.snapshot == machine.snapshot)

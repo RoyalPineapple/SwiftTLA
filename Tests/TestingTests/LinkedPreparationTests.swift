@@ -144,7 +144,7 @@ struct LinkedPreparationTests {
         #expect(Set(arcs.map(\.arc)) == recorded)
         for (name, witness) in report.witnesses {
             let property = try #require(selection.checked.first { ClaimSelection<Machine>.name($0) == name })
-            try request.verifyLinkedWitness(on: root, property: property, turns: witness.steps.compactMap(\.turn))
+            try request.verifyLinkedWitness(initial: starts, property: property, turns: witness.steps.compactMap(\.turn))
         }
         let initialKeys = try Set(graph.initialStates.map(plan.key))
         let keys = try Set(graph.states.map(plan.key))

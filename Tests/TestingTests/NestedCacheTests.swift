@@ -110,7 +110,7 @@ struct NestedCacheTests {
             #expect(turns.count == 6)
             let senders = turns.flatMap(\.events.delivered).map(\.sender)
             #expect(senders == ["self", "relay", "relay.chime", "relay"])
-            try request.verifyLinkedWitness(on: root, property: goal, turns: turns)
+            try request.verifyLinkedWitness(initial: starts, property: goal, turns: turns)
         }
     }
 }

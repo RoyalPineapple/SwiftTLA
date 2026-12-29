@@ -16,19 +16,24 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     /// The claim the trace fails, or nil for a trace that ends in a stop.
     let property: Spec.Property?
 
-    /// `copies` is the check's bound on each dictionary member, by name.
-    package init(configuration: Spec.Configuration, copies: [String: Int] = [:], turns: [RecordedTurn], cycleStart: Int?,
-                 property: Spec.Property?) throws {
+    /// Reuse the checked roots, including their installed children, frames and copy bounds.
+    /// Two distinct concrete starts with the same recording cannot authenticate one another.
+    package init(initial: [Machine], turns: [RecordedTurn], cycleStart: Int?, property: Spec.Property?) throws {
         guard let first = turns.first, first.call == nil else { throw CounterexampleReplayError.malformedTrace(step: 0) }
-        guard try first.configuration == configuration.formalParameters().entries.map(RecordedTurn.Field.init) else {
+        guard let root = initial.first else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+        guard try first.configuration == root.configuration.formalParameters().entries.map(RecordedTurn.Field.init) else {
             throw CounterexampleReplayError.configurationMismatch(step: 0)
         }
-        let starts = try Machine.initialMachines(configuration: configuration, copies: copies).filter {
-            try $0._recordedTurn(nil, from: nil, to: $0.snapshot) == first
+        var matched: Machine?
+        for candidate in initial {
+            guard candidate.hasSameConfiguration(as: root), candidate.copyBounds == root.copyBounds else {
+                throw CounterexampleReplayError.configurationMismatch(step: 0)
+            }
+            guard try candidate._recordedTurn(nil, from: nil, to: candidate.snapshot) == first else { continue }
+            if let matched, matched.snapshot != candidate.snapshot { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+            matched = candidate
         }
-        guard let start = starts.first, starts.allSatisfy({ $0.snapshot == start.snapshot }) else {
-            throw CounterexampleReplayError.snapshotMismatch(step: 0)
-        }
+        guard let start = matched else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
         if let cycleStart, !(0..<(turns.count - 1)).contains(cycleStart) {
             throw CounterexampleReplayError.malformedTrace(step: 0)
         }

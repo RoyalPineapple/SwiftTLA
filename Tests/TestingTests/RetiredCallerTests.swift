@@ -158,7 +158,7 @@ struct RetiredCallerTests {
         #expect(try machine.isIdle)
 
         // Replay the complete hand-selected interleaving against the concrete bounded machine.
-        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
+        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
                                       turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
         var verified = replay.start
         try replay.run(&verified)
@@ -172,7 +172,7 @@ struct RetiredCallerTests {
         changed.delivered[staleMessage].address?.retired = false
         turns[staleTurn] = RecordedTurn(events: changed, call: recorded.call, state: recorded.state,
                                         configuration: recorded.configuration)
-        let corrupt = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
+        let corrupt = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
                                        turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
         var wrong = corrupt.start
         #expect(throws: CounterexampleReplayError.self) { try corrupt.run(&wrong) }
@@ -191,8 +191,7 @@ struct RetiredCallerTests {
         #expect(checked.distinctStates == concrete.distinctStates)
         let witness = try #require(checked.witnesses["reinserted"])
         let starts = try Machine.initialMachines(copies: ["buyers": 1])
-        let start = try #require(starts.first)
-        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
+        let replay = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(initial: starts,
                                       turns: witness.steps.compactMap(\.turn), cycleStart: nil,
                                       property: Machine.Property.reinserted)
         var replayed = replay.start

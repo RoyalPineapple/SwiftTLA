@@ -63,7 +63,11 @@ struct NestedChangedBehaviorTests {
 
     private func check(_ root: Machine, plan: LinkedSearch, request: CheckRequest<Machine>, expected: Int) throws {
         let concrete = try request.checkReport(initial: [root], maximumStates: 500)
-        let reduced = try request.checkReport(initial: [root], maximumStates: 500, plan: plan)
+        let reduced = try TurnReceipt.recording {
+            try request.checkReport(initial: [root], maximumStates: 500, plan: plan)
+        }
+        let selection = try ClaimSelection<Machine>(model: request.name, selection: [])
+        let report = try SwiftTLATesting.CheckReport(model: request.name, search: reduced, describedBy: root, claims: selection)
         guard case .exhausted(let full) = concrete.outcome,
               case .exhausted(let small) = reduced.outcome else {
             Issue.record("Both root searches must exhaust")
@@ -84,19 +88,12 @@ struct NestedChangedBehaviorTests {
                     continue
                 }
                 let trace = try small.trace(to: snapshot)
-                // Use the ordinary replay control and actual generated outcome dispatch
-                // with the supplied typed start. SystemReplay's public initializer
-                // reconstructs only declared scenario starts.
-                var replayed = root
-                try replayed.replaySteps(configuration: root, count: trace.count, hasCommand: { $0 > 0 },
-                    action: { _, index in trace[index].action }, applying: { machine, action, index in
-                        let outcomes = try machine.turnOutcomes(action, inputOnly: false)
-                        let matches = outcomes.filter { $0.machine.snapshot == trace[index].state }
-                        let outcome = try MachineRun<Machine>.pick(matches, using: nil)
-                        machine = outcome.machine
-                    }, matches: { machine, _, _, index in machine.snapshot == trace[index].state })
-                let matched = try replayed.matchedReachabilityProperties(checking: [goal])
-                #expect(matched.contains(goal))
+                // This child can have a different reply from the one declared by the root.
+                // Replay the captured choices against the actual installed receiver.
+                let witness = try #require(report.witnesses[ClaimSelection<Machine>.name(goal)])
+                let turns = witness.steps.compactMap(\.turn)
+                try #require(turns.count == trace.count)
+                try request.verifyLinkedWitness(initial: [root], property: goal, turns: turns)
                 #expect(trace.count == 6)
             } else {
                 #expect(small.reachabilityResults[goal] == .unreachable)

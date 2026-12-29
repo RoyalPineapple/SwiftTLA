@@ -212,7 +212,7 @@ private func linkedReport<Machine: StateMachine>(
         let turns = trace.steps.compactMap(\.turn)
         guard !turns.isEmpty, turns.count == trace.steps.count else { throw CheckReportUnavailable(model: request.name) }
         do {
-            try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            try request.verifyLinkedWitness(initial: initial, property: property, turns: turns)
         } catch is CancellationError {
             throw CancellationError()
         } catch {

@@ -41,7 +41,8 @@ struct OwnedTurnReplayTests {
         // Replay the grounded calls and snapshots from the reported trace. The production replay
         // selects native generated outcomes and checks the ordered handlers and the finding again.
         typealias Replay = SystemReplay<OwnedTurnProbe._SwiftTLASystem>
-        let replay = try Replay(configuration: EmptyModelConfiguration(), turns: turns, cycleStart: trace.cycleStart,
+        let starts = try OwnedTurnProbe.Interleaving.initialMachines()
+        let replay = try Replay(initial: starts, turns: turns, cycleStart: trace.cycleStart,
                                 property: .atMostOne)
         var machine = replay.start
         try replay.run(&machine)
@@ -91,7 +92,7 @@ struct OwnedTurnReplayTests {
         var missing = turns
         try #require(missing[1].choice != nil)
         missing[1].choice = nil
-        let incomplete = try Replay(configuration: EmptyModelConfiguration(), turns: missing,
+        let incomplete = try Replay(initial: starts, turns: missing,
                                     cycleStart: nil, property: .atMostOne)
         var untouched = incomplete.start
         do {
@@ -105,7 +106,7 @@ struct OwnedTurnReplayTests {
         // A stutter cannot emit a message, even one from the preceding turn.
         var stutter = try #require(try machine._recordedTurn(nil, from: machine.snapshot, to: machine.snapshot))
         stutter.emitted = [try #require(received.first)]
-        let forged = try Replay(configuration: EmptyModelConfiguration(), turns: turns + [stutter],
+        let forged = try Replay(initial: starts, turns: turns + [stutter],
                                 cycleStart: 2, property: .atMostOne)
         var subject = forged.start
         do {
@@ -116,7 +117,7 @@ struct OwnedTurnReplayTests {
         }
 
         // The valid prefix ends after start. The checker's replay must reject it as evidence of the violation.
-        let prefix = try Replay(configuration: EmptyModelConfiguration(), turns: Array(turns.dropLast()),
+        let prefix = try Replay(initial: starts, turns: Array(turns.dropLast()),
                                 cycleStart: nil, property: .atMostOne)
         var early = prefix.start
         do {
