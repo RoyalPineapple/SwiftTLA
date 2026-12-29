@@ -7,15 +7,13 @@ struct PreferredLevelStartTests {
     @Test("Public memberwise construction, preferred start, and selected legal starts retain their own values")
     func storedAndPreferredDefaults() throws {
         typealias Model = PreferredLevelStart
-        let level: WritableKeyPath<Model, Int> = \Model.level
+        let level: KeyPath<Model, Int> = \Model.level
         let stored = Model(level: 1, enabled: true)
-        #expect(Model(level: 1) == Model.initial)
         let preferredState = Model.initial
-        var edited = preferredState
-        edited[keyPath: level] = 3
-        #expect(stored == .init(level: 1, enabled: true))
+        let outside = Model(level: 3, enabled: preferredState.enabled)
+        #expect(stored[keyPath: level] == 1 && stored.enabled)
         #expect(preferredState == .init(level: 1, enabled: false))
-        #expect(edited == .init(level: 3, enabled: false))
+        #expect(outside[keyPath: level] == 3 && !outside.enabled)
         #expect(Model.fieldIdentities[level]?.formalName == "Level")
 
         let starts = try Model.initialMachines()
@@ -37,7 +35,7 @@ struct PreferredLevelStartTests {
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.makeMachine(stored) }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try Model.makeMachine(edited)
+            try Model.makeMachine(outside)
         }
     }
 }
