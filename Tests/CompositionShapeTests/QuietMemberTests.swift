@@ -2,22 +2,25 @@
 import SwiftTLAMacros
 import Testing
 
-/// A holder whose member still has steps to take when the first input arrives. The input waits for them, and a turn
-/// that changes nothing is no step, so the runs end.
-@Suite("A send waits for a member's startup steps, and a turn that changes nothing ends the run")
+@Suite("An input may precede startup turns, and a turn that changes nothing ends the run")
 struct QuietMemberTests {
-    /// Before the fix the send threw "The process is not at this step": the input was refused because the member could
-    /// still count, and the run never took those steps first.
-    @Test func sendRunsTheMembersStartupFirst() throws {
+    @Test func acceptedInputPrecedesTheMembersStartup() throws {
         var machine = try SlowHost.Interleaving.makeMachine()
+        var first = machine
+        try first.step(.poke)
+        let opening = try first._systemModel()
+        #expect(opening.pokes == 1 && opening.waiter.armed && opening.waiter.count == 0)
         try machine.send(.poke)
-        // The holder took its one poke: a second has nothing to take.
-        #expect(throws: GeneratedMachineError.self) { try machine.send(.poke) }
+        let settled = try machine._systemModel()
+        #expect(settled.pokes == 1 && settled.waiter.armed && settled.waiter.count == 33_000)
+        let before = machine.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "pokes == 0 does not hold")) {
+            try machine.send(.poke)
+        }
+        #expect(machine.snapshot == before)
     }
 
-    /// The in-place step stops at the waiting turn, which leaves the waiter where it stood.
-    /// A send the model refuses for its own reason, not only because the member's startup steps can still run, is
-    /// refused with the machine as it was: the startup steps wait for an input the model takes.
+    /// A refusal cannot start the shelf. An accepted unlock settles it.
     @Test func refusedSendLeavesTheStartupPending() throws {
         var machine = try StartupStore.Interleaving.makeMachine()
         let start = machine.snapshot
@@ -29,34 +32,43 @@ struct QuietMemberTests {
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
     }
 
-    @Test func busyShelfDefersButEmptySettledShelfRefuses() throws {
+    @Test func theSameQueuedHeadDependsOnStockEvenWhileTheShelfCanRun() throws {
         typealias Machine = StartupCustomer.Interleaving
         var customer = try Machine.makeMachine()
         try customer.step(.request)
         let take = try #require(customer.wires.first { $0.carried != nil }?.delivery)
         let queued = customer.snapshot.queues
         #expect(queued.map(\.pending.count) == [1])
+        let claim = Machine.Property.NoUnacceptedMessage
         for level in 1...2 {
             let models = customer.snapshot.models
             let plan = customer.shape(for: models.members)
             var seen: [Machine.Front] = []
             let idle = try customer.idle(models, on: plan) { _, front in seen.append(front) }
-            #expect(!idle && seen == [.waiting])
-            #expect(try customer.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: level).isEmpty)
-            #expect(try !customer.isEnabled(take))
+            #expect(!idle)
+            let stocked = level == 2
+            #expect(seen == [stocked ? .accepted : .refused])
+            let violations = try customer.violatedInvariants(checking: [claim], atLevel: level)
+            #expect(violations == (stocked ? [] : [claim]))
+            #expect(try customer.isEnabled(take) == stocked)
             let successors = try customer.successors()
-            try #require(successors.count == 1)
-            customer = successors[0].machine
+            try #require(successors.count == (stocked ? 2 : 1))
+            if stocked {
+                var early = customer
+                try early.step(take)
+                #expect(early.snapshot.queues.map(\.pending.count) == [0])
+            }
+            customer = try #require(successors.first { $0.action != take }).machine
             #expect(customer.snapshot.queues == queued)
         }
         try customer.step(take)
         try customer.step(.request)
         #expect(customer.snapshot.queues == queued)
         #expect(try !customer.isEnabled(take))
-        #expect(try customer.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 5) == [.NoUnacceptedMessage])
+        #expect(try customer.violatedInvariants(checking: [claim], atLevel: 5) == [claim])
     }
 
-    @Test func quietnessChecksTheShelfWithoutStoringTrialMachines() throws {
+    @Test func theShelfSettlesWithoutStoringIntermediateMachines() throws {
         let start = try StartupStore.Interleaving.makeMachine()
         var machine = start
         var committed = 0
