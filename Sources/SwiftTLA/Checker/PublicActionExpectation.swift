@@ -50,12 +50,10 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
     }
 
     @_documentation(visibility: internal)
-    public static func _checkAll<Machine: PublicDispatchMachine>(
-        _ expectations: [Self], make: (State) throws -> Machine
-    ) -> [PublicActionResult]
-    where Machine.Fields == State, Machine.Action == Action, State: Equatable {
+    public static func _checkAll(_ expectations: [Self], make: (State) throws -> State) -> [PublicActionResult]
+    where State: _PublicActionChecking, State.Action == Action {
         expectations.map {
-            $0._check(make: make, send: { try $0._step($1) }, state: { $0._stateFields })
+            $0._check(make: make, send: { try $0._step($1) }, state: { $0 }, same: State._sameFields)
         }
     }
 
@@ -80,7 +78,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
 
     @_documentation(visibility: internal)
     public func _check<M: StateMachine>(make: (State) throws -> M, send: (inout M, Action) throws -> Void,
-                                        state: (M) -> State) -> PublicActionResult where State: Equatable {
+                                        state: (M) -> State, same: (State, State) -> Bool = (==)) -> PublicActionResult where State: Equatable {
         func kind(_ error: any Error) -> PublicActionVerdict.Kind {
             switch error as? GeneratedMachineError {
             case .noMatchingSuccessor: return .noSuccessor
@@ -126,7 +124,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
         do {
             try send(&machine, action)
             let after = state(machine)
-            let matches: Bool = if case .state(let wanted) = expected { after == wanted } else { false }
+            let matches: Bool = if case .state(let wanted) = expected { same(after, wanted) } else { false }
             let description = expectedKind == .state ? String(describing: after) : "success with \(after)"
             return result(description, kind: .state, matches: matches, unchanged: false)
         } catch {

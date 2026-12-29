@@ -288,21 +288,11 @@ public struct SwiftTLAGateRecord: Sendable {
 }
 
 /// The public types chosen by an executable model declaration.
-public protocol ModelDefinition: CheckableModel, Sendable where Subject: GeneratedModelMachine, Subject.Fields: Hashable & GeneratedModelFields,
-    Subject.Action == Action, Subject.Configuration == Configuration, Subject.Effects == Effects {
-    associatedtype Action: Hashable & Sendable
-    associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
-    associatedtype Effects: Sendable = Never
-}
+public protocol ModelDefinition: CheckableModel, GeneratedModelMachine, Hashable, GeneratedModelFields where Subject == Self {}
 
-/// A machine's `Fields` carries no conformance requirement here. An authored state gets its conformances from a
-/// macro, and Swift does not always expand that macro when a machine's conformance is checked from inside a generic
-/// call in another file. `ModelDefinition.Subject.Fields` keeps the requirement for generic code over a model.
 public protocol GeneratedModelMachine: StateMachine {
-    associatedtype Fields
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     associatedtype Effects: Sendable = Never
-    var _stateFields: Fields { get }
     /// The machines a check starts from: every legal start of `configuration`, or a random sample of them when
     /// `sampled` and the model draws its starts from random subsets.
     @_documentation(visibility: internal)
@@ -313,9 +303,6 @@ public protocol GeneratedModelMachine: StateMachine {
 }
 
 extension GeneratedModelMachine {
-    /// The public fields for this value. A model may independently declare a field named `state`.
-    public var state: Fields { _stateFields }
-
     @_documentation(visibility: internal)
     public static func _starts(configuration: Configuration, sampled: Bool) throws -> [Self] {
         throw ExplorationError.configurationMismatch
@@ -326,13 +313,15 @@ extension GeneratedModelMachine {
 
 /// A generated machine whose model declares public-action expectations (`Expect`).
 @_documentation(visibility: internal)
-public protocol _PublicActionChecking: PublicDispatchMachine where Fields: Sendable & Equatable {
+public protocol _PublicActionChecking: PublicDispatchMachine, Equatable {
+    /// A public action observes declared values, independently of frames and queued effects.
+    static func _sameFields(_ lhs: Self, _ rhs: Self) -> Bool
     /// The model's public state as TLA+ values, for the expectation's formal contract.
-    static func _interactionProjection(_ state: Fields) throws -> TLAStateProjection
+    static func _interactionProjection(_ state: Self) throws -> TLAStateProjection
     /// The action as a TLA+ call, for the expectation's formal contract.
     static func _interactionCall(for action: Action) throws -> FormalActionCall
     /// A machine that starts at `state`, which the checker sends the expected action to.
-    static func _interactionMachine(_ state: Fields, configuration: Configuration) throws -> Self
+    static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self
 }
 
 /// A member needs only the legal starts for its configuration. Composed
@@ -344,15 +333,14 @@ public protocol _ConfiguredStarts: StateMachine {
     static func _memberStarts(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Self]
 }
 
-/// `Fields` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
 public protocol ConfiguredGeneratedModel: _ConfiguredStarts, GeneratedModelMachine {
-    static func makeMachine(_ initial: Fields, configuration: Configuration) throws -> Self
+    static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self
 }
 
 /// A generated machine that can be linked without binding any model parameters.
 public protocol ParameterlessGeneratedModel: ConfiguredGeneratedModel where Configuration == EmptyModelConfiguration {
     static func initialMachines() throws -> [Self]
-    static func makeMachine(_ initial: Fields) throws -> Self
+    static func makeMachine(_ initial: Self) throws -> Self
 }
 
 // An unsupported machine cannot recover a root by running all its initializers.

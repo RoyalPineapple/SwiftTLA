@@ -343,13 +343,6 @@ public func _initialMembers<Value: Hashable>(_ values: [Value]) -> [Value] {
     return values.filter { seen.insert($0).inserted }
 }
 
-/// Keep selected-state equality in library scope, away from caller-local overloads.
-@_documentation(visibility: internal)
-public func _nativeInitialMatches<State: Equatable>(_ selected: State?, _ value: State) -> Bool {
-    guard let selected else { return true }
-    return selected == value
-}
-
 /// Value operations emitted by the native machine generator.
 @_documentation(visibility: internal)
 public enum _NativeMachineOperations: Sendable {

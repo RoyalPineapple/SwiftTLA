@@ -35,9 +35,9 @@ struct FingerprintWitnessSafetyTests {
             Issue.record("Exact search must keep the middle snapshot and reach the terminal violation")
             return
         }
-        #expect(violation.trace.map(\.state.complete.state.value) == [0, 1, 2])
+        #expect(violation.trace.map(\.state.complete.value) == [0, 1, 2])
         #expect(violation.violations == [.invariant(.BeforeTerminal)])
-        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.state.value == 2)
+        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.value == 2)
     }
 
     @Test("A violation at the actual collided arrival retains its real transition")
@@ -49,9 +49,9 @@ struct FingerprintWitnessSafetyTests {
             Issue.record("The invariant fails at the reached middle state even when its fingerprint is already present")
             return
         }
-        #expect(violation.trace.map(\.state.complete.state.value) == [0, 1])
+        #expect(violation.trace.map(\.state.complete.value) == [0, 1])
         #expect(violation.violations == [.invariant(.BeforeMiddle)])
-        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.state.value == 1)
+        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.value == 1)
     }
 
     /// Follows each reported step through a real successor with the same action and complete snapshot.
@@ -95,7 +95,6 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     }
 
     let generated: Generated
-    var _stateFields: Generated.Fields { generated._stateFields }
     var snapshot: Snapshot { .init(complete: generated.snapshot) }
     static var formalPropertyNames: [Property: String] { Generated.formalPropertyNames }
     static var propertyDisplayNames: [Property: String] { Generated.propertyDisplayNames }

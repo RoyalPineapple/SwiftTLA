@@ -14,7 +14,7 @@ extension PortCheck where Machine: GeneratedModelMachine {
                 expectingViolations: Set<Machine.Property> = [], deadlock: ValidationExpectation? = .satisfied,
                 checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification,
                 symmetry: String? = nil, view: String? = nil, fairness: String? = nil,
-                freezing: FreezeOnFirstHit<Machine.Fields>? = nil) {
+                freezing: FreezeOnFirstHit<Machine>? = nil) {
         request = .init(name, label: label, configuration: configuration, checking: checking,
                         expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
                         behavior: behavior, symmetry: symmetry, view: view, fairness: fairness, freezing: freezing)
@@ -26,7 +26,7 @@ extension PortCheck where Machine: GeneratedModelMachine, Machine.Configuration 
                 expectingViolations: Set<Machine.Property> = [], deadlock: ValidationExpectation? = .satisfied,
                 checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification,
                 symmetry: String? = nil, view: String? = nil, fairness: String? = nil,
-                freezing: FreezeOnFirstHit<Machine.Fields>? = nil) {
+                freezing: FreezeOnFirstHit<Machine>? = nil) {
         self.init(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
                   expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
                   behavior: behavior, symmetry: symmetry, view: view, fairness: fairness, freezing: freezing)

@@ -17,10 +17,10 @@ public protocol StepBoundedConfiguration {
 
 extension TerminatingAlgorithm {
     /// Runs the machine from `configuration` to its end and returns its final state.
-    public static func run(_ configuration: Configuration) throws -> Fields {
+    public static func run(_ configuration: Configuration) throws -> Self {
         var machine = try makeMachine(configuration: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        return machine._stateFields
+        return machine
     }
 }
 

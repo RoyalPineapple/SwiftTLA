@@ -1,8 +1,3 @@
-/// Identity and effects associated with a generated machine's state.
-public protocol _AuthoredModelState: Hashable, GeneratedModelFields {
-  associatedtype Effects = Never
-}
-
 extension TLASpec {
   package init(
     _ name: String,

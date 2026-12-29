@@ -49,7 +49,7 @@ public typealias NoServices = any Sendable
 /// A machine with no configuration: it starts from its declared state, or one of its initial states.
 public protocol UnconfiguredActorMachine: ActorMachine, PublicDispatchMachine {
     static func makeMachine() throws -> Self
-    static func makeMachine(_ initial: Fields) throws -> Self
+    static func makeMachine(_ initial: Self) throws -> Self
 }
 
 /// A machine with a configuration.
@@ -283,7 +283,7 @@ extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Output =
     }
 
     /// Starts the model from `initial`, which must be one of its initial states.
-    public init(_ initial: Machine.Fields) async throws {
+    public init(_ initial: Machine) async throws {
         try await self.init(machine: Machine.makeMachine(initial), handler: nil)
     }
 }
@@ -295,7 +295,7 @@ extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Gateway 
     }
 
     /// Starts the model from `initial`, which must be one of its initial states; `handler` receives its outputs.
-    public init(_ initial: Machine.Fields, _ handler: @escaping Handler) async throws {
+    public init(_ initial: Machine, _ handler: @escaping Handler) async throws {
         try await self.init(machine: Machine.makeMachine(initial), handler: handler)
     }
 }
@@ -307,7 +307,7 @@ extension MachineActor where Machine: ConfiguredActorMachine, Machine.Output == 
     }
 
     /// Starts the model with `configuration` from `initial`, which must be one of its initial states.
-    public init(_ initial: Machine.Fields, configuration: Machine.Configuration) async throws {
+    public init(_ initial: Machine, configuration: Machine.Configuration) async throws {
         try await self.init(machine: Machine.makeMachine(initial, configuration: configuration), handler: nil)
     }
 }
@@ -319,7 +319,7 @@ extension MachineActor where Machine: ConfiguredActorMachine, Machine.Gateway ==
     }
 
     /// Starts the model with `configuration` from `initial`, which must be one of its initial states.
-    public init(_ initial: Machine.Fields, configuration: Machine.Configuration,
+    public init(_ initial: Machine, configuration: Machine.Configuration,
                 _ handler: @escaping Handler) async throws {
         try await self.init(machine: Machine.makeMachine(initial, configuration: configuration), handler: handler)
     }
@@ -327,7 +327,7 @@ extension MachineActor where Machine: ConfiguredActorMachine, Machine.Gateway ==
 
 extension MachineActor where Machine: GeneratedModelMachine {
     /// The model's state now: a value. Another caller may send between two reads.
-    public var state: Machine.Fields { machine._stateFields }
+    public var state: Machine { machine }
 }
 
 /// The actor runs owned handlers synchronously and schedules linked deliveries as later turns.

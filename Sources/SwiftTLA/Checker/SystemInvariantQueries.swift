@@ -1,3 +1,14 @@
+// Leaves are already the authored value. Only a holder needs to build
+// a projection to hide linked roles and preserve the owned copy IDs.
+extension ModelDefinition {
+    @_documentation(visibility: internal)
+    public typealias _OwnedState = Self
+    @_documentation(visibility: internal)
+    public static func _ownedState(_ model: Self) -> Self { model }
+    @_documentation(visibility: internal)
+    public static func _ownedModel(_ model: Self) -> Self { model }
+}
+
 /// The typed, public part of a composed snapshot. Implementations omit linked
 /// members and use each owned child's projection, preserving copy identifiers.
 @_documentation(visibility: internal)
