@@ -850,10 +850,10 @@ package struct LinkedPartition {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1309,7 +1309,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("9bd71f267a6c118931d7c9f405288f2d5052c4cdabd8b7bb880d24f8ad3ebb21", _build, [])
+        return ("3cab0be366b2dffa4a0027895947f26a2fc570299367636f505268cf7a0f5aff", _build, [])
     }
 
     @_documentation(visibility: internal)

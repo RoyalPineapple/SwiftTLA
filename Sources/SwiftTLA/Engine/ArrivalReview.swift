@@ -807,7 +807,7 @@ struct ArrivalReview {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: ArrivalReview, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: ArrivalReview, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             try visit(.beginInitial)
         }
@@ -1258,8 +1258,8 @@ struct ArrivalReview {
         }
 
         public typealias OwnAction = ArrivalReview.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -1774,7 +1774,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("7dcbcfae5ae6bcc39b69ef04cfb7e7c05c5297e3d15a323e515f276d18a43122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("fa4509a7d4f81daa4437c1d7bbfbfb3d6187495df228cd57940fa13d8493efa6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

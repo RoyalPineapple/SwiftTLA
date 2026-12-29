@@ -498,7 +498,7 @@ struct FairLoopSearch {
         true
     }
 
-    fileprivate static func _visitActionCandidates(model _model: FairLoopSearch, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: FairLoopSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for ___binder_4_1_9_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
                 for ___binder_4_1_9_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
@@ -1003,8 +1003,8 @@ struct FairLoopSearch {
         }
 
         public typealias OwnAction = FairLoopSearch.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -1555,7 +1555,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("8b2701e16248209d0cdfe1d3c693e6feca4bd558c461644bda9e84bd4cd6a8b1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("ba9bf09ae78df2687ca44f849d874c458c69f707df612397fe18a8d228908f26", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

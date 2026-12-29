@@ -2176,10 +2176,10 @@ struct SystemScheduling {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "pick", isStrong: false, matches: { action in
                     if case .pick = action {
                         return true
@@ -3146,7 +3146,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("6c1379a1e7c127a8a19346cc1dbd0db3648523144b1b71f427044190a2b862c6", _build, [])
+        return ("12f897e7f2359fd37f04fcf9e854fabc7b2f1a3397a19d9746e24a651c436c59", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -388,7 +388,7 @@ struct ClaimReview {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: ClaimReview, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: ClaimReview, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for _excluded_1 in _model._swiftTLADomain_begin_0() {
                 for _redirected_3 in _model._swiftTLADomain_begin_1() {
@@ -666,8 +666,8 @@ struct ClaimReview {
         }
 
         public typealias OwnAction = ClaimReview.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -1109,7 +1109,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("6c53054e4f921389a97123ca9c7c272427d9d7c2a3c41b81b6efb47f25a4a88c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("9e61b21afb32087f8ae88aadb0b6b501d7ef30a3b62d2e7d1338c1d2bd3da057", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

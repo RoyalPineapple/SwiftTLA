@@ -1343,10 +1343,10 @@ package struct InitializationCertificate {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextToAdmit or admit or cover or certify", isStrong: false, matches: { action in
                     if case .nextToAdmit = action {
                         return true
@@ -1896,7 +1896,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("855f8e8e783a329b82746a98d9054f92623df5eead0192f742c20d01cc2aeb8b", _build, [])
+        return ("d8447a34bc7cc5a81979959f4e23fdf0f6ddc07abf53d5b24c4813eb2f6380dc", _build, [])
     }
 
     @_documentation(visibility: internal)

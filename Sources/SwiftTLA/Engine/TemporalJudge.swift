@@ -1331,7 +1331,7 @@ struct TemporalJudge {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: TemporalJudge, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: TemporalJudge, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for ___binder_4_1_35_0_4_0_1_0_s0_0 in ([] as [TemporalGraph]) {
                 for ___binder_4_1_35_0_4_0_1_1_s0_1 in ([] as [[TemporalClause]]) {
@@ -2350,8 +2350,8 @@ struct TemporalJudge {
         }
 
         public typealias OwnAction = TemporalJudge.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -3169,7 +3169,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("ce746efb864780264e47ffb380f6ea826f3c49855c84e66d69eb8cfc9e032ccd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("0ed73a97ee50276c5d9c7943120587a7f4cab87d36227c28414f0493cdb19c85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

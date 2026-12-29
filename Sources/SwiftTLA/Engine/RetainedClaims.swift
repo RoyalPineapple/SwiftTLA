@@ -443,7 +443,7 @@ struct RetainedClaims {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: RetainedClaims, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: RetainedClaims, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for _allowed_8 in RetainedClaims._domain_answerTransition_0 {
                 try visit(.answerTransition(allowed: _allowed_8))
@@ -792,8 +792,8 @@ struct RetainedClaims {
         }
 
         public typealias OwnAction = RetainedClaims.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -1243,7 +1243,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("80d4438a58d03ca1fcbb4874523b8f52a01eff10533f9708de09f91a01f1dfb3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("149309d913f8291f81ae4298916e30a4faf48af3a78655574d5646fd254ed3f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

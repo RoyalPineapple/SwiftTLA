@@ -1719,10 +1719,10 @@ package struct ProjectionReview {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -2515,7 +2515,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("ccedb70548e75e05503459a42d50abdb2f3aee305203df36ac00382d0afa2347", _build, [])
+        return ("d29c928803589b62c8cba9be894b2fe5d1a33871112ce96acf188f8dc6e138f3", _build, [])
     }
 
     @_documentation(visibility: internal)

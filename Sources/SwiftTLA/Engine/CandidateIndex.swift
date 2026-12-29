@@ -1177,10 +1177,10 @@ package struct CandidateIndex {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1693,7 +1693,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("0c82c2d9e9faf0d0bb0b46ef61b63d02c9fb2782cf1714a546c12f7c998bd238", _build, [])
+        return ("bd219eae50efa9cc48c9acf28951b5e244dcad8b54e926598ad199259c6915ec", _build, [])
     }
 
     @_documentation(visibility: internal)

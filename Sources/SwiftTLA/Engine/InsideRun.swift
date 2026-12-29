@@ -1122,10 +1122,10 @@ package struct InsideRun {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "advance", isStrong: false, matches: { action in
                     if case .advance = action {
                         return true
@@ -1614,7 +1614,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("89429ba52e8ee11a63cac04bec4e850ff5ef19fce0e2e7584f581780d076365d", _build, [])
+        return ("003011b477a02bad35902ee8cee83767078862a1d98cd659f072bf5779ddcf98", _build, [])
     }
 
     @_documentation(visibility: internal)

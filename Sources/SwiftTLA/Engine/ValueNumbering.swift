@@ -1798,10 +1798,10 @@ package struct ValueNumbering {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextRoot or startWalk or descend or leave or number or price", isStrong: false, matches: { action in
                     if case .nextRoot = action {
                         return true
@@ -2505,7 +2505,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("84f18a8253f30268a82e0e272e0f52deb9b491c82f18b4862e96f7c8bc32fd8e", _build, [])
+        return ("ae8ae4e0c988b9479c770aa4957058bc0e8c21223dea9cfb06f4d67425e4247a", _build, [])
     }
 
     @_documentation(visibility: internal)

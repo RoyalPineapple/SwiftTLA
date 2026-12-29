@@ -644,7 +644,7 @@ package struct LiveExecution {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: LiveExecution, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: LiveExecution, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for _inDomain_2 in _model._swiftTLADomain_begin_0() {
                 try visit(.begin(inDomain: _inDomain_2))
@@ -1000,8 +1000,8 @@ package struct LiveExecution {
         }
 
         public typealias OwnAction = LiveExecution.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -1463,7 +1463,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("29d12c542865af50e59223c9af351adf0b9830f59c3c9001100ea5a2e1b6cbad", _build, [Scheduler.self])
+        return ("e32c1f48aacbfd640eb9790d0770459b7b2442bc65784b94725127b00e82d5fd", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

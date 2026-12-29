@@ -1260,7 +1260,7 @@ struct Explore {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: Explore, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: Explore, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             try visit(.start)
         }
@@ -1794,8 +1794,8 @@ struct Explore {
         }
 
         public typealias OwnAction = Explore.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -2482,7 +2482,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("76a3373f0da6ffbe1f42f62f18bbf95c542f873a701da9523e3c024520252306", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("04f74897baf947c3874ce2bf6260cac9bf15d2b715eb91bef2ca4d067750f4e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1139,10 +1139,10 @@ package struct FiniteDomainOperations {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1648,7 +1648,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("85a7f6b8fb2f3abf8e4f167602e185f21ce477d38c4c47e5eea15a894c56c154", _build, [])
+        return ("2e9d302b6131bdad607e6277395305113c3cd6a03921e5edb9bbb842a5c9f656", _build, [])
     }
 
     @_documentation(visibility: internal)

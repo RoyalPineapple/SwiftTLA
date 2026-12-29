@@ -2164,10 +2164,10 @@ struct SimulationControl {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -3065,7 +3065,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("21974b8d17bd0b8ac8b72ce759cf962a055a62ca5377a38d158ef05b49635b7c", _build, [])
+        return ("8e693ddf09bffbb1da46fd5439cc2d1c9c4816adb86c6c4fb3cda54d571325e2", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1943,10 +1943,10 @@ struct PathSearch {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration(), pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "start or take or scan or write", isStrong: false, matches: { action in
                     if case .start = action {
                         return true
@@ -2905,7 +2905,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ce7409547cd0bbda69e833473bc753bc82e0696e261f57221392ee2f3b336461", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3cc3a3d12b9a7b4624c1f1d058fde590acdb78bd566c07b58067c4f588a5044f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

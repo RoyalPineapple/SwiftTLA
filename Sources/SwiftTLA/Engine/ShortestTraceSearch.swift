@@ -1838,10 +1838,10 @@ package struct ShortestTraceSearch {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "admit or take or scan or startTrace or extendTrace", isStrong: false, matches: { action in
                     if case .admit = action {
                         return true
@@ -2517,7 +2517,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("927864266378179d08c93ecb67246a0add388e1e5e65239315b773c059a3df0e", _build, [])
+        return ("130fd7a12dd8d63e48e476e5cfc7b3df4efd3d60d43bc74465c37d105c9cdfe6", _build, [])
     }
 
     @_documentation(visibility: internal)

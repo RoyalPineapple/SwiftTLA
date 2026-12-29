@@ -701,10 +701,10 @@ package struct OrderedSelection {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1043,7 +1043,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("87a4fc7e5de5c2835ddf6c2bde3be15a8b7261f6b8166969c7fde85566d76315", _build, [])
+        return ("0c46db27bc96a7e2d5451f1f363402d9a8146899e6b2dae7e322129580b02862", _build, [])
     }
 
     @_documentation(visibility: internal)

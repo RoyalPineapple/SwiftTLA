@@ -1550,7 +1550,7 @@ struct Checker {
         }
     }
 
-    fileprivate static func _visitActionCandidates(model _model: Checker, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: Checker, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for _finite_11 in _model._swiftTLADomain_scopes_0() {
                 for _moves_13 in _model._swiftTLADomain_scopes_1() {
@@ -2487,8 +2487,8 @@ struct Checker {
         }
 
         public typealias OwnAction = Checker.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -3475,7 +3475,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("876b0feeda26154b462a50fbce4e936e8fe09bedbc6a407150b8fa807aa32471", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("c244c4ce9181dcac7e9ade5fba8a70441719664625253ddc85b5af4a03de5e49", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

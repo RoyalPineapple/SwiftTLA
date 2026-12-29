@@ -826,10 +826,10 @@ package struct PublicActionVerdict {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration(), pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1316,7 +1316,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3a036a83544c61aa8bfb73ec0097a22ec7ff74ee58f6f349155d0fb63a1c5dbb", _build, [])
+        return ("92c4731893dcf47bed3619a55b61169e5246249a9e87541d8cc2c883cbb04afb", _build, [])
     }
 
     @_documentation(visibility: internal)

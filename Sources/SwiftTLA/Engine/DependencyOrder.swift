@@ -1433,10 +1433,10 @@ package struct DependencyOrder {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "placeFirstReady or startCycle or extendPath or copy", isStrong: false, matches: { action in
                     if case .placeFirstReady = action {
                         return true
@@ -2010,7 +2010,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("ea26856030e88caeeec0029dcfeb308c6fb56ec616a9ad28b093641df9aa4014", _build, [])
+        return ("a7ecd1abac1a10f7cdb21cbbe986d2b9bc33fd5250b97899aaf61b02764fcaf5", _build, [])
     }
 
     @_documentation(visibility: internal)

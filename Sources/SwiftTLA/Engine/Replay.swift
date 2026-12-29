@@ -750,10 +750,10 @@ struct Replay {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration(), pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
         return _fairness.sorted {
@@ -1271,7 +1271,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("7e8ecd483f7328b00e1151df320efc2a2282b3165da31701008d1b906d931870", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b9736b42126bf8b71e727ec98ff1e0e53254d0a9f45b6a835fc27354b766ad85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -945,7 +945,7 @@ struct LassoSearch {
         true
     }
 
-    fileprivate static func _visitActionCandidates(model _model: LassoSearch, _ visit: (Action) throws -> Void) throws {
+    fileprivate static func _visitActionCandidates(model _model: LassoSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (Action) throws -> Void) throws {
         do {
             for _input_0 in ([] as [TemporalGraph]) {
                 for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
@@ -1648,8 +1648,8 @@ struct LassoSearch {
         }
 
         public typealias OwnAction = LassoSearch.Action
-        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
-        try Model._visitActionCandidates(model: model) {
+        public static func _visitOwnerInputs(_ model: Model, pools: SwiftTLA.MemberIDPools, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: model, pools: pools) {
             try _visit(._input($0))
         }
         }
@@ -2363,7 +2363,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("7820e644efe0a0568a9846fccb01b6f9cc65dee4525c13fecdff8f7ca681d6b2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("d724cb60e2973e34b89586a0f2a0047f09d75bc314065ef05ea7be1bd08686d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

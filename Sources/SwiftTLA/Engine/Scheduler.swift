@@ -470,10 +470,10 @@ package struct Scheduler {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration())
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration(), pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = []
 
         return _fairness.sorted {
@@ -812,7 +812,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("a7ba2cf9133da19f30a09002ab944b814fe015f900c45495179172be64458c55", _build, [])
+        return ("d522b3300b8167b044632a31767dbb172c7f8f5a676ef2d1f1e02889f128f696", _build, [])
     }
 
     @_documentation(visibility: internal)

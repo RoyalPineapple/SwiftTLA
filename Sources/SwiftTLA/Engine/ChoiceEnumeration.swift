@@ -1015,10 +1015,10 @@ package struct ChoiceEnumeration {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1452,7 +1452,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("38f5aaedc92460886fe74a672b3877f67e7c9fd8fb368ff37ca9b77cdfbbe19d", _build, [])
+        return ("6a40f528e3a965fe95d9216a09f42949e27e4cbb327d9aaa06770ff95a15d642", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1627,10 +1627,10 @@ package struct VisibleSymbols {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextModule or nextSymbol or qualify or insert", isStrong: false, matches: { action in
                     if case .nextModule = action {
                         return true
@@ -2241,7 +2241,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("7b2e44088f7c8c9db4fbdaaf1ce5e3c784daa5a92e68345aaba64558b1cbe02a", _build, [])
+        return ("953287a4675bda83c957cd08b507bd428c4e6e0add5c1e9579706bfaac722880", _build, [])
     }
 
     @_documentation(visibility: internal)

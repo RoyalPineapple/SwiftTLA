@@ -840,10 +840,10 @@ package struct ExactExplorationVerdict {
     }
 
     public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-        try Self._memberFairness(configuration: configuration)
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
     }
 
-    public static func _memberFairness(configuration: Configuration) throws -> [MachineFairnessCondition<Self, Action>] {
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
         let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                     true
                 }, changes: nil)]
@@ -1301,7 +1301,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("847e1e7b76c4bbd459409e3a655a6518ade430047f6e2aa8d8ff3fd179d3bbfb", _build, [])
+        return ("ddbd46bf49336eaee3cfcb37346ecb75e5bed5d5e3a0d66f899ffc0fbc95abc7", _build, [])
     }
 
     @_documentation(visibility: internal)
