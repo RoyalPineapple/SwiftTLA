@@ -316,6 +316,8 @@ public protocol SystemSpecification: Sendable {
     static var wires: [SystemWire<Self>] { get }
     /// Counts in checked port order. Port zero belongs to the enclosing holder.
     static func _sends(_ action: Action) -> LinkSlots
+    /// The resolved row for one physical turn, including carried queue deliveries.
+    static func _sends(_ site: _OwnedTurn) -> LinkSlots
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }

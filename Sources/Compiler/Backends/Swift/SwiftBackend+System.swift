@@ -870,9 +870,7 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _returnSlots(_ machine: \(systemMachineName), _ site: Swift.Int) throws -> Swift.Int {
-                try machine._returnSlots(site, firstBox: \(system.own == nil ? 0 : 1)) { _turn in
-                    \(try capacity.turn("_turn", owned: true))
-                }
+                try machine._returnSlots(site)
             }
             """
         var surface = WiredActionSurface()

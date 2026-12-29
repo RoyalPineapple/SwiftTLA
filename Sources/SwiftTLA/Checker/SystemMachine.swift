@@ -392,15 +392,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             if rest > counts[box] { rest -= counts[box]; continue }
-            if member.isLinked, !SystemRoom.ignored {
-                let state = snapshot.members[box]
-                let width = member.insideStepCount
-                let copy = member.isCopies && width > 0 ? state.copies[(rest - 1) / width] : nil
-                let site = copy == nil ? rest : (rest - 1) % width + 1
-                if let instance = copy?.machine ?? state.base,
-                   let outbox = outputWire(for: box, copy: copy?.number),
+            if !SystemRoom.ignored {
+                let position = try memberSite(box: box, offset: rest)
+                // A carried send can leave through a supplied door or an owned
+                // output handler. Its owner has already resolved shared destinations.
+                if !member.isLinked || Spec._bindings.contains(where: { $0.box == box }),
+                   wires.contains(where: { $0.port != nil }) {
+                    guard let site = try position.address(number, box: box), admits(demand: Spec._sends(site)) else { return }
+                }
+                if member.isLinked, let outbox = outputWire(for: box, copy: position.copy),
                    let outputs = wires[outbox].turnOutputs,
-                   try !snapshot.physicalQueues[outbox].hasRoom(for: outputs(instance, site)) { return }
+                   try !snapshot.physicalQueues[outbox].hasRoom(for: outputs(position.machine, position.turn)) { return }
             }
             try member.inside(snapshot.members[box], box, rest, selected) { action, event in
                 try publish(event, onto: snapshot.physicalQueues, as: action, site: number, visit)
@@ -465,8 +467,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Reserve against the pre-state. All branches of an operation share the same
     /// bound, including a handler that happens to say nothing on this occurrence.
     private func admits(_ action: Action) -> Bool {
-        guard !SystemRoom.ignored else { return true }
-        let demand = Spec._sends(action)
+        SystemRoom.ignored || admits(demand: Spec._sends(action))
+    }
+
+    private func admits(demand: LinkSlots) -> Bool {
         if demand.sendsNothing { return true }
         for (index, wire) in wires.enumerated() {
             guard let port = wire.port else { continue }
@@ -731,6 +735,8 @@ struct SystemStepLayout: Sendable {
 }
 
 protocol ScheduledSystem {
+    func routingSite(_ site: Int) throws -> _OwnedTurn?
+    func _returnSlots(_ site: Int) throws -> Int
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
@@ -759,21 +765,61 @@ enum SystemRoom {
     @TaskLocal static var ignored = false
 }
 
+/// A live copy selects the actual value at its physical site. The checked
+/// bound depends on the role and declared site, independently of copy order.
+private struct MemberSite {
+    let machine: any SystemMemberMachine
+    let copy: Int?
+    let turn: Int
+
+    func address(_ number: Int, box: Int) throws -> _OwnedTurn? {
+        var inner: [_OwnedTurn] = []
+        if let system = machine as? any ScheduledSystem {
+            guard let nested = try system.routingSite(turn) else { return nil }
+            inner = [nested]
+        }
+        return _OwnedTurn(number: number, box: box + 1, turn: turn, copy: copy, inner: inner)
+    }
+}
+
 extension SystemMachine {
-    /// Resolve a nested delivery or turn against the same physical layout used by visitInside.
-    @_documentation(visibility: internal)
-    public func _returnSlots(_ site: Int, firstBox: Int, demand: (_OwnedTurn) -> LinkSlots) throws -> Int {
-        if site <= snapshot.physicalQueues.count { return Spec._sends(wires[site - 1].delivery)[0] }
+    private func memberSite(box: Int, offset: Int) throws -> MemberSite {
+        let member = Spec.members[box], state = snapshot.members[box]
+        if member.isCopies {
+            let width = member.insideStepCount
+            guard width > 0, state.copies.indices.contains((offset - 1) / width) else { throw SystemMachineError.memberMismatch }
+            let copy = state.copies[(offset - 1) / width]
+            return MemberSite(machine: copy.machine, copy: copy.number, turn: (offset - 1) % width + 1)
+        }
+        guard let instance = state.base else { throw SystemMachineError.memberMismatch }
+        return MemberSite(machine: instance, copy: nil, turn: offset)
+    }
+
+    func routingSite(_ site: Int) throws -> _OwnedTurn? {
+        guard site > 0 else { throw SystemMachineError.memberMismatch }
+        if let root = snapshot.owned {
+            var selected: _OwnedTurn?
+            _ = root.value._turnSites { turn in
+                if let owned = turn as? _OwnedTurn, owned.number == site { selected = owned }
+            }
+            return selected
+        }
+        if site <= snapshot.physicalQueues.count {
+            return .init(number: site, box: -1, turn: wires[site - 1].declaration + 1)
+        }
         var rest = site - snapshot.physicalQueues.count
-        if rest <= Spec._ownerTurnCount { return demand(.init(number: site, box: 0, turn: rest))[0] }
+        if rest <= Spec._ownerTurnCount { return .init(number: site, box: 0, turn: rest) }
         rest -= Spec._ownerTurnCount
         for (box, width) in layout.memberCounts.enumerated() {
             if rest > width { rest -= width; continue }
-            let member = Spec.members[box]
-            if member.isLinked { return 0 }
-            let turn = member.isCopies ? (rest - 1) % member.insideStepCount + 1 : rest
-            return demand(.init(number: site, box: firstBox + box, turn: turn))[0]
+            return try memberSite(box: box, offset: rest).address(site, box: box)
         }
         throw SystemMachineError.memberMismatch
+    }
+
+    @_documentation(visibility: internal)
+    public func _returnSlots(_ site: Int) throws -> Int {
+        guard let address = try routingSite(site) else { return LinkSlots.uncountable }
+        return Spec._sends(address)[0]
     }
 }
