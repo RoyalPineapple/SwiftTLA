@@ -374,6 +374,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             if rest > counts[box] { rest -= counts[box]; continue }
+            if member.isLinked, !SystemRoom.ignored {
+                let state = snapshot.members[box]
+                let width = member.insideStepCount
+                let copy = member.isCopies && width > 0 ? state.copies[(rest - 1) / width] : nil
+                let site = copy == nil ? rest : (rest - 1) % width + 1
+                if let instance = copy?.machine ?? state.base,
+                   let outbox = outputWire(for: box, copy: copy?.number),
+                   let outputs = wires[outbox].turnOutputs,
+                   try !snapshot.queues[outbox].hasRoom(for: outputs(instance, site)) { return }
+            }
             try member.inside(snapshot.members[box], box, rest, selected) { action, event in
                 try publish(event, onto: snapshot.queues, as: action, site: number, visit)
             }
@@ -451,10 +461,20 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return true
     }
 
+    private func outputWire(for box: Int, copy: Int?) -> Int? {
+        wires.firstIndex { $0.sender == box && $0.carried == nil && $0.copyNumber == copy }
+    }
+
     private func delivery(on index: Int, wire: SystemWire<Spec>, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         guard let front = snapshot.queues[index].pending.first else { return }
         guard admits(wire.delivery) else {
+            if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
+            return
+        }
+        if !SystemRoom.ignored, let outputs = wire.receiverOutputs,
+           let outbox = outputWire(for: wire.linkedMember, copy: wire.copyNumber),
+           try !snapshot.queues[outbox].admits(outputs(front), reserving: front.address == nil ? 0 : 1) {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return
         }
@@ -712,4 +732,23 @@ extension SystemMachine: ScheduledSystem {
 /// does not wait for that room, so a receiver that only waits is told apart from one that refuses (`NoUnacceptedMessage`).
 enum SystemRoom {
     @TaskLocal static var ignored = false
+}
+
+extension SystemMachine {
+    /// Resolve a nested delivery or turn against the same physical layout used by visitInside.
+    @_documentation(visibility: internal)
+    public func _returnSlots(_ site: Int, firstBox: Int, demand: (_OwnedTurn) -> LinkSlots) throws -> Int {
+        if site <= snapshot.queues.count { return Spec._sends(wires[site - 1].delivery)[0] }
+        var rest = site - snapshot.queues.count
+        if rest <= Spec._ownerTurnCount { return demand(.init(number: site, box: 0, turn: rest))[0] }
+        rest -= Spec._ownerTurnCount
+        for (box, width) in layout.memberCounts.enumerated() {
+            if rest > width { rest -= width; continue }
+            let member = Spec.members[box]
+            if member.isLinked { return 0 }
+            let turn = member.isCopies ? (rest - 1) % member.insideStepCount + 1 : rest
+            return demand(.init(number: site, box: firstBox + box, turn: turn))[0]
+        }
+        throw SystemMachineError.memberMismatch
+    }
 }

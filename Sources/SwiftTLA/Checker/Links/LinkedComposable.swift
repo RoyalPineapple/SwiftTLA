@@ -194,3 +194,17 @@ extension _LinkedComposable {
     public mutating func _observeOwned(_: _OwnedReadiness) {}
     public static func _ownedObservation(_: _Said) -> TransitionEffectObservation? { nil }
 }
+
+extension _LinkedComposable {
+    @_documentation(visibility: internal)
+    public static func _returnSlots(_ action: _Action) -> Int { _sends(_linkedInput(action))[0] }
+
+    @_documentation(visibility: internal)
+    public static func _returnSlots<M: SystemMemberMachine>(_ machine: M, _ site: Int) throws -> Int
+        where M.SystemModel == Self {
+        let turns = try _fixedTurns ?? machine._systemModelForStep()._turnList
+        if let turn = turns.first(where: { ($0 as? _OwnedTurn)?.number == site }) { return _sends(turn)[0] }
+        guard turns.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
+        return _sends(turns[site - 1])[0]
+    }
+}

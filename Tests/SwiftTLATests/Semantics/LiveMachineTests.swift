@@ -89,8 +89,9 @@ struct LiveMachineTests {
         // The muted chime refuses the ring, leaving one slot free for a two-slot reservation.
         #expect(try machine.send(.press) == [.clicked])
         let before = machine.snapshot
-        #expect(before.queues.first?.pending.count == 1)
-        #expect(before.queues.first?.capacity == 2)
+        let input = try #require(machine.wires.firstIndex { $0.delivery == .deliver_self__send_chime })
+        #expect(before.queues[input].pending.count == 1)
+        #expect(before.queues[input].capacity == 2)
         // A linked delivery is independent of input admission. Ask for the
         // delivery itself to see why the ring still occupies the door.
         let (ready, refusal) = try RefusalReasons.collecting {

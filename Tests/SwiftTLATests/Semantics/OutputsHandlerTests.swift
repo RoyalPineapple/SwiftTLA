@@ -96,9 +96,9 @@ extension OutputsHandlerTests {
     func liveExecution() async throws {
         typealias Machine = HandledLinkedDoorbell.Subject
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
-        // The holder's new value travels beside the member writes and sends.
+        // The holder and directed reply travel beside the member writes and sends.
         // Branch choices and handler receipts belong to the occurrence.
-        typealias Changes = (NetworkOwner?, [SystemBoxState], [SystemBoxRequest])
+        typealias Changes = (NetworkOwner?, TransitionEffectObservation?, [SystemBoxState], [SystemBoxRequest])
         #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<Changes>.size)
 
         let observer = _AuthoredEffectLog()

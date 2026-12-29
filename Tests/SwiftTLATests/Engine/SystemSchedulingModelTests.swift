@@ -152,7 +152,9 @@ struct SystemSchedulingModelTests {
 
     @Test("An empty capacity-one wire refuses a pair before either send")
     func oversizedBatchWaits() throws {
-        var machine = try Machine.makeMachine(configuration: Self.twoWires(capacities: [1, 1]))
+        let routes = Configuration(boxes: 3, senders: [1, 1], receivers: [2, 3], processes: 0,
+                                   capacities: [1, 1], oldestFirst: false)
+        var machine = try Machine.makeMachine(configuration: routes)
         let initial = machine.snapshot
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
         #expect(machine.snapshot == initial)

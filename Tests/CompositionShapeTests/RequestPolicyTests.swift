@@ -117,7 +117,7 @@ struct RequestPolicyTests {
             [("", "ST"), ("T", "S"), ("S", ""), ("TS", "")]
         case (.neither, true):
             [("", "IST"), ("T", "IS"), ("S", "I"), ("I", "ST"),
-             ("TS", "I"), ("TI", "S"), ("SI", "T"), ("TSI", "")]
+             ("TS", "I"), ("TI", "S"), ("SI", ""), ("TSI", "")]
         }
     }
 

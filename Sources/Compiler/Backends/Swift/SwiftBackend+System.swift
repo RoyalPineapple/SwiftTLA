@@ -795,7 +795,8 @@ extension SwiftBackend {
                             try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output\(many ? ", from: _id" : "")))
                         },
                         dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
-                        capacity: \(member.capacity), delivery: .\(name(delivery))\(many ? "(_id)" : ""))
+                        capacity: \(member.capacity), delivery: .\(name(delivery))\(many ? "(_id)" : ""),
+                        outputs: { try \(member.typeName)._returnSlots($0, $1) })
                     """
                 }
             case .input:
@@ -807,7 +808,8 @@ extension SwiftBackend {
                     """
                     SwiftTLA.SystemWire(sendingTo: \(box), \(member.typeName).Subject.self, from: \(parent),
                         role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.capacity),
-                        \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""))
+                        \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""),
+                        outputs: { \(member.typeName)._returnSlots($0) })
                     """
                 }
             case .reply:
@@ -845,6 +847,18 @@ extension SwiftBackend {
             public static func _sends(_ _action: Action) -> SwiftTLA.LinkSlots {
                 \(sendBounds.joined(separator: "\n"))
                 return .none
+            }
+            """
+        let networkReturns = system.holdsOnlyOwned ? "" : """
+            @_documentation(visibility: internal)
+            public static func _returnSlots(_ action: \(specification).Action) -> Swift.Int {
+                \(specification)._sends(action)[0]
+            }
+            @_documentation(visibility: internal)
+            public static func _returnSlots(_ machine: \(systemMachineName), _ site: Swift.Int) throws -> Swift.Int {
+                try machine._returnSlots(site, firstBox: \(system.own == nil ? 0 : 1)) { _turn in
+                    \(try capacity.turn("_turn", owned: true))
+                }
             }
             """
         var surface = WiredActionSurface()
@@ -1168,6 +1182,7 @@ extension SwiftBackend {
         public static var _checkerSubject: \(checked).Type { \(checked).self }
 
         \(queries.owner)
+        \(networkReturns)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
         \(temporalSelections.joined(separator: "\n"))
 

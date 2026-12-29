@@ -1624,6 +1624,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
+    /// The receiving operation's bound on the return wire. The directed reply
+    /// shares this mailbox with ordinary outputs and reserves a separate slot.
+    private(set) var receiverOutputs: (@Sendable (TransitionEffectObservation) throws -> Int)?
+    private(set) var turnOutputs: (@Sendable (any SystemMemberMachine, Int) throws -> Int)?
     /// The statically bound destination. Copy addresses resolve in the individual request.
     private(set) var port: Int?
     var copyNumber: Int?
@@ -1715,10 +1719,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
         sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, port: Int, capacity: Int,
-        copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action
+        copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action,
+        outputs: @escaping @Sendable (Receiver.Action) -> Int
     ) {
         self.sender = sender
         self.port = copy == nil ? port : nil
+        receiverOutputs = { message in
+            let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
+            return outputs(action)
+        }
         carried = LinkedDoorSend.effectName(role)
         dropped = []
         linkedMember = receiver
@@ -1750,9 +1759,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
-        dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action
+        dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,
+        outputs: @escaping @Sendable (Sender, Int) throws -> Int
     ) {
         self.sender = sender
+        turnOutputs = { instance, number in
+            guard let machine = instance as? Sender else { throw SystemMachineError.memberMismatch }
+            return try outputs(machine, number)
+        }
         carried = nil
         self.dropped = dropped
         linkedMember = sender
