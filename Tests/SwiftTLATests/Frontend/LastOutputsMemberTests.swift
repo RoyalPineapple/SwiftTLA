@@ -1,6 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
 
@@ -68,7 +69,7 @@ struct LastOutputsMemberTests {
 
     @Test("a model with members has an unavailable lastOutputs and names each member's model")
     func holderHasNoLastOutputs() throws {
-        let (expanded, diagnostics) = try Self.expand("""
+        let holder = Parser.parse(source: """
             @TLAModel
             struct HolderL {
                 @Outputs enum Output: Hashable, Sendable { case heard }
@@ -85,6 +86,13 @@ struct LastOutputsMemberTests {
                 }
             }
             """)
+        let checked = Gate.engineDeclarations(in: [("Lamp.swift", Parser.parse(source: Self.lamp)), ("HolderL.swift", holder)])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let owner = try #require(checked.declarations["HolderL.swift"])
+        let context = BasicMacroExpansionContext()
+        let text = try MacroExpansionHost.expandEngineModel(holder, in: context, prepared: owner)
+        let expanded = text.filter { !$0.isWhitespace }
+        let diagnostics = context.diagnostics.map(\.message)
         #expect(diagnostics.isEmpty, "\(diagnostics)")
         #expect(expanded.contains("""
             @available(*,unavailable,message:"Amodelwithmemberskeepsnooutputsinitsstate,soaclaimcannotreadthem.")\
