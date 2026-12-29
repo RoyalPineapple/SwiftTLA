@@ -9,7 +9,6 @@ extension Gate.Result.Binding {
             "\(parameter) == \(argument)"
         }.joined(separator: ", ")
         var checks = [
-            "Swift.ObjectIdentifier(Self.self) == Swift.ObjectIdentifier(\(alias.name).self)",
             "Self._swiftTLADeclaration?.digest == \(String(reflecting: template.digest))"
         ]
         for receiver in receivers {

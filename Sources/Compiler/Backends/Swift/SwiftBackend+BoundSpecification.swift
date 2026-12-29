@@ -37,7 +37,10 @@ extension SwiftBackend {
                     public typealias Configuration = \(binding.machineScope).Configuration
                     public typealias Output = Swift.Never
                     public typealias _OwnedState = Model
-                    public static func _ownedState(_ model: Model) -> Model { model }
+                    public static func _ownedState(_ model: Model) -> Model {
+                        let value: \(binding.alias.name) = model
+                        return value
+                    }
                     public static func _ownedModel(_ state: Model) -> Model { state }
                     public static let name = \(String(reflecting: binding.alias.name))
                     public static func _sends(_: Action) -> SwiftTLA.LinkSlots { .none }

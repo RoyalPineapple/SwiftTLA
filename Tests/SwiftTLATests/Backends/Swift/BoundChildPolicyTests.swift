@@ -40,6 +40,8 @@ struct BoundChildPolicyTests {
         let source = try SwiftBackend.machineBindings(accepted)
         #expect(source.contains("Inventory.Machine.self"))
         #expect(source.contains("Inventory._initialValues("))
+        // Repointing an alias after generation must break the actual projection.
+        #expect(source.contains("let value: Stockroom = model"))
 
         let rejected = try checked(receiverCheck, payloadCheck)
         do {

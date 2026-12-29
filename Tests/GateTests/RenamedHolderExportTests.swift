@@ -184,14 +184,13 @@ struct RenamedHolderExportTests {
         #expect(!result.models.contains { $0.name.swift == "Front" })
     }
 
-    @Test func staleRecordNamesTheOriginalConcreteTypeAndChecksTheLiveAlias() throws {
+    @Test func bindingNamesTheOriginalReceiverAndTemplate() throws {
         let result = Gate.check(sources: [("Client.swift", local + "\ntypealias Door = Forwarder<Bell>")],
             libraries: ["RelayKit": [("Forwarder.swift", library)]])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let binding = try #require(result.bindings.first)
         let source = binding.source(in: "DoorClient")
         #expect(source.contains("extension RelayKit.Forwarder where M == Bell"))
-        #expect(source.contains("Swift.ObjectIdentifier(Self.self) == Swift.ObjectIdentifier(Door.self)"))
         #expect(source.contains("Bell._swiftTLAGateRecorded"))
         #expect(source.contains("Bell._swiftTLADeclaration?.digest"))
         #expect(source.contains(binding.alias.key))
@@ -309,7 +308,6 @@ struct RenamedHolderExportTests {
         #expect(binding.receivers.isEmpty)
         let record = binding.source(in: "DoorClient")
         #expect(record.contains("extension RelayKit.SendableInbox where Payload == Swift.Bool"))
-        #expect(record.contains("Swift.ObjectIdentifier(Self.self) == Swift.ObjectIdentifier(Inbox.self)"))
         #expect(record.contains(binding.alias.key))
         #expect(record.contains(binding.template.digest))
         #expect(!record.contains("extension Inbox"))
