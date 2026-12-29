@@ -87,7 +87,7 @@ public protocol SystemMemberMachine: StateMachine {
     /// A nil result marks a request blocked by capacity.
     @_documentation(visibility: internal)
     func _systemAbsorbing(_ requests: [_AuthoredRequest],
-                          _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws
+                          _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws
     /// The member's state for a report, each part under its path from the top model: `home.phone: ...`.
     @_documentation(visibility: internal)
     func _systemDescription(at path: String) throws -> [String]
@@ -153,9 +153,9 @@ extension SystemMemberMachine {
     /// A model without members has no box inside it to make a request.
     @_documentation(visibility: internal)
     public func _systemAbsorbing(_ requests: [_AuthoredRequest],
-                                 _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws {
+                                 _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws {
         guard requests.isEmpty else { throw SystemMachineError.requestInsideWiredMember }
-        try visit(self, [])
+        try visit(self, [], [])
     }
 
     public func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -454,7 +454,10 @@ extension SystemSpecification {
     /// passed-through effects of a wired member (`_EveryEffect`).
     static func route(_ requests: [SystemBoxRequest], onto queues: [any WireMailbox],
                       wires: [SystemWire<Self>], leases: inout LinkedLeases) throws
-        -> (queues: [any WireMailbox], outputs: [TransitionEffectObservation])? {
+        -> (queues: [any WireMailbox], outputs: [TransitionEffectObservation], posts: [_WirePost])? {
+        guard !requests.isEmpty else { return (queues, [], []) }
+        let members = Self.members
+        var posts: [_WirePost] = []
         var queues = queues, outputs: [TransitionEffectObservation] = []
         let passthroughs = Self.passthroughs
         for made in requests {
@@ -522,6 +525,7 @@ extension SystemSpecification {
                 }
                 request.copyNumber = nil
                 try wires[index].post(request, &queues[index])
+                if _TakenOutputs.recording { posts.append(wires[index].publication(request, in: members)) }
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
                 outputs.append(request.renamed(passthrough.name))
@@ -529,7 +533,7 @@ extension SystemSpecification {
                 throw SystemMachineError.memberMismatch
             }
         }
-        return (queues, outputs)
+        return (queues, outputs, posts)
     }
 
     /// Rebind child storage on the holder that committed, including changes to child copies.
@@ -588,21 +592,23 @@ extension SystemSpecification {
             }
         }
         let groups = inside.sorted { $0.key < $1.key }
-        func combine(_ index: Int, _ states: [SystemMemberState], _ pending: [SystemBoxRequest]) throws {
+        func combine(_ index: Int, _ states: [SystemMemberState], _ pending: [SystemBoxRequest], _ posts: [_WirePost]) throws {
             guard index < groups.count else {
-                return try visit(SystemBoxStep(members: states.enumerated().map {
+                var result = SystemBoxStep(members: states.enumerated().map {
                     SystemBoxState(box: $0.offset, member: $0.element)
-                }, requests: pending))
+                }, requests: pending)
+                result.posts = posts
+                return try visit(result)
             }
             let (box, made) = groups[index]
-            try members[box].absorbing(states[box], made) { member, outputs in
+            try boxes[box].absorbing(states[box], made) { member, outputs, published in
                 guard let member else { return try visit(nil) }
                 var changed = states
                 changed[box] = member
-                try combine(index + 1, changed, pending + outputs.map { SystemBoxRequest(box: box, request: $0) })
+                try combine(index + 1, changed, pending + outputs.map { SystemBoxRequest(box: box, request: $0) }, posts + published)
             }
         }
-        try combine(0, stored, requests)
+        try combine(0, stored, requests, [])
     }
 
     /// `step` from `models` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
@@ -641,6 +647,7 @@ extension SystemSpecification {
             // every preceding change, including member insertions and removals.
             var next = handled
             next.requests = requests + handled.requests
+            next.posts = step.posts + handled.posts
             let observed = consumed.isEmpty ? taken : taken + consumed
             try settle(next, from: models, handlers, observed, visit)
         }
@@ -1056,6 +1063,8 @@ struct SystemBoxRequest: Sendable {
 /// What one step of a system does to its boxes: the boxes after it, and the requests they made, in order. A member's
 /// step changes the member; a step of an own action changes the own part and the members it read or called.
 struct SystemBoxStep: Sendable {
+    /// Physical publications made inside a member before the holder routes its requests.
+    var posts: [_WirePost] = []
     /// Only Driver's accepted delivery replaces its physical inbox.
     var inbox: (any WireMailbox)?
     var outbox: (any WireMailbox)?
@@ -1208,7 +1217,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member after requests made inside it by an own action of the model holding it, and what leaves it.
     let absorbing: @Sendable (
         SystemMemberState, [_AuthoredRequest],
-        (SystemMemberState?, [TransitionEffectObservation]) throws -> Void
+        (SystemMemberState?, [TransitionEffectObservation], [_WirePost]) throws -> Void
     ) throws -> Void
     /// Whether the member is a dictionary of copies of one model, keyed by `MemberID`.
     let isCopies: Bool
@@ -1448,11 +1457,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 inside[place, default: []].append(.init(owner: request.owner, output: request.output))
             }
             var forwarded: [TransitionEffectObservation] = []
+            var posts: [_WirePost] = []
             var machines = copies.map(\.machine)
             for place in inside.keys.sorted() {
                 let requests = inside[place]!
                 var next: Machine?
-                try machines[place]._systemAbsorbing(requests) { member, outputs in
+                try machines[place]._systemAbsorbing(requests) { member, outputs, published in
+                    posts += published.map { $0.under(path(copies[place].number)) }
                     guard next == nil, let member,
                           outputs.allSatisfy(LinkedDoorSend.isDoorMessage) else {
                         throw SystemMachineError.copiesNotBuilt(role, "outputs of a model held inside a copy")
@@ -1470,7 +1481,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             try visit(SystemMemberState(copies: zip(copies, machines).map {
                 SystemMemberCopy(number: $0.number, machine: $1)
-            }), forwarded)
+            }), forwarded, posts)
         }
     }
 
@@ -1525,8 +1536,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         readLinkedRunners = { Machine._systemLinkedRunners }
         readAnswerSteps = { Machine._systemAnswerSteps }
         absorbing = { state, made, visit in
-            try state.machine(as: Machine.self)._systemAbsorbing(made) { member, outputs in
-                try visit(member.map { SystemMemberState($0) }, outputs)
+            try state.machine(as: Machine.self)._systemAbsorbing(made) { member, outputs, posts in
+                try visit(member.map { SystemMemberState($0) }, outputs, posts.map { $0.under(role) })
             }
         }
         properties = Machine.Property.allCases.map(property)

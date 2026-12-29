@@ -76,3 +76,27 @@ struct RoomBeforeCall {
         posted = true
     }
 }
+
+/// Both choices leave the same queues. No endpoint comparison can recover the send order.
+@TLAModel
+struct OrderedPosts {
+    @Linked(capacity: 3) var first = RoomSink()
+    @Linked(capacity: 3) var second = RoomSink()
+    private(set) var posted = false
+
+    @Action mutating func post() throws {
+        try #when(!posted)
+        let order = try #oneOf(0...1)
+        posted = true
+        if order == 0 {
+            try $second.send(.accept)
+            try $first.send(.accept)
+        } else {
+            try $first.send(.accept)
+            try $second.send(.accept)
+        }
+        try $first.send(.accept)
+    }
+
+    @Invariant var noPost: Bool { !posted }
+}

@@ -105,4 +105,40 @@ struct BoundRouteAdmissionTests {
             #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
         }
     }
+
+    @Test("Equal FIFO states preserve both physical send orders, including duplicate sends")
+    func postsInBindingOrder() throws {
+        let start = try OrderedPosts.Interleaving.makeMachine()
+        let row = try start.observedTurns()
+        try #require(row.count == 2)
+        #expect(row[0].machine.snapshot == row[1].machine.snapshot)
+        let initial = try #require(try start._recordedTurn(nil, from: nil, to: start.snapshot))
+        let turns = try row.map { occurrence in
+            try #require(try start._recordedTurn(occurrence.action, from: start.snapshot,
+                                                 to: occurrence.machine.snapshot, receipt: occurrence.receipt))
+        }
+        #expect(turns.map { $0.choice?.taken } == [[0], [1]])
+        #expect(turns.map { $0.events.queued.map(\.receiver) } == [
+            ["second", "first", "first"], ["first", "second", "first"]
+        ])
+        typealias Replay = SystemReplay<OrderedPosts._SwiftTLASystem>
+        for turn in turns {
+            #expect(turn.events.pending.map(\.receiver) == ["first", "first", "second"])
+            let replay = try Replay(configuration: start.configuration, turns: [initial, turn], cycleStart: nil, property: .noPost)
+            var subject = replay.start
+            try replay.run(&subject)
+            #expect(subject.snapshot == row[0].machine.snapshot)
+        }
+        var wrong = turns[0]
+        wrong.choice = turns[1].choice
+        let replay = try Replay(configuration: start.configuration, turns: [initial, wrong], cycleStart: nil, property: .noPost)
+        var subject = replay.start
+        do {
+            try replay.run(&subject)
+            Issue.record("Replay substituted a different ordering of the same three sends")
+        } catch CounterexampleReplayError.turnMismatch(let step) {
+            #expect(step == 1)
+            #expect(subject.snapshot == start.snapshot)
+        }
+    }
 }

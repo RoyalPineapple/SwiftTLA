@@ -175,7 +175,11 @@ public struct SystemSnapshot: Hashable, Sendable {
 
     var queues: [Mailbox<TransitionEffectObservation>] {
         guard !physicalQueues.isEmpty else { return [] }
-        return labels(members).map { Mailbox(capacity: $0.capacity, pending: Array($0.pending)) }
+        return queues(for: members)
+    }
+
+    func queues(for members: [SystemMemberState]) -> [Mailbox<TransitionEffectObservation>] {
+        labels(members).map { Mailbox(capacity: $0.capacity, pending: Array($0.pending)) }
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
@@ -621,14 +625,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                         }
                     }
                 }
-                try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1, visit)
+                try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1, outbox: target, visit)
             }
         }
     }
 
     private func publish(_ event: SystemBoxEvent, from models: SystemModels, on wires: [SystemWire<Spec>],
                          onto queues: [any WireMailbox], as action: Action,
-                         site: Int?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                         site: Int?, outbox: Int? = nil, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfNetwork.stop }
         }
@@ -656,8 +660,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
                                                    outputs: routed.outputs, reply: step.reply, branch: branch)
                     if _TakenOutputs.recording {
+                        var posts = routed.posts
+                        if let outbox, !step.published.isEmpty {
+                            let members = Spec.members
+                            posts += step.published.map { wires[outbox].publication($0, in: members) }
+                        }
                         result.receipt = TurnReceipt(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
-                                                     inside: site, outputs: routed.outputs)
+                                                     inside: site, outputs: routed.outputs, posts: posts)
                     }
                     try yield(.step(result))
                 }
@@ -665,10 +674,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
+    typealias Routed = (member: Self, outputs: [TransitionEffectObservation], posts: [_WirePost])
+
     /// Settle each handler binding and admit its complete batch before asking for the next binding.
     func sending(_ step: SystemBoxStep, from models: SystemModels, on wires: [SystemWire<Spec>],
                  onto queues: [any WireMailbox], leases: LinkedLeases,
-                 _ visit: (((member: Self, outputs: [TransitionEffectObservation])?, [HandlerInvocation]) throws -> Void)) throws {
+                 _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
         try Spec.settle(step, from: models) { event in
             switch event {
             case .attempt: break
@@ -681,8 +692,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
     private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: [SystemWire<Spec>],
-                         onto queues: [any WireMailbox], leases: LinkedLeases) throws
-        -> (member: Self, outputs: [TransitionEffectObservation])? {
+                         onto queues: [any WireMailbox], leases: LinkedLeases) throws -> Routed? {
         var members = models.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.hasFixedShape ? original : Self.wires(for: members)
@@ -693,7 +703,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return nil
         }
         let owner = try Spec.updatedOwner(settled.owner ?? snapshot.owner, members, snapshot.configuration)
-        return (Self(members: members, queues: routed.queues, configuration: snapshot.configuration, owner: owner, leases: leases), routed.outputs)
+        let next = Self(members: members, queues: routed.queues, configuration: snapshot.configuration, owner: owner, leases: leases)
+        return (next, routed.outputs, settled.posts + routed.posts)
     }
 
     // MARK: Running

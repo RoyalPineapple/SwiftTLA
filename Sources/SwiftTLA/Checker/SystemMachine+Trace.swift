@@ -36,6 +36,12 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
                       text: request.swiftText(inputs: inputs))
         }
 
+        func under(_ role: String) -> Self {
+            func path(_ name: String) -> String { name == "self" ? role : role + "." + name }
+            return Self(sender: path(sender), receiver: path(receiver),
+                        effect: effect, arguments: arguments, address: address, text: text)
+        }
+
         /// The checked values identify a message. Its text is for a reader.
         public static func == (left: Self, right: Self) -> Bool {
             left.sender == right.sender && left.receiver == right.receiver && left.effect == right.effect
@@ -51,10 +57,7 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
 
         func under(_ role: String) -> Self {
             func path(_ name: String) -> String { name == "self" ? role : role + "." + name }
-            func nested(_ message: Message) -> Message {
-                .init(sender: path(message.sender), receiver: path(message.receiver),
-                      effect: message.effect, arguments: message.arguments, address: message.address, text: message.text)
-            }
+            func nested(_ message: Message) -> Message { message.under(role) }
             return Self(moves: moves.map {
                 .init(kind: $0.kind == .parent ? .member : $0.kind, path: path($0.path),
                       action: $0.action, location: $0.location, output: $0.output.map(nested))
@@ -89,17 +92,45 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
     }
 }
 
-extension SystemWire {
-    func message(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) throws -> RecordedTurn.Message {
-        if carried != nil {
-            // LinkedDoor puts the action name before its checked arguments.
+/// A push committed by the router. Keep the typed payload and the concrete
+/// role at publication, even if the same turn removes or replaces the sender.
+/// Only rendering converts payloads to checked values and presentation text.
+@_documentation(visibility: internal)
+public struct _WirePost: Sendable {
+    let request: TransitionEffectObservation
+    let role: String
+    let inputs: [String: String]?
+    var owner = ""
+
+    func under(_ role: String) -> Self {
+        var scoped = self
+        scoped.owner = owner.isEmpty ? role : role + "." + owner
+        return scoped
+    }
+
+    func message() throws -> RecordedTurn.Message {
+        let message: RecordedTurn.Message
+        if let inputs {
+            message = try .output(request, from: role, inputs: inputs)
+        } else {
             guard let action = request.arguments.first, action.label == "action",
                   case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
-            return try .init(sender: request.address?.caller ?? "self", receiver: receiverRole(in: members), effect: name,
-                             arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address,
-                             text: request.swiftText())
+            message = try .init(sender: request.address?.caller ?? "self", receiver: role, effect: name,
+                                arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address,
+                                text: request.swiftText())
         }
-        return try .output(request, from: senderRole(in: members), inputs: members[linkedMember].inputNames)
+        guard !owner.isEmpty else { return message }
+        return message.under(owner)
+    }
+}
+
+extension SystemWire {
+    func publication(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) -> _WirePost {
+        .init(request: request, role: path(in: members), inputs: carried == nil ? members[linkedMember].inputNames : nil)
+    }
+
+    func message(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) throws -> RecordedTurn.Message {
+        try publication(request, in: members).message()
     }
 }
 
@@ -183,24 +214,9 @@ extension SystemMachine {
         if let delivery, let head = oldQueues[delivery].pending.first {
             events.delivered.append(try previous[delivery].message(head, in: members))
         }
+        if let receipt { events.queued += try receipt.posts.map { try $0.message() } }
         for (index, wire) in destination.wires.enumerated() {
-            func message(_ request: TransitionEffectObservation) throws -> RecordedTurn.Message {
-                try wire.message(request, in: members)
-            }
-            let old = previous.firstIndex { $0.delivery == wire.delivery }
-            var retained = old.map { oldQueues[$0].pending[...] } ?? []
-            if let delivery, old == delivery { _ = retained.popFirst() }
-            let waiting = newQueues[index].pending
-            // Retirement changes the address in place without sending a second request.
-            for index in retained.indices where index - retained.startIndex < waiting.count {
-                if waiting[index - retained.startIndex].address?.retired == true { retained[index].address?.retired = true }
-            }
-            if !waiting.starts(with: retained) {
-                guard wire.copyNumber != nil else { throw SystemMachineError.memberMismatch }
-                retained = []
-            }
-            events.queued += try waiting.dropFirst(retained.count).map(message)
-            events.pending += try waiting.map(message)
+            events.pending += try newQueues[index].pending.map { try wire.message($0, in: members) }
         }
         return events
     }

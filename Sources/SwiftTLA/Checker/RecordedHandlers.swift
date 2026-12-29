@@ -36,9 +36,11 @@ package struct TurnReceipt: Sendable {
     let choice: RecordedChoice?
     let inside: Int?
     let outputs: [TransitionEffectObservation]
+    let posts: [_WirePost]
 
     init(taken: [HandlerInvocation], nested: [Int: TurnReceipt] = [:],
-         inside: Int?, outputs: [TransitionEffectObservation]) {
+         inside: Int?, outputs: [TransitionEffectObservation], posts: [_WirePost] = []) {
+        self.posts = posts
         self.taken = taken
         self.nested = nested
         self.inside = inside

@@ -586,7 +586,7 @@ extension SystemMachine {
     static func reportParts(_ snapshot: SystemSnapshot?) -> ReportParts {
         guard let snapshot else { return ([], [], []) }
         let states = snapshot.members
-        return (states, snapshot.owned == nil ? Self.wires(for: states) : [], snapshot.queues)
+        return (states, snapshot.owned == nil ? Self.wires(for: states) : [], snapshot.queues(for: states))
     }
 
     static func project(_ snapshot: SystemSnapshot, layout: SystemProjection,
@@ -821,13 +821,13 @@ extension SystemMachine: SystemMemberMachine {
     /// the model's queues as its own step would send it, and what the model passes out leaves it, as its outputs. A
     /// request made inside a member with members is that member's to take first.
     public func _systemAbsorbing(_ made: [_AuthoredRequest],
-                                 _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws {
+                                 _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws {
         let models = snapshot.models
         let wires = snapshot.owned == nil ? shape(for: models.members).wires : []
         try Spec.absorb(made, into: models.members) { step in
-            guard let step else { return try visit(nil, []) }
+            guard let step else { return try visit(nil, [], []) }
             try sending(step, from: models, on: wires, onto: snapshot.physicalQueues, leases: snapshot.leases) { result, _ in
-                try visit(result?.member, result?.outputs ?? [])
+                try visit(result?.member, result?.outputs ?? [], result?.posts ?? [])
             }
         }
     }
