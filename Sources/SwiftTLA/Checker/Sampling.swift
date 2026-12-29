@@ -194,36 +194,35 @@ package enum Sampling {
             actions = try machine.actionCandidates()
         }
 
-        /// A slot, including a refusal, is produced at most once in this visit.
-        /// Equal actions at different positions remain distinct demands.
-        private func produce(_ slot: Int, _ visit: (MachineStep<Machine>) throws -> Bool) throws -> Bool {
-            guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
-            return try machine.visitVisible(for: actions[slot], visit)
-        }
-
-        mutating func inspect(_ slot: Int, retain: Bool,
+        /// One stream supplies the draw and any later demand for a previously
+        /// unvisited action. Ordinals count raw bindings, including exclusions.
+        mutating func collect(_ slot: Int, retain: Bool,
                               _ visitor: (MachineStep<Machine>, Int) throws -> Bool) throws -> Bool {
+            guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
+            var ordinal = 0
             var raw: [Machine.Identity] = []
-            let found = try produce(slot) { step in
+            let found = try machine.visitVisible(for: actions[slot]) { step in
+                ordinal += 1
                 if retain { raw.append(step.successor.snapshot) }
-                return try visitor(step, raw.count)
+                return try visitor(step, ordinal)
             }
             if retain { observed[slot] = raw }
             return found
         }
 
         /// The last consumer needs only the raw endpoints, never their admission or a draw.
-        func endpoints(_ slot: Int, configurationSource: Machine, _ visitor: (Machine.Identity) throws -> Bool) throws {
+        mutating func endpoints(_ slot: Int, configurationSource: Machine,
+                                _ visitor: (Machine.Identity, Int) throws -> Bool) throws {
             if let row = observed[slot] {
-                for state in row {
-                    if try !visitor(state) { break }
+                for (index, state) in row.enumerated() {
+                    if try !visitor(state, index + 1) { break }
                 }
             } else {
-                _ = try produce(slot) { step in
+                _ = try collect(slot, retain: false) { step, ordinal in
                     guard step.successor.hasSameConfiguration(as: configurationSource) else {
                         throw ExplorationError.configurationMismatch
                     }
-                    return try visitor(step.successor.snapshot)
+                    return try visitor(step.successor.snapshot, ordinal)
                 }
             }
         }
@@ -245,7 +244,7 @@ package enum Sampling {
         var failure: (Machine.Identity, [Machine.Property])?
         var admitted = Set<MachineStepKey<Machine>>()
         let machine = visit.machine
-        let hasRawSuccessor = try visit.inspect(slot, retain: retain) { step, ordinal in
+        let hasRawSuccessor = try visit.collect(slot, retain: retain) { step, ordinal in
             let successor = step.successor
             let permitted = try machine.satisfiesActionConstraint(to: successor)
             if !permitted { exclusions?.actionCandidates += 1 }
@@ -459,25 +458,25 @@ package enum Sampling {
     ) throws -> FairnessFacts? {
         var facts = FairnessFacts(enabled: Array(repeating: Array(repeating: false, count: path.states.count),
                                                  count: fairness.count))
-        func observations(at visit: SampledVisit<Machine>) throws -> [Bool] {
-            let machine = visit.machine
+        func observations(at sample: SampledVisit<Machine>) throws -> [Bool] {
+            var visit = sample
             var enabled = Array(repeating: false, count: fairness.count)
             var progress = Array(repeating: FairnessFacts.Progress.pending, count: fairness.count)
             // Fairness observes the original order, independent of sample order.
             for (slot, action) in visit.actions.enumerated() {
                 let chosen = visit.chosen.flatMap { $0.slot == slot ? $0.ordinal : nil }
-                let firstMatch = fairness.firstIndex { $0.matches(action) }
-                if chosen != nil {
-                    for index in 0..<(firstMatch ?? fairness.count) { progress[index] = .observed(false) }
-                    if let firstMatch { progress[firstMatch] = .matched }
-                }
-                guard let firstMatch else { continue }
+                // An already enabled promise cannot demand another transition.
+                // Its selected edge, if any, is judged from the saved path.
+                guard let firstMatch = fairness.indices.first(where: { index in
+                    guard !enabled[index] else { return false }
+                    let matched = fairness[index].matches(action)
+                    if chosen != nil { progress[index] = matched ? .matched : .observed(false) }
+                    return matched
+                }) else { continue }
                 // Match each promise once for this binding. Delay the suffix
                 // until a real endpoint needs it, keeping projection faults in order.
                 var matches = Array(repeating: false, count: fairness.count - firstMatch - 1)
-                var ordinal = 0
-                func inspect(_ successor: Machine.Identity) throws -> Bool {
-                    ordinal += 1
+                func inspect(_ successor: Machine.Identity, _ ordinal: Int) throws -> Bool {
                     for index in firstMatch..<fairness.count where !enabled[index] {
                         let condition = fairness[index]
                         if ordinal == 1 && index > firstMatch {
@@ -487,7 +486,7 @@ package enum Sampling {
                             if chosen != nil { progress[index] = .observed(false) }
                             continue
                         }
-                        let takes = try Machine.projectedFairMove(condition, from: machine.snapshot, to: successor)
+                        let takes = try Machine.projectedFairMove(condition, from: sample.machine.snapshot, to: successor)
                         enabled[index] = takes
                         if let chosen {
                             if ordinal == chosen { progress[index] = .observed(takes) }

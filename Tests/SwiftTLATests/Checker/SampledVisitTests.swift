@@ -92,6 +92,38 @@ struct SampledVisitTests {
         #expect(start.visits.withLock { $0 } == [.advance, .reject])
     }
 
+    @Test("Only an unsatisfied promise can demand a missing action", arguments: [false, true])
+    func demandMissingSlot(required: Bool) throws {
+        let start = SampledOrder(actions: [.advance, .reject])
+        let matched = Locked<[Int]>([])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("enabled", false, { action in
+                matched.withLock { $0.append(action == .advance ? 1 : 2) }
+                return true
+            }, nil),
+            ("pending", true, { action in
+                matched.withLock { $0.append(action == .advance ? 3 : 4) }
+                return required && action == .reject
+            }, nil)
+        ]
+        var first = FirstCandidateGenerator()
+        do {
+            let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+                checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+                fairness: promises, using: &first)
+            guard case .inconclusive(let trace, .maximumDepth) = result else {
+                Issue.record("Expected an incomplete finite sample")
+                return
+            }
+            #expect(!required)
+            #expect(trace.map(\.state) == [0, 1])
+        } catch SampledOrder.Fault.rejected {
+            #expect(required)
+        }
+        #expect(start.visits.withLock { $0 } == (required ? [.advance, .reject] : [.advance]))
+        #expect(matched.withLock { $0 } == [1, 3, 4])
+    }
+
     @Test("Equal labels still name distinct bindings; a refused slot is not evaluated again")
     func equalBindingsRemainSeparate() throws {
         let start = SampledOrder(schedule: .duplicateSlots, actions: [.advance, .advance])
