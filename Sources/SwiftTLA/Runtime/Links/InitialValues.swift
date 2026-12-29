@@ -23,10 +23,6 @@ public extension SystemMemberModel where _SwiftTLACheckerSubject: _ConfiguredSta
 }
 
 extension SystemMemberModel {
-    /// A copy without process families already carries its start in its stored properties.
-    @_documentation(visibility: internal)
-    public mutating func _swiftTLAStartCopy() {}
-
     @_documentation(visibility: internal)
     public static func _swiftTLAStartCopies(_: inout [MemberID<Self>: Self]) {}
 }

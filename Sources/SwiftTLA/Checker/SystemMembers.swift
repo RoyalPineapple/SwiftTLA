@@ -7,7 +7,12 @@
 
 /// A model that a system can hold as a member: a model of `@Action` steps, a model with a `@Process`, or a wired model.
 /// `@TLAModel` gives the conformance to every such model. A wiring line names a member's actions and effects through it.
-public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject: SystemMemberMachine {}
+public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject: SystemMemberMachine {
+    /// Bind process families to a newly inserted value. The checked
+    /// declaration knows whether the receiver has indexed frames.
+    @_documentation(visibility: internal)
+    mutating func _swiftTLAStartCopy()
+}
 
 /// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires
 /// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes

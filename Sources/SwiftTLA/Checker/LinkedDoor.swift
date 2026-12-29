@@ -162,7 +162,10 @@ public struct LinkedCopies<Member: SystemMemberModel & Model>: Sendable {
 
     /// An existing copy keeps its state and messages.
     public mutating func insert(_ member: Member, forKey id: MemberID<Member>) {
-        if doors[id] == nil { doors[id] = LinkedDoor(member, role: role) }
+        guard doors[id] == nil else { return }
+        var copy = member
+        copy._swiftTLAStartCopy()
+        doors[id] = LinkedDoor(copy, role: role)
     }
 
     /// Removing a copy retires its outstanding calls, and a copy inserted again starts fresh (GateCore's `CopyLifetime`).
