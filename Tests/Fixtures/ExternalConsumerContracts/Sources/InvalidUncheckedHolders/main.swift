@@ -28,7 +28,7 @@ let _: _ModelReduction<UnrecordedLamp> = UnrecordedLamp._swiftTLAReduction
 
 enum Scope {
     @TLAModel
-    private struct Overnight {
+    fileprivate struct Overnight {
         @Owned private(set) var lamp = UnrecordedLamp()
         @Action mutating func press() { lamp.toggle() }
     }

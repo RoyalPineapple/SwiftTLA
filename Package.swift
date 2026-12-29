@@ -90,8 +90,6 @@ let package = Package(
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
-        // The models SwiftTLATestingTests checks, in a target the gate reads whole: `#check` needs the gate record
-        // of a model with members.
         // Runs an author's model in place for tests that step it by hand.
         .target(name: "ModelRunSupport", dependencies: ["SwiftTLA"], path: "Tests/ModelRunSupport", swiftSettings: settings),
         .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
@@ -292,7 +290,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LinkedLibraryFixtures", "AccessoryPolicy",
-            // Holders of owned members, checked with the gate plugin's record.
+            // Holders of owned members with checked bindings.
             "CheckFixtures",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",

@@ -27,7 +27,7 @@ package struct RightCounter {
 
 package enum CounterScope {
     @TLAModel
-    private struct Overnight {
+    fileprivate struct Overnight {
         @Owned private(set) var counter = RecordedCounter()
         @Action mutating func advance() throws { try counter.advance() }
     }
