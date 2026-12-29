@@ -72,13 +72,14 @@ extension LinkedExpansion {
 }
 
 extension ModelExpansion {
-    static func linkedStorage(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
+    static func linkedStorage(_ system: WiredSystemSyntax.System, targetBinding: Bool = false) -> [DeclSyntax] {
         var defaults: [DeclSyntax] = []
         let fields = system.members.map { member in
             let type = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
             return "let _\(member.handle): \(type)"
         }
-        defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        let visibility = targetBinding ? "" : "private "
+        defaults.append("\(raw: visibility)struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
         for member in system.members {
             let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value.trimmed
             let name = member.handle

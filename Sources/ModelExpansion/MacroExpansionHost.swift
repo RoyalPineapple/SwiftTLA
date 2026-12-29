@@ -178,8 +178,11 @@ extension MacroExpansionHost {
                 declarations[leaf.modules] = try sourceDeclarations(in: files)
             }
             let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: leaf.file)])
-            let members = try withEngineDeclarations(declarations[leaf.modules]) {
-                try ModelMacro.Expansion.leafMembers(of: model, checked: leaf.owner, targetBinding: true, in: context)
+            let members: [DeclSyntax] = try withEngineDeclarations(declarations[leaf.modules]) {
+                guard let attribute = Gate.modelAttribute(in: model) else { throw EngineExpansionError.unsupportedLayout }
+                let system = try WiredSystemSyntax.read(model, checked: leaf.owner)
+                return try ModelMacro.Expansion.emitMembers(of: attribute, declaration: model, checked: leaf.owner,
+                    system: system, separateSurface: nil, targetBinding: true, in: context)
             }
             if let error = context.diagnostics.first {
                 throw SourceParseDiagnostic(message: error.message, source: error.node)

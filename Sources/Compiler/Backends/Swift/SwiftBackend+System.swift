@@ -870,7 +870,7 @@ extension SwiftBackend {
         let wireArray = wires.contains { $0.condition != nil }
             ? "([\(wireList)] as [SwiftTLA.SystemWire<\(specification)>?]).compactMap { $0 }"
             : "[\(wireList)]"
-        let observed = observedMembers(typeName: typeName, wires: wires)
+        let observed = observedMembers(typeName: typeName, wires: wires, targetBinding: compiled?.surface.targetBinding == true)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
@@ -1147,7 +1147,7 @@ extension SwiftBackend {
             }
             """
 
-        let ownedTakes = ownedTakes(system, sites: sites)
+        let ownedTakes = compiled?.surface.targetBinding == true ? "" : ownedTakes(system, sites: sites)
 
         let loading = """
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
@@ -1311,7 +1311,7 @@ extension SwiftBackend {
             """
     }
 
-    private static func observedMembers(typeName: String, wires: [WireSource])
+    private static func observedMembers(typeName: String, wires: [WireSource], targetBinding: Bool)
         -> (declarations: String, loads: String) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         var declarations = """
@@ -1319,7 +1319,7 @@ extension SwiftBackend {
             /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
             /// answers the same outside it.
             var isIdle: SwiftTLA.TLAValue.BooleanLiteralType { _swiftTLAIsIdle }
-            private var _swiftTLAIsIdle = false
+            \(targetBinding ? "" : "private var _swiftTLAIsIdle = false")
 
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
@@ -1343,7 +1343,7 @@ extension SwiftBackend {
         }
         declarations += """
             /// One pending door request or service output, including a directed result.
-            private enum Delivery: Hashable, Sendable {
+            \(targetBinding ? "" : "private ")enum Delivery: Hashable, Sendable {
                 \(cases.joined(separator: "\n"))
 
                 /// Decode the bound wire directly so optional outboxes cannot shift subsequent endpoints.
@@ -1359,7 +1359,7 @@ extension SwiftBackend {
             /// The messages in physical wire order, oldest first on each.
             /// A member's wires are its own: only the member's claims read its `pendingDeliveries`.
             private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }
-            private var _swiftTLAPendingDeliveries: [Delivery] = []
+            \(targetBinding ? "" : "private var _swiftTLAPendingDeliveries: [Delivery] = []")
 
             """
         loads += "\nif let _pending = try _models._pendingDeliveries({ try \(typeName).Delivery(_member: $0, $1, $2) }) {\n"

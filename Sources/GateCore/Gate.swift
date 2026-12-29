@@ -447,12 +447,14 @@ public enum Gate {
                     effects[declaration.id] = result.effects
                     members[declaration.id] = result.member
                     if !ServiceProperty.all(in: declaration).isEmpty { serviceClients.insert(declaration.id) }
-                    let importedLeaf = !header.isSystem && !reader.usedModules.isEmpty
-                    if accepted != nil || importedLeaf, result.member.requirements.isEmpty,
-                       dependencies[declaration.id, default: [:]].values.allSatisfy({ read[$0] != nil }) {
+                    let usesImports = !reader.usedModules.isEmpty
+                    if accepted != nil || usesImports {
                         let checked = reader.declarationResult(header: header, result: result, receivers: receivers)
-                        if !nested { accepted?(file, checked) }
-                        if importedLeaf {
+                        if !nested, result.member.requirements.isEmpty,
+                           dependencies[declaration.id, default: [:]].values.allSatisfy({ read[$0] != nil }) {
+                            accepted?(file, checked)
+                        }
+                        if usesImports {
                             importedLeaves[declaration.id] = .init(file: file, declaration: declaration, record: record,
                                 owner: checked, modules: reader.usedModules.sorted())
                         }
@@ -654,7 +656,7 @@ public enum Gate {
                     .filter { !$0.site.path.isEmpty }
             }
         }
-        result.importedLeaves = order.compactMap { id, _ in read[id] == nil ? nil : importedLeaves[id] }
+        result.importedLeaves = order.compactMap { id, _ in members[id] == nil ? nil : importedLeaves[id] }
         result.bindings = bindings
         for binding in bindings {
             result.effects[binding.alias.key] = binding.owner.effects

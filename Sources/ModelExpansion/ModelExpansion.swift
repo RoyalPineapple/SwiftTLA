@@ -213,11 +213,20 @@ extension ModelExpansion {
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
             return storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil, in: context)
         }
-        if system == nil, let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
+        if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
            let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
-            let storage = try modelInitializers(model, system: nil, projectsState: true, executable: true, targetBinding: true)
+            let storage = try modelInitializers(model, system: system, projectsState: system == nil,
+                                                executable: system == nil, targetBinding: true)
             var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
                 + bindingAccess(in: model, header: header, withinModule: true)
+            if let system {
+                access += linkedStorage(system, targetBinding: true)
+                access += try SwiftBackend.ownedAccessors(system, sites: outputSites(system, in: context))
+                access.append("var _swiftTLAIsIdle = false")
+                if system.members.contains(where: \.isLinked) {
+                    access.append("var _swiftTLAPendingDeliveries: [Delivery] = []")
+                }
+            }
             if let output = header.output {
                 let requests = output.name + "Requests"
                 access.append("var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
@@ -432,9 +441,10 @@ extension ModelExpansion {
         return [reduction, bound, witness]
     }
 
-    private static func emitMembers(
+    static func emitMembers(
         of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
-        system: WiredSystemSyntax.System?, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?, in context: some MacroExpansionContext
+        system: WiredSystemSyntax.System?, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
+        targetBinding: Bool = false, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
             guard var action = declaration.as(EnumDeclSyntax.self) else {
@@ -485,8 +495,8 @@ extension ModelExpansion {
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(declaration: declaration,
                     separateSurface: separateSurface, system: system, checked: checked,
-                    in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
+                    targetBinding: targetBinding, in: ownContext) { model in
+                    try (targetBinding ? [] : linkedStorage(system)) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                             effects: checked?.effects, receipt: operationDemand(of: host, in: context), own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
@@ -497,7 +507,7 @@ extension ModelExpansion {
             }
         }
         return try leafMembers(of: declaration, checked: checked, separateSurface: separateSurface,
-                               targetBinding: false, in: context)
+                               targetBinding: targetBinding, in: context)
     }
 
     static func leafMembers(
