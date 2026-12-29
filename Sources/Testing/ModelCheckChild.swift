@@ -329,10 +329,38 @@ struct ClaimSelectionError: Error, CustomStringConvertible {
 }
 
 extension CheckReport {
+    /// Each search contributes its own ranked claims. Only the first search checks stopping.
+    /// A violation ends the plan, so earlier evidence can only be a stop, limit or unknown.
+    static func verdict(
+        _ ordered: [(key: String, value: CheckVerdict.Claim)], deadlock: CheckVerdict.Deadlock,
+        stateLimit: Bool, prior: CheckReport?, trace: (Outcome) throws -> Trace?
+    ) rethrows -> (Outcome, Trace?) {
+        var claims = ordered
+        if case .undetermined(let name)? = prior?.outcome { claims.insert((name, .undetermined), at: 0) }
+        let ranked = claims.map(\.value)
+        let violation = CheckVerdict.firstRank(.violated, in: ranked)
+        let missing = CheckVerdict.firstRank(.undetermined, in: ranked)
+        let decision = CheckVerdict.chooseReport(firstViolation: violation, firstUndetermined: missing,
+            deadlock: prior?.outcome == .stopped ? .present : deadlock, stateLimit: stateLimit || prior?.outcome == .stateLimitReached)
+        let outcome: Outcome = switch decision {
+        case .violated: .violated(claims[violation].key)
+        case .deadlock: .stopped
+        case .stateLimit: .stateLimitReached
+        case .undeterminedClaim: .undetermined(claims[missing].key)
+        case .undeterminedDeadlock: .undetermined("stopping")
+        case .held: .held
+        case .pending: preconditionFailure("Check verdict has not been decided")
+        }
+        if let prior, prior.outcome == outcome { return (outcome, prior.trace) }
+        return (outcome, try trace(outcome))
+    }
+
     /// The report of the checker's search: its outcome, its counts and the checker's own traces.
     /// `machine` is one of the check's machines: each describes the snapshot it is given the same way.
     init<Machine: StateMachine>(model: String, search: SwiftTLA.CheckReport<Machine>, describedBy machine: Machine,
-                                claims selection: ClaimSelection<Machine>) throws {
+                                claims selection: ClaimSelection<Machine>,
+                                swaps: (scope: ValueSymmetryPlan<Machine.Property>.Search, prior: CheckReport?)? = nil) throws {
+        let prior = swaps?.prior
         let name = ClaimSelection<Machine>.name
         let goals = Set(Machine.reachabilityProperties)
         var observations: [String: CheckVerdict.Claim] = [:]
@@ -342,8 +370,9 @@ extension CheckReport {
             observations[name(property)] = CheckVerdict.claim(goal: goals.contains(property), observed: .init(observed))
             named[name(property)] = property
         }
-        let claims: [String: ClaimResult] = observations.mapValues { claim in
-            switch claim {
+        var claims = prior?.claims ?? [:]
+        for (key, claim) in observations {
+            claims[key] = switch claim {
             case .reached: .reached
             case .notReached: .notReached
             case .held: .held
@@ -353,9 +382,6 @@ extension CheckReport {
         }
         let coverage = search.coverage
         let ordered = observations.sorted { $0.key < $1.key }
-        let rankedClaims = ordered.map(\.value)
-        let firstViolation = CheckVerdict.firstRank(.violated, in: rankedClaims)
-        let firstUndetermined = CheckVerdict.firstRank(.undetermined, in: rankedClaims)
         let deadlock: CheckVerdict.Deadlock = switch search.deadlockResult {
         case nil: .notSelected
         case .some(let result): switch result.observed {
@@ -364,36 +390,36 @@ extension CheckReport {
             case nil: .undetermined
             }
         }
-        let outcome: Outcome = switch CheckVerdict.chooseReport(firstViolation: firstViolation,
-            firstUndetermined: firstUndetermined, deadlock: deadlock, stateLimit: coverage.stopReason == .stateLimit) {
-        case .violated: .violated(ordered[firstViolation].key)
-        case .deadlock: .stopped
-        case .stateLimit: .stateLimitReached
-        case .undeterminedClaim: .undetermined(ordered[firstUndetermined].key)
-        case .undeterminedDeadlock: .undetermined("stopping")
-        case .held: .held
-        case .pending: preconditionFailure("Check verdict has not been decided")
-        }
         let traces = SearchTraces(search: search, machine: machine)
-        let trace: Trace? = switch outcome {
-        case .violated(let claim): try named[claim].flatMap(traces.violation)
-        case .stopped: try traces.stop()
-        default: nil
+        let limited = coverage.stopReason == .stateLimit
+        let (outcome, trace) = try Self.verdict(ordered, deadlock: deadlock, stateLimit: limited, prior: prior) { outcome in
+            switch outcome {
+            case .violated(let claim): try named[claim].flatMap(traces.violation)
+            case .stopped: try traces.stop()
+            default: nil
+            }
         }
-        var witnesses: [String: Trace] = [:]
+        var witnesses = prior?.witnesses ?? [:]
         for (property, goal) in search.goals {
             if case .reached(let path, _) = goal {
                 witnesses[name(property)] = try traces.trace(path, receipts: search.goalReceipts[property] ?? [:])
             }
         }
-        let traversal = coverage.context.traversal
+        let traversal = swaps == nil ? coverage.context.traversal : nil
         self.init(model: model, outcome: outcome, claims: claims, claimsLeftOut: selection.leftOut,
                   constraintsApplied: Machine.stateConstraintNames + Machine.actionConstraintNames,
-                  fairnessAssumed: coverage.context.fairnessResolution == .resolved
-                      ? coverage.context.traversalFairness.map(\.reportDescription) : [],
+                  fairnessAssumed: prior?.fairnessAssumed ?? (coverage.context.fairnessResolution == .resolved
+                      ? coverage.context.traversalFairness.map(\.reportDescription) : []),
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
+        if let swaps {
+            let counts = coverage.context.traversal
+            swappedSearches = prior?.swappedSearches ?? []
+            swappedSearches?.append(.init(claims: ordered.map(\.key), swapped: swaps.scope.swapped.map(\.reportText),
+                fixed: swaps.scope.fixed.map(\.reportText), states: counts?.distinctStates, transitions: counts?.retainedTransitions,
+                depth: counts?.maximumLevel, reachedLimit: limited))
+        }
         if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
         if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
             viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)

@@ -34,8 +34,7 @@ struct SwappedCheck<Machine: StateMachine> {
     /// its pick follows the order of the values, which a swap changes, so the check must search without swaps.
     mutating func report(runs: inout RunEvidence<Machine>?) throws -> CheckReport? {
         guard let first = initial.first else { throw ExplorationError.noInitialStates }
-        var parts: [CheckReport] = []
-        var searches: [CheckReport.SwappedSearch] = []
+        var report: CheckReport?
         for (position, search) in plan.searches.enumerated() {
             let selection = claims.only(search.claims)
             let scenario = request(selection, position == 0)
@@ -51,79 +50,26 @@ struct SwappedCheck<Machine: StateMachine> {
             if case .exhausted = result.outcome, let coverage = result.runs {
                 if runs == nil { runs = coverage } else { runs?.include(coverage) }
             }
-            let part = try CheckReport(model: scenario.name, search: result, describedBy: first, claims: selection)
-            parts.append(part)
-            searches.append(.init(claims: part.claimsChecked, swapped: search.swapped.map(\.reportText),
-                                  fixed: search.fixed.map(\.reportText), states: part.distinctStates,
-                                  transitions: part.transitions, depth: part.depth,
-                                  reachedLimit: part.outcome == .stateLimitReached))
-            if case .violated = part.outcome {
-                // The claims of the searches not run are not decided.
-                let undecided = plan.searches.dropFirst(position + 1)
-                    .flatMap { later in claims.only(later.claims).checked.map(ClaimSelection<Machine>.name) }
-                return .merging(parts, searches: searches, undecided: undecided)
+            var current = try CheckReport(model: scenario.name, search: result, describedBy: first, claims: selection,
+                                          swaps: (search, report))
+            if case .violated = current.outcome {
+                for later in plan.searches.dropFirst(position + 1) {
+                    for property in later.claims { current.claims[ClaimSelection<Machine>.name(property)] = .undetermined }
+                }
+                return current
             }
+            report = current
         }
-        return .merging(parts, searches: searches)
+        return report
     }
 }
 
 extension TLAValue {
     /// A swapped value as a report names it: a case's text without quotes.
-    fileprivate var reportText: String {
+    var reportText: String {
         switch self {
         case .string(let text), .constant(let text): text
         default: description
         }
-    }
-}
-
-extension CheckReport {
-    /// One report of a check made of searches with swaps. The outcome is the most serious of the searches' outcomes,
-    /// with its trace.
-    /// `undecided` names the claims of the searches the check did not make.
-    static func merging(_ parts: [CheckReport], searches: [SwappedSearch], undecided: [String] = []) -> CheckReport {
-        let first = parts[0]
-        var claims: [String: ClaimResult] = Dictionary(uniqueKeysWithValues: undecided.map { ($0, .undetermined) })
-        var witnesses: [String: Trace] = [:]
-        var violation: (name: String, index: Int)?
-        var stopped: Int?
-        var limited: Int?
-        var unknown: Int?
-        var interrupted: Int?
-        for (index, part) in parts.enumerated() {
-            // Search scopes are disjoint. Preserve their order for unknowns and
-            // their physical traces, even when a later search finds a failure.
-            claims.merge(part.claims) { _, found in found }
-            witnesses.merge(part.witnesses) { first, _ in first }
-            switch part.outcome {
-            case .violated(let name):
-                if violation.map({ name < $0.name }) ?? true { violation = (name, index) }
-            case .stopped, .neverIdle, .runsPastGuard: stopped = stopped ?? index
-            case .stateLimitReached: limited = limited ?? index
-            case .undetermined: unknown = unknown ?? index
-            case .crashed: interrupted = interrupted ?? index
-            case .held: break
-            }
-        }
-        let decision = CheckVerdict.chooseReport(firstViolation: violation?.index ?? -1, firstUndetermined: unknown ?? -1,
-                                                 deadlock: stopped == nil ? .notSelected : .present, stateLimit: limited != nil)
-        let selected: Int = switch decision {
-        case .violated: violation!.index
-        case .deadlock: stopped!
-        case .stateLimit: limited!
-        case .undeterminedClaim: unknown!
-        case .held: 0
-        case .pending, .undeterminedDeadlock: preconditionFailure("No search produced this decision")
-        }
-        let deciding = parts[interrupted ?? selected]
-        var report = CheckReport(model: first.model, outcome: deciding.outcome, claims: claims,
-                                 claimsLeftOut: first.claimsLeftOut, constraintsApplied: first.constraintsApplied,
-                                 fairnessAssumed: first.fairnessAssumed, maximumStates: first.maximumStates,
-                                 distinctStates: nil, transitions: nil, depth: nil,
-                                 trace: deciding.trace, witnesses: witnesses, copies: first.copies)
-        report.violatedId = deciding.violatedId
-        report.swappedSearches = searches
-        return report
     }
 }
