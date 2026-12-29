@@ -87,7 +87,7 @@ package enum ModelSourceCompiler {
             // The own part is read from the struct without its members, so its header no longer says it holds them.
             model.holdsMembers = model.holdsMembers || ownPart
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
-                linked: linked, armLocation: armLocation,
+                linked: linked, boundValues: checked.usedSharedValues, armLocation: armLocation,
                 invariantLocation: invariantLocation, targetBinding: targetBinding)
         }
         throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
@@ -106,7 +106,7 @@ package enum ModelSourceCompiler {
     /// Reads an authored struct's members and supplies the generated State, Configuration and Action
     /// declarations to the shared source type resolver.
     private static func parsedStructModel(
-        _ model: StructModelSyntax, moduleName: String, typeParameters: [String], linked: LinkedDeclarations,
+        _ model: StructModelSyntax, moduleName: String, typeParameters: [String], linked: LinkedDeclarations, boundValues: Set<String>,
         armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?, targetBinding: Bool
     ) throws -> ParsedModel {
         let declaration = model.model
@@ -117,7 +117,7 @@ package enum ModelSourceCompiler {
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
         var input = try ModelParser.ParseInput(name: moduleName, structModel: model)
         let shared = linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
-            actionNamespace: header.actions, fieldTypes: input.fieldTypes)
+            actionNamespace: header.actions, fieldTypes: input.fieldTypes, boundValues: boundValues)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
         input.sourceTypes = sourceMetadata

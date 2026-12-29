@@ -81,11 +81,11 @@ package struct LinkedDeclarations: Sendable {
 
     /// The shared declarations `declaration` names as a type, directly or through another shared declaration, in name
     /// order. A model that names none sees none, so linking a type changes nothing for the models that do not use it.
-    /// Only a type position links a declaration (`FormalSet<Node>`, `var cache: [Node: CacheState]`): a local value
-    /// with the same name, as `let Node = config.nodes`, does not.
+    /// Include type positions and expression references resolved by the gate. A local
+    /// value with the same name, as `let Node = config.nodes`, does not link a type.
     package func sharedDeclarations(
         namedIn declaration: some DeclGroupSyntax, typeParameters: [String], actionNamespace: String?,
-        fieldTypes: [TokenSyntax] = []
+        fieldTypes: [TokenSyntax] = [], boundValues: Set<String> = []
     ) -> [DeclSyntax] {
         guard let target, !target.byName.isEmpty else { return [] }
         let localNames = Self.localTypeNames(in: declaration.memberBlock.members).union(typeParameters)
@@ -102,6 +102,7 @@ package struct LinkedDeclarations: Sendable {
         }
         var reached: [String: DeclSyntax] = [:]
         var pending = uses.map(\.sourceIdentifierName)
+        pending.append(contentsOf: boundValues.subtracting(localNames))
         while let name = pending.popLast() {
             guard reached[name] == nil, case .value(let type)? = target.byName[name] else { continue }
             reached[name] = type

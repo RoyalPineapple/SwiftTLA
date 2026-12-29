@@ -20,6 +20,7 @@ extension ModelReader {
             checked.bindSteps(of: result.model)
         }
         checked.libraryBodies = libraryBodies
+        checked.usedSharedValues = usedSharedValues
         checked.serviceSteps = serviceSteps
         return checked
     }
@@ -97,6 +98,8 @@ extension Gate {
         package var effects: OperationEffects?
         /// Methods selected by the same library read that checked the model, including transitive calls.
         package var libraryBodies: [String: String] = [:]
+        /// Includes enum case and constructor references with no explicit type annotation.
+        package var usedSharedValues: Set<String> = []
         /// Storage compatibility alone is safe to retain for an awaiting
         /// continuation. It supplies neither an action body nor a write proof.
         fileprivate var continuationFits = false
@@ -273,6 +276,7 @@ extension Gate {
             result.queriedSites = queriedSites.filter { $0.site.path.isEmpty }
             result.inputs = self.inputs
             result.libraryBodies = libraryBodies
+            result.usedSharedValues = usedSharedValues
             result.serviceSteps = serviceSteps
             return result
         }

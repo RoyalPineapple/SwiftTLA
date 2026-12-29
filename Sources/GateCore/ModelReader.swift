@@ -37,6 +37,7 @@ struct ModelReader {
     var imports: [SharedTypes] = []
     var libraryModules: [SyntaxIdentifier: String] = [:]
     private(set) var usedModules: Set<String> = []
+    private(set) var usedSharedValues: Set<String> = []
     private(set) var usesTargetDeclarations = false
     private(set) var needsTargetBody = false
     /// The models already read, by type name, as another model holds them.
@@ -78,6 +79,7 @@ struct ModelReader {
         // Carried child queries already belong to their own declarations.
         // Generate cases for this declaration's selections only.
         var importedModules = Set<String>()
+        var sharedValues = Set<String>()
         // The attached declaration sees nested targets. A sibling projection
         // needs the target's checked fields and process plan in the module read.
         var usesSibling = header.refinements.values.contains { projection in
@@ -90,6 +92,7 @@ struct ModelReader {
         if declarationOnly && usesSibling { needsTargetBody = true }
         defer {
             usedModules = importedModules
+            usedSharedValues = sharedValues
             usesTargetDeclarations = needsTargetBody || usesSibling || !importedModules.isEmpty
         }
         var queriedTurns = Set<Int>()
@@ -170,8 +173,14 @@ struct ModelReader {
             + sharedStructs.filter { $0.attributes.has(Vocabulary.shared) }.map(\.name.text)).subtracting(ownNames)
         if !sources.isEmpty || !siblings.isEmpty {
             expressions.recordType = { name in
-                if let module = sources[name] { importedModules.insert(module) }
-                if siblings.contains(name) { usesSibling = true }
+                if let module = sources[name] {
+                    importedModules.insert(module)
+                } else if siblings.contains(name) {
+                    usesSibling = true
+                } else {
+                    return
+                }
+                sharedValues.insert(Name.unescaped(name))
             }
         }
         // Both Void and SwiftTLA.Progress<Void> name control results with no stored payload.

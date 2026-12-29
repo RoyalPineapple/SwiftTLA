@@ -158,6 +158,38 @@ struct SharedDeclarationTests {
         #expect(limit.contains("IF \(value).tag = \"none\" THEN 0 ELSE LET bound == \(value).limit IN bound"), "\(tla)")
     }
 
+    @Test("A library result can be compared with a shared case without a type annotation", arguments: [false, true])
+    func inferredResult(imported: Bool) throws {
+        let support = """
+            @TLAShared public enum LampSignal: String, CaseIterable, Hashable, Sendable {
+                case on = "Lit", off = "Dark"
+            }
+            @TLALibrary public enum LampRules {
+                public static func signal(_ active: Bool) -> LampSignal {
+                    active ? LampSignal.on : LampSignal.off
+                }
+            }
+            """
+        let source = """
+            @TLAModel struct SwitchPanel {
+                private(set) var lit = false
+                @Action mutating func toggle() {
+                    let signal = LampRules.signal(!lit)
+                    lit = signal == LampSignal.on
+                }
+                @Invariant var consistent: Bool { lit || LampRules.signal(lit) == LampSignal.off }
+            }
+            """
+        let result = imported ? Self.check(source, libraries: ["Lighting": support])
+            : Gate.check(sources: [("Lamp.swift", support), ("Panel.swift", source)])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let bindings = try MacroExpansionHost.importedMembers(result.importedModels, module: "Client",
+            libraries: result.importedFiles, siblings: result.siblingFiles)
+        #expect(bindings.contains("extension SwitchPanel"))
+        let tla = try #require(result.models.first).exported().tla
+        #expect(tla.contains(#""Lit""#) && tla.contains(#""Dark""#))
+    }
+
     @Test("a model that does not name a linked type compiles as if it were not linked")
     func unnamedLinkedTypeChangesNothing() throws {
         let source = """
