@@ -623,18 +623,36 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: CandidateIndex, _ right: CandidateIndex, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<CandidateIndex>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.consumed, right.consumed, CandidateIndex._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.kept, right.kept, CandidateIndex._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, CandidateIndex._nativeFormalVisit11)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.position, right.position, CandidateIndex._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.rebuilding, right.rebuilding, CandidateIndex._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.slots, right.slots, CandidateIndex._nativeFormalVisit3)
-        try visitor.setting(left.`hashes`, right.`hashes`)
-        try visitor.setting(left.`identities`, right.`identities`)
-        try visitor.setting(left.`linearLimit`, right.`linearLimit`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.consumed
+            }, CandidateIndex._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.kept
+            }, CandidateIndex._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, CandidateIndex._nativeFormalVisit11)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.position
+            }, CandidateIndex._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.rebuilding
+            }, CandidateIndex._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.slots
+            }, CandidateIndex._nativeFormalVisit3)
+        try visitor.setting {
+            $0.`hashes`
+        }
+        try visitor.setting {
+            $0.`identities`
+        }
+        try visitor.setting {
+            $0.`linearLimit`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1747,7 +1765,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("74f4a6480ab4618c8e9edc679d70ed1035344a2e7627ee99619ff2b71ead71fb", _build, [])
+        return ("0b28fb294fff83b77292a4703b34215f2b8b6bbabcc0e4868cb8bf0e2ed439f6", _build, [])
     }
 
     @_documentation(visibility: internal)

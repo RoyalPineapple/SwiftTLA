@@ -37,7 +37,7 @@ private enum MissingOwnedStart: ManualRoot { typealias Model = LampRoom }
 private enum UnsupportedOwner: ManualRoot {
     // This value has a structural identity but no executable turns.
     struct Model: _HeldFields, Sendable {
-        static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {}
+        static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws {}
     }
 }
 private enum NoAlternatives: ManualRoot {

@@ -38,8 +38,8 @@ extension SwiftBackend {
         var reads: [(label: String, visit: String)] = []
         func field(_ label: String, _ path: String?, _ write: String) {
             let token = "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: label)))!"
-            let pair = path.map { "left.\($0), right.\($0)" } ?? "0, 0"
-            reads.append((label, "try visitor.field(\(token), \(pair)) { \(write) }"))
+            let read = path.map { "model.\($0)" } ?? "0"
+            reads.append((label, "try visitor.field(\(token), { model in \(read) }) { \(write) }"))
         }
         for item in model.fields {
             let name = item.name.unescapedSwift

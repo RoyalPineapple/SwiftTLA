@@ -443,15 +443,27 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: PublicActionVerdict, _ right: PublicActionVerdict, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<PublicActionVerdict>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.evaluated, right.evaluated, PublicActionVerdict._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.expectedKind, right.expectedKind, PublicActionVerdict._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.observedKind, right.observedKind, PublicActionVerdict._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.payloadMatches, right.payloadMatches, PublicActionVerdict._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.snapshotUnchanged, right.snapshotUnchanged, PublicActionVerdict._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.verdict, right.verdict, PublicActionVerdict._nativeFormalVisit13)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.evaluated
+            }, PublicActionVerdict._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.expectedKind
+            }, PublicActionVerdict._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.observedKind
+            }, PublicActionVerdict._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.payloadMatches
+            }, PublicActionVerdict._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.snapshotUnchanged
+            }, PublicActionVerdict._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.verdict
+            }, PublicActionVerdict._nativeFormalVisit13)
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1378,7 +1390,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("df44764d2f1381bbd2f9c3f5439d43db07b98516707d3cc08b2a41bae6f6e63a", _build, [])
+        return ("26df7affbc1c43e204319471af2fb47733ce68e307f3f180db9cd0c56b882b94", _build, [])
     }
 
     @_documentation(visibility: internal)

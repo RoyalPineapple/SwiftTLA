@@ -412,17 +412,26 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: Replay, _ right: Replay, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Replay>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.replaying, right.replaying, Replay._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), visitor.arrivals ?? SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.replaying
+            }, Replay._nativeFormalVisit2)
+        let arriving = visitor.arrivals
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.step, right.step, Replay._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.trace, right.trace, Replay._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.step
+            }, Replay._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.trace
+            }, Replay._nativeFormalVisit6)
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1383,7 +1392,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("eee89212b59cdb26010d25de8135297348132963e6041754774681f39d60bdd8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ac515be7839d0602a37d55d46206166fda35e3a0f1f99225f995a4940371c8ae", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

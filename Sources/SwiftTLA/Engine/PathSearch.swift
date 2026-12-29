@@ -1023,33 +1023,74 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: PathSearch, _ right: PathSearch, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<PathSearch>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.collecting, right.collecting, PathSearch._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.current, right.current, PathSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.edge, right.edge, PathSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.ends, right.ends, PathSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.found, right.found, PathSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.from, right.from, PathSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, PathSearch._nativeFormalVisit8)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.head, right.head, PathSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.keeping, right.keeping, PathSearch._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.parent, right.parent, PathSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), left.path, right.path, PathSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), left._value_pc_19, right._value_pc_19, PathSearch._nativeFormalVisit20)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, PathSearch._nativeFormalVisit25)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.queue, right.queue, PathSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), visitor.arrivals ?? SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.collecting
+            }, PathSearch._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model.current
+            }, PathSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), { model in
+                model.edge
+            }, PathSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.ends
+            }, PathSearch._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), { model in
+                model.found
+            }, PathSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.from
+            }, PathSearch._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.graph
+            }, PathSearch._nativeFormalVisit8)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.head
+            }, PathSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.keeping
+            }, PathSearch._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.parent
+            }, PathSearch._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), { model in
+                model.path
+            }, PathSearch._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), { model in
+                model._value_pc_19
+            }, PathSearch._nativeFormalVisit20)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, PathSearch._nativeFormalVisit25)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.queue
+            }, PathSearch._nativeFormalVisit6)
+        let arriving = visitor.arrivals
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), { model in
+                arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.started, right.started, PathSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.to, right.to, PathSearch._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.via, right.via, PathSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), left.walker, right.walker, PathSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.within, right.within, PathSearch._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.started
+            }, PathSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.to
+            }, PathSearch._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.via
+            }, PathSearch._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), { model in
+                model.walker
+            }, PathSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.within
+            }, PathSearch._nativeFormalVisit9)
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -3078,7 +3119,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ecc8adf6b542584c677ba1cd0aeb1a5c18fc26e7e720c86ca5e30e0c65b65c14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("70357ec288de22859c7c2cfaa2f6b50f1f19c6594ed96eb18eb7d1579b73c304", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

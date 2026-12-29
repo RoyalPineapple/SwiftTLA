@@ -981,27 +981,63 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ValueNumbering, _ right: ValueNumbering, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ValueNumbering>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.admitted, right.admitted, ValueNumbering._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.classes, right.classes, ValueNumbering._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.costs, right.costs, ValueNumbering._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.counts, right.counts, ValueNumbering._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.cursors, right.cursors, ValueNumbering._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.edge, right.edge, ValueNumbering._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.frames, right.frames, ValueNumbering._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.node, right.node, ValueNumbering._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.number, right.number, ValueNumbering._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.order, right.order, ValueNumbering._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left._value_pc_12, right._value_pc_12, ValueNumbering._nativeFormalVisit13)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.value, right.value, ValueNumbering._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.visited, right.visited, ValueNumbering._nativeFormalVisit15)
-        try visitor.setting(left.`count`, right.`count`)
-        try visitor.setting(left.`code`, right.`code`)
-        try visitor.setting(left.`offsets`, right.`offsets`)
-        try visitor.setting(left.`targets`, right.`targets`)
-        try visitor.setting(left.`roots`, right.`roots`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.admitted
+            }, ValueNumbering._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.classes
+            }, ValueNumbering._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.costs
+            }, ValueNumbering._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.counts
+            }, ValueNumbering._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.cursors
+            }, ValueNumbering._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.edge
+            }, ValueNumbering._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.frames
+            }, ValueNumbering._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.node
+            }, ValueNumbering._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.number
+            }, ValueNumbering._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.order
+            }, ValueNumbering._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model._value_pc_12
+            }, ValueNumbering._nativeFormalVisit13)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.value
+            }, ValueNumbering._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.visited
+            }, ValueNumbering._nativeFormalVisit15)
+        try visitor.setting {
+            $0.`count`
+        }
+        try visitor.setting {
+            $0.`code`
+        }
+        try visitor.setting {
+            $0.`offsets`
+        }
+        try visitor.setting {
+            $0.`targets`
+        }
+        try visitor.setting {
+            $0.`roots`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -2545,7 +2581,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("963456111def0ab8b233d1c5790d28d543b26f94c5d8b848aa845835c18a8db6", _build, [])
+        return ("525c91b049eebe6aef37d777cdcf188008ab3adcbf6b6dbf52510d57c2697d8d", _build, [])
     }
 
     @_documentation(visibility: internal)

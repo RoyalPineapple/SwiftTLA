@@ -1109,20 +1109,42 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: SimulationControl, _ right: SimulationControl, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<SimulationControl>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.depth, right.depth, SimulationControl._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.eligible, right.eligible, SimulationControl._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.inspection, right.inspection, SimulationControl._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.observedRawSinceLastStep, right.observedRawSinceLastStep, SimulationControl._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.outcome, right.outcome, SimulationControl._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, SimulationControl._nativeFormalVisit21)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.rawSuccessorSeen, right.rawSuccessorSeen, SimulationControl._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.result, right.result, SimulationControl._nativeFormalVisit27)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.tracesDone, right.tracesDone, SimulationControl._nativeFormalVisit4)
-        try visitor.setting(left.`traceCount`, right.`traceCount`)
-        try visitor.setting(left.`maximumDepth`, right.`maximumDepth`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.depth
+            }, SimulationControl._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.eligible
+            }, SimulationControl._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.inspection
+            }, SimulationControl._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.observedRawSinceLastStep
+            }, SimulationControl._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.outcome
+            }, SimulationControl._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, SimulationControl._nativeFormalVisit21)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.rawSuccessorSeen
+            }, SimulationControl._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.result
+            }, SimulationControl._nativeFormalVisit27)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.tracesDone
+            }, SimulationControl._nativeFormalVisit4)
+        try visitor.setting {
+            $0.`traceCount`
+        }
+        try visitor.setting {
+            $0.`maximumDepth`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -3177,7 +3199,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("292abb5f90f7c941dd44119660df8b816bbbec28dbf91815dfbacf1e939b7908", _build, [])
+        return ("5a0fc5e0a297413d6fdc0124d14004d1be11a0f2211ae9391705b046f768ff72", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -504,15 +504,28 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ClaimInspection, _ right: ClaimInspection, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ClaimInspection>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.failed, right.failed, ClaimInspection._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ClaimInspection._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.probe, right.probe, ClaimInspection._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.probeRan, right.probeRan, ClaimInspection._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.reached, right.reached, ClaimInspection._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), visitor.arrivals ?? SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.failed
+            }, ClaimInspection._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, ClaimInspection._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.probe
+            }, ClaimInspection._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.probeRan
+            }, ClaimInspection._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.reached
+            }, ClaimInspection._nativeFormalVisit1)
+        let arriving = visitor.arrivals
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -1633,7 +1646,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("52ef4d775d04030af851fc9acaf469ac89c7ff170a59379938d21ee6118892a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0c88d078d2d1a030fc5ef3b67851353a1bcc4e12e8f4ab9b81f6673ab86d535d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

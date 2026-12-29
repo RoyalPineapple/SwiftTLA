@@ -1711,15 +1711,15 @@ extension SwiftBackend {
     /// One structural walk for every holder. A linked instance owns its state
     /// elsewhere in the composition. Only owned values are part of this key.
     package static func holderFields(_ type: String, read: [String], settings: [String], members: [String]) -> String {
-        let own = settings.map { "try visitor.setting(left.`\($0)`, right.`\($0)`)" }
+        let own = settings.map { "try visitor.setting { $0.`\($0)` }" }
         let children = members.map { name in
             let field = ".`\(name)`"
-            return "try visitor.setting(SwiftTLA._ownedIdentity(left\(field)), SwiftTLA._ownedIdentity(right\(field)))"
+            return "try visitor.setting { SwiftTLA._ownedIdentity($0\(field)) }"
         }
         return """
             @_documentation(visibility: internal)
-            public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-                _ left: \(type), _ right: \(type), into visitor: inout Visitor
+            public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<\(type)>>(
+                into visitor: inout Visitor
             ) throws {
                 \((read + own + children).joined(separator: "\n"))
             }

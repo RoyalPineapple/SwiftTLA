@@ -628,24 +628,54 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: InsideRun, _ right: InsideRun, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<InsideRun>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.current, right.current, InsideRun._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.cursor, right.cursor, InsideRun._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.decision, right.decision, InsideRun._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.finished, right.finished, InsideRun._nativeFormalVisit11)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.length, right.length, InsideRun._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.origin, right.origin, InsideRun._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.parent, right.parent, InsideRun._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left._value_pc_9, right._value_pc_9, InsideRun._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.root, right.root, InsideRun._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.steps, right.steps, InsideRun._nativeFormalVisit3)
-        try visitor.setting(left.`count`, right.`count`)
-        try visitor.setting(left.`offsets`, right.`offsets`)
-        try visitor.setting(left.`targets`, right.`targets`)
-        try visitor.setting(left.`keeping`, right.`keeping`)
-        try visitor.setting(left.`limit`, right.`limit`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.current
+            }, InsideRun._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.cursor
+            }, InsideRun._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.decision
+            }, InsideRun._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.finished
+            }, InsideRun._nativeFormalVisit11)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.length
+            }, InsideRun._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.origin
+            }, InsideRun._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.parent
+            }, InsideRun._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model._value_pc_9
+            }, InsideRun._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.root
+            }, InsideRun._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.steps
+            }, InsideRun._nativeFormalVisit3)
+        try visitor.setting {
+            $0.`count`
+        }
+        try visitor.setting {
+            $0.`offsets`
+        }
+        try visitor.setting {
+            $0.`targets`
+        }
+        try visitor.setting {
+            $0.`keeping`
+        }
+        try visitor.setting {
+            $0.`limit`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1599,7 +1629,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("df76dfc181072caafa9a1fac34cdf8fa9c1950f9f3775becf762798d6764de8b", _build, [])
+        return ("81785a7d923994e2ab94f91fa4cd17389d7f3a2b270aaecbb020005f8780f33e", _build, [])
     }
 
     @_documentation(visibility: internal)

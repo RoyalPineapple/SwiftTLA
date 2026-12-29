@@ -512,24 +512,46 @@ struct FairLoopSearch {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "searching")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "meeting")!, SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "retry")!, SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: FairLoopSearch, _ right: FairLoopSearch, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<FairLoopSearch>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 6), left.fair, right.fair, FairLoopSearch._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 2), left.fairness, right.fairness, FairLoopSearch._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, FairLoopSearch._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 3), left.meeting, right.meeting, FairLoopSearch._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 7), left.rejected, right.rejected, FairLoopSearch._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 8), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.fair
+            }, FairLoopSearch._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.fairness
+            }, FairLoopSearch._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.graph
+            }, FairLoopSearch._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.meeting
+            }, FairLoopSearch._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.rejected
+            }, FairLoopSearch._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 8), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 5), left.retry, right.retry, FairLoopSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 0), left.searching, right.searching, FairLoopSearch._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 4), left.waiting, right.waiting, FairLoopSearch._nativeFormalVisit2)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`splitter`), SwiftTLA._ownedIdentity(right.`splitter`))
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`judge`), SwiftTLA._ownedIdentity(right.`judge`))
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.retry
+            }, FairLoopSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.searching
+            }, FairLoopSearch._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(FairLoopSearch.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.waiting
+            }, FairLoopSearch._nativeFormalVisit2)
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`splitter`)
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`judge`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -1652,7 +1674,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("4cf9c2eb1e73239ad081706624caf5603bf5ee6e46aa2ea314a4785aa2c073c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("5019372900ee9cb1f5517f78445740b13ea09eacb246c38564bfc566e98ed781", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

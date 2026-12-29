@@ -443,15 +443,27 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: LeasePool, _ right: LeasePool, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LeasePool>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.closed, right.closed, LeasePool._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.pending, right.pending, LeasePool._nativeFormalVisit10)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.retired, right.retired, LeasePool._nativeFormalVisit11)
-        try visitor.setting(left.`endpoint`, right.`endpoint`)
-        try visitor.setting(left.`tickets`, right.`tickets`)
-        try visitor.setting(left.`callers`, right.`callers`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.closed
+            }, LeasePool._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.pending
+            }, LeasePool._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.retired
+            }, LeasePool._nativeFormalVisit11)
+        try visitor.setting {
+            $0.`endpoint`
+        }
+        try visitor.setting {
+            $0.`tickets`
+        }
+        try visitor.setting {
+            $0.`callers`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1496,7 +1508,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("b303eb0098dd143e7b37285766839bd101d62629933d2f87ea64fbfd9a47ba2b", _build, [])
+        return ("5f3ff98598e504b88142df10dfa2d54eeacade69c015c1fd30d053840f92ec16", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -234,12 +234,12 @@ struct SerialSites: _HeldFields, Sendable {
     let members: [SystemMemberState]
     init(_ members: [SystemMemberState]) { self.members = members }
 
-    static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {
+    static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws {
         func record<M: SystemMemberMachine>(_ machine: M) throws -> TLAValue {
             let fields = try machine.formalProjection(of: machine.snapshot).entries
             return .record(TLARecord(fields.map { .init($0.token.description, $0.value) }))
         }
-        try visitor.field(_nativeFormalProjectionToken(validating: "sites")!, left.members, right.members) { members, sink in
+        try visitor.field(_nativeFormalProjectionToken(validating: "sites")!, { $0.members }) { members, sink in
             try sink.projected(.tuple(try members.map {
                 guard let member = $0.base else { throw SystemMachineError.memberMismatch }
                 return try record(member)

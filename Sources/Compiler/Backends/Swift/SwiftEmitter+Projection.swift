@@ -42,19 +42,18 @@ extension SwiftEmitter {
             let effects = variable.declaration.name == TransitionEffectCall.root
             let write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
             if member {
-                let left: String, right: String
+                let read: String
                 if effects, !model.directOwner {
                     arrivals = ", arrivals: " + (try stateValue(field.id, prefix: "snapshot."))
-                    guard let pending = heldControl(variable, on: "left"), let other = heldControl(variable, on: "right") else {
+                    guard let pending = heldControl(variable, on: "model") else {
                         throw unsupported("a member without storage for its pending outputs")
                     }
-                    left = "visitor.arrivals ?? " + pending
-                    right = other
+                    calls.append("let arriving = visitor.arrivals")
+                    read = "arriving ?? " + pending
                 } else {
-                    left = try stateValue(field.id, prefix: "left.")
-                    right = try stateValue(field.id, prefix: "right.")
+                    read = try stateValue(field.id, prefix: "model.")
                 }
-                calls.append("try visitor.field(\(token), \(left), \(right), \(write))")
+                calls.append("try visitor.field(\(token), { model in \(read) }, \(write))")
             } else {
                 let value = try stateValue(field.id, prefix: "snapshot.")
                 calls.append("try sink.field(\(token), \(value), \(write))")

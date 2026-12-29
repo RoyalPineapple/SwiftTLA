@@ -1230,31 +1230,75 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: SystemScheduling, _ right: SystemScheduling, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<SystemScheduling>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.accepting, right.accepting, SystemScheduling._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastRemoved, right.lastRemoved, SystemScheduling._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.length, right.length, SystemScheduling._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.order, right.order, SystemScheduling._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.outcome, right.outcome, SystemScheduling._nativeFormalVisit11)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.overtaken, right.overtaken, SystemScheduling._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.progress, right.progress, SystemScheduling._nativeFormalVisit13)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.queueIDs, right.queueIDs, SystemScheduling._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.ran, right.ran, SystemScheduling._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.ranAccepted, right.ranAccepted, SystemScheduling._nativeFormalVisit12)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.ranAdmitted, right.ranAdmitted, SystemScheduling._nativeFormalVisit12)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.ranSent, right.ranSent, SystemScheduling._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.ready, right.ready, SystemScheduling._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.removed, right.removed, SystemScheduling._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.replies, right.replies, SystemScheduling._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.sent, right.sent, SystemScheduling._nativeFormalVisit7)
-        try visitor.setting(left.`boxes`, right.`boxes`)
-        try visitor.setting(left.`senders`, right.`senders`)
-        try visitor.setting(left.`receivers`, right.`receivers`)
-        try visitor.setting(left.`processes`, right.`processes`)
-        try visitor.setting(left.`capacities`, right.`capacities`)
-        try visitor.setting(left.`oldestFirst`, right.`oldestFirst`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.accepting
+            }, SystemScheduling._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.lastRemoved
+            }, SystemScheduling._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.length
+            }, SystemScheduling._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.order
+            }, SystemScheduling._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.outcome
+            }, SystemScheduling._nativeFormalVisit11)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), { model in
+                model.overtaken
+            }, SystemScheduling._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), { model in
+                model.progress
+            }, SystemScheduling._nativeFormalVisit13)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.queueIDs
+            }, SystemScheduling._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.ran
+            }, SystemScheduling._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.ranAccepted
+            }, SystemScheduling._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model.ranAdmitted
+            }, SystemScheduling._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.ranSent
+            }, SystemScheduling._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.ready
+            }, SystemScheduling._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.removed
+            }, SystemScheduling._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.replies
+            }, SystemScheduling._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.sent
+            }, SystemScheduling._nativeFormalVisit7)
+        try visitor.setting {
+            $0.`boxes`
+        }
+        try visitor.setting {
+            $0.`senders`
+        }
+        try visitor.setting {
+            $0.`receivers`
+        }
+        try visitor.setting {
+            $0.`processes`
+        }
+        try visitor.setting {
+            $0.`capacities`
+        }
+        try visitor.setting {
+            $0.`oldestFirst`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -3406,7 +3450,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b426d099cc9d0a8a8bbaae9324db3016e4db1742bbb60b2deb01a2e43c781487", _build, [])
+        return ("2ba7f024842cbbce571701b46b6073324a2867f9d9877650caab12a480cf4f43", _build, [])
     }
 
     @_documentation(visibility: internal)

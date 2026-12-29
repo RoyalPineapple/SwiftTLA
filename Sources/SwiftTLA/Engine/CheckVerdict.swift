@@ -928,26 +928,60 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: CheckVerdict, _ right: CheckVerdict, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<CheckVerdict>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.firstUndetermined, right.firstUndetermined, CheckVerdict._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.firstViolation, right.firstViolation, CheckVerdict._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.lastClaim, right.lastClaim, CheckVerdict._nativeFormalVisit12)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.lastExpectation, right.lastExpectation, CheckVerdict._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.lastExplicit, right.lastExplicit, CheckVerdict._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.lastObservation, right.lastObservation, CheckVerdict._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastWasGoal, right.lastWasGoal, CheckVerdict._nativeFormalVisit15)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.mismatches, right.mismatches, CheckVerdict._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.recorded, right.recorded, CheckVerdict._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.report, right.report, CheckVerdict._nativeFormalVisit21)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selectedRequirements, right.selectedRequirements, CheckVerdict._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.summary, right.summary, CheckVerdict._nativeFormalVisit25)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.unknown, right.unknown, CheckVerdict._nativeFormalVisit6)
-        try visitor.setting(left.`maximumRequirements`, right.`maximumRequirements`)
-        try visitor.setting(left.`claims`, right.`claims`)
-        try visitor.setting(left.`deadlock`, right.`deadlock`)
-        try visitor.setting(left.`stateLimit`, right.`stateLimit`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.firstUndetermined
+            }, CheckVerdict._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.firstViolation
+            }, CheckVerdict._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.lastClaim
+            }, CheckVerdict._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.lastExpectation
+            }, CheckVerdict._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.lastExplicit
+            }, CheckVerdict._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.lastObservation
+            }, CheckVerdict._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.lastWasGoal
+            }, CheckVerdict._nativeFormalVisit15)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.mismatches
+            }, CheckVerdict._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.recorded
+            }, CheckVerdict._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.report
+            }, CheckVerdict._nativeFormalVisit21)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.selectedRequirements
+            }, CheckVerdict._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.summary
+            }, CheckVerdict._nativeFormalVisit25)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.unknown
+            }, CheckVerdict._nativeFormalVisit6)
+        try visitor.setting {
+            $0.`maximumRequirements`
+        }
+        try visitor.setting {
+            $0.`claims`
+        }
+        try visitor.setting {
+            $0.`deadlock`
+        }
+        try visitor.setting {
+            $0.`stateLimit`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -2219,7 +2253,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("2fd87de901cf54080a4966c31ce0200eec2935dd5495ae5bae7f53d3d6fcc97c", _build, [])
+        return ("9facdc3d92d340c24ce6747d91d900da6a428988e626a3a21c2a3c50877412b6", _build, [])
     }
 
     @_documentation(visibility: internal)

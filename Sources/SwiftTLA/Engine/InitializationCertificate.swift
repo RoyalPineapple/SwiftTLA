@@ -695,23 +695,51 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: InitializationCertificate, _ right: InitializationCertificate, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<InitializationCertificate>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.admitted, right.admitted, InitializationCertificate._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.cursor, right.cursor, InitializationCertificate._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.initializedBy, right.initializedBy, InitializationCertificate._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.offender, right.offender, InitializationCertificate._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.offendingEntry, right.offendingEntry, InitializationCertificate._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left._value_pc_6, right._value_pc_6, InitializationCertificate._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.reason, right.reason, InitializationCertificate._nativeFormalVisit2)
-        try visitor.setting(left.`count`, right.`count`)
-        try visitor.setting(left.`declared`, right.`declared`)
-        try visitor.setting(left.`entries`, right.`entries`)
-        try visitor.setting(left.`offsets`, right.`offsets`)
-        try visitor.setting(left.`reads`, right.`reads`)
-        try visitor.setting(left.`complete`, right.`complete`)
-        try visitor.setting(left.`independent`, right.`independent`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.admitted
+            }, InitializationCertificate._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.cursor
+            }, InitializationCertificate._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.initializedBy
+            }, InitializationCertificate._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.offender
+            }, InitializationCertificate._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.offendingEntry
+            }, InitializationCertificate._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model._value_pc_6
+            }, InitializationCertificate._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.reason
+            }, InitializationCertificate._nativeFormalVisit2)
+        try visitor.setting {
+            $0.`count`
+        }
+        try visitor.setting {
+            $0.`declared`
+        }
+        try visitor.setting {
+            $0.`entries`
+        }
+        try visitor.setting {
+            $0.`offsets`
+        }
+        try visitor.setting {
+            $0.`reads`
+        }
+        try visitor.setting {
+            $0.`complete`
+        }
+        try visitor.setting {
+            $0.`independent`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1928,7 +1956,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("38ca01836ac8ca6cbd99dd98699300ee27d6b2e0c994ec313c1b943d5527f917", _build, [])
+        return ("2dca11199864631bcf2927f567145f727855445f1981f4685e578256acf269f3", _build, [])
     }
 
     @_documentation(visibility: internal)

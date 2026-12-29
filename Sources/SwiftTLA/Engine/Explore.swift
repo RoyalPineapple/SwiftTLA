@@ -1405,42 +1405,100 @@ struct Explore {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "limited")!, SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, SwiftTLA._nativeFormalProjectionToken(validating: "occurrences")!, SwiftTLA._nativeFormalProjectionToken(validating: "redirects")!, SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, SwiftTLA._nativeFormalProjectionToken(validating: "firstHits")!, SwiftTLA._nativeFormalProjectionToken(validating: "unfrozenMove")!, SwiftTLA._nativeFormalProjectionToken(validating: "moved")!, SwiftTLA._nativeFormalProjectionToken(validating: "sources")!, SwiftTLA._nativeFormalProjectionToken(validating: "firstBreaks")!, SwiftTLA._nativeFormalProjectionToken(validating: "stop")!, SwiftTLA._nativeFormalProjectionToken(validating: "stopLeads")!, SwiftTLA._nativeFormalProjectionToken(validating: "shorterStop")!, SwiftTLA._nativeFormalProjectionToken(validating: "window")!, SwiftTLA._nativeFormalProjectionToken(validating: "full")!, SwiftTLA._nativeFormalProjectionToken(validating: "overBudget")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: Explore, _ right: Explore, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Explore>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 10), left.firstBreaks, right.firstBreaks, Explore._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 6), left.firstHits, right.firstHits, Explore._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 15), left.full, right.full, Explore._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 1), left.limited, right.limited, Explore._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 8), left.moved, right.moved, Explore._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 3), left.occurrences, right.occurrences, Explore._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 16), left.overBudget, right.overBudget, Explore._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, Explore._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 5), left.reached, right.reached, Explore._nativeFormalVisit10)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 4), left.redirects, right.redirects, Explore._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 17), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.firstBreaks
+            }, Explore._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.firstHits
+            }, Explore._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 15), { model in
+                model.full
+            }, Explore._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.limited
+            }, Explore._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.moved
+            }, Explore._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.occurrences
+            }, Explore._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 16), { model in
+                model.overBudget
+            }, Explore._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, Explore._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.reached
+            }, Explore._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.redirects
+            }, Explore._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 17), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 2), left.roots, right.roots, Explore._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 13), left.shorterStop, right.shorterStop, Explore._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 9), left.sources, right.sources, Explore._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 11), left.stop, right.stop, Explore._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 12), left.stopLeads, right.stopLeads, Explore._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 7), left.unfrozenMove, right.unfrozenMove, Explore._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 14), left.window, right.window, Explore._nativeFormalVisit0)
-        try visitor.setting(left.`budget`, right.`budget`)
-        try visitor.setting(left.`goals`, right.`goals`)
-        try visitor.setting(left.`invariants`, right.`invariants`)
-        try visitor.setting(left.`usesView`, right.`usesView`)
-        try visitor.setting(left.`frozenFields`, right.`frozenFields`)
-        try visitor.setting(left.`shorterStops`, right.`shorterStops`)
-        try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
-        try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
-        try visitor.setting(left.`retainGraph`, right.`retainGraph`)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`exploration`), SwiftTLA._ownedIdentity(right.`exploration`))
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`arrival`), SwiftTLA._ownedIdentity(right.`arrival`))
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.roots
+            }, Explore._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model.shorterStop
+            }, Explore._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.sources
+            }, Explore._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.stop
+            }, Explore._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.stopLeads
+            }, Explore._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.unfrozenMove
+            }, Explore._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 14), { model in
+                model.window
+            }, Explore._nativeFormalVisit0)
+        try visitor.setting {
+            $0.`budget`
+        }
+        try visitor.setting {
+            $0.`goals`
+        }
+        try visitor.setting {
+            $0.`invariants`
+        }
+        try visitor.setting {
+            $0.`usesView`
+        }
+        try visitor.setting {
+            $0.`frozenFields`
+        }
+        try visitor.setting {
+            $0.`shorterStops`
+        }
+        try visitor.setting {
+            $0.`stopOnViolation`
+        }
+        try visitor.setting {
+            $0.`stopOnReachability`
+        }
+        try visitor.setting {
+            $0.`retainGraph`
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`exploration`)
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`arrival`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -3309,7 +3367,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("6909a675e98c271196ef1e48111ac428c452e2bb04433322aef68ac094b30e8e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("ee4bed8b47d01d45ee0a698a3c428f80a25b112a67f7674092b7c251e4349c8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

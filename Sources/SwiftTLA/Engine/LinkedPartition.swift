@@ -420,17 +420,33 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: LinkedPartition, _ right: LinkedPartition, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LinkedPartition>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.blocks, right.blocks, LinkedPartition._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.next, right.next, LinkedPartition._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pc, right.pc, LinkedPartition._nativeFormalVisit11)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.representatives, right.representatives, LinkedPartition._nativeFormalVisit17)
-        try visitor.setting(left.`observations`, right.`observations`)
-        try visitor.setting(left.`offsets`, right.`offsets`)
-        try visitor.setting(left.`labels`, right.`labels`)
-        try visitor.setting(left.`targets`, right.`targets`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.blocks
+            }, LinkedPartition._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.next
+            }, LinkedPartition._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.pc
+            }, LinkedPartition._nativeFormalVisit11)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.representatives
+            }, LinkedPartition._nativeFormalVisit17)
+        try visitor.setting {
+            $0.`observations`
+        }
+        try visitor.setting {
+            $0.`offsets`
+        }
+        try visitor.setting {
+            $0.`labels`
+        }
+        try visitor.setting {
+            $0.`targets`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1347,7 +1363,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("85ea37de4a30e01760aeec43d0e51124845f13b935251d503ccbbfb7fce3f1ce", _build, [])
+        return ("8982649e78be22cf84a85664cadcd2c62c85ab3d51a24ae5df1d3c7ecc92eec9", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -147,13 +147,17 @@ extension Mailbox: SwiftTLA.Model {
 
 extension Mailbox: SwiftTLA._HeldFields where Element: Swift.Hashable & SwiftTLA.TLAValueType {
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-    _ left: Self, _ right: Self, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
+    into visitor: inout Visitor
     ) throws {
-    try visitor.field(SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, left.`pending`, right.`pending`) {
+    try visitor.field(SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, {
+            $0.`pending`
+        }) {
         try $1.projected($0.tlaValue)
     }
-    try visitor.setting(left.`capacity`, right.`capacity`)
+    try visitor.setting {
+        $0.`capacity`
+    }
     }
 }
 

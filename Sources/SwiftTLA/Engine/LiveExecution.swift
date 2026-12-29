@@ -729,14 +729,24 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: LiveExecution, _ right: LiveExecution, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LiveExecution>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.committed, right.committed, LiveExecution._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.everStopped, right.everStopped, LiveExecution._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.failed, right.failed, LiveExecution._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, LiveExecution._nativeFormalVisit6)
-        try visitor.setting(left.`stepLimit`, right.`stepLimit`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.committed
+            }, LiveExecution._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.everStopped
+            }, LiveExecution._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.failed
+            }, LiveExecution._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, LiveExecution._nativeFormalVisit6)
+        try visitor.setting {
+            $0.`stepLimit`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1740,7 +1750,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("1f2a6b4128077a43befe00e0d088697746fe5c216412a511ab66c8bb752f651a", _build, [])
+        return ("3028104dc19a43431e2f6c923f5b1dea81b8e07885c507e87f9320004893791d", _build, [])
     }
 
     @_documentation(visibility: internal)

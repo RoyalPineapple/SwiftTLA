@@ -1000,29 +1000,69 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ProjectionReview, _ right: ProjectionReview, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ProjectionReview>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.approvedConditions, right.approvedConditions, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.approvedEdges, right.approvedEdges, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.approvedProbes, right.approvedProbes, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.behaviorAnswer, right.behaviorAnswer, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.condition, right.condition, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.edge, right.edge, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.initial, right.initial, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ProjectionReview._nativeFormalVisit13)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.rejectedCondition, right.rejectedCondition, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.rejectedEdge, right.rejectedEdge, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.source, right.source, ProjectionReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.verdict, right.verdict, ProjectionReview._nativeFormalVisit24)
-        try visitor.setting(left.`initialAllowed`, right.`initialAllowed`)
-        try visitor.setting(left.`offsets`, right.`offsets`)
-        try visitor.setting(left.`targets`, right.`targets`)
-        try visitor.setting(left.`redirects`, right.`redirects`)
-        try visitor.setting(left.`projections`, right.`projections`)
-        try visitor.setting(left.`fairnessCount`, right.`fairnessCount`)
-        try visitor.setting(left.`scope`, right.`scope`)
-        try visitor.setting(left.`fairnessUnavailable`, right.`fairnessUnavailable`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.approvedConditions
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.approvedEdges
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.approvedProbes
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.behaviorAnswer
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.condition
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.edge
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.initial
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, ProjectionReview._nativeFormalVisit13)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.rejectedCondition
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.rejectedEdge
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.source
+            }, ProjectionReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.verdict
+            }, ProjectionReview._nativeFormalVisit24)
+        try visitor.setting {
+            $0.`initialAllowed`
+        }
+        try visitor.setting {
+            $0.`offsets`
+        }
+        try visitor.setting {
+            $0.`targets`
+        }
+        try visitor.setting {
+            $0.`redirects`
+        }
+        try visitor.setting {
+            $0.`projections`
+        }
+        try visitor.setting {
+            $0.`fairnessCount`
+        }
+        try visitor.setting {
+            $0.`scope`
+        }
+        try visitor.setting {
+            $0.`fairnessUnavailable`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -2621,7 +2661,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("98b7a871f1b03ffc21fad1e400d67fb3e88d4c65b2a3be0fc7dd1a261a8c7136", _build, [])
+        return ("0efaeed68c0cdeea0d397512de76247b9250cee264d3f3a87ecbb2681eac0471", _build, [])
     }
 
     @_documentation(visibility: internal)

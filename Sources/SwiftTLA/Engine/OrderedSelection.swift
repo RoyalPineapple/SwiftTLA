@@ -351,13 +351,21 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: OrderedSelection, _ right: OrderedSelection, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<OrderedSelection>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, OrderedSelection._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.position, right.position, OrderedSelection._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selected, right.selected, OrderedSelection._nativeFormalVisit2)
-        try visitor.setting(left.`matches`, right.`matches`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.finished
+            }, OrderedSelection._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.position
+            }, OrderedSelection._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.selected
+            }, OrderedSelection._nativeFormalVisit2)
+        try visitor.setting {
+            $0.`matches`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1083,7 +1091,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("e0143d8ee44dbfe869c11ab18ab5f631e3f4aa19860efee1d4a42496a02617bd", _build, [])
+        return ("7095a9df2492fc539e0cd7dec60491db8c1d141ae20da41645a29bba13cb8d25", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -584,19 +584,39 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ChoiceEnumeration, _ right: ChoiceEnumeration, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ChoiceEnumeration>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.ended, right.ended, ChoiceEnumeration._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.node, right.node, ChoiceEnumeration._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.orderCount, right.orderCount, ChoiceEnumeration._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.orderNodes, right.orderNodes, ChoiceEnumeration._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.phase, right.phase, ChoiceEnumeration._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.script, right.script, ChoiceEnumeration._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.sizes, right.sizes, ChoiceEnumeration._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.taken, right.taken, ChoiceEnumeration._nativeFormalVisit3)
-        try visitor.setting(left.`offered`, right.`offered`)
-        try visitor.setting(left.`first`, right.`first`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.ended
+            }, ChoiceEnumeration._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.node
+            }, ChoiceEnumeration._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.orderCount
+            }, ChoiceEnumeration._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.orderNodes
+            }, ChoiceEnumeration._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.phase
+            }, ChoiceEnumeration._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.script
+            }, ChoiceEnumeration._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.sizes
+            }, ChoiceEnumeration._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.taken
+            }, ChoiceEnumeration._nativeFormalVisit3)
+        try visitor.setting {
+            $0.`offered`
+        }
+        try visitor.setting {
+            $0.`first`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1498,7 +1518,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("9a7dbca568916acda119650840cf9e429c1150cf87f718c3a9bd0f6c200cd3fb", _build, [])
+        return ("f76d4234a0667d3a3d014cb8ae246f46767d58353f6502288a558096a33d2f02", _build, [])
     }
 
     @_documentation(visibility: internal)

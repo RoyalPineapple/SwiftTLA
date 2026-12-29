@@ -463,17 +463,25 @@ struct ClaimReview {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "stopOnViolation")!, SwiftTLA._nativeFormalProjectionToken(validating: "stopOnReachability")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ClaimReview, _ right: ClaimReview, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ClaimReview>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 2), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 2), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 1), left.stopOnReachability, right.stopOnReachability, ClaimReview._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 0), left.stopOnViolation, right.stopOnViolation, ClaimReview._nativeFormalVisit0)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`inspection`), SwiftTLA._ownedIdentity(right.`inspection`))
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.stopOnReachability
+            }, ClaimReview._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.stopOnViolation
+            }, ClaimReview._nativeFormalVisit0)
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`inspection`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -1440,7 +1448,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("0f51c7d9cd1b499ff78193c07336a586a5495b3a95ba5747be92627c32023090", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("597797ac260cbfdfa9116dfac8254df0f5e0991beb676f9ca3645dfe84bfc845", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

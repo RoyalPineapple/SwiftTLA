@@ -457,26 +457,60 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ExactExplorationVerdict, _ right: ExactExplorationVerdict, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ExactExplorationVerdict>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.applies, right.applies, ExactExplorationVerdict._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, ExactExplorationVerdict._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.limit, right.limit, ExactExplorationVerdict._nativeFormalVisit13)
-        try visitor.setting(left.`projected`, right.`projected`)
-        try visitor.setting(left.`fingerprints`, right.`fingerprints`)
-        try visitor.setting(left.`exhaustiveStarts`, right.`exhaustiveStarts`)
-        try visitor.setting(left.`configuredStarts`, right.`configuredStarts`)
-        try visitor.setting(left.`startsMatch`, right.`startsMatch`)
-        try visitor.setting(left.`exhausted`, right.`exhausted`)
-        try visitor.setting(left.`excluded`, right.`excluded`)
-        try visitor.setting(left.`traversalDependent`, right.`traversalDependent`)
-        try visitor.setting(left.`traversalAvailable`, right.`traversalAvailable`)
-        try visitor.setting(left.`missingProperties`, right.`missingProperties`)
-        try visitor.setting(left.`unknownProperties`, right.`unknownProperties`)
-        try visitor.setting(left.`needsDeadlock`, right.`needsDeadlock`)
-        try visitor.setting(left.`deadlockSelected`, right.`deadlockSelected`)
-        try visitor.setting(left.`deadlockDefinite`, right.`deadlockDefinite`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.applies
+            }, ExactExplorationVerdict._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.finished
+            }, ExactExplorationVerdict._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.limit
+            }, ExactExplorationVerdict._nativeFormalVisit13)
+        try visitor.setting {
+            $0.`projected`
+        }
+        try visitor.setting {
+            $0.`fingerprints`
+        }
+        try visitor.setting {
+            $0.`exhaustiveStarts`
+        }
+        try visitor.setting {
+            $0.`configuredStarts`
+        }
+        try visitor.setting {
+            $0.`startsMatch`
+        }
+        try visitor.setting {
+            $0.`exhausted`
+        }
+        try visitor.setting {
+            $0.`excluded`
+        }
+        try visitor.setting {
+            $0.`traversalDependent`
+        }
+        try visitor.setting {
+            $0.`traversalAvailable`
+        }
+        try visitor.setting {
+            $0.`missingProperties`
+        }
+        try visitor.setting {
+            $0.`unknownProperties`
+        }
+        try visitor.setting {
+            $0.`needsDeadlock`
+        }
+        try visitor.setting {
+            $0.`deadlockSelected`
+        }
+        try visitor.setting {
+            $0.`deadlockDefinite`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1332,7 +1366,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("45f911458e878d370de6ad9436ab89b0ba94ca258e46dea7d717f9947e9ae0c7", _build, [])
+        return ("dd99f3ebc2b0b5829dc0a84c76299b83f6284ef804be519c94a57494834c350d", _build, [])
     }
 
     @_documentation(visibility: internal)

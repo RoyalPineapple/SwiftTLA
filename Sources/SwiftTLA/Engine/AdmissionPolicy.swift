@@ -851,30 +851,72 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: AdmissionPolicy, _ right: AdmissionPolicy, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<AdmissionPolicy>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.afterIdentity, right.afterIdentity, AdmissionPolicy._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.beforeIdentity, right.beforeIdentity, AdmissionPolicy._nativeFormalVisit13)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.checkInitial, right.checkInitial, AdmissionPolicy._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.claims, right.claims, AdmissionPolicy._nativeFormalVisit19)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.finding, right.finding, AdmissionPolicy._nativeFormalVisit22)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.fingerprint, right.fingerprint, AdmissionPolicy._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.finished, right.finished, AdmissionPolicy._nativeFormalVisit14)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.sampled, right.sampled, AdmissionPolicy._nativeFormalVisit23)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.viewFirst, right.viewFirst, AdmissionPolicy._nativeFormalVisit14)
-        try visitor.setting(left.`usesView`, right.`usesView`)
-        try visitor.setting(left.`actionPermitted`, right.`actionPermitted`)
-        try visitor.setting(left.`stateAdmitted`, right.`stateAdmitted`)
-        try visitor.setting(left.`knownIdentity`, right.`knownIdentity`)
-        try visitor.setting(left.`redirected`, right.`redirected`)
-        try visitor.setting(left.`failed`, right.`failed`)
-        try visitor.setting(left.`reached`, right.`reached`)
-        try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
-        try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
-        try visitor.setting(left.`generated`, right.`generated`)
-        try visitor.setting(left.`word64`, right.`word64`)
-        try visitor.setting(left.`requestedExact`, right.`requestedExact`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.afterIdentity
+            }, AdmissionPolicy._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.beforeIdentity
+            }, AdmissionPolicy._nativeFormalVisit13)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.checkInitial
+            }, AdmissionPolicy._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.claims
+            }, AdmissionPolicy._nativeFormalVisit19)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.finding
+            }, AdmissionPolicy._nativeFormalVisit22)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.fingerprint
+            }, AdmissionPolicy._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.finished
+            }, AdmissionPolicy._nativeFormalVisit14)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.sampled
+            }, AdmissionPolicy._nativeFormalVisit23)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.viewFirst
+            }, AdmissionPolicy._nativeFormalVisit14)
+        try visitor.setting {
+            $0.`usesView`
+        }
+        try visitor.setting {
+            $0.`actionPermitted`
+        }
+        try visitor.setting {
+            $0.`stateAdmitted`
+        }
+        try visitor.setting {
+            $0.`knownIdentity`
+        }
+        try visitor.setting {
+            $0.`redirected`
+        }
+        try visitor.setting {
+            $0.`failed`
+        }
+        try visitor.setting {
+            $0.`reached`
+        }
+        try visitor.setting {
+            $0.`stopOnViolation`
+        }
+        try visitor.setting {
+            $0.`stopOnReachability`
+        }
+        try visitor.setting {
+            $0.`generated`
+        }
+        try visitor.setting {
+            $0.`word64`
+        }
+        try visitor.setting {
+            $0.`requestedExact`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1957,7 +1999,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("ab52e43e742d1e3d3ac18f43acff824bfb1956a7de11ba39961b46001133dacd", _build, [])
+        return ("561c386f38e07f7fa9dd41b18de74c833c745028142203d2aebf6de397a61793", _build, [])
     }
 
     @_documentation(visibility: internal)

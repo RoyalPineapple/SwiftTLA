@@ -929,42 +929,100 @@ struct LassoSearch {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "stateRanks")!, SwiftTLA._nativeFormalProjectionToken(validating: "actionRanks")!, SwiftTLA._nativeFormalProjectionToken(validating: "region")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "group")!, SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, SwiftTLA._nativeFormalProjectionToken(validating: "eligible")!, SwiftTLA._nativeFormalProjectionToken(validating: "layer")!, SwiftTLA._nativeFormalProjectionToken(validating: "nearest")!, SwiftTLA._nativeFormalProjectionToken(validating: "required")!, SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, SwiftTLA._nativeFormalProjectionToken(validating: "moves")!, SwiftTLA._nativeFormalProjectionToken(validating: "takes")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "starts")!, SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "triggers")!, SwiftTLA._nativeFormalProjectionToken(validating: "trigger")!, SwiftTLA._nativeFormalProjectionToken(validating: "first")!, SwiftTLA._nativeFormalProjectionToken(validating: "loop")!, SwiftTLA._nativeFormalProjectionToken(validating: "loopMoves")!, SwiftTLA._nativeFormalProjectionToken(validating: "best")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: LassoSearch, _ right: LassoSearch, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<LassoSearch>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 4), left.actionRanks, right.actionRanks, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 25), left.best, right.best, LassoSearch._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 9), left.eligible, right.eligible, LassoSearch._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 2), left.fairness, right.fairness, LassoSearch._nativeFormalVisit8)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 22), left.first, right.first, LassoSearch._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, LassoSearch._nativeFormalVisit10)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 7), left.group, right.group, LassoSearch._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 6), left.groups, right.groups, LassoSearch._nativeFormalVisit11)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 10), left.layer, right.layer, LassoSearch._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 23), left.loop, right.loop, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 24), left.loopMoves, right.loopMoves, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 15), left.moves, right.moves, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 11), left.nearest, right.nearest, LassoSearch._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 13), left.offsets, right.offsets, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, LassoSearch._nativeFormalVisit22)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 5), left.region, right.region, LassoSearch._nativeFormalVisit24)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 26), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.actionRanks
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 25), { model in
+                model.best
+            }, LassoSearch._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.eligible
+            }, LassoSearch._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.fairness
+            }, LassoSearch._nativeFormalVisit8)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 22), { model in
+                model.first
+            }, LassoSearch._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.graph
+            }, LassoSearch._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.group
+            }, LassoSearch._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.groups
+            }, LassoSearch._nativeFormalVisit11)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.layer
+            }, LassoSearch._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 23), { model in
+                model.loop
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 24), { model in
+                model.loopMoves
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 15), { model in
+                model.moves
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.nearest
+            }, LassoSearch._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model.offsets
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, LassoSearch._nativeFormalVisit22)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.region
+            }, LassoSearch._nativeFormalVisit24)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 26), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 12), left.required, right.required, LassoSearch._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 17), left.root, right.root, LassoSearch._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 8), left.roots, right.roots, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 19), left.start, right.start, LassoSearch._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 18), left.starts, right.starts, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 3), left.stateRanks, right.stateRanks, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 16), left.takes, right.takes, LassoSearch._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 14), left.targets, right.targets, LassoSearch._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 21), left.trigger, right.trigger, LassoSearch._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 20), left.triggers, right.triggers, LassoSearch._nativeFormalVisit1)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`cycles`), SwiftTLA._ownedIdentity(right.`cycles`))
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`paths`), SwiftTLA._ownedIdentity(right.`paths`))
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.required
+            }, LassoSearch._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 17), { model in
+                model.root
+            }, LassoSearch._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.roots
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 19), { model in
+                model.start
+            }, LassoSearch._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 18), { model in
+                model.starts
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.stateRanks
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 16), { model in
+                model.takes
+            }, LassoSearch._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 14), { model in
+                model.targets
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 21), { model in
+                model.trigger
+            }, LassoSearch._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(LassoSearch.__swifttlaFormalProjectionTokens, at: 20), { model in
+                model.triggers
+            }, LassoSearch._nativeFormalVisit1)
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`cycles`)
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`paths`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -2476,7 +2534,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("00b9af25610dfe3d6dc31e87a164d55b2bb520c5ac081a814df2af4776cd0e0f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("6994ded73328e4c6b99155cb8ea2c6a3db309790bee49863175534cb094782cd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -500,14 +500,24 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: OutcomeDispatch, _ right: OutcomeDispatch, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<OutcomeDispatch>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.observations, right.observations, OutcomeDispatch._nativeFormalVisit4)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.outcome, right.outcome, OutcomeDispatch._nativeFormalVisit8)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.phase, right.phase, OutcomeDispatch._nativeFormalVisit12)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.successes, right.successes, OutcomeDispatch._nativeFormalVisit13)
-        try visitor.setting(left.`alternatives`, right.`alternatives`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.observations
+            }, OutcomeDispatch._nativeFormalVisit4)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.outcome
+            }, OutcomeDispatch._nativeFormalVisit8)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.phase
+            }, OutcomeDispatch._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.successes
+            }, OutcomeDispatch._nativeFormalVisit13)
+        try visitor.setting {
+            $0.`alternatives`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1456,7 +1466,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("bb1098d7a8c69cb530cf671abf63da833cbc8826cad33c8b3e545b155ee83921", _build, [])
+        return ("36f5276f6b316eafd060ba7cbabf96e8f7f41cd76ab99b7c80af9c84adc85223", _build, [])
     }
 
     @_documentation(visibility: internal)

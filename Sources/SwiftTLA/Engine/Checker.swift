@@ -1864,40 +1864,94 @@ struct Checker {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "claim")!, SwiftTLA._nativeFormalProjectionToken(validating: "acceptsFinite")!, SwiftTLA._nativeFormalProjectionToken(validating: "checksMoves")!, SwiftTLA._nativeFormalProjectionToken(validating: "boundaryVisit")!, SwiftTLA._nativeFormalProjectionToken(validating: "boundarySource")!, SwiftTLA._nativeFormalProjectionToken(validating: "visits")!, SwiftTLA._nativeFormalProjectionToken(validating: "projected")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "tracing")!, SwiftTLA._nativeFormalProjectionToken(validating: "leadTrace")!, SwiftTLA._nativeFormalProjectionToken(validating: "temporalStatus")!, SwiftTLA._nativeFormalProjectionToken(validating: "temporalTrace")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: Checker, _ right: Checker, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<Checker>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 1), left.acceptsFinite, right.acceptsFinite, Checker._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 4), left.boundarySource, right.boundarySource, Checker._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 3), left.boundaryVisit, right.boundaryVisit, Checker._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 2), left.checksMoves, right.checksMoves, Checker._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 0), left.claim, right.claim, Checker._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 7), left.graph, right.graph, Checker._nativeFormalVisit5)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 9), left.leadTrace, right.leadTrace, Checker._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 6), left.projected, right.projected, Checker._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 12), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.acceptsFinite
+            }, Checker._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.boundarySource
+            }, Checker._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.boundaryVisit
+            }, Checker._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.checksMoves
+            }, Checker._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.claim
+            }, Checker._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.graph
+            }, Checker._nativeFormalVisit5)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.leadTrace
+            }, Checker._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.projected
+            }, Checker._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 12), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 10), left.temporalStatus, right.temporalStatus, Checker._nativeFormalVisit12)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 11), left.temporalTrace, right.temporalTrace, Checker._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 8), left.tracing, right.tracing, Checker._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 5), left.visits, right.visits, Checker._nativeFormalVisit2)
-        try visitor.setting(left.`budget`, right.`budget`)
-        try visitor.setting(left.`goals`, right.`goals`)
-        try visitor.setting(left.`invariants`, right.`invariants`)
-        try visitor.setting(left.`usesView`, right.`usesView`)
-        try visitor.setting(left.`frozenFields`, right.`frozenFields`)
-        try visitor.setting(left.`shorterStops`, right.`shorterStops`)
-        try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
-        try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
-        try visitor.setting(left.`retainGraph`, right.`retainGraph`)
-        try visitor.setting(left.`temporalClaims`, right.`temporalClaims`)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`explore`), SwiftTLA._ownedIdentity(right.`explore`))
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`paths`), SwiftTLA._ownedIdentity(right.`paths`))
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`replay`), SwiftTLA._ownedIdentity(right.`replay`))
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`judge`), SwiftTLA._ownedIdentity(right.`judge`))
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.temporalStatus
+            }, Checker._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.temporalTrace
+            }, Checker._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.tracing
+            }, Checker._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.visits
+            }, Checker._nativeFormalVisit2)
+        try visitor.setting {
+            $0.`budget`
+        }
+        try visitor.setting {
+            $0.`goals`
+        }
+        try visitor.setting {
+            $0.`invariants`
+        }
+        try visitor.setting {
+            $0.`usesView`
+        }
+        try visitor.setting {
+            $0.`frozenFields`
+        }
+        try visitor.setting {
+            $0.`shorterStops`
+        }
+        try visitor.setting {
+            $0.`stopOnViolation`
+        }
+        try visitor.setting {
+            $0.`stopOnReachability`
+        }
+        try visitor.setting {
+            $0.`retainGraph`
+        }
+        try visitor.setting {
+            $0.`temporalClaims`
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`explore`)
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`paths`)
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`replay`)
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`judge`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -4916,7 +4970,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("3658ad4468977b0164f5d7da6c2eaa41f7aabb56385b496ba4329ed9af59bb50", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("33677af1dd5eed1c31352c572ce5e2cccc63ce979f6f989c4a8cd8b085fc17b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

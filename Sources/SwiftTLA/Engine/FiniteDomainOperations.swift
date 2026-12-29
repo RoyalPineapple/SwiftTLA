@@ -621,18 +621,36 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: FiniteDomainOperations, _ right: FiniteDomainOperations, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<FiniteDomainOperations>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, FiniteDomainOperations._nativeFormalVisit8)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.picked, right.picked, FiniteDomainOperations._nativeFormalVisit10)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.points, right.points, FiniteDomainOperations._nativeFormalVisit12)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.rank, right.rank, FiniteDomainOperations._nativeFormalVisit9)
-        try visitor.setting(left.`dimensions`, right.`dimensions`)
-        try visitor.setting(left.`radix`, right.`radix`)
-        try visitor.setting(left.`bound`, right.`bound`)
-        try visitor.setting(left.`requested`, right.`requested`)
-        try visitor.setting(left.`sample`, right.`sample`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, FiniteDomainOperations._nativeFormalVisit8)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.picked
+            }, FiniteDomainOperations._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.points
+            }, FiniteDomainOperations._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.rank
+            }, FiniteDomainOperations._nativeFormalVisit9)
+        try visitor.setting {
+            $0.`dimensions`
+        }
+        try visitor.setting {
+            $0.`radix`
+        }
+        try visitor.setting {
+            $0.`bound`
+        }
+        try visitor.setting {
+            $0.`requested`
+        }
+        try visitor.setting {
+            $0.`sample`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1710,7 +1728,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("868d83836512e7821f5397a211c023a68f23adcc294c027598bf3f0776108c7f", _build, [])
+        return ("2e4044966e7bfc2cd12e46dc083e2c0513433540d242b93619f8b73cc0ac8e17", _build, [])
     }
 
     @_documentation(visibility: internal)

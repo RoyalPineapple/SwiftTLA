@@ -944,24 +944,46 @@ struct ArrivalReview {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "excluded")!, SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, SwiftTLA._nativeFormalProjectionToken(validating: "redirected")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "seenState")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: ArrivalReview, _ right: ArrivalReview, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<ArrivalReview>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 4), left.decision, right.decision, ArrivalReview._nativeFormalVisit6)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 1), left.excluded, right.excluded, ArrivalReview._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 2), left.initial, right.initial, ArrivalReview._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ArrivalReview._nativeFormalVisit15)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 3), left.redirected, right.redirected, ArrivalReview._nativeFormalVisit7)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 6), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.decision
+            }, ArrivalReview._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.excluded
+            }, ArrivalReview._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.initial
+            }, ArrivalReview._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.phase
+            }, ArrivalReview._nativeFormalVisit15)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.redirected
+            }, ArrivalReview._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 6), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 5), left.seenState, right.seenState, ArrivalReview._nativeFormalVisit16)
-        try visitor.setting(left.`usesView`, right.`usesView`)
-        try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
-        try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`review`), SwiftTLA._ownedIdentity(right.`review`))
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.seenState
+            }, ArrivalReview._nativeFormalVisit16)
+        try visitor.setting {
+            $0.`usesView`
+        }
+        try visitor.setting {
+            $0.`stopOnViolation`
+        }
+        try visitor.setting {
+            $0.`stopOnReachability`
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`review`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -2365,7 +2387,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("eb3743322b863dc1f2fba262c27378034b1e8cbba27bf9c7617af0ed24b46115", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("0af1b99f369cdf1076115df0a5a22c79f3c8fa457eb21780ba1fc1790151f9fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

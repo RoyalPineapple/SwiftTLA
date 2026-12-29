@@ -356,16 +356,30 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: GlobalFreezePolicy, _ right: GlobalFreezePolicy, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<GlobalFreezePolicy>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.admitted, right.admitted, GlobalFreezePolicy._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, GlobalFreezePolicy._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.result, right.result, GlobalFreezePolicy._nativeFormalVisit4)
-        try visitor.setting(left.`firstHits`, right.`firstHits`)
-        try visitor.setting(left.`successorLevel`, right.`successorLevel`)
-        try visitor.setting(left.`changed`, right.`changed`)
-        try visitor.setting(left.`containsGoal`, right.`containsGoal`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.admitted
+            }, GlobalFreezePolicy._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.finished
+            }, GlobalFreezePolicy._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.result
+            }, GlobalFreezePolicy._nativeFormalVisit4)
+        try visitor.setting {
+            $0.`firstHits`
+        }
+        try visitor.setting {
+            $0.`successorLevel`
+        }
+        try visitor.setting {
+            $0.`changed`
+        }
+        try visitor.setting {
+            $0.`containsGoal`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -1147,7 +1161,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("f64c2bdec035138c31544b03306758321bb4ec9583a3d9991b4829cf9b796103", _build, [])
+        return ("d7b937619f05faaf5a75836b613756be9cd9389ef4b71559c1bda2f69e7ae88c", _build, [])
     }
 
     @_documentation(visibility: internal)

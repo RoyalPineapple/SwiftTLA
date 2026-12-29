@@ -499,24 +499,46 @@ struct RetainedClaims {
     private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "published")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: RetainedClaims, _ right: RetainedClaims, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<RetainedClaims>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 0), left.published, right.published, RetainedClaims._nativeFormalVisit0)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 1), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.published
+            }, RetainedClaims._nativeFormalVisit0)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 1), { model in
+                SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             })
-        try visitor.setting(left.`initialAllowed`, right.`initialAllowed`)
-        try visitor.setting(left.`offsets`, right.`offsets`)
-        try visitor.setting(left.`targets`, right.`targets`)
-        try visitor.setting(left.`redirects`, right.`redirects`)
-        try visitor.setting(left.`projections`, right.`projections`)
-        try visitor.setting(left.`fairnessCount`, right.`fairnessCount`)
-        try visitor.setting(left.`scope`, right.`scope`)
-        try visitor.setting(left.`fairnessUnavailable`, right.`fairnessUnavailable`)
-        try visitor.setting(SwiftTLA._ownedIdentity(left.`review`), SwiftTLA._ownedIdentity(right.`review`))
+        try visitor.setting {
+            $0.`initialAllowed`
+        }
+        try visitor.setting {
+            $0.`offsets`
+        }
+        try visitor.setting {
+            $0.`targets`
+        }
+        try visitor.setting {
+            $0.`redirects`
+        }
+        try visitor.setting {
+            $0.`projections`
+        }
+        try visitor.setting {
+            $0.`fairnessCount`
+        }
+        try visitor.setting {
+            $0.`scope`
+        }
+        try visitor.setting {
+            $0.`fairnessUnavailable`
+        }
+        try visitor.setting {
+            SwiftTLA._ownedIdentity($0.`review`)
+        }
     }
 
     /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -1494,7 +1516,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("cd0a476fe6fae9563a870ac6358d2443c4d93338162b27b029a730d1f4107090", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("c0a55ce06f6513bb47c15fb2e444a7c8a79c1dc2e5ae1ded0e85b5e9898625ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

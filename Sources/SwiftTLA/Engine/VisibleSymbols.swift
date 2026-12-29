@@ -941,32 +941,78 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ left: VisibleSymbols, _ right: VisibleSymbols, into visitor: inout Visitor
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<VisibleSymbols>>(
+        into visitor: inout Visitor
     ) throws {
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.clash, right.clash, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.edge, right.edge, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.fromEdge, right.fromEdge, VisibleSymbols._nativeFormalVisit2)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.high, right.high, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.local, right.local, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.low, right.low, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.member, right.member, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.members, right.members, VisibleSymbols._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.module, right.module, VisibleSymbols._nativeFormalVisit1)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pairAtoms, right.pairAtoms, VisibleSymbols._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pairSymbols, right.pairSymbols, VisibleSymbols._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left._value_pc_13, right._value_pc_13, VisibleSymbols._nativeFormalVisit9)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.start, right.start, VisibleSymbols._nativeFormalVisit3)
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.value, right.value, VisibleSymbols._nativeFormalVisit1)
-        try visitor.setting(left.`atomCount`, right.`atomCount`)
-        try visitor.setting(left.`chainOffsets`, right.`chainOffsets`)
-        try visitor.setting(left.`chainAtoms`, right.`chainAtoms`)
-        try visitor.setting(left.`moduleCount`, right.`moduleCount`)
-        try visitor.setting(left.`localOffsets`, right.`localOffsets`)
-        try visitor.setting(left.`locals`, right.`locals`)
-        try visitor.setting(left.`edgeOffsets`, right.`edgeOffsets`)
-        try visitor.setting(left.`edgeTargets`, right.`edgeTargets`)
-        try visitor.setting(left.`edgeChains`, right.`edgeChains`)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.clash
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.edge
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.fromEdge
+            }, VisibleSymbols._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.high
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.local
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.low
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.member
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.members
+            }, VisibleSymbols._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.module
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.pairAtoms
+            }, VisibleSymbols._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.pairSymbols
+            }, VisibleSymbols._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model._value_pc_13
+            }, VisibleSymbols._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.start
+            }, VisibleSymbols._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.value
+            }, VisibleSymbols._nativeFormalVisit1)
+        try visitor.setting {
+            $0.`atomCount`
+        }
+        try visitor.setting {
+            $0.`chainOffsets`
+        }
+        try visitor.setting {
+            $0.`chainAtoms`
+        }
+        try visitor.setting {
+            $0.`moduleCount`
+        }
+        try visitor.setting {
+            $0.`localOffsets`
+        }
+        try visitor.setting {
+            $0.`locals`
+        }
+        try visitor.setting {
+            $0.`edgeOffsets`
+        }
+        try visitor.setting {
+            $0.`edgeTargets`
+        }
+        try visitor.setting {
+            $0.`edgeChains`
+        }
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -2255,7 +2301,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("1bf55b4b36d93d3ebbc58ae5ee4373a381338921fb76e050430737b94fef56dd", _build, [])
+        return ("78c0de02d45ac81b3d00931ac7407ccb29133f2f71827561e3281c8a8f60ad87", _build, [])
     }
 
     @_documentation(visibility: internal)

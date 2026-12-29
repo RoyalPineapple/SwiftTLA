@@ -967,7 +967,7 @@ extension ModelExpansion {
                     .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
                 let visits = names.map { name in
                     let token = "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!"
-                    return "try visitor.field(\(token), left.`\(name)`, right.`\(name)`) { try $1.projected($0.tlaValue) }"
+                    return "try visitor.field(\(token), { $0.`\(name)` }) { try $1.projected($0.tlaValue) }"
                 }
                 let settings = fields.filter(\.setting).map(\.name)
                 let members = SwiftBackend.holderFields("Self", read: visits, settings: settings, members: [])
