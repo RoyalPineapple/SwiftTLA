@@ -1,6 +1,3 @@
-/// The key the checker tells states and messages apart by. Generated code names it through the library, so a model
-/// that declares its own type named `Swift` still compiles.
-public typealias _LinkedKey = AnyHashable
 /// The output type of a model that has none.
 public typealias _NoOutput = Never
 
