@@ -52,18 +52,24 @@ extension SwiftEmitter {
                 ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[field.id]!)
             controls += ", \(name): \(type)"
             arguments += ", \(name): \(name)"
-            if let read = heldControl(field, on: "_value", arriving: true) {
+            if let read = heldControl(field, on: "self", arriving: true) {
                 fields += "var \(name): \(type) { \(read) }\n"
             } else {
-                fields += "let \(name): \(type)\n"
-                assignments += "self.\(name) = \(name)\n"
+                let control = "_storedControl\(field.id.ordinal)"
+                fields += "private var \(control): \(type)?\nvar \(name): \(type) { \(control)! }\n"
+                assignments += "_subject.\(control) = \(name)\n"
             }
         }
-        let control = try initialControl(receiver: "self._value")
+        let control = try initialControl(receiver: "_subject")
         let updates = (control.positions + control.setting).joined(separator: "\n")
-        let config = program.layout.parameters.isEmpty ? "" : "self.configuration = configuration"
-        let load = authoredLoad(owner, arguments: ["_swiftTLALoading: state"] + (config.isEmpty ? [] : [machineArguments]))
-        let publicFields = api.variables.map { "\($0.argumentLabel): _value.\($0.swiftIdentifier)" }.joined(separator: ", ")
+        let binding = assignments.isEmpty && updates.isEmpty ? "_value" : """
+            var _subject = _value
+            \(assignments)
+            \(updates)
+            return _subject
+            """
+        let load = authoredLoad(owner, arguments: ["_swiftTLALoading: state"] + (machineArguments.isEmpty ? [] : [machineArguments]))
+        let publicFields = api.variables.map { "\($0.argumentLabel): self.\($0.swiftIdentifier)" }.joined(separator: ", ")
         let arrivalEvaluation = if checksArrivalEvaluation {
             """
             public func _checkArrivalEvaluation() throws {
@@ -85,18 +91,14 @@ extension SwiftEmitter {
         }
         declarations += try nativeDeclarations("""
         \(arrivalEvaluation)
-        private var _value: \(owner)
         \(fields)
         \(storage?.snapshot ?? "")
         \(queries.snapshot)
-        private init(_value: \(owner)\(controls)\(appendedParameters)) {
-            self._value = _value
-            \(config)
-            \(assignments)
-            \(updates)
+        private static func _binding(_value: Self\(controls)) -> Self {
+            \(binding)
         }
-        private init(state: State\(controls)\(appendedParameters)) {
-            self.init(_value: \(load)\(arguments)\(appendedArguments))
+        private static func _restore(_ state: State\(controls)\(appendedParameters)) -> Self {
+            Self._binding(_value: \(load)\(arguments))
         }
         """)
         declarations += try structuralIdentityMembers(fields: hiddenVariables.map {
@@ -107,7 +109,7 @@ extension SwiftEmitter {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
             public static func _machineForRefinement(_ state: State\(appendedParameters)) -> Self {
-                Self(state: state\(appendedArguments))
+                Self._restore(state\(appendedArguments))
             }
             """)
         }
@@ -251,7 +253,7 @@ extension SwiftEmitter {
     }
 
     /// The parent projects the very same fields that storing a member writes.
-    private func ownedProjection(fields: String) -> String {
+    private func ownedProjection() -> String {
         guard !model.surface.isOwnPart else { return "" }
         let projection = authoredLoad("SystemModel", arguments: ["_swiftTLALoading: state"])
         let load = program.layout.parameters.isEmpty ? """
@@ -265,8 +267,6 @@ extension SwiftEmitter {
             public typealias _OwnedState = State
             @_documentation(visibility: internal)
             public static func _ownedState(_ machine: Self) -> State { machine._stateFields }
-            @_documentation(visibility: internal)
-            public static func _ownedState(_ _model: SystemModel) -> State { State(\(fields)) }
             \(load)
             """
     }
@@ -284,7 +284,7 @@ extension SwiftEmitter {
         let noRequests = hidden.map { ", \(variable($0.id)): " + ($0.id == slot?.id ? "[]" : "self.\(variable($0.id))") }
             .joined()
         if slot != nil {
-            step = "(Self(_value: _value\(noRequests)\(configured)), "
+            step = "(Self._binding(_value: self\(noRequests)), "
                 + "Self._effectObservations(in: self))"
         } else {
             step = "(self, [])"
@@ -300,7 +300,6 @@ extension SwiftEmitter {
             let value = field.id == slot?.id ? "[]" : (heldControl(field, on: "_model") ?? unchanged)
             return ", \(variable(field.id)): \(value)"
         }.joined()
-        let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
         // One inside step for each turn of the process, in the order of its turns: each candidate of the turn's action.
         let turns = try checkedMemberTurns()
         // A turn without parameters is its own one candidate: listing every candidate would enumerate the domains of
@@ -353,7 +352,7 @@ extension SwiftEmitter {
         public static var _inputNames: [\(nativeStringType): \(nativeStringType)] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
         \(embeddedPositionDeclaration())
         \(embeddedLocalDeclaration())
-        \(ownedProjection(fields: fields))
+        \(ownedProjection())
         \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)
         \(try systemActionsSource())
@@ -362,16 +361,16 @@ extension SwiftEmitter {
             \(step)
         }
         \(inside)
-        \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
+        \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id))
         \(authoredTurn.source)
         \(try familyTurnSource())
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
-            _value
+            self
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
-            Self(_value: _model\(stored)\(configured))
+            Self._binding(_value: _model\(stored))
         }
         \(held)
         """)
@@ -505,7 +504,7 @@ extension SwiftEmitter {
             let request = model.surface.isOwnPart
                 ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(model.inputActionType)\(action))" : action
             return """
-                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Machine.Action {
+                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Action {
                     \(request)
                 }
                 """
@@ -621,6 +620,7 @@ extension SwiftEmitter {
             declarations.append(DeclSyntax(stringLiteral: """
             /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
             /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+            @_disfavoredOverload
             public mutating func step(_ action: Action) throws {
                 try SwiftTLA._pickingChoices { try _step(action) }
             }
@@ -672,10 +672,10 @@ extension SwiftEmitter {
     /// What leaves the machine, as the model's `@Outputs` enum, and how a request becomes one.
     private func outputDeclarations() throws -> [DeclSyntax] {
         let effects = model.effectsType
-        let output = effects.map { $0 + ".Declaration" } ?? "Never"
+        let output = effects == nil ? "public typealias Output = Never" : ""
         let decode = effects.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest"
         return try nativeDeclarations("""
-        public typealias Output = \(output)
+        \(output)
         @_documentation(visibility: internal)
         public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
             \(decode)
@@ -857,7 +857,7 @@ extension SwiftEmitter {
                     equalityBody = "return lhs == rhs"
                     hashBody = "hasher.combine(value)"
                 case .named(let name):
-                    let rank = "\(model.machineTypeName).\(try enumRankName(name))"
+                    let rank = "\(model.typeName).\(try enumRankName(name))"
                     equalityBody = "return \(rank)(lhs) == \(rank)(rhs)"
                     hashBody = "hasher.combine(\(rank)(value))"
                 case .tuple(let elements):
@@ -1322,8 +1322,7 @@ extension SwiftEmitter {
             }
         } else {
             let controls = hidden.map { ", \(variable($0.variable)): \(variable($0.variable))" }.joined()
-            let configuration = machineArguments.isEmpty ? "" : ", " + machineArguments
-            code += "SwiftTLA._appendNativeOutcome(&result, Self(_value: _model\(controls)\(configuration)))\n"
+            code += "SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model\(controls)))\n"
         }
         return code
     }
@@ -1687,7 +1686,7 @@ extension SwiftEmitter {
             let authored = try action.bindings.map { try authoredDomain($0, of: action, loaded: "_model") }
             let projectsModel = authored.contains(where: \.readsModel)
             let projections = projectsModel
-                ? ["let _model = state._value"] : []
+                ? ["let _model = state"] : []
             if unary {
                 let name = binder(action.bindings[0].binder)
                 selectedMembership = (name, authored[0].membership.map { $0(name) })
@@ -1779,7 +1778,7 @@ extension SwiftEmitter {
     /// Loads `state` into the author's struct as `_model` and returns `read`.
     func authoredModelRead(_ read: String, needsEnabledness: Bool, configurationArguments: String) -> String {
         """
-        let _model = state._value
+        let _model = state
         return \(authoredModelValue(read, needsEnabledness: needsEnabledness, machine: "state"))
         """
     }
@@ -2071,7 +2070,7 @@ extension SwiftEmitter {
             guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
             return ", \(variable(field.id)): \(value)"
         }.joined()
-        let successor = "Self(_value: _next\(hidden)\(configurationArguments))"
+        let successor = "Self._binding(_value: _next\(hidden))"
         // A pending turn that changes nothing is no step: the process waits (`ProcessReader.pendingWaits` in the export).
         // Its outputs are a change; the requests the state kept from the step before are not.
         var waits = ""
@@ -2096,7 +2095,7 @@ extension SwiftEmitter {
         let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []
         return """
         \(entry)
-        let _model = state._value
+        let _model = state
         \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion){ \(call) }\(visitor)
             \(destination)
@@ -2237,7 +2236,7 @@ extension SwiftEmitter {
         let uniqueCalls = recordedCases.filter { frequencies[$0.name]?.count == 1 }.map(\.body)
         let routedModel = candidatesLoadModel || model.api.actions.contains { authoredMethod(of: $0.compiledAction) != nil }
             ? "model _model: \(model.surface.typeName), " : ""
-        let walkedModel = routedModel.isEmpty ? "" : "model: _value, "
+        let walkedModel = routedModel.isEmpty ? "" : "model: self, "
         let sentByHolder = sentByHolderCases.isEmpty ? "" : """
         /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
         @_documentation(visibility: internal)
@@ -2269,7 +2268,7 @@ extension SwiftEmitter {
         """ : ""
         let input = model.surface.isOwnPart ? model.inputActionType : "Action"
         let admission = admitCases.isEmpty ? "" :
-            "guard \(admissionOwner)._admits(action, on: _value) else { return }\n            "
+            "guard \(admissionOwner)._admits(action, on: self) else { return }\n            "
         if !admitCases.isEmpty, hasUnmodeledCases || admitCases.count < model.api.actions.count {
             admitCases.append("default: return true")
         }
@@ -2342,7 +2341,7 @@ extension SwiftEmitter {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try \(admissionOwner)._visitActionCandidates(\(routedModel.isEmpty ? "" : "model: _value")) { SwiftTLA._appendNativeOutcome(&result, $0) }
+            try \(admissionOwner)._visitActionCandidates(\(routedModel.isEmpty ? "" : "model: self")) { SwiftTLA._appendNativeOutcome(&result, $0) }
             return result
         }
         public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> \(nativeBoolType)) throws {
@@ -2453,8 +2452,8 @@ extension SwiftEmitter {
             let value = authoredModelValue(read, needsEnabledness: needsInputs, machine: "self")
             declarations += try fragments.declarations("""
             public func satisfiesActionConstraint(to successor: Self) throws -> \(nativeBoolType) {
-                let _model = _value
-                let _next = successor._value
+                let _model = self
+                let _next = successor
                 return \(value)
             }
             """)
@@ -2506,7 +2505,7 @@ extension SwiftEmitter {
                     return \(value)
                 }
                 """)
-                call = "_invariant\(ordinal)(in: self, model: _value, atLevel: level\(arguments))"
+                call = "_invariant\(ordinal)(in: self, model: self, atLevel: level\(arguments))"
             }
             checks.append(
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[invariant.id]!)), try !Self.\(call) "
@@ -2535,7 +2534,7 @@ extension SwiftEmitter {
                 return \(value)
             }
             """)
-            let call = "_reachable\(ordinal)(in: self, model: _value\(arguments))"
+            let call = "_reachable\(ordinal)(in: self, model: self\(arguments))"
             reachabilityChecks.append(
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[property.id]!)), try Self.\(call) "
                 + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[property.id]!)) }")

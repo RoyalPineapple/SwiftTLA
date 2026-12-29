@@ -128,7 +128,7 @@ extension SwiftEmitter {
     /// The kept fields live on the authored value. Their synthetic frame type and
     /// family initializer live alongside the operation that resumes the process.
     private var keptOwner: String {
-        model.directOwner ? model.typeName : model.machineName
+        model.typeName
     }
 
     /// The struct's stored kept values (`keptFields`).
@@ -314,9 +314,9 @@ extension SwiftEmitter {
     /// The gate requires every query before the first write. The existing enabledness
     /// operation sees the turn's entry state, including the saved process position.
     func enablednessAtEntry(_ body: String, onHeldMachine: Bool) -> String {
-        let type = onHeldMachine || model.directOwner ? "Action" : "\(model.machineName).Action"
+        let type = "Action"
         let receiver = onHeldMachine ? model.typeName : "Self"
-        let target = onHeldMachine ? "" : model.machineName + "."
+        let target = onHeldMachine ? "" : model.typeName + "."
         let probe = model.directOwner
             ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
             : "\(target)_heldMachine(_start).isEnabled(_action)"
@@ -377,11 +377,6 @@ extension SwiftEmitter {
     func heldSource(stored: String, turns: Int) -> String {
         let flag = nativeBoolType
         let type = model.typeName
-        // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
-        // An authored configuration's initializer throws only when it has checks.
-        let checks = model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty
-        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: \(checks ? "try! " : "")Configuration("
-            + program.layout.parameters.map { "\($0.reference.name): _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
         let admitted = "guard _admitted || \(admissionOwner)._admits(_input, on: _model) else { return false }\n"
@@ -427,7 +422,7 @@ extension SwiftEmitter {
         let unmoved = arriving == nil ? "" : "unmoved: { Self._heldUnmoved($0) }, "
         let unmovedSource = arriving == nil ? "" : """
             private static func _heldUnmoved(_ _model: \(type)) -> Self {
-                Self(_value: _model\(arriving ?? "")\(configuration))
+                Self._binding(_value: _model\(arriving ?? ""))
             }
             """
         let running = model.api.actions.isEmpty ? "" : """
@@ -449,7 +444,7 @@ extension SwiftEmitter {
             \(heldTurnSource(turns: turns))
             @_documentation(visibility: internal)
             public static func _heldMachine(_ _model: \(type)) -> Self {
-                Self(_value: _model\(stored)\(configuration))
+                Self._binding(_value: _model\(stored))
             }
             @_documentation(visibility: internal)
             public static func _heldApply(_ _input: Action, on _model: inout \(type), admitted _admitted: \(flag) = false) -> \(flag) {

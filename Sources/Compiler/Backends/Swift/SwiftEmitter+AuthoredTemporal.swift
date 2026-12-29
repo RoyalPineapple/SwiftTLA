@@ -48,7 +48,7 @@ extension SwiftEmitter {
         let select = declared.flatMap({ authored.temporalSelections[$0] }) ?? authored.temporalSelections[property.name]
         if moves {
             observation = """
-            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0._value }) {
+            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0 }) {
                 $0.`\(name)`
             })
             """
@@ -58,7 +58,7 @@ extension SwiftEmitter {
             if state == nextState {
                 \(body)
             }
-            let _next = nextState._value
+            let _next = nextState
             return \(enabled.isEmpty ? "" : "try ")SwiftTLA._withTemporalSelections(\(values)) {
                 \(body)
             }

@@ -606,10 +606,6 @@ package final class MacroCompilation: Sendable {
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
     var directOwner: Bool { surface.isOwnPart }
-    var machineTypeName: String {
-        namespace && !directOwner && hasMachine ? typeName + "." + machineName : typeName
-    }
-    /// Whether the model has a machine: state, steps or outputs. A model with none is a stateless assumption module.
     /// Only actual snapshot storage travels through a refinement. A single
     /// unconditional loop can have a process without a stored program counter.
     var carriedFields: [CompiledVariableLayout] {
@@ -623,13 +619,12 @@ package final class MacroCompilation: Sendable {
     package var hasMachine: Bool {
         !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
-    var machineName: String { "Machine" }
 
     /// Use the registered type of the authored actions. A holder's Machine.Action
     /// also carries deliveries and member turns.
     var inputActionType: String {
         if surface.isOwnPart, let actions = authoredHeader?.actions { return actions }
-        return directOwner ? "Action" : "\(machineName).Action"
+        return "Action"
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
@@ -690,11 +685,6 @@ package final class MacroCompilation: Sendable {
 
 /// The Swift backend's entry point: emits a model's generated Swift members through `SwiftEmitter`.
 package enum SwiftBackend {
-    static func hostTypeAlias(_ name: String, registered: String?) -> String? {
-        guard name != registered else { return nil }
-        return registered ?? "Machine." + name
-    }
-
     /// What a caller that awaits one of the model's actions names on the model's struct, whether or not the model has
     /// members: the request, the answer's type, an optional answer's present value, and the operation the request
     /// names, spelled as TLA+ spells the action.
@@ -734,57 +724,19 @@ package enum SwiftBackend {
             let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
             declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
         }
-        declarations.append("public static var _checkerSubject: \(raw: compilation.machineName).Type { \(raw: compilation.machineName).self }")
-        let machineConformance = compilation.api.actions.isEmpty
-            ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
-        let owner = compilation.typeName
-        var aliases: [DeclSyntax] = []
-        if let header = compilation.authoredHeader {
-            for name in [header.state, header.actions, header.configuration].compactMap({ $0 }) {
-                aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
-            }
-        }
-        let header = compilation.authoredHeader
-        for (role, registered) in [("State", header?.state), ("Action", header?.actions)] {
-            if let target = hostTypeAlias(role, registered: registered) {
-                declarations.append("public typealias \(raw: role) = \(raw: target)")
-            }
-        }
-        if header?.configuration == nil && !compilation.program.layout.parameters.isEmpty {
-            declarations.append("public typealias Configuration = \(raw: compilation.machineName).Configuration")
-        }
+        declarations.append("public static var _checkerSubject: Self.Type { Self.self }")
         if let effects = compilation.effectsType {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
-            aliases.append("public typealias Effects = \(raw: owner).Effects")
         }
-        var conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
-            (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
-        if !compilation.api.actions.isEmpty {
-            conformance += compilation.program.layout.parameters.isEmpty
-                ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
-        }
-        if compilation.supportsPublicActions { conformance += ", SwiftTLA._PublicActionChecking" }
-        if header?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
-            conformance += ", SwiftTLA.ServiceMachine"
-            aliases.append("public typealias Gateway = any \(raw: owner).Services")
-        }
-        if compilation.isSystemMember {
-            conformance += compilation.program.layout.parameters.isEmpty
-                ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            if !compilation.surface.isOwnPart { conformance += ", SwiftTLA._HeldFields" }
-            if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldMachine" }
-        }
-        let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): Hashable, \(raw: conformance)") {
-            // The expansion host reparses the unformatted declaration. Each parsed
-            // fragment can start directly with a keyword, even after a typealias.
-            for member in aliases + members {
-                member.leadingTrivia.isEmpty ? member.with(\.leadingTrivia, .newline) : member
-            }
+        if compilation.authoredHeader?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
+            declarations.append("public typealias Gateway = any \(raw: compilation.typeName).Services")
         }
         let queries = emitter.queries.owner
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }
         let kept = emitter.keptDeclarations()
         if !kept.isEmpty { declarations += try nativeDeclarations(kept) }
-        return [DeclSyntax(machine)] + declarations
+        return (members + declarations).map {
+            $0.leadingTrivia.isEmpty ? $0.with(\.leadingTrivia, .newline) : $0
+        }
     }
 }

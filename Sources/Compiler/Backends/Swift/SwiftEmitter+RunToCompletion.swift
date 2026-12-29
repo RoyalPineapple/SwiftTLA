@@ -388,13 +388,12 @@ extension SwiftEmitter {
             step.picks ? "try SwiftTLA._pickingChoices { \(statement) }" : statement
         }
         guard let authored = model.surface.authoredStruct else { return [] }
-        let configuration = machineArguments.isEmpty ? "" : ", " + machineArguments
-        let load = "_model = _value"
+        let load = "_model = self"
         let hidden = stateMemberNames[plan.counter] == nil
         let position = try hidden ? stateValue(plan.counter, prefix: "self.") : ""
-        let store = "self = Self(_value: _model\(hidden ? ", \(variable(plan.counter)): _at" : "")\(configuration))"
+        let store = "self = Self._binding(_value: _model\(hidden ? ", \(variable(plan.counter)): _at" : ""))"
         let release = model.api.variables.compactMap { field in
-            authored.emptyValues[field.argumentLabel].map { "_value.\(field.swiftIdentifier) = \($0)" }
+            authored.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)" }
         }.joined(separator: "\n")
         var usesSend = false
         var cases: [String] = []
@@ -436,7 +435,7 @@ extension SwiftEmitter {
                 _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
             """)
         }
-        let setup = ["var _model = _value", hidden ? "var _at = \(position)" : "",
+        let setup = ["var _model = self", hidden ? "var _at = \(position)" : "",
             release, "defer { \(store) }"].filter { !$0.isEmpty }
         let counter = model.api.variables.first { $0.id == plan.counter }
         let selector = hidden ? "_at" : "_model.\(counter?.swiftIdentifier ?? variable(plan.counter))"
@@ -532,7 +531,7 @@ extension SwiftEmitter {
     /// each taken on the author's struct, which holds the collections' buffers alone while the method runs, as in
     /// `authoredRunDeclarations`. `hidden` are the machine's fields outside State: where the process stands, and the
     /// requests of the last step, `slot`, which an in-place turn leaves empty. Empty when no turn runs in place.
-    func systemTakeInPlaceSource(hidden: [CompiledVariableLayout], slot: VariableID?, configured: String) throws -> String {
+    func systemTakeInPlaceSource(hidden: [CompiledVariableLayout], slot: VariableID?) throws -> String {
         let turns = model.insideTurnActions
         let inPlace = turns.enumerated().compactMap { index, action in
             memberInPlaceTurn(action, index: index).map { (number: index + 1, step: $0) }
@@ -543,7 +542,7 @@ extension SwiftEmitter {
         else { return "" }
         let counter = counters[0].id
         let release = model.api.variables.compactMap { field in
-            authored.emptyValues[field.argumentLabel].map { "_value.\(field.swiftIdentifier) = \($0)" }
+            authored.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)" }
         }.joined(separator: "\n")
         let rest = hidden.map { ", \(variable($0.id)): " + ($0.id == slot ? "[]" : "_at") }.joined()
         let cases = try inPlace.map { number, step in
@@ -552,9 +551,9 @@ extension SwiftEmitter {
             return """
             case \(number):
                 guard case .location\(entry.ordinal) = _at else { return false }
-                var _model = _value
+                var _model = self
                 \(release)
-                defer { self = Self(_value: _model\(rest)\(configured)) }
+                defer { self = Self._binding(_value: _model\(rest)) }
                 \(take)
                 _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true

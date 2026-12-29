@@ -24,7 +24,7 @@ extension SwiftBackend {
         try validateBoundInputs(binding)
         return """
             \(identity)
-            public typealias _Input = Machine.Action
+            public typealias _Input = Interleaving.Action
             public typealias _Turn = SwiftTLA._OwnedTurn
             public typealias _Said = Swift.Never
             public typealias _Output = Swift.Never
@@ -40,9 +40,9 @@ extension SwiftBackend {
             public var _said: [_Said] { get { [] } set {} }
             public static func _linkedOutput(_ said: _Said) -> _Output? {}
             public static func _linkedOutputFormal(_ output: _Output) -> SwiftTLA.TLAValue {}
-            public static func _linkedInput(_ action: Machine.Action) -> _Input { action }
+            public static func _linkedInput(_ action: Interleaving.Action) -> _Input { action }
             public static func _linkedName(_ turn: _Turn) -> Swift.String { _SwiftTLASystem._turnName(turn) }
-            public static func _ownedAction(_ turn: _Turn) -> Machine.Action? { _SwiftTLASystem._ownedAction(turn) }
+            public static func _ownedAction(_ turn: _Turn) -> Interleaving.Action? { _SwiftTLASystem._ownedAction(turn) }
             public static func _holdsActions(_ turn: _Turn) -> Swift.Bool { turn.box != 0 }
             public var _finished: Swift.Bool { _SwiftTLASystem._finished(self) }
             public func _turns<E: Swift.Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {

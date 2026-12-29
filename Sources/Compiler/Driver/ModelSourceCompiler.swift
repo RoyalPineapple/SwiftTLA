@@ -386,7 +386,7 @@ public struct CompiledModel: Sendable {
         parsedSpecification = verified.source.specification
         specification = verified.specification
         let sourceHost = Self.typePath(containing: Syntax(original))
-        sourceMachinePath = sourceHost + String(verified.model.machineTypeName.dropFirst(verified.model.typeName.count))
+        sourceMachinePath = sourceHost
     }
 
     /// Selects one top-level model. Supply its Swift module and file as `fileID` when known.
@@ -443,7 +443,7 @@ public struct CompiledModel: Sendable {
             default: if depth == 0 { name.append(character) }
             }
         }
-        if sourceMachinePath == compilation.machineTypeName {
+        if sourceMachinePath == compilation.typeName {
             return name.hasSuffix("." + sourceMachinePath)
         }
         // Reflection includes the Swift module. The retained source path starts at the outermost type.

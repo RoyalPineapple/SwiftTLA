@@ -176,7 +176,7 @@ extension SwiftEmitter {
                 guard let request = Self._stepInput(_action) else { return nil }
                 """
         } else {
-            lift = "guard Machine._hasReply(_input), let request = Self._stepInput(_input) else { return nil }"
+            lift = "guard Self._hasReply(_input), let request = Self._stepInput(_input) else { return nil }"
         }
         let call = linked ? """
             var _reply: StepReply?

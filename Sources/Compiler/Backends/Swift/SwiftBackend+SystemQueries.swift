@@ -106,7 +106,7 @@ extension SwiftBackend {
                 loads += variables.map { "self.`\(storage.storedName($0.argumentLabel))` = _state.\(ownName).\($0.swiftIdentifier)" }
             }
             for member in roles {
-                let machine = member.typeName + ".Machine", field = member.handle
+                let machine = member.typeName + ".Subject", field = member.handle
                 var type = machine + "._OwnedState"
                 var value = "\(machine)._ownedState(_model._\(field))"
                 var load = "\(machine)._ownedModel(_state.`\(field)`)"

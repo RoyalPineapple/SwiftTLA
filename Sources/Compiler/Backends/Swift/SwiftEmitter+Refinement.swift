@@ -31,7 +31,7 @@ extension SwiftEmitter {
                 \(finished)
                 return try _location($0.rawValue)
             }
-            return Self(state: state, \(variable(pc.id)): places)
+            return Self._restore(state, \(variable(pc.id)): places)
         }
         """)
     }

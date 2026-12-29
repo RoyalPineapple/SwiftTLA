@@ -7,7 +7,7 @@ extension SwiftEmitter {
         let bindings = model.api.variables.map { variable in
             let index = variable.id.ordinal
             let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
-            let field = "_value.\(variable.swiftIdentifier)"
+            let field = "self.\(variable.swiftIdentifier)"
             return "guard let _field\(index) = _saved._restoringField(\(token), matching: \(field)) else { return nil }"
         }
         let fields = model.api.variables.map { "\($0.argumentLabel): _field\($0.id.ordinal)" }.joined(separator: ", ")
@@ -18,7 +18,7 @@ extension SwiftEmitter {
         public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
             guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
             \(bindings.joined(separator: "\n"))
-            let _result = Self(state: State(\(fields))\(emptyEffects)\(configuration))
+            let _result = Self._restore(State(\(fields))\(emptyEffects)\(configuration))
             guard try _result.formalProjection(of: _result.snapshot) == _saved else { return nil }
             return _result
         }

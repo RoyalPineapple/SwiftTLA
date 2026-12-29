@@ -63,9 +63,9 @@ struct InvariantQueries {
         }
         return """
         public struct \(name): Sendable {
-            fileprivate let _property: Machine.Property
+            fileprivate let _property: \(owner).Property
             \(readable ? "fileprivate let _read: " + readType : "")
-            private init(_ property: Machine.Property\(readable ? ", read: @escaping " + readType : "")) {
+            private init(_ property: \(owner).Property\(readable ? ", read: @escaping " + readType : "")) {
                 self._property = property
                 \(readable ? "self._read = read" : "")
             }
@@ -105,14 +105,14 @@ extension SwiftEmitter {
             : entries.allSatisfy { !$0.query.access.isEmpty } ? "package " : ""
         let simple = entries.filter { $0.query.context == .value }
         let stored = entries.filter { $0.query.context != .machine }
-        var selectors: [Int: String] = [:]
+        var selectors: [[Int]: String] = [:]
         func selector(_ name: String, for group: [Entry]) -> String {
-            if let existing = selectors[group.count] { return existing }
-            selectors[group.count] = name
+            if let existing = selectors[group.map(\.ordinal)] { return existing }
+            selectors[group.map(\.ordinal)] = name
             let readable = group.allSatisfy { $0.query.context != .machine }
             let selections = group.map {
                 InvariantQueries.Selection(getter: $0.getter, property: $0.property, access: $0.query.access,
-                    read: "Machine._readInvariant\($0.ordinal)")
+                    read: "\(owner)._readInvariant\($0.ordinal)")
             }
             output.owner += InvariantQueries.selector(name, for: selections, owner: owner, readable: readable)
             return name
@@ -127,7 +127,7 @@ extension SwiftEmitter {
             }
             """
             guard complete, group.count == entries.count, entries.count == program.behavior.invariants.count else { return result }
-            let checks = group.map { "if !Machine._readInvariant\($0.ordinal)(_value) { _all = false }" }.joined(separator: "\n")
+            let checks = group.map { "if !\(owner)._readInvariant\($0.ordinal)(_value) { _all = false }" }.joined(separator: "\n")
             let body = "let _value = \(load)\nvar _all = true\n\(checks)\nreturn _all"
             if !parameters.isEmpty {
                 result += "\n\(access)func satisfiesAll(configuration: Configuration)\(throwsClause) -> \(nativeBoolType) {\n\(body)\n}"
@@ -149,9 +149,11 @@ extension SwiftEmitter {
             let controls = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
                 .map { ", \(variable($0.id)): self.\(variable($0.id))" }.joined()
             output.snapshot = methods(name, stored,
-                loading: "Self(state: _stateFields\(controls), configuration: configuration)._value", throwing: true)
+                loading: "Self._restore(_stateFields\(controls), configuration: configuration)", throwing: true)
         }
-        let name = selector("MachineInvariant", for: entries)
+        let checked = entries.filter { $0.query.context != .value }
+        guard !checked.isEmpty else { return output }
+        let name = selector("CheckedInvariant", for: checked)
         output.machine = """
         public func satisfies(_ invariant: \(name)) throws -> \(nativeBoolType) {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty

@@ -404,7 +404,7 @@ package enum WiredSystemSyntax {
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
     private static let generatedNames: Set<String> = [
-        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "Delivery",
+        "Action", "Property", "Model", "Interleaving", "_SwiftTLASystem", "SystemActions", "Delivery",
         "Configuration"
     ]
 

@@ -23,12 +23,12 @@ extension SwiftBackend {
                 let inside = WiredSystemSyntax.insideCaseName(role)
                 let supplied = binding.suppliedRoles[role]?.settings.isEmpty == true ? "" : "configuration: { $0.\(role) },"
                 child = """
-                        .init(\(receiver).Machine.self, role: \(String(reflecting: role)), \(supplied)
+                        .init(\(receiver).Subject.self, role: \(String(reflecting: role)), \(supplied)
                               action: Action.\(inside),
                               memberAction: { if case .\(inside)(let child) = $0 { return child }; return nil },
                               property: Property.\(role))
                         """
-                stored = "try models.stored(0, as: \(receiver).Machine.self, model.\(role))"
+                stored = "try models.stored(0, as: \(receiver).Subject.self, model.\(role))"
             }
             let spec = """
                 \(settings.declaration)

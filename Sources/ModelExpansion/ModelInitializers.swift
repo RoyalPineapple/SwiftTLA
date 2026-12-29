@@ -151,24 +151,24 @@ extension ModelExpansion {
         let mapped = configuration.isEmpty ? "" : ", configuration: _configuration"
         let factory: String
         if positionType != nil {
-            factory = "try Machine._machineForRefinement(state, position: _position(_snapshot))"
+            factory = "try Self._machineForRefinement(state, position: _position(_snapshot))"
         } else if carriesStorage {
-            factory = "try Machine._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
+            factory = "try Self._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
         } else {
-            factory = "Machine._machineForRefinement(state\(mapped))"
+            factory = "Self._machineForRefinement(state\(mapped))"
         }
         // The source supplies its hidden fields without exposing them as public API. A target
         // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.
-        let storage = carriesStorage ? "@escaping (_Source) -> Machine._Carried" : "(_Source) -> _Storage"
+        let storage = carriesStorage ? "@escaping (_Source) -> Self._Carried" : "(_Source) -> _Storage"
         let generic = carriesStorage ? "" : ", _Storage"
         let attempt = fields.contains { !$0.setting } ? "try " : ""
         return """
             static func _swiftTLAProject<_Source, _Result\(raw: generic)>(
                 _ _carry: \(raw: storage), \(raw: inputs)
-                _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+                _ check: ([Self], (_Source) throws -> Self) throws -> _Result
             ) throws -> _Result {
                 \(raw: setup)
-                return try check(Machine.initialMachines(\(raw: initial))) { _snapshot in
+                return try check(Self.initialMachines(\(raw: initial))) { _snapshot in
                     let state = \(raw: attempt)State(\(raw: arguments(settings: false)))
                     return \(raw: factory)
                 }

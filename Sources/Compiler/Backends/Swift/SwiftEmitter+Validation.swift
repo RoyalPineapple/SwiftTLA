@@ -115,7 +115,7 @@ extension SwiftEmitter {
             return [sourceCheck]
         }
         return """
-        private static func __swifttlaValidateViewStart(_ machine: Machine) throws {
+        private static func __swifttlaValidateViewStart(_ machine: Self) throws {
             \(checks.joined(separator: "\n"))
         }
         """

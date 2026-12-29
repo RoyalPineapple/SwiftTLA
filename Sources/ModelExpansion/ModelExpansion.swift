@@ -622,7 +622,7 @@ extension ModelExpansion {
         }
         if let record = member.as(StructDeclSyntax.self) {
             if record.name.text == header.configuration {
-                let owner = model.surface.typeName + (header.state != nil ? ".Machine" : "")
+                let owner = model.surface.typeName
                 let fields = model.authoredConfigurationIdentityFields
                 let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                 let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
@@ -872,7 +872,7 @@ extension ModelExpansion {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
@@ -898,12 +898,32 @@ extension ModelExpansion {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))
             }
         }
         guard conforming else { return extensions }
-        let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
-        return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+        let refinement = ModelSourceCompiler.isParameterlessRefinementTarget(model)
+        let configured = !storage.settings.isEmpty
+        let hasActions = storage.hasActions
+        var roles = ["SwiftTLA.ModelDefinition", "Swift.Hashable", "Swift.Equatable",
+                     hasActions ? "SwiftTLA.PublicDispatchMachine" : "SwiftTLA.GeneratedModelMachine"]
+        if refinement {
+            roles.append("SwiftTLA.ParameterlessGeneratedModel")
+        } else if configured {
+            roles.append("SwiftTLA.ConfiguredGeneratedModel")
+        }
+        if hasActions {
+            roles.append(configured ? "SwiftTLA.ConfiguredActorMachine" : "SwiftTLA.UnconfiguredActorMachine")
+            roles.append("SwiftTLA._PublicActionChecking")
+            if !Gate.ServiceProperty.all(in: model).isEmpty { roles.append("SwiftTLA.ServiceMachine") }
+        }
+        if systemMember, !refinement {
+            roles.append("SwiftTLA.SystemMemberModel")
+            roles.append(configured ? "SwiftTLA.SystemMemberMachine" : "SwiftTLA.UnconfiguredSystemMemberMachine")
+            roles.append("SwiftTLA._HeldFields")
+            if checked.loadsFromStruct { roles.append("SwiftTLA._HeldMachine") }
+        }
+        return [try ExtensionDeclSyntax("extension \(type): \(raw: roles.joined(separator: ", ")) {}")] + extensions
     }
 
     /// The one model protocol (`_LinkedModel`) on a model without members: its inputs are its machine's actions, its
@@ -920,7 +940,7 @@ extension ModelExpansion {
             let field = formal.fields[process.position.index].name
             return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
         } ?? ""
-        let kept = formal.processes.first?.plan?.locals.isEmpty == false ? ", locals: Machine._embeddedLocals" : ""
+        let kept = formal.processes.first?.plan?.locals.isEmpty == false ? ", locals: Self._embeddedLocals" : ""
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let families = checked.processes.contains { $0.family != nil }
         let site = families ? "_turn.site" : "_turn"
@@ -959,16 +979,16 @@ extension ModelExpansion {
         }
         if says { members.append(try capacity.plan(inputs.map { $0.name.unescapedSwift })) }
         members += [
-            "public typealias _Input = Machine.Action",
-            families ? "public typealias _Turn = SwiftTLA._BoundTurn<Machine.Action>"
+            "public typealias _Input = Action",
+            families ? "public typealias _Turn = SwiftTLA._BoundTurn<Action>"
                 : "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "SwiftTLA._NoOutput")",
             "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
-            "public static var _fixedTurns: [_Turn]? { \(families ? "nil" : "Machine._heldTurns") }",
+            "public static var _fixedTurns: [_Turn]? { \(families ? "nil" : "Self._heldTurns") }",
             """
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in \(families ? "Machine._boundTurns(on: self)" : "Machine._heldTurns") { try _visit(_turn) }
+                for _turn in \(families ? "Self._boundTurns(on: self)" : "Self._heldTurns") { try _visit(_turn) }
             }
             """,
             """
@@ -990,7 +1010,7 @@ extension ModelExpansion {
             """,
             """
             public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag)) throws -> \(flag) {
-                try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
             }
             """,
             """
@@ -1000,36 +1020,28 @@ extension ModelExpansion {
             """,
             """
             public mutating func _apply(_ _input: _Input, admitted _admitted: \(flag)) -> \(flag) {
-                Machine._heldApply(_input, on: &self, admitted: _admitted)
-            }
-            """,
-            // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
-            """
-            public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-                _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-            ) throws {
-                try Machine._heldFields(_left, _right, into: &_visitor)
+                Self._heldApply(_input, on: &self, admitted: _admitted)
             }
             """,
             "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(self.structuralIdentity) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName)\(kept))
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(positionName)\(kept))
             }
             """,
             "public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_input) }",
             """
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+                SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
             }
             """,
             """
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-                (try? Machine._systemFormalCall(for: _input).name) ?? "\\(_input)"
+                (try? Self._systemFormalCall(for: _input).name) ?? "\\(_input)"
             }
             """,
-            families ? "public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? { _turn.action }" : """
-            public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+            families ? "public static func _ownedAction(_ _turn: _Turn) -> Action? { _turn.action }" : """
+            public static func _ownedAction(_ _turn: _Turn) -> Action? {
                 switch _turn {
                 \((turnActions + ["default: nil"]).joined(separator: "\n"))
                 }
@@ -1047,8 +1059,8 @@ extension ModelExpansion {
         members.append("""
             public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
                 \(inputs.isEmpty ? "" : """
-                try Machine._visitActionCandidates(model: self) { _candidate in
-                    if Machine._isInput(_candidate) { try _visit(_candidate) }
+                try Self._visitActionCandidates(model: self) { _candidate in
+                    if Self._isInput(_candidate) { try _visit(_candidate) }
                 }
                 """)
             }
@@ -1057,7 +1069,7 @@ extension ModelExpansion {
         members += SwiftBackend.linkedFairness(of: formal, processes: checked.processes, inputs: inputPatterns)
         members += [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
-            "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
+            "public static func _linkedInput(_ _action: Action) -> _Input { _action }"
         ]
         return members + (says ? [
             // Its outputs are what it says: the author names the `@Outputs` enum.

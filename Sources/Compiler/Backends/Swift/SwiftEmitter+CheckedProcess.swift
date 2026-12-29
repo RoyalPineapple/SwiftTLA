@@ -160,7 +160,7 @@ extension SwiftEmitter {
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let answer = try assertionHolds(turn: .init(process: process, index: index), site: site, binding: binding?.binder,
             configurationArguments: configurationArguments)
-        let model = "let _model = state._value"
+        let model = "let _model = state"
         let waiting = waits.joined(separator: ", ")
         guard let binding else {
             return """

@@ -46,7 +46,7 @@ extension SwiftBackend {
         // Recorded actions carry only the receiver's actual member index.
         if let receiver {
             surface.inside(WiredSystemSyntax.ownRole, machine: "OwnAction", index: nil)
-            surface.inside(receiver.handle, machine: receiver.type + ".Machine", index: 0)
+            surface.inside(receiver.handle, machine: receiver.type + ".Subject", index: 0)
         }
         let operations = try zip(inputs, methods).map { input, method -> SwiftEmitter.PublicInput in
             let name = input.name.unescapedSwift
@@ -144,7 +144,7 @@ extension SwiftBackend {
             let role = field.name.unescapedSwift
             guard binding.suppliedRoles[role] != nil else { continue }
             if let receiver, role == receiver.handle {
-                let type = receiver.type + ".Machine.Property"
+                let type = receiver.type + ".Subject.Property"
                 cases.append("case `\(role)`(\(type))")
                 lifted.append("\(type).allCases.map(Property.`\(role)`)")
                 continue

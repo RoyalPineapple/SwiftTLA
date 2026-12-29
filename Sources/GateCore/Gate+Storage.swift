@@ -180,6 +180,7 @@ extension Gate {
         /// The model's processes in reading order.
         package let positions: [Position]
         package let hasMachine: Bool
+        package let hasActions: Bool
 
         package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
             let fields = declaration.memberBlock.members.compactMap(StoredProperty.init)
@@ -192,7 +193,8 @@ extension Gate {
                     field.name.swift == "$effects" ? nil : Name.unescaped(field.name.swift)
                 }
                 settings = model.settings.map { Name.unescaped($0.name.swift) }
-                hasMachine = !model.fields.isEmpty || !model.actions.isEmpty
+                hasActions = !model.actions.isEmpty
+                hasMachine = !model.fields.isEmpty || hasActions
                 return
             }
 
@@ -203,7 +205,8 @@ extension Gate {
             let action = declaration.memberBlock.members.contains { member in
                 member.decl.as(FunctionDeclSyntax.self)?.attributes.has(Vocabulary.action) == true
             }
-            hasMachine = action || !processes.isEmpty || !state.isEmpty
+            hasActions = action || !processes.isEmpty
+            hasMachine = hasActions || !state.isEmpty
                 || checked.header?.output != nil
         }
     }
