@@ -379,14 +379,11 @@ extension ModelExpansion {
             @_documentation(visibility: internal)
             public static let _swiftTLAReduction\(raw: annotation) = \(raw: bindingCall)
             """
-        let symmetry: DeclSyntax = """
+        let bound: DeclSyntax = """
             @_documentation(visibility: internal)
-            public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-                let reduction: SwiftTLA._ModelReduction<Self>? = Self._swiftTLAReduction
-                return reduction?.symmetry
-            }
+            public static var _boundReduction: SwiftTLA._ModelReduction<Self>? { Self._swiftTLAReduction }
             """
-        return [reduction, symmetry, witness]
+        return [reduction, bound, witness]
     }
 
     private static func emitMembers(

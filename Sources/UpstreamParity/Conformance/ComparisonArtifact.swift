@@ -4,8 +4,9 @@ import SwiftTLACheckedModel
 
 extension ComparisonArtifact {
     /// Verify the bytes selected by the native binary before decoding any IR.
-    static func read(_ input: (path: String, digest: String), declaration: String, file: String) throws -> Self {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: input.path)), SHA256.hex(data) == input.digest else {
+    static func read(_ input: (path: String, digest: String), declaration: String, file: String,
+                     root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> Self {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent(input.path)), SHA256.hex(data) == input.digest else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding, path: input.path,
                 expected: input.digest, actual: "missing or changed comparison input",
                 nextSafeAction: "Rebuild the comparison target with SwiftTLAGate.")

@@ -19,7 +19,7 @@ import PackagePlugin
         var arguments: [String] = []
         for dependency in module.dependencies {
             if case .target(let input) = dependency, input.name == "SwiftTLACheckedModel" {
-                arguments.append("--comparison-inputs")
+                arguments += ["--comparison-root", context.package.directoryURL.path]
                 continue
             }
             guard case .target(let target) = dependency, let source = target as? SourceModuleTarget,

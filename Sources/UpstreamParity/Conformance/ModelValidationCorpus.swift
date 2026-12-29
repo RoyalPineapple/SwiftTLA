@@ -69,10 +69,11 @@ package struct CorpusRenderBatch {
     /// The concrete owner selects its own artifact. Scenario selection
     /// specializes that checked model without opening Swift files again.
     private func model(_ owner: Any.Type, declaration: String, file: String) throws -> CheckedModel {
-        guard let input = owner as? any ComparisonInput.Type else {
+        let comparison = (owner as? any CheckableModel.Type)?._comparisonInput ?? (owner as? any AssumptionModel.Type)?._comparisonInput
+        guard let input = comparison else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "compiled comparison input")
         }
-        let artifact = try ComparisonArtifact.read(input._comparisonInput, declaration: declaration, file: file)
+        let artifact = try ComparisonArtifact.read(input, declaration: declaration, file: file, root: root)
         if let native = owner as? any CheckableModel.Type,
            native._swiftTLADeclaration?.digest != artifact.digest {
             throw EvidenceFormatError.invalidField(record: declaration, field: "compiled owner identity")

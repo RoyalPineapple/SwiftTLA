@@ -31,9 +31,9 @@ struct CheckedRegistrationTests {
 
 extension CheckedRegistrationTests {
     @Test func theRefinementAndTargetShareTheSameCheckedInputs() throws {
-        let split = try ComparisonArtifact.read(SplitCounter._comparisonInput, declaration: "SplitCounter",
+        let split = try ComparisonArtifact.read(#require(SplitCounter._comparisonInput), declaration: "SplitCounter",
                                                  file: "SpecificationRefinement/SplitCounter.swift")
-        let atomic = try ComparisonArtifact.read(AtomicCounter._comparisonInput, declaration: "AtomicCounter",
+        let atomic = try ComparisonArtifact.read(#require(AtomicCounter._comparisonInput), declaration: "AtomicCounter",
                                                   file: "SpecificationRefinement/AtomicCounter.swift")
         #expect(split.inputs == atomic.inputs)
         #expect(split.digest != atomic.digest)

@@ -190,7 +190,7 @@ extension Gate.Result.Binding {
                 public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
                 public static var _checkerSubject: Interleaving.Type { Interleaving.self }
                 public nonisolated static var _swiftTLAReduction: SwiftTLA._ModelReduction<Self> { \(parameter).\(role)Reduction }
-                public nonisolated static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? { _swiftTLAReduction.symmetry }
+                public nonisolated static var _boundReduction: SwiftTLA._ModelReduction<Self>? { _swiftTLAReduction }
             }
             """
     }

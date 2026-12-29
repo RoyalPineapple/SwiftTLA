@@ -263,7 +263,7 @@ public protocol CheckableModel: _AuthoredStepAssertions {
     /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the model's values. The macro
     /// sees one declaration, so a model that names a type declared elsewhere gets its facts from here.
     @_documentation(visibility: internal)
-    static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { get }
+    static var _boundReduction: _ModelReduction<Self>? { get }
     /// Why the model has no check of its own: an action takes a value only its holder sends.
     @_documentation(visibility: internal)
     static var _swiftTLASentByHolder: String? { get }
@@ -277,7 +277,9 @@ public typealias _CheckedSubject<Owner: CheckableModel> = Owner._SwiftTLAChecker
 extension CheckableModel {
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
-    public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { nil }
+    public static var _boundReduction: _ModelReduction<Self>? { nil }
+    public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { _boundReduction?.symmetry }
+    package static var _comparisonInput: (path: String, digest: String)? { _boundReduction?.comparison }
     public static var _swiftTLASentByHolder: String? { nil }
 }
 
@@ -289,7 +291,10 @@ public struct _ModelReduction<Owner>: Sendable {
     public let declaration: (name: String, digest: String)
     public let symmetry: ValueSymmetryRecord?
 
-    public init(name: String, digest: String, symmetry: ValueSymmetryRecord?) {
+    package let comparison: (path: String, digest: String)?
+
+    public init(name: String, digest: String, symmetry: ValueSymmetryRecord?, comparison: (path: String, digest: String)? = nil) {
+        self.comparison = comparison
         self.declaration = (name, digest)
         self.symmetry = symmetry
     }

@@ -20,7 +20,7 @@ import SwiftTLAGateCore
 // `--emit-swift <file> --module <name>` emits the bound operations and reduction
 // plans consumed by authored values. Comparison targets also request the checked IR.
 //
-//// The files are meant to be committed. `--check` writes nothing and fails when a committed file
+// The files are meant to be committed. `--check` writes nothing and fails when a committed file
 // differs from what the sources give now, which is what CI runs.
 
 func fail(_ message: String) -> Never {
@@ -36,7 +36,7 @@ var libraryInputs: [(module: String, file: String)] = []
 var values: [String: String] = [:]
 var copies: [String: Int] = [:]
 var bindings: URL?
-var comparisonInputs = false
+var comparisonRoot: URL?
 var module: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
@@ -52,7 +52,9 @@ while !arguments.isEmpty {
     case "--emit-swift":
         guard !arguments.isEmpty else { fail("--emit-swift needs a file") }
         bindings = URL(fileURLWithPath: arguments.removeFirst())
-    case "--comparison-inputs": comparisonInputs = true
+    case "--comparison-root":
+        guard !arguments.isEmpty else { fail("--comparison-root needs the consuming project directory") }
+        comparisonRoot = URL(fileURLWithPath: arguments.removeFirst(), isDirectory: true)
     case "--library-source":
         guard arguments.count >= 2 else { fail("--library-source needs a module and a Swift file") }
         libraryInputs.append((arguments.removeFirst(), arguments.removeFirst()))
@@ -73,7 +75,7 @@ guard let output, !inputs.isEmpty else { fail("usage: swifttla-export [--check] 
 
 // A failed build must never leave the old operation implementations in place.
 let header = "// Generated SwiftTLA operation bindings."
-if comparisonInputs && bindings == nil { fail("--comparison-inputs needs --emit-swift") }
+if comparisonRoot != nil && bindings == nil { fail("--comparison-root needs --emit-swift") }
 if let bindings {
     guard module != nil else { fail("--emit-swift needs --module") }
     if !checkOnly, FileManager.default.fileExists(atPath: bindings.path) {
@@ -161,17 +163,14 @@ if let bindings, let module {
     let owners = result.memberRecords + result.templateRecords
     guard Set(owners.map(\.key)).count == owners.count else { fail("duplicate owner in \(module)") }
     let models = Dictionary(uniqueKeysWithValues: result.declarations.map { ($0.record.key, $0.model) })
-    let reductions = owners.sorted { $0.key < $1.key }.map { owner in
-        let symmetry = models[owner.key].map(symmetryRecord) ?? "nil"
-        return """
-            nonisolated static func resolving(_ signature: \(owner.signature(module: module, parameter: true))) -> Self {
-                Self(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), symmetry: \(symmetry))
-            }
-            """
-    }.joined(separator: "\n")
-    var comparisons: [String] = []
-    if comparisonInputs {
-        comparisons.append("import protocol SwiftTLACheckedModel.ComparisonInput")
+    var comparisons: [String: String] = [:]
+    if let comparisonRoot {
+        // Use the workspace selected by the build tool. It may be outside the
+        // checkout. The consumer resolves only the relative name supplied by this build.
+        let root = comparisonRoot.standardizedFileURL.pathComponents
+        let folder = output.standardizedFileURL.pathComponents
+        let common = zip(root, folder).prefix { $0 == $1 }.count
+        let relative = Array(repeating: "..", count: root.count - common) + folder.dropFirst(common)
         func digest(_ data: Data) -> String {
             SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
@@ -198,15 +197,19 @@ if let bindings, let module {
                     try data.write(to: path, options: .atomic)
                 }
             }
-            comparisons.append("""
-                extension \(owner.name): SwiftTLACheckedModel.ComparisonInput {
-                    package static var _comparisonInput: (path: Swift.String, digest: Swift.String) {
-                        (\(String(reflecting: path.path)), \(String(reflecting: digest(data))))
-                    }
-                }
-                """)
+            let name = (relative + [path.lastPathComponent]).joined(separator: "/")
+            comparisons[owner.key] = ", comparison: (\(String(reflecting: name)), \(String(reflecting: digest(data))))"
         }
     }
+    let reductions = owners.sorted { $0.key < $1.key }.map { owner in
+        let symmetry = models[owner.key].map(symmetryRecord) ?? "nil"
+        let comparison = comparisons[owner.key] ?? ""
+        return """
+            nonisolated static func resolving(_ signature: \(owner.signature(module: module, parameter: true))) -> Self {
+                Self(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), symmetry: \(symmetry)\(comparison))
+            }
+            """
+    }.joined(separator: "\n")
     // A concrete payload or owned receiver is judged by the client target.
     let machines: String
     do {
@@ -237,7 +240,6 @@ if let bindings, let module {
         extension SwiftTLA._ModelReduction {
             \(reductions)
         }
-        \(comparisons.joined(separator: "\n"))
 
         """ + result.publicationDeclarations() + values.joined()
             + (machines.isEmpty ? "" : "\n" + machines + "\n")

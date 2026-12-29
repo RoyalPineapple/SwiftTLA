@@ -30,7 +30,7 @@ trap 'rm -rf "$scratch"' EXIT
 bindings="$scratch/SwiftTLABindings.swift"
 echo '// A library read with the complete target.' > "$scratch/Library.swift"
 check_bindings() {
-    "$exporter" --output "$scratch/fixtures" --module GateRecordFixtures --emit-swift "$bindings" --comparison-inputs \
+    "$exporter" --output "$scratch/fixtures" --module GateRecordFixtures --emit-swift "$bindings" --comparison-root "$scratch" \
         --library-source Supporting "$scratch/Library.swift" \
         "$ROOT/Tests/GateRecordFixtures" "$@"
 }

@@ -125,7 +125,7 @@ public func _checkModel<Owner>(
     }
     // A concrete binding can outlive a separately built receiver or template.
     guard reduction.symmetry != nil else {
-        Issue.record("Rebuild the complete target for \\(model) with SwiftTLAGate before checking it.", sourceLocation: location)
+        Issue.record("Rebuild the complete target for \(model) with SwiftTLAGate before checking it.", sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.

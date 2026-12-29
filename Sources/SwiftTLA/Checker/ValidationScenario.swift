@@ -209,10 +209,14 @@ public func _assumedSetting<Source: TLAValueType, Target: TLAValueType>(_ value:
 public protocol AssumptionModel {
     associatedtype Configuration: Sendable = EmptyModelConfiguration
     @_documentation(visibility: internal)
-    static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { get }
+    static var _boundReduction: _ModelReduction<Self>? { get }
     /// The Swift names of the model's `@Assumption` properties, in declaration order.
     @_documentation(visibility: internal)
     static var _assumptionNames: [String] { get }
+}
+
+extension AssumptionModel {
+    package static var _comparisonInput: (path: String, digest: String)? { _boundReduction?.comparison }
 }
 
 /// The product result for a configured module with no state machine.

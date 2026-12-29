@@ -78,12 +78,14 @@ struct CheckedComparisonTests {
     }
 
     @Test func onlyTheArtifactPairedWithThisOwnerCanDriveComparison() throws {
-        let input = ActionReferencesModel._comparisonInput
+        let input = try #require(ActionReferencesModel._comparisonInput)
+        #expect(!input.path.hasPrefix("/"))
         let bytes = try Data(contentsOf: URL(fileURLWithPath: input.path))
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
         func read(_ name: String = "ActionReferencesModel", fileName: String = "ActionReferencesModel") throws -> ComparisonArtifact {
-            try ComparisonArtifact.read((file.path, input.digest), declaration: name, file: "ValidationModels/\(fileName).swift")
+            try ComparisonArtifact.read((file.lastPathComponent, input.digest), declaration: name,
+                                        file: "ValidationModels/\(fileName).swift", root: file.deletingLastPathComponent())
         }
         try bytes.write(to: file)
         let checked = try read()
@@ -97,7 +99,7 @@ struct CheckedComparisonTests {
                 #expect(error.code == .unknownReference)
             }
         }
-        let other = try Data(contentsOf: URL(fileURLWithPath: StringLiteralModel._comparisonInput.path))
+        let other = try Data(contentsOf: URL(fileURLWithPath: #require(StringLiteralModel._comparisonInput).path))
         for replacement: Data? in [bytes + Data([32]), other, nil] {
             if let replacement {
                 try replacement.write(to: file)
