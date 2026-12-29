@@ -236,6 +236,7 @@ protocol AliasedSites: SystemSpecification where Configuration == EmptyModelConf
 
 extension AliasedSites {
     static func _sends(_: Action) -> LinkSlots { .none }
+    static func _networkSends(_: _OwnedTurn) -> LinkSlots { .none }
     static var name: String { "TwinSites" }
     static var members: [SystemMember<Self>] {
         ["left", "right"].map { role in

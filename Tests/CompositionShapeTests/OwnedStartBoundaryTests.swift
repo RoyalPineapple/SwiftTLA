@@ -9,6 +9,7 @@ private protocol ManualRoot: SystemSpecification where Configuration == EmptyMod
 
 private extension ManualRoot {
     static func _sends(_: Action) -> LinkSlots { .none }
+    static func _networkSends(_: _OwnedTurn) -> LinkSlots { .none }
     static var name: String { "MissingOwnedStart" }
     static var members: [SystemMember<Self>] {
         [SystemMember(LampShelf.Subject.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]

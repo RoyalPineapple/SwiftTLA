@@ -7,9 +7,8 @@ import Testing
 /// state for state and edge for edge. A shape with a gap must still fail in the listed way, so a fix that closes a gap
 /// fails this test until the gap is removed from scripts/composition-shapes.py.
 enum Gap: Sendable {
-    /// The system machine does not run copies that hold members of their own: it refuses to build them
-    /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
-    case copiesThatHoldMembers
+    /// The owner cannot yet route a return to a suspended process in one of its owned copies.
+    case awaitingOwnedCopy
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -19,6 +18,7 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
     let graph: @Sendable ([String: Int]?) throws -> ShapeGraph
+    let check: @Sendable (Set<String>) throws -> Void
     /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
     /// check's own graph (`RunsStayInCheckTests`).
     let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
@@ -49,27 +49,23 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
                                                       requireTerminal: name.hasPrefix("AW_"))
         }
         graph = { copies in
-            typealias M = SystemMachine<Spec>
             let graph = try explore(copies, completion: name.hasPrefix("AW_")).graph
-            var index: [M.Snapshot: Int] = [:]
-            var states: [[String]] = []
-            func node(_ snapshot: M.Snapshot) throws -> Int {
-                if let known = index[snapshot] { return known }
-                index[snapshot] = states.count
-                states.append(ShapeGraph.observe(swift: try graph.formalProjection(of: snapshot)))
-                return states.count - 1
-            }
-            var edges: [(Int, Int)] = []
-            var starts: Set<Int> = []
-            for start in graph.initialStates { starts.insert(try node(start)) }
-            for (source, targets) in graph.transitions {
-                let from = try node(source)
-                for edge in targets { edges.append((from, try node(edge.target))) }
-            }
+            return try ShapeGraph(checking: graph)
+        }
+        check = { held in
+            let report = try explore(copies, completion: name.hasPrefix("AW_")).graph
+            let found = try ShapeGraph(checking: report)
+            let expected = try ShapeGraph(held: held)
+            #expect(found.isIsomorphic(to: expected), """
+                \(name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
+                TLC \(expected.states.count) states, \(expected.edgeCount) edges
+                """)
             if name == "WL_OC_PNS" || name == "WL_OC_POS" {
-                try checkQueuedCopy(graph, observed: { states[try #require(index[$0])] })
+                try checkQueuedCopy(report, observed: { ShapeGraph.observe(swift: try report.formalProjection(of: $0)) })
             }
-            return ShapeGraph(states: states, starts: starts, edges: edges)
+            let labelled = try StrictShapeGraph(report)
+            let oracle = try StrictShapeGraph(held: held, detail: .contents)
+            #expect(labelled.mismatch(with: oracle) == nil, "\(name)")
         }
     }
 }
@@ -101,25 +97,41 @@ struct CompositionShapeTests {
         }
         refused(T_OC_PNA.Subject.self, "ms")
         refused(T_OC_POA.Subject.self, "ms")
+        refused(T_OC_PLA.Subject.self, "ms")
         refused(WO_OC_PNA.Subject.self, "p.ms")
         refused(WO_OC_POA.Subject.self, "p.ms")
+        refused(WO_OC_PLA.Subject.self, "p.ms")
         refused(WL_OC_PNA.Subject.self, "p.ms")
         refused(WL_OC_POA.Subject.self, "p.ms")
+        refused(WL_OC_PLA.Subject.self, "p.ms")
     }
 
-    @Test func anEmptyOwnedDictionaryChecksTheTypeOfFutureCopies() throws {
-        let refusal = SystemMachineError.copiesNotBuilt("ms", "copies that hold members of their own")
-        #expect(throws: refusal) { _ = try T_OC_NON.Subject.initialMachines(copies: ["ms": 1]) }
-        // A linked child has its own runner, even when the holder supplies another link.
-        #expect(throws: refusal) { _ = try T_OC_NLN.Subject.initialMachines(copies: ["ms": 1]) }
-        #expect(throws: refusal) { _ = try T_OC_NLS.Subject.initialMachines(copies: ["ms": 1]) }
+    @Test func processFamilyInsideAnInsertedCopyHasSeparateTurnSites() throws {
+        let start = try #require(try FamilyShelfCopies.Subject.initialMachines(copies: ["shelves": 1]).first)
+        let id = MemberID<OwnedFamilyShelf>(number: 1)
+        let inserted = try #require(try start.successors(for: .add(id: id)).first)
+        let steps = try inserted.successors()
+        #expect(steps.map(\.action) == [
+            ._inside_shelves(id, ._inside_family(.record(process: false))),
+            ._inside_shelves(id, ._inside_family(.record(process: true))),
+        ])
+        let orders = try steps.map { try $0.machine._liveState.shelves[id]?.family.order }
+        #expect(orders == [[false], [true]])
+    }
 
-        let nested = SystemMachineError.copiesNotBuilt("shelves", "copies that hold members of their own")
-        #expect(throws: nested) { _ = try FamilyShelfCopies.Subject.initialMachines(copies: ["shelves": 1]) }
-
+    @Test func aSupportedEmptyPopulationStartsEmpty() throws {
         let starts = try DynamicFamilyDesk.Subject.initialMachines(copies: ["workers": 1])
         let empty = try #require(starts.first)
         #expect(try empty._liveState.workers.isEmpty)
+    }
+
+    @Test func reopeningACopyRetiresBothQueues() async throws {
+        let shape = CompiledShape(T_LC_Reopen.Subject.self, "T_LC_Reopen", copies: ["ms": 2])
+        let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/LinkedCopies/T_LC_Reopen.graph")
+        let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+        try shape.check(Set(held))
+        let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .machineActor)
+        #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty && verdict.steps > 0, "\(verdict)")
     }
 
     @Test(arguments: compiledShapes.filter { $0.name.hasPrefix("AW_") })
@@ -133,24 +145,15 @@ struct CompositionShapeTests {
     }
 
     private func compare(_ shape: CompiledShape) throws {
-        let held = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))
+        let held = try ShapeFiles.golden(shape.name)
         switch shape.gap {
         case nil:
             let expected = try #require(held, "no TLC graph for \(shape.name): the gate refuses it, so it has a gap")
-            let found = try shape.graph(shape.copies)
-            #expect(found.isIsomorphic(to: expected), """
-                \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
-                TLC \(expected.states.count) states, \(expected.edgeCount) edges
-                only Swift \(Set(found.states.map { $0.joined(separator: " ") }).subtracting(expected.states.map { $0.joined(separator: " ") }).sorted().prefix(3))
-                only TLC \(Set(expected.states.map { $0.joined(separator: " ") }).subtracting(found.states.map { $0.joined(separator: " ") }).sorted().prefix(3))
-                """)
-        case .copiesThatHoldMembers:
-            do {
-                _ = try shape.graph(shape.copies)
-                Issue.record("\(shape.name) now builds its copies: remove its gap")
-            } catch {
-                #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
-            }
+            try shape.check(expected)
+        case .awaitingOwnedCopy:
+            let refusal = SystemMachineError.copiesNotBuilt("ms",
+                "owned copies whose process awaits an answer on a link their holder gives them")
+            #expect(throws: refusal) { _ = try shape.graph(shape.copies) }
         }
     }
 }

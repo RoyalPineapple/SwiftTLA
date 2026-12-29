@@ -229,26 +229,8 @@ def shapes():
 
 # Why a shape does not work yet. Each gap names the cause; see shapes.json.
 def gap(s):
-    member = s["p"] + s["i"] + s["k"]
-    if s["count"] == "C":
-        # Owned copies whose process awaits an answer on a link their holder gives them stay refused too: their holder
-        # would take an input before the copy's call is made (WL_OC_PNA gave 59 states, TLC 58).
-        # A supplied send-only link is supported when the copy has no linked child.
-        if s["mark"] == "O" and member not in ("NNN", "PNN", "NNS", "NOS", "PNS", "POS"):
-            return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
-        if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
-            return "copiesThatHoldMembers"
-    return None
-
-# An owned copy that holds or needs a link has no composer view. For an unwrapped holder
-# that supplies the link, the top itself is missing the view. Otherwise a member is missing it.
-def composer_gap(s):
-    if s["mark"] != "O" or s["count"] != "C":
-        return None
-    if s["k"] != "N":
-        return "notComposable" if s["kind"] == "T" else "memberNotComposable"
-    if s["i"] == "L":
-        return "memberNotComposable"
+    if s["count"] == "C" and s["mark"] == "O" and s["k"] == "A":
+        return "awaitingOwnedCopy"
     return None
 
 def copies_key(s):
@@ -297,18 +279,6 @@ def main():
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
-    lines += ["]", "", "/// Every shape whose Swift compiles, as the new checker (the composer) explores it, with no system machine.",
-              "let composedShapes: [ComposedCase] = ["]
-    for s, e in zip(all_shapes, manifest):
-        n = e["name"]
-        g = composer_gap(s)
-        if e["copies"]:
-            # Copies are named by ids from a pool of two, as the TLC graphs' `#check(copies:)` bound has them.
-            inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Subject.Action.add(id: $0) }}'
-        else:
-            inputs = "[]" if n.startswith("AW_") else f"[{n}.Subject.Action.ring]"
-        gap_arg = f", gap: .{g}" if g else ""
-        lines.append(f'    .init("{n}"{gap_arg}) {{ ({n}(), {inputs}) }},')
     lines += ["]", ""]
     open(os.path.join(OUT, "ShapeCatalog.swift"), "w").write("\n".join(lines))
     with open(os.path.join(OUT, "shapes.json"), "w") as f:

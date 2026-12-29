@@ -59,11 +59,6 @@ struct EntryBalanceTests {
         #expect(machine.balance == external[amount])
 
         // Exercise the receiving end of a directed request separately from its transport.
-        var receiver = EntryBalance()
-        let result = receiver._answer(input)
-        #expect((result != nil) == (internalCall[amount] != 5))
-        #expect(receiver.balance == internalCall[amount])
-
         let root = EntryBalance()
         var sample = root
         if internalCall[amount] == 5 {

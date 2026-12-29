@@ -4,8 +4,8 @@ import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
 
-/// TLC's graph of each linked-copies case in Tests/Fixtures/LinkedCopies (read with the shapes' M_NNN) is the graph
-/// held beside it, which the composer is held to in Tests/LinkedCompositionTests. With COMPOSITION_SHAPES_RECORD=1 the
+/// TLC's graph of each linked-copies case in Tests/CompositionShapeTests (read with the shapes' M_NNN) is the graph
+/// in Tests/Fixtures/LinkedCopies, compared with the checked subject. With COMPOSITION_SHAPES_RECORD=1 the
 /// test writes the graphs instead.
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
 struct LinkedCopiesTLCTests {
@@ -17,7 +17,7 @@ struct LinkedCopiesTLCTests {
             (url.path, try String(contentsOf: url, encoding: .utf8))
         }
         let sources = [
-            try read(Self.cases.appendingPathComponent(name + ".swift")),
+            try read(CompositionShapeTLCTests.tests.appendingPathComponent("CompositionShapeTests/\(name).swift")),
             try read(CompositionShapeTLCTests.shapes.appendingPathComponent("M_NNN.swift")),
             try read(CompositionShapeTLCTests.shapes.appendingPathComponent("Common.swift")),
         ]

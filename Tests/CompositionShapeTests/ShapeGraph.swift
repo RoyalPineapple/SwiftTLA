@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 
 /// A state graph in a form both TLC's export and the Swift checker can be written in, so the two can be compared
 /// although they name the same value differently (`p.m.rung` in the export is `pMRung` in Swift, a queue is a
@@ -74,6 +74,20 @@ struct ShapeGraph: Equatable {
     }
 
     // MARK: The Swift checker's graph
+
+    init<M: StateMachine>(checking graph: ReachabilityGraph<M>) throws {
+        let states = graph.states
+        let observations = try states.map { Self.observe(swift: try graph.formalProjection(of: $0)) }
+        let indices = Dictionary(uniqueKeysWithValues: states.enumerated().map { ($1, $0) })
+        var edges: [(Int, Int)] = []
+        try graph.forEachEdge { from, _, to in
+            guard let source = indices[from], let target = indices[to] else {
+                throw Unfinished(description: "Edge outside the retained graph")
+            }
+            edges.append((source, target))
+        }
+        self.init(states: observations, starts: Set(states.indices.filter { graph.initialStates.contains(states[$0]) }), edges: edges)
+    }
 
     static func observe(swift projection: TLAStateProjection) -> [String] {
         var found: [String] = []
