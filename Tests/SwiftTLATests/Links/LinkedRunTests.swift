@@ -88,10 +88,11 @@ struct LinkedRunTests {
         #expect(decoded == [sent])
         #expect(accepted == [[2, 5]])
 
-        let receiver = DenseBudgetService()
-        #expect(try !receiver.isEnabled(.inspect(sample: 0)))
-        #expect(try receiver.isEnabled(.inspect(sample: 600)))
-        #expect(try !receiver.isEnabled(.inspect(sample: 601)))
+        let offered = try DenseBudgetService().actionCandidates()
+        #expect(offered.count == 600)
+        #expect(!offered.contains(.inspect(sample: 0)))
+        #expect(offered.contains(.inspect(sample: 600)))
+        #expect(!offered.contains(.inspect(sample: 601)))
     }
 
     @Test("Installing an inserted copy keeps its supplied value without evaluating the trapping default")
