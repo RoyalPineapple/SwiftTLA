@@ -1471,132 +1471,52 @@ package struct ValueNumbering {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .nextRoot = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .startWalk = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .descend = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .leave = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 5:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .numberNode = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 6:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .price = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .nextRoot = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .startWalk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .descend = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .leave = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 5:
-                return try _liveTurnOutcomesByMember({
-                        if case .numberNode = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 6:
-                return try _liveTurnOutcomesByMember({
-                        if case .price = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
                     })
             default:
                 return []
@@ -2610,7 +2530,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("ca9330a7266ee9ed941949d195915e4317fc9f61e5c7c7472f4bb5e9dc464cea", _build, [])
+        return ("2ef97a9315adcf5e2d297fe9186b3ef9f894c5750b3013172098323ba8d8d12d", _build, [])
     }
 
     @_documentation(visibility: internal)

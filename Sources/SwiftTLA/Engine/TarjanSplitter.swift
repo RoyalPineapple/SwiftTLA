@@ -1210,92 +1210,36 @@ struct TarjanSplitter {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .takeRequest = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .startWalk = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .walk = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .answer = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .takeRequest = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .startWalk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .walk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .answer = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             default:
                 return []
@@ -2240,7 +2184,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("c45b1f2ce7b756dad16780b5c7e87c950a42d25d8fce3c0ad91c8e3cd2215707", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c5a3f9de96c3a7e9be840acfbf4de2fc48a84333773abc7bd3be32c7553afc75", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

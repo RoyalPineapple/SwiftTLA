@@ -1330,92 +1330,36 @@ package struct VisibleSymbols {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .nextModule = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .nextSymbol = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .qualify = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .insert = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .nextModule = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .nextSymbol = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .qualify = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .insert = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
                     })
             default:
                 return []
@@ -2258,7 +2202,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("4a6f35bbd06c394991d6a435d3a097667bd2049919f6bdaa83bfd0627cbb4e79", _build, [])
+        return ("49dfa58dd3699e6a860fa472822d8d94f9023b69c82aea6646e32b839133652b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1198,92 +1198,36 @@ struct BipartiteMatching {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .nextLeft = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .scan = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .foundPath = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .augment = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .nextLeft = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .scan = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .foundPath = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .augment = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
                     })
             default:
                 return []
@@ -2106,7 +2050,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("b5c0a1be27619ab8786a4bf907f12ecf3bbefc6b78d243d6a4d4addd3d3af0e5", _build, [])
+        return ("2231196b804d0ef2824428c70ad2378ea7216427a8e5f9a128a871ad1cd075f5", _build, [])
     }
 
     @_documentation(visibility: internal)

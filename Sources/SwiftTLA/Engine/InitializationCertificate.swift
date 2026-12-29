@@ -1114,92 +1114,36 @@ package struct InitializationCertificate {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .nextToAdmit = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .admit = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .cover = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .certify = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .nextToAdmit = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .admit = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .cover = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .certify = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
                     })
             default:
                 return []
@@ -1989,7 +1933,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b08b8fb8e80f46b833759aed754e4a37cc99fd79c46b376f2ed574d4ffd559ec", _build, [])
+        return ("03810db0b959d789b75ff0f1451169099d44f48ff940ad92db9d3af004912e3b", _build, [])
     }
 
     @_documentation(visibility: internal)

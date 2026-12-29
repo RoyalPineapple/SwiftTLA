@@ -476,7 +476,7 @@ package struct LinkedPartition {
             guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
                 return nil
             }
-            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Signature: SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [LinkedPartition.Signature: SwiftTLA.TLAValue.IntegerLiteralType].self) else {
                 return nil
             }
             guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Location.self) else {
@@ -984,18 +984,18 @@ package struct LinkedPartition {
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalValue1(_ value: Continuation) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue1(_ value: LinkedPartition.Continuation) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.record(TLARecord([.init("label", SwiftTLA._nativeFormalInt(value.`label`)), .init("block", SwiftTLA._nativeFormalInt(value.`block`))]))
         }
-        private static func _nativeFormalValue2(_ value: Set<Continuation>) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue2(_ value: Set<LinkedPartition.Continuation>) throws -> SwiftTLA.TLAValue {
             return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
                 try LinkedPartition.Machine._nativeFormalValue1(element)
             }
         }
-        private static func _nativeFormalValue3(_ value: Signature) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue3(_ value: LinkedPartition.Signature) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.record(TLARecord([.init("block", SwiftTLA._nativeFormalInt(value.`block`)), .init("successors", try LinkedPartition.Machine._nativeFormalValue2(value.`successors`))]))
         }
-        private static func _nativeFormalValue4(_ value: [Signature: SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue4(_ value: [LinkedPartition.Signature: SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.function(try value.reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
                 let key = try LinkedPartition.Machine._nativeFormalValue3(entry.key)
                 let value = SwiftTLA._nativeFormalInt(entry.value)
@@ -1037,7 +1037,7 @@ package struct LinkedPartition {
         }
         private static let _nativeFormalRecord12: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["block", "successors"])
         private static let _nativeFormalRecord13: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["label", "block"])
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Continuation, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: LinkedPartition.Continuation, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.record(LinkedPartition.Machine._nativeFormalRecord13) { ordinal, child in
                 switch ordinal {
                 case 0:
@@ -1049,10 +1049,10 @@ package struct LinkedPartition {
                 }
             }
         }
-        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<Continuation>, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<LinkedPartition.Continuation>, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.members(value, LinkedPartition.Machine._nativeFormalVisit14)
         }
-        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Signature, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: LinkedPartition.Signature, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.record(LinkedPartition.Machine._nativeFormalRecord12) { ordinal, child in
                 switch ordinal {
                 case 0:
@@ -1064,7 +1064,7 @@ package struct LinkedPartition {
                 }
             }
         }
-        private static func _nativeFormalVisit17<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Signature: SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit17<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [LinkedPartition.Signature: SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.function(value, key: LinkedPartition.Machine._nativeFormalVisit16, value: LinkedPartition.Machine._nativeFormalVisit6)
         }
         /// The checker supplies a lazy projection. Live calls supply the actual value.
@@ -1341,7 +1341,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("d1ef1305086e083d535beae196170e70bb8f928a61d6759df60b35a84b3cb480", _build, [])
+        return ("3f54bcd0abc8b2c86ffed4481c94887c3ed28467f6dc92e5abf9ceb3c9fcdebc", _build, [])
     }
 
     @_documentation(visibility: internal)

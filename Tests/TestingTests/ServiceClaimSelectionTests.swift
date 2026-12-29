@@ -3,6 +3,17 @@ import SwiftTLATesting
 import Testing
 
 struct ServiceClaimSelectionTests {
+    @Test("Scheduling never probes a held service site to count bindings")
+    func heldTurnIsNotEvaluated() throws {
+        var machine = ReplyProbe()
+        var run = MachineRun<ReplyProbe>(holding: [1])
+        let waiting = try run.take(&machine)
+        #expect(waiting == nil)
+        #expect(run.taken == 0)
+        run.held.remove(1)
+        #expect(throws: ReplyProbe.Fault.replayed) { try run.take(&machine) }
+    }
+
     @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")
     func reportsOnlySelectedTemporalClaims() throws {
         let machine = ReplyProbe()
@@ -25,7 +36,7 @@ struct ServiceClaimSelectionTests {
 private struct ReplyProbe: ServiceMachine {
     enum Property: String, CaseIterable, Sendable { case safe, startsHere, steady, unselected }
     enum Action: Hashable, Sendable { case answer }
-    enum Fault: Error { case unselected, replayed }
+    enum Fault: Error, Equatable { case unselected, replayed }
 
     let bindings = Locked(0)
     let entries = Locked(0)

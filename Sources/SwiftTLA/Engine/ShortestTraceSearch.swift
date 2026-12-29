@@ -1463,112 +1463,44 @@ package struct ShortestTraceSearch {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .admit = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .take = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .scan = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .startTrace = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
                     })
             case 5:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .extendTrace = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .admit = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .take = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .scan = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .startTrace = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 5:
-                return try _liveTurnOutcomesByMember({
-                        if case .extendTrace = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
                     })
             default:
                 return []
@@ -2619,7 +2551,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("05cfcf4fb9f0ab872867eae5120441ba325edff64bd658f5d62a64fb4b5680b4", _build, [])
+        return ("3d2dade0c938cb200116b8aff16300ebc3eef863d3feb1f6e9c7394427d26e70", _build, [])
     }
 
     @_documentation(visibility: internal)

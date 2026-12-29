@@ -681,22 +681,21 @@ extension SwiftEmitter {
         // One inside step for each turn of each process, in the order of its turns, as a system numbers a member's.
         let turns = model.insideTurnActions
         let insideCases = turns.enumerated().map { index, action in
-            "case \(index + 1): return try _liveTurnOutcomes({ if case .\(action.swiftIdentifier) = $0 { true } else { false } }, "
-                + "requests: { next in \(requests) })"
+            "case \(index + 1): return try _liveTurnOutcomes(actionCandidates().filter { "
+                + "if case .\(action.swiftIdentifier) = $0 { true } else { false } })"
         }
-        // Each member of a process population takes its turns as inside steps of its own, so that the runtime's round
-        // robin reaches every member. A machine with no process keeps the library's default.
         let memberCases = turns.enumerated().map { index, action in
-            "case \(index + 1): return try _liveTurnOutcomesByMember({ if case .\(action.swiftIdentifier) = $0 { true } "
-                + "else { false } }, requests: { next in \(requests) })"
+            "if case .\(action.swiftIdentifier) = candidate { sites[\(index)].append(candidate) }"
         }
-        let members = turns.isEmpty ? "" : """
+        let members = !authoredProcesses.contains(where: { $0.family != nil }) ? "" : """
             @_documentation(visibility: internal)
-            public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-                -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-                switch number {
-                \(memberCases.joined(separator: "\n"))
-                default: return []
+            public func _liveSites() throws -> [(number: Swift.Int, binding: Action?)] {
+                var sites = Swift.Array(repeating: [Action](), count: \(turns.count))
+                for candidate in try actionCandidates() {
+                    \(memberCases.joined(separator: "\n"))
+                }
+                return sites.enumerated().flatMap { index, bindings in
+                    bindings.map { (index + 1, $0) }
                 }
             }
             """

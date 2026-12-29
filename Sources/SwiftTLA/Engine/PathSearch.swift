@@ -1481,92 +1481,36 @@ struct PathSearch {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .start = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .take = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .scan = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .write = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .start = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .take = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .scan = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .write = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             default:
                 return []
@@ -2955,7 +2899,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("25de6283e53115778e3ca4bf4e6a56e0f008afd2dcdeed92fed5e9ce8c430122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("455c526b9ff29956bec3c0990e11c97bb48308b425deaa2f735b2492c47344fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -885,32 +885,12 @@ package struct InsideRun {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .advance = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .advance = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
                     })
             default:
                 return []
@@ -1541,7 +1521,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("db4f7d56d44d9cdabb02d9d663905410fc39209903a49d9f4fe684560a478c70", _build, [])
+        return ("c0c2c253dac59a1e2cfa1249725c2b733e5defee0c0e16c22372715508b63033", _build, [])
     }
 
     @_documentation(visibility: internal)

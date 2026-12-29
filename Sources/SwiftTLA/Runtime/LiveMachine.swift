@@ -57,10 +57,10 @@ public protocol LiveMachine: StateMachine {
     /// The outcomes of the inside step `number`: none when it cannot run.
     @_documentation(visibility: internal)
     func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
-    /// The outcomes of the inside step `number`, one list for each member of the process population whose turn it is,
-    /// in a fixed order: an empty list for a member that cannot run. Each member's turn is an inside step of its own.
+    /// A process population has a scheduled position for each binding, even
+    /// when that member is disabled. Listing positions never runs a step.
     @_documentation(visibility: internal)
-    func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]]
+    func _liveSites() throws -> [(number: Int, binding: Action?)]
     /// Takes the inside step `number` in place when the compiler lets it run so: true when it moved, false when it cannot
     /// run here or it stuttered, changing nothing and saying nothing (the machine is unchanged either way), nil when the step runs on a copy, through `_liveInsideOutcomes`. A step that
     /// runs in place makes no request.
@@ -96,14 +96,12 @@ struct MachineRun<Machine: LiveMachine> {
     typealias Outcome = (machine: Machine, requests: [TransitionEffectObservation])
 
     /// The scheduler's order: every inside step once, the one that ran longest ago first. A process population has
-    /// one inside step for each turn of each member, in the order of `_liveMemberOutcomes`.
+    /// one inside step for each turn of each member, in binding order.
     fileprivate(set) var order: [Int]
     /// The inside steps the run has taken.
     fileprivate(set) var taken = 0
     /// The inside steps this run leaves alone: for an inbox run, the deferred deliveries.
     var held: Set<Int>
-    /// For each inside step, how many members its population has, once asked, when that cannot change in a run.
-    private var populationCounts: [Int]?
     /// Where the run's random picks come from. Nil: a step with several outcomes throws
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
@@ -124,20 +122,6 @@ struct MachineRun<Machine: LiveMachine> {
         self.picker = picker
         self.services = services
         self.guarded = guarded
-    }
-
-    /// The outcomes of the inside step `number`, one list for each member, without the turns that are no step
-    /// (`SystemScheduling.isMove`): a turn that waits with `.pending` changes nothing and says nothing. A turn that
-    /// read a service's answer has heard from outside, and taking it uses the answer up, so it is a step.
-    static func moves(of machine: Machine, step number: Int) throws -> [[Outcome]] {
-        let before = machine.snapshot
-        let members = try machine._liveMemberOutcomes(number)
-        let heard = ServiceCalls.current?.readAnswer(number) ?? false
-        return members.map { outcomes in
-            outcomes.filter {
-                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
-            }
-        }
     }
 
     /// How many inside steps `machine` has now: a system with copies numbers its steps in each state.
@@ -178,76 +162,40 @@ struct MachineRun<Machine: LiveMachine> {
     /// in place runs on `machine` (`LiveMachine._liveTakeInPlace`); any other is computed on a copy, and the caller
     /// stores the machine after it.
     mutating func take(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
-        // A service call's step reads its reply from the run's service calls, and asks for one when none is here.
-        try ServiceCalls.$current.withValue(services) { try takeAnswering(&machine) }
-    }
-
-    private mutating func takeAnswering(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
-        var (populations, asked) = try populations(of: machine)
-        let count = populations.reduce(0, +)
-        if order.count != count { order = SystemScheduling.firstOrder(count: count) }
-        // Each position of `order` is one member of one inside step's population, in the order of
-        // `_liveMemberOutcomes`. Every wire is weakly fair: the running model takes the steps round robin.
-        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
-            var (number, member) = (0, position - 1)
-            while member >= populations[number] {
-                member -= populations[number]
-                number += 1
-            }
-            guard !held.contains(number + 1) else { continue }
-            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
-                services.reading(number + 1)
+        try ServiceCalls.$current.withValue(services) {
+            let sites = try machine._liveSites()
+            if order.count != sites.count { order = SystemScheduling.firstOrder(count: sites.count) }
+            let admitted = SystemScheduling.continuesRun(taken: taken, guarded: guarded)
+            for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
+                let (number, binding) = sites[position - 1]
+                guard !held.contains(number) else { continue }
+                services.reading(number)
                 let read = services.answersRead
-                // A turn that read a service's answer is a step even when it changes nothing (`moves`).
-                switch try machine._liveTakeInPlace(number + 1).map({ $0 || services.answersRead > read }) {
-                case true?:
-                    services.taken(number + 1)
-                    order = SystemScheduling.afterRunning(position, in: order)
-                    taken += 1
-                    return (number: position, taken: .inPlace)
-                case _?:
-                    continue
-                case nil:
-                    break
+                let result: Taken
+                if binding == nil, admitted, let ran = try machine._liveTakeInPlace(number) {
+                    guard ran || services.answersRead > read else { continue }
+                    result = .inPlace
+                } else {
+                    let before = machine.snapshot
+                    let outcomes = try Self.live(picking: nil) {
+                        if let binding { return try machine._liveTurnOutcomes([binding]) }
+                        return try machine._liveInsideOutcomes(number)
+                    }
+                    let heard = services.answersRead > read
+                    let moves = outcomes.filter {
+                        SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
+                    }
+                    guard !moves.isEmpty else { continue }
+                    guard admitted else { throw MachineRunError.stillRunning(steps: taken) }
+                    result = .copy(try Self.pick(moves, using: picker))
                 }
+                services.taken(number)
+                order = SystemScheduling.afterRunning(position, in: order)
+                taken += 1
+                return (number: position, taken: result)
             }
-            services.reading(number + 1)
-            // Every outcome is asked for, with no random pick, so the pick is made among the turns that are steps:
-            // a pick that is no step would end the run where another pick goes on.
-            if asked[number] == nil {
-                asked[number] = try Self.live(picking: nil) { try Self.moves(of: machine, step: number + 1) }
-            }
-            // `moves` keeps only the turns that are steps: the check sees no move in the others either.
-            let outcomes = asked[number]?[member] ?? []
-            guard !outcomes.isEmpty else { continue }
-            guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
-                throw MachineRunError.stillRunning(steps: taken)
-            }
-            let outcome = try Self.pick(outcomes, using: picker)
-            services.taken(number + 1)
-            order = SystemScheduling.afterRunning(position, in: order)
-            taken += 1
-            return (number: position, taken: .copy(outcome))
+            return nil
         }
-        return nil
-    }
-
-    /// For each inside step, how many members its population has (one for a step that is not a process population),
-    /// and the outcomes asked to count them. The members of a population are those of the machine's configuration,
-    /// so once counted they stand for the run, unless the machine is a system whose copies change its steps.
-    private mutating func populations(of machine: Machine) throws -> ([Int], [Int: [[Outcome]]]) {
-        if let known = populationCounts { return (known, [:]) }
-        let system = machine as? any ScheduledSystem
-        let fixed = system.map { type(of: $0).hasFixedShape } ?? true
-        let count = Self.insideStepCount(of: machine)
-        var asked: [Int: [[Outcome]]] = [:]
-        for number in 0..<count {
-            services.reading(number + 1)
-            asked[number] = try Self.live(picking: nil) { try Self.moves(of: machine, step: number + 1) }
-        }
-        let counts = (0..<count).map { asked[$0]?.count ?? 0 }
-        if fixed { populationCounts = counts }
-        return (counts, asked)
     }
 
     /// The one run loop every way of running a model shares: the machine's `send`, a session's `send` and
@@ -378,8 +326,8 @@ extension LiveMachine {
 
     /// A machine with no process population: each inside step is one member's.
     @_documentation(visibility: internal)
-    public func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]] {
-        [try _liveInsideOutcomes(number)]
+    public func _liveSites() throws -> [(number: Int, binding: Action?)] {
+        (1..<(MachineRun<Self>.insideStepCount(of: self) + 1)).map { ($0, nil) }
     }
 
     /// Takes the input `action`, then the inside steps the model picks until none can run, and returns the outputs
@@ -427,31 +375,22 @@ extension LiveMachine {
 }
 
 extension StateMachine {
-    /// The outcomes of one turn of the model's process: each step of each candidate that `isTurn` selects, with the
-    /// requests `requests` reads from the machine after it. Equal outcomes count once.
+    /// Distinct results are the live picker's domain. The checker receives
+    /// every physical occurrence through the same producer.
     @_documentation(visibility: internal)
-    public func _liveTurnOutcomes(_ isTurn: (Action) -> Bool, requests: (Self) throws -> [TransitionEffectObservation])
-        throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
+    public func _liveTurnOutcomes(_ candidates: [Action]) throws
+        -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var seen: Set<Snapshot> = []
         var outcomes: [(machine: Self, requests: [TransitionEffectObservation])] = []
-        for candidate in try actionCandidates() where isTurn(candidate) {
-            _ = try visitSuccessors(for: candidate) { next in
-                if seen.insert(next.snapshot).inserted { outcomes.append((machine: next, requests: try requests(next))) }
+        for action in candidates {
+            try visitOutcomes(for: action) { event in
+                if case .step(let step) = event, seen.insert(step.successor.snapshot).inserted {
+                    outcomes.append((step.successor, step.outputs))
+                }
                 return true
             }
         }
         return outcomes
-    }
-
-    /// The outcomes of one turn of the model's process for each candidate that `isTurn` selects, one list for each
-    /// candidate, in the order of `actionCandidates()`: a candidate is one member of the population.
-    @_documentation(visibility: internal)
-    public func _liveTurnOutcomesByMember(_ isTurn: (Action) -> Bool,
-                                          requests: (Self) throws -> [TransitionEffectObservation])
-        throws -> [[(machine: Self, requests: [TransitionEffectObservation])]] {
-        try actionCandidates().filter(isTurn).map { member in
-            try _liveTurnOutcomes({ $0 == member }, requests: requests)
-        }
     }
 }
 

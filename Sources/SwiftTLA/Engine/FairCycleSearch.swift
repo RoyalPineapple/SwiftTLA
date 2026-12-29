@@ -1819,132 +1819,52 @@ struct FairCycleSearch {
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .start = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 2:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .take = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 3:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .scan = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 4:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .startCycle = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 5:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .extendCycle = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             case 6:
-                return try _liveTurnOutcomes({
+                return try _liveTurnOutcomes(actionCandidates().filter {
                         if case .answer = $0 {
                             true
                         } else {
                             false
                         }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .start = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .take = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .scan = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .startCycle = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 5:
-                return try _liveTurnOutcomesByMember({
-                        if case .extendCycle = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 6:
-                return try _liveTurnOutcomesByMember({
-                        if case .answer = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
                     })
             default:
                 return []
@@ -3290,7 +3210,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("90248f6e8e2fce3d9f6952e676b6c18f980763632c2ed0fd81b9beec34c73f30", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e03acf235ac6a2ba04ddbe0e63a98c01cab3ba8590e7629849b8612596378aed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
