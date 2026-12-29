@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct ModelIdentityTests {
@@ -21,13 +21,16 @@ struct ModelIdentityTests {
     }
 
     @Test func aLinkedHolderComparesItsOwnFieldsAfterDelivery() throws {
-        let start = T_L1_NNN()
-        var delivered = start
-        #expect(start._sameTurnState(as: delivered))
-        let received = delivered._apply(.m(.done))
-        try #require(received)
-        delivered._said = []
-        #expect(delivered.heard)
+        var network = try T_L1_NNN.Interleaving.makeMachine()
+        let input = try #require(network.wires.first { $0.carried != nil })
+        let output = try #require(network.wires.first { $0.carried == nil })
+        try network.step(.ring)
+        let start = try network._systemModelForStep()
+        try network.step(input.delivery)
+        #expect(try start._sameTurnState(as: network._systemModelForStep()))
+        try network.step(output.delivery)
+        let delivered = try network._systemModelForStep()
+        #expect(!start.heard && delivered.heard)
         #expect(!start._sameTurnState(as: delivered))
     }
 

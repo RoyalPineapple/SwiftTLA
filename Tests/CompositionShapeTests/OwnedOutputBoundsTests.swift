@@ -36,10 +36,11 @@ struct OwnedOutputBoundsTests {
     }
 
     @Test func aMixedMembersFinishReservesOnlyItsHoldersOutput() throws {
-        var top = T_O1_POS()
-        let started = top._apply(._action(.ring))
-        try #require(started)
-        try #require(top._said.count == 1)
+        var machine = try T_O1_POS.Interleaving.makeMachine()
+        try machine.step(.ring)
+        let queues = machine.snapshot.queues
+        try #require(queues.flatMap(\.pending).count == 1)
+        var top = try machine._systemModelForStep()
         var turns: [T_O1_POS._Turn] = []
         top._turns { turns.append($0) }
         let finish = try #require(turns.first { T_O1_POS._linkedName($0) == "m_finish" })
@@ -49,14 +50,14 @@ struct OwnedOutputBoundsTests {
         #expect(T_O1_POS._sends(missingChild)[0] == LinkSlots.uncountable)
         #expect(T_O1_POS._ownedAction(missingChild) == nil)
         let declined = top._take(missingChild)
-        #expect(!declined && !top.heard && top._said.count == 1)
+        #expect(!declined && !top.heard && top._said.isEmpty)
         // Releasing the owned member sends one message through its handler.
         // The ping already in the service door needs no more space.
         #expect(T_O1_POS._sends(finish) == LinkSlots([1, 0]))
-        let completed = top._take(finish)
-        #expect(completed)
-        #expect(top.heard)
-        #expect(top._said.count == 2)
+        let completed = try #require(try machine.steps().first { $0.action == ._inside_m(._inside_self(.finish)) })
+        #expect(try completed.machine._systemModelForStep().heard)
+        #expect(completed.outputs.map(\.baseName) == ["heard"])
+        #expect(completed.machine.snapshot.queues == queues)
     }
 
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {

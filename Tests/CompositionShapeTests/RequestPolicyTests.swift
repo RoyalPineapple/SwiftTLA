@@ -85,33 +85,29 @@ struct RequestPolicyTests {
     }
 
     @Test func reservedReturnHasItsOwnSlot() throws {
-        typealias Holder = WaitingWithRoom
-        let machine = try Holder.Interleaving.makeMachine()
-        var caller = try machine._liveState
-        let site = try #require(caller._turnList.first { !Holder._holdsActions($0) })
-        let started = caller._take(site)
-        try #require(started)
-        let sent = caller._said
-        try #require(sent.count == 1)
-        guard case ._ask_svc(.ask, let address) = sent[0] else {
-            Issue.record("Expected the process's addressed request")
-            return
-        }
-        caller._said = []
-        caller.makeRoom()
-        let child = try #require(caller._turnList.first { Holder._holdsActions($0) })
-        var probe = caller
-        let moved = probe._take(child)
-        try #require(moved && probe.settled && !caller.settled)
-        let result = try _linkedResult(true, operation: address.operation)
-        let answer = Holder._Input._answer(result, address)
-        let accepted = caller._apply(answer)
-        try #require(accepted)
+        let start = try WaitingWithRoom.Interleaving.makeMachine()
+        let sent = try #require(try start.steps().first { $0.action != .makeRoom })
+        let requests = sent.machine.snapshot.queues.flatMap(\.pending)
+        try #require(requests.count == 1)
+        let address = try #require(requests[0].address)
+        #expect(address.service == "svc" && address.operation == "ask")
+        var active = sent.machine
+        try active.step(.makeRoom)
+        let request = try #require(active.wires.first { $0.carried != nil })
+        try active.step(request.delivery)
+        let replies = active.snapshot.queues.flatMap(\.pending)
+        try #require(replies.count == 1)
+        #expect(replies[0].address == address)
+        #expect(try replies[0].value(as: Bool.self))
+
+        let answer = try #require(active.wires.first { $0.carried == nil })
+        let moves = try active.steps()
+        #expect(try moves.contains { try $0.machine._systemModelForStep().settled })
+        let resumed = try #require(moves.first { $0.action == answer.delivery }).machine
+        let caller = try resumed._systemModelForStep()
         #expect(!caller.settled && caller.search.pending)
-        let stale = caller._apply(answer)
-        #expect(!stale)
-        let finish = try #require(caller._turnList.first { !Holder._holdsActions($0) && $0 != site })
-        let resumed = caller._take(finish)
-        #expect(resumed && caller.returned && !caller.settled)
+        #expect(try resumed.successors(for: answer.delivery).isEmpty)
+        let next = try resumed.steps().map { try $0.machine._systemModelForStep() }
+        #expect(next.contains { $0.returned && !$0.settled })
     }
 }
