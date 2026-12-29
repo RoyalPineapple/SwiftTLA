@@ -68,6 +68,8 @@ package struct LiveExecution {
     private(set) var failed: Bool = false
     private(set) var everStopped: Bool = false
 
+    init(stepLimit: Int) { self.stepLimit = stepLimit }
+
     @Assumption var validLimit: Bool { stepLimit > 0 }
 
     static func actorAdmission(stopped: Bool, inDomain: Bool) -> ActorAdmission {

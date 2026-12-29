@@ -37,28 +37,29 @@ struct SchedulerSelfCheck {
     /// The turn the last pick ran, or zero before the first.
     private(set) var ran = 0
     /// For each turn, the picks since it last ran at which it was ready and another turn ran, during its current lifetime.
-    private(set) var overtaken: [Int]
+    private(set) var overtaken: [Int] = []
 
-    init(count: Int) {
-        self.count = count
-        overtaken = Array(repeating: 0, count: count)
-    }
+    init(count: Int) { self.count = count }
 
     // MARK: The environment
 
     @Action mutating func join(@In(\Self.turns) turn: Int) throws {
         try #when(!present.contains(turn))
-        scheduler.reconcile(presentInReadingOrder + [turn], in: scheduler.order)
+        let previous = scheduler.order
+        scheduler.reconcile(presentInReadingOrder + [turn], in: previous)
+        if present.isEmpty { overtaken = (1..<count + 1).map { _ in 0 } }
         present.insert(turn)
         ran = 0
     }
 
     @Action mutating func leave(@In(\Self.turns) turn: Int) throws {
         try #when(present.contains(turn))
-        scheduler.reconcile(presentInReadingOrder.filter { other in other != turn }, in: scheduler.order)
+        let previous = scheduler.order
+        scheduler.reconcile(presentInReadingOrder.filter { other in other != turn }, in: previous)
         overtaken[turn - 1] = 0
         if ran == turn { ran = 0 }
         present.remove(turn)
+        if present.isEmpty { overtaken = [] }
         ready.remove(turn)
     }
 
