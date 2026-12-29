@@ -39,7 +39,7 @@ extension Translator {
 
     /// `step` taken only where it moves (`moves`), for a promise over every variable.
     func moving(_ step: TLA) -> TLA {
-        moves(always: false).map { .infix(.and, step, $0) } ?? step
+        moves().map { .infix(.and, step, $0) } ?? step
     }
 
     /// Profiles change only the fairness obligations. All profiles use the same Init and Next.

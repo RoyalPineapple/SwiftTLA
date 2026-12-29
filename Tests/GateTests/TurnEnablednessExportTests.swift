@@ -5,13 +5,12 @@ import SwiftTLAGateCore
 import Testing
 
 struct TurnEnablednessExportTests {
-    @Test(arguments: [Expr.EnabledProbe.acceptance, .movement])
-    func carryingAQueryPreservesItsProbeAndRebindsItsArguments(_ probe: Expr.EnabledProbe) {
+    @Test func carryingAQueryRebindsItsArguments() {
         let span = SourceSpan(file: "Receiver.swift", utf8: 8..<17)
         let id = ActionID(4)
         let original = Expr.enabled(id, [
             .parameter(ParameterID(0), .int, at: span), .local(LocalID(1), .int, at: span)
-        ], probe: probe, at: span)
+        ], at: span)
         // The enclosing copy adds a leading argument and its own locals.
         let move = Move(field: { .field($0, .int, at: $1) }, constant: { .constant($0, .int, at: $1) },
             setting: { .setting($0, .int, at: $1) }, parameter: { .parameter(ParameterID($0.index + 1), .int, at: $1) },
@@ -19,7 +18,7 @@ struct TurnEnablednessExportTests {
         let projected = original.moved(move)
         let expected = Expr.enabled(id, [
             .parameter(ParameterID(1), .int, at: span), .local(LocalID(4), .int, at: span)
-        ], probe: probe, at: span)
+        ], at: span)
         #expect(projected == expected)
         #expect(projected.queriedActions == [id.index])
     }
@@ -55,7 +54,7 @@ struct TurnEnablednessExportTests {
 
     /// At arm there is no pulse. At phase 1 the second choice moves; at
     /// phase 2 the very same choice succeeds silently. Neither changes the
-    /// answer to an authored query. A silent pulse cannot hold back observe.
+    /// answer to an authored query. Observe can compete with either pulse.
     static func checked(owned: Bool, expectsSilent: Bool = true) throws -> Model {
         let path = owned ? "rack.clock." : ""
         let ready = "isEnabled(.action(.pulse))"
@@ -68,6 +67,7 @@ struct TurnEnablednessExportTests {
             }
             @Action mutating func clear() { seen = false }
             @Invariant var tracksSite: Bool { \(ready) == (\(path)phase \(allowed)) }
+            @Reachable var observedMoving: Bool { seen && \(path)phase == 1 }
             @Reachable var observedSilent: Bool { seen && \(path)phase == 2 }
             """
         let candidate = """
@@ -118,15 +118,10 @@ struct TurnEnablednessExportTests {
         let name = model.actions[pulse].name
         let formal = name.tla ?? name.unescapedSwift
         #expect(module.tla.contains("ENABLED " + formal), "\(module.tla)")
-        let normalized = module.tla.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        if owned {
-            #expect(observer.queriedActions == Set(process.steps))
-            #expect(normalized.contains("ENABLED (" + formal + " /\\ ~UNCHANGED"), "\(module.tla)")
-            #expect(module.configuration.contains("PROPERTY ordered"))
-        } else {
-            #expect(observer.queriedActions == [pulse])
-            #expect(!normalized.contains("ENABLED (" + formal + " /\\ ~UNCHANGED"))
-        }
+        #expect(observer.queriedActions == [pulse])
+        let clear = try #require(model.actions.first { $0.name.unescapedSwift == "clear" })
+        #expect(clear.queriedActions.isEmpty)
+        if owned { #expect(module.configuration.contains("PROPERTY ordered")) }
     }
 }
 
@@ -139,8 +134,10 @@ extension CheckedOutputTLCTests {
         let model = try TurnEnablednessExportTests.checked(owned: owned)
         let (status, log, _) = try runTLC(model, in: directory)
         try #require(status == 0, "\(log)")
-        let (reach, witness, _) = try runTLC(model, in: directory, reaching: "observedSilent")
-        #expect(reach != 0 && witness.contains("Invariant observedSilent_unreached is violated"), "\(witness)")
+        for goal in ["observedMoving", "observedSilent"] {
+            let (reach, witness, _) = try runTLC(model, in: directory, reaching: goal)
+            #expect(reach != 0 && witness.contains("Invariant \(goal)_unreached is violated"), "\(witness)")
+        }
         let negative = try TurnEnablednessExportTests.checked(owned: owned, expectsSilent: false)
         let (exit, fault, _) = try runTLC(negative, in: directory)
         #expect(exit != 0 && fault.contains("Invariant tracksSite is violated"), "\(fault)")

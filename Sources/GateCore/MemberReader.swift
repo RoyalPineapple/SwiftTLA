@@ -905,21 +905,9 @@ extension StmtReader {
     func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, returning values: [Expr],
                _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) {
         let reads = values.map { Stmt.when($0, $0.span) }
-        // Native delivery asks actionCandidates() before accepting a message.
-        // Move each explicit domain with the same parameter and setting bindings
-        // as the action itself, including references to earlier arguments.
-        var body: [Stmt] = []
-        if held.queues != nil, arguments != nil {
-            for (index, parameter) in action.parameters.enumerated() {
-                guard case .members(let members) = parameter.domain else { continue }
-                let at = parameter.span
-                let input = Expr.parameter(ParameterID(index), parameter.type, at: at)
-                do {
-                    body.append(.when(try .apply(.setContains, [members, input], at: at), at))
-                } catch { throw Refusal(message: error.description, span: at) }
-            }
-        }
-        body += action.body
+        // A carried call has an actual argument for each parameter. @In only
+        // selects the bindings offered to the outside of a model.
+        let body = action.body
         let locals = Held.fresh(Stmt.locals(in: body + reads), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
         let move = held.move(parameter: { id, span in

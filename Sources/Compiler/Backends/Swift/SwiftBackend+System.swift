@@ -828,7 +828,6 @@ extension SwiftBackend {
                         receiver: \(member.typeName).self,
                         input: \(member.typeName)._deliveryInput,
                         action: \(member.typeName)._deliveryAction,
-                        admits: \(member.typeName)._deliveryAdmits,
                         reply: \(member.typeName)._stepResponse)
                     """
                 }
@@ -1823,10 +1822,6 @@ extension SwiftBackend {
             }
             \(said)
             \(ownedTurnsSource(system, hasTurnBindings: hasTurnBindings, generic: host.genericParameterClause != nil))
-            @_documentation(visibility: internal)
-            public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _turn.box >= \(system.own == nil ? 0 : 1)
-            }
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(nativeBoolType),
                                        services _services: SwiftTLA.ServiceCalls?) throws -> \(nativeBoolType) {

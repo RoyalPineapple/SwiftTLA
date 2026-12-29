@@ -1645,7 +1645,6 @@ struct ModelReader {
         // these steps is also its queue's take, before the room check: `NoUnacceptedMessage`
         // asks that it be possible whenever the queue holds a message. A member's takes line up
         // with its steps after the authored ones.
-        let authored = inputSlots.count
         let carriedWaits = roles.reduce(into: Set<SourceSpan>()) { $0.formUnion($1.member.roomWaits) }
         // Unlike a fixed reservation, a copy's address can depend on a local.
         // Its generated wait lives inside the body. Remove just those waits
@@ -1703,16 +1702,11 @@ struct ModelReader {
 
         // All process steps follow the queue takes, including those of nested members.
         var processList: [Model.Process] = []
-        // A linked member takes no message while one of its own owned members can take a turn, as its own export says.
-        var busy: [String: [(member: Model.Process, carried: Model.Process)]] = [:]
         for (held, memberProcess, slots) in carriedTurns {
             do throws(Refusal) {
                 let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: slots.lowerBound, reset: reset, &scope)
                 invocations += calls
                 processList.append(carried)
-                if held.queues != nil, !memberProcess.path.isEmpty, !memberProcess.linked {
-                    busy[held.name, default: []].append((memberProcess, carried))
-                }
                 guard carried.steps.elementsEqual(slots), steps.count == slots.count else {
                     throw Refusal(message: "A carried turn lost its checked site.", span: memberProcess.span)
                 }
@@ -1804,44 +1798,19 @@ struct ModelReader {
         for (held, queue, index, takeIndex) in ownTakes {
             do throws(Refusal) {
                 guard let queues = held.queues else { continue }
-                let (step, idle) = try queue == queues.inbox ? receive(held, queues, queue) : (answer(held, queue), [])
+                let step = try queue == queues.inbox ? receive(held, queues, queue) : answer(held, queue)
                 let action = try held.addressed(step)
-                // The member's idle guard holds a message back, it doesn't refuse it: the take that says whether a
-                // message is accepted asks it apart, as what must hold first (`Take.idle`). It follows the address,
-                // which it reads.
-                var body = action.body
-                body.insert(contentsOf: idle, at: held.copies == nil ? 0 : 2)
-                actions[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                    body: body, span: action.span, fairnessProjection: action.fairnessProjection,
-                    result: action.result, isServiceReply: action.isServiceReply)
+                actions[index] = action
                 let take = takes[takeIndex]
                 takes[takeIndex] = .init(name: take.name, field: take.field, path: [], address: action.parameters.first,
-                    idle: idle, body: acceptance(action.body), span: action.span)
+                    body: acceptance(action.body), span: action.span)
             } catch { refusals.append(error) }
         }
 
-        /// The step that takes the front of a linked member's inbox, and what must hold for it to run: no turn of the
-        /// member's own owned members can run, as the member's own export guards its actions.
-        func receive(_ held: Held, _ queues: Held.Queues, _ inbox: FieldID) throws(Refusal) -> (Model.Action, [Stmt]) {
+        func receive(_ held: Held, _ queues: Held.Queues, _ inbox: FieldID) throws(Refusal) -> Model.Action {
             let at = fields[held.field.index].span
             let name = String(held.name.dropFirst())
-            var idle: [Stmt] = []
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                for (member, carried) in busy[held.name] ?? [] {
-                    let copies = member.copy.map { _ in
-                        var members = Expr.field(member.position, held.member.model.fields[member.position.index].type, at: at)
-                        for part in member.path {
-                            if case .dictionary = members.type { break }
-                            // Built from the member's own record, so it cannot be malformed.
-                            // swiftlint:disable:next force_try
-                            members = try! .recordField(members, part, at: at)
-                        }
-                        return held.carried(members, &inner)
-                    }
-                    let leading = held.copies.map { [Expr.local($0.key, $0.type, at: at)] } ?? []
-                    idle += try processes.idle(member, steps: carried.steps, family: carried.family, copies: copies,
-                        leading: leading, &inner)
-                }
                 let (message, taken) = try next(inbox, of: held, called: "message", at: at, &inner)
                 var result: [Stmt] = []
                 for (index, action) in held.member.model.actions.prefix(held.member.authored).enumerated().reversed() {
@@ -1871,8 +1840,8 @@ struct ModelReader {
                 }
                 return taken + result
             }
-            return (.init(name: Name("\(held.name).receive", tla: deliveryLabel("\(name)_receive")), parameters: [],
-                fairness: .weak, body: body, span: at), idle)
+            return .init(name: Name("\(held.name).receive", tla: deliveryLabel("\(name)_receive")), parameters: [],
+                fairness: .weak, body: body, span: at)
         }
         func answer(_ held: Held, _ outbox: FieldID) throws(Refusal) -> Model.Action {
             let at = fields[outbox.index].span
@@ -2081,19 +2050,6 @@ struct ModelReader {
                 }
             } catch { refusals.append(error) }
         }
-
-        do throws(Refusal) {
-            var quiet: [Stmt] = []
-            for member in processList { quiet += try processes.quiet(member, &scope) }
-            if !quiet.isEmpty {
-                for index in 0..<authored {
-                    let action = admitted[index]
-                    admitted[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: quiet + action.body, span: action.span, fairnessProjection: action.fairnessProjection,
-                        result: action.result, isServiceReply: action.isServiceReply)
-                }
-            }
-        } catch { refusals.append(error) }
 
         var promises: [Model.FairnessGroup] = []
         do throws(Refusal) {

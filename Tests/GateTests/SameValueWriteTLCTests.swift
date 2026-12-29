@@ -35,7 +35,6 @@ extension CheckedOutputTLCTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
         let (_, log, _) = try runTLC(model, in: directory)
-        // The export's busy guard asks `ENABLED` of the turn's moves only, so a stutter keeps no one busy.
         #expect(log.contains("Invariant pokedOnce is violated"), "\(log)")
     }
 }
