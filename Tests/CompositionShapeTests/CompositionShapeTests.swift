@@ -54,20 +54,26 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
         }
         check = { held in
             let report = try explore(copies, completion: name.hasPrefix("AW_")).graph
-            let found = try ShapeGraph(checking: report)
-            let expected = try ShapeGraph(held: held)
-            #expect(found.isIsomorphic(to: expected), """
-                \(name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
-                TLC \(expected.states.count) states, \(expected.edgeCount) edges
-                """)
-            if name == "WL_OC_PNS" || name == "WL_OC_POS" {
-                try checkQueuedCopy(report, observed: { ShapeGraph.observe(swift: try report.formalProjection(of: $0)) })
-            }
-            let labelled = try StrictShapeGraph(report)
-            let oracle = try StrictShapeGraph(held: held, detail: .contents)
-            #expect(labelled.mismatch(with: oracle) == nil, "\(name)")
+            try compareCheckedGraph(report, held: held, name: name)
         }
     }
+}
+
+private func compareCheckedGraph<Spec: SystemSpecification>(
+    _ report: ReachabilityGraph<SystemMachine<Spec>>, held: Set<String>, name: String
+) throws {
+    let found = try ShapeGraph(checking: report)
+    let expected = try ShapeGraph(held: held)
+    #expect(found.isIsomorphic(to: expected), """
+        \(name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
+        TLC \(expected.states.count) states, \(expected.edgeCount) edges
+        """)
+    if name == "WL_OC_PNS" || name == "WL_OC_POS" {
+        try checkQueuedCopy(report, observed: { ShapeGraph.observe(swift: try report.formalProjection(of: $0)) })
+    }
+    let labelled = try StrictShapeGraph(report)
+    let oracle = try StrictShapeGraph(held: held, detail: .contents)
+    if let mismatch = labelled.mismatch(with: oracle) { Issue.record("\(name) \(mismatch)") }
 }
 
 struct Unfinished: Error, CustomStringConvertible { let description: String }
@@ -126,15 +132,14 @@ struct CompositionShapeTests {
     }
 
     @Test func reopeningACopyRetiresBothQueues() async throws {
-        let shape = CompiledShape(T_LC_Reopen.Subject.self, "T_LC_Reopen", copies: ["ms": 2])
         let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/LinkedCopies/T_LC_Reopen.graph")
         let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
-        try shape.check(Set(held))
         typealias M = T_LC_Reopen.Subject
         let start = try #require(try M.initialMachines(copies: ["ms": 2]).first)
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 1_000,
             checking: ModelChecks(properties: Set(M.Property.allCases), checkDeadlock: false))
         #expect(graph.safetyViolations.isEmpty)
+        try compareCheckedGraph(graph, held: Set(held), name: "T_LC_Reopen")
         let oracle = CheckedGraph(graph)
         let ids = MemberID<M_NNN>.pool(2)
         for id in ids {
