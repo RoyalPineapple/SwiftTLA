@@ -100,7 +100,7 @@ package struct CandidateIndex {
     let identities: [Int]
     let linearLimit: Int
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -112,7 +112,7 @@ package struct CandidateIndex {
     }
     /// Number of source candidates already considered.
     private(set) var consumed: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_consumed
         }
         set {
@@ -124,7 +124,7 @@ package struct CandidateIndex {
     }
     /// The source position of each first representative, in insertion order, starting at one.
     private(set) var kept: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_kept
         }
         set {
@@ -136,7 +136,7 @@ package struct CandidateIndex {
     }
     /// A slot holds the position in kept plus one, or zero when free.
     private(set) var slots: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_slots
         }
         set {
@@ -147,7 +147,7 @@ package struct CandidateIndex {
         }
     }
     private(set) var position: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_position
         }
         set {
@@ -158,7 +158,7 @@ package struct CandidateIndex {
         }
     }
     private(set) var rebuilding: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_rebuilding
         }
         set {

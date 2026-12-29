@@ -97,7 +97,7 @@ struct Replay {
     }
 
     private(set) var trace: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_trace
         }
         set {
@@ -109,7 +109,7 @@ struct Replay {
     }
     /// Number of confirmed moves across the prefix and loop.
     private(set) var step: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_step
         }
         set {
@@ -120,7 +120,7 @@ struct Replay {
         }
     }
     private(set) var replaying: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_replaying
         }
         set {

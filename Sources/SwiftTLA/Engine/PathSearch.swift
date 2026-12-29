@@ -146,7 +146,7 @@ struct PathSearch {
     }
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -157,7 +157,7 @@ struct PathSearch {
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -169,7 +169,7 @@ struct PathSearch {
     }
     /// The `from` states, in number order.
     private(set) var from: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_from
         }
         set {
@@ -180,7 +180,7 @@ struct PathSearch {
         }
     }
     private(set) var collecting: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_collecting
         }
         set {
@@ -191,7 +191,7 @@ struct PathSearch {
         }
     }
     private(set) var to: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_to
         }
         set {
@@ -202,7 +202,7 @@ struct PathSearch {
         }
     }
     private(set) var within: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_within
         }
         set {
@@ -214,7 +214,7 @@ struct PathSearch {
     }
     /// A loop may exclude some moves. Filtering while scanning preserves the original graph's move numbers.
     private(set) var keeping: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_keeping
         }
         set {
@@ -226,7 +226,7 @@ struct PathSearch {
     }
     /// The state each visited state was found from; zero for a start, minus one for a state not visited.
     private(set) var parent: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_parent
         }
         set {
@@ -238,7 +238,7 @@ struct PathSearch {
     }
     /// The one-based move that found each state, zero for starts and states still to visit.
     private(set) var via: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_via
         }
         set {
@@ -249,7 +249,7 @@ struct PathSearch {
         }
     }
     private(set) var queue: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_queue
         }
         set {
@@ -261,7 +261,7 @@ struct PathSearch {
     }
     /// Exclusive queue bounds of complete discovery layers, only for collecting searches.
     private(set) var ends: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_ends
         }
         set {
@@ -272,7 +272,7 @@ struct PathSearch {
         }
     }
     private(set) var started: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_started
         }
         set {
@@ -283,7 +283,7 @@ struct PathSearch {
         }
     }
     private(set) var head: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_head
         }
         set {
@@ -294,7 +294,7 @@ struct PathSearch {
         }
     }
     private(set) var current: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_current
         }
         set {
@@ -305,7 +305,7 @@ struct PathSearch {
         }
     }
     private(set) var edge: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_edge
         }
         set {
@@ -317,7 +317,7 @@ struct PathSearch {
     }
     /// The state found in `to`, zero while none is.
     private(set) var found: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_found
         }
         set {
@@ -328,7 +328,7 @@ struct PathSearch {
         }
     }
     private(set) var walker: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_walker
         }
         set {
@@ -339,7 +339,7 @@ struct PathSearch {
         }
     }
     private(set) var path: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_path
         }
         set {

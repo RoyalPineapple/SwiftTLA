@@ -449,7 +449,7 @@ struct Checker {
         @storageRestrictions(initializes: _explore) init(initialValue) {
             _explore = initialValue
         }
-        get {
+        @_transparent get {
             _explore
         }
         set {
@@ -469,7 +469,7 @@ struct Checker {
 
     private var _explore: Explore
     private(set) var paths: PathSearch {
-        get {
+        @_transparent get {
             _paths
         }
         set {
@@ -489,7 +489,7 @@ struct Checker {
 
     private var _paths: PathSearch
     private(set) var replay: Replay {
-        get {
+        @_transparent get {
             _replay
         }
         set {
@@ -509,7 +509,7 @@ struct Checker {
 
     private var _replay: Replay
     private(set) var judge: TemporalJudge {
-        get {
+        @_transparent get {
             _judge
         }
         set {
@@ -530,7 +530,7 @@ struct Checker {
     private var _judge: TemporalJudge
     /// Zero is idle. A positive claim awaits judgment and a negative one awaits confirmation.
     private(set) var claim: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_claim
         }
         set {
@@ -543,7 +543,7 @@ struct Checker {
     /// Direct @Always members at the claim root can break on an observed finite arrival.
     /// A fair-only body and every unclassified claim require a closed behavior.
     private(set) var acceptsFinite: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_acceptsFinite
         }
         set {
@@ -555,7 +555,7 @@ struct Checker {
     }
     /// A stopping check can reserve the last safety answer for unconditional finite failures.
     private(set) var checksMoves: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_checksMoves
         }
         set {
@@ -567,7 +567,7 @@ struct Checker {
     }
     /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
     private(set) var boundaryVisit: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_boundaryVisit
         }
         set {
@@ -578,7 +578,7 @@ struct Checker {
         }
     }
     private(set) var boundarySource: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_boundarySource
         }
         set {
@@ -589,7 +589,7 @@ struct Checker {
         }
     }
     private(set) var visits: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_visits
         }
         set {
@@ -601,7 +601,7 @@ struct Checker {
     }
     /// A projected graph retains these slots for reporting, never as physical prefix or loop moves.
     private(set) var projected: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_projected
         }
         set {
@@ -614,7 +614,7 @@ struct Checker {
 
     /// Only the sealed topology enters the search models. A graph with no roots is never requested.
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -626,7 +626,7 @@ struct Checker {
     }
     /// Positive findings precede negative stop IDs. Zero ends the sequence.
     private(set) var tracing: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_tracing
         }
         set {
@@ -637,7 +637,7 @@ struct Checker {
         }
     }
     private(set) var leadTrace: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_leadTrace
         }
         set {
@@ -649,7 +649,7 @@ struct Checker {
     }
     /// A failed raw start has a real receipt but no retained path.
     private(set) var temporalStatus: TemporalStatus {
-        get {
+        @_transparent get {
             _swiftTLAState_temporalStatus
         }
         set {
@@ -660,7 +660,7 @@ struct Checker {
         }
     }
     private(set) var temporalTrace: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_temporalTrace
         }
         set {

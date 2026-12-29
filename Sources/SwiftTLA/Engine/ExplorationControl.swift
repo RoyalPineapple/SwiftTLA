@@ -91,7 +91,7 @@ struct ExplorationControl {
     let budget: Int
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -102,7 +102,7 @@ struct ExplorationControl {
         }
     }
     private(set) var outcome: ExplorationOutcome {
-        get {
+        @_transparent get {
             _swiftTLAState_outcome
         }
         set {
@@ -114,7 +114,7 @@ struct ExplorationControl {
     }
     /// States inserted so far. Each has an id below this count.
     private(set) var discovered: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_discovered
         }
         set {
@@ -126,7 +126,7 @@ struct ExplorationControl {
     }
     /// The next state to expand.
     private(set) var head: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_head
         }
         set {
@@ -138,7 +138,7 @@ struct ExplorationControl {
     }
     /// First source of the current layer, and one past its last source.
     private(set) var layerStart: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_layerStart
         }
         set {
@@ -149,7 +149,7 @@ struct ExplorationControl {
         }
     }
     private(set) var layerEnd: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_layerEnd
         }
         set {
@@ -161,7 +161,7 @@ struct ExplorationControl {
     }
     /// Layers started. Initial states are at level one.
     private(set) var level: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_level
         }
         set {
@@ -173,7 +173,7 @@ struct ExplorationControl {
     }
     /// A source has been taken and its successors are being visited.
     private(set) var visiting: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_visiting
         }
         set {
@@ -185,7 +185,7 @@ struct ExplorationControl {
     }
     /// A violation at an arrival waits while the rest of its level is checked for a stop.
     private(set) var violationHeld: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_violationHeld
         }
         set {

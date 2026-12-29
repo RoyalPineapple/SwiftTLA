@@ -186,7 +186,7 @@ package struct FiniteDomainOperations {
     let sample: Bool
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -197,7 +197,7 @@ package struct FiniteDomainOperations {
         }
     }
     private(set) var rank: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_rank
         }
         set {
@@ -208,7 +208,7 @@ package struct FiniteDomainOperations {
         }
     }
     private(set) var points: Set<[Int]> {
-        get {
+        @_transparent get {
             _swiftTLAState_points
         }
         set {
@@ -219,7 +219,7 @@ package struct FiniteDomainOperations {
         }
     }
     private(set) var picked: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_picked
         }
         set {

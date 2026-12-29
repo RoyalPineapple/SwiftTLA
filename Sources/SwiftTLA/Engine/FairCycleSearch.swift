@@ -94,7 +94,7 @@ struct FairCycleSearch {
     }
 
     private(set) var searching: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_searching
         }
         set {
@@ -105,7 +105,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -116,7 +116,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var ranks: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_ranks
         }
         set {
@@ -127,7 +127,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var fairness: Fairness {
-        get {
+        @_transparent get {
             _swiftTLAState_fairness
         }
         set {
@@ -138,7 +138,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var required: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_required
         }
         set {
@@ -149,7 +149,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var root: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_root
         }
         set {
@@ -169,7 +169,7 @@ struct FairCycleSearch {
 
     /// For each configuration found, in the order found: its node.
     private(set) var node: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_node
         }
         set {
@@ -181,7 +181,7 @@ struct FairCycleSearch {
     }
     /// For each configuration: the walk to it has visited a required node.
     private(set) var visited: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_visited
         }
         set {
@@ -193,7 +193,7 @@ struct FairCycleSearch {
     }
     /// For each configuration and condition, `(configuration - 1) * conditionCount + condition - 1`: its status.
     private(set) var status: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_status
         }
         set {
@@ -205,7 +205,7 @@ struct FairCycleSearch {
     }
     /// For each configuration: the number of nodes on the walk to it. The first configuration is on level one.
     private(set) var level: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_level
         }
         set {
@@ -217,7 +217,7 @@ struct FairCycleSearch {
     }
     /// For each configuration: the configuration it was found from, zero for the first.
     private(set) var parent: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_parent
         }
         set {
@@ -229,7 +229,7 @@ struct FairCycleSearch {
     }
     /// For each configuration: the edge it was found by, zero for the first.
     private(set) var parentEdge: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_parentEdge
         }
         set {
@@ -241,7 +241,7 @@ struct FairCycleSearch {
     }
     /// Each configuration found, by its `key`.
     private(set) var numbered: [[Int]: Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_numbered
         }
         set {
@@ -253,7 +253,7 @@ struct FairCycleSearch {
     }
     /// Configurations taken from the queue so far. The one taken last is `current`.
     private(set) var head: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_head
         }
         set {
@@ -264,7 +264,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var current: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_current
         }
         set {
@@ -276,7 +276,7 @@ struct FairCycleSearch {
     }
     /// The position in `targets` of the last edge of `current`'s node that has been dealt with.
     private(set) var edge: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_edge
         }
         set {
@@ -288,7 +288,7 @@ struct FairCycleSearch {
     }
     /// The configuration and edge of the kept completion; zero when there is none.
     private(set) var bestParent: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_bestParent
         }
         set {
@@ -299,7 +299,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var bestEdge: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_bestEdge
         }
         set {
@@ -310,7 +310,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var found: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_found
         }
         set {
@@ -322,7 +322,7 @@ struct FairCycleSearch {
     }
     /// The next configuration to write into the cycle, zero when there is none.
     private(set) var walker: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_walker
         }
         set {
@@ -333,7 +333,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var cycle: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_cycle
         }
         set {
@@ -344,7 +344,7 @@ struct FairCycleSearch {
         }
     }
     private(set) var cycleEdges: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_cycleEdges
         }
         set {

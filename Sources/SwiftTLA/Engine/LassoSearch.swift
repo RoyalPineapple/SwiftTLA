@@ -132,7 +132,7 @@ struct LassoSearch {
     }
 
     private(set) var cycles: FairCycleSearch {
-        get {
+        @_transparent get {
             _cycles
         }
         set {
@@ -152,7 +152,7 @@ struct LassoSearch {
 
     private var _cycles: FairCycleSearch
     private(set) var paths: PathSearch {
-        get {
+        @_transparent get {
             _paths
         }
         set {
@@ -173,7 +173,7 @@ struct LassoSearch {
     private var _paths: PathSearch
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -184,7 +184,7 @@ struct LassoSearch {
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -195,7 +195,7 @@ struct LassoSearch {
         }
     }
     private(set) var fairness: Fairness {
-        get {
+        @_transparent get {
             _swiftTLAState_fairness
         }
         set {
@@ -206,7 +206,7 @@ struct LassoSearch {
         }
     }
     private(set) var stateRanks: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_stateRanks
         }
         set {
@@ -217,7 +217,7 @@ struct LassoSearch {
         }
     }
     private(set) var actionRanks: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_actionRanks
         }
         set {
@@ -228,7 +228,7 @@ struct LassoSearch {
         }
     }
     private(set) var region: LassoRegion {
-        get {
+        @_transparent get {
             _swiftTLAState_region
         }
         set {
@@ -239,7 +239,7 @@ struct LassoSearch {
         }
     }
     private(set) var groups: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_groups
         }
         set {
@@ -250,7 +250,7 @@ struct LassoSearch {
         }
     }
     private(set) var group: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_group
         }
         set {
@@ -261,7 +261,7 @@ struct LassoSearch {
         }
     }
     private(set) var roots: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_roots
         }
         set {
@@ -272,7 +272,7 @@ struct LassoSearch {
         }
     }
     private(set) var eligible: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_eligible
         }
         set {
@@ -283,7 +283,7 @@ struct LassoSearch {
         }
     }
     private(set) var layer: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_layer
         }
         set {
@@ -294,7 +294,7 @@ struct LassoSearch {
         }
     }
     private(set) var nearest: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_nearest
         }
         set {
@@ -305,7 +305,7 @@ struct LassoSearch {
         }
     }
     private(set) var required: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_required
         }
         set {
@@ -316,7 +316,7 @@ struct LassoSearch {
         }
     }
     private(set) var offsets: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_offsets
         }
         set {
@@ -327,7 +327,7 @@ struct LassoSearch {
         }
     }
     private(set) var targets: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_targets
         }
         set {
@@ -339,7 +339,7 @@ struct LassoSearch {
     }
     /// The original edge number of each retained move. Zero denotes stuttering.
     private(set) var moves: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_moves
         }
         set {
@@ -350,7 +350,7 @@ struct LassoSearch {
         }
     }
     private(set) var takes: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_takes
         }
         set {
@@ -361,7 +361,7 @@ struct LassoSearch {
         }
     }
     private(set) var root: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_root
         }
         set {
@@ -372,7 +372,7 @@ struct LassoSearch {
         }
     }
     private(set) var starts: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_starts
         }
         set {
@@ -383,7 +383,7 @@ struct LassoSearch {
         }
     }
     private(set) var start: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_start
         }
         set {
@@ -394,7 +394,7 @@ struct LassoSearch {
         }
     }
     private(set) var triggers: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_triggers
         }
         set {
@@ -405,7 +405,7 @@ struct LassoSearch {
         }
     }
     private(set) var trigger: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_trigger
         }
         set {
@@ -416,7 +416,7 @@ struct LassoSearch {
         }
     }
     private(set) var first: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_first
         }
         set {
@@ -427,7 +427,7 @@ struct LassoSearch {
         }
     }
     private(set) var loop: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_loop
         }
         set {
@@ -438,7 +438,7 @@ struct LassoSearch {
         }
     }
     private(set) var loopMoves: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_loopMoves
         }
         set {
@@ -449,7 +449,7 @@ struct LassoSearch {
         }
     }
     private(set) var best: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_best
         }
         set {

@@ -245,7 +245,7 @@ struct SystemScheduling {
     private(set) var queueIDs: [[Int]]
     /// The sequence ID of the message removed by the last pick, or -1 when it removed none.
     private(set) var lastRemoved: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_lastRemoved
         }
         set {
@@ -257,7 +257,7 @@ struct SystemScheduling {
     }
     /// The wires whose receiver takes the message at the front now.
     private(set) var accepting: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_accepting
         }
         set {
@@ -272,7 +272,7 @@ struct SystemScheduling {
     private(set) var replies: [Int]
     /// The process steps whose box can take a turn now.
     private(set) var ready: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_ready
         }
         set {
@@ -287,7 +287,7 @@ struct SystemScheduling {
     private(set) var order: [Int]
     /// The step the last pick ran, or zero before the first pick.
     private(set) var ran: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_ran
         }
         set {
@@ -299,7 +299,7 @@ struct SystemScheduling {
     }
     /// What the last pick did.
     private(set) var outcome: Outcome {
-        get {
+        @_transparent get {
             _swiftTLAState_outcome
         }
         set {
@@ -311,7 +311,7 @@ struct SystemScheduling {
     }
     /// Whether the receiver accepted the front message of the wire the last pick ran.
     private(set) var ranAccepted: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_ranAccepted
         }
         set {
@@ -323,7 +323,7 @@ struct SystemScheduling {
     }
     /// The wire on which the last pick sent, or zero.
     private(set) var ranSent: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_ranSent
         }
         set {
@@ -335,7 +335,7 @@ struct SystemScheduling {
     }
     /// Whether the last inside step admitted its actual queue edge.
     private(set) var ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_ranAdmitted
         }
         set {

@@ -305,7 +305,7 @@ package struct CheckVerdict {
         }
     }
     private(set) var lastObservation: Observation {
-        get {
+        @_transparent get {
             _swiftTLAState_lastObservation
         }
         set {
@@ -316,7 +316,7 @@ package struct CheckVerdict {
         }
     }
     private(set) var lastExplicit: Observation {
-        get {
+        @_transparent get {
             _swiftTLAState_lastExplicit
         }
         set {
@@ -327,7 +327,7 @@ package struct CheckVerdict {
         }
     }
     private(set) var lastWasGoal: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_lastWasGoal
         }
         set {
@@ -382,7 +382,7 @@ package struct CheckVerdict {
         }
     }
     private(set) var mismatches: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_mismatches
         }
         set {
@@ -393,7 +393,7 @@ package struct CheckVerdict {
         }
     }
     private(set) var unknown: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_unknown
         }
         set {

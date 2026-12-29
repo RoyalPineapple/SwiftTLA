@@ -149,7 +149,7 @@ package struct OutcomeDispatch {
 
     let alternatives: Int
     private(set) var observations: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_observations
         }
         set {
@@ -160,7 +160,7 @@ package struct OutcomeDispatch {
         }
     }
     private(set) var successes: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_successes
         }
         set {
@@ -172,7 +172,7 @@ package struct OutcomeDispatch {
     }
     /// Only a completed scan publishes a selection.
     private(set) var outcome: Verdict {
-        get {
+        @_transparent get {
             _swiftTLAState_outcome
         }
         set {
@@ -183,7 +183,7 @@ package struct OutcomeDispatch {
         }
     }
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {

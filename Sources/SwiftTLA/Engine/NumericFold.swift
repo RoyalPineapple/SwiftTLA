@@ -48,7 +48,7 @@ package struct NumericFold {
     private(set) var negative: [Int]
     private(set) var nonnegative: [Int]
     private(set) var total: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_total
         }
         set {
@@ -59,7 +59,7 @@ package struct NumericFold {
         }
     }
     private(set) var accumulated: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_accumulated
         }
         set {
@@ -70,7 +70,7 @@ package struct NumericFold {
         }
     }
     private(set) var overflow: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_overflow
         }
         set {

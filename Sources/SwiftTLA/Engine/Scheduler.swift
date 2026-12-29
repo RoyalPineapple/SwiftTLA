@@ -26,7 +26,7 @@ struct Scheduler {
 
     /// The turns, the one that ran longest ago first.
     private(set) var order: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_order
         }
         set {
@@ -39,7 +39,7 @@ struct Scheduler {
 
     /// The turns that exist now. Environment.
     private(set) var present: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_present
         }
         set {
@@ -51,7 +51,7 @@ struct Scheduler {
     }
     /// The turns that can run now. Environment.
     private(set) var ready: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_ready
         }
         set {
@@ -63,7 +63,7 @@ struct Scheduler {
     }
     /// A single outstanding drain owns all arrivals up to its final quiet check.
     private(set) var reserved: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_reserved
         }
         set {
@@ -75,7 +75,7 @@ struct Scheduler {
     }
     /// The turn the last pick ran, or zero before the first.
     private(set) var ran: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_ran
         }
         set {

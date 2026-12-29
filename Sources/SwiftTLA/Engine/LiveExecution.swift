@@ -331,7 +331,7 @@ package struct LiveExecution {
 
     let stepLimit: Int
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -342,7 +342,7 @@ package struct LiveExecution {
         }
     }
     private(set) var committed: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_committed
         }
         set {
@@ -353,7 +353,7 @@ package struct LiveExecution {
         }
     }
     private(set) var failed: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_failed
         }
         set {
@@ -364,7 +364,7 @@ package struct LiveExecution {
         }
     }
     private(set) var everStopped: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_everStopped
         }
         set {

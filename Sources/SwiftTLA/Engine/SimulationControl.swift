@@ -292,7 +292,7 @@ struct SimulationControl {
     let maximumDepth: Int
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -303,7 +303,7 @@ struct SimulationControl {
         }
     }
     private(set) var outcome: Outcome {
-        get {
+        @_transparent get {
             _swiftTLAState_outcome
         }
         set {
@@ -314,7 +314,7 @@ struct SimulationControl {
         }
     }
     private(set) var result: TraceResult {
-        get {
+        @_transparent get {
             _swiftTLAState_result
         }
         set {
@@ -326,7 +326,7 @@ struct SimulationControl {
     }
     /// At least one initial state passed its checks and the state constraint.
     private(set) var eligible: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_eligible
         }
         set {
@@ -338,7 +338,7 @@ struct SimulationControl {
     }
     /// Walks that have ended with a result.
     private(set) var tracesDone: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_tracesDone
         }
         set {
@@ -350,7 +350,7 @@ struct SimulationControl {
     }
     /// Steps taken in the current walk.
     private(set) var depth: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_depth
         }
         set {
@@ -361,7 +361,7 @@ struct SimulationControl {
         }
     }
     private(set) var inspection: Inspection {
-        get {
+        @_transparent get {
             _swiftTLAState_inspection
         }
         set {
@@ -372,7 +372,7 @@ struct SimulationControl {
         }
     }
     private(set) var rawSuccessorSeen: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_rawSuccessorSeen
         }
         set {
@@ -384,7 +384,7 @@ struct SimulationControl {
     }
     /// Independent evidence that at least one observation since the previous completed step contained a raw successor.
     private(set) var observedRawSinceLastStep: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_observedRawSinceLastStep
         }
         set {

@@ -97,7 +97,7 @@ struct GroupJudge {
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -109,7 +109,7 @@ struct GroupJudge {
     }
     /// The promises, laid out as `Fairness` says.
     private(set) var fairness: Fairness {
-        get {
+        @_transparent get {
             _swiftTLAState_fairness
         }
         set {

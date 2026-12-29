@@ -7,7 +7,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         @storageRestrictions(initializes: _calls) init(initialValue) {
             _calls = initialValue
         }
-        get {
+        @_transparent get {
             _calls
         }
         set {
@@ -30,7 +30,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
         @storageRestrictions(initializes: _replies) init(initialValue) {
             _replies = initialValue
         }
-        get {
+        @_transparent get {
             _replies
         }
         set {
@@ -50,7 +50,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
 
     private var _replies: Continuations<Answer>
     private(set) var requests: [Int: Route] {
-        get {
+        @_transparent get {
             _swiftTLAState_requests
         }
         set {

@@ -154,7 +154,7 @@ struct ClaimInspection {
     }
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -165,7 +165,7 @@ struct ClaimInspection {
         }
     }
     private(set) var probe: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_probe
         }
         set {
@@ -176,7 +176,7 @@ struct ClaimInspection {
         }
     }
     private(set) var reached: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_reached
         }
         set {
@@ -187,7 +187,7 @@ struct ClaimInspection {
         }
     }
     private(set) var failed: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_failed
         }
         set {
@@ -199,7 +199,7 @@ struct ClaimInspection {
     }
     /// The temporal safety probe ran for this arrival.
     private(set) var probeRan: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_probeRan
         }
         set {

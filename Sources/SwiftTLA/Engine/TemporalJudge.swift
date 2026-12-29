@@ -171,7 +171,7 @@ struct TemporalJudge {
     }
 
     private(set) var paths: PathSearch {
-        get {
+        @_transparent get {
             _paths
         }
         set {
@@ -191,7 +191,7 @@ struct TemporalJudge {
 
     private var _paths: PathSearch
     private(set) var loops: FairLoopSearch {
-        get {
+        @_transparent get {
             _loops
         }
         set {
@@ -211,7 +211,7 @@ struct TemporalJudge {
 
     private var _loops: FairLoopSearch
     private(set) var lassos: LassoSearch {
-        get {
+        @_transparent get {
             _lassos
         }
         set {
@@ -232,7 +232,7 @@ struct TemporalJudge {
     private var _lassos: LassoSearch
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -243,7 +243,7 @@ struct TemporalJudge {
         }
     }
     private(set) var asking: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_asking
         }
         set {
@@ -254,7 +254,7 @@ struct TemporalJudge {
         }
     }
     private(set) var cycleRegion: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_cycleRegion
         }
         set {
@@ -265,7 +265,7 @@ struct TemporalJudge {
         }
     }
     private(set) var input: TemporalGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_input
         }
         set {
@@ -276,7 +276,7 @@ struct TemporalJudge {
         }
     }
     private(set) var formula: [TemporalClause] {
-        get {
+        @_transparent get {
             _swiftTLAState_formula
         }
         set {
@@ -287,7 +287,7 @@ struct TemporalJudge {
         }
     }
     private(set) var safety: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_safety
         }
         set {
@@ -298,7 +298,7 @@ struct TemporalJudge {
         }
     }
     private(set) var available: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_available
         }
         set {
@@ -309,7 +309,7 @@ struct TemporalJudge {
         }
     }
     private(set) var stack: [TemporalFrame] {
-        get {
+        @_transparent get {
             _swiftTLAState_stack
         }
         set {
@@ -320,7 +320,7 @@ struct TemporalJudge {
         }
     }
     private(set) var cursor: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_cursor
         }
         set {
@@ -331,7 +331,7 @@ struct TemporalJudge {
         }
     }
     private(set) var skipping: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_skipping
         }
         set {
@@ -342,7 +342,7 @@ struct TemporalJudge {
         }
     }
     private(set) var returning: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_returning
         }
         set {
@@ -353,7 +353,7 @@ struct TemporalJudge {
         }
     }
     private(set) var current: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_current
         }
         set {
@@ -364,7 +364,7 @@ struct TemporalJudge {
         }
     }
     private(set) var roots: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_roots
         }
         set {
@@ -375,7 +375,7 @@ struct TemporalJudge {
         }
     }
     private(set) var reachable: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_reachable
         }
         set {
@@ -386,7 +386,7 @@ struct TemporalJudge {
         }
     }
     private(set) var node: TemporalNode {
-        get {
+        @_transparent get {
             _swiftTLAState_node
         }
         set {
@@ -397,7 +397,7 @@ struct TemporalJudge {
         }
     }
     private(set) var negative: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_negative
         }
         set {
@@ -408,7 +408,7 @@ struct TemporalJudge {
         }
     }
     private(set) var triggers: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_triggers
         }
         set {
@@ -419,7 +419,7 @@ struct TemporalJudge {
         }
     }
     private(set) var inhabited: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_inhabited
         }
         set {
@@ -430,7 +430,7 @@ struct TemporalJudge {
         }
     }
     private(set) var fair: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_fair
         }
         set {
@@ -441,7 +441,7 @@ struct TemporalJudge {
         }
     }
     private(set) var rejected: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_rejected
         }
         set {
@@ -452,7 +452,7 @@ struct TemporalJudge {
         }
     }
     private(set) var offsets: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_offsets
         }
         set {
@@ -463,7 +463,7 @@ struct TemporalJudge {
         }
     }
     private(set) var targets: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_targets
         }
         set {
@@ -474,7 +474,7 @@ struct TemporalJudge {
         }
     }
     private(set) var takes: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_takes
         }
         set {
@@ -485,7 +485,7 @@ struct TemporalJudge {
         }
     }
     private(set) var source: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_source
         }
         set {
@@ -496,7 +496,7 @@ struct TemporalJudge {
         }
     }
     private(set) var edge: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_edge
         }
         set {
@@ -508,7 +508,7 @@ struct TemporalJudge {
     }
     /// Root index for separate prefix searches, or completed layer count in a single-root safety scan.
     private(set) var start: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_start
         }
         set {
@@ -519,7 +519,7 @@ struct TemporalJudge {
         }
     }
     private(set) var suffix: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_suffix
         }
         set {
@@ -530,7 +530,7 @@ struct TemporalJudge {
         }
     }
     private(set) var best: Trace {
-        get {
+        @_transparent get {
             _swiftTLAState_best
         }
         set {
@@ -541,7 +541,7 @@ struct TemporalJudge {
         }
     }
     private(set) var result: TemporalResult {
-        get {
+        @_transparent get {
             _swiftTLAState_result
         }
         set {

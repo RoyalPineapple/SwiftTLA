@@ -69,7 +69,7 @@ struct BipartiteMatching {
     private(set) var cursor: [Int]
     /// The left vertex of the current round. Every left vertex before it has a partner.
     private(set) var root: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_root
         }
         set {
@@ -81,7 +81,7 @@ struct BipartiteMatching {
     }
     /// The left vertex whose candidates are being read; zero between two rounds.
     private(set) var current: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_current
         }
         set {
@@ -93,7 +93,7 @@ struct BipartiteMatching {
     }
     /// The candidate read last.
     private(set) var candidate: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_candidate
         }
         set {
@@ -105,7 +105,7 @@ struct BipartiteMatching {
     }
     /// While a path is augmented: the left vertex that takes `gift`. Zero otherwise.
     private(set) var walker: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_walker
         }
         set {
@@ -117,7 +117,7 @@ struct BipartiteMatching {
     }
     /// While a path is augmented: the right vertex `walker` takes. Zero otherwise.
     private(set) var gift: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_gift
         }
         set {
@@ -129,7 +129,7 @@ struct BipartiteMatching {
     }
     /// The root has no augmenting path.
     private(set) var failed: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_failed
         }
         set {

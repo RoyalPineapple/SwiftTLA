@@ -111,7 +111,7 @@ package struct ExactExplorationVerdict {
     package let deadlockDefinite: Bool
 
     private(set) var limit: Limit {
-        get {
+        @_transparent get {
             _swiftTLAState_limit
         }
         set {

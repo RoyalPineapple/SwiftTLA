@@ -76,7 +76,7 @@ struct FairLoopSearch {
     }
 
     private(set) var splitter: TarjanSplitter {
-        get {
+        @_transparent get {
             _splitter
         }
         set {
@@ -96,7 +96,7 @@ struct FairLoopSearch {
 
     private var _splitter: TarjanSplitter
     private(set) var judge: GroupJudge {
-        get {
+        @_transparent get {
             _judge
         }
         set {
@@ -117,7 +117,7 @@ struct FairLoopSearch {
     private var _judge: GroupJudge
 
     private(set) var searching: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_searching
         }
         set {
@@ -128,7 +128,7 @@ struct FairLoopSearch {
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -139,7 +139,7 @@ struct FairLoopSearch {
         }
     }
     private(set) var fairness: Fairness {
-        get {
+        @_transparent get {
             _swiftTLAState_fairness
         }
         set {
@@ -150,7 +150,7 @@ struct FairLoopSearch {
         }
     }
     private(set) var meeting: [Bool] {
-        get {
+        @_transparent get {
             _swiftTLAState_meeting
         }
         set {
@@ -162,7 +162,7 @@ struct FairLoopSearch {
     }
     /// Groups still to judge, the next last, so taking it and adding a split's groups in front cost only those groups.
     private(set) var waiting: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_waiting
         }
         set {
@@ -174,7 +174,7 @@ struct FairLoopSearch {
     }
     /// The part of a rejected group still to split, or empty.
     private(set) var retry: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_retry
         }
         set {
@@ -185,7 +185,7 @@ struct FairLoopSearch {
         }
     }
     private(set) var fair: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_fair
         }
         set {
@@ -196,7 +196,7 @@ struct FairLoopSearch {
         }
     }
     private(set) var rejected: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_rejected
         }
         set {

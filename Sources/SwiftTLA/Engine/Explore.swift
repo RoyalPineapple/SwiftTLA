@@ -354,7 +354,7 @@ struct Explore {
         @storageRestrictions(initializes: _exploration) init(initialValue) {
             _exploration = initialValue
         }
-        get {
+        @_transparent get {
             _exploration
         }
         set {
@@ -377,7 +377,7 @@ struct Explore {
         @storageRestrictions(initializes: _arrival) init(initialValue) {
             _arrival = initialValue
         }
-        get {
+        @_transparent get {
             _arrival
         }
         set {
@@ -398,7 +398,7 @@ struct Explore {
     private var _arrival: ArrivalReview
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -410,7 +410,7 @@ struct Explore {
     }
     /// The budget is full and the arrival that found it so is not yet reported.
     private(set) var limited: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_limited
         }
         set {
@@ -422,7 +422,7 @@ struct Explore {
     }
     /// The receipt checks the sizes of the published topology. Only the caller assigns physical slots.
     private(set) var roots: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_roots
         }
         set {
@@ -433,7 +433,7 @@ struct Explore {
         }
     }
     private(set) var occurrences: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_occurrences
         }
         set {
@@ -444,7 +444,7 @@ struct Explore {
         }
     }
     private(set) var redirects: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_redirects
         }
         set {
@@ -456,7 +456,7 @@ struct Explore {
     }
     /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
     private(set) var reached: GoalSet {
-        get {
+        @_transparent get {
             _swiftTLAState_reached
         }
         set {
@@ -468,7 +468,7 @@ struct Explore {
     }
     /// For each watched field, the level where it first held the freeze's goal, or zero. A field past the end has none.
     private(set) var firstHits: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_firstHits
         }
         set {
@@ -480,7 +480,7 @@ struct Explore {
     }
     /// Some move from the source being expanded was not frozen.
     private(set) var unfrozenMove: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_unfrozenMove
         }
         set {
@@ -492,7 +492,7 @@ struct Explore {
     }
     /// The source being expanded has had an arrival.
     private(set) var moved: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_moved
         }
         set {
@@ -505,7 +505,7 @@ struct Explore {
     /// What was found so far, as `Findings` says. `window`: the last source of the first finding's level, while a
     /// stop there could lead instead of it; zero otherwise. `stopLeads`: the first stop came before any finding.
     private(set) var sources: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_sources
         }
         set {
@@ -516,7 +516,7 @@ struct Explore {
         }
     }
     private(set) var firstBreaks: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_firstBreaks
         }
         set {
@@ -527,7 +527,7 @@ struct Explore {
         }
     }
     private(set) var stop: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_stop
         }
         set {
@@ -538,7 +538,7 @@ struct Explore {
         }
     }
     private(set) var stopLeads: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_stopLeads
         }
         set {
@@ -549,7 +549,7 @@ struct Explore {
         }
     }
     private(set) var shorterStop: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_shorterStop
         }
         set {
@@ -560,7 +560,7 @@ struct Explore {
         }
     }
     private(set) var window: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_window
         }
         set {
@@ -573,7 +573,7 @@ struct Explore {
     /// The budget ran out inside the first finding's level: nothing more is admitted, and the rest of the level is
     /// still asked whether it stops.
     private(set) var full: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_full
         }
         set {
@@ -586,7 +586,7 @@ struct Explore {
     /// An arrival past the budget, not yet decided: the step that brought it may still record it as the first finding,
     /// which opens its level's window (`reportLimit` decides once it has).
     private(set) var overBudget: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_overBudget
         }
         set {

@@ -312,7 +312,7 @@ struct ArrivalReview {
     let stopOnReachability: Bool
 
     private(set) var review: ClaimReview {
-        get {
+        @_transparent get {
             _review
         }
         set {
@@ -333,7 +333,7 @@ struct ArrivalReview {
     private var _review: ClaimReview
 
     private(set) var phase: Phase {
-        get {
+        @_transparent get {
             _swiftTLAState_phase
         }
         set {
@@ -345,7 +345,7 @@ struct ArrivalReview {
     }
     /// A constraint excludes this successor: its claims are checked, and then it is skipped.
     private(set) var excluded: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_excluded
         }
         set {
@@ -357,7 +357,7 @@ struct ArrivalReview {
     }
     /// An initial state is being reviewed.
     private(set) var initial: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_initial
         }
         set {
@@ -370,7 +370,7 @@ struct ArrivalReview {
     /// The identity was seen before, and whether this arrival moved to another representative.
     var known: Bool { seenState > 0 }
     private(set) var redirected: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_redirected
         }
         set {
@@ -381,7 +381,7 @@ struct ArrivalReview {
         }
     }
     private(set) var decision: Decision {
-        get {
+        @_transparent get {
             _swiftTLAState_decision
         }
         set {
@@ -393,7 +393,7 @@ struct ArrivalReview {
     }
     /// The state a seen arrival is.
     private(set) var seenState: Int {
-        get {
+        @_transparent get {
             _swiftTLAState_seenState
         }
         set {

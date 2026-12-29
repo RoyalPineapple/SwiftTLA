@@ -129,7 +129,7 @@ struct ClaimReview {
     }
 
     private(set) var inspection: ClaimInspection {
-        get {
+        @_transparent get {
             _inspection
         }
         set {
@@ -149,7 +149,7 @@ struct ClaimReview {
 
     private var _inspection: ClaimInspection
     private(set) var stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_stopOnViolation
         }
         set {
@@ -160,7 +160,7 @@ struct ClaimReview {
         }
     }
     private(set) var stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_stopOnReachability
         }
         set {

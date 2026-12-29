@@ -120,7 +120,7 @@ struct RetainedClaims {
         @storageRestrictions(initializes: _review) init(initialValue) {
             _review = initialValue
         }
-        get {
+        @_transparent get {
             _review
         }
         set {
@@ -140,7 +140,7 @@ struct RetainedClaims {
 
     private var _review: ProjectionReview
     private(set) var published: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_published
         }
         set {

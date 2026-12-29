@@ -71,7 +71,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -82,7 +82,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var asked: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_asked
         }
         set {
@@ -93,7 +93,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var nodes: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_nodes
         }
         set {
@@ -106,7 +106,7 @@ struct TarjanSplitter {
     /// Per state, the order the walk reached it in, counted over every request; reached in this request when above
     /// `base`. A request never clears the tables, so it costs the states it asks about, not every state.
     private(set) var index: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_index
         }
         set {
@@ -117,7 +117,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var lowlink: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_lowlink
         }
         set {
@@ -129,7 +129,7 @@ struct TarjanSplitter {
     }
     /// Per state, the next edge it will read.
     private(set) var next: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_next
         }
         set {
@@ -141,7 +141,7 @@ struct TarjanSplitter {
     }
     /// Per state, its slot on the stack when the walk reached it.
     private(set) var slot: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_slot
         }
         set {
@@ -152,7 +152,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var reached: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_reached
         }
         set {
@@ -164,7 +164,7 @@ struct TarjanSplitter {
     }
     /// `reached` when the request came.
     private(set) var base: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_base
         }
         set {
@@ -176,7 +176,7 @@ struct TarjanSplitter {
     }
     /// The request's states in state order, and how many of them a walk has been tried from.
     private(set) var order: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_order
         }
         set {
@@ -187,7 +187,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var tried: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_tried
         }
         set {
@@ -200,7 +200,7 @@ struct TarjanSplitter {
     /// The states of groups not yet done, in the order they were reached, are the first `height` of `stack`; the
     /// slots above are left over and get written again.
     private(set) var stack: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_stack
         }
         set {
@@ -211,7 +211,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var height: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_height
         }
         set {
@@ -223,7 +223,7 @@ struct TarjanSplitter {
     }
     /// The walk from its start to the state it is at.
     private(set) var path: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_path
         }
         set {
@@ -234,7 +234,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var groups: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_groups
         }
         set {

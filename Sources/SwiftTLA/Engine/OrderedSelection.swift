@@ -73,7 +73,7 @@ package struct OrderedSelection {
     }
     let matches: [Bool]
     private(set) var position: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_position
         }
         set {
@@ -84,7 +84,7 @@ package struct OrderedSelection {
         }
     }
     private(set) var selected: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_selected
         }
         set {
@@ -95,7 +95,7 @@ package struct OrderedSelection {
         }
     }
     private(set) var finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_finished
         }
         set {

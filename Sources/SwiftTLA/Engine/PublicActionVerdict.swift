@@ -129,7 +129,7 @@ package struct PublicActionVerdict {
     }
 
     private(set) var expectedKind: Kind {
-        get {
+        @_transparent get {
             _swiftTLAState_expectedKind
         }
         set {
@@ -140,7 +140,7 @@ package struct PublicActionVerdict {
         }
     }
     private(set) var observedKind: Kind {
-        get {
+        @_transparent get {
             _swiftTLAState_observedKind
         }
         set {
@@ -151,7 +151,7 @@ package struct PublicActionVerdict {
         }
     }
     private(set) var payloadMatches: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_payloadMatches
         }
         set {
@@ -162,7 +162,7 @@ package struct PublicActionVerdict {
         }
     }
     private(set) var snapshotUnchanged: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_snapshotUnchanged
         }
         set {
@@ -173,7 +173,7 @@ package struct PublicActionVerdict {
         }
     }
     private(set) var evaluated: Bool {
-        get {
+        @_transparent get {
             _swiftTLAState_evaluated
         }
         set {
