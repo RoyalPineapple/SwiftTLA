@@ -470,11 +470,29 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     static func wires(for members: [SystemMemberState]) -> [SystemWire<Spec>] {
-        Spec.wires.enumerated().flatMap { index, template -> [SystemWire<Spec>] in
-            var bound = template.bind.map { bind in members[template.linkedMember].copies.map { bind($0.number) } } ?? [template]
-            for slot in bound.indices { bound[slot].declaration = index }
-            return bound
+        // A declaration has at most one inbox and one outbox. Both expand
+        // over the same ordered live copies, even when other roles intervene.
+        var first: [Int: Int] = [:]
+        var wires: [SystemWire<Spec>] = []
+        for (index, template) in Spec.wires.enumerated() {
+            let role = template.linkedMember
+            let start = wires.count
+            let other = first.updateValue(start, forKey: role)
+            if let bind = template.bind {
+                for copy in members[role].copies { wires.append(bind(copy.number)) }
+            } else {
+                wires.append(template)
+            }
+            for slot in start..<wires.count {
+                wires[slot].declaration = index
+                if let other {
+                    let paired = other + (slot - start)
+                    wires[slot].counterpart = paired
+                    wires[paired].counterpart = slot
+                }
+            }
         }
+        return wires
     }
 
     /// Keep a FIFO by its typed delivery action, even when inserting an id changes every later index.
@@ -619,7 +637,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         let queue = snapshot.physicalQueues[index]
         guard queue.count > 0 else { return nil }
-        let other = wire.counterpart(in: wires)
+        let other = wire.counterpart
         let target = wire.carried == nil ? nil : other
         // Driver can reserve the raw batch when every event is retained.
         // A filtering handler instead needs its checked, post-filter row.

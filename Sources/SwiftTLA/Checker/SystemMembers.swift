@@ -512,7 +512,7 @@ extension SystemSpecification {
             if destination > 0 {
                 let index = destination - 1
                 let wire = wires[index]
-                let other = wire.counterpart(in: wires)
+                let other = wire.counterpart
                 if let address = request.address {
                     if wire.carried != nil {
                         guard request.lease == nil,
@@ -1770,11 +1770,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return (make, post, label, deliver)
     }
 
-    func counterpart(in wires: [Self]) -> Int? {
-        wires.firstIndex {
-            $0.linkedMember == linkedMember && $0.copyNumber == copyNumber && ($0.carried == nil) != (carried == nil)
-        }
-    }
+    /// Opposite FIFO of this physical receiver, if it has both directions.
+    var counterpart: Int?
 
     func empty() -> any WireMailbox { make(capacity) }
 

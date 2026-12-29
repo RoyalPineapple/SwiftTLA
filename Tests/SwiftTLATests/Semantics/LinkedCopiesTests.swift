@@ -31,6 +31,14 @@ struct LinkedCopiesTests {
         #expect(machine.snapshot.queues.map(\.pending.count) == [0, 0, 1, 1])
         try machine.step(machine.wires[2].delivery)
         #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0, 0, 1])
+        // A full first outbox cannot prevent the second copy from publishing.
+        var other = machine
+        try other.step(other.wires[3].delivery)
+        #expect(other.snapshot.queues.map(\.pending.count) == [1, 1, 0, 0])
+        try other.step(other.wires[1].delivery)
+        #expect(try other._liveState.lit == [second])
+        #expect(other.snapshot.queues.map(\.pending.count) == [1, 0, 0, 0])
+
         try machine.step(.unpair(id: first))
         #expect(machine.snapshot.queues.map(\.pending.count) == [0, 1])
         try machine.send(.pair(id: first))
