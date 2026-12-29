@@ -29,7 +29,7 @@ struct StoredReplayCorruptionTests {
         model.find(graph: graph, from: .init(members: states.map { graph.initial.contains($0) }),
                    to: .init(members: states.map { $0 == graph.count }), within: .init(members: states.map { _ in true }),
                    keeping: graph.targets.map { _ in true })
-        var machine = try PathSearch._ownedProjection(model)
+        var machine = try PathSearch._ownedProjection(model, binding: .root)
         // The first row contains the destination in each fixture. Stop on
         // the complete path, while the writer still owes its output.
         for _ in 0...graph.initial.count { try machine.step(.start) }

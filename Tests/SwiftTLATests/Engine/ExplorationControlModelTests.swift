@@ -53,7 +53,7 @@ struct ExplorationControlModelTests {
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
         let stalled = initial.replacing(phase: .expanding, discovered: 1, head: 2, layerEnd: 1)
         let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())
-        let driver = try Driver._ownedProjection(holder)
+        let driver = try Driver._ownedProjection(holder, binding: .root)
         #expect(try driver._systemModelForStep().control.head == 2)
         let graph = try ReachabilityGraph(initialMachines: [driver], maximumStates: 8,
             checking: .init(properties: [.control(.terminates)], checkDeadlock: false))
