@@ -106,8 +106,6 @@ public actor MachineActor<Machine: ActorMachine> {
     private var stopReason: MachineActorError.StopReason?
     private var pending: Task<Void, Never>?
     private let handler: Handler?
-    /// The app's gateway: it replies to the model's service calls. Nil for a model with none.
-    private let gateway: (any Sendable)?
     /// Makes the actor and runs the model's inside steps until none can run, so a process is at its first wait when
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,
@@ -138,7 +136,6 @@ public actor MachineActor<Machine: ActorMachine> {
         services = ServiceCalls(gateway: gateway)
         self.observer = observer
         self.handler = handler
-        self.gateway = gateway
         try run(nil)
     }
 
@@ -199,17 +196,15 @@ public actor MachineActor<Machine: ActorMachine> {
         var cause = input
         defer { askServices() }
         do {
-            try ServiceCalls.$current.withValue(services) {
-                try MachineRun.run(&machine, input: input, committed: &committed, picking: picker,
-                                   admitted: !draining, everyStep: observer != nil) { outputs, after in
-                    if let observer, let from = before {
-                        let to = after.snapshot
-                        observer(CommittedStep(input: cause, before: from, after: to))
-                        cause = nil
-                        before = to
-                    }
-                    try deliver(outputs, after: after)
+            try MachineRun.run(&machine, input: input, committed: &committed, services: services, picking: picker,
+                               admitted: !draining, everyStep: observer != nil) { outputs, after in
+                if let observer, let from = before {
+                    let to = after.snapshot
+                    observer(CommittedStep(input: cause, before: from, after: to))
+                    cause = nil
+                    before = to
                 }
+                try deliver(outputs, after: after)
             }
             if !draining { wake() }
         } catch {
@@ -231,7 +226,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// Asks the gateway each question the model's processes now wait on. Each answer comes back as a run of its own.
     private func askServices() {
-        guard let gateway else { return }
+        guard let gateway = services.gateway else { return }
         for question in services.takeQuestions() {
             Task {
                 let answer = await question.ask(gateway)

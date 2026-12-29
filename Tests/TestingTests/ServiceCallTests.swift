@@ -52,9 +52,7 @@ struct ServiceCallTests {
         var machine = try ServiceLock.makeMachine()
         var committed = 0
         func run(_ input: ServiceLock.Action?) throws {
-            try ServiceCalls.$current.withValue(services) {
-                try MachineRun.run(&machine, input: input, committed: &committed) { _, _ in }
-            }
+            try MachineRun.run(&machine, input: input, committed: &committed, services: services) { _, _ in }
         }
         try run(.unlock)
         let questions = services.takeQuestions()

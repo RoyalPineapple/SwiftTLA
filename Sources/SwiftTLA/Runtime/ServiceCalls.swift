@@ -16,10 +16,10 @@
 /// A service call's step: any element of `domain` in a check; the gateway's answer when an actor runs the model.
 @_documentation(visibility: internal)
 public func _serviceAnswer<Domain: Collection>(
-    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String, services: ServiceCalls?,
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable & Equatable {
-    if let calls = ServiceCalls.current { return try _checked(calls.answer(site: site, call), in: domain(), site: site) }
+    if let calls = services { return try _checked(calls.answer(site: site, call), in: domain(), site: site) }
     try _checkTriesEveryReply(site: site)
     return try _oneOf(domain())
 }
@@ -55,18 +55,18 @@ where Domain.Element: Equatable {
 
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.
 @_documentation(visibility: internal)
-public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
-    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void } else { try _checkTriesEveryReply(site: site) }
+public func _serviceReturn(site: String, services: ServiceCalls?, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
+    if let calls = services { try calls.answer(site: site, call) as Void } else { try _checkTriesEveryReply(site: site) }
 }
 
 /// A service call that can fail with a typed error, for a `catch` that does not read the error: any element of `domain`
 /// or no reply (`nil`) in a check. On an actor, the gateway's reply, or `nil` when the gateway threw.
 @_documentation(visibility: internal)
 public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
-    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String, services: ServiceCalls?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
 ) throws -> Domain.Element? where Domain.Element: Sendable & Equatable {
-    guard let calls = ServiceCalls.current else {
+    guard let calls = services else {
         try _checkTriesEveryReply(site: site)
         guard try !_oneOf([false, true]) else { return nil }
         return try _oneOf(domain())
@@ -81,9 +81,9 @@ public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
 /// when it threw.
 @_documentation(visibility: internal)
 public func _serviceAttemptReturn<Failure: Error & Sendable>(
-    site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
+    site: String, services: ServiceCalls?, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
 ) throws -> Bool {
-    guard let calls = ServiceCalls.current else {
+    guard let calls = services else {
         try _checkTriesEveryReply(site: site)
         return try !_oneOf([false, true])
     }
@@ -96,12 +96,12 @@ public func _serviceAttemptReturn<Failure: Error & Sendable>(
 /// check, any element of `domain` or any element of `failures`.
 @_documentation(visibility: internal)
 public func _serviceAttempt<Domain: Collection, Failures: Collection>(
-    _ domain: @autoclosure () throws(Refusal) -> Domain, _ failures: @autoclosure () throws(Refusal) -> Failures, site: String,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
 ) throws -> (Bool, Domain.Element, Failures.Element)
 where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable & Equatable {
     let outcome: Result<Domain.Element, Failures.Element>
-    if let calls = ServiceCalls.current {
+    if let calls = services {
         outcome = try calls.attempt(site: site, call)
     } else {
         try _checkTriesEveryReply(site: site)
@@ -117,11 +117,11 @@ where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable &
 /// and the error.
 @_documentation(visibility: internal)
 public func _serviceAttemptReturn<Failures: Collection>(
-    _ failures: @autoclosure () throws(Refusal) -> Failures, site: String,
+    _ failures: @autoclosure () throws(Refusal) -> Failures, site: String, services: ServiceCalls?,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
 ) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable & Equatable {
     let outcome: Result<Void, Failures.Element>
-    if let calls = ServiceCalls.current {
+    if let calls = services {
         outcome = try calls.attempt(site: site, call)
     } else {
         try _checkTriesEveryReply(site: site)
@@ -150,7 +150,8 @@ public protocol ServiceMachine: ActorMachine {}
 
 /// The service calls of one running machine: the questions its processes wait on, and the answers that came back.
 /// Each service call's step has a site, its name, which stays the same while its process waits there.
-final class ServiceCalls: Sendable {
+@_documentation(visibility: internal)
+public final class ServiceCalls: Sendable {
     struct Question: Sendable {
         let site: String
         fileprivate let owner: ObjectIdentifier
@@ -171,11 +172,15 @@ final class ServiceCalls: Sendable {
         var answersRead = 0
     }
 
-    @TaskLocal static var current: ServiceCalls?
-
     private let state = Locked(State())
     /// The app's gateway, for the requests a step asks in place. Nil in a check and for a model with no services.
     let gateway: (any Sendable)?
+
+    /// The capability supplied to this live operation by its actor.
+    @_documentation(visibility: internal)
+    public func gateway<Services>(as _: Services.Type) -> Services? {
+        gateway as? Services
+    }
 
     init(gateway: (any Sendable)? = nil) {
         self.gateway = gateway
@@ -284,13 +289,6 @@ extension CheckableModel {
 //
 // The step calls it as Swift calls any method, and the reply is part of the same step. A check reads the call as a
 // choice of every reply, as `#oneOf` is. An app's gateway answers it directly, on the model's own field for it.
-
-/// The gateway of the run taking a step, as the model's `Services`: what a struct loaded for the run connects to, and
-/// what a request answered in place asks when its struct was rebuilt during the run. Nil in a check.
-@_documentation(visibility: internal)
-public func _inPlaceGateway<Services>(_: Services.Type) -> Services? {
-    ServiceCalls.current?.gateway as? Services
-}
 
 /// A request answered in place, in a check: any of `replies`, each a successor of the step.
 @_documentation(visibility: internal)

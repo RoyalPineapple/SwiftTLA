@@ -475,7 +475,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// The site is resolved before execution, even when two boxes lift to the same action.
-    func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?,
+    func visitInside(_ number: Int, from models: SystemModels, on shape: Shape, for selected: Action?, services: ServiceCalls? = nil,
                      _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let (wires, layout) = shape
         guard number > snapshot.physicalQueues.count else {
@@ -496,7 +496,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     continue
                 }
                 try evaluating(action) {
-                    try Spec.visitOwn(models, { try Spec.takeWholeTurn(turn, on: &$0) }) {
+                    try Spec.visitOwn(models, { try Spec.takeWholeTurn(turn, on: &$0, services: services) }) {
                         try publish($0, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number, visit)
                     }
                 }
@@ -825,11 +825,11 @@ extension SystemMachine: LiveMachine {
     }
 
     /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
-    public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
+    public func _liveInsideOutcomes(_ number: Int, services: ServiceCalls? = nil) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try withoutPicking {
             var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
             do {
-                try _visitSystemInside(number, for: nil) { event in
+                try visitSite(number, for: nil, services: services) { event in
                     if case .step(let move) = event, move.visible { result.append((move.successor, move.outputs)) }
                     return true
                 }

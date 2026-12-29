@@ -786,11 +786,15 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     public func _visitSystemInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try visitSite(number, for: selected, services: nil, visit)
+    }
+
+    func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
             try visitOwned(root, selected: selected, inside: number, inputs: false, qualified: true, visit)
         } else {
             let models = snapshot.models
-            try visitInside(number, from: models, on: shape(for: models.members), for: selected, visit)
+            try visitInside(number, from: models, on: shape(for: models.members), for: selected, services: services, visit)
         }
     }
 

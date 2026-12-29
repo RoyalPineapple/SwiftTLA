@@ -122,10 +122,8 @@ extension StateMachine {
         func execute() throws {
             if let choice { try withRecordedChoice(choice, visit) } else { try visit() }
         }
-        try ServiceCalls.$current.withValue(nil) {
-            try ChoicePicker.$current.withValue(nil) {
-                if recording { try TurnReceipt.recording(execute) } else { try execute() }
-            }
+        try ChoicePicker.$current.withValue(nil) {
+            if recording { try TurnReceipt.recording(execute) } else { try execute() }
         }
     }
 }

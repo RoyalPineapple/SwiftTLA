@@ -10,10 +10,8 @@ struct HeldRequestTests {
         var commits = 0
         var events = [ServicePayment.Said]()
         func drive(_ action: ServicePayment.Action?) throws {
-            try ServiceCalls.$current.withValue(calls) {
-                try MachineRun.run(&payment, input: action, committed: &commits, everyStep: true) { batch, _ in
-                    events.append(contentsOf: batch)
-                }
+            try MachineRun.run(&payment, input: action, committed: &commits, services: calls, everyStep: true) { batch, _ in
+                events.append(contentsOf: batch)
             }
         }
 

@@ -50,14 +50,14 @@ public protocol LiveMachine: StateMachine {
     func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool
     /// The outcomes of the inside step `number`: none when it cannot run.
     @_documentation(visibility: internal)
-    func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    func _liveInsideOutcomes(_ number: Int, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
     /// A process population has a scheduled position for each binding, even
     /// when that member is disabled. Listing positions never runs a step.
     @_documentation(visibility: internal)
     func _liveSites() throws -> [(number: Int, binding: Action?)]
     /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
-    mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
+    mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
                                   deliver: ([Output], Self) throws -> Void) throws
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
@@ -95,12 +95,12 @@ struct MachineRun<Machine: LiveMachine> {
     let picker: ChoicePicker?
     /// The requests the model's processes send to services, and the replies. A service call's step waits until its
     /// reply is here; a machine with no gateway never gets one.
-    let services: ServiceCalls
+    let services: ServiceCalls?
     /// Whether the run stops at the step guard (`LiveExecution.stepAdmission`): every run of an application's model
     /// does. The library's own runs of its engine models do not.
     private var execution: LiveExecution
 
-    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
+    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
          guarded: Bool = true) {
         // The first take already builds the order from the actual populations.
         // Asking the type here would also build a layout for the empty system.
@@ -139,30 +139,28 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// Visit sites in the model's order and choose one physical move at the first ready site.
     mutating func take(_ machine: Machine) throws -> (number: Int, taken: Outcome)? {
-        try ServiceCalls.$current.withValue(services) {
-            let sites = try machine._liveSites()
-            let held = held, picker = picker, services = services
-            let previous = taken
-            return try execution.next(count: sites.count, order: &order) { position, admitted -> Outcome? in
-                let (number, binding) = sites[position - 1]
-                guard !held.contains(number) else { return nil }
-                services.reading(number)
-                let read = services.answersRead
-                let before = machine.snapshot
-                let outcomes = try Self.live(picking: nil) {
-                    if let binding { return try machine._liveTurnOutcomes([binding]) }
-                    return try machine._liveInsideOutcomes(number)
-                }
-                let heard = services.answersRead > read
-                let moves = outcomes.filter {
-                    SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
-                }
-                guard !moves.isEmpty else { return nil }
-                guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
-                let result = try Self.pick(moves, using: picker)
-                services.taken(number)
-                return result
+        let sites = try machine._liveSites()
+        let held = held, picker = picker, services = services
+        let previous = taken
+        return try execution.next(count: sites.count, order: &order) { position, admitted -> Outcome? in
+            let (number, binding) = sites[position - 1]
+            guard !held.contains(number) else { return nil }
+            services?.reading(number)
+            let read = services?.answersRead
+            let before = machine.snapshot
+            let outcomes = try Self.live(picking: nil) {
+                if let binding { return try machine._liveTurnOutcomes([binding]) }
+                return try machine._liveInsideOutcomes(number, services: services)
             }
+            let heard = services?.answersRead != read
+            let moves = outcomes.filter {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
+            }
+            guard !moves.isEmpty else { return nil }
+            guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
+            let result = try Self.pick(moves, using: picker)
+            services?.taken(number)
+            return result
         }
     }
 
@@ -173,7 +171,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
     /// state after its last step.
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int,
-                    picking picker: ChoicePicker? = nil, guarded: Bool = true,
+                    services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
@@ -181,15 +179,15 @@ struct MachineRun<Machine: LiveMachine> {
             throw Machine._notAnInput(input)
         }
         try ChoicePicker.$current.withValue(picker) {
-            try machine._liveRunOnModel(input, admitted: admitted, everyStep: everyStep, guarded: guarded,
+            try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep, guarded: guarded,
                                         committed: &committed, deliver: deliver)
         }
     }
 
     /// The input and binding operations of a live value that owns its transport.
-    static func bindings(_ machine: inout Machine, input: Machine.Action?, admitted: Bool, everyStep: Bool, guarded: Bool,
+    static func bindings(_ machine: inout Machine, input: Machine.Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
                          committed: inout Int, deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: ServiceCalls.current ?? ServiceCalls(),
+        var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services,
                                       guarded: guarded)
         var refusal = RefusalReasons.unexplained
         let accepted = try LiveExecution.drive(input: input != nil) { demand in
@@ -278,9 +276,9 @@ extension LiveMachine {
     public static func _sentByHolder(_ action: Action) -> Bool { false }
 
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
+    public mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
                                          deliver: ([Output], Self) throws -> Void) throws {
-        try MachineRun.bindings(&self, input: action, admitted: admitted, everyStep: everyStep, guarded: guarded,
+        try MachineRun.bindings(&self, input: action, services: services, admitted: admitted, everyStep: everyStep, guarded: guarded,
                                 committed: &committed, deliver: deliver)
     }
 

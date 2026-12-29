@@ -87,7 +87,7 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
         if refuseReply {
             try _forEachAuthoredSuccessor(of: 0, { _ in
                 if try !_oneOf([false, true]) {
-                    _ = try _serviceAnswer([false], site: "poll") { _ in false }
+                    _ = try _serviceAnswer([false], site: "poll", services: nil) { _ in false }
                     throw Refusal(reason: "wait")
                 }
             }, { _ in _ = try send(self) })

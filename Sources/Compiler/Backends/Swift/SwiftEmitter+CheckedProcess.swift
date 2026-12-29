@@ -228,7 +228,7 @@ extension SwiftEmitter {
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
         binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "$0",
-        storage: [VariableID: String]? = nil, kept: inout [VariableID: String]
+        storage: [VariableID: String]? = nil, services: String = "nil", kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
@@ -273,7 +273,12 @@ extension SwiftEmitter {
         }
         var invoke = ""
         if !receiving {
-            invoke = "\(receiver).`\(call.name)`(\(try turnArguments(call, slots: slots, binding: binding, read: initial)))"
+            var arguments = try turnArguments(call, slots: slots, binding: binding, read: initial)
+            if call.isServiceReply {
+                if !arguments.isEmpty { arguments += ", " }
+                arguments += "_swiftTLACalls: " + services
+            }
+            invoke = "\(receiver).`\(call.name)`(\(arguments))"
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty

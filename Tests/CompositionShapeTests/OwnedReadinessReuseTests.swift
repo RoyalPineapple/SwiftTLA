@@ -282,19 +282,15 @@ private struct CountedTree: _LinkedComposable {
     static func _ownedAction(_ turn: _Turn) -> Int? { turn.number }
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try tree._turns(visit) }
     mutating func _observeOwned(_ enabled: _OwnedReadiness) { tree._observeOwned(enabled) }
-    mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
+    mutating func _take(_ turn: _Turn, includeStutters: Bool, services: ServiceCalls?) throws -> Bool {
         calls.withLock { $0.append(turn.number) }
-        let accepted = try tree._take(turn, includeStutters: includeStutters)
+        let accepted = try tree._take(turn, includeStutters: includeStutters, services: services)
         if accepted {
             witness.withLock { value in
                 if value == nil { value = recordedChoice(inside: turn.number) }
             }
         }
         return accepted
-    }
-    mutating func _take(_ turn: _Turn) -> Bool {
-        calls.withLock { $0.append(turn.number) }
-        return tree._take(turn)
     }
     static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
     static func _sends(_ input: Int) -> LinkSlots { .none }
