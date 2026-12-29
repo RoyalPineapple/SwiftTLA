@@ -74,6 +74,28 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2, 1])
     }
 
+    @Test("Silent polls prevent sampled deadlock without adding a draw", arguments: [1, 55])
+    func sampledSilentPolls(seed: Int) throws {
+        let initial = try start()
+        let root = try initial._systemModelForStep()
+        try #require(try initial._hasUnfinishedProcess)
+        var random = SeededRandom(seed: UInt64(seed))
+        var expected = random
+        _ = Int.random(in: 0..<1, using: &expected)
+        let order = [1, 2].shuffled(using: &expected)
+
+        let result = try MachineSimulator.run(initialMachines: [initial], maximumDepth: 1,
+            checking: .init(properties: [], checkDeadlock: true), using: &random)
+        guard case .inconclusive(let trace, .deadEnd) = result else {
+            Issue.record("Both polls succeeded without offering a visible move")
+            return
+        }
+        #expect(trace.count == 1 && trace.first?.state == initial.snapshot)
+        #expect(root.attempts == order.flatMap { $0 == 1 ? [1, 1] : [2] })
+        #expect(root.firstWitness == binding(0))
+        #expect(random.state == expected.state)
+    }
+
     @Test("Rendering a repeated poll reads each receipt without taking a turn or querying readiness")
     func renderCollectedPolls() throws {
         let machine = try start()

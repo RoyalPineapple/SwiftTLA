@@ -205,7 +205,7 @@ package enum Sampling {
             guard observed[slot] == nil else { throw ExplorationError.configurationMismatch }
             var ordinal = 0
             var raw: [Machine.Identity] = []
-            let found = try machine.visitVisible(for: actions[slot]) { step in
+            let found = try machine.visitOccurrences(for: actions[slot]) { step in
                 ordinal += 1
                 if retain { raw.append(step.successor.snapshot) }
                 return try visitor(step, ordinal)
@@ -249,6 +249,8 @@ package enum Sampling {
         var admitted = Set<MachineStepKey<Machine>>()
         let machine = visit.machine
         let hasRawSuccessor = try visit.collect(slot, retain: retain) { step, ordinal in
+            // Silent turns still supply raw stop and fairness evidence.
+            guard step.visible else { return true }
             let successor = step.successor
             let permitted = try machine.satisfiesActionConstraint(to: successor)
             if !permitted { exclusions?.actionCandidates += 1 }

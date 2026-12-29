@@ -70,10 +70,22 @@ extension StateMachine {
     /// Keep equal bindings separate for checks that observe each arrival.
     func visitVisible(for selected: Action?, _ visit: (MachineStep<Self>) throws -> Bool) throws -> Bool {
         var found = false
+        _ = try visitOccurrences(for: selected) { step in
+            guard step.visible else { return true }
+            found = true
+            return try visit(step)
+        }
+        return found
+    }
+
+    /// Every successful binding counts towards stopping, even when it is
+    /// absent from the public successor list and the sampling draw.
+    func visitOccurrences(for selected: Action?, _ visit: (MachineStep<Self>) throws -> Bool) throws -> Bool {
+        var found = false
         var callbackFailed = false
         do {
             try visitOutcomes(for: selected) { outcome in
-                guard case .step(let step) = outcome, step.visible else { return true }
+                guard case .step(let step) = outcome else { return true }
                 found = true
                 do { return try visit(step) } catch {
                     callbackFailed = true

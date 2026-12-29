@@ -116,16 +116,7 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
             guard cycleStart == nil else { throw CounterexampleReplayError.findingMismatch(step: last) }
             // Match Explore's stop probe. Even a silent physical occurrence
             // refutes a stop, before any later binding can fail.
-            var found = false
-            do {
-                try machine.visitOutcomes(for: nil) { outcome in
-                    guard case .step = outcome else { return true }
-                    found = true
-                    return false
-                }
-            } catch let failure as MachineActionEvaluationFailure<Spec.Action> {
-                throw failure.reason
-            }
+            let found = try machine.visitOccurrences(for: nil) { _ in false }
             guard try machine._isStopped(hasSuccessor: found) else {
                 throw CounterexampleReplayError.findingMismatch(step: last)
             }

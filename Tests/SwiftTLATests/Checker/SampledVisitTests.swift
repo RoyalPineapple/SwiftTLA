@@ -64,7 +64,7 @@ private struct SampledOrder: StateMachine {
             if schedule == .terminal && snapshot == 1 {
                 // A silent success, then a move, then a fault if this slot is still needed.
                 if action == .advance {
-                    guard try visit(.step(.init(action: action, successor: self))) else { return }
+                    guard try visit(.step(.init(action: action, successor: self, visible: false))) else { return }
                     visits.withLock { $0.append(action) }
                 }
                 var next = self
@@ -184,6 +184,24 @@ struct SampledVisitTests {
         }
         let last: SampledOrder.Action = shared ? .advance : .finish
         #expect(start.visits.withLock { $0 } == [.advance, .advance, .advance, last])
+    }
+
+    @Test("The first silent occurrence can answer an explicit fairness projection")
+    func silentTerminalWitness() throws {
+        let start = SampledOrder(schedule: .terminal, actions: [.advance])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("advance", false, { $0 == .advance }, { _, target in target == 1 })
+        ]
+        var generator = FirstCandidateGenerator()
+        let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+            checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+            fairness: promises, using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("The enabled promise rules out a stutter-only counterexample")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1])
+        #expect(start.visits.withLock { $0 } == [.advance, .advance])
     }
 
     @Test("Conflicting terminal enabledness for a revisited state cannot certify a fair loop")
