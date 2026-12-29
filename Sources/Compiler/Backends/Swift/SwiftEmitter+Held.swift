@@ -22,7 +22,7 @@ extension SwiftEmitter {
             return authoredProcesses[ordinal].family == nil ? "\(positionOwner)._authoredLocation\(suffix)(\(place))"
                 : "\(positionOwner)._storedPositions\(suffix)(\(place))"
         }
-        return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\($0.property)" }
+        return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\(localPath)\($0.property)" }
     }
 
     /// A value the one process keeps between its turns (`let n = try await pick()`, a loop counter), stored in the
@@ -129,16 +129,25 @@ extension SwiftEmitter {
         public mutating func _swiftTLAStartCopy() {}
         """
 
+    // A module binding can only add nested types and methods in an
+    // extension. The declaring macro owns the single slot for these locals.
+    var localPath: String { model.surface.targetBinding ? "_swiftTLALocals." : "" }
+
     /// The struct's stored kept values (`keptFields`).
     func keptDeclarations() -> String {
         var fields = (keptFields() ?? []).map { "var \($0.property): \($0.type) = \($0.indexed ? "[:]" : $0.start)" }
         if startsOwnedFamilies {
+            fields.append("var _swiftTLAFamiliesStarted: SwiftTLA.TLAValue.BooleanLiteralType = false")
+        }
+        if model.surface.targetBinding, !authoredProcesses.isEmpty {
+            fields = ["struct _SwiftTLALocals: Swift.Sendable {\n\(fields.joined(separator: "\n"))\n}"]
+        }
+        if startsOwnedFamilies {
             fields.append("""
                 // A loaded population can be empty. Only a value made by the author still needs its members bound.
-                var _swiftTLAFamiliesStarted: SwiftTLA.TLAValue.BooleanLiteralType = false
                 @_documentation(visibility: internal)
                 public mutating func _swiftTLAStartCopy() {
-                    if !_swiftTLAFamiliesStarted { \(keptOwner)._startFamilies(&self) }
+                    if !\(localPath)_swiftTLAFamiliesStarted { \(keptOwner)._startFamilies(&self) }
                 }
                 @_documentation(visibility: internal)
                 public static func _swiftTLAStartCopies(_ _copies: inout [SwiftTLA.MemberID<Self>: Self]) {
@@ -167,7 +176,7 @@ extension SwiftEmitter {
                 guard let key = try processKey(binding.binder, for: field.variable) else {
                     throw unsupported("a saved process field without its family key")
                 }
-                return "_model.\(field.property)[\(key)] = \(field.start)"
+                return "_model.\(localPath)\(field.property)[\(key)] = \(field.start)"
             }
             loops.append("""
                 for \(member) in \(values) {
@@ -179,7 +188,7 @@ extension SwiftEmitter {
         return """
             fileprivate static func _startFamilies(_ _model: inout \(model.typeName)) {
                 \(loops.joined(separator: "\n"))
-                _model._swiftTLAFamiliesStarted = true
+                _model.\(localPath)_swiftTLAFamiliesStarted = true
             }
             """
     }
@@ -196,7 +205,7 @@ extension SwiftEmitter {
     /// Reuse the checked call, saved reads and destination of the native step.
     /// Action bindings select the same member's counter and locals.
     private func checkedHeldTurnCases(fields: [KeptField]) throws -> [String] {
-        var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + $0.property) })
+        var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
         for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
         return try model.insideTurnActions.enumerated().map { index, action in
             guard let place = authoredMethod(of: action.compiledAction)?.turn,
@@ -226,7 +235,7 @@ extension SwiftEmitter {
             let step = try checkedTurn(turn, process: place.process, binding: binding, here: location,
                 on: target, storage: storage, services: "_services", kept: &writes)
             let save = fields.compactMap { field in
-                writes[field.variable].map { "\(target).\(field.property) = \($0)" }
+                writes[field.variable].map { "\(target).\(localPath)\(field.property) = \($0)" }
             }.joined(separator: "\n")
             // The checked destinations decide whether this turn can stutter. A
             // turn that advances needs no copy of the value it is about to edit.

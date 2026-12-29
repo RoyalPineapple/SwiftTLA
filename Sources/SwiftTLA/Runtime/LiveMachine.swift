@@ -355,14 +355,6 @@ extension LiveMachine {
     @_documentation(visibility: internal)
     public static func _sentByHolder(_ action: Action) -> Bool { false }
 
-    @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_ action: Action?, services: ServiceCalls?, admitted: Bool, everyStep: Bool, guarded: Bool,
-                                         committed: inout Int, schedule: inout _TurnOrder,
-                                         deliver: ([Output], Self) throws -> Void) throws {
-        try MachineRun.bindings(&self, input: action, services: services, admitted: admitted, everyStep: everyStep, guarded: guarded,
-                                committed: &committed, schedule: &schedule, deliver: deliver)
-    }
-
     /// A machine with no process population: each inside step is one member's.
     @_documentation(visibility: internal)
     public func _liveSites() throws -> [(number: Int, binding: Action?)] {

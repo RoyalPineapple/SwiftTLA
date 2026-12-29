@@ -400,7 +400,7 @@ extension SwiftEmitter {
         guard let fields = keptFields() else {
             throw unsupported("a linked process without its held continuation")
         }
-        var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + $0.property) })
+        var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
         for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
         guard let waitingValue = storage[waiting.id] else { throw unsupported("a missing linked wait field") }
         let suffix = positionSuffix(of: 0)
@@ -435,7 +435,7 @@ extension SwiftEmitter {
             let decision = try checkedTurn(turn, process: 0, binding: binding, here: here, receiving: true,
                                            storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in
-                kept[field.variable].map { ("_model." + field.property, $0) }
+                kept[field.variable].map { ("_model." + localPath + field.property, $0) }
             }
             let targets = ([position] + updates.map { $0.0 }).joined(separator: ", ")
             let values = (["\(positionOwner)._authoredPosition\(suffix)(_to)"] + updates.map { $0.1 }).joined(separator: ", ")

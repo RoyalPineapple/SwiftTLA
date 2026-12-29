@@ -1713,8 +1713,8 @@ extension SwiftEmitter {
             positions.append("\(receiver)._swiftTLAPosition\(suffix) = \(value)")
         }
         // The struct keeps the process's kept values beside its position (`keptFields`).
-        var setting = (keptFields() ?? []).map { "\(receiver).\($0.property) = \(variable($0.variable))" }
-        if startsOwnedFamilies { setting.append("\(receiver)._swiftTLAFamiliesStarted = true") }
+        var setting = (keptFields() ?? []).map { "\(receiver).\(localPath)\($0.property) = \(variable($0.variable))" }
+        if startsOwnedFamilies { setting.append("\(receiver).\(localPath)_swiftTLAFamiliesStarted = true") }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
             setting.append("\(receiver)._swiftTLAArriving = \(variable(slot.id))")
         }

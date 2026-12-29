@@ -204,7 +204,7 @@ package final class MacroCompilation: Sendable {
     /// model with a process, where the process stands: the system keeps that as it is.
     /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
-        guard namespace, !isParameterlessRefinementTarget else { return false }
+        guard namespace else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.processes.isEmpty == false
         return program.layout.variables.allSatisfy { variable in

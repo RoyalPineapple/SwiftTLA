@@ -26,10 +26,10 @@ package enum ModelSourceCompiler {
     }
 
     /// One eligibility decision for the member emitter, the extension macro and CompiledModel.
-    /// A refinement target has no held operations. Composed models supply their own dispatch.
+    /// Refinement mappings preserve the same process and action dispatch as the concrete value.
     package static func supportsValueStep(_ model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> Bool {
         guard checked.loadsFromStruct, let formal = checked.model,
-              !Gate.hasMembers(model), !isParameterlessRefinementTarget(model) else { return false }
+              !Gate.hasMembers(model) else { return false }
         // A stored child with no actions contributes a real, empty process roster.
         return !formal.actions.isEmpty || !formal.fields.isEmpty
     }

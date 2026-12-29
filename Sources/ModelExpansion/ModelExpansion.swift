@@ -246,6 +246,11 @@ extension ModelExpansion {
                     }
                     """)
             }
+            // The checked extension supplies the concrete types of suspended
+            // values, including records belonging to another Swift module.
+            if !header.processes.isEmpty {
+                access.append("var _swiftTLALocals = _SwiftTLALocals()")
+            }
             for position in Gate.NativeStorage(model, checked: checked).positions {
                 let initial = position.family == nil ? "Self._swiftTLAEntry" + position.suffix : "[:]"
                 access.append("var \(raw: position.storage): \(raw: position.storedType) = \(raw: initial)")
@@ -1033,7 +1038,7 @@ extension ModelExpansion {
             roles.append("SwiftTLA._PublicActionChecking")
             if !Gate.ServiceProperty.all(in: model).isEmpty { roles.append("SwiftTLA.ServiceMachine") }
         }
-        if systemMember, !refinement {
+        if systemMember {
             roles.append("SwiftTLA.SystemMemberMachine")
             if !configured { roles.append("SwiftTLA.UnconfiguredSystemMemberMachine") }
             roles.append("SwiftTLA.SystemMemberModel")

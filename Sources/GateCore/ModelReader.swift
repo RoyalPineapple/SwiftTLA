@@ -78,9 +78,16 @@ struct ModelReader {
         // A composed body also contains generated priority tests and carried
         // child queries. Only this declaration's own selections need Swift cases.
         var importedModules = Set<String>()
-        var usesSibling = false
+        // The attached declaration sees nested targets. A sibling projection
+        // needs the target's checked fields and process plan in the module read.
+        var usesSibling = header.refinements.values.contains { projection in
+            !declaration.memberBlock.members.contains { member in
+                member.decl.as(StructDeclSyntax.self)?.name.text == projection.target
+            }
+        }
         needsTargetBody = false
         let libraries = LibraryReader(shared).used(by: declaration, holder: header.isSystem, targetBody: &needsTargetBody)
+        if declarationOnly && usesSibling { needsTargetBody = true }
         defer {
             usedModules = importedModules
             usesTargetDeclarations = needsTargetBody || usesSibling || !importedModules.isEmpty

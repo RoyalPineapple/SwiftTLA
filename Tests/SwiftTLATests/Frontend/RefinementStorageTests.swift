@@ -12,6 +12,23 @@ import Testing
         #expect(machine.snapshot == start)
     }
 
+    @Test func liveRunResumesTheSavedValueFromACheckedStep() throws {
+        var source = try ReadingSource.makeMachine()
+        try source.step(.read)
+        #expect(source.position == .write)
+        let saved = source
+        var committed = 0
+        var published: [Int] = []
+        try MachineRun.run(&source, input: nil, committed: &committed, everyStep: true) { _, step in
+            published.append(step.value)
+        }
+        #expect(committed == 1)
+        #expect(published == [3])
+        #expect(source.position == .finished)
+        #expect(saved.position == .write)
+        #expect(saved.value == 2)
+    }
+
     @Test func aSavedValueAndItsContinuationSurviveTheMapping() throws {
         let graph = try ReachabilityGraph(initialMachines: ReadingSource.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 3)
