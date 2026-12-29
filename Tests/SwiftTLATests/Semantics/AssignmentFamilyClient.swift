@@ -20,7 +20,7 @@ extension AssignmentFamilyTests {
                 }
 
                 typealias Initial = AssignmentFamilyInitialization
-                let accepted = try _CheckedSubject<Initial>.initialMachines(configuration: .init(overflow: 0))
+                let accepted = try Initial.initialMachines(configuration: .init(overflow: 0))
                 guard accepted.count == 1, let start = accepted.first else {
                     fatalError("Expected one initialized state")
                 }

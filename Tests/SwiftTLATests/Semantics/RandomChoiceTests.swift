@@ -66,7 +66,7 @@ struct RandomChoiceTests {
     func stepPicks() throws {
         let start = try RandomStop.makeMachine()
         let outcomes = Set(try start.successors(for: .drive).map(\.snapshot))
-        var picked: Set<RandomStop.Identity> = []
+        var picked: Set<RandomStop> = []
         var generator = SeededGenerator(state: 11)
         for _ in 0..<200 {
             var machine = start

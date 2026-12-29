@@ -8,7 +8,7 @@ struct ProjectionReviewModelTests {
     func firstFailingProbe() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 3, 3],
             targets: [1, 2, 2], redirects: [], projections: [0, 1], fairnessCount: 1, scope: .view, fairnessUnavailable: true)
-        var machine = try _CheckedSubject<Search>.makeMachine(configuration: config)
+        var machine = try Search.makeMachine(configuration: config)
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
@@ -27,8 +27,8 @@ struct ProjectionReviewModelTests {
         let configuration = Search.Configuration(initialAllowed: [true, true], offsets: [0, 3, 5],
             targets: [1, 2, 2, 2, 1], redirects: [], projections: [0, 1], fairnessCount: 2,
             scope: scope, fairnessUnavailable: unavailable)
-        let report = try CheckRequest<_CheckedSubject<Search>>("refinement", configuration: configuration,
-            checking: Set(_CheckedSubject<Search>.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
+        let report = try CheckRequest<Search>("refinement", configuration: configuration,
+            checking: Set(Search.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exhaustion failed: \(report)")
             return
@@ -52,8 +52,8 @@ struct ProjectionReviewModelTests {
     func rejectsInitialBeforeAnyOtherObservation() throws {
         let config = Search.Configuration(initialAllowed: [true, false, false], offsets: [0, 1], targets: [1], redirects: [],
             projections: [0], fairnessCount: 2, scope: .traversal, fairnessUnavailable: true)
-        let report = try CheckRequest<_CheckedSubject<Search>>("invalid-initial", configuration: config,
-            checking: Set(_CheckedSubject<Search>.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
+        let report = try CheckRequest<Search>("invalid-initial", configuration: config,
+            checking: Set(Search.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exhaustion failed: \(report)")
             return
@@ -85,7 +85,7 @@ struct ProjectionReviewModelTests {
     func detectsFalseProgress() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1], targets: [1], redirects: [],
             projections: [0], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        var machine = try _CheckedSubject<Search>.makeMachine(configuration: config)
+        var machine = try Search.makeMachine(configuration: config)
         let actions: [Search.Action] = [.scanInitial, .scanInitial, .scanEdge, .scanEdge, .scanEdge]
         for action in actions {
             try machine.step(action)
@@ -106,10 +106,10 @@ struct ProjectionReviewModelTests {
         for (scope, redirects) in malformed {
             let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
                 redirects: redirects, projections: [0, 1], fairnessCount: 0, scope: scope, fairnessUnavailable: false)
-            let invalid = try _CheckedSubject<Search>.makeMachine(configuration: config)
+            let invalid = try Search.makeMachine(configuration: config)
             #expect(try !invalid.assumptionsHold())
-            let request = CheckRequest<_CheckedSubject<Search>>("invalidProjection", configuration: config,
-                checking: Set(_CheckedSubject<Search>.Property.allCases), deadlock: nil)
+            let request = CheckRequest<Search>("invalidProjection", configuration: config,
+                checking: Set(Search.Property.allCases), deadlock: nil)
             #expect(throws: ExplorationError.assumptionViolated) { try request.checkReport(maximumStates: 32) }
         }
     }
@@ -118,7 +118,7 @@ struct ProjectionReviewModelTests {
     func omittedMoveCannotProveRefinement() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
             redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false)
-        var machine = try _CheckedSubject<Search>.makeMachine(configuration: config)
+        var machine = try Search.makeMachine(configuration: config)
         #expect(try machine.assumptionsHold())
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
@@ -137,7 +137,7 @@ struct ProjectionReviewModelTests {
 
     @Test("An omitted symmetric start limits a later mapping beyond the selected claims")
     func lateMappingNeedsEveryRepresentative() throws {
-        let machine = try _CheckedSubject<Search>.makeMachine(configuration: .init(
+        let machine = try Search.makeMachine(configuration: .init(
             initialAllowed: [true], offsets: [0, 0], targets: [], redirects: [], projections: [0],
             fairnessCount: 0, scope: .full, fairnessUnavailable: false))
         let checked = try CheckerRun.validate(initialMachines: [machine], maximumStates: 16,
@@ -150,7 +150,7 @@ struct ProjectionReviewModelTests {
             var graph = try ReachabilityGraph(machine: machine, starts: [machine], rows: rows,
                 checking: .init(properties: [], checkDeadlock: false), behavior: .initialAndNext,
                 fairness: [], firstFairVisit: nil, identityEvidence: identity, stateComparison: .exact, searchIdentity: .symmetry)
-            func query() throws -> RefinementFailure<_CheckedSubject<Search>.Identity, _CheckedSubject<Search>.Action>? {
+            func query() throws -> RefinementFailure<Search, Search.Action>? {
                 try graph.refinementFailure(initialMachines: [machine], abstractBehavior: .initialAndNext) { _ in machine }
             }
             if omitted {

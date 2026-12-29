@@ -53,7 +53,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
 
             private static func exercise(delta: Int) throws {
                 let actions: [Counter.Action] = [\#(actionCases)]
-                let initial = try _CheckedSubject<Counter>.makeMachine(.init(value: 0, written: false))
+                let initial = try Counter.makeMachine(.init(value: 0, written: false))
                 let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: actions.count + 2)
                 let edges = graph.transitions
                 precondition(edges.count == actions.count + 1, "The complete graph must reach every prefix")
@@ -84,8 +84,8 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                 }
             }
 
-            private static func measure(_ path: String, sample: Int, initial: _CheckedSubject<Counter>, runs: Int,
-                                        steps: Int, delta: Int, body: (inout _CheckedSubject<Counter>) throws -> Void) rethrows {
+            private static func measure(_ path: String, sample: Int, initial: Counter, runs: Int,
+                                        steps: Int, delta: Int, body: (inout Counter) throws -> Void) rethrows {
                 let start = ContinuousClock.now
                 var total = 0
                 for _ in 0..<runs {

@@ -128,7 +128,7 @@ struct SystemInvariantQueryTests {
 
     @Test("A second level of ownership keeps the role path")
     func recursiveProjection() throws {
-        var machine = try _CheckedSubject<House>.makeMachine()
+        var machine = try House.Interleaving.makeMachine()
         try machine.step(.tap)
         let state = try machine.ownedState
         #expect(state.remote.button.presses == 1)

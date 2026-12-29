@@ -85,7 +85,7 @@ struct CrossFileMachineConformanceTests {
             let graph = try ReachabilityGraph(initialMachines: CrossFileChoice.initialMachines(), maximumStates: 4)
             let reached = Set(graph.transitions.keys.map(\.value))
             var pending = try CrossFileChoice.initialMachines()
-            var seen: Set<CrossFileChoice.Identity> = []
+            var seen: Set<CrossFileChoice> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
                 pending.append(contentsOf: try machine.successors().filter { $0.machine.value <= 2 }.map(\.machine))
@@ -98,7 +98,7 @@ struct CrossFileMachineConformanceTests {
             let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 4)
             let reached = Set(graph.transitions.keys.map(\.value))
             var pending = try CrossFileConfiguredChoice.initialMachines(configuration: .init(limit: 2))
-            var seen: Set<CrossFileConfiguredChoice.Identity> = []
+            var seen: Set<CrossFileConfiguredChoice> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
                 pending.append(contentsOf: try machine.successors().filter { $0.machine.value <= 2 }.map(\.machine))

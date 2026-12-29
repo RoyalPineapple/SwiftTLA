@@ -104,9 +104,9 @@ struct ProcessFairnessExemptionTests {
         #expect(strict.temporalResults[.Entered]?.status == .satisfied)
         #expect(relaxed.temporalResults[.Entered]?.status == .violated)
         struct Edge: Hashable {
-            let source: ScenarioFairnessSelectionModel.Identity
+            let source: ScenarioFairnessSelectionModel
             let action: ScenarioFairnessSelectionModel.Action
-            let target: ScenarioFairnessSelectionModel.Identity
+            let target: ScenarioFairnessSelectionModel
         }
         func edges(_ graph: ReachabilityGraph<ScenarioFairnessSelectionModel>) -> Set<Edge> {
             Set(graph.transitions.flatMap { source, outgoing in

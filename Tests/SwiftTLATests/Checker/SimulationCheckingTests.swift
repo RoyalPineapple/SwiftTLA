@@ -47,7 +47,7 @@ struct SimulationCheckingTests {
         #expect(witness.violations == [.invariant(.NonZero)])
         #expect(witness.trace.map { $0.state.value } == [2, 0])
 
-        let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel.Identity,
+        let fairness: [MachineFairnessCondition<CandidateSafetySimulationModel,
             CandidateSafetySimulationModel.Action>] = [
                 (name: "choose", isStrong: false, matches: { _ in true },
                  changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })

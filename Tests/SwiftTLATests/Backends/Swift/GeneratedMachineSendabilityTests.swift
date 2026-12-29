@@ -36,9 +36,7 @@ public struct ExplicitlyTransferableCounter: Sendable {
     func generatedValueConformance() throws {
         func requireSendable<Value: Sendable>(_: Value.Type) {}
         requireSendable(TransferableCounter.self)
-        requireSendable(TransferableCounter.self)
         requireSendable(TransferableCounter.Action.self)
-        requireSendable(TransferableCounter.Identity.self)
         requireSendable(MachineOutcome<TransferableCounter>.self)
         requireSendable(MachineStep<TransferableCounter>.self)
         requireSendable(TransferableCounter.Property.self)

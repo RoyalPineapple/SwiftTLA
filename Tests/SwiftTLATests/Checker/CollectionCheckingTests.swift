@@ -41,7 +41,7 @@ struct CollectionCheckingTests {
         }
         var committed = try ArrayStepMachine.makeMachine()
         for expected in [[1], [1, 1]] {
-            var reached: [ArrayStepMachine.Identity] = []
+            var reached: [ArrayStepMachine] = []
             var yields: [NativeBranchYield] = []
             try committed.visitOutcomes(for: .append) { outcome in
                 guard case .step(let step) = outcome else { return true }

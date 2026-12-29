@@ -42,9 +42,9 @@ struct UpstreamParityTests {
     @Test("Channel application transitions and complete checking agree for every upstream configuration")
     func channelGraphParity() throws {
         struct Edge: Hashable {
-            let source: ChannelModel.Identity
+            let source: ChannelModel
             let action: ChannelModel.Action
-            let target: ChannelModel.Identity
+            let target: ChannelModel
         }
         for scenario in ChannelChecks.scenarios.map(\.request) {
             let configuration = scenario.configuration
@@ -64,7 +64,7 @@ struct UpstreamParityTests {
                     configuration: configuration)
             }
             let actions = configuration.dataValues.map { ChannelModel.Action.send(d: $0) } + [.receive]
-            var states: Set<ChannelModel.Identity> = []
+            var states: Set<ChannelModel> = []
             var edges: Set<Edge> = []
             while let machine = pending.popLast() {
                 guard states.insert(machine.snapshot).inserted else { continue }
@@ -100,9 +100,9 @@ struct UpstreamParityTests {
     @Test("AsynchInterface application transitions and complete checking agree for every upstream configuration")
     func asynchInterfaceGraphParity() throws {
         struct Edge: Hashable {
-            let source: AsynchInterfaceModel.Identity
+            let source: AsynchInterfaceModel
             let action: AsynchInterfaceModel.Action
-            let target: AsynchInterfaceModel.Identity
+            let target: AsynchInterfaceModel
         }
         for scenario in AsynchInterfaceChecks.scenarios.map(\.request) {
             let configuration = scenario.configuration
@@ -122,7 +122,7 @@ struct UpstreamParityTests {
                 try AsynchInterfaceModel.makeMachine(.init(value: datum, ready: 0, acknowledged: 1),
                     configuration: configuration)
             }
-            var states: Set<AsynchInterfaceModel.Identity> = []
+            var states: Set<AsynchInterfaceModel> = []
             var edges: Set<Edge> = []
             let actions: [AsynchInterfaceModel.Action] = [.send, .receive]
             while let machine = pending.popLast() {

@@ -4,7 +4,7 @@ import Testing
 
 struct InjectedOneWayTests {
     private typealias Owner = InjectedOneWayOwner
-    private typealias Machine = _CheckedSubject<Owner>
+    private typealias Machine = Owner.Interleaving
 
     private func take(_ action: Machine.Action, on machine: inout Machine) throws -> RecordedTurn {
         try machine.takeObserved(action)

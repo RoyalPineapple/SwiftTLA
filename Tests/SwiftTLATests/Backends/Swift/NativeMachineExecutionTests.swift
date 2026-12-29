@@ -216,7 +216,7 @@ struct NativeMachineExecutionTests {
         #expect(nativeInitial.count == 2)
         #expect(Set(nativeInitial.map { $0.selected }) == [0, 1])
         var pending = nativeInitial
-        var visited: Set<AmbiguousExecutionChoice.Identity> = []
+        var visited: Set<AmbiguousExecutionChoice> = []
         var edges: Set<[Int]> = []
         var violations: Set<Int> = []
         var disabled: Set<Int> = []

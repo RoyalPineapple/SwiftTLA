@@ -73,7 +73,7 @@ struct TemporalEnginePolicyTests {
         let walk = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [0])
         let empty = SwiftTLAEngineModels.Trace(path: [], loop: [], edges: [])
         let truncated = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [])
-        let initial = try _CheckedSubject<Judge>.makeMachine()._systemModel()
+        let initial = try Judge.Interleaving.makeMachine()._systemModel()
         func valid(_ status: SwiftTLAEngineModels.TemporalStatus, _ trace: SwiftTLAEngineModels.Trace) -> Bool {
             let result = SwiftTLAEngineModels.TemporalResult(status: status, trace: trace,
                 conjunct: 0, fair: [], rejected: [], reportsFairness: true)
@@ -120,10 +120,10 @@ struct TemporalEnginePolicyTests {
         try compareTemporalJudgeWithTLC(id: "temporal-policy", configuration: .init(
             offsets: [0, 1, 1], targets: [2], labels: [1], strong: [false], takes: [true], enabled: [true, false],
             target: 2, expected: 1, expectedLoop: [], expectedEdges: []))
-        let evidence = CheckRequest<_CheckedSubject<FormalEvidence>>("temporalEvidence", configuration: .init(traversal: false,
+        let evidence = CheckRequest<FormalEvidence>("temporalEvidence", configuration: .init(traversal: false,
             viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, hasRetainedSafety: true,
             retainedLength: 2, satisfiedOrVacuous: false, requiresIdentity: true, identityAvailable: true),
-            checking: Set(_CheckedSubject<FormalEvidence>.Property.allCases), deadlock: nil)
+            checking: Set(FormalEvidence.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(evidence, declaration: "SelfChecks/TemporalObservationsSelfCheck", id: "temporal-evidence",
             importing: ["TemporalObservations"])
     }

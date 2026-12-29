@@ -125,7 +125,7 @@ private struct GrowthSample: Sendable {
                         let before = machine
                         let enabled = try actions.filter { try before.isEnabled($0) }
                         precondition(enabled == [action])
-                        var edges: [(GrowthMachine.Action, GrowthMachine.Identity)] = []
+                        var edges: [(GrowthMachine.Action, GrowthMachine)] = []
                         let found = try before.visitSuccessors { label, next in
                             edges.append((label, next.snapshot))
                             return true

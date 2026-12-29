@@ -180,8 +180,8 @@ struct AuthoredBranchWitnessTests {
                     print(report)
                     return location.line
                 }
-                let broken = try _CheckedSubject<BrokenClock>.makeMachine(.init(hour: 23, minute: 59, second: 59))
-                let moved = try _CheckedSubject<MovedClock>.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let broken = try BrokenClock.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let moved = try MovedClock.makeMachine(.init(hour: 23, minute: 59, second: 59))
                 let oldLine = try verify(broken, property: .validTime)
                 let newLine = try verify(moved, property: .validTime)
                 print("locations", oldLine, newLine)

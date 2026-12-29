@@ -39,7 +39,7 @@ struct PublicDispatchAgreementTests {
         let expectedEnabled = Set(outcomes.filter { !$0.receipts.isEmpty }.map(\.action))
         #expect(try Set(entry.enabledActions()) == expectedEnabled)
 
-        var permitted: [Choice.Action: [Choice.Identity]] = [:]
+        var permitted: [Choice.Action: [Choice]] = [:]
         for (action, receipts) in outcomes {
             var visited: [Choice] = []
             var yields: [NativeBranchYield] = []

@@ -99,7 +99,7 @@ enum NestedFieldIdentityFixtures {
                     let expected: [Model.Action: Model] = [
                         .combine: arithmetic, .compare: comparisons, .lazy: lazyBooleans
                     ]
-                    var destinations: [Model.Action: [Model.Identity]] = [:]
+                    var destinations: [Model.Action: [Model]] = [:]
                     for label in expected.keys {
                         destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }

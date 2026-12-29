@@ -91,7 +91,7 @@ struct ArgumentDomainMembershipTests {
                 #expect(built.contains(action) == member, "\(action)")
                 #expect(try machine.isEnabled(action) == member, "\(action)")
                 #expect(yielded[action, default: []].map { $0.machine.last } == expected, "\(action)")
-                var visited: [Shapes.Identity] = []
+                var visited: [Shapes] = []
                 #expect(try machine.visitSuccessors(for: action) {
                     visited.append($0.snapshot)
                     return true
@@ -133,7 +133,7 @@ struct ArgumentDomainMembershipTests {
     func offersValuesOnceInFormalOrder() throws {
         typealias Unordered = UnorderedArgumentDomains
         let sizes: Set<Int> = [9, 1, 4, 7, 2]
-        let machine = try _CheckedSubject<Unordered>.makeMachine(configuration: .init(sizes: sizes))
+        let machine = try Unordered.makeMachine(configuration: .init(sizes: sizes))
         let candidates = try machine.actionCandidates()
         let repeated = candidates.compactMap { action -> Int? in
             if case .repeated(let value) = action { value } else { nil }
@@ -155,7 +155,7 @@ struct ArgumentDomainMembershipTests {
         #expect(picked == picked.sorted { $0.tlaValue < $1.tlaValue })
         // A set built again lists its members in another order; the machine's order does not follow it.
         for _ in 0..<8 {
-            let again = try _CheckedSubject<Unordered>.makeMachine(configuration: .init(sizes: Set(sizes.shuffled())))
+            let again = try Unordered.makeMachine(configuration: .init(sizes: Set(sizes.shuffled())))
             #expect(try again.actionCandidates() == candidates)
         }
         // A value outside the domain is refused, one inside it is taken.

@@ -154,7 +154,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveConditionalOverflow {
             static func main() throws {
-                let models = try _CheckedSubject<GeneratedScalarConditionalOverflowProofModel>.initialMachines()
+                let models = try GeneratedScalarConditionalOverflowProofModel.initialMachines()
                 for var machine in models where machine.left < machine.right && machine.increment == 0 {
                     try machine.send(.choose)
                     let expected = GeneratedScalarConditionalOverflowProofModel(

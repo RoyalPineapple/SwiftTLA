@@ -51,7 +51,7 @@ struct DieHardestCorpusCheckingTests {
         var depth = 0
         var sawUnsolvedFrozenSibling = false
         while !frontier.isEmpty {
-            var next = Set<DieHardestParallelModel.Identity>()
+            var next = Set<DieHardestParallelModel>()
             for source in frontier {
                 let allowed = try #require(moves[source])
                 let expected = allowed.filter {

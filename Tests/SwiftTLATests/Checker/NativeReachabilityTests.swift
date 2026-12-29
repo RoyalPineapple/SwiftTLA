@@ -24,7 +24,7 @@ import SwiftTLA
         #expect(application.snapshot == entered.snapshot)
 
         var pending = [initial]
-        var visited: Set<BranchingControl.Identity> = []
+        var visited: Set<BranchingControl> = []
         while let machine = pending.popLast() {
             guard visited.insert(machine.snapshot).inserted else { continue }
             let edges = try #require(graph.transitions[machine.snapshot])

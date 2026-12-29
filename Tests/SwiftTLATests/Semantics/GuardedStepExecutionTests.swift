@@ -149,7 +149,7 @@ struct GuardedStepExecutionTests {
         typealias Worker = GuardedProcesses
         var queue = try Worker.initialMachines()
         #expect(queue.count == 4)
-        var seen = Set<Worker.Identity>()
+        var seen = Set<Worker>()
         let starts = try queue.map { try CanonicalState($0.formalProjection(of: $0.snapshot)) }
         var states: [CanonicalState] = []
         var edges: [CanonicalEdge] = []
@@ -348,7 +348,7 @@ struct GuardedStepExecutionTests {
         let successors = try machine.successors(for: .choose)
         #expect(try machine.isEnabled(.choose) == (ready == 1))
         #expect(Set(successors.map { $0.value }) == (ready == 1 ? [1, 2] : []))
-        var visited: [GuardedAlgorithm.Identity] = []
+        var visited: [GuardedAlgorithm] = []
         #expect(try machine.visitSuccessors(for: .choose) {
             visited.append($0.snapshot)
             return true

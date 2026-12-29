@@ -37,7 +37,7 @@ struct BoulangerCorpusExecutionTests {
         #expect(try machine.formalCall(for: begin) == FormalActionCall(name: "e1", arguments: [.int(1)]))
         let choices = try machine.successors().filter { $0.action == begin }
         #expect(Set(choices.map { $0.machine.snapshot }).count == 2)
-        var streamed: [BoulangerModel.Identity] = []
+        var streamed: [BoulangerModel] = []
         let found = try machine.visitSuccessors { action, successor in
             if action == begin { streamed.append(successor.snapshot) }
             return true

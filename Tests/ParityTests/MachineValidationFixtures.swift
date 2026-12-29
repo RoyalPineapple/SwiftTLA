@@ -2,7 +2,7 @@ import SwiftTLA
 
 struct CollidingReachabilityMachine: StateMachine {
     struct Snapshot: Hashable, Sendable {
-        let base: ReachabilityExportModel.Identity
+        let base: ReachabilityExportModel
 
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }

@@ -78,7 +78,7 @@ enum CollectionFieldIdentityFixtures {
                     let insertion = Model(members: [1, 4], values: [2, 2, cursor + 1], cursor: cursor + 1, spare: 1,
                         observed: 1, maximum: Int.max, ready: false)
                     let expected: [Model.Action: Model] = [.removeMember: removal, .appendValue: insertion]
-                    var destinations: [Model.Action: [Model.Identity]] = [:]
+                    var destinations: [Model.Action: [Model]] = [:]
                     for label in expected.keys {
                         destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }

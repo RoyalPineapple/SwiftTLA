@@ -27,7 +27,7 @@ struct HelperFunctionContractTests {
 
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try _CheckedSubject<Warehouse>.makeMachine()
+        var machine = try Warehouse.makeMachine()
         try machine.send(.audit)
         #expect(machine.counted == 12)
         #expect(machine.counted == Warehouse.digits(machine.shelves))
@@ -46,15 +46,15 @@ struct HelperFunctionContractTests {
     /// level 1 (eleven), at level 0 (nine: the first shipment comes first) or at level 2 (nine).
     @Test("the checked graph has the hand-counted states and keeps both invariants")
     func checkedGraphKeepsTheInvariants() throws {
-        let graph = try CheckRequest<_CheckedSubject<Warehouse>>(
-            "warehouse", checking: Set(_CheckedSubject<Warehouse>.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<Warehouse>(
+            "warehouse", checking: Set(Warehouse.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 40)
     }
 
     @Test("each total call binds its own closure and state to one specialized definition")
     func exportBindsEachClosure() throws {
-        let source = try CheckedTurn(machine: _CheckedSubject<Warehouse>.self, in: Self.fixture).bundle.tla
+        let source = try CheckedTurn(machine: Warehouse.self, in: Self.fixture).bundle.tla
         let lines = source.split(separator: "\n")
         for (helper, arguments) in [("total", "0"), ("total_2", "0, shipped"), ("total_3", "0")] {
             let definitions = lines.filter { $0.hasPrefix("\(helper)(items) == ") }

@@ -77,7 +77,7 @@ import UpstreamParity
         var duplicate = try DuplicateExecutionPaths.makeMachine()
         #expect(try duplicate.enabledActions() == [.advance])
         #expect(try duplicate.successors(for: .advance).count == 1)
-        var physical: [DuplicateExecutionPaths.Identity] = []
+        var physical: [DuplicateExecutionPaths] = []
         for _ in 0..<2 {
             try duplicate.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome {

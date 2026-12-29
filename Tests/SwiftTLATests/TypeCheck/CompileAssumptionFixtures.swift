@@ -63,7 +63,7 @@ enum CompileAssumptionFixtures {
                 print("host", ordinaryInts.sorted(), ordinaryFlags.contains(true))
 
                 let successful: [Model.Action] = [.ordered, .reordered, .flag]
-                var arrivals: [Model.Action: [Model.Identity]] = [:]
+                var arrivals: [Model.Action: [Model]] = [:]
                 for action in successful {
                     arrivals[action] = try start.successors(for: action).map(\.snapshot)
                 }

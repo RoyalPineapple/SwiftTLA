@@ -12,8 +12,8 @@ private func edgeListMachines(_ numbered: SearchGraph) throws -> [EdgeListWalk] 
 }
 
 private func expectReplay(
-    _ trace: [(action: EdgeListWalk.Action?, state: EdgeListWalk.Identity)],
-    from initial: EdgeListWalk, to target: EdgeListWalk.Identity, in numbered: SearchGraph,
+    _ trace: [(action: EdgeListWalk.Action?, state: EdgeListWalk)],
+    from initial: EdgeListWalk, to target: EdgeListWalk, in numbered: SearchGraph,
     _ comment: Comment
 ) throws {
     let first = try #require(trace.first, comment)

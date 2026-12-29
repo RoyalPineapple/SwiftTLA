@@ -93,11 +93,11 @@ extension ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Counter = FieldIdentityCounter
-                let entry = try _CheckedSubject<Counter>.makeMachine()
+                let entry = try Counter.makeMachine()
                 let before = entry.snapshot
                 precondition(entry == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let expected = Counter(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
-                var visited: [_CheckedSubject<Counter>.Identity] = []
+                var visited: [Counter] = []
                 let found = try entry.visitSuccessors { label, next in
                     precondition(label == .tick)
                     visited.append(next.snapshot)
@@ -188,7 +188,7 @@ extension ExecutableFieldIdentityFixtures {
             }
 
             static func execute<Model: PublicDispatchMachine>(_ initial: Model, _ action: Model.Action) throws -> Model {
-                var visited: [Model.Identity] = []
+                var visited: [Model] = []
                 let found = try initial.visitSuccessors { label, next in
                     precondition(label == action)
                     visited.append(next.snapshot)

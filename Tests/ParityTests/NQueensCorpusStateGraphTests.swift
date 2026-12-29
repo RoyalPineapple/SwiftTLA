@@ -44,15 +44,15 @@ struct NQueensCorpusStateGraphTests {
         #expect(rendered.checksDeadlock)
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT N = 4"))
         struct Edge: Hashable {
-            let source: NQueensModel.Identity
+            let source: NQueensModel
             let action: NQueensModel.Action
-            let target: NQueensModel.Identity
+            let target: NQueensModel
         }
         let checkedEdges = Set(native.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = try scenario.initialMachines()
-        var states: Set<NQueensModel.Identity> = []
+        var states: Set<NQueensModel> = []
         var edges: Set<Edge> = []
         while let current = pending.popLast() {
             guard states.insert(current.snapshot).inserted else { continue }

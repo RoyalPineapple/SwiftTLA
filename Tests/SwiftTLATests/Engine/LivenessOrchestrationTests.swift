@@ -32,9 +32,9 @@ struct LivenessOrchestrationTests {
     @Test("TLC agrees on recursive reduction and selection between two roots of the same fair cycle", .enabled(if: pinnedTLCIsInstalled))
     func checksSearchControlsWithTLC() throws {
         typealias Search = SwiftTLAEngineModels.FairLoopSearchSelfCheck
-        let search = CheckRequest<_CheckedSubject<Search>>("loopRetry", configuration: .init(
+        let search = CheckRequest<Search.Interleaving>("loopRetry", configuration: .init(
             offsets: [0, 1, 2, 2], targets: [2, 1], strong: [true], takes: [false, false],
-            enabled: [false, true, false]), checking: Set(_CheckedSubject<Search>.Property.allCases), deadlock: nil)
+            enabled: [false, true, false]), checking: Set(Search.Interleaving.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(search, declaration: "SelfChecks/FairLoopSearchSelfCheck", id: "loop-retry",
             importing: ["EngineGraphs", "TarjanSplitter", "GroupJudge", "FairLoopSearch"])
         // Stuttering loses the promise at either root. Only root 1 has a zero-move prefix.

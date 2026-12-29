@@ -15,20 +15,20 @@ struct DiscoveryLevelTests {
             }
             return true
         }
-        var streamed: [(action: ConvergingFrontiers.Action, snapshot: ConvergingFrontiers.Identity)] = []
+        var streamed: [(action: ConvergingFrontiers.Action, snapshot: ConvergingFrontiers)] = []
         let found = try machine.visitSuccessors { action, successor in
             streamed.append((action, successor.snapshot))
             return true
         }
         #expect(found)
         // Each call iterates its own Swift sets, whose order is per instance, so the calls agree as collections.
-        func transitions(_ pairs: [(ConvergingFrontiers.Action, ConvergingFrontiers.Identity)]) -> [String] {
+        func transitions(_ pairs: [(ConvergingFrontiers.Action, ConvergingFrontiers)]) -> [String] {
             pairs.map { "\($0.0) -> \($0.1)" }.sorted()
         }
         let checked = transitions(checking.map { ($0.action, $0.machine.snapshot) })
         #expect(transitions(application.map { ($0.action, $0.machine.snapshot) }) == checked)
         #expect(transitions(streamed.map { ($0.action, $0.snapshot) }) == checked)
-        var stoppedAfter: [ConvergingFrontiers.Identity] = []
+        var stoppedAfter: [ConvergingFrontiers] = []
         let stoppedWithSuccessor = try machine.visitSuccessors { _, successor in
             stoppedAfter.append(successor.snapshot)
             return false

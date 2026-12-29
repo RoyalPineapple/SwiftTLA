@@ -129,7 +129,7 @@ struct GroupJudgeModelTests {
         typealias Search = SwiftTLAEngineModels.FairLoopSearch
         let graph = SwiftTLAEngineModels.StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [])
         let promises = SwiftTLAEngineModels.Fairness(strong: [true, false], takes: [false, false], enabled: [false, true])
-        let initial = try _CheckedSubject<Search>.makeMachine()._systemModel()
+        let initial = try Search.Interleaving.makeMachine()._systemModel()
         let forged = Search(splitter: initial.splitter, judge: initial.judge, searching: initial.searching,
             graph: graph, fairness: promises, meeting: initial.meeting, waiting: initial.waiting,
             retry: initial.retry, fair: [[1]], rejected: initial.rejected)

@@ -12,7 +12,7 @@ struct NestedComposableMacroConformanceTests {
         #expect(graph.safetyViolations.isEmpty)
 
         var pending = try ConstrainedParameterizedChoice.initialMachines()
-        var visited: Set<ConstrainedParameterizedChoice.Identity> = []
+        var visited: Set<ConstrainedParameterizedChoice> = []
         while let machine = pending.popLast() {
             guard visited.insert(machine.snapshot).inserted else { continue }
             let raw = try machine.successors()

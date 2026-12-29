@@ -78,8 +78,8 @@ struct LinkedRunTests {
                                        configuration: .init(value: EmptyModelConfiguration()))
             var doors = LinkedCopies<Element>([:], role: "lamps")
             doors.insert(Element(value: 17), forKey: id)
-            let installed = try context.storedCopies(0, as: _CheckedSubject<Element>.self, doors)
-            let copies = try installed.copies(as: _CheckedSubject<Element>.self)
+            let installed = try context.storedCopies(0, as: Element.self, doors)
+            let copies = try installed.copies(as: Element.self)
             precondition(copies.count == 1 && copies[0].number == 1)
             let actual = try copies[0].machine._systemModelForStep()
             precondition(actual.value == 17)
@@ -87,8 +87,8 @@ struct LinkedRunTests {
             let current = SystemModels(members: [installed], configuration: context.configuration)
             var retained = try current._doors(0, of: Element.self, role: "lamps")
             retained.insert(Element(value: 3), forKey: id)
-            let same = try current.storedCopies(0, as: _CheckedSubject<Element>.self, retained)
-            let previous = try same.copies(as: _CheckedSubject<Element>.self)[0].machine._systemModelForStep()
+            let same = try current.storedCopies(0, as: Element.self, retained)
+            let previous = try same.copies(as: Element.self)[0].machine._systemModelForStep()
             precondition(previous.value == 17)
             let log = _AuthoredEffectLog()
             _AuthoredEffectLog.$current.withValue(log) {
@@ -97,8 +97,8 @@ struct LinkedRunTests {
             }
             let resets = log.takeRequests()
             precondition(resets.count == 1 && resets[0].output.copyNumber == id.number)
-            let replaced = try current.storedCopies(0, as: _CheckedSubject<Element>.self, retained)
-            let replacement = try replaced.copies(as: _CheckedSubject<Element>.self)[0].machine._systemModelForStep()
+            let replaced = try current.storedCopies(0, as: Element.self, retained)
+            let replacement = try replaced.copies(as: Element.self)[0].machine._systemModelForStep()
             precondition(replacement.value == -4)
         }
     }
