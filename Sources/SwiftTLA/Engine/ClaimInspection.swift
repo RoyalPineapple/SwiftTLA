@@ -1675,5 +1675,8 @@ extension ClaimInspection: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ClaimInspection: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ClaimInspection: Swift.Sendable {
+}
+
 extension ClaimInspection: SwiftTLA._SaysOutputs {
 }

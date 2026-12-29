@@ -83,3 +83,25 @@ struct LiteralTicks {
         }
     }
 }
+
+@TLAModel
+struct ProjectedTicks {
+    let limit: Int
+    @Owned private(set) var ticker: TickSource
+
+    init(limit: Int) {
+        self.limit = limit
+        ticker = TickSource(limit: limit + 1)
+    }
+
+    @Action mutating func tick() throws { try ticker.tick() }
+
+    @Outputs(of: \Self.ticker)
+    private mutating func tickerSaid(_ output: TickSource.Output) {
+        switch output {
+        case .ticked: break
+        }
+    }
+
+    @Invariant var withinLimit: Bool { ticker.count <= limit + 1 }
+}

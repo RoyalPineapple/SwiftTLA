@@ -48,7 +48,7 @@ package enum WiredSystemSyntax {
         /// One argument of a member's init: a configuration field of the member, and the system's value for it.
         package struct ConfigurationArgument {
             package let label: String
-            package let value: ConfigurationValue
+            package let value: Gate.ConfigurationValue
 
             /// The argument in Swift, `label: value`, reading a system field from `configuration`.
             package func swift(reading configuration: String, fields: Set<String> = []) -> String {
@@ -59,15 +59,6 @@ package enum WiredSystemSyntax {
                 }
                 return "\(label): \(swiftValue)"
             }
-        }
-
-        package enum ConfigurationValue {
-            /// One of the system's own configuration fields.
-            case field(String)
-            /// A literal, as written.
-            case literal(String)
-            /// A supplied child constructor or one of its companion setting expressions.
-            case projected(ExprSyntax)
         }
 
         /// One of the system's own configuration fields: a stored `let` without a value.
@@ -679,7 +670,7 @@ package enum WiredSystemSyntax {
                 links.append(.init(label: label, target: link.target, site: Syntax(path)))
                 return nil
             }
-            return .init(label: label, value: configurationValue(argument.expression))
+            return .init(label: label, value: .init(argument.expression))
         }
         let configuration = settings.isEmpty ? nil : settings
         if let root = typeName.split(separator: ".").first, generatedNames.contains(String(root)) {
@@ -734,34 +725,6 @@ package enum WiredSystemSyntax {
             isLinked: role.isLinked, capacity: role.capacity)
         member.isCopies = true
         return member
-    }
-
-    /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,
-    /// or the init's parameter of that name), or a literal.
-    private static func configurationValue(_ expression: ExprSyntax) -> System.ConfigurationValue {
-        if let name = expression.as(DeclReferenceExprSyntax.self), name.argumentNames == nil {
-            return .field(name.baseName.sourceIdentifierName)
-        }
-        if let access = expression.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?
-            .baseName.tokenKind == .keyword(.self) {
-            return .field(access.declName.baseName.sourceIdentifierName)
-        }
-        if isLiteral(expression) { return .literal(expression.trimmedDescription) }
-        return .projected(expression)
-    }
-
-    private static func isLiteral(_ expression: ExprSyntax) -> Bool {
-        if expression.is(IntegerLiteralExprSyntax.self) || expression.is(BooleanLiteralExprSyntax.self) { return true }
-        if let text = expression.as(StringLiteralExprSyntax.self) {
-            return text.segments.allSatisfy { $0.is(StringSegmentSyntax.self) }
-        }
-        if let negative = expression.as(PrefixOperatorExprSyntax.self), negative.operator.text == "-" {
-            return negative.expression.is(IntegerLiteralExprSyntax.self)
-        }
-        if let array = expression.as(ArrayExprSyntax.self) {
-            return array.elements.allSatisfy { isLiteral($0.expression) }
-        }
-        return false
     }
 
     /// `Phone` or `Devices.Phone`: a type named by identifiers, without generic arguments.

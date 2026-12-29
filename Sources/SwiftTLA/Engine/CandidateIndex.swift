@@ -1817,5 +1817,8 @@ extension CandidateIndex: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension CandidateIndex: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension CandidateIndex: Swift.Sendable {
+}
+
 extension CandidateIndex: SwiftTLA._SaysOutputs {
 }

@@ -213,12 +213,24 @@ struct SwiftRecordTypeTests {
         #expect(resolved.strictlyContains(.int))
     }
 
+    @Test("Both spellings of an optional integer preserve the field and the missing value")
+    func optionalRecordField() throws {
+        for spelling in ["Optional<Int>", "Int?"] {
+            let metadata = try swiftRecordMetadata("struct Record { let optional: \(spelling) }")
+            let resolver = SourceTypeResolver(metadata: metadata)
+            let value = CompiledValueType.oneOf(.finite([.constant("None")]), .int)
+            #expect(try resolver.resolve("Record") == .nominalRecord("Model.Record", [
+                .init(name: "optional", type: value)
+            ]))
+        }
+    }
+
     @Test("unsupported Swift record declarations fail at the offending source", arguments: [
         ("struct Record { let value = 1 }", "value"),
         ("struct Record { var value: Int { 1 } }", "value"),
         ("struct Record { var children: [Record] }", "Record"),
         ("struct Record { let missing: [Missing] }", "Missing"),
-        ("struct Record { let optional: Optional<Int> }", "Optional"),
+        ("struct Record { let optional: Optional<String> }", "Optional"),
         ("struct Record { let members: Set<Int, Bool> }", "Set"),
         ("struct Record { let choice: OneOf<Int> }", "OneOf"),
         ("struct Record { let raw: TLAValue }", "TLAValue"),

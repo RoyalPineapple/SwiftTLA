@@ -151,6 +151,9 @@ struct AuthorModelCheckTests {
     func expandOnce() throws {
         let shape = try #require(Self.shapes.first { $0.name == "T_L1_NLN" })
         var composition = try #require(shape.composition())
+        let marks = try #require(T_L1_NLN._linkedFairness)
+        #expect(marks.map(\.name) == ["ring"])
+        #expect(marks.map(\.strong) == [false])
         let fairness = try #require(composition.members[0].fairnessOf)
         var expansions = 0
         composition.members[0].fairnessOf = { step, member in

@@ -1525,5 +1525,8 @@ extension LinkedPartition: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension LinkedPartition: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension LinkedPartition: Swift.Sendable {
+}
+
 extension LinkedPartition: SwiftTLA._SaysOutputs {
 }
