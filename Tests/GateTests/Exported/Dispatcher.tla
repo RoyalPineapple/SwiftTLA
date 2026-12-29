@@ -22,7 +22,7 @@ worker_work ==
     /\ \E __write \in {[worker EXCEPT !.done = TRUE]} : worker' = [__write EXCEPT !.position = "Done"] /\ UNCHANGED <<worker_inbox, position>>
 
 start ==
-    /\ Len(worker_inbox) = 0 \/ Len(worker_inbox) + 1 <= 1
+    /\ Len(worker_inbox) <= 0
     /\ position = "start"
     /\ worker_inbox' = Append(worker_inbox, [wake |-> <<>>])
     /\ position' = "Done"
