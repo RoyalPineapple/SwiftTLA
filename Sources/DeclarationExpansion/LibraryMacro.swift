@@ -15,6 +15,14 @@ package func librarySyntax(of library: EnumDeclSyntax) -> EnumDeclSyntax {
     return sharedSyntax(of: helpers, dropping: "TLALibrary").cast(EnumDeclSyntax.self)
 }
 
+package func libraryDeclaration(_ declaration: some DeclGroupSyntax) throws -> EnumDeclSyntax {
+    guard let library = declaration.as(EnumDeclSyntax.self),
+          !library.memberBlock.members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) else {
+        throw LibraryDeclarationError()
+    }
+    return library
+}
+
 /// Supplies a linked library's helper declarations and typed expressions to the model compiler.
 public protocol LibraryExpansion: MemberMacro, ExtensionMacro {}
 
@@ -23,10 +31,7 @@ extension LibraryExpansion {
         of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
         conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        guard let library = declaration.as(EnumDeclSyntax.self),
-              !library.memberBlock.members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) else {
-            throw LibraryDeclarationError()
-        }
+        let library = try libraryDeclaration(declaration)
         let name = library.name.sourceIdentifierName
         let source = StringLiteralExprSyntax(content: librarySource(of: library))
         let overloads = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members)

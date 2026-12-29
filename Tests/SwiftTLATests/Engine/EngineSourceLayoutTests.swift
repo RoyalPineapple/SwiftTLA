@@ -477,7 +477,13 @@ struct EngineSourceLayoutTests {
             """)
         #expect(!expanded.contains("@TLA"))
         #expect(expanded.contains("extension Span: SwiftTLA._GeneratedRecordValue"))
-        #expect(expanded.contains("extension Spans: SwiftTLA.TLALinked"))
+        let file = Parser.parse(source: expanded)
+        let spans = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "Spans" })
+        try #require(spans.memberBlock.members.count == 1)
+        let helper = try #require(spans.memberBlock.members.first?.decl.as(FunctionDeclSyntax.self))
+        #expect(helper.name.text == "doubled")
+        #expect(helper.body?.statements.trimmedDescription == "length + length")
+        #expect(!expanded.contains("TLALinked"))
     }
 
     @Test("a file that mixes a library with another declaration is refused", arguments: [

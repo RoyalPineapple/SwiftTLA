@@ -393,7 +393,20 @@ extension MacroExpansionHost {
         _ file: SourceFileSyntax, in context: BasicMacroExpansionContext
     ) throws -> SourceFileSyntax {
         try AuthoredSwiftSource.requireComplete(file)
-        let expanded = file.expand(macroSpecs: macros, contextGenerator: { node in
+        // A complete target has already bound each helper by declaration.
+        // Its runtime needs the Swift body only. Keep the original access and
+        // stored properties, including those omitted from the formal input.
+        var runtime = file
+        for index in file.statements.indices {
+            let item = file.statements[index]
+            guard let declaration = item.item.asProtocol(DeclGroupSyntax.self),
+                  linkedAttribute(of: declaration) == "TLALibrary" else { continue }
+            var library = try libraryDeclaration(declaration)
+            library.attributes = []
+            library.leadingTrivia = item.leadingTrivia
+            runtime.statements[index].item = .decl(DeclSyntax(library))
+        }
+        let expanded = runtime.expand(macroSpecs: macros, contextGenerator: { node in
             BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
         }, indentationWidth: .spaces(4))
         guard !expanded.hasMaximumNestingLevelOverflow else { throw NestingLimitExceeded(code: "code") }
