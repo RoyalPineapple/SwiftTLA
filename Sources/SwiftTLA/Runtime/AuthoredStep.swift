@@ -334,16 +334,19 @@ enum _AuthoredEnabledness {
     enum Binding: Sendable {
         case action(@Sendable (Any) throws -> Bool)
         case owned(any CollectedEnabledness)
+        // The compiler verifies that this question precedes the first write.
+        case inPlace(@Sendable (Any, Any) throws -> Bool, owner: (any CollectedEnabledness)?)
     }
 
     @TaskLocal static var current: Binding?
-    static var ownerBinding: Binding? {
-        guard case .owned = current else { return nil }
-        return current
+
+    static var owner: (any CollectedEnabledness)? {
+        switch current {
+        case .owned(let owner): owner
+        case .inPlace(_, let owner): owner
+        case .action, nil: nil
+        }
     }
-    /// The answer while a step runs in place on the author's struct: asked of the struct itself, which still holds the
-    /// state the step started in, since the compiler runs a step in place only when it asks before its first write.
-    @TaskLocal static var inPlace: (@Sendable (Any, Any) throws -> Bool)?
 }
 
 /// Runs `body`, one step of the author's method on the author's struct in place, with `answer` as the answer to
@@ -352,14 +355,12 @@ enum _AuthoredEnabledness {
 public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
     _ answer: @escaping @Sendable (Action, Model) throws -> Bool, _ body: () throws -> Result
 ) rethrows -> Result {
-    try _AuthoredEnabledness.$current.withValue(_AuthoredEnabledness.ownerBinding) {
-        try _AuthoredEnabledness.$inPlace.withValue({ action, model in
-            guard let action = action as? Action, let model = model as? Model else {
-                preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
-            }
-            return try answer(action, model)
-        }, operation: body)
-    }
+    try _AuthoredEnabledness.$current.withValue(.inPlace({ action, model in
+        guard let action = action as? Action, let model = model as? Model else {
+            preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
+        }
+        return try answer(action, model)
+    }, owner: _AuthoredEnabledness.owner), operation: body)
 }
 
 /// Runs `body`, one step of the author's method, with `answer` as the answer to `isEnabled(.action(...))`.
@@ -381,8 +382,11 @@ public func _withAuthoredEnabledness<Action, Result>(
 @_documentation(visibility: internal)
 public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
     do {
-        if case .action(let answer) = _AuthoredEnabledness.current { return try answer(action) }
-        if let answer = _AuthoredEnabledness.inPlace { return try answer(action, model) }
+        switch _AuthoredEnabledness.current {
+        case .action(let answer): return try answer(action)
+        case .inPlace(let answer, _): return try answer(action, model)
+        case .owned, nil: break
+        }
     } catch {
         preconditionFailure("isEnabled(_:) failed: \(error)")
     }
@@ -477,18 +481,12 @@ enum _TakenOutputs {
     /// One attempt owns the observations, including any requests from nested accessors.
     static func capture<R>(in log: Locked<Capture>?, _ body: () throws -> R) rethrows -> R {
         guard let log else { return try body() }
-        watchers.withLock { $0 += 1 }
-        defer { watchers.withLock { $0 -= 1 } }
         return try $scope.withValue(.attempt(log), operation: body)
     }
 
-    // Avoid reading task-local storage when there is no report in progress.
-    private static let watchers = Locked(0)
-    static var active: Locked<Capture>? { watchers.withLock({ $0 }) == 0 ? nil : observer }
-
     static func record(_ output: @autoclosure () -> TransitionEffectObservation, from role: @autoclosure () -> String,
                        handler: String, location: AuthoredBranchLocation?, copy: @autoclosure () -> String? = nil) {
-        guard let log = active else { return }
+        guard let log = observer else { return }
         let sender = role() + (copy().map { "[" + $0 + "]" } ?? "")
         let message = output()
         log.withLock {
@@ -503,13 +501,13 @@ enum _TakenOutputs {
 @_documentation(visibility: internal)
 public func _enterOwned(_ role: String) {
     _AuthoredEffectLog.current?.enter(role)
-    _TakenOutputs.active?.withLock { $0.path.append(role) }
+    _TakenOutputs.observer?.withLock { $0.path.append(role) }
 }
 
 @_documentation(visibility: internal)
 public func _leaveOwned() {
     _AuthoredEffectLog.current?.leave()
-    _TakenOutputs.active?.withLock { _ = $0.path.removeLast() }
+    _TakenOutputs.observer?.withLock { _ = $0.path.removeLast() }
 }
 
 @_documentation(visibility: internal)
