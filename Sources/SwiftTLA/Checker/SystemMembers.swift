@@ -258,7 +258,10 @@ public protocol SystemSpecification: Sendable {
     /// Operations and fields on the enclosing value have no member slot.
     static func _networkRoots(_ parts: SystemModels) throws -> [Model]
     static func _receive(_ response: any Sendable, address: LinkedReturnAddress, on model: inout Model) throws
+    /// Enumerate outside inputs in declaration and domain order. An owner with none emits an empty visitor.
     static func _visitOwnerInputs(_ model: Model, _ visit: (Action) throws -> Void) throws
+    /// Check just an explicit external binding. Internal calls bypass external argument domains.
+    static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool
     static func _ownerFinished(_ model: Model) -> Bool
     static var _ownerInputs: [String: String] { get }
     static var _ownerTurnCount: Int { get }
@@ -333,7 +336,6 @@ extension SystemSpecification {
     public static func _receive(_: any Sendable, address _: LinkedReturnAddress, on _: inout Model) throws {
         throw SystemMachineError.memberMismatch
     }
-    public static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
     public static func _ownerFinished(_: Model) -> Bool { true }
     public static var _ownerInputs: [String: String] { [:] }
     public static var _ownerTurnCount: Int { 0 }
