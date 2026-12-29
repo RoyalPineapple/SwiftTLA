@@ -102,7 +102,7 @@ public actor MachineActor<Machine: ActorMachine> {
     private var machine: Machine
     private let picker: ChoicePicker
     private var schedule = _TurnOrder()
-    private let services: ServiceCalls
+    private let services: ServiceCalls?
     private let observer: (@Sendable (CommittedStep<Machine>) -> Void)?
     private var stopReason: MachineActorError.StopReason?
     private var pending: Task<Void, Never>?
@@ -134,7 +134,7 @@ public actor MachineActor<Machine: ActorMachine> {
         var generator = generator
         self.machine = machine
         picker = ChoicePicker(using: &generator)
-        services = ServiceCalls(gateway: gateway)
+        services = gateway.map { ServiceCalls(gateway: $0) }
         self.observer = observer
         self.handler = handler
         try run(nil)
@@ -221,7 +221,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
         // The run must settle before a committed request can leave the actor. A later turn
         // can stop the actor before dispatch or while the gateway is suspended.
-        guard let gateway = services.gateway else { return }
+        guard let services, let gateway = services.gateway else { return }
         for question in services.takeQuestions() {
             Task {
                 guard acceptingServices else { return }

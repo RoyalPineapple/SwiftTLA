@@ -237,6 +237,11 @@ struct MachineRun<Machine: LiveMachine> {
         if let input, !Machine._isInput(input) {
             throw Machine._notAnInput(input)
         }
+        // An application run must supply the service capability before the
+        // model is loaded. A refused send cannot even begin a turn.
+        if services == nil, picker != nil, Machine.self is any ServiceMachine.Type {
+            throw ServiceWithoutGateway(call: "\(Machine.self)")
+        }
         try ChoicePicker.$current.withValue(picker) {
             try machine._liveRunOnModel(input, services: services, admitted: admitted, everyStep: everyStep, guarded: guarded,
                                         committed: &committed, schedule: &schedule, deliver: deliver)

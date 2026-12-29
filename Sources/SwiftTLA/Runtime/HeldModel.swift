@@ -15,10 +15,6 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     }
     var run = _ModelRun(model: loaded, schedule: schedule)
     defer { schedule = run.schedule }
-    if Machine.self is any ServiceMachine.Type, services == nil, ChoicePicker.current != nil {
-        machine = try publish(run.model, moved: false)
-        throw ServiceWithoutGateway(call: "\(Author.self)")
-    }
     do {
         try bind?(&run.model, services)
         try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep, guarded: guarded,

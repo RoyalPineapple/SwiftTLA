@@ -46,6 +46,19 @@ struct ServiceCallTests {
         #expect(model.paid == approving && model.declined == !approving && !model.paying)
     }
 
+    @Test("A send without the required gateway fails before any actor or process work")
+    func refusesMissingGateway() throws {
+        var lock = try ServiceLock.makeMachine()
+        let before = lock.snapshot
+        do {
+            try lock.send(.unlock)
+            Issue.record("Unlocked without a timer gateway")
+        } catch let error as ServiceWithoutGateway {
+            #expect(error.call == "ServiceLock")
+        }
+        #expect(lock.snapshot == before)
+    }
+
     @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
     func awaitingModelRunsOnItsStruct() throws {
         let services = ServiceCalls()
