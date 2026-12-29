@@ -1256,13 +1256,13 @@ package struct InsideRun {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.cursor = []
         self.parent = []
         self.finished = []
         self.length = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1632,7 +1632,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("02141ae95cbfb9e92426d9dff39a1d5e55ad9fbb77a21f9954cf8f81edbc3a07", _build, [])
+        return ("8238f1fb5a143805322ab23474f943dbe302be494911f123a3a30698c26d4d31", _build, [])
     }
 
     @_documentation(visibility: internal)

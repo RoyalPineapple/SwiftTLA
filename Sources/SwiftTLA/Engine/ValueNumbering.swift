@@ -2163,7 +2163,7 @@ package struct ValueNumbering {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.visited = []
         self.value = []
@@ -2173,7 +2173,7 @@ package struct ValueNumbering {
         self.counts = []
         self.costs = []
         self.order = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2649,7 +2649,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("64c583fcd34f8a57f588d73ca665d649aa5a5f696ab97284af5c2c06ef190079", _build, [])
+        return ("44bb57b0ce827c5864275280e124b16550f2145faaa9bf654c1da86f3ecb33ec", _build, [])
     }
 
     @_documentation(visibility: internal)

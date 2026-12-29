@@ -1751,7 +1751,7 @@ struct TarjanSplitter {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.nodes = []
         self.index = []
@@ -1762,7 +1762,7 @@ struct TarjanSplitter {
         self.stack = []
         self.path = []
         self.groups = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 try Self._ownedProjection($0)
             },
@@ -2337,7 +2337,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("fba0a845dc5555e75066859cad2d66ef462947d1512d4dabc12f8f98967407e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d3f2a59f0dae7657bc7f6285c883ff669537b5bd7e3ae47cb2b234d48919fa14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

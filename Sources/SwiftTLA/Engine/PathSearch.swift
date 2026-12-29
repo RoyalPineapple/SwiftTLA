@@ -2385,7 +2385,7 @@ struct PathSearch {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.from = []
         self.to = []
@@ -2396,7 +2396,7 @@ struct PathSearch {
         self.queue = []
         self.ends = []
         self.path = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 try Self._ownedProjection($0)
             },
@@ -3152,7 +3152,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("06434e080175afade8d64a465048b3fb88a9779cb8afff6e18f55521b64237d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b9fa8e124921919854811a79e0531f32e8df218342f156c449742042e7878d0e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -2146,7 +2146,7 @@ package struct ShortestTraceSearch {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.level = []
         self.parent = []
@@ -2154,7 +2154,7 @@ package struct ShortestTraceSearch {
         self.queue = []
         self.trace = []
         self.traceEdges = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2623,7 +2623,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("0e48010df28a135d5edddcd2b63c09a491723b31fb2511e6167a7f5d71509ebe", _build, [])
+        return ("7e6ffd5d15c1b713cacba0c4d015c9dbf483b8a555ac6e98676143f30eb7682f", _build, [])
     }
 
     @_documentation(visibility: internal)

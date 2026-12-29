@@ -1283,11 +1283,11 @@ package struct FiniteDomainOperations {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.points = []
         self.picked = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1728,7 +1728,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("fe773ff61bb0ea433a33ee2d1b3e4e974300ffaf23e9be45c66497728bc9efa6", _build, [])
+        return ("732f1fd1cffe2b2b933f926fab711b45cf1170ca3eda2fbd4fbe480dcccd7f8d", _build, [])
     }
 
     @_documentation(visibility: internal)

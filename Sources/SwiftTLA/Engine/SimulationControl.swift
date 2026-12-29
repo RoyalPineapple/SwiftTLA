@@ -2381,9 +2381,9 @@ struct SimulationControl {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -3205,7 +3205,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("e2605c87ca7a3b886e0ad8da3338f55e12c0d508cbb5867310858a72f205d1a4", _build, [])
+        return ("402d6fa2cfae994526b7331ae41eed969df838ca410ddcbfc55f1574ead6331d", _build, [])
     }
 
     @_documentation(visibility: internal)

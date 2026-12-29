@@ -1135,14 +1135,14 @@ package struct ChoiceEnumeration {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.script = []
         self.taken = []
         self.sizes = []
         self.orderNodes = []
         self.ended = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1511,7 +1511,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("6495f7842ea14e1600efa2a316a43ff905792e7db8bd923360b79a721a81a825", _build, [])
+        return ("9adea4b2976b54b9ab044f8b4344ceb4bbdf35d2ca43ab66b7cc7f21d02a0dc0", _build, [])
     }
 
     @_documentation(visibility: internal)

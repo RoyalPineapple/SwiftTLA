@@ -2622,7 +2622,7 @@ struct FairCycleSearch {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.ranks = []
         self.required = []
@@ -2635,7 +2635,7 @@ struct FairCycleSearch {
         self.numbered = [:]
         self.cycle = []
         self.cycleEdges = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 try Self._ownedProjection($0)
             },
@@ -3388,7 +3388,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("a88abbe01f89205d38ba823150e1e150e2a4960b7627be537aa09281310d47a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("edcd716d9b508ad3fed546af60d22bf9ff180fff8a8f528e35c9e23267e4abb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

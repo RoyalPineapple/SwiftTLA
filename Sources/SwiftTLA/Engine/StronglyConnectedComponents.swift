@@ -1729,7 +1729,7 @@ package struct StronglyConnectedComponents {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.index = []
         self.lowlink = []
@@ -1737,7 +1737,7 @@ package struct StronglyConnectedComponents {
         self.parent = []
         self.cursor = []
         self.stack = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2130,7 +2130,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("e8ad0dc8dac57a5978eeb27a10183f49370306e668cb7eaf8834bfffe9df9cd3", _build, [])
+        return ("b9be073132973d625177314b01a83bc2df8dec6b2abb062321656acbc8fdfdb5", _build, [])
     }
 
     @_documentation(visibility: internal)

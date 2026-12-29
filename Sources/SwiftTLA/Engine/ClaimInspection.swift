@@ -1197,9 +1197,9 @@ struct ClaimInspection {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
                 try Self._ownedProjection($0)
             },
@@ -1645,7 +1645,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("4029f1bfbf4532f76041c3846db171397d07e6bb8361855cc4ff6a556bd6390d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("14c76561d527c98ffde0bccb8406c1527229c2339090f12a585219069e107eb8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

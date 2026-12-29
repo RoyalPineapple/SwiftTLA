@@ -939,9 +939,9 @@ package struct ExactExplorationVerdict {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1345,7 +1345,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("60775f1ed9c4c876b31f420e1e722083af4c87986437b4788c280d5400fb266a", _build, [])
+        return ("a821bf1c3f99ab41b92c6b9ad106a38c6b635cfa52979a0e8b41a9ee2fa9952d", _build, [])
     }
 
     @_documentation(visibility: internal)

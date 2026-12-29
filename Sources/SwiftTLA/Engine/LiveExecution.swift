@@ -1365,9 +1365,9 @@ package struct LiveExecution {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1768,7 +1768,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("6918e1b1bf3c3dcace31395c0c06b25a64f7a8b7b476b43dc370c51d1e9ee29c", _build, [])
+        return ("95bb86910d21121ae5a11ab69de7bc20c6ce67a9c19071f0de5dd200d8ba2fc6", _build, [])
     }
 
     @_documentation(visibility: internal)

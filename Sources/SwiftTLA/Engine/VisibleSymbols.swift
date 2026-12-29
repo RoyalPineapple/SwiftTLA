@@ -1876,13 +1876,13 @@ package struct VisibleSymbols {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.start = []
         self.members = []
         self.pairAtoms = []
         self.pairSymbols = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2316,7 +2316,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("97580200c9f4c3a79491b95e0c2de8de615a1a1efacf785bf9c5bdafbff68025", _build, [])
+        return ("cdc99049f3704cf7c22d2dbe36d05a9915aa7da3410cd01c0c3a9dd6dcdd52f4", _build, [])
     }
 
     @_documentation(visibility: internal)

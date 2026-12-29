@@ -1607,9 +1607,9 @@ package struct CheckVerdict {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2252,7 +2252,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7a383c4b8823adaa12d5152e79a7d5875e5877dca7767cb57b2f13afbaed2f21", _build, [])
+        return ("27e66a241a41b9ec41bcffb95b8507603fe6dfdc140875c20f504ee3acf0a915", _build, [])
     }
 
     @_documentation(visibility: internal)

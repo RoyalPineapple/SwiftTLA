@@ -962,12 +962,12 @@ package struct LinkedPartition {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.blocks = []
         self.next = []
         self.representatives = [:]
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1360,7 +1360,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("b81db0f59be6f25febcf4187eba9b1502f95c665a09575652b0fc9eae83f225f", _build, [])
+        return ("07382ce2bbb06547e27349b73b6a2a62f84f6fa7928f7fc0854e4e40a2d3ce1b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1621,9 +1621,9 @@ package struct ReplayControl {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2249,7 +2249,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("f115cfc2ecbfd4104e9081ea2b8129ea0236fa92447c1bcd6e43b57d151a13cb", _build, [])
+        return ("3fe018d9efd6b32d91a135c304fcb8b502423e4c3458b63b8838ba4c05e964aa", _build, [])
     }
 
     @_documentation(visibility: internal)

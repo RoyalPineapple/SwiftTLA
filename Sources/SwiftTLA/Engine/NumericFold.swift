@@ -1281,11 +1281,11 @@ package struct NumericFold {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.negative = []
         self.nonnegative = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1611,7 +1611,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("85792328148d0a9bab51cea5d85a051b73a8bc09e48d954530ca1c7d50ec8647", _build, [])
+        return ("9df367d87d8e1c1332d57cb3ca82fcb666e3c2cde262daf19545099577238008", _build, [])
     }
 
     @_documentation(visibility: internal)

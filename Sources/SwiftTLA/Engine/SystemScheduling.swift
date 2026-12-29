@@ -2530,7 +2530,7 @@ struct SystemScheduling {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.length = []
         self.sent = []
@@ -2542,7 +2542,7 @@ struct SystemScheduling {
         self.order = []
         self.progress = []
         self.overtaken = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -3436,7 +3436,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("93018e0d96ae31adf8f8b37f2214c5bb13c7c0457955b2b3f08c0153b885f2eb", _build, [])
+        return ("46da8e480736c0ff3ac00ed5e92f29ab8e0b038f3f2d37ab9fe65fc6069e4ded", _build, [])
     }
 
     @_documentation(visibility: internal)

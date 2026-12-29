@@ -1062,10 +1062,10 @@ package struct OutcomeDispatch {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.observations = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -1474,7 +1474,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("82d25c8f60e7b9b96780ac574c0e660ab8cecbad3dc73885984445d25b72e9cf", _build, [])
+        return ("1214ff28f3dad7856592de6af343325be0feb7ba5728e24ff5719cdf707750ab", _build, [])
     }
 
     @_documentation(visibility: internal)

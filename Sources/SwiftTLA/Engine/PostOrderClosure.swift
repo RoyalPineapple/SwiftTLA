@@ -1732,7 +1732,7 @@ package struct PostOrderClosure {
                                          everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                          guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
         let _loaded = self
         self.discovered = []
         self.onStack = []
@@ -1743,7 +1743,7 @@ package struct PostOrderClosure {
         self.order = []
         self.edges = []
         self.cycle = []
-        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+        try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                 $0
             },
@@ -2137,7 +2137,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("7fd4da2b505cb76844f7304c7e926fcfe35bf89adc0243ffe9352e4d99f15000", _build, [])
+        return ("95192c22d54112201679b8254af7bca1a04de1053551733c207fc3a4561125ec", _build, [])
     }
 
     @_documentation(visibility: internal)
