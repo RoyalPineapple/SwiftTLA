@@ -6,7 +6,7 @@ struct ClockView: View {
 
     var body: some View {
         VStack {
-            if let state = machine?.state {
+            if let state = machine {
                 Text("Time: \(state.hour):\(state.minute):\(state.second)")
                 Button("Tick") {
                     do {

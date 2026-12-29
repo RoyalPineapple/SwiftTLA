@@ -22,9 +22,9 @@ import Testing
     try editor.send(.edit)
     try editor.send(.finished)
 
-    #expect(editor.state.saved == 1)
-    #expect(editor.state.edited == 2)
-    #expect(!editor.state.clean)
+    #expect(editor.saved == 1)
+    #expect(editor.edited == 2)
+    #expect(!editor.clean)
 }
 // END save-badge-regression
 
@@ -54,11 +54,11 @@ struct SaveBadgeEvidenceTests {
         for action: GeneratedMachineDocumentation.SaveBadge.Action in [.edit, .save, .edit, .finished] {
             try editor.send(action)
         }
-        #expect(editor.state.edited == 2)
-        #expect(editor.state.sent == 1)
-        #expect(editor.state.saved == 1)
-        #expect(!editor.state.saving)
-        #expect(editor.state.clean)
+        #expect(editor.edited == 2)
+        #expect(editor.sent == 1)
+        #expect(editor.saved == 1)
+        #expect(!editor.saving)
+        #expect(editor.clean)
     }
 
     @Test("The repaired badge is undetermined when the check stops at its state limit")

@@ -194,14 +194,14 @@ all four Boolean inputs.
 import SwiftTLA
 
 func runDirectAction() throws {
-    var machine = try BoundedCounter.Machine.makeMachine()
+    var machine = try BoundedCounter.makeMachine()
     let actions = try machine.enabledActions()
-    let transitionBefore = machine.state
+    let transitionBefore = machine
     try machine.step(.advance)
 
     assert(actions == [.advance])
     assert(transitionBefore.value == 0)
-    assert(machine.state.value == 1)
+    assert(machine.value == 1)
 }
 ```
 
@@ -248,12 +248,12 @@ import SwiftTLA
 import SwiftUI
 
 struct CounterView: View {
-    @State private var machine: IndependentCounter.Machine?
+    @State private var machine: IndependentCounter?
     @State private var diagnostic = ""
 
     var body: some View {
         VStack {
-            Text("Value: \(machine.map { String($0.state.value) } ?? "-")")
+            Text("Value: \(machine.map { String($0.value) } ?? "-")")
             Button("Advance") {
                 do {
                     guard var machine else { return }
@@ -271,7 +271,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try IndependentCounter.Machine.makeMachine()
+                machine = try IndependentCounter.makeMachine()
             } catch {
                 diagnostic = String(describing: error)
             }
@@ -417,9 +417,9 @@ declaration used by the SwiftUI view.
 import SwiftTLA
 
 func runActorAccess() async throws {
-    let actor = try await IndependentCounter.Machine.Actor()
+    let actor = try await IndependentCounter.Actor()
     try await actor.send(.advance)
-    let seeded = try await IndependentCounter.Machine.Actor(.init(value: 0))
+    let seeded = try await IndependentCounter.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state
@@ -442,15 +442,15 @@ condition and a rejected action. These tests exercise the generated Swift API.
 import SwiftTLA
 
 func runGeneratedMachineTesting() throws {
-    var machine = try BoundedCounter.Machine.makeMachine()
-    let transitionBefore = machine.state
+    var machine = try BoundedCounter.makeMachine()
+    let transitionBefore = machine
     try machine.step(.advance)
-    let beforeFailure = machine.state
+    let beforeFailure = machine
 
     assert(transitionBefore.value == 0)
     let isEnabled = try machine.isEnabled(.advance)
     assert(isEnabled == false)
-    assert(machine.state.value == 1)
+    assert(machine.value == 1)
 
     var rejected = false
     do {
@@ -459,7 +459,7 @@ func runGeneratedMachineTesting() throws {
         rejected = true
     }
     assert(rejected)
-    assert(machine.state == beforeFailure)
+    assert(machine == beforeFailure)
 }
 ```
 

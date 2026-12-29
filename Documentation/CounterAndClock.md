@@ -161,12 +161,12 @@ typed actions. The machine keeps each transition atomic.
 import SwiftUI
 
 struct ClockView: View {
-    @State private var machine: ClockModel.Machine?
+    @State private var machine: ClockModel?
     @State private var diagnostic = ""
 
     var body: some View {
         VStack {
-            if let state = machine?.state {
+            if let state = machine {
                 Text("Time: \(state.hour):\(state.minute):\(state.second)")
                 Button("Tick") {
                     do {
@@ -189,7 +189,7 @@ struct ClockView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try ClockModel.Machine.makeMachine(
+                machine = try ClockModel.makeMachine(
                     .init(hour: 16, minute: 19, second: 59)
                 )
             } catch {

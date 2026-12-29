@@ -9,7 +9,7 @@ struct CounterView: View {
 
     var body: some View {
         VStack {
-            Text("Value: \(machine.map { String($0.state.value) } ?? "-")")
+            Text("Value: \(machine.map { String($0.value) } ?? "-")")
             Button("Advance") {
                 do {
                     guard var machine else { return }

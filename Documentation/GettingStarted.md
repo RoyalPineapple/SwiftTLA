@@ -157,16 +157,16 @@ Here's the ordinary Swift test you can keep alongside the exploration test.
 
 ```swift
 @Test func finishingAnOlderSaveLeavesNewEditsUnsaved() throws {
-    var editor = try SaveBadge.Machine.makeMachine()
+    var editor = try SaveBadge.makeMachine()
 
     try editor.send(.edit)
     try editor.send(.save)
     try editor.send(.edit)
     try editor.send(.finished)
 
-    #expect(editor.state.saved == 1)
-    #expect(editor.state.edited == 2)
-    #expect(!editor.state.clean)
+    #expect(editor.saved == 1)
+    #expect(editor.edited == 2)
+    #expect(!editor.clean)
 }
 ```
 
