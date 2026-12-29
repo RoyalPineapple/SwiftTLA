@@ -229,9 +229,6 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// Why the built-in claim "every input leads to idle" was not judged, when it was not: a model with no input has
     /// no `send` to hang, so the claim leaves it alone, and its outcome says nothing about whether its runs stop.
     public internal(set) var idleNotJudged: String?
-    /// Why some temporal claims are `undetermined` rather than `held`, when the check left them unjudged: their
-    /// fairness rests on a service reply that changes something, which a service does not promise.
-    public internal(set) var claimsNotJudged: String?
     /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
     /// holds within them. Empty for a model without one, whose check is exhaustive.
     public let copies: [String: Int]

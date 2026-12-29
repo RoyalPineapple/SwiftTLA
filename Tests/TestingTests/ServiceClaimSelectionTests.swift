@@ -81,7 +81,8 @@ struct ServiceClaimSelectionTests {
         #expect(report.claims == ["safe": .held, "startsHere": .reached, "steady": .held])
         #expect(report.outcome == .held)
         #expect(report.claimsLeftOut == ["unselected"])
-        #expect(report.claimsNotJudged == nil)
+        #expect(report.distinctStates == 1)
+        #expect(report.transitions == 1)
         let reads = machine.bindings.withLock { $0 }
         #expect(reads == 1)
         let attempts = machine.entries.withLock { $0 }

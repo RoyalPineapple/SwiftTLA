@@ -53,7 +53,6 @@ enum CheckReportText {
             if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
             if let longest = report.longestRun { reached.append("Longest run after an input: \(longest) inside steps") }
             if let reason = report.idleNotJudged { reached.append("Every input leads to idle: not judged, \(reason)") }
-            if let reason = report.claimsNotJudged { reached.append("Not judged: \(reason)") }
             sections.append(lines("Reached", reached))
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
             var reached = ["Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"]
@@ -63,7 +62,6 @@ enum CheckReportText {
             }
             if let longest = report.longestRun { reached.append("Longest run after an input: \(longest) inside steps") }
             if let reason = report.idleNotJudged { reached.append("Every input leads to idle: not judged, \(reason)") }
-            if let reason = report.claimsNotJudged { reached.append("Not judged: \(reason)") }
             sections.append(lines("Reached", reached))
         } else {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
