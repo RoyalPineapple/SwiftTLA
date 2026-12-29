@@ -350,7 +350,7 @@ private enum Polling: SystemSpecification {
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] {
         // The rejected root still owes its selected safety predicate.
-        [("admit", false, { !$0.excluded })]
+        [("admit", .fields, { !$0.excluded })]
     }
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
