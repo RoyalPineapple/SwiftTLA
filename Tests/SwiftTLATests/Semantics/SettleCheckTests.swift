@@ -271,7 +271,8 @@ struct SettleCheckTests {
         typealias Machine = HolderAdmission.Interleaving
         let start = try Machine.makeMachine()
         var evidence = RunEvidence<Machine>()
-        let root = try #require(evidence.permitted(start))
+        let permitted = try evidence.permitted(start)
+        let root = try #require(permitted)
         let first = try CheckerRun.actor(from: [root], maximumStates: 2, evidence: &evidence)
         #expect(first.graph.targets == [2])
         let selected = try #require(first.selection)
@@ -361,7 +362,8 @@ struct SettleCheckTests {
         #expect(other.snapshot != start.snapshot)
         evidence.intern(other)
         evidence.include(collected)
-        let roots = try #require(evidence.permitted(start))
+        let permitted = try evidence.permitted(start)
+        let roots = try #require(permitted)
         #expect(roots != 0)
         guard case .runsForever(let path, let anchor) = try Machine._checkSettling(
             from: [start], maximumStates: 100, evidence: &evidence)
