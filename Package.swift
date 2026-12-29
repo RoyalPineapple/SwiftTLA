@@ -74,7 +74,14 @@ let package = Package(
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
-        ], path: "Sources/GateCore", swiftSettings: settings),
+        ], path: "Sources/GateCore", resources: [
+            // Compile the actual authored declarations into the build tool only.
+            .embedInCode("../EngineModels/AdmissionRules.swift"),
+            .embedInCode("../EngineModels/Mailbox.swift"),
+            .embedInCode("../EngineModels/Driver.swift"),
+            .embedInCode("../EngineModels/Continuations.swift"),
+            .embedInCode("../EngineModels/LeasePool.swift"),
+        ], swiftSettings: settings),
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
             path: "Tests/GateTests", exclude: ["Models", "LateRefusalCases", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.

@@ -79,9 +79,30 @@ public enum Gate {
         copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
     ) -> Result {
         CompilerStack.run {
-            read(trees: sources.map { ($0.file, parse($0.source)) }, values: values, copies: copies, libraries: libraries)
+            let trees = sources.map { ($0.file, parse($0.source)) }
+            var imports = libraries
+            if trees.contains(where: { _, tree in
+                tree.statements.contains {
+                    guard let alias = $0.item.as(TypeAliasDeclSyntax.self),
+                          let type = TemplateReference(alias.initializer.value) else { return false }
+                    return type.arguments != nil && (type.module == nil || type.module == "SwiftTLA")
+                }
+            }) {
+                imports["SwiftTLA"] = runtimeDeclarations
+            }
+            return read(trees: trees, values: values, copies: copies, libraries: imports)
         }
     }
+
+    /// The runtime cannot depend on the macro target. Supply the original files to
+    /// the same import reader as any other module, including in a relocated exporter.
+    private static let runtimeDeclarations: [(file: String, source: String)] = [
+        ("AdmissionRules.swift", PackageResources.AdmissionRules_swift),
+        ("Continuations.swift", PackageResources.Continuations_swift),
+        ("Driver.swift", PackageResources.Driver_swift),
+        ("LeasePool.swift", PackageResources.LeasePool_swift),
+        ("Mailbox.swift", PackageResources.Mailbox_swift)
+    ].map { ("SwiftTLA/" + $0.0, String(decoding: $0.1, as: UTF8.self)) }
 
     /// The engine generator already has the parsed target. Use the same dependency order,
     /// reader and closed-world diagnostics as a module check. An absent dependency proves nothing.
@@ -367,7 +388,8 @@ public enum Gate {
                 selected = aliases
             }
             for (file, declaration, record) in ready {
-                let visible = (imported[file] ?? []).compactMap { external[$0] }
+                // Runtime package helpers are visible only inside their defining templates.
+                let visible = (imported[file] ?? []).compactMap { $0 == "SwiftTLA" ? nil : external[$0] }
                 var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
                 reader.imports = visible.map(\.types)
                 reader.modelNames = macros.names
