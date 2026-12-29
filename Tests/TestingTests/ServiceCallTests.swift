@@ -59,6 +59,39 @@ struct ServiceCallTests {
         #expect(lock.snapshot == before)
     }
 
+    @Test("Only a reached service step requires a gateway and the checker still sees the reply")
+    func stepNeedsAWaitingProcess() throws {
+        var before = try ServiceLock.makeMachine()
+        var waiting = before
+        let calls = ServiceCalls()
+        var committed = 0
+        try MachineRun.run(&waiting, input: .unlock, committed: &committed, services: calls) { _, _ in }
+        let site = try #require(calls.takeQuestions().first?.site)
+        let enabled = try waiting.enabledActions()
+        try #require(enabled.count == 1)
+        let reply = enabled[0]
+        #expect(try !before.isEnabled(reply))
+        do {
+            try before.step(reply)
+            Issue.record("Took a service step before reaching its call")
+        } catch let error as GeneratedMachineError {
+            guard case .noMatchingSuccessor = error else { throw error }
+        }
+        let pending = waiting.snapshot
+        var generator = SystemRandomNumberGenerator()
+        for seeded in [false, true] {
+            do {
+                if seeded { try waiting.step(reply, using: &generator) } else { try waiting.step(reply) }
+                Issue.record("Took a synthetic timer reply in an application step")
+            } catch let error as ServiceWithoutGateway {
+                #expect(error.call == site)
+            }
+            #expect(waiting.snapshot == pending)
+        }
+        try waiting._step(reply)
+        #expect(waiting.snapshot != pending)
+    }
+
     @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
     func awaitingModelRunsOnItsStruct() throws {
         let services = ServiceCalls()

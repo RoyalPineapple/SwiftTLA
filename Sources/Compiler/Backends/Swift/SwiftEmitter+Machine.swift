@@ -560,13 +560,19 @@ extension SwiftEmitter {
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, domains: &domains)
         if !api.actions.isEmpty {
+            // A standalone step has no gateway. Demand it only at the actual call,
+            // after its process guard and evaluation of the request arguments.
+            let step = hasServiceReplies
+                ? "self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action, "
+                    + "requesting: { throw SwiftTLA.ServiceWithoutGateway(call: $0) }))"
+                : "try _step(action)"
             if !model.surface.emitsValueStep || !usesActionAsStepInput {
                 declarations.append(DeclSyntax(stringLiteral: """
                 /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
                 /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
                 @_disfavoredOverload
                 public mutating func step(_ action: Action) throws {
-                    try SwiftTLA._pickingChoices { try _step(action) }
+                    try SwiftTLA._pickingChoices { \(step) }
                 }
                 """))
             }
@@ -574,14 +580,15 @@ extension SwiftEmitter {
             /// Selects a checked action or process turn using `generator` for its random choices.
             public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
                 throws {
-                try SwiftTLA._pickingChoices(using: &generator) { try _step(action) }
+                try SwiftTLA._pickingChoices(using: &generator) { \(step) }
             }
             """))
+            let checking = hasServiceReplies ? ", requesting: { _ in nil }" : ""
             declarations.append(DeclSyntax(stringLiteral: """
             /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
             /// is part of, and throws `ambiguousAction` in a check.
             public mutating func _step(_ action: Action) throws {
-                self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+                self = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action\(checking)))
             }
             """))
             declarations += try runToCompletionDeclarations()
@@ -1931,6 +1938,15 @@ extension SwiftEmitter {
         "\(enablednessScope(configurationArguments: configurationArguments)) \(read) }"
     }
 
+    private var hasServiceReplies: Bool {
+        authoredProcesses.contains { $0.plan?.turns.contains(where: \.isServiceReply) == true }
+    }
+
+    private func isServiceReply(_ action: ActionID) -> Bool {
+        guard let place = authoredMethod(of: action)?.turn else { return false }
+        return authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true
+    }
+
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.id) else { return nil }
@@ -1981,7 +1997,8 @@ extension SwiftEmitter {
                             return
                         }
                         """
-                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, services: "nil", kept: &kept)
+                    let services = turn.isServiceReply ? "try _request(\(String(reflecting: turn.name)))" : "nil"
+                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, services: services, kept: &kept)
                     entry += "\n" + step.entry
                     call = step.call
                     destination = step.destination
@@ -2061,8 +2078,9 @@ extension SwiftEmitter {
         }
         // The author's step reads the struct its caller loaded once for the state.
         let start = "from state: Self\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters)"
+        let request = isServiceReply(action.id) ? ", _request: (\(nativeStringType)) throws -> SwiftTLA.ServiceCalls?" : ""
         return DeclSyntax(stringLiteral: """
-        private static func _visitSuccessors\(action.id.ordinal)(\(start),
+        private static func _visitSuccessors\(action.id.ordinal)(\(start)\(request),
                                                       _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             \(body)
         }
@@ -2171,9 +2189,10 @@ extension SwiftEmitter {
             if let method = authoredMethod(of: action.id)?.name, model.surface.authoredStruct?.actions[method]?.sentByHolder.isEmpty == false {
                 sentByHolderCases.append("case .\(api.swiftIdentifier): return true")
             }
+            let request = isServiceReply(action.id) ? ", _request: _request" : ""
             visitorCases.append("""
             case \(label):
-                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), visit)
+                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart)\(request), visit)
             """)
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
@@ -2250,6 +2269,9 @@ extension SwiftEmitter {
             """)
             return []
         }
+        let request = hasServiceReplies ? ", requesting _request: (\(nativeStringType)) throws -> SwiftTLA.ServiceCalls?" : ""
+        let forward = hasServiceReplies ? ", requesting: _request" : ""
+        let checking = hasServiceReplies ? ", requesting: { _ in nil }" : ""
         let declarations = try fragments.declarations("""
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -2276,14 +2298,14 @@ extension SwiftEmitter {
         """ : "")
         \(sentByHolder)
         \(replyTransport)
-        private func _visitOutcomes(for action: Action,
+        private func _visitOutcomes(for action: Action\(request),
                                     _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             \(admission)switch action {
                 \(visitorCases.joined(separator: "\n"))
             }
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action\(checking)))
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2296,7 +2318,7 @@ extension SwiftEmitter {
                     guard try visit(.attempt(action)) else { throw _StopSuccessorTraversal() }
                     var callbackFailed = false
                     do {
-                        try _visitOutcomes(for: action, { next, reply in
+                        try _visitOutcomes(for: action\(checking), { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
                                 guard try visit(.step(.init(action: action, successor: next, outputs: \(effects),
@@ -2319,9 +2341,9 @@ extension SwiftEmitter {
         public func enabledActions() throws -> [Action] {
             try SwiftTLA._nativeFilter(actionCandidates()) { try isEnabled($0) }
         }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        private func _sendOutcome(for action: Action\(request)) throws -> SwiftTLA._NativeSendOutcome<Self> {
             try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, visit)
+                try _visitOutcomes(for: action\(forward), visit)
             }
         }
         """)
@@ -2630,9 +2652,7 @@ extension SwiftEmitter {
                 }
                 """)
                 changes = "{ \(captureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)) }"
-            } else if case .action(let id) = condition.scope,
-                      let place = authoredMethod(of: id)?.turn,
-                      authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true {
+            } else if case .action(let id) = condition.scope, isServiceReply(id) {
                 // Every taken alternative at this site consumes a reply, including
                 // a typed error or a poll that returns to the same snapshot.
                 changes = "{ _, _ in true }"
