@@ -5,7 +5,7 @@ import SwiftTLA
 /// members of each conformance the extension role may give, so a conformance left out here leaves them unsatisfied.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,

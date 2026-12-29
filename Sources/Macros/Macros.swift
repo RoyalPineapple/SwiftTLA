@@ -4,13 +4,13 @@ import SwiftTLA
 
 /// Generates a typed Swift state machine from a struct's source model.
 ///
-/// The generated surface includes `State`, `Action`, direct
-/// execution, and a typed actor that owns the generated machine.
+/// The model runs directly. Its generated surface includes `Action`
+/// and a typed actor that owns the model.
 /// The TLA+ module is named by the struct. `@TLAName("Name") @TLAModel struct Counter` gives it another name.
 /// A model with outputs declares them on one `@Outputs` enum inside its struct.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
@@ -24,7 +24,7 @@ public macro TLAModel(refinementTarget: Bool = false) =
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,
@@ -38,7 +38,7 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
 @available(*, unavailable, message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,

@@ -9,7 +9,7 @@ import SwiftTLAMacros
 // until that check accepts a plugin's own model macro.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
           ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
           _PublicActionChecking,

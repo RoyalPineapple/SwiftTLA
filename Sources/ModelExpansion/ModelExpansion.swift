@@ -804,9 +804,11 @@ extension ModelExpansion {
             let emitted = extensions.flatMap { item in
                 item.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
             }
-            if protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == "_AuthoredStepAssertions" }),
-               emitted.contains("SwiftTLA.ModelDefinition") || emitted.contains("SwiftTLA.SystemMemberModel") {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredStepAssertions {}"))
+            if emitted.contains("SwiftTLA.ModelDefinition") || emitted.contains("SwiftTLA.SystemMemberModel") {
+                for role in ["CheckableModel", "_AuthoredStepAssertions"] where
+                    protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == role }) {
+                    extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.\(raw: role) {}"))
+                }
             }
             // Swift checks Sendable where the type is defined. A generic
             // holder's machine conformance may be supplied by another module.
