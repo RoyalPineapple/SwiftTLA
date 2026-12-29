@@ -124,21 +124,22 @@ extension SwiftBackend {
     private static func heldSteps(
         _ system: WiredSystemSyntax.System, receipt: (module: String, record: Gate.Record)?, host: StructDeclSyntax
     ) throws -> String {
+        let access = system.targetBinding ? "" : "private "
         let operation: String
         if system.needsEnabledReceipt {
             guard let receipt else {
                 throw SourceParseDiagnostic(message: "Selecting a sibling's turn requires SwiftTLAGate in this target.", source: host.name)
             }
-            operation = "private typealias _OwnedOperation = " + receipt.record.enabledName(module: receipt.module)
+            operation = access + "typealias _OwnedOperation = " + receipt.record.enabledName(module: receipt.module)
         } else {
             guard !system.enabledMembers.isEmpty else { return "" }
-            operation = "private " + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "Interleaving.Action")
+            operation = access + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "Interleaving.Action")
         }
         return """
             \(operation)
-            private enum _OwnedSelection: Swift.Sendable { case action(_OwnedOperation) }
+            \(access)enum _OwnedSelection: Swift.Sendable { case action(_OwnedOperation) }
 
-            private func isEnabled(_ _probe: _OwnedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            \(access)func isEnabled(_ _probe: _OwnedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _selected: Interleaving.Action
                 switch _probe {
                 case .action(let _operation): _selected = _operation.selected

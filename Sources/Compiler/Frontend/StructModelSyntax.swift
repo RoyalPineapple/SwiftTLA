@@ -576,7 +576,7 @@ package struct StructModelSyntax {
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
-    package func generatedDeclarations() throws -> [DeclSyntax] {
+    package func generatedDeclarations(targetBinding: Bool) throws -> [DeclSyntax] {
         let access = model.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
@@ -605,7 +605,7 @@ package struct StructModelSyntax {
             // A model with state and no steps has an `Action` with no cases: nothing can be sent to it.
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
-        if !allActions.isEmpty { source += Self.enablednessDeclarations }
+        if !allActions.isEmpty { source += Self.enablednessDeclarations(targetBinding: targetBinding) }
         if !serviceNeeds.isEmpty {
             source += """
                 /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway

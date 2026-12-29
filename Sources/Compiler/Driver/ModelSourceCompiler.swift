@@ -75,7 +75,7 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], ownPart: Bool = false
+        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], ownPart: Bool = false, targetBinding: Bool
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
@@ -85,7 +85,7 @@ package enum ModelSourceCompiler {
             model.holdsMembers = model.holdsMembers || ownPart
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
                 linked: linked, armLocation: armLocation,
-                invariantLocation: invariantLocation)
+                invariantLocation: invariantLocation, targetBinding: targetBinding)
         }
         throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
             source: declaration, expected: "a supported @TLAModel declaration",
@@ -104,13 +104,13 @@ package enum ModelSourceCompiler {
     /// declarations to the shared source type resolver.
     private static func parsedStructModel(
         _ model: StructModelSyntax, moduleName: String, typeParameters: [String], linked: LinkedDeclarations,
-        armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?
+        armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?, targetBinding: Bool
     ) throws -> ParsedModel {
         let declaration = model.model
         let memberList = declaration.memberBlock.members
         let header = model.header
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
-        let declarations = try model.generatedDeclarations()
+        let declarations = try model.generatedDeclarations(targetBinding: targetBinding)
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
         var input = try ModelParser.ParseInput(name: moduleName, structModel: model)
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
@@ -186,7 +186,7 @@ package enum ModelSourceCompiler {
         }
         let read = try parsedModel(normalized, linked: linked, armLocation: locate,
             invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
-            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: ownPart)
+            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: ownPart, targetBinding: targetBinding)
         let parsed = read.specification
         do {
             // The attached declaration path also lowers on Swift Testing workers.
