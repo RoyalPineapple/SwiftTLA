@@ -4,8 +4,6 @@
 package enum GoalAbsence: String, CaseIterable, Hashable, Sendable {
     case unreachable, view, traversal
 
-    package static let _tlaSource: Swift.String = "enum GoalAbsence: String, CaseIterable, Hashable, Sendable {\n    case unreachable, view, traversal\n}"
-
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
         case .unreachable:
@@ -50,8 +48,6 @@ package enum GoalAbsence: String, CaseIterable, Hashable, Sendable {
 }
 package enum TemporalRequest: String, CaseIterable, Hashable, Sendable {
     case evaluate, safetyOnly, preserveBoundary, unavailable
-
-    package static let _tlaSource: Swift.String = "enum TemporalRequest: String, CaseIterable, Hashable, Sendable {\n    case evaluate, safetyOnly, preserveBoundary, unavailable\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -99,8 +95,6 @@ package enum TemporalRequest: String, CaseIterable, Hashable, Sendable {
 }
 package enum TemporalDecision: String, CaseIterable, Hashable, Sendable {
     case retainBoundary, retainResult, viewOmitted, fingerprintOmitted
-
-    package static let _tlaSource: Swift.String = "enum TemporalDecision: String, CaseIterable, Hashable, Sendable {\n    case retainBoundary, retainResult, viewOmitted, fingerprintOmitted\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -193,8 +187,6 @@ package enum TemporalObservations {
 package enum ProjectionScope: String, CaseIterable, Hashable, Sendable {
     case full, traversal, view, fingerprint
 
-    package static let _tlaSource: Swift.String = "enum ProjectionScope: String, CaseIterable, Hashable, Sendable {\n    case full, traversal, view, fingerprint\n}"
-
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
         case .full:
@@ -246,43 +238,16 @@ extension GoalAbsence: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionE
 extension GoalAbsence: SwiftTLA.TLAValueType {
 }
 
-extension GoalAbsence: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "GoalAbsence"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension TemporalRequest: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension TemporalRequest: SwiftTLA.TLAValueType {
 }
 
-extension TemporalRequest: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalRequest"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension TemporalDecision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension TemporalDecision: SwiftTLA.TLAValueType {
-}
-
-extension TemporalDecision: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalDecision"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension TemporalObservations: SwiftTLA.TLALinked {
@@ -298,13 +263,4 @@ extension ProjectionScope: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollect
 }
 
 extension ProjectionScope: SwiftTLA.TLAValueType {
-}
-
-extension ProjectionScope: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "ProjectionScope"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
