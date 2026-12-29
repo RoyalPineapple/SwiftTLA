@@ -7,12 +7,10 @@ Each part is a model of its own. To check them together, write one more model
 that holds them as members, and say in plain Swift what happens to each of
 their outputs.
 
-Tested copies of these models are in `Tests/SwiftTLATests/Semantics`
-(`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
-`OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
-`LinkedMemberFixtures.swift`, `PendingDeliveriesAndIdleFixtures.swift` and
-`MemberCopiesFixtures.swift`) and `Tests/CheckFixtures/ChildProcessCheckFixtures.swift`,
-each with a `…Tests.swift` file beside it.
+The examples in `Tests/CheckFixtures` include `OwnedOutputFixtures.swift`,
+`OwnedMemberExportFixtures.swift`, `LinkedMemberFixtures.swift` and
+`ChildProcessCheckFixtures.swift`. Their behavior is exercised in
+`Tests/SwiftTLATests/Semantics` and `Tests/TestingTests`.
 
 ## Owned and linked members
 

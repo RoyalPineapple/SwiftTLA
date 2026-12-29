@@ -5,8 +5,8 @@ import Testing
 
 struct MemberCopiesTests {
     private func graph(lights: Int) throws -> (states: Int, transitions: Int)? {
-        let report = try CheckRequest<Hub.Machine>("hub", checking: Set(Hub.Machine.Property.allCases), deadlock: nil,
-            starts: { _ in try Hub.Machine.initialMachines(copies: ["lights": lights]) })
+        let report = try CheckRequest<ExportHub.Machine>("hub", checking: Set(ExportHub.Machine.Property.allCases), deadlock: nil,
+            starts: { _ in try ExportHub.Machine.initialMachines(copies: ["lights": lights]) })
             .checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return nil }
         return (graph.states.count, graph.transitions.values.reduce(0) { $0 + $1.count })
@@ -24,15 +24,15 @@ struct MemberCopiesTests {
 
     @Test("A check of copies needs a bound for each copies property")
     func refusesMissingBound() {
-        #expect(throws: SystemMachineError.self) { try Hub.Machine.initialMachines() }
-        #expect(throws: SystemMachineError.self) { try Hub.Machine.initialMachines(copies: ["lamps": 2]) }
+        #expect(throws: SystemMachineError.self) { try ExportHub.Machine.initialMachines() }
+        #expect(throws: SystemMachineError.self) { try ExportHub.Machine.initialMachines(copies: ["lamps": 2]) }
     }
 
     @Test("The app mints ids and the machine runs the copies")
     func runs() throws {
-        var machine = try Hub.Machine.makeMachine()
-        let kitchen = MemberID<HubLight>()
-        let hall = MemberID<HubLight>()
+        var machine = try ExportHub.Machine.makeMachine()
+        let kitchen = MemberID<ExportLight>()
+        let hall = MemberID<ExportLight>()
         try machine.send(.pair(id: kitchen))
         try machine.send(.pair(id: hall))
         try machine.send(.toggle(id: hall))
@@ -111,8 +111,8 @@ struct MemberCopiesRefusalTests {
 extension MemberCopiesTests {
     @Test("An actor accepts ids minted outside a check")
     func actorIDs() async throws {
-        let actor = try await Hub.Machine.Actor(machine: Hub.Machine.makeMachine(), handler: nil)
-        let id = MemberID<HubLight>()
+        let actor = try await ExportHub.Machine.Actor(machine: ExportHub.Machine.makeMachine(), handler: nil)
+        let id = MemberID<ExportLight>()
         try await actor.send(.pair(id: id))
         try await actor.send(.toggle(id: id))
         let model = try await actor.model
