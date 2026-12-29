@@ -4,6 +4,7 @@ extension Driver {
     static func visitDelivery<Receiver: SystemMemberMachine>(
         _ machine: Receiver, box: Int, request: Request, room: Int,
         action: (M.StepInput) throws -> Receiver.Action,
+        admits: (Receiver.Action, M) -> Bool,
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
@@ -13,8 +14,11 @@ extension Driver {
         let outbox = Mailbox<Publication>(capacity: min(room, LinkSlots.uncountable - 1))
         var capacityRejected = false
         let selected = try action(request.input)
-        guard try machine.actionCandidates().contains(selected) else { return }
         let receiver = try machine._systemModelForStep()
+        // Check the declaration for the bound head only. Holder-supplied values
+        // need not occur in the receiver's external input enumeration.
+        guard Receiver.withSuppliedIDs(selected, bounded: !MemberIDPools.current.sizes.isEmpty,
+                                       { admits(selected, receiver) }) else { return }
         let start = Self(receiver: receiver, inbox: .init(capacity: 1, pending: [request]),
                          outbox: outbox, offers: [], tickets: [])
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])

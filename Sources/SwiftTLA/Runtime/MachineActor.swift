@@ -340,11 +340,7 @@ extension SystemMachine: ActorMachine {
     }
 
     func withSentIDs<Result>(_ action: Action, _ body: () throws -> Result) throws -> Result {
-        guard !Self._systemCopyRoles.isEmpty, snapshot.configuration.pools.sizes.isEmpty,
-              let call = try? Self._systemFormalCall(for: action) else { return try body() }
-        var pools = MemberIDPools()
-        pools.sent = call.arguments
-        return try MemberIDPools.$current.withValue(pools, operation: body)
+        try Self.withSuppliedIDs(action, bounded: !snapshot.configuration.pools.sizes.isEmpty, body)
     }
 
     public func enabledActions() throws -> [Action] {
@@ -362,6 +358,16 @@ extension SystemMachine: ActorMachine {
             }
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
         return enabled
+    }
+}
+
+extension SystemMemberMachine {
+    static func withSuppliedIDs<Result>(_ action: Action, bounded: Bool, _ body: () throws -> Result) rethrows -> Result {
+        guard !Self._systemCopyRoles.isEmpty, !bounded,
+              let call = try? Self._systemFormalCall(for: action) else { return try body() }
+        var pools = MemberIDPools()
+        pools.sent = call.arguments
+        return try MemberIDPools.$current.withValue(pools, operation: body)
     }
 }
 

@@ -1791,6 +1791,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         receiver _: M.Type,
         input: @escaping @Sendable (Receiver.Action) throws -> M.StepInput,
         action: @escaping @Sendable (M.StepInput) throws -> Receiver.Action,
+        admits: @escaping @Sendable (Receiver.Action, M) -> Bool,
         reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?
     ) where Receiver.SystemModel == M {
         self.sender = sender
@@ -1814,11 +1815,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
                 return try Driver<M>.visitDelivery(machine, box: receiver, request: request, room: room,
-                    action: action, reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
+                    action: action, admits: admits, reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
             try Driver<M>.visitDelivery(machine, box: receiver, request: request, room: room,
-                action: action, reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
+                action: action, admits: admits, reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }
     }
