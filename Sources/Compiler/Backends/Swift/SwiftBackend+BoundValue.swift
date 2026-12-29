@@ -11,7 +11,9 @@ extension SwiftBackend {
         if binding.receivers.isEmpty {
             services = "nil"
         } else {
-            let (role, child) = try binding.boundReceiver
+            // This witness is shared across every specialization of the holder.
+            let role = try binding.boundReceiver.handle
+            let child = binding.parameters[0]
             services = """
                 { _model, _calls in
                     if let _bind = \(child)._bindServices {
