@@ -49,8 +49,7 @@ extension Gate.Result {
         var declarations: [String] = []
         for record in memberRecords {
             guard let table = effects[record.key] else { continue }
-            let names = Set(table.operations.values.flatMap { $0.links.keys })
-            let destinations: [String?] = [nil] + names.sorted().map(Optional.some)
+            let destinations: [String?] = [nil] + table.destinations.sorted().map(Optional.some)
             for operation in table.operations.keys.sorted() {
                 guard let row = table.operations[operation] else { continue }
                 for link in destinations {

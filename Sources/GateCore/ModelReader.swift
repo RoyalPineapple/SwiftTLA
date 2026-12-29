@@ -2199,8 +2199,12 @@ struct ModelReader {
             }
             member.responses = responses
             if holding.requiredLinks.count > 1 { member.responseBodies = responseBodies }
+            let withoutInbox = roles.compactMap { role -> String? in
+                guard let queues = role.queues, queues.inbox == nil else { return nil }
+                return String(role.name.drop { $0 == "$" })
+            }
             let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes,
-                messages: messages, networkSites: networkSites, roles: ownedRoles,
+                withoutInbox: Set(withoutInbox), messages: messages, networkSites: networkSites, roles: ownedRoles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
             member.publicationCounts = publications
