@@ -1158,8 +1158,15 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), members: [
+                .init("inspection", self.`inspection`._linkedFormal)
+            ])
+    }
+
+    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._ownedMemberFinished(self.`inspection`)
+        self.`inspection`._finished
     }
 
     @_documentation(visibility: internal)
@@ -1326,13 +1333,6 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-        SwiftTLA._LinkedFormal.owned(self.`inspection`, role: "inspection", in: &_formal)
-        return _formal
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
         case 1:
@@ -1445,7 +1445,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("5febb4431eaf84614db4a24bfb4c2a563a1d8c84c66e51448ae1559f57d4a22b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("164c0c237252c928b0ce974fa11c781d73f9a4b78147de10aac82d54c602c70c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

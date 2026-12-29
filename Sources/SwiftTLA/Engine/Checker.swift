@@ -4139,8 +4139,18 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), members: [
+                .init("explore", self.`explore`._linkedFormal),
+                .init("paths", self.`paths`._linkedFormal),
+                .init("replay", self.`replay`._linkedFormal),
+                .init("judge", self.`judge`._linkedFormal)
+            ])
+    }
+
+    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._ownedMemberFinished(self.`explore`) && SwiftTLA._ownedMemberFinished(self.`paths`) && SwiftTLA._ownedMemberFinished(self.`replay`) && SwiftTLA._ownedMemberFinished(self.`judge`)
+        self.`explore`._finished && self.`paths`._finished && self.`replay`._finished && self.`judge`._finished
     }
 
     @_documentation(visibility: internal)
@@ -4498,16 +4508,6 @@ struct Checker {
     @_documentation(visibility: internal)
     public var _linkedKey: SwiftTLA._LinkedKey {
         SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-        SwiftTLA._LinkedFormal.owned(self.`explore`, role: "explore", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`paths`, role: "paths", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`replay`, role: "replay", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`judge`, role: "judge", in: &_formal)
-        return _formal
     }
 
     @_documentation(visibility: internal)
@@ -4930,7 +4930,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("e37e9ea8a69c9502dc07855e5f78f6ad8957a90fdf2af7ab647bee79afecb0d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("3bdb942809aa8ab318e81ad136968e19bb0d62d4910d935cf52249aa9b51c2ba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

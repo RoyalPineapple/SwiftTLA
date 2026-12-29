@@ -1997,8 +1997,16 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+                .init("cycles", self.`cycles`._linkedFormal),
+                .init("paths", self.`paths`._linkedFormal)
+            ])
+    }
+
+    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished && SwiftTLA._ownedMemberFinished(self.`cycles`) && SwiftTLA._ownedMemberFinished(self.`paths`)
+        _SwiftTLASystem._ownerFinished(self) && self.`cycles`._finished && self.`paths`._finished
     }
 
     @_documentation(visibility: internal)
@@ -2214,14 +2222,6 @@ struct LassoSearch {
     @_documentation(visibility: internal)
     public var _linkedKey: SwiftTLA._LinkedKey {
         SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-        SwiftTLA._LinkedFormal.owned(self.`cycles`, role: "cycles", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`paths`, role: "paths", in: &_formal)
-        return _formal
     }
 
     @_documentation(visibility: internal)
@@ -2492,7 +2492,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("4cdfca297ea78d6dc5e581b7c43b28db268d28ce677bd6a42ac28a077fb77346", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("f52423814eec0d4759e6635bcc51456cbed30b0c30e14a34cca9cb0fede8e602", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

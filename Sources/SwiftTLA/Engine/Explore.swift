@@ -2791,8 +2791,16 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), members: [
+                .init("exploration", self.`exploration`._linkedFormal),
+                .init("arrival", self.`arrival`._linkedFormal)
+            ])
+    }
+
+    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._ownedMemberFinished(self.`exploration`) && SwiftTLA._ownedMemberFinished(self.`arrival`)
+        self.`exploration`._finished && self.`arrival`._finished
     }
 
     @_documentation(visibility: internal)
@@ -3009,14 +3017,6 @@ struct Explore {
     @_documentation(visibility: internal)
     public var _linkedKey: SwiftTLA._LinkedKey {
         SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
-        SwiftTLA._LinkedFormal.owned(self.`exploration`, role: "exploration", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`arrival`, role: "arrival", in: &_formal)
-        return _formal
     }
 
     @_documentation(visibility: internal)
@@ -3315,7 +3315,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("0b6a87ca02f030b696fb50d8fcaabf139e2bfa4c0b830c911d4540395fdbfdc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("e306b111af37c8b628d4f659c276f4c16e8cbe398d5610a6adee045eb6b743dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

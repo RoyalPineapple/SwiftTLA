@@ -2804,8 +2804,17 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+                .init("paths", self.`paths`._linkedFormal),
+                .init("loops", self.`loops`._linkedFormal),
+                .init("lassos", self.`lassos`._linkedFormal)
+            ])
+    }
+
+    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished && SwiftTLA._ownedMemberFinished(self.`paths`) && SwiftTLA._ownedMemberFinished(self.`loops`) && SwiftTLA._ownedMemberFinished(self.`lassos`)
+        _SwiftTLASystem._ownerFinished(self) && self.`paths`._finished && self.`loops`._finished && self.`lassos`._finished
     }
 
     @_documentation(visibility: internal)
@@ -3069,15 +3078,6 @@ struct TemporalJudge {
     @_documentation(visibility: internal)
     public var _linkedKey: SwiftTLA._LinkedKey {
         SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-        SwiftTLA._LinkedFormal.owned(self.`paths`, role: "paths", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`loops`, role: "loops", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`lassos`, role: "lassos", in: &_formal)
-        return _formal
     }
 
     @_documentation(visibility: internal)
@@ -3381,7 +3381,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("fe20b9db7c51c46e3291ef95fbe9dcc4c0a67418e98631d0fb0f1c6d565af59d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("1824959872437cc3f990ad63d2ef8668c2f3e0012ad6833d61b8efe6bc30afc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -1343,8 +1343,16 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+                .init("splitter", self.`splitter`._linkedFormal),
+                .init("judge", self.`judge`._linkedFormal)
+            ])
+    }
+
+    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished && SwiftTLA._ownedMemberFinished(self.`splitter`) && SwiftTLA._ownedMemberFinished(self.`judge`)
+        _SwiftTLASystem._ownerFinished(self) && self.`splitter`._finished && self.`judge`._finished
     }
 
     @_documentation(visibility: internal)
@@ -1540,14 +1548,6 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
-        SwiftTLA._LinkedFormal.owned(self.`splitter`, role: "splitter", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`judge`, role: "judge", in: &_formal)
-        return _formal
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
             switch _turn.turn {
@@ -1668,7 +1668,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("ae3455c5c08e4410638f70a8d3a747f188cc54fe44bb514544c2818b8ccbcdc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("dec1ade386d5fe316e36a32d4d1989f54c74caf9a95826659b4b019e791554a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)
