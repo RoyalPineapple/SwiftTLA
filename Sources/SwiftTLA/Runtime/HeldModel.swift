@@ -97,9 +97,9 @@ struct _ModelRun<Model: _LinkedModel> {
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixedTurns)
         let oldest = Model._requiresOldestFirst
-        var active = oldest ? schedule : _TurnOrder()
+        var active = oldest ? schedule : _TurnOrder(guarded: guarded)
+        if oldest { try active.beginRun() }
         defer { schedule = active }
-        var execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
         func settled() throws {
             try settle(model, moved)
             stored = true
@@ -155,13 +155,13 @@ struct _ModelRun<Model: _LinkedModel> {
             guard let apply else { throw ExplorationError.configurationMismatch }
             return try taking(apply)
         } turn: {
-            if execution.committed == execution.stepLimit {
+            if active.execution.committed == active.execution.stepLimit {
                 if try isQuiet(roster.turns, services: services, taking: take) { return false }
                 try settled()
-                throw MachineRunError.stillRunning(steps: execution.committed)
+                throw MachineRunError.stillRunning(steps: active.execution.committed)
             }
-            if let addresses = roster.addresses { active.reconcile(addresses) }
-            let selected = try execution.next(count: roster.count, order: &active.positions,
+            if let addresses = roster.addresses { try active.reconcile(addresses) }
+            let selected = try active.execution.next(count: roster.count,
                                               oldestFirst: oldest) { position, _ -> Void? in
                 try turn(position) ? () : nil
             }

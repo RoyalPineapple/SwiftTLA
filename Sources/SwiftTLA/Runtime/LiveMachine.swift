@@ -33,10 +33,21 @@ extension _TurnScheduling {
 /// author's value and outside every snapshot. Fixed sites need no address map.
 @_documentation(visibility: internal)
 public struct _TurnOrder: Sendable {
-    var positions: [Int] = []
+    var execution: LiveExecution
+
+    init(guarded: Bool = true) {
+        execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
+    }
+
+    /// Keep the settled scheduler across inputs, starting a fresh per-input budget.
+    mutating func beginRun() throws {
+        if execution.phase == .running { try execution.finish() }
+        try execution.begin(inDomain: true)
+    }
+
     private var previous: [_OwnedTurn?] = []
 
-    mutating func reconcile(_ sites: [_OwnedTurn?]) {
+    mutating func reconcile(_ sites: [_OwnedTurn?]) throws {
         guard previous != sites else { return }
         // Translate old positions to current names. Zero denotes a departed
         // site and never appears in the one-based list of present positions.
@@ -44,10 +55,11 @@ public struct _TurnOrder: Sendable {
         for (index, site) in sites.enumerated() {
             if let site { current[site] = index + 1 }
         }
-        let translated = positions.map { position in
+        let translated = execution.scheduler.order.map { position in
             previous[position - 1].flatMap { current[$0] } ?? 0
         }
-        positions = Scheduler.reconcile(SystemScheduling.firstOrder(count: sites.count), in: translated)
+        if execution.phase == .idle { try execution.begin(inDomain: true) }
+        try execution.prepare(count: sites.count, previous: translated)
         previous = sites
     }
 }
@@ -101,10 +113,10 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The scheduler's order: every inside step once, the one that ran longest ago first. A process population has
     /// one inside step for each turn of each member, in binding order.
-    private var schedule = _TurnOrder()
-    var order: [Int] { schedule.positions }
+    private var schedule: _TurnOrder
+    var order: [Int] { schedule.execution.scheduler.order }
     /// The inside steps the run has taken.
-    var taken: Int { execution.committed }
+    var taken: Int { schedule.execution.committed }
     /// Where the run's random picks come from. Nil: a step with several outcomes throws
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
@@ -112,9 +124,6 @@ struct MachineRun<Machine: LiveMachine> {
     /// The requests the model's processes send to services, and the replies. A service call's step waits until its
     /// reply is here; a machine with no gateway never gets one.
     let services: ServiceCalls?
-    /// Whether the run stops at the step guard (`LiveExecution.stepAdmission`): every run of an application's model
-    /// does. The library's own runs of its engine models do not.
-    private var execution: LiveExecution
 
     init(picking picker: ChoicePicker? = nil, services: ServiceCalls? = nil,
          guarded: Bool = true) {
@@ -122,7 +131,7 @@ struct MachineRun<Machine: LiveMachine> {
         // Asking the type here would also build a layout for the empty system.
         self.picker = picker
         self.services = services
-        execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
+        schedule = _TurnOrder(guarded: guarded)
     }
 
     /// The binding producer owns backtracking. The scheduler accepts one move
@@ -171,8 +180,8 @@ struct MachineRun<Machine: LiveMachine> {
         let oldest = Machine._requiresOldestFirst
         let changing = oldest && !Machine.hasFixedShape
         let roster = machine.schedulingLayout(identifying: changing)
-        if changing { schedule.reconcile(roster.addresses) }
-        return try execution.next(count: roster.count, order: &schedule.positions, oldestFirst: oldest) { number, admitted -> Outcome? in
+        if changing { try schedule.reconcile(roster.addresses) }
+        return try schedule.execution.next(count: roster.count, oldestFirst: oldest) { number, admitted -> Outcome? in
             if deferringLinked && roster.runners.contains(where: { $0.steps.contains(number) }) { return nil }
             var consumed: Set<String> = []
             func choose() throws -> MachineStep<Machine>? {
@@ -215,7 +224,7 @@ struct MachineRun<Machine: LiveMachine> {
                     services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var schedule = _TurnOrder()
+        var schedule = _TurnOrder(guarded: guarded)
         try run(&machine, input: input, committed: &committed, schedule: &schedule, services: services,
                 picking: picker, guarded: guarded, admitted: admitted, everyStep: everyStep, deliver: deliver)
     }
@@ -244,7 +253,10 @@ struct MachineRun<Machine: LiveMachine> {
                          committed: inout Int, schedule: inout _TurnOrder, deliver: ([Machine.Output], Machine) throws -> Void) throws where Machine: ScheduledSystem {
         var run = MachineRun<Machine>(picking: ChoicePicker.picking, services: services,
                                       guarded: guarded)
-        if Machine._requiresOldestFirst { run.schedule = schedule }
+        if Machine._requiresOldestFirst {
+            run.schedule = schedule
+            try run.schedule.beginRun()
+        }
         defer { schedule = run.schedule }
         var refusal = RefusalReasons.unexplained
         var requests: [TransitionEffectObservation] = []
@@ -297,17 +309,16 @@ extension LiveExecution {
 
     /// Ask for one binding at a time in the model's order. A successful turn
     /// spends its budget only once, whether it ran on a value or a wire.
-    mutating func next<Result>(count: Int, order: inout [Int], oldestFirst: Bool = false,
+    mutating func next<Result>(count: Int, oldestFirst: Bool = false,
                                attempt: (Int, Bool) throws -> Result?) throws -> (number: Int, taken: Result)? {
-        if order.count != count { order = SystemScheduling.firstOrder(count: count) }
-        guard count > 0 else { return nil }
         if phase == .idle { try begin(inDomain: true) }
+        if scheduler.order.count != count { try prepare(count: count, previous: []) }
+        guard count > 0 else { return nil }
         let admitted = Self.stepAdmission(steps: committed, limit: stepLimit, cancelled: false) == .admit
-        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: oldestFirst) {
+        for position in SystemScheduling.tryingOrder(order: scheduler.order, oldestFirst: oldestFirst) {
             guard let result = try attempt(position, admitted) else { continue }
             guard admitted else { throw MachineRunError.stillRunning(steps: committed) }
-            try commit()
-            order = AdmissionRules.afterRunning(position, in: order)
+            try commit(position: position)
             return (position, result)
         }
         return nil

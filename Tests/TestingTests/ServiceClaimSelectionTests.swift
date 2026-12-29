@@ -38,26 +38,25 @@ struct ServiceClaimSelectionTests {
     @Test("The first runnable turn consumes one slot, a refused turn consumes none")
     func selectedOnly() throws {
         var execution = LiveExecution(stepLimit: 1)
-        var order: [Int] = []
         var visits: [Int] = []
-        let first = try execution.next(count: 3, order: &order) { position, allowed -> Int? in
+        let first = try execution.next(count: 3) { position, allowed -> Int? in
             #expect(allowed)
             visits.append(position)
             return position == 2 ? 17 : nil
         }
         #expect(first?.number == 2 && first?.taken == 17)
         #expect(visits == [1, 2])
-        #expect(order == [1, 3, 2])
+        #expect(execution.scheduler.order == [1, 3, 2])
         #expect(execution.committed == 1)
         #expect(throws: MachineRunError.stillRunning(steps: 1)) {
-            _ = try execution.next(count: 3, order: &order) { position, allowed -> Int? in
+            _ = try execution.next(count: 3) { position, allowed -> Int? in
                 #expect(!allowed)
                 visits.append(position)
                 return 23
             }
         }
         #expect(visits == [1, 2, 3])
-        #expect(order == [1, 3, 2] && execution.committed == 1)
+        #expect(execution.scheduler.order == [1, 3, 2] && execution.committed == 1)
     }
 
     @Test("A temporal-only check never asks the subject to evaluate unselected state claims")

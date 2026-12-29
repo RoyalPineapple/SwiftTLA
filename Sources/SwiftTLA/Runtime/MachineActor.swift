@@ -175,7 +175,7 @@ public actor MachineActor<Machine: ActorMachine> {
     /// The task is both the wake reservation and the completion that settle waits for. The final quiet
     /// check and release of the reservation cannot be separated by a send or service answer on this actor.
     private func wake(work: Bool) {
-        switch Scheduler.wake(reserved: pending != nil, work: work) {
+        switch AdmissionRules.wake(reserved: pending != nil, work: work) {
         case .keep: return
         case .park: pending = nil
         case .launch:
