@@ -856,7 +856,16 @@ struct PolicyGate {
 ```
 
 Swift calls the imported function directly. The compiler checks the same body
-and exports the definitions the model uses. If two imported libraries supply
+and exports the definitions the model uses. Mark shared structs and enums
+with `@TLAShared`. The library and its clients use the standard SwiftTLA
+annotations. You do not need to declare a macro or register a list of types.
+
+A model that uses imported declarations must be at least `internal` so that
+Swift can extend it in the generated file. Its handlers can stay `private`.
+[The Infinite Deli](TheInfiniteDeli/Package.swift) shows several targets that
+import the same menu while keeping order handling inside each model.
+
+If two imported libraries supply
 the same unqualified name, the compiler diagnoses the ambiguity.
 
 The

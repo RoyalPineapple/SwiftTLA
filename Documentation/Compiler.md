@@ -233,7 +233,7 @@ The compiler also runs some engine machines (dependency order, strongly connecte
 
 ## Entry points
 
-- `@TLAModel` runs the declaration pipeline through `SwiftTLAModelExpansion`. The `SwiftTLAGate` plugin resolves the model against the target and its imports.
+- `@TLAModel` runs the declaration pipeline through `SwiftTLAModelExpansion`. The `SwiftTLAGate` build plugin checks the target and its direct imports. When a model needs declarations from another file, the macro keeps storage and private operations in the declaring type. The build tool emits the operations that need the resolved declarations in an extension in the same target. Swift type-checks them together. The same checked model supplies TLA+ export.
 - `swifttla-generate` runs it outside the compiler to generate the engine machines.
 - `swifttla-export` reads a whole target and writes the module, configuration and formal names for each checked model.
 - `tlc-validate` verifies the compiled comparison artifact and applies the scenario settings before calling Export. See [independent validation](FiniteGraphComparison.md).

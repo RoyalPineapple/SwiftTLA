@@ -365,7 +365,7 @@ run_guarded() {
                 Sources/SwiftTLA Sources/Compiler Sources/ModelPlugin Sources/DeclarationPlugin Sources/Macros Sources/Declarations \
                 Sources/GateCore Sources/CheckedModel Sources/EngineModels Sources/FormalStrings Sources/IntegerEncoding \
                 Sources/ModelPluginMacro Sources/CompilerSupport Sources/ModelExpansion Sources/DeclarationExpansion Sources/StandardLibraries \
-                Examples/Plugins Examples/Sources/UpstreamPorts/KeyValueStore/Modules |
+                Examples/Sources/UpstreamPorts/KeyValueStore/Modules |
                 while IFS= read -r -d '' input_path; do
                     if [[ -f "$input_path" && ! -L "$input_path" ]]; then
                         shasum -a 256 -- "$input_path"
