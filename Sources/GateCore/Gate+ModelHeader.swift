@@ -30,6 +30,14 @@ extension Gate {
         package var isSystem: Bool { members.isSystem }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
+        /// Action-only fairness is fixed by the header, even when a linked
+        /// receiver is declared in another file. Groups and projections need
+        /// the complete checked behavior.
+        package var inputFairness: [ActionHeader]? {
+            guard processes.isEmpty, checks.values.allSatisfy({ $0.fairness == nil }),
+                  inputs.actions.values.allSatisfy({ $0.projection == nil }) else { return nil }
+            return inputs.actions.keys.sorted().compactMap { inputs.actions[$0] }
+        }
         /// A detached expansion can prove the holder contributes no fairness
         /// conditions even when it cannot read the bodies of its members.
         package var hasNoLocalFairness: Bool {

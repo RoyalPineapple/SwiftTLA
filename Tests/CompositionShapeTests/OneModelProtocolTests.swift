@@ -126,23 +126,18 @@ where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.A
         }
         let composition: LinkedComposition
         if let start {
-            // The inputs at the start are every input there is: the shapes' actions take no arguments but a copy's id,
-            // which ranges over the check's pool. Each is an own action, a candidate of the own part (box 0).
-            let own = try SystemLinkReference.$enclosing.withValue(.init(supplied: [], pools: pools)) {
-                var checking: _FixedConfiguration? = .init()
-                let alternatives = try Spec.members[0].initial(EmptyModelConfiguration(), &checking)
-                if let error = checking?.unavailable { throw error }
-                return try #require(alternatives.first)
-            }
-            let inputs = try MemberIDPools.$current.withValue(pools) {
-                try Spec.passthroughs.compactMap(\.input).flatMap { try $0.candidates(own) }.map(Spec.Model._linkedInput)
+            // The only arguments in these shapes are copy IDs from the check's pool.
+            // Enumerate the owner's actions on the very model being composed.
+            var inputs: [Spec.Model._Input] = []
+            try MemberIDPools.$current.withValue(pools) {
+                try Spec._visitOwnerInputs(start) { inputs.append(Spec.Model._linkedInput($0)) }
             }
             composition = try #require(LinkedComposition(composing: start, inputs: inputs))
         } else {
             // A holder of single members starts from the system machine, which every input of it ranges over.
             let machine = try #require(try SystemMachine<Spec>.initialMachines(copies: copies).first)
             let inputs = try machine.withIDPools {
-                try machine.offeredInputs()
+                try machine.inputCandidates()
             }
             composition = try #require(LinkedComposition(composing: try machine._systemModel(), inputs: inputs.map(Spec.Model._linkedInput)))
         }
