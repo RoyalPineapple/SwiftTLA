@@ -34,11 +34,42 @@ struct LocalLifetimeTests {
         stale.address = current
         stale.lease = calls[0]
         try leases.complete(stale, on: 2)
-        try leases.consume(calls[0], at: current)
+        #expect(try leases.consume(calls[0], at: current) == .retire)
         #expect(leases.disposition(replacement) == .resume)
         #expect(throws: SystemMachineError.memberMismatch) {
             try leases.reserve(current, on: 2, through: [1], capacity: 6)
         }
+    }
+
+    @Test func nestedRemovalRetiresBothQueuesAndLeavesOtherCopiesLive() throws {
+        func route(_ parent: Int, _ child: Int) -> LinkedReturnAddress {
+            .init(hops: [.init(role: "teams", requirement: "desk", copy: parent),
+                         .init(role: "buyers", requirement: "stock", copy: child)],
+                  family: nil, process: "buy", site: 2, service: "stock", operation: "reserve", retired: false)
+        }
+        let first = route(1, 1), second = route(1, 2), independent = route(2, 1)
+        var leases = LinkedLeases()
+        let ready = try leases.reserve(first, on: 4, through: [1, 3], capacity: 2)
+        let queued = try leases.reserve(second, on: 5, through: [1, 3], capacity: 2)
+        let unaffected = try leases.reserve(independent, on: 5, through: [1, 3], capacity: 2)
+        var answer = try _linkedResult(false, operation: first.operation)
+        answer.address = first
+        answer.lease = ready
+        try leases.complete(answer, on: 4)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try leases.reserve(first, on: 6, through: [1, 3], capacity: 2)
+        }
+        #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(ready, at: independent) }
+        leases.retire(Array(first.hops.prefix(1)))
+        #expect([ready, queued, unaffected].map(leases.disposition) == [.retire, .retire, .resume])
+        let replacement = try leases.reserve(first, on: 4, through: [1, 3], capacity: 2)
+        #expect(try leases.consume(ready, at: first) == .retire)
+        #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(ready, at: first) }
+        #expect(leases.disposition(replacement) == .resume)
+        answer.lease = replacement
+        try leases.complete(answer, on: 4)
+        #expect(try leases.consume(replacement, at: first) == .resume)
+        #expect(leases.disposition(replacement) == .invalid)
     }
 
     @Test func projectionCarriesPendingCallsAndReadyRepliesToTheirMappedEndpoint() throws {
@@ -54,9 +85,12 @@ struct LocalLifetimeTests {
         stale.address = one
         stale.lease = retired
         try source.complete(stale, on: 4)
+        var target = LinkedLeases()
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try target.carry(from: source, endpoint: 4, to: 7) { _ in (route("client", copy: 1), [5]) }
+        }
         source.retire(one.hops)
 
-        var target = LinkedLeases()
         try target.carry(from: source, endpoint: 4, to: 7) { address in
             (route("client", copy: try #require(address.copy)), [5])
         }
@@ -66,7 +100,7 @@ struct LocalLifetimeTests {
         #expect(old.caller.path == [5] && new.caller.path == [5])
         #expect(target.disposition(retired) == .invalid && target.disposition(active) == .invalid)
         #expect(target.disposition(old) == .retire && target.disposition(new) == .resume)
-        try target.consume(old, at: first)
+        #expect(try target.consume(old, at: first) == .retire)
         target.retire(second.hops)
         #expect(target.disposition(new) == .retire)
         #expect(source.disposition(retired) == .retire && source.disposition(active) == .resume)

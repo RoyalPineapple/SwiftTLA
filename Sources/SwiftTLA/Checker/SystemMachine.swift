@@ -658,13 +658,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case .capacityRejected: try yield(.capacityRejected(action))
         case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
-                var leases = snapshot.leases
+                var leases = step.acknowledged ?? snapshot.leases
                 if let reply = step.published.last, reply.address != nil {
                     guard let site, site <= wires.count else { throw SystemMachineError.memberMismatch }
                     try leases.complete(reply, on: wires[site - 1].endpoint)
-                }
-                if let (call, address) = step.acknowledging {
-                    try leases.consume(call, at: address)
                 }
                 try sending(step, from: models, on: wires, onto: queues, leases: leases, services: services) { routed, consumed in
                     guard let routed else { return try yield(.capacityRejected(action)) }

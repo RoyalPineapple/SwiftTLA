@@ -1062,7 +1062,8 @@ struct SystemBoxStep: Sendable {
     var inbox: (any WireMailbox)?
     var outbox: (any WireMailbox)?
     var published: [TransitionEffectObservation] = []
-    var acknowledging: (LeasePool.Call, LinkedReturnAddress)?
+    /// Commit the endpoint consumed by this reply only with its FIFO drain.
+    var acknowledged: LinkedLeases?
     /// Nil for a member-only change. The holder is never a member slot.
     var owner: NetworkOwner?
     var reply: TransitionEffectObservation?
@@ -1803,15 +1804,17 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// might have been removed while the request was waiting to be served.
     func answer(_ models: SystemModels, front: TransitionEffectObservation) throws -> SystemBoxStep {
         guard carried == nil, let address = front.address, let call = front.lease,
-              front.baseName == "_return_" + address.operation else { throw SystemMachineError.memberMismatch }
+              call.address.endpoint == endpoint, front.baseName == "_return_" + address.operation
+        else { throw SystemMachineError.memberMismatch }
         var step: SystemBoxStep
-        switch try models.leases.confirmedReply(call, at: address, on: endpoint) {
+        var leases = models.leases
+        switch try leases.consume(call, at: address) {
         case .invalid: throw SystemMachineError.memberMismatch
         case .retire: step = SystemBoxStep(members: [], requests: [])
         case .resume:
             step = try SystemMachine<Spec>.returnStep(front, to: address, through: call.caller.path[...], models: models)
         }
-        step.acknowledging = (call, address)
+        step.acknowledged = leases
         return step
     }
 

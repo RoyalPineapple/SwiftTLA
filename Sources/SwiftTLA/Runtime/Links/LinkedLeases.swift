@@ -2,27 +2,28 @@
 /// that binding reserves in the same pool. Ticket numbers are opaque local
 /// names, so they do not participate in the projected queue identity.
 struct LinkedLeases: Sendable {
-    private struct Wait: Hashable, Sendable {
-        let path: [String]
-        let copies: [Int?]
-        let process: String
-        let family: TLAValue?
+    private typealias Endpoint = ReplyEndpoint<LinkedReturnAddress, LinkedReturnAddress>
+    private typealias Completion = Continuations<LinkedReturnAddress>.Completion
+    private var endpoints: [Int: Endpoint] = [:]
 
-        init(_ address: LinkedReturnAddress) {
-            path = address.path
-            copies = address.hops.map(\.copy)
-            process = address.process
-            family = address.family
+    /// A wait moves from the original request to the saved completion. Its
+    /// identity belongs to the calling process, even across service aliases.
+    private static func collides(_ address: LinkedReturnAddress, requests: [Int: LinkedReturnAddress],
+                                 ready: [Completion], retired: Set<Int>) -> Bool {
+        func matches(_ ticket: Int, _ other: LinkedReturnAddress) -> Bool {
+            let sameCaller = address.hops.elementsEqual(other.hops) {
+                $0.role == $1.role && $0.copy == $1.copy
+            }
+            return AdmissionRules.collides(retired: retired.contains(ticket), sameCaller: sameCaller,
+                                           sameProcess: address.process == other.process, sameFamily: address.family == other.family)
         }
+        return requests.contains { matches($0.key, $0.value) }
+            || ready.contains { matches($0.request.address.ticket, $0.value) }
     }
 
-    private var endpoints: [Int: ReplyEndpoint<LinkedReturnAddress, LinkedReturnAddress>] = [:]
-    private var waiting: [Wait: LeasePool.Call] = [:]
-    private var descendants: [[LinkedReturnAddress.Hop]: Set<Wait>] = [:]
-
-    private func paths(_ address: LinkedReturnAddress) -> [[LinkedReturnAddress.Hop]] {
-        address.hops.indices.compactMap { index in
-            address.hops[index].copy == nil ? nil : Array(address.hops[...index])
+    private func collides(_ address: LinkedReturnAddress) -> Bool {
+        endpoints.values.contains {
+            Self.collides(address, requests: $0.requests, ready: $0.replies.ready, retired: $0.calls.retired)
         }
     }
 
@@ -30,8 +31,7 @@ struct LinkedLeases: Sendable {
     /// same ticket while changing queues, including on the quiet reply path.
     mutating func reserve(_ address: LinkedReturnAddress, on endpoint: Int, through boxes: [Int],
                           capacity: Int) throws -> LeasePool.Call {
-        let key = Wait(address)
-        guard !address.retired, waiting[key] == nil, capacity > 0 else { throw SystemMachineError.memberMismatch }
+        guard !address.retired, !collides(address), capacity > 0 else { throw SystemMachineError.memberMismatch }
         if endpoints[endpoint] == nil {
             endpoints[endpoint] = ReplyEndpoint(
                 calls: LeasePool(endpoint: endpoint, tickets: Array(1...capacity), callers: []),
@@ -46,8 +46,6 @@ struct LinkedLeases: Sendable {
         guard let call = try endpoints[endpoint]?.reserve(ticket, for: caller, route: address) else {
             throw SystemMachineError.memberMismatch
         }
-        waiting[key] = call
-        for path in paths(address) { descendants[path, default: []].insert(key) }
         return call
     }
 
@@ -58,16 +56,16 @@ struct LinkedLeases: Sendable {
         guard let slot = source.endpoints[endpoint] else { return }
         guard endpoints[target] == nil else { throw SystemMachineError.memberMismatch }
         var pending: [Int: LeasePool.Caller] = [:]
+        var requests: [Int: LinkedReturnAddress] = [:]
+        var ready: [Completion] = []
         func translated(_ address: LinkedReturnAddress, ticket: Int) throws -> LinkedReturnAddress {
             guard let prior = slot.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
             let (next, boxes) = try rebind(address)
             let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
             pending[ticket] = caller
-            if !slot.calls.retired.contains(ticket) {
-                let key = Wait(next)
-                guard waiting[key] == nil else { throw SystemMachineError.memberMismatch }
-                waiting[key] = .init(address: .init(endpoint: target, ticket: ticket), caller: caller)
-                for path in paths(next) { descendants[path, default: []].insert(key) }
+            if !slot.calls.retired.contains(ticket),
+               collides(next) || Self.collides(next, requests: requests, ready: ready, retired: slot.calls.retired) {
+                throw SystemMachineError.memberMismatch
             }
             return next
         }
@@ -76,11 +74,10 @@ struct LinkedLeases: Sendable {
             guard original.address.endpoint == endpoint, let caller = pending[ticket] else { throw SystemMachineError.memberMismatch }
             return .init(address: .init(endpoint: target, ticket: ticket), caller: caller)
         }
-        var requests: [Int: LinkedReturnAddress] = [:]
         for (ticket, route) in slot.requests { requests[ticket] = try translated(route, ticket: ticket) }
-        let ready = try slot.replies.ready.map { item -> Continuations<LinkedReturnAddress>.Completion in
+        for item in slot.replies.ready {
             let value = try translated(item.value, ticket: item.request.address.ticket)
-            return try .init(request: call(item.request), value: value)
+            ready.append(try .init(request: call(item.request), value: value))
         }
         let frames = try slot.replies.waiting.map { frame -> Continuations<LinkedReturnAddress>.Frame in
             try .init(upstream: call(frame.upstream), downstream: call(frame.downstream))
@@ -91,25 +88,22 @@ struct LinkedLeases: Sendable {
                                           requests: requests)
     }
 
-    private mutating func release(_ key: Wait, at address: LinkedReturnAddress) {
-        waiting.removeValue(forKey: key)
-        for path in paths(address) {
-            descendants[path]?.remove(key)
-            if descendants[path]?.isEmpty == true { descendants.removeValue(forKey: path) }
-        }
-    }
-
+    /// A removal can target an ancestor of several suspended processes.
+    /// Route it to the actual requests and completions, leaving both in place
+    /// until their original ticket drains.
     mutating func retire(_ path: [LinkedReturnAddress.Hop]) {
-        guard let removed = descendants[path] else { return }
-        for key in removed {
-            guard let call = waiting[key], let address = request(call) ?? completion(call) else { continue }
-            endpoints[call.address.endpoint]?.retire(call.caller)
-            release(key, at: address)
+        guard path.last?.copy != nil else { return }
+        for (id, slot) in endpoints {
+            func retire(_ ticket: Int, _ route: LinkedReturnAddress) {
+                guard !slot.calls.retired.contains(ticket), route.hops.starts(with: path, by: { actual, removed in
+                    AdmissionRules.retiresCaller(sameRole: actual.role == removed.role && actual.requirement == removed.requirement,
+                                                 sameCopy: actual.copy == removed.copy)
+                }), let caller = slot.calls.pending[ticket] else { return }
+                endpoints[id]?.retire(caller)
+            }
+            for (ticket, route) in slot.requests { retire(ticket, route) }
+            for item in slot.replies.ready { retire(item.request.address.ticket, item.value) }
         }
-    }
-
-    private func request(_ call: LeasePool.Call) -> LinkedReturnAddress? {
-        endpoints[call.address.endpoint]?.requests[call.address.ticket]
     }
 
     func completion(_ call: LeasePool.Call) -> LinkedReturnAddress? {
@@ -120,19 +114,13 @@ struct LinkedLeases: Sendable {
     /// delivery. Transfer its saved route only when its answer is committed.
     mutating func complete(_ message: TransitionEffectObservation, on endpoint: Int) throws {
         guard let call = message.lease, endpoint == call.address.endpoint,
-              let original = request(call), original == message.address,
-              disposition(call) != .invalid else { throw SystemMachineError.memberMismatch }
-        try endpoints[endpoint]?.complete(call, value: original)
-    }
-
-    /// The call already identifies the exact owner and process selected
-    /// at admission, even when that owner has since been replaced.
-    func confirmedReply(_ call: LeasePool.Call, at address: LinkedReturnAddress, on endpoint: Int) throws -> LeasePool.Disposition {
-        guard endpoint == call.address.endpoint, var origin = completion(call) else { throw SystemMachineError.memberMismatch }
-        let status = disposition(call)
-        origin.retired = status == .retire && address.retired
-        guard status != .invalid, origin == address else { throw SystemMachineError.memberMismatch }
-        return status
+              let original = endpoints[endpoint]?.requests[call.address.ticket], original == message.address
+        else { throw SystemMachineError.memberMismatch }
+        do {
+            try endpoints[endpoint]?.complete(call, value: original)
+        } catch {
+            throw SystemMachineError.memberMismatch
+        }
     }
 
     /// Reports and formal identity expose the original route marked retired.
@@ -161,14 +149,11 @@ struct LinkedLeases: Sendable {
         endpoints[call.address.endpoint]?.calls.route(call) ?? .invalid
     }
 
-    mutating func consume(_ call: LeasePool.Call, at address: LinkedReturnAddress) throws {
+    mutating func consume(_ call: LeasePool.Call, at address: LinkedReturnAddress) throws -> LeasePool.Disposition {
         let endpoint = call.address.endpoint
-        let key = Wait(address)
-        let result = disposition(call)
-        guard result != .invalid, result == .retire || waiting[key] == call,
-              completion(call) == address, let consumed = try endpoints[endpoint]?.consume(call)
+        guard completion(call) == address, let disposition = try endpoints[endpoint]?.consume(call)
         else { throw SystemMachineError.memberMismatch }
-        if consumed == .resume { release(key, at: address) }
         if endpoints[endpoint]?.calls.pending.isEmpty == true { endpoints.removeValue(forKey: endpoint) }
+        return disposition
     }
 }
