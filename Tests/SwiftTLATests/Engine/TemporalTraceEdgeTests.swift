@@ -64,7 +64,7 @@ struct TemporalTraceEdgeTests {
     private func violation(_ run: Selection) throws -> Trace {
         let states = run.states
         let labels = run.edges.map(\.step)
-        let promised = RankedTemporalMoves._linkedName(RankedTemporalMoves._linkedInput(.promised))
+        let promised = Machine._linkedName(Machine.Action.promised)
         let condition = try #require(Machine.makeMachine().fairnessConditions().first)
         let scope = condition.name
         #expect(condition.isStrong)
