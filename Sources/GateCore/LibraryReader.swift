@@ -40,7 +40,7 @@ struct LibraryReader {
     func used(by declaration: StructDeclSyntax, holder: Bool, targetBody: inout Bool) -> [Method] {
         let calls = Calls(viewMode: .sourceAccurate)
         calls.collectRoots = holder
-        calls.walk(declaration)
+        calls.walk(declaration.memberBlock)
         calls.collectRoots = false
         if holder {
             // A missing receiver stops the lexical read before it checks the
@@ -50,7 +50,8 @@ struct LibraryReader {
             local.formUnion(ClosedWorld.standardTypes)
             local.formUnion(ClosedWorld.freeWords)
             local.formUnion(Self.standard.map(\.name.text))
-            local.formUnion([declaration.name.text, "Self", "self", "outputs", "position", "MemberID",
+            local.formUnion(Gate.systemMembers)
+            local.formUnion([declaration.name.text, "Self", "self", Gate.previous, "MemberID",
                              "Swift", "SwiftTLA", "FormalSet", "FormalDictionary"])
             for item in declaration.memberBlock.members {
                 if let variable = item.decl.as(VariableDeclSyntax.self) {
@@ -141,6 +142,11 @@ struct LibraryReader {
             if !roots.contains(name), !name.hasPrefix("$") || Int(name.dropFirst()) == nil, !LibraryReader.isBound(base) {
                 roots.insert(name)
             }
+        }
+
+        // A nested model has its own declaration read and its own lexical names.
+        override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+            Gate.modelAttribute(in: node) == nil ? .visitChildren : .skipChildren
         }
 
         override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {

@@ -376,16 +376,6 @@ package enum WiredSystemSyntax {
         return .init(kind: kind, name: name, formalName: check.name.tla ?? name, observation: observation, declaration: variable)
     }
 
-    /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
-    private static let generatedNames: Set<String> = [
-        "Action", "Property", "Model", "Interleaving", "_SwiftTLASystem", "SystemActions", "Delivery",
-        "Configuration"
-    ]
-
-    /// The read-only properties `@TLAModel` gives a model with members for its claims: the messages waiting on its own
-    /// wires, and whether it is idle.
-    package static let observedNames: Set<String> = ["pendingDeliveries", "isIdle"]
-
     /// The names of the checks every system with wires has.
     package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName,
                                                          SystemFormalNames.unacceptedCheckName]
@@ -527,7 +517,7 @@ package enum WiredSystemSyntax {
         // actions. A field-only getter must not evaluate an unrelated turn.
         // SyntaxCollection.filter reparents the declarations. Keep the original IDs for both lookups below.
         let code = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) || claimIDs.contains($0.decl.id) }
-        let observationUsers = try memberUsers(in: code, handles: observedNames, receivers: receivers)
+        let observationUsers = try memberUsers(in: code, handles: Gate.systemObservations, receivers: receivers)
         func demand(_ id: SyntaxIdentifier) -> System.Observation {
             if observationUsers.idle.contains(id) { return .idle }
             return observationUsers.helpers.contains(id) ? .pending : .fields
@@ -651,7 +641,7 @@ package enum WiredSystemSyntax {
             return .init(label: label, value: .init(argument.expression))
         }
         let configuration = settings.isEmpty ? nil : settings
-        if let root = typeName.split(separator: ".").first, generatedNames.contains(String(root)) {
+        if let root = typeName.split(separator: ".").first, Gate.systemTypes.contains(String(root)) {
             throw SourceParseDiagnostic(message: "Rename the model '\(typeName)': a system declares its own '\(root)'.",
                 source: variable)
         }
@@ -695,7 +685,7 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Declare the copies as `@Owned private(set) var \(name): "
                 + "[MemberID<\(model)>: \(model)] = [:]`: only the model's checked steps change a member.", source: variable)
         }
-        if let root = model.split(separator: ".").first, generatedNames.contains(String(root)) {
+        if let root = model.split(separator: ".").first, Gate.systemTypes.contains(String(root)) {
             throw SourceParseDiagnostic(message: "Rename the model '\(model)': a system declares its own '\(root)'.",
                 source: variable)
         }
@@ -747,13 +737,13 @@ package enum WiredSystemSyntax {
         // A linked member's door, `$chime`, is a use of the member too: an action that sends through it runs on the
         // whole model.
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
-        let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
+        let handles = Set(members.map(\.handle)).union(Gate.systemObservations).union(doors)
         let carried = queries.pending.union(checked.heldQueryUsers)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers, checkedUsers: carried)
         // A held step may use a single owned value directly. The process plan
         // tracks its position while the authored step runs on the whole holder.
         // Reads of doors and copies here would bypass the network's dispatch.
-        let outside = Set(members.filter { $0.isLinked || $0.isCopies }.map(\.handle)).union(observedNames).union(doors)
+        let outside = Set(members.filter { $0.isLinked || $0.isCopies }.map(\.handle)).union(Gate.systemObservations).union(doors)
         let unseen = outside.isEmpty ? [] : try memberUsers(in: kept, handles: outside, receivers: receivers).helpers
         // Awaiting a step that uses a member is not a use of the member: read the process without the steps.
         let isStep = { (item: MemberBlockItemSyntax) in
@@ -895,7 +885,7 @@ package enum WiredSystemSyntax {
     /// Refuses own code of a model with members that uses `self` other than as `self.name`, or names a value or
     /// function the struct does not declare, its locals aside.
     private static func refuseHiddenSelf(in kept: [MemberBlockItemSyntax], model: StructDeclSyntax) throws {
-        var declared = generatedNames.union(observedNames).union(["outputs", "position", "positions", "isEnabled"])
+        var declared = Gate.systemMembers
         for item in model.memberBlock.members {
             if let function = item.decl.as(FunctionDeclSyntax.self) { declared.insert(function.name.sourceIdentifierName) }
             if let variable = item.decl.as(VariableDeclSyntax.self) {
@@ -1117,7 +1107,7 @@ package enum WiredSystemSyntax {
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let name = node.baseName.sourceIdentifierName
             guard handles.contains(name), !receivers.contains(node.baseName.id) else { return .visitChildren }
-            if !observedNames.contains(name),
+            if !Gate.systemObservations.contains(name),
                let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id,
                access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) {
                 return .visitChildren
