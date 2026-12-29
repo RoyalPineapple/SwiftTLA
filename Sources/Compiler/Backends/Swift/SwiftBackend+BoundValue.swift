@@ -8,12 +8,22 @@ extension SwiftBackend {
     static func boundValue(_ binding: Gate.Result.Binding, identity: String) throws -> String {
         try validateBoundInputs(binding)
         let services: String
+        let startCopy: String
+        // Bound owner processes have no indexed frame of their own.
+        // A supplied receiver can still own one.
         if binding.receivers.isEmpty {
             services = "nil"
+            startCopy = SwiftEmitter.noCopyFamily
         } else {
             // This witness is shared across every specialization of the holder.
             let role = try binding.boundReceiver.handle
             let child = binding.parameters[0]
+            startCopy = """
+                @_documentation(visibility: internal)
+                public mutating func _swiftTLAStartCopy() {
+                    _swiftTLAWith_\(role) { $0._swiftTLAStartCopy() }
+                }
+                """
             services = """
                 { _model, _calls in
                     if let _bind = \(child)._bindServices {
@@ -31,6 +41,7 @@ extension SwiftBackend {
             public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
                 \(services)
             }
+            \(startCopy)
             public static var _hasLinkedMembers: Swift.Bool { false }
             public static func _initialValues(configuration: Configuration, checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
                 try _SwiftTLASystem._ownedInitialValues(configuration: configuration, checking: &checking)
