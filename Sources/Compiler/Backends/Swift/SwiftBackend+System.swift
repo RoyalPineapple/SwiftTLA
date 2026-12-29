@@ -623,7 +623,7 @@ extension SwiftBackend {
             }
             """
         let reply = compiled.inputActions.contains { emitter.returnsValue($0.method.name) } ? """
-            public static func _ownerReplies(_ action: OwnAction) -> Bool { Model._hasReply(action) }
+            public static func _ownerReplies(_ action: OwnAction) -> \(nativeBoolType) { Model._hasReply(action) }
             """ : ""
         let call = cases.isEmpty ? "" : """
             public static func _ownAction(_ action: Action) -> OwnAction? {
@@ -656,14 +656,14 @@ extension SwiftBackend {
                 : "model.\(position.storage) == .finished"
         }.joined(separator: " && ")
         let completion = positions.isEmpty ? "" : """
-            public static func _ownerFinished(_ model: Model) -> Bool { \(finished) }
+            public static func _ownerFinished(_ model: Model) -> \(nativeBoolType) { \(finished) }
             """
         return """
             \(visit)
             \(completion)
             public static var _ownerInputs: [String: String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
             public static var _ownerTurnCount: Int { \(compiled.insideTurnActions.count) }
-            public static var _ownerChecksDeadlock: Bool { \(compiled.program.behavior.checkDeadlock) }
+            public static var _ownerChecksDeadlock: \(nativeBoolType) { \(compiled.program.behavior.checkDeadlock) }
             \(call)
             \(location)
             \(reply)
@@ -672,7 +672,7 @@ extension SwiftBackend {
             public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
                 [\(fields)]
             }
-            public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+            public static func _ownerProjection(_ _model: Model, exported: \(nativeBoolType)) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
             }
             """

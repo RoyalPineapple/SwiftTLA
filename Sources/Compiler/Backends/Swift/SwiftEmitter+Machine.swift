@@ -2206,8 +2206,8 @@ extension SwiftEmitter {
         let effects = program.layout.variables.contains { $0.declaration.name == TransitionEffectCall.root }
             ? "Self._effectObservations(in: next)" : "[]"
         let replyTransport = hasReplies && model.isSystemMember ? """
-        public static var _hasReplies: Bool { true }
-        public static func _hasReply(_ action: Action) -> Bool {
+        public static var _hasReplies: \(nativeBoolType) { true }
+        public static func _hasReply(_ action: Action) -> \(nativeBoolType) {
             \(replyCases.joined(separator: "\n"))
             return false
         }

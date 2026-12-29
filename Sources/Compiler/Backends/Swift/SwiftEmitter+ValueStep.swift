@@ -88,7 +88,7 @@ extension SwiftEmitter {
         """
 
     private static let responseSignature = """
-        public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        public static func _stepResponse(_ reply: StepReply, matching requested: \(nativeStringType)?, recording: \(nativeBoolType))
             throws -> SwiftTLA.TransitionEffectObservation?
         """
 
@@ -103,7 +103,7 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public static func _deliveryAction(_ input: StepInput) throws -> \(action) {}
         @_documentation(visibility: internal)
-        public static func _deliveryAdmits(_ action: \(action), on receiver: Self) -> Bool { \(hasCases ? "false" : "") }
+        public static func _deliveryAdmits(_ action: \(action), on receiver: Self) -> \(nativeBoolType) { \(hasCases ? "false" : "") }
         @_documentation(visibility: internal)
         \(Self.responseSignature) {}
         """
@@ -221,7 +221,7 @@ extension SwiftEmitter {
         }
         members += try nativeDeclarations("""
             @_documentation(visibility: internal)
-            public static func _deliveryAdmits(_ action: \(delivery), on receiver: Self) -> Bool {
+            public static func _deliveryAdmits(_ action: \(delivery), on receiver: Self) -> \(nativeBoolType) {
                 \(admission)
             }
             @_documentation(visibility: internal)
