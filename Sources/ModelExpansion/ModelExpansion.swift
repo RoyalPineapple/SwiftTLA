@@ -350,6 +350,23 @@ extension ModelExpansion {
         let visibility = withinModule ? "" : "@_spi(SwiftTLABinding) public "
         var access = header.steps(in: model).map { bindingMethod($0, visibility: visibility) }
         if withinModule { return access }
+        // A stored value can itself have a non-public type. Keep both the
+        // typed read and its projection in scope, on the client's one visitor.
+        if !header.modelParameters.isEmpty {
+            let bounds = header.storedReceiverAssociatedTypes(in: model) + header.valueParameters
+            let requirements = bounds.map { "\($0): Swift.Hashable & SwiftTLA.TLAValueType" }
+            let clause = requirements.isEmpty ? "" : " where " + requirements.joined(separator: ", ")
+            for field in model.memberBlock.members.compactMap(Gate.StoredProperty.init) {
+                guard let visit = field.boundFieldVisit else { continue }
+                access.append("""
+                    @_spi(SwiftTLABinding) public static func \(raw: visit)<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
+                        _ token: SwiftTLA.TLAStateProjection.Token, into visitor: inout Visitor
+                    ) throws\(raw: clause) {
+                        try visitor.field(token, { $0.\(field.identifier) }) { try $1.projected($0.tlaValue) }
+                    }
+                    """)
+            }
+        }
         // Selection and the role path belong to the checked client. The
         // declaring module only grants it access to the original getter.
         for (index, item) in model.memberBlock.members.enumerated() {

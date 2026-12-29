@@ -13,7 +13,7 @@ extension SwiftBackend {
         }
         var members: [String] = []
         var settings: [String] = []
-        var own: [String] = []
+        var own: [String: Gate.StoredProperty] = [:]
         var children: [String] = []
         for (index, item) in declaration.memberBlock.members.enumerated() {
             if let role = header.memberRoles[index] {
@@ -29,27 +29,34 @@ extension SwiftBackend {
                 members.append(name)
                 children.append(".init(\(String(reflecting: name)), \(value))")
             } else if let property = Gate.StoredProperty(item) {
-                if property.setting { settings.append(property.name) } else { own.append(property.name) }
+                if property.setting { settings.append(property.name) } else { own[property.name] = property }
             }
         }
 
         // Use the canonical export labels. The slot on the open declaration
         // is an ordinal; the bound plan decides whether it denotes state.
         var reads: [(label: String, visit: String)] = []
+        func token(_ label: String) -> String {
+            "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: label)))!"
+        }
         func field(_ label: String, _ path: String?, _ write: String) {
-            let token = "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: label)))!"
             let read = path.map { "model.\($0)" } ?? "0"
-            reads.append((label, "try visitor.field(\(token), { model in \(read) }) { \(write) }"))
+            reads.append((label, "try visitor.field(\(token(label)), { model in \(read) }) { \(write) }"))
         }
         for item in model.fields {
             let name = item.name.unescapedSwift
             switch item.storage {
             case .state:
-                guard own.contains(name) else {
+                guard let property = own[name] else {
                     throw SourceParseDiagnostic(message: "Expose the checked field '\(name)' in the imported holder.",
                         source: declaration.name)
                 }
-                field(item.name.tla ?? name, "`\(name)`", "try $1.projected($0.tlaValue)")
+                let label = item.name.tla ?? name
+                if let visit = property.boundFieldVisit {
+                    reads.append((label, "try Self.\(visit)(\(token(label)), into: &visitor)"))
+                } else {
+                    field(label, "`\(name)`", "try $1.projected($0.tlaValue)")
+                }
             case .owned:
                 guard members.contains(name) else {
                     throw SourceParseDiagnostic(message: "An owned field needs its checked role.", source: declaration.name)

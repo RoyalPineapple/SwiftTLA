@@ -118,6 +118,13 @@ extension Gate {
 
         package var isMember: Bool { variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked) }
 
+        /// A concrete client supplies the projection label. Only the declaring
+        /// module can read a non-public field or name its stored type.
+        package var boundFieldVisit: String? {
+            guard !setting, !isMember, !variable.modifiers.contains(where: { $0.name.text == "public" }) else { return nil }
+            return "_swiftTLAVisit_" + name
+        }
+
         package var backingName: String {
             isMember ? "_" + name : binding.initializer == nil ? name : "_swiftTLAState_" + name
         }
