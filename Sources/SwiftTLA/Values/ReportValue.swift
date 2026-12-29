@@ -5,7 +5,7 @@
 /// strings in quotes. Swift prints the members of a collection by their full type names, in hash order. A type that
 /// describes itself keeps its own description.
 @_documentation(visibility: internal)
-public func _reportValue(_ value: Any) -> String {
+public func _reportValue<Value>(_ value: Value) -> String {
     if let text = value as? String { return String(reflecting: text) }
     let mirror = Mirror(reflecting: value)
     func fields(_ children: Mirror.Children) -> String {
