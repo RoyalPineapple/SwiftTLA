@@ -2482,7 +2482,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("42f122a81d8cbf06a09e27d36b5425917d117a984151e3cef8168a156e35397d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("76a3373f0da6ffbe1f42f62f18bbf95c542f873a701da9523e3c024520252306", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

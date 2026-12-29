@@ -1491,7 +1491,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("592f53ff579c15a1114a3035923836634af9a1fba24be4560b8326397c3a6871", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("68ae14a147659eb061392106c837ab172d7309e34f71bc21d6c67cdba292f0fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
