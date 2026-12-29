@@ -23,7 +23,17 @@ struct BoundRouteAdmissionTests {
         try both.step(._inside_self(.second))
         try both.step(.deliver_pair_outputs)
         #expect(try both._systemModelForStep().count == 10)
+        let remaining = try #require(both.snapshot.physicalQueues.compactMap {
+            $0 as? Mailbox<Driver<TwoPosts>.Publication>
+        }.first)
+        try #require(remaining.pending.count == 1)
+        guard case .event(.changed) = remaining.pending[0] else {
+            Issue.record("Draining the notice must leave the change as the next physical event")
+            return
+        }
+        let afterNotice = both.snapshot
         #expect(try !both.isEnabled(.deliver_self__send_pair))
+        #expect(both.snapshot == afterNotice)
         try both.step(.deliver_pair_outputs)
         try both.step(.deliver_self__send_pair)
         try both.step(.deliver_pair_outputs)

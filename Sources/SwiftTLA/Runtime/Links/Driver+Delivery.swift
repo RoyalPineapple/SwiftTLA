@@ -114,7 +114,7 @@ extension Driver {
             func complete(_ accepted: Receiver?, routed: [TransitionEffectObservation], posts: [_WirePost]) throws {
                 guard let accepted else { return try visit(.capacityRejected) }
                 var step = SystemBoxStep(box: box, replacing(accepted, routed))
-                step.inbox = after.inbox
+                step.consumed = after.inbox
                 step.outbox = published ?? after.outbox
                 step.published = labels
                 let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(

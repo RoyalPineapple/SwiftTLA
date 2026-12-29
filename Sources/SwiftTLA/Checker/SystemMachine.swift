@@ -620,7 +620,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var front = Front.refused
         try evaluating(wire.delivery) {
-            let demand = ReceiverDemand.delivery(to: target.map { snapshot.physicalQueues[$0] },
+            let demand = ReceiverDemand.delivery(to: other.map { snapshot.physicalQueues[$0] },
                                                  dropping: target.map { wires[$0].dropped } ?? [])
             try wire.visitReceiver(forSending(models, on: wires), from: queue, demand: demand, services: services) { event in
                 if case .attempt = event { return }
@@ -628,16 +628,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 var rest = snapshot.physicalQueues
                 if case .step(let step, _, _, _) = event {
                     front = .accepted
-                    if wire.carried == nil {
-                        rest[index] = try wire.transfer(models.members[wire.linkedMember], wire.copyNumber, queue,
-                                                        other.map { snapshot.physicalQueues[$0] }, .drain)
-                    } else {
-                        guard let remaining = step.inbox else { throw SystemMachineError.memberMismatch }
-                        rest[index] = remaining
-                        if let target {
-                            guard let published = step.outbox else { throw SystemMachineError.memberMismatch }
-                            rest[target] = published
-                        }
+                    guard let remaining = step.consumed else { throw SystemMachineError.memberMismatch }
+                    rest[index] = remaining
+                    if let target {
+                        guard let published = step.outbox else { throw SystemMachineError.memberMismatch }
+                        rest[target] = published
                     }
                 }
                 try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1,
