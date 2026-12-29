@@ -184,6 +184,8 @@ extension ModelExpansion {
                 }
             }
         }
+        // A holder's demand functions and checker binding use the same declaration identity.
+        let receipt = declaration.as(StructDeclSyntax.self).flatMap { operationDemand(of: $0, in: context) }
         // A template is a declaration, not a checked machine. Only a client
         // binding can contribute the plan for a concrete receiver.
         if let model = declaration.as(StructDeclSyntax.self), let header = checked?.header,
@@ -198,7 +200,7 @@ extension ModelExpansion {
             steps += holderInputs(in: model, header: header)
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
             return storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
-                target: links.target != nil, in: context)
+                target: links.target != nil, binding: receipt)
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
            let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
@@ -266,10 +268,10 @@ extension ModelExpansion {
                 access.append("mutating func _swiftTLAReleaseBuffers() { \(raw: clear.joined(separator: "\n")) }")
             }
             return access + checkingMembers(of: model, header: header, checked: nil,
-                target: links.target != nil, in: context)
+                target: links.target != nil, binding: receipt)
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system, links: links,
-            separateSurface: separateSurface, in: context)
+            separateSurface: separateSurface, receipt: receipt, in: context)
         guard !members.isEmpty else { return [] }
         if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
             let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
@@ -278,7 +280,7 @@ extension ModelExpansion {
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
         return members + checkingMembers(of: model, header: header, checked: checked?.model,
-                                     target: links.target != nil, in: context)
+                                     target: links.target != nil, binding: receipt)
     }
 
     /// A payload without a checking receipt still has a Swift input signature.
@@ -407,9 +409,8 @@ extension ModelExpansion {
 
     private static func checkingMembers(
         of model: StructDeclSyntax, header: Gate.ModelHeader, checked: Model?, target: Bool,
-        in context: some MacroExpansionContext
+        binding: (module: String, record: Gate.Record)?
     ) -> [DeclSyntax] {
-        let binding = operationDemand(of: model, in: context)
         let module = binding?.module ?? ""
         let identity = binding?.record ?? Gate.Record(model, file: "", enclosing: [])
         let witness: DeclSyntax = """
@@ -465,7 +466,7 @@ extension ModelExpansion {
     static func emitMembers(
         of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
         system: WiredSystemSyntax.System?, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
-        targetBinding: Bool = false, in context: some MacroExpansionContext
+        receipt: (module: String, record: Gate.Record)?, targetBinding: Bool = false, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
             guard var action = declaration.as(EnumDeclSyntax.self) else {
@@ -509,7 +510,7 @@ extension ModelExpansion {
                     members += holdsNoServiceCalls(system)
                     if !targetBinding { members += services(of: host, system: system) }
                     members += try SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                        effects: checked?.effects, receipt: operationDemand(of: host, in: context), own: nil, sites: sites)
+                        effects: checked?.effects, receipt: receipt, own: nil, sites: sites)
                     if !targetBinding { members += try modelInitializers(host, system: system) }
                     return identified(members, model: host, system: system, links: links,
                         effects: checked?.header?.output.map { $0.name + "Requests" }, dependencies: [:])
@@ -521,7 +522,7 @@ extension ModelExpansion {
                     targetBinding: targetBinding, in: ownContext) { model in
                     try (targetBinding ? [] : linkedStorage(system) + services(of: host, system: system)) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                            effects: checked?.effects, receipt: operationDemand(of: host, in: context), own: model, sites: sites)
+                            effects: checked?.effects, receipt: receipt, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
             } catch let diagnostic as SourceParseDiagnostic {

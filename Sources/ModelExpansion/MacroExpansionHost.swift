@@ -185,7 +185,8 @@ extension MacroExpansionHost {
             var system = try WiredSystemSyntax.read(model, checked: binding.owner)
             system?.targetBinding = true
             let members = try ModelMacro.Expansion.emitMembers(of: attribute, declaration: model, checked: binding.owner,
-                system: system, links: links, separateSurface: nil, targetBinding: true, in: context)
+                system: system, links: links, separateSurface: nil, receipt: (module, binding.record),
+                targetBinding: true, in: context)
             if let error = context.diagnostics.first {
                 throw SourceParseDiagnostic(message: error.message, source: error.node)
             }
