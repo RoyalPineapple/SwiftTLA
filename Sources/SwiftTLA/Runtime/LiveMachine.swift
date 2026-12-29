@@ -216,25 +216,30 @@ struct MachineRun<Machine: LiveMachine> {
         // Preserve the service answers supplied to this run.
         var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
                                       guarded: guarded)
-        if let input {
-            // An actor's admitted input may refuse while work is in flight. It must leave the
-            // message pending for the scheduled run, without silently taking it before refusal.
-            let step: Taken
-            if admitted {
-                step = .copy(try run.input(input, to: machine))
+        var refusal = RefusalReasons.unexplained
+        let accepted = try LiveExecution.drive(input: input != nil) { demand in
+            let taken: Taken
+            if demand == .offer || demand == .retry {
+                guard let input else { throw ExplorationError.configurationMismatch }
+                do {
+                    taken = .copy(try run.input(input, to: machine))
+                } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
+                    refusal = reason
+                    if !admitted, demand == .offer, try machine._liveInputWaitsForQuiet(input) { return .waiting }
+                    return .quiet
+                }
             } else {
-                step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
+                // A commit can replace a copy without changing the number of sites.
+                if admitted, let system = machine as? any ScheduledSystem {
+                    run.held = Set(system.layout.runners.flatMap(\.steps))
+                }
+                guard let step = try run.take(&machine) else { return .quiet }
+                taken = step.taken
             }
-            try finish(step, on: &machine, committed: &committed, everyStep: everyStep, deliver: deliver)
+            try finish(taken, on: &machine, committed: &committed, everyStep: everyStep, deliver: deliver)
+            return .moved
         }
-        while true {
-            // A commit can replace a copy and renumber the sites even when the count stays the same.
-            if admitted, let system = machine as? any ScheduledSystem {
-                run.held = Set(system.layout.runners.flatMap(\.steps))
-            }
-            guard let step = try run.take(&machine) else { return }
-            try finish(step.taken, on: &machine, committed: &committed, everyStep: everyStep, deliver: deliver)
-        }
+        guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
     }
 
     /// Counts the step `taken` and, for one taken on a copy, stores the machine after it and delivers its outputs.
@@ -252,28 +257,6 @@ struct MachineRun<Machine: LiveMachine> {
         }
     }
 
-    /// The input `action` as one step from `machine`. A model takes no input while one of its inside steps can run
-    /// (`SystemMachine`'s busy rule), as at its start before any run: when only that holds the input back, the inside
-    /// steps the model picks run first, until none can, and the input after them, as the check also allows. An input
-    /// the model refuses for any other reason is refused with the machine as it was. When it has no outcome, the error
-    /// says why.
-    private mutating func inputWhenQuiet(_ action: Machine.Action, to machine: inout Machine, committed: inout Int,
-                                         deliver: ([Machine.Output], Machine) throws -> Void) throws -> Taken {
-        do {
-            return .copy(try input(action, to: machine))
-        } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
-            guard Machine._isInput(action), try machine._liveInputWaitsForQuiet(action), let first = try take(&machine)?.taken else {
-                throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
-            }
-            var step: Taken? = first
-            while let taken = step {
-                try Self.finish(taken, on: &machine, committed: &committed, deliver: deliver)
-                step = try take(&machine)?.taken
-            }
-            return .copy(try input(action, to: machine))
-        }
-    }
-
     /// The outcome of a step the run takes: its one outcome, or a random one of several when the run picks.
     /// Each choice point picks on its own, so several outcomes are left only where a step offers them some other way.
     static func pick(_ outcomes: [Outcome], using picker: ChoicePicker?,
@@ -286,6 +269,15 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveExecution {
+    /// Synchronously commit and publish a single response before the next request.
+    static func drive(input: Bool, perform: (Demand) throws -> Response) rethrows -> Bool {
+        var demand: Demand = input ? .offer : .settle
+        while demand != .finished && demand != .refused {
+            demand = following(demand, try perform(demand))
+        }
+        return demand == .finished
+    }
+
     /// Ask for one binding at a time in the model's order. A successful turn
     /// spends its budget only once, whether it ran on a value or a wire.
     mutating func next<Result>(count: Int, order: inout [Int],

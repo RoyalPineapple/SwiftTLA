@@ -168,51 +168,35 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(position)
             return true
         }
-        func runTurns() throws {
-            while true {
+        let accepted = try LiveExecution.drive(input: apply != nil) { demand in
+            if demand == .offer || demand == .retry {
+                guard let apply else { throw ExplorationError.configurationMismatch }
+                if demand == .offer, roster.count != 0,
+                   try !isQuiet(roster.turns.filter(Model._holdsActions), taking: take) {
+                    let possible = try firstBinding {
+                        var trial = model
+                        return try apply(&trial)
+                    }
+                    return possible ? .waiting : .quiet
+                }
+                guard try taking(apply) else { return .quiet }
+            } else {
                 if execution.committed == execution.stepLimit {
-                    if try isQuiet(roster.turns, taking: take) { return }
+                    if try isQuiet(roster.turns, taking: take) { return .quiet }
                     try settled()
                     throw MachineRunError.stillRunning(steps: execution.committed)
                 }
                 let selected = try execution.next(count: roster.count, order: &order) { position, _ -> Void? in
                     try turn(position) ? () : nil
                 }
-                guard selected != nil else { return }
-                committed += 1
-                try publish()
-            }
-        }
-        if let apply {
-            // A model takes no input while a turn that holds back its actions can move (`_LinkedModel._holdsActions`,
-            // an owned member's): its turns run first, until none can, and the input after them, as the check allows.
-            // Only an input that the busy rule alone holds back waits for them: one the model refuses for its own reason
-            // is refused with the machine as it was, and the turns stay pending (tried on a copy, which a refusal leaves
-            // unwritten anyway).
-            if try roster.count != 0 && !isQuiet(roster.turns.filter(Model._holdsActions), taking: take) {
-                let possible = try firstBinding {
-                    var trial = model
-                    return try apply(&trial)
-                }
-                guard possible else {
-                    try settled()
-                    return false
-                }
-                try runTurns()
-            }
-            guard try taking(apply) else {
-                // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
-                // struct is the state after the turns, which the check also reaches, with what the last step said. When
-                // no turn ran, that is the machine exactly as it was.
-                try settled()
-                return false
+                guard selected != nil else { return .quiet }
             }
             committed += 1
             try publish()
+            return .moved
         }
-        try runTurns()
         try settled()
-        return true
+        return accepted
     }
 }
 
