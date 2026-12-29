@@ -125,7 +125,7 @@ private struct MachineFunctions {
         self.functions = functions
     }
 
-    /// The machine struct nested in the model struct of a generated file.
+    /// The authored model and its emitted members in a generated file.
     ///
     /// SwiftSyntax's parser recurses once per nesting level, and a debug build of it overflows a Swift Testing worker
     /// thread (512 KB on macOS) on the engine machines' nested expressions. The compiler parses them on its own large
@@ -465,7 +465,7 @@ struct OneStepBodyTests {
             let outcome = try #require(machine.functions["_sendOutcome"])
             #expect(MachineFunctions.calls(step, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
             #expect(MachineFunctions.calls(outcome, "_visitOutcomes", on: nil, firstArgument: ["for", ":", "action"]))
-            let routers = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+            let routers = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter {
                 $0.name.text == "_visitOutcomes" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
             }
             try #require(routers.count == 1)
@@ -481,13 +481,13 @@ struct OneStepBodyTests {
                 #expect(MachineFunctions.calls(routers[0], "_visitSuccessors\(ordinal)"), "\(action.declaration.name)")
             }
             var depth = 0, maximum = 0
-            for token in declaration.tokens(viewMode: .sourceAccurate) {
+            for token in members.lazy.flatMap({ $0.tokens(viewMode: .sourceAccurate) }) {
                 if token.tokenKind == .leftBrace { depth += 1 }
                 if token.tokenKind == .rightBrace { depth -= 1 }
                 maximum = max(maximum, depth)
             }
             depths.append(maximum)
-            let text = declaration.trimmedDescription
+            let text = members.map(\.trimmedDescription).joined(separator: "\n")
             print("machine-growth op=\(operation) route=inline actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
         }
         #expect(depths[2] == depths[1])
