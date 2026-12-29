@@ -6,11 +6,11 @@ import Testing
 @Suite("A holder's own step that calls an owned member gives TLC's graph")
 struct OwnStepShapeTests {
     static let checked: [CompiledShape] = [
-        .init(OS_Desk.Subject.self, "OS_Desk"),
-        .init(OS_Porter.Subject.self, "OS_Porter"),
-        .init(OS_Hall.Subject.self, "OS_Hall"),
-        .init(OwnTick.Subject.self, "OwnTick"), .init(OwnTickW.Subject.self, "OwnTickW"),
-        .init(OwnSpin.Subject.self, "OwnSpin"), .init(OwnSay.Subject.self, "OwnSay"),
+        .init(_CheckedSubject<OS_Desk>.self, "OS_Desk"),
+        .init(_CheckedSubject<OS_Porter>.self, "OS_Porter"),
+        .init(_CheckedSubject<OS_Hall>.self, "OS_Hall"),
+        .init(OwnTick.Interleaving.self, "OwnTick"), .init(OwnTickW.Interleaving.self, "OwnTickW"),
+        .init(OwnSpin.Interleaving.self, "OwnSpin"), .init(OwnSay.Interleaving.self, "OwnSay"),
     ]
 
     static func held(_ name: String) throws -> ShapeGraph {
@@ -95,7 +95,7 @@ struct OwnStepShapeTests {
 
     @Test("The check and the actor see the same member-only write and suppress the following stutter")
     func memberOnlySuccessor() throws {
-        var root = try #require(try OS_Once.Subject.initialMachines().first)
+        var root = try #require(try OS_Once.Interleaving.initialMachines().first)
         let inPlace = try root._liveTakeInPlace(1)
         #expect(inPlace == nil)
         let checked = try root.successors()
@@ -113,7 +113,7 @@ struct OwnStepShapeTests {
 
     @Test("One fair turn enumerates both accepted picks and forwards exactly one output per pick")
     func ownedChoices() throws {
-        let start = try #require(try PickingOwner.Subject.initialMachines().first)
+        let start = try #require(try _CheckedSubject<PickingOwner>.initialMachines().first)
         let moves = try start.successors()
         try #require(moves.count == 2)
         let fair = try start.fairnessConditions()
@@ -130,7 +130,7 @@ struct OwnStepShapeTests {
             values.insert(value)
             let output = try #require(outcome.requests.first)
             #expect(outcome.requests.count == 1)
-            #expect(try PickingOwner.Subject._liveOutput(output) == .rolled(value: value))
+            #expect(try _CheckedSubject<PickingOwner>._liveOutput(output) == .rolled(value: value))
         }
         #expect(values == [1, 3])
         #expect(Set(moves.map { $0.machine.snapshot }) == Set(outcomes.map { $0.machine.snapshot }))
@@ -138,7 +138,7 @@ struct OwnStepShapeTests {
 
     @Test("The enclosing holder takes its child's output in the same fair turn")
     func nestedChoices() throws {
-        let start = try #require(try PickingObserver.Subject.initialMachines().first)
+        let start = try #require(try PickingObserver.Interleaving.initialMachines().first)
         let moves = try start.successors()
         let fair = try start.fairnessConditions()
         try #require(moves.count == 2)

@@ -196,7 +196,7 @@ struct GeneratorDriverAgreementTests {
 
     @Test("A holder's process position survives each snapshot and agrees with the formal state")
     func holderProcessProjection() throws {
-        var machine = try TallyDesk.Subject.makeMachine()
+        var machine = try TallyDesk.Interleaving.makeMachine()
         var held = try machine._systemModel()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         for (ticks, label) in ["tick", "tock", "Done"].enumerated() {

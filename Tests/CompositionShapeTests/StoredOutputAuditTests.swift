@@ -8,7 +8,7 @@ struct StoredOutputAuditTests {
         let took = pending._take(first)
         try #require(took)
         try #require(pending._said == [.heard])
-        let start = try NestedMiddle.Subject.makeMachine()
+        let start = try NestedMiddle.Interleaving.makeMachine()
         let stored = try start._systemStored(pending)
         let outcomes = try stored.inputBindings(for: .open)
         try #require(outcomes.count == 1)

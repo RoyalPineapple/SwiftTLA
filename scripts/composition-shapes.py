@@ -275,7 +275,7 @@ def main():
              "/// Every shape whose Swift compiles, with the machine the checker explores and the gap it has, if any.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
-        args = [f'{e["name"]}.Subject.self', f'"{e["name"]}"']
+        args = [f'{e["name"]}.Interleaving.self', f'"{e["name"]}"']
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')

@@ -5,7 +5,7 @@ import UpstreamParity
 
 @Suite(.serialized, .enabled(if: pinnedTLCIsInstalled))
 struct CheckerTerminationTLCTests {
-    private typealias Machine = CheckerSelfCheck.Subject
+    private typealias Machine = CheckerSelfCheck.Interleaving
     static let imports = [
         "EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
         "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay",

@@ -11,7 +11,7 @@ import Testing
 struct LibraryDeclarationTests {
     @Test("The plugin's own model macro binds the action to the owned counter")
     func pluginMacroModelWithMembers() throws {
-        let starts = try LibraryHoldingModel.Subject.initialMachines()
+        let starts = try _CheckedSubject<LibraryHoldingModel>.initialMachines()
         try #require(starts.count == 1)
         var machine = starts[0]
         #expect(try machine._systemModel().counter.count == 0)
@@ -21,7 +21,7 @@ struct LibraryDeclarationTests {
 
     @Test("a linked authored function runs in the native step")
     func linkedFunctionPreservesCheckedArithmetic() throws {
-        var machine = try LibraryCounterModel.Subject.makeMachine()
+        var machine = try _CheckedSubject<LibraryCounterModel>.makeMachine()
         try machine.send(.advance)
         #expect(machine.count == 1)
     }
@@ -59,7 +59,7 @@ struct LibraryDeclarationTests {
         }
 
         func bundle(_ configuration: ConfiguredLibraryModel.Configuration) throws -> TLAModuleBundle {
-            let scenario = CheckRequest<ConfiguredLibraryModel.Subject>("configuration", configuration: configuration,
+            let scenario = CheckRequest<_CheckedSubject<ConfiguredLibraryModel>>("configuration", configuration: configuration,
                 checking: [], deadlock: nil)
             return try CheckedGraphSpecification(result: result, identity: compiled.validatedIdentity(for: scenario),
                 scenario: scenario).tlaBundle
@@ -83,7 +83,7 @@ struct LibraryDeclarationTests {
         #expect(Model.Configuration.modelCompilationIdentity == original.compiled.program.identity.value)
         #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
 
-        var machine = try Model.Subject.makeMachine(configuration: configuration)
+        var machine = try Model.makeMachine(configuration: configuration)
         #expect(machine.count == 0)
         try machine.send(.advance)
         #expect(machine.count == 4)
@@ -151,7 +151,7 @@ struct LibraryDeclarationTests {
 
     @Test("The nested library definitions precede their direct and transitive consumers")
     func nestedLibraryInstancePrecedesConsumers() throws {
-        var machine = try NestedLibraryModel.Subject.makeMachine()
+        var machine = try _CheckedSubject<NestedLibraryModel>.makeMachine()
         #expect(!machine.flag)
         try machine.send(.advance)
         #expect(machine.flag)

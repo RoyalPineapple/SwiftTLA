@@ -57,7 +57,7 @@ struct SystemInvariantQueryTests {
 
     @Test("The linked till projects the original TotalMap before and after ordering")
     func ownedMap() throws {
-        var till = try CallingTill.Subject.makeMachine()
+        var till = try CallingTill.Interleaving.makeMachine()
         let saved: TotalMap<Int, CallingTill.Slot> = try till.ownedState.buzzers
         try till.step(.order(buzzer: 2))
         let current: TotalMap<Int, CallingTill.Slot> = try till.ownedState.buzzers
@@ -67,7 +67,7 @@ struct SystemInvariantQueryTests {
 
     @Test("The parent learns about a reply only on delivery")
     func inFlight() throws {
-        var machine = try ReplyOwner.Subject.makeMachine()
+        var machine = try ReplyOwner.Interleaving.makeMachine()
         #expect(try !machine.satisfies(.awaitingReply))
         try machine.step(.send)
         for _ in 0..<2 {
@@ -100,8 +100,8 @@ struct SystemInvariantQueryTests {
 
             @main struct Client {
                 static func main() throws {
-                    let owner = try ReviewOwner.Subject.makeMachine()
-                    let linked = try ReplyOwner.Subject.makeMachine()
+                    let owner = try ReviewOwner.Interleaving.makeMachine()
+                    let linked = try ReplyOwner.Interleaving.makeMachine()
                     let state = try linked.ownedState
             """
         let lines = setup.components(separatedBy: "\n")
@@ -117,7 +117,7 @@ struct SystemInvariantQueryTests {
 
     @Test("A dictionary of owned processes preserves its actual IDs")
     func copies() throws {
-        var machine = try #require(OwnedShift.Subject.initialMachines(copies: ["workers": 2]).first)
+        var machine = try #require(OwnedShift.Interleaving.initialMachines(copies: ["workers": 2]).first)
         let ids = MemberID<ShiftWorker>.pool(2)
         try machine.step(.hire(id: ids[1]))
         let projected = try machine.ownedState
@@ -128,7 +128,7 @@ struct SystemInvariantQueryTests {
 
     @Test("A second level of ownership keeps the role path")
     func recursiveProjection() throws {
-        var machine = try House.Subject.makeMachine()
+        var machine = try _CheckedSubject<House>.makeMachine()
         try machine.step(.tap)
         let state = try machine.ownedState
         #expect(state.remote.button.presses == 1)

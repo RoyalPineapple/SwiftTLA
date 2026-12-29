@@ -473,7 +473,7 @@ same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in
 | --- | --- |
 | `@TLAModel` | Generates the typed machine surface for a source model. |
 | `GeneratedMachineError` | Reports a rejected or invalid generated-machine operation. |
-| `Subject` | The type the checker explores. A standalone model is its own subject. A holder uses its `Interleaving`. |
+| `CheckableModel` | The type the checker explores. A standalone model is its own subject. A holder uses its `Interleaving`. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | `snapshot` | Reads the subject’s complete current identity. |
 | Generated `step(_:)` | Takes one transition: one typed action, or throws. A `#oneOf` with several values takes one at random. |

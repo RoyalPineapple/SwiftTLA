@@ -3,7 +3,7 @@ import Testing
 
 struct FamilyCounterProjectionTests {
     @Test func anOwnedFamilyUsesTheCheckedLoopFieldAndPreservesBothCounters() throws {
-        func reader(_ machine: FamilyCounterHolder.Subject) throws -> TLARecord {
+        func reader(_ machine: FamilyCounterHolder.Interleaving) throws -> TLARecord {
             guard case .record(let state) = try machine.exportedRecord(),
                   case .record(let nested)? = state.value(named: "reader") else {
                 throw SystemMachineError.memberMismatch
@@ -13,7 +13,7 @@ struct FamilyCounterProjectionTests {
             #expect(nested.value(named: "position") == .function([.int(0): .string("add"), .int(1): .string("add")]))
             return nested
         }
-        let start = try FamilyCounterHolder.Subject.makeMachine()
+        let start = try FamilyCounterHolder.Interleaving.makeMachine()
         let initial = try reader(start)
         #expect(initial.value(named: "round") == .function([.int(0): .int(1), .int(1): .int(1)]))
         let moves = try start.successors()
@@ -36,8 +36,8 @@ struct OwnedFrameTests {
     }
 
     @Test func embeddedOwnFieldsUseTheExportedNamesAndSavedValue() throws {
-        var machine = try EmbeddedFrameHolder.Subject.makeMachine()
-        func check(_ state: EmbeddedFrameHolder.Subject, position: String, saved: TLAValue) throws {
+        var machine = try EmbeddedFrameHolder.Interleaving.makeMachine()
+        func check(_ state: EmbeddedFrameHolder.Interleaving, position: String, saved: TLAValue) throws {
             guard case .record(let root) = try state.exportedRecord(),
                   case .record(let reader)? = root.value(named: "reader"),
                   case .record(let marker)? = reader.value(named: "marker") else {
@@ -75,7 +75,7 @@ struct OwnedFrameTests {
 
     @Test func aProcedureKeepsItsArgumentAcrossAnOwnedTurn() throws {
         #expect(OwnedFrameHolder._holdsTurnState)
-        var machine = try OwnedFrameHolder.Subject.makeMachine()
+        var machine = try OwnedFrameHolder.Interleaving.makeMachine()
         let start = try machine._systemModel()
         try machine.send(.acknowledge)
         let model = try machine._systemModel()
@@ -86,13 +86,13 @@ struct OwnedFrameTests {
     }
 
     @Test func equalFieldsKeepDistinctSavedReadsUntilTheyResume() throws {
-        func advance(_ machine: OwnedFrameHolder.Subject) throws -> OwnedFrameHolder.Subject {
+        func advance(_ machine: OwnedFrameHolder.Interleaving) throws -> OwnedFrameHolder.Interleaving {
             let moves = try machine.successors()
             try #require(moves.count == 1)
             return moves[0].machine
         }
 
-        let start = try OwnedFrameHolder.Subject.makeMachine()
+        let start = try OwnedFrameHolder.Interleaving.makeMachine()
         var other = try start._systemModel()
         other.seedForFrameTest(3)
         let starts = [start, try start._systemStored(other)]

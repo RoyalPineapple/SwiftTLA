@@ -59,9 +59,9 @@ struct AuthoredStateLoadingTests {
     func ownedValuesSkipDefaults() async {
         await #expect(processExitsWith: .success) {
             let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
-            let restored = MissingStartPair.Subject._ownedModel(state)
+            let restored = MissingStartPair.Interleaving._ownedModel(state)
             precondition(restored.first.value == 17 && restored.second.value == -4)
-            let saved = MissingStartPair.Subject._ownedState(restored)
+            let saved = MissingStartPair.Interleaving._ownedState(restored)
             precondition(saved.first.value == 17 && saved.second.value == -4)
         }
     }

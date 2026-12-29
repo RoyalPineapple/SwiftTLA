@@ -25,7 +25,7 @@ import UpstreamParity
 
     @Test("The nested choice keeps the failing route and its ordered writes")
     func checkedNestedChoice() throws {
-        let turn = try CheckedTurn(machine: Model.Subject.self, in: fixture)
+        let turn = try CheckedTurn(machine: Model.self, in: fixture)
         #expect(!TLAPlusParser.Parser.parse(source: turn.bundle.tla).hasError)
         let failures = try turn.choiceFailures("nested")
         let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failures) == ") })
@@ -43,7 +43,7 @@ import UpstreamParity
     @Test("Configured TLC checks reached history, skipped arms and the unchanged sibling relation",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredReachedWriteHistory() throws {
-        let turn = try CheckedTurn(machine: Model.Subject.self, in: fixture)
+        let turn = try CheckedTurn(machine: Model.self, in: fixture)
         let bundle = turn.bundle
         let failures = try turn.choiceFailures("nested")
         func reports(_ action: String, argument: String = "") throws -> String {

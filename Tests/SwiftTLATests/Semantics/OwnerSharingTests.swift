@@ -14,7 +14,7 @@ struct OwnerSharingTests {
 
     @Test("Nested outputs capture the old code while both handlers read the final child")
     func nestedSelection() throws {
-        typealias Book = ReceiptBook.Subject
+        typealias Book = ReceiptBook.Interleaving
         let start = try #require(try Book.initialMachines().first)
         let moves = try start.successors()
         try #require(moves.count == 1)
@@ -28,7 +28,7 @@ struct OwnerSharingTests {
     func orderedReceipts() throws {
         // The divisor-zero pick is refused before division. Seeing the final code
         // four times distinguishes synchronous delivery from eager dispatch.
-        let start = try #require(try SharedTicketDesk.Subject.initialMachines().first)
+        let start = try #require(try SharedTicketDesk.Interleaving.initialMachines().first)
         let moves = try start.successors()
         #expect(moves.count == 3)
         for move in moves {
@@ -36,7 +36,7 @@ struct OwnerSharingTests {
         }
         let path = testSourceFile(fixture)
         let result = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
-        try ComposedGraphComparisonTests().compare(SharedTicketDesk.Subject.self, "SharedTicketDesk", result: result, copies: [:])
+        try ComposedGraphComparisonTests().compare(SharedTicketDesk.Interleaving.self, "SharedTicketDesk", result: result, copies: [:])
     }
 
     @Test("A second split preserves a single copy of the handler work after the arms")

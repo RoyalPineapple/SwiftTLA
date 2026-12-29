@@ -134,7 +134,7 @@ struct SeveralProcessCombinationTests {
 
     @Test func aFamilyBindsEachMemberAtTheSameTurnSite() throws {
         #expect(CommitHolder._holdsTurnState)
-        let holder = try CommitHolder.Subject.makeMachine()._systemModel()
+        let holder = try CommitHolder.Interleaving.makeMachine()._systemModel()
         let turns = holder._turnList
         // Both prepare(id:) offers share one scheduling site, as do the two learns.
         try #require(turns.map(\.number) == [1, 1, 2, 2, 3])

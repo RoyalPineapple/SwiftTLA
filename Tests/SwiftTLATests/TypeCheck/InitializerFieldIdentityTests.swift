@@ -4,9 +4,9 @@ struct InitializerFieldIdentityTests {
     @Test("The initializer reads the field it names, not another already initialized Int field")
     func directReadCannotUseAnotherIntField() throws {
         typealias Model = InitializerFieldIdentityModel
-        let machines = try Model.Subject.initialMachines()
+        let machines = try Model.initialMachines()
         #expect(machines.map { [$0.origin, $0.decoy, $0.copied] } == [[3, 4, 3], [4, 4, 4]])
         let selected = Model(origin: 3, decoy: 4, copied: 3)
-        #expect(try Model.Subject.makeMachine(selected) == selected)
+        #expect(try Model.makeMachine(selected) == selected)
     }
 }

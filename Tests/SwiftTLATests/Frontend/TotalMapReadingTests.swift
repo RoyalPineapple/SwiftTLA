@@ -152,7 +152,7 @@ struct TotalMapReadingTests {
     func nestedMapSteps() throws {
         typealias Model = TotalMapGrid
         let columns = [1: 0, 2: 0]
-        var machine = try Model.Subject.makeMachine()
+        var machine = try Model.makeMachine()
         #expect(machine.marks.keys == [.top, .bottom])
         #expect(machine.marks.values.allSatisfy { $0.tlaValue == columns.tlaValue })
         #expect(machine.filled.values.allSatisfy { $0.isEmpty })

@@ -45,8 +45,8 @@ enum ContinuationFamilyProbe {
     static func nativeRows(_ inputs: [Case], overridingSources: [String: String] = [:]) throws -> [String] {
         let runs = inputs.map { input in
             """
-            try run(\(String(reflecting: input.id)), starts: \(input.modelName).Subject.initialMachines(),
-                live: \(input.modelName).Subject.makeMachine(),
+            try run(\(String(reflecting: input.id)), starts: \(input.modelName)._checkerSubject.initialMachines(),
+                live: \(input.modelName)._checkerSubject.makeMachine(),
                 publicValues: { ($0.count, $0.receipt, $0.finished) }, actions: [
                     ("collect", .collect), ("accept", .accept), ("finish", .finish), ("Terminating", .Terminating)
                 ])

@@ -98,7 +98,7 @@ private enum FieldIdentityGuardFixture {
         @main struct Client {
             static func main() throws {
                 typealias Model = FieldIdentityGuardOrder
-                let machine = try Model.Subject.makeMachine()
+                let machine = try Model.makeMachine()
                 let before = machine.snapshot
                 precondition(machine == .init(value: 0, prefix: 0, maximum: Int.max))
                 let successors = try machine.successors(for: .commit).map(\.snapshot)

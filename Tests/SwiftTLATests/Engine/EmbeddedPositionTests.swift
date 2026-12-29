@@ -32,13 +32,13 @@ struct EmbeddedPositionTests {
         #expect(SystemFormalNames.stepName(role: "judge", label: nested) == "judge_loops_judgeNext")
         #expect(SystemFormalNames.stepName(role: "self", label: "self_finish") == "self_finish")
         #expect(SystemFormalNames.stepName(role: "splitter", label: "answer") == "splitter_answer")
-        let claims = SwiftTLAEngineModels.TemporalJudge.Subject.formalPropertyNames.values
+        let claims = SwiftTLAEngineModels.TemporalJudge.Interleaving.formalPropertyNames.values
         #expect(claims.contains("loops_fairGroupsAreFair"))
         #expect(claims.contains("loops_finishes"))
     }
 
     @Test func onlyAnEmbeddedRecordMaterializesTheCheckedSingleSite() throws {
-        let judge = try SwiftTLAEngineModels.TemporalJudge.Subject.makeMachine()
+        let judge = try SwiftTLAEngineModels.TemporalJudge.Interleaving.makeMachine()
         let root = try judge.exportedProjection(of: judge.snapshot)
         #expect(!root.entries.contains { $0.token.description == "position" })
         #expect(!root.entries.contains { $0.token.description == "requestedEffects" })

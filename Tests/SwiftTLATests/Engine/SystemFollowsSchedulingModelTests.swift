@@ -68,7 +68,7 @@ struct SystemFollowsSchedulingModelTests {
     }
 
     /// Sends the model the answers of the boxes of `system`.
-    private static func tell<Spec: SystemSpecification>(_ model: inout Model.Subject, about system: SystemMachine<Spec>)
+    private static func tell<Spec: SystemSpecification>(_ model: inout Model, about system: SystemMachine<Spec>)
         throws {
         for (index, answer) in try answers(system).enumerated() {
             let step = index + 1
@@ -140,7 +140,7 @@ struct SystemFollowsSchedulingModelTests {
     private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [Spec.Action])
         throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) where Spec.Configuration == EmptyModelConfiguration {
         var system = try SystemMachine<Spec>.makeMachine()
-        var model = try Model.Subject.makeMachine(configuration: Self.configuration(Spec.self))
+        var model = try Model.makeMachine(configuration: Self.configuration(Spec.self))
         // One run across the script, so that the scheduler's order carries from input to input as the model's does.
         // An application's `send` starts each run from the first order.
         var run = MachineRun<SystemMachine<Spec>>()

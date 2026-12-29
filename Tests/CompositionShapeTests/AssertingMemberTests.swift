@@ -65,25 +65,25 @@ struct AssertingMemberTests {
     }
 
     @Test func memberCallingStepReportsItsAssertion() throws {
-        let start = try #require(try AssertInWholeTurn.Subject.initialMachines().first)
+        let start = try #require(try AssertInWholeTurn.Interleaving.initialMachines().first)
         _ = try reportedAssert { _ = try start.successors() }
     }
 
     @Test func validationAttributesTheFailureToTheWholeTurn() throws {
-        let start = try #require(try AssertInWholeTurn.Subject.initialMachines().first)
+        let start = try #require(try AssertInWholeTurn.Interleaving.initialMachines().first)
         // The own part has no role component in the exported operation path.
-        let advance = AssertInWholeTurn.Subject.Action._inside_self(.advance)
+        let advance = AssertInWholeTurn.Interleaving.Action._inside_self(.advance)
         #expect(try start.actionCandidates().contains(advance))
         #expect(try start.formalCall(for: advance) == FormalActionCall(name: "advance"))
         #expect(try start.isEnabled(.nudge))
-        var seen: [AssertInWholeTurn.Subject.Action] = []
+        var seen: [AssertInWholeTurn.Interleaving.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome { seen.append(step.action) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
-        } catch let problem as MachineActionEvaluationFailure<AssertInWholeTurn.Subject.Action> {
+        } catch let problem as MachineActionEvaluationFailure<AssertInWholeTurn.Interleaving.Action> {
             let action = problem.action
             let failure = problem.reason
             #expect(action == advance)
@@ -94,16 +94,16 @@ struct AssertingMemberTests {
     }
 
     @Test func validationLiftsANestedFailureToItsHolder() throws {
-        let start = try #require(try HoldsFailingTurn.Subject.initialMachines().first)
-        var moves: [HoldsFailingTurn.Subject.Action] = []
-        var failures: [HoldsFailingTurn.Subject.Action] = []
+        let start = try #require(try HoldsFailingTurn.Interleaving.initialMachines().first)
+        var moves: [HoldsFailingTurn.Interleaving.Action] = []
+        var failures: [HoldsFailingTurn.Interleaving.Action] = []
         do {
             try start.visitOutcomes(for: nil) { outcome in
                 if case .step(let step) = outcome { moves.append(step.action) }
                 return true
             }
             Issue.record("Expected an assertion failure at the enclosing turn")
-        } catch let problem as MachineActionEvaluationFailure<HoldsFailingTurn.Subject.Action> {
+        } catch let problem as MachineActionEvaluationFailure<HoldsFailingTurn.Interleaving.Action> {
             let action = problem.action
             let reason = problem.reason
             guard case .assertionFailed = reason else { Issue.record("\(reason)"); return }

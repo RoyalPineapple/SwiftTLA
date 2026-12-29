@@ -21,7 +21,7 @@ struct InventoryCacheTests {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "DistinctInventoryAnalysisStore", claims: [], failing: [],
                                             fairness: nil, maximumStates: 1_000_000) {
-                try DistinctInventoryAnalysisStore.Subject.initialMachines(configuration: .init(rightDebugChangesReserve: observable))
+                try DistinctInventoryAnalysisStore.Interleaving.initialMachines(configuration: .init(rightDebugChangesReserve: observable))
             }
         }
     }
@@ -31,7 +31,7 @@ struct InventoryCacheTests {
             SwiftTLATesting._runCheckInChild(named: "ReducedInventoryStore",
                 claims: ["noDoubleAllocation", "successRequiresAnswer", "exactlyOneAfterBothAnswers", "checkoutWins", "warehouseWins"],
                 failing: [], fairness: nil, maximumStates: 1_000_000) {
-                try ReducedInventoryStore.Subject.initialMachines()
+                try ReducedInventoryStore.Interleaving.initialMachines()
             }
         }
     }
@@ -40,7 +40,7 @@ struct InventoryCacheTests {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "ReserveOnlyCacheParent", claims: [], failing: [],
                                             fairness: nil, maximumStates: 1_000_000) {
-                try ReserveOnlyCacheParent.Subject.initialMachines()
+                try ReserveOnlyCacheParent.Interleaving.initialMachines()
             }
         }
     }
@@ -49,7 +49,7 @@ struct InventoryCacheTests {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "RemoveOnlyCacheParent", claims: [], failing: [],
                                             fairness: nil, maximumStates: 1_000_000) {
-                try RemoveOnlyCacheParent.Subject.initialMachines(configuration: .init(debugChangesReserve: observable))
+                try RemoveOnlyCacheParent.Interleaving.initialMachines(configuration: .init(debugChangesReserve: observable))
             }
         }
     }
@@ -59,7 +59,7 @@ struct InventoryCacheTests {
             SwiftTLATesting._runCheckInChild(named: "ObservableInventoryStore",
                 claims: ["bothWin", "checkoutWins", "warehouseWins"], failing: [],
                 fairness: nil, maximumStates: 1_000_000) {
-                try ObservableInventoryStore.Subject.initialMachines()
+                try ObservableInventoryStore.Interleaving.initialMachines()
             }
         }
     }
@@ -136,7 +136,7 @@ struct InventoryCacheTests {
     }
 
     private func verifyDistinct(_ report: SwiftTLATesting.CheckReport, observable: Bool) throws {
-        typealias Machine = DistinctInventoryAnalysisStore.Subject
+        typealias Machine = DistinctInventoryAnalysisStore.Interleaving
         #expect(report.claims["leftNeverWinsTwice"] == .held)
         #expect(report.claims["finishedBuyersGotFirstAnswer"] == .held)
         #expect(report.claims["bothDone"] == .reached)
@@ -163,7 +163,7 @@ struct InventoryCacheTests {
     }
 
     private func verifyShared(_ report: SwiftTLATesting.CheckReport) throws {
-        typealias Machine = ReducedInventoryStore.Subject
+        typealias Machine = ReducedInventoryStore.Interleaving
         #expect(report.claims["noDoubleAllocation"] == .held)
         let start = try Machine.makeMachine()
         for (claim, winner, loser) in [("checkoutWins", "checkout", "warehouse"), ("warehouseWins", "warehouse", "checkout")] {
@@ -190,14 +190,14 @@ struct InventoryCacheTests {
         #expect(replies.map(\.arguments) == [[.bool(true)]])
         #expect(replies.compactMap(\.address).map(\.operation) == [observable == nil ? "reserve" : "remove"])
         if let observable {
-            typealias Machine = RemoveOnlyCacheParent.Subject
+            typealias Machine = RemoveOnlyCacheParent.Interleaving
             let machine = try Machine.makeMachine(configuration: .init(debugChangesReserve: observable))
             let property = try #require(Machine.Property.allCases.firstIndex {
                 Machine.formalPropertyNames[$0] == "completed"
             })
             try machine.verify(turns, property: property)
         } else {
-            typealias Machine = ReserveOnlyCacheParent.Subject
+            typealias Machine = ReserveOnlyCacheParent.Interleaving
             let machine = try Machine.makeMachine()
             let property = try #require(Machine.Property.allCases.firstIndex {
                 Machine.formalPropertyNames[$0] == "completed"
@@ -207,7 +207,7 @@ struct InventoryCacheTests {
     }
 
     private func verifyObservableShared(_ report: SwiftTLATesting.CheckReport) throws {
-        typealias Machine = ObservableInventoryStore.Subject
+        typealias Machine = ObservableInventoryStore.Interleaving
         #expect(report.claims["bothWin"] == .reached)
         let witness = try #require(report.witnesses["bothWin"])
         let turns = witness.steps.compactMap(\.turn)

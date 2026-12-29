@@ -68,7 +68,7 @@ struct LocalLifetimeTests {
         let config = InventoryDriver.Configuration(
             offers: [.take(amount: 0)], tickets: [1, 2, 3],
             receiver: .init(initial: 2), inbox: .init(capacity: 1), outbox: .init(capacity: capacity))
-        let root = try #require(try InventoryDriver.Subject.initialMachines(configuration: config).first)
+        let root = try #require(try _CheckedSubject<InventoryDriver>.initialMachines(configuration: config).first)
         var driver = try root._systemModelForStep()
         let deliver = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
         try driver.post(.take(amount: 0), ticket: first.address.ticket)

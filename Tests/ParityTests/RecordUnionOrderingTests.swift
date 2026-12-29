@@ -14,7 +14,7 @@ struct RecordUnionOrderingTests {
     @Test("guarded record union views support symbolic updates and sentinel transitions")
     func updatesSentinelUnion() throws {
         typealias Model = RecordUnionSentinelModel
-        var machine = try #require(Model.Subject.initialMachines().first { $0.value == .second(.noBlock) })
+        var machine = try #require(Model.initialMachines().first { $0.value == .second(.noBlock) })
         #expect(try machine.enabledActions() == [.create])
         try machine.send(.create)
         for balance in 1...3 {
@@ -25,7 +25,7 @@ struct RecordUnionOrderingTests {
         #expect(try machine.enabledActions() == [.clear])
         try machine.send(.clear)
         #expect(machine.value == .second(.noBlock))
-        let graph = try ReachabilityGraph(initialMachines: Model.Subject.initialMachines(), maximumStates: 100)
+        let graph = try ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 6)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 9)
     }
@@ -33,7 +33,7 @@ struct RecordUnionOrderingTests {
     @Test("model-value sentinel unions preserve native identity and reject string substitutes")
     func preservesSentinelIdentity() throws {
         typealias Model = RecordUnionSentinelModel
-        let machines = try Model.Subject.initialMachines()
+        let machines = try Model.initialMachines()
         let values = machines.map(\.value)
         #expect(values.count == 3)
         let valueToken = try #require(TLAStateProjection.Token(validating: "value"))
@@ -114,7 +114,7 @@ struct RecordUnionOrderingTests {
     @Test("five signed-block record shapes and model-value sentinel retain exact values")
     func preservesSignedBlockAlternatives() throws {
         typealias Model = SignedBlockAlternativesModel
-        let machines = try Model.Subject.initialMachines()
+        let machines = try Model.initialMachines()
         let values = machines.map(\.value)
         #expect(values.count == 6)
         #expect(Set(values).count == 6)

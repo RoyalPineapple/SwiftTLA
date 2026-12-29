@@ -74,13 +74,13 @@ struct SymmetryExportTests {
 }
 
 extension SymmetryScenarioModel {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [.init("ordinary", checking: []), .init("reduced", checking: [], symmetry: "members")]
     }
 }
 
 extension TemporalSymmetryModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [
             .init("temporal", checking: [.progress], deadlock: nil, symmetry: "members"),
             .init("safety", checking: [.stable], deadlock: nil, symmetry: "members")

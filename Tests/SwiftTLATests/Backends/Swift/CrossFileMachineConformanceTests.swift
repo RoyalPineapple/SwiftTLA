@@ -19,11 +19,11 @@ struct CrossFileMachineConformanceTests {
         """
         let use = """
         import SwiftTLA
-        func accept<Root: CheckableModel>(_ root: Root.Type) -> Root.Subject.Type { Root.Subject.self }
+        func accept<Root: CheckableModel>(_ root: Root.Type) -> _CheckedSubject<Root>.Type { _CheckedSubject<Root>.self }
         @main struct Client {
             static func main() {
                 let _: Button.Type = accept(Button.self)
-                let _: Panel.Subject.Type = accept(Panel.self)
+                let _: Panel.Interleaving.Type = accept(Panel.self)
             }
         }
         """
@@ -33,13 +33,13 @@ struct CrossFileMachineConformanceTests {
             let client = use + """
 
             struct Impostor: CheckableModel {
-                typealias Subject = \(name).Subject
-                static var _checkerSubject: Subject.Type { Subject.self }
+                typealias Borrowed = _CheckedSubject<\(name)>
+                static var _checkerSubject: Borrowed.Type { Borrowed.self }
                 static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { \(name)._swiftTLAValueSymmetry }
             }
             """
             let invalid = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("Use.swift", client)], run: false)
-            #expect(invalid.status != 0, "accepted a borrowed \(name).Subject")
+            #expect(invalid.status != 0, "accepted a borrowed \(name) checker subject")
             #expect(invalid.output.contains("Impostor") && invalid.output.contains("CheckableModel")
                     && invalid.output.contains("SystemModel"), "\(invalid.output)")
         }

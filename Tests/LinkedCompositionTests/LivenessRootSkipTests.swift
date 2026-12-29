@@ -13,10 +13,10 @@ struct LivenessRootSkipTests {
         let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
                                   stateRanks: [1], actionRanks: [0])
         let region = LassoRegion(first: [true], via: [], second: [true], visit: [], allowed: [], stutter: [true])
-        func request(_ ends: [Int]) -> LassoSearch.Subject.Action {
+        func request(_ ends: [Int]) -> LassoSearch.Interleaving.Action {
             .reuse(input: input, groups: [[1]], region: region, queue: [1], ends: ends, parent: [0], via: [0])
         }
-        var machine = try LassoSearch.Subject.makeMachine()
+        var machine = try LassoSearch.Interleaving.makeMachine()
         // reuse receives its arguments from the owning judge. The checker has no
         // standalone @In domain for it. Supply the actual packet as its caller does.
         #expect(try machine._liveInputOutcomes(request([])).isEmpty)
@@ -36,7 +36,7 @@ struct LivenessRootSkipTests {
                                   stateRanks: [1, 2, 3, 4], actionRanks: [0, 1, 2, 3])
         let all = [true, true, true, true]
         let region = LassoRegion(first: all, via: [], second: all, visit: [], allowed: [true, true, true], stutter: all)
-        let machine = try LassoSearch.Subject.makeMachine()
+        let machine = try LassoSearch.Interleaving.makeMachine()
         func admitted(_ ends: [Int], queue: [Int] = [1, 2, 3, 4], parent: [Int] = [0, 1, 2, 3],
                       via: [Int] = [0, 1, 2, 3]) throws -> Bool {
             try machine._liveInputOutcomes(.reuse(input: input, groups: [[4]], region: region,
@@ -70,8 +70,8 @@ struct LivenessRootSkipTests {
                                   actionRanks: [9, 1, 1, 2, 3, 4, 5, 6])
         let region = LassoRegion(first: all, via: [], second: all, visit: [], allowed: moves, stutter: all)
         let groups: [Set<Int>] = shortLoop ? [[5], [2, 4], [3]] : [[5], [2, 4]]
-        let question = LassoSearch.Subject.Action.find(input: input, groups: groups, region: region)
-        var machine = try LassoSearch.Subject.makeMachine()
+        let question = LassoSearch.Interleaving.Action.find(input: input, groups: groups, region: region)
+        var machine = try LassoSearch.Interleaving.makeMachine()
         var steps = 0
         var replies: [LassoSearch.Output] = []
         try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
@@ -86,10 +86,10 @@ struct LivenessRootSkipTests {
     }
 
     private func search(_ input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) throws -> LassoSearch {
-        var machine = try LassoSearch.Subject.makeMachine()
+        var machine = try LassoSearch.Interleaving.makeMachine()
         var steps = 0
         var replies: [LassoSearch.Output] = []
-        let question = LassoSearch.Subject.Action.find(input: input, groups: groups, region: region)
+        let question = LassoSearch.Interleaving.Action.find(input: input, groups: groups, region: region)
         try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
             replies.append(contentsOf: outputs)
         }
@@ -139,10 +139,10 @@ struct LivenessRootSkipTests {
         let free = Fairness(strong: [], takes: [], enabled: [])
         func judge(_ kind: TemporalKind, _ fairness: Fairness) throws -> TemporalJudge {
             let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: Array(1...count), actionRanks: ranks)
-            var machine = try TemporalJudge.Subject.makeMachine()
+            var machine = try TemporalJudge.Interleaving.makeMachine()
             var steps = 0
             let clause = TemporalClause(kind: kind, children: 0)
-            let query = TemporalJudge.Subject.Action.judge(input: input, formula: [clause],
+            let query = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                            safetyPrefixes: true, fairnessAvailable: true)
             var replies: [TemporalJudge.Output] = []
             try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
@@ -151,7 +151,7 @@ struct LivenessRootSkipTests {
             try #require(replies == [.evaluate(index: 1, on: StateSet(members: Array(repeating: true, count: count)), safety: true)])
             replies.removeAll()
             let node = TemporalNode(kind: kind, children: 0, states: empty, moves: [], trigger: [])
-            let reply = TemporalJudge.Subject.Action.evaluated(node: node)
+            let reply = TemporalJudge.Interleaving.Action.evaluated(node: node)
             try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
@@ -190,8 +190,8 @@ struct LivenessRootSkipTests {
                                   actionRanks: [9, 1, 2, 3, 3, 4])
         let region = LassoRegion(first: all, via: [], second: all, visit: [],
                                  allowed: Array(repeating: true, count: graph.targets.count), stutter: all)
-        let question = LassoSearch.Subject.Action.find(input: input, groups: [[3, 7]], region: region)
-        var machine = try LassoSearch.Subject.makeMachine()
+        let question = LassoSearch.Interleaving.Action.find(input: input, groups: [[3, 7]], region: region)
+        var machine = try LassoSearch.Interleaving.makeMachine()
         var steps = 0
         var rows = 0
         var replies: [LassoSearch.Output] = []
@@ -404,9 +404,9 @@ struct LivenessRootSkipTests {
             let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
                                       stateRanks: Array(1...graph.count), actionRanks: Array(0...graph.targets.count))
             let clause = TemporalClause(kind: .always, children: 0)
-            let question = TemporalJudge.Subject.Action.judge(input: input, formula: [clause],
+            let question = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                               safetyPrefixes: true, fairnessAvailable: true)
-            var machine = try TemporalJudge.Subject.makeMachine()
+            var machine = try TemporalJudge.Interleaving.makeMachine()
             var steps = 0
             var replies: [TemporalJudge.Output] = []
             try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
@@ -416,7 +416,7 @@ struct LivenessRootSkipTests {
             try #require(replies == [.evaluate(index: 1, on: scope, safety: true)])
             replies.removeAll()
             let node = TemporalNode(kind: .always, children: 0, states: states, moves: moves, trigger: [])
-            let reply = TemporalJudge.Subject.Action.evaluated(node: node)
+            let reply = TemporalJudge.Interleaving.Action.evaluated(node: node)
             try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
                 replies.append(contentsOf: outputs)
             }
@@ -462,15 +462,15 @@ struct LivenessRootSkipTests {
         let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
                                   stateRanks: Array(1...count), actionRanks: Array(0...graph.targets.count))
         let clause = TemporalClause(kind: .always, children: 0)
-        let query = TemporalJudge.Subject.Action.judge(input: input, formula: [clause],
+        let query = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                        safetyPrefixes: true, fairnessAvailable: true)
         let all = Array(repeating: true, count: count)
-        var machine = try TemporalJudge.Subject.makeMachine()
+        var machine = try TemporalJudge.Interleaving.makeMachine()
         var steps = 0
         var replies: [TemporalJudge.Output] = []
         var rows = 0
         var prior = 0
-        func send(_ action: TemporalJudge.Subject.Action) throws {
+        func send(_ action: TemporalJudge.Interleaving.Action) throws {
             let ran = try machine._liveRunOnModel(action, everyStep: true, guarded: false, committed: &steps) { outputs, after in
                 let model = try after._systemModelForStep()
                 let head = model.paths.head
@@ -501,11 +501,11 @@ struct LivenessRootSkipTests {
         let graph = StateGraph(count: 3, offsets: [0, 2, 3, 3], targets: [2, 2, 3], initial: [1])
         let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
                                   stateRanks: [1, 2, 3], actionRanks: [9, 1, 1, 2])
-        var machine = try TemporalJudge.Subject.makeMachine()
+        var machine = try TemporalJudge.Interleaving.makeMachine()
         func judge(_ kind: TemporalKind, available: Bool = true) throws -> TemporalJudge {
             var steps = 0
             let clause = TemporalClause(kind: kind, children: 0)
-            let query = TemporalJudge.Subject.Action.judge(input: input, formula: [clause],
+            let query = TemporalJudge.Interleaving.Action.judge(input: input, formula: [clause],
                                                            safetyPrefixes: false, fairnessAvailable: available)
             var replies: [TemporalJudge.Output] = []
             try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
@@ -517,7 +517,7 @@ struct LivenessRootSkipTests {
                 try #require(replies.count == 1)
                 #expect(replies == [.evaluate(index: 1, on: StateSet(members: [true, true, true]), safety: false)])
                 replies.removeAll()
-                let reply = TemporalJudge.Subject.Action.evaluated(node: node)
+                let reply = TemporalJudge.Interleaving.Action.evaluated(node: node)
                 try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
                     replies.append(contentsOf: outputs)
                 }

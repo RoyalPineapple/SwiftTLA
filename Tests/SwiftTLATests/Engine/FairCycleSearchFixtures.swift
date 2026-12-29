@@ -94,7 +94,7 @@ func enumeratedFairCycle(_ problem: FairCycleProblem, limit: Int) -> FoundFairCy
 /// The finite holder supplies the question and observes the answer from the actual output handler.
 func generatedFairCycle(_ problem: FairCycleProblem) throws -> FoundFairCycle? {
     let configuration = problem.configuration
-    var machine = try FairCycleSearchSelfCheck.Subject.makeMachine(configuration: configuration)
+    var machine = try FairCycleSearchSelfCheck.Interleaving.makeMachine(configuration: configuration)
     _ = try machine.sendTakingOnlyOutcome(.begin)
     let result = try machine._liveState
     try #require(result.answers == 1)

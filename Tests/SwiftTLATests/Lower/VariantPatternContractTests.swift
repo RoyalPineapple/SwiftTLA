@@ -29,7 +29,7 @@ struct VariantPatternContractTests {
     /// compared payload value is bound instead (`voted` ignores the manager, so no second manager votes).
     @Test("the generated machine computes what the Swift helpers compute and reaches the hand-counted 10 states")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Model.Subject.makeMachine()
+        var machine = try Model.makeMachine()
         try machine.send(.promise(manager: .r1))
         #expect(Model.replies(machine.msgs, .r1) == [Model.Reply(bal: 0, val: .prepared)])
         #expect(Model.replies(machine.msgs, .r2).isEmpty)
@@ -41,8 +41,8 @@ struct VariantPatternContractTests {
         try machine.send(.decide)
         #expect(machine.msgs.contains(.commit))
 
-        let graph = try CheckRequest<Model.Subject>(
-            "patterns", checking: Set(Model.Subject.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<Model>(
+            "patterns", checking: Set(Model.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 10)
     }

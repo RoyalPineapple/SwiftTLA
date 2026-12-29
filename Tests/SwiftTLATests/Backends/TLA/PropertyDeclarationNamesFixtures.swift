@@ -26,7 +26,7 @@ struct QualifiedPropertyClaims {
 }
 
 extension QualifiedPropertyClaims {
-    static func scenarios() -> [CheckRequest<Subject>] {
-        [.init("all", label: "All", checking: Set(Subject.Property.allCases))]
+    static func scenarios() -> [CheckRequest<Self>] {
+        [.init("all", label: "All", checking: Set(Self.Property.allCases))]
     }
 }

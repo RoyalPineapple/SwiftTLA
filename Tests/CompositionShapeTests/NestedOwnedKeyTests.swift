@@ -11,7 +11,7 @@ struct NestedOwnedKeyTests {
         #expect(room._sameTurnState(as: LampRoom()))
         #expect(!room._sameTurnState(as: flipped))
         #expect(room._linkedKey != flipped._linkedKey)
-        let graph = try ReachabilityGraph(initialMachines: LampRoom.Subject.initialMachines(), maximumStates: 2)
+        let graph = try ReachabilityGraph(initialMachines: LampRoom.Interleaving.initialMachines(), maximumStates: 2)
         #expect(graph.stateCount == 2)
         #expect(graph.edgeCount == 2)
         for state in graph.states {

@@ -40,7 +40,7 @@ struct ParameterizedAtomicStepTests {
     @Test("supplying an argument does not enable a configured empty domain")
     func explicitArgumentIsRejectedForEmptyDomain() throws {
         typealias Model = ParameterizedAtomicSteps
-        var empty = try Model.Subject.makeMachine(configuration: .init(members: []))
+        var empty = try Model.makeMachine(configuration: .init(members: []))
         let before = empty.snapshot
         let action = Model.Action.select(member: 1)
         #expect(try empty.actionCandidates().isEmpty)
@@ -49,7 +49,7 @@ struct ParameterizedAtomicStepTests {
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "member is not one of its @In values")) { try empty.send(action) }
         #expect(empty.snapshot == before)
 
-        let admitsOne = try Model.Subject.makeMachine(configuration: .init(members: [0, 1]))
+        let admitsOne = try Model.makeMachine(configuration: .init(members: [0, 1]))
         #expect(try admitsOne.successors(for: action).map(\.value) == [1])
     }
 
@@ -100,7 +100,7 @@ struct ParameterizedAtomicStepTests {
         #expect(blocked.bindings.map(\.generatedSwiftType) == ["Int", "Bool"])
         #expect(try blocked.bindings.map { try evaluateClosed($0.domain) } == [.set([.int(2)]), .set([])])
 
-        let native = try ReachabilityGraph(initialMachines: Model.Subject.initialMachines(), maximumStates: 7)
+        let native = try ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: 7)
         let zero = CanonicalState(bindings: ["value": .integer(0)])
         let combinations = [10, 20].flatMap { destination in
             [100, 200, 300].map { amount in (2, destination, amount) }
@@ -117,7 +117,7 @@ struct ParameterizedAtomicStepTests {
             })
         #expect(try CanonicalGraph(native) == expected)
 
-        var machine = try Model.Subject.makeMachine()
+        var machine = try Model.makeMachine()
         let candidates = combinations.map { source, destination, amount in
             Model.Action.transfer(source: source, destination: destination, amount: amount)
         }
@@ -132,7 +132,7 @@ struct ParameterizedAtomicStepTests {
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(machine.value == 182)
 
-        let request = CheckRequest<Model.Subject>("Cartesian", checking: [], deadlock: nil)
+        let request = CheckRequest<Model>("Cartesian", checking: [], deadlock: nil)
         let rendered = try checkedScenario(request, in: "ThreeArgumentActionFixtures.swift")
         #expect(rendered.tlaBundle.tla.contains("transfer(source, destination, amount) =="))
         #expect(rendered.actions.count == 6)

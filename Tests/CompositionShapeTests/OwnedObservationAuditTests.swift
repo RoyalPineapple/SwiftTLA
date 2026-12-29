@@ -3,8 +3,8 @@ import Testing
 
 struct OwnedObservationAuditTests {
     @Test func observationsIncludeAnIdleNestedHolder() throws {
-        var machine = try LampRoom.Subject.makeMachine()
-        let shelf = try LampShelf.Subject.makeMachine()
+        var machine = try LampRoom.Interleaving.makeMachine()
+        let shelf = try LampShelf.Interleaving.makeMachine()
         #expect(try shelf.isIdle)
         #expect(try machine._systemModel().shelf.isIdle)
         try machine.step(.flip)
@@ -17,14 +17,14 @@ extension OwnedObservationAuditTests {
     @Test func aSilentTurnPreventsIdleButDoesNotHoldAnInput() throws {
         var model = MixedHolder()
         model.start(moving: false)
-        let machine = try MixedHolder.Subject.makeMachine()._systemStored(model)
+        let machine = try MixedHolder.Interleaving.makeMachine()._systemStored(model)
         #expect(try !machine.isIdle)
         #expect(try !machine._systemModel().isIdle)
         #expect(try machine.isEnabled(.cancel))
     }
 
     @Test func aPendingSiblingDoesNotChangeTheShelfsObservation() throws {
-        var machine = try NestedFamilyRoom.Subject.makeMachine()
+        var machine = try NestedFamilyRoom.Interleaving.makeMachine()
         let start = try machine._systemModel()
         #expect(!start.isIdle && !start.shelf.isIdle)
         try machine.step(._inside_shelf(._inside_family(.record(process: false))))

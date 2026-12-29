@@ -8,12 +8,12 @@ struct SystemInitialProductTests {
         let left = try TwoInitialChoices.initialMachines().map(\.value)
         let right = try ThreeInitialChoices.initialMachines().map(\.value)
         let expected = left.flatMap { l in right.map { r in [l, r] } }
-        let actual = try InitialProductSystem.Subject.initialMachines().map { machine in
+        let actual = try InitialProductSystem.Interleaving.initialMachines().map { machine in
             let model = try machine._systemModel()
             return [model.left.value, model.right.value]
         }
         #expect(actual == expected)
-        let model = try InitialProductSystem.Subject.makeMachine()._systemModel()
+        let model = try InitialProductSystem.Interleaving.makeMachine()._systemModel()
         #expect(expected.contains([model.left.value, model.right.value]))
     }
 }

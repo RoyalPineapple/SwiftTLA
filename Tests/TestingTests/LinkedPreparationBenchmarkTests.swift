@@ -343,16 +343,16 @@ struct LinkedPreparationBenchmarkTests {
         let combined = ExpectedPreparation(roles: ["firstReserve", "firstRemove", "secondReserve", "secondRemove"],
             operations: [["reserve"], ["remove"], ["reserve"], ["remove"]], states: [7, 7, 7, 7],
             classes: [2, 2, 2, 2], analyses: 2, discoveryStates: 14, partitions: 4)
-        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: LinkedPreparationCombinedRoot.Subject.initialMachines(),
-                     selected: Set(LinkedPreparationCombinedRoot.Subject.Property.allCases), repetitions: repetitions, expected: combined)
-        try composed("three_levels", name: "ThreeLevels", initial: ThreeLevels.Subject.initialMachines(),
-                     selected: Set(ThreeLevels.Subject.Property.allCases), repetitions: repetitions)
-        let shared: Set<ReducedInventoryStore.Subject.Property> = [
+        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: LinkedPreparationCombinedRoot.Interleaving.initialMachines(),
+                     selected: Set(LinkedPreparationCombinedRoot.Interleaving.Property.allCases), repetitions: repetitions, expected: combined)
+        try composed("three_levels", name: "ThreeLevels", initial: ThreeLevels.Interleaving.initialMachines(),
+                     selected: Set(ThreeLevels.Interleaving.Property.allCases), repetitions: repetitions)
+        let shared: Set<ReducedInventoryStore.Interleaving.Property> = [
             .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
         ]
-        try composed("inventory_shared", name: "ReducedInventoryStore", initial: ReducedInventoryStore.Subject.initialMachines(),
+        try composed("inventory_shared", name: "ReducedInventoryStore", initial: ReducedInventoryStore.Interleaving.initialMachines(),
                      selected: shared, repetitions: repetitions)
-        try composed("inventory_triple", name: "TripleScopeStore", initial: TripleScopeStore.Subject.initialMachines(),
-                     selected: Set(TripleScopeStore.Subject.Property.allCases), repetitions: repetitions)
+        try composed("inventory_triple", name: "TripleScopeStore", initial: TripleScopeStore.Interleaving.initialMachines(),
+                     selected: Set(TripleScopeStore.Interleaving.Property.allCases), repetitions: repetitions)
     }
 }

@@ -132,7 +132,7 @@ struct NativeSampledValidationTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let caseID = "sampled-stream-mutations"
-        func scenario(_ rejectedValue: Int) throws -> CheckRequest<Model.Subject> {
+        func scenario(_ rejectedValue: Int) throws -> CheckRequest<Model> {
             .init(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
                 deadlock: nil, checkingMode: .simulation(traces: 12, maximumDepth: 1))
         }
@@ -210,7 +210,7 @@ struct NativeSampledValidationTests {
     func respectsSampledConstraints(includeBoundary: Bool) throws {
         typealias Model = TraceReplaySampledConstraints
         let caseID = includeBoundary ? "sampled-disallowed-action" : "sampled-excluded-endpoint"
-        let scenario = CheckRequest<Model.Subject>(caseID, configuration: .init(includeBoundary: includeBoundary),
+        let scenario = CheckRequest<Model>(caseID, configuration: .init(includeBoundary: includeBoundary),
             checking: [.BelowThree], expectingViolations: [.BelowThree], deadlock: nil,
             checkingMode: .simulation(traces: 2, maximumDepth: 4))
         let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")

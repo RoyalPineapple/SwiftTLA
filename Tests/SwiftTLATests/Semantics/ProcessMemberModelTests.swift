@@ -145,13 +145,13 @@ struct ProcessMemberModelTests {
 
     @Test("A claim of the office reads where the worker's process stands")
     func claimReadsThePosition() throws {
-        let report = try CheckRequest<Office.Subject>("office",
+        let report = try CheckRequest<Office.Interleaving>("office",
             checking: [.finishedOnlyWhenDone, .workerFinished], deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("the office's claims did not hold:\n\(report)")
             return
         }
-        let nested = try CheckRequest<NestedOffice.Subject>("nested",
+        let nested = try CheckRequest<NestedOffice.Interleaving>("nested",
             checking: [.finishedOnlyWhenDone], deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = nested.outcome else {
             Issue.record("the nested office's claim did not hold:\n\(nested)")

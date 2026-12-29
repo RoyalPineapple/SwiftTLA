@@ -6,7 +6,7 @@ import Testing
 import UpstreamParity
 
 private typealias Value = SwiftTLA.ModelValue
-private typealias RootedMachine = RootedVisit<Value>.Subject
+private typealias RootedMachine = RootedVisit<Value>
 
 private struct RootedEdge: Hashable {
     let source: [Value]
@@ -16,17 +16,17 @@ private struct RootedEdge: Hashable {
 
 /// The scenario's export over `count` model values, with every invariant selected.
 private func keyedVisitExport(keys count: Int) throws -> TLAModuleBundle {
-    let scenario = CheckRequest<KeyedVisit<Value>.Subject>(
+    let scenario = CheckRequest<KeyedVisit<Value>>(
         "keys\(count)", configuration: .init(keys: Set(Value.first(count))),
-        checking: Set(KeyedVisit<Value>.Subject.Property.allCases))
+        checking: Set(KeyedVisit<Value>.Property.allCases))
     return try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift").tlaBundle
 }
 
 private func rootedVisitExport(keys count: Int) throws -> TLAModuleBundle {
     let keys = Value.first(count)
-    let scenario = CheckRequest<RootedVisit<Value>.Subject>(
+    let scenario = CheckRequest<RootedVisit<Value>>(
         "rooted\(count)", configuration: .init(keys: Set(keys), first: keys[0]),
-        checking: Set(RootedVisit<Value>.Subject.Property.allCases))
+        checking: Set(RootedVisit<Value>.Property.allCases))
     return try checkedScenario(scenario, in: "DerivedKeySymmetryFixtures.swift").tlaBundle
 }
 
@@ -136,9 +136,9 @@ struct DerivedKeySymmetryTests {
     func everyKeyDistinguished() throws {
         // A sequence of seeds orders its keys, and a chain of successors names each key differently.
         let (k1, k2, k3) = (Value.first(3)[0], Value.first(3)[1], Value.first(3)[2])
-        let scenario = CheckRequest<KeyedClosure<Value>.Subject>(
+        let scenario = CheckRequest<KeyedClosure<Value>>(
             "chain", configuration: .init(successors: [k1: [k2], k2: [k3], k3: []], seeds: [k1]),
-            checking: Set(KeyedClosure<Value>.Subject.Property.allCases))
+            checking: Set(KeyedClosure<Value>.Property.allCases))
         let bundle = try checkedScenario(scenario, in: "GenericModelRunTimeFixtures.swift").tlaBundle
         #expect(!bundle.cfg.contains("SYMMETRY"), "\(bundle.cfg)")
         #expect(!bundle.tla.contains("KeySymmetry"), "\(bundle.tla)")
@@ -147,9 +147,9 @@ struct DerivedKeySymmetryTests {
     @Test("keys with equal entries in a configured dictionary are interchangeable")
     func dictionaryEntriesAreCompared() throws {
         let (k1, k2) = (Value.first(2)[0], Value.first(2)[1])
-        let scenario = CheckRequest<KeyedClosure<Value>.Subject>(
+        let scenario = CheckRequest<KeyedClosure<Value>>(
             "isolated", configuration: .init(successors: [k1: [], k2: []], seeds: []),
-            checking: Set(KeyedClosure<Value>.Subject.Property.allCases))
+            checking: Set(KeyedClosure<Value>.Property.allCases))
         let bundle = try checkedScenario(scenario, in: "GenericModelRunTimeFixtures.swift").tlaBundle
         #expect(try declaredKeySymmetryClasses(bundle) == [["k1", "k2"]], "\(bundle.cfg)")
     }
@@ -157,25 +157,25 @@ struct DerivedKeySymmetryTests {
     @Test("a scenario that selects a temporal property gets no symmetry")
     func temporalScenarioIsUnreduced() throws {
         let configuration = SettlingKeyedVisit<Value>.Configuration(keys: Set(Value.first(3)))
-        let temporal = CheckRequest<SettlingKeyedVisit<Value>.Subject>(
+        let temporal = CheckRequest<SettlingKeyedVisit<Value>>(
             "temporal", configuration: configuration,
-            checking: Set(SettlingKeyedVisit<Value>.Subject.Property.allCases))
+            checking: Set(SettlingKeyedVisit<Value>.Property.allCases))
         let rendered = try checkedScenario(temporal, in: "DerivedKeySymmetryFixtures.swift").tlaBundle
         #expect(!rendered.cfg.contains("SYMMETRY"), "\(rendered.cfg)")
-        let safety = CheckRequest<SettlingKeyedVisit<Value>.Subject>(
+        let safety = CheckRequest<SettlingKeyedVisit<Value>>(
             "safety", configuration: configuration, checking: [.seenIsConfigured])
         #expect(try checkedScenario(safety, in: "DerivedKeySymmetryFixtures.swift").tlaBundle.cfg.contains("SYMMETRY KeySymmetry"))
     }
 
     @Test("keys that export as strings or integers get no symmetry: TLC permutes only model values")
     func nonModelValueKeysAreUnreduced() throws {
-        let names = CheckRequest<KeyedVisit<String>.Subject>(
+        let names = CheckRequest<KeyedVisit<String>>(
             "names", configuration: .init(keys: ["Root", "Leaf"]),
-            checking: Set(KeyedVisit<String>.Subject.Property.allCases))
+            checking: Set(KeyedVisit<String>.Property.allCases))
         #expect(!(try checkedScenario(names, in: "KeyTypeParameterFixtures.swift").tlaBundle.cfg.contains("SYMMETRY")))
-        let numbers = CheckRequest<KeyedVisit<Int>.Subject>(
+        let numbers = CheckRequest<KeyedVisit<Int>>(
             "numbers", configuration: .init(keys: [7, 9]),
-            checking: Set(KeyedVisit<Int>.Subject.Property.allCases))
+            checking: Set(KeyedVisit<Int>.Property.allCases))
         #expect(!(try checkedScenario(numbers, in: "KeyTypeParameterFixtures.swift").tlaBundle.cfg.contains("SYMMETRY")))
     }
 
@@ -231,9 +231,9 @@ struct DerivedKeySymmetryTests {
     func derivedGroupCommutesWithKeyedVisit(count: Int) throws {
         let classes = try #require(try declaredKeySymmetryClasses(keyedVisitExport(keys: count)))
         let found = try firstNonCommutingRenaming(
-            KeyedVisit<Value>.Subject.initialMachines(configuration: .init(keys: Set(Value.first(count)))),
+            KeyedVisit<Value>.initialMachines(configuration: .init(keys: Set(Value.first(count)))),
             group: permutations(preserving: classes),
-            checking: .init(properties: Set(KeyedVisit<Value>.Subject.Property.allCases), checkDeadlock: false))
+            checking: .init(properties: Set(KeyedVisit<Value>.Property.allCases), checkDeadlock: false))
         #expect(found == nil, "\(found ?? "")")
     }
 
@@ -241,9 +241,9 @@ struct DerivedKeySymmetryTests {
     func derivedGroupCommutesWithRootedVisit() throws {
         let keys = Value.first(4)
         let classes = try #require(try declaredKeySymmetryClasses(rootedVisitExport(keys: 4)))
-        let machines = try RootedVisit<Value>.Subject.initialMachines(configuration: .init(keys: Set(keys), first: keys[0]))
-        let checking = ModelChecks<RootedVisit<Value>.Subject.Property>(
-            properties: Set(RootedVisit<Value>.Subject.Property.allCases), checkDeadlock: false)
+        let machines = try RootedVisit<Value>.initialMachines(configuration: .init(keys: Set(keys), first: keys[0]))
+        let checking = ModelChecks<RootedVisit<Value>.Property>(
+            properties: Set(RootedVisit<Value>.Property.allCases), checkDeadlock: false)
         let found = try firstNonCommutingRenaming(machines, group: permutations(preserving: classes), checking: checking)
         #expect(found == nil, "\(found ?? "")")
         // The witness is not vacuous: the full group over Key moves `first` and does not commute.

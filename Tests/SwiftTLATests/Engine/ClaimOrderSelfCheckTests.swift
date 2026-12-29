@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct ClaimOrderSelfCheckTests {
-    private typealias Machine = ClaimOrderSelfCheck.Subject
+    private typealias Machine = ClaimOrderSelfCheck.Interleaving
 
     @Test("The caller supplies both answers or withholds the first judgment or confirmation",
           arguments: [false, true], [false, true])

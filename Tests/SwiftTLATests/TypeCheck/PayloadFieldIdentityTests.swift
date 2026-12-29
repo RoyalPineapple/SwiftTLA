@@ -10,7 +10,7 @@ extension ExecutableFieldIdentityTests {
     @Test("The declared scalar payload passes membership before enabledness, dispatch and checking")
     func payloadEnabledness() throws {
         typealias Counter = EnablednessCounter
-        let first = try Counter.Subject.makeMachine()
+        let first = try _CheckedSubject<Counter>.makeMachine()
         let registered: Counter.Action = .raise(to: 2)
         #expect(try first.enabledActions() == [registered])
         #expect(try first.formalCall(for: registered) == FormalActionCall(name: "Raise", arguments: [.int(2)]))
@@ -38,7 +38,7 @@ extension ExecutableFieldIdentityTests {
         #expect(arrival.value == 3)
         #expect(try arrival.enabledActions().isEmpty)
 
-        var actual: [Counter.Action: [Counter.Subject.Identity]] = [:]
+        var actual: [Counter.Action: [_CheckedSubject<Counter>.Identity]] = [:]
         let found = try first.visitSuccessors { label, next in
             actual[label, default: []].append(next.snapshot)
             return true
@@ -48,7 +48,7 @@ extension ExecutableFieldIdentityTests {
         #expect(actual[registered] == [accepted])
 
         for selected in [true, false] {
-            let scenario = CheckRequest<Counter.Subject>(
+            let scenario = CheckRequest<_CheckedSubject<Counter>>(
                 selected ? "WithAvailable" : "WithoutAvailable", checking: selected ? [.Available] : [], deadlock: nil)
             let graph = try scenario.explore(maximumStates: 4)
             #expect(graph.states.map(\.value).sorted() == [0, 2, 3])

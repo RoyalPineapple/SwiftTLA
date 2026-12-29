@@ -5,7 +5,7 @@ import Testing
 struct BoundRouteAdmissionTests {
     @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
     func wholeHandler() throws {
-        typealias Machine = RoomDoor.Subject
+        typealias Machine = RoomDoor.Interleaving
         var door = try Machine.makeMachine()
         for input in [Machine.Action.ring, .warn] {
             #expect(RoomDoor._SwiftTLASystem._sends(input) == LinkSlots([0, 2, 1]))
@@ -48,7 +48,7 @@ struct BoundRouteAdmissionTests {
     @Test("Binding both ports to one inbox merges alternatives before reserving room")
     func sameDestination() throws {
         #expect(RoomHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2]))
-        var hall = try RoomHall.Subject.makeMachine()
+        var hall = try RoomHall.Interleaving.makeMachine()
         try hall.step(.ring)
         let waiting = hall.snapshot
         #expect(waiting.queues.map(\.pending.count) == [2])
@@ -71,7 +71,7 @@ struct BoundRouteAdmissionTests {
         let input = RoomSwitchboard._Input._action(.ring)
         #expect(RoomSwitchboard._sends(input) == LinkSlots([0, 2, 1]))
         #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 1]))
-        var hall = try RoomSplitHall.Subject.makeMachine()
+        var hall = try RoomSplitHall.Interleaving.makeMachine()
         try hall.step(.ring)
         #expect(hall.snapshot.queues.map(\.pending.count) == [2, 0])
         #expect(try !hall.isEnabled(.ring))
@@ -83,7 +83,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Room is checked before invoking the sender, even when the sender would fail")
     func roomBeforeCall() throws {
-        var machine = try RoomBeforeCall.Subject.makeMachine()
+        var machine = try RoomBeforeCall.Interleaving.makeMachine()
         try machine.step(.post)
         let full = machine.snapshot
         #expect(full.queues.map(\.pending.count) == [1])

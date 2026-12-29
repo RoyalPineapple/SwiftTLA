@@ -171,7 +171,7 @@ struct RecursiveDataContractTests {
     @Test("TypeOK checks a nonrecursive nested payload inline without a forward reference")
     func nestedVariantTypeOKChecksPayloadInline() throws {
         typealias Model = NestedVariantTypeOKProbe
-        var machine = try Model.Subject.makeMachine()
+        var machine = try Model.makeMachine()
         #expect(machine.envelope == .empty)
         try machine.send(.store)
         #expect(machine.envelope == .nested(.number(1)))

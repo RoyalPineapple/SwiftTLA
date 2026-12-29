@@ -6,7 +6,7 @@ import Testing
 struct LinkedOwnershipEvidenceTests {
     @Test("An omitted producer, cloned stock, redirected reply or extra capacity is rejected")
     func changedRoutes() throws {
-        typealias Machine = SharedStock.Subject
+        typealias Machine = SharedStock.Interleaving
         let actual = SharedStock._SwiftTLASystem._links
         let declared = SystemLink(role: "inventory", producers: ["checkout.fromCheckout", "warehouse.fromWarehouse"],
                                   receives: true, handler: "dispatch", dropped: [], capacity: 2, operations: ["reserve", "remove"])
@@ -27,13 +27,13 @@ struct LinkedOwnershipEvidenceTests {
 extension LinkedOwnershipEvidenceTests {
     struct Edge: Hashable {
         let start: SystemSnapshot
-        let call: ThreeLevels.Subject.Action
+        let call: ThreeLevels.Interleaving.Action
         let end: SystemSnapshot
     }
 
     @Test("Project full starts and every labeled transition with either or both tables installed")
     func levelCosts() throws {
-        typealias Machine = ThreeLevels.Subject
+        typealias Machine = ThreeLevels.Interleaving
         let starts = try Machine.initialMachines()
         let properties = Array(Machine.Property.allCases)
         let request = CheckRequest<Machine>("ThreeLevels", checking: Set(properties), deadlock: nil)
@@ -74,7 +74,7 @@ extension LinkedOwnershipEvidenceTests {
 extension LinkedOwnershipEvidenceTests {
     @Test("An unknown child invalidates the enclosing projection even after both tables have been built")
     func staleChild() throws {
-        typealias Machine = ThreeLevels.Subject
+        typealias Machine = ThreeLevels.Interleaving
         let root = try Machine.makeMachine()
         let properties = Array(Machine.Property.allCases)
         let nodes = try root.topology([root.snapshot], selection: Set(properties.indices), prefix: "")
@@ -82,7 +82,7 @@ extension LinkedOwnershipEvidenceTests {
         try #require(plan.roles.map(\.classes) == [3, 4])
         let parent = try #require(nodes.first)
         let leaf = try #require(parent.children.first)
-        let relay = try root.snapshot.members[parent.index].machine(as: CountRelay.Subject.self)
+        let relay = try root.snapshot.members[parent.index].machine(as: CountRelay.Interleaving.self)
         var replaced = relay
         replaced.snapshot.members[leaf.index] = SystemMemberState(try LastUnit.makeMachine())
         var changed = root.snapshot

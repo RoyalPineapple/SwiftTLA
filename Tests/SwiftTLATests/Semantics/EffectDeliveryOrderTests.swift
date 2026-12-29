@@ -73,7 +73,7 @@ struct EffectDeliveryOrderTests {
     @Test("equal yields commit one request")
     func equalYieldsCommitOneRequest() throws {
         typealias Model = AlternativeEffectCommit
-        let start = try Model.Subject.makeMachine()
+        let start = try Model.makeMachine()
         var yields: [NativeBranchYield] = []
         try start.visitOutcomes(for: .duplicate) { outcome in
             if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }

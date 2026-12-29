@@ -7,15 +7,15 @@ import Testing
 struct IndependentMemberCheckCountTests {
     @Test("A press flips the lamp and counts, or does neither: three states")
     func lampAndCounter() throws {
-        let report = try CheckRequest<LampAndCounter.Subject>("lamp and counter",
-            checking: Set(LampAndCounter.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<LampAndCounter.Interleaving>("lamp and counter",
+            checking: Set(LampAndCounter.Interleaving.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
         #expect(graph.states.count == 3, "\(report)")
     }
 
     @Test("A refused press changes nothing: it asks the counter before the lamp flips")
     func refusedPressRunsNoBody() throws {
-        var machine = try LampAndCounter.Subject.makeMachine()
+        var machine = try LampAndCounter.Interleaving.makeMachine()
         _ = try machine.send(.press)
         _ = try machine.send(.press)
         let before = machine.snapshot
@@ -27,11 +27,11 @@ struct IndependentMemberCheckCountTests {
 
     @Test("A press that counts itself and then calls the counter tests the counter first: three states")
     func ownWriteBeforeARefusingMember() throws {
-        let report = try CheckRequest<CountedPress.Subject>("counted press",
-            checking: Set(CountedPress.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<CountedPress.Interleaving>("counted press",
+            checking: Set(CountedPress.Interleaving.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
         #expect(graph.states.count == 3, "\(report)")
-        var machine = try CountedPress.Subject.makeMachine()
+        var machine = try CountedPress.Interleaving.makeMachine()
         _ = try machine.send(.press)
         _ = try machine.send(.press)
         let before = machine.snapshot

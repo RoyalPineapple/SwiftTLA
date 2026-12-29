@@ -21,7 +21,7 @@ struct StructStateComparisonTests {
             next._said.removeAll()
             #expect(next.structuralIdentity == judge.structuralIdentity)
         }
-        try check(ExplorationControlSelfCheck.Subject.makeMachine(configuration: .init(budget: 3)), states: 136, edges: 173)
+        try check(ExplorationControlSelfCheck.Interleaving.makeMachine(configuration: .init(budget: 3)), states: 136, edges: 173)
     }
 
     private func check<M: StateMachine>(_ start: M, states: Int, edges: Int) throws {

@@ -10,7 +10,7 @@ import Testing
 import TLAPlusSyntax
 
 struct LinkedBoundaryTests {
-    typealias Machine = BoundaryRequester.Subject
+    typealias Machine = BoundaryRequester.Interleaving
 
     @Test("The receiver returns both batches for each destination before routing")
     func alternatives() throws {

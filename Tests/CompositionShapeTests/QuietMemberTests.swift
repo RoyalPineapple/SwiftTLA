@@ -9,7 +9,7 @@ struct QuietMemberTests {
     /// Before the fix the send threw "The process is not at this step": the input was refused because the member could
     /// still count, and the run never took those steps first.
     @Test func sendRunsTheMembersStartupFirst() throws {
-        var machine = try SlowHost.Subject.makeMachine()
+        var machine = try SlowHost.Interleaving.makeMachine()
         try machine.send(.poke)
         // The holder took its one poke: a second has nothing to take.
         #expect(throws: GeneratedMachineError.self) { try machine.send(.poke) }
@@ -19,7 +19,7 @@ struct QuietMemberTests {
     /// A send the model refuses for its own reason, not only because the member's startup steps can still run, is
     /// refused with the machine as it was: the startup steps wait for an input the model takes.
     @Test func refusedSendLeavesTheStartupPending() throws {
-        var machine = try StartupStore.Subject.makeMachine()
+        var machine = try StartupStore.Interleaving.makeMachine()
         let start = machine.snapshot
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
         #expect(machine.snapshot == start)
@@ -30,7 +30,7 @@ struct QuietMemberTests {
     }
 
     @Test func quietnessChecksTheShelfWithoutStoringTrialMachines() throws {
-        let start = try StartupStore.Subject.makeMachine()
+        let start = try StartupStore.Interleaving.makeMachine()
         var machine = start
         var committed = 0
         var stores = 0

@@ -22,14 +22,14 @@ struct LinkedKeywordTests {
         #expect(machine.consumed == 0)
     }
 
-    private func advance(_ machine: LinkedKeywordCaller.Subject) throws -> LinkedKeywordCaller.Subject {
+    private func advance(_ machine: LinkedKeywordCaller.Interleaving) throws -> LinkedKeywordCaller.Interleaving {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         return try #require(steps.first).machine
     }
 
     @Test func escapedServiceMethodReturnsThroughTheDirectCaller() throws {
-        typealias Machine = LinkedKeywordCaller.Subject
+        typealias Machine = LinkedKeywordCaller.Interleaving
         let start = try Machine.makeMachine()
         let sent = try advance(start)
         let request = try #require(sent.snapshot.queues.flatMap(\.pending).first)
@@ -64,7 +64,7 @@ struct LinkedKeywordTests {
     /// The guard costs no turn. An order takes a request, a delivery, its answer and `finish`; the refused second request
     /// takes three more, for eight states in a row.
     @Test func aGuardOnAReplyTakesNoTurnOfItsOwn() throws {
-        typealias Machine = GuardedReplyCaller.Subject
+        typealias Machine = GuardedReplyCaller.Interleaving
         var machine = try Machine.makeMachine()
         var states = 1
         while states < 20, let next = try machine.steps().first(where: { $0.machine.snapshot != machine.snapshot }) {

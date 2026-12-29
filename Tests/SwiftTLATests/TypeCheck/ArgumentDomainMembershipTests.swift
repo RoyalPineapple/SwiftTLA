@@ -40,7 +40,7 @@ struct ArgumentDomainMembershipTests {
 
     @Test("a record argument inside its domain is sent and one outside it is refused")
     func sendsOnlyMembers() throws {
-        var machine = try Model.Subject.makeMachine(configuration: .init(limit: 3))
+        var machine = try Model.makeMachine(configuration: .init(limit: 3))
         #expect(try machine.isEnabled(.complete(report: .init(attempt: 1, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 0, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 4, verdict: .rejected))))
@@ -56,7 +56,7 @@ struct ArgumentDomainMembershipTests {
     @Test("enumeration and direct dispatch agree on every record alternative of a small range")
     func enumeratesRecordAlternatives() throws {
         typealias Alternatives = RecordAlternativesOverConfiguredRange
-        let initial = try Alternatives.Subject.makeMachine(configuration: .init(limit: 3))
+        let initial = try Alternatives.makeMachine(configuration: .init(limit: 3))
         let expected = Set((1...3).flatMap { attempt -> [Alternatives.Action] in
             [
                 .complete(report: .init(attempt: attempt, verdict: .accepted)),
@@ -133,7 +133,7 @@ struct ArgumentDomainMembershipTests {
     func offersValuesOnceInFormalOrder() throws {
         typealias Unordered = UnorderedArgumentDomains
         let sizes: Set<Int> = [9, 1, 4, 7, 2]
-        let machine = try Unordered.Subject.makeMachine(configuration: .init(sizes: sizes))
+        let machine = try _CheckedSubject<Unordered>.makeMachine(configuration: .init(sizes: sizes))
         let candidates = try machine.actionCandidates()
         let repeated = candidates.compactMap { action -> Int? in
             if case .repeated(let value) = action { value } else { nil }
@@ -155,7 +155,7 @@ struct ArgumentDomainMembershipTests {
         #expect(picked == picked.sorted { $0.tlaValue < $1.tlaValue })
         // A set built again lists its members in another order; the machine's order does not follow it.
         for _ in 0..<8 {
-            let again = try Unordered.Subject.makeMachine(configuration: .init(sizes: Set(sizes.shuffled())))
+            let again = try _CheckedSubject<Unordered>.makeMachine(configuration: .init(sizes: Set(sizes.shuffled())))
             #expect(try again.actionCandidates() == candidates)
         }
         // A value outside the domain is refused, one inside it is taken.

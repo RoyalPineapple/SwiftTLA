@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 struct NestedCacheTests {
-    private typealias Machine = ThreeLevels.Subject
+    private typealias Machine = ThreeLevels.Interleaving
     private typealias Edge = LinkedOwnershipEvidenceTests.Edge
 
     private func projectedEdges(_ graph: ReachabilityGraph<Machine>, using plan: LinkedSearch) throws -> Set<Edge> {

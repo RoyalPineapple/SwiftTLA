@@ -4,7 +4,7 @@ import UpstreamParity
 
 struct FairProgressMatrixTests {
     private typealias Model = FairProgressMatrix
-    private typealias Machine = Model.Subject
+    private typealias Machine = Model
 
     private enum Verdict {
         case safetyViolation, unfairStutterAllowed, reachesEnd, noFairRun

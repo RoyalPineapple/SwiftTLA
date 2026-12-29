@@ -61,7 +61,7 @@ enum CollectionFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = CollectionIdentity
-                let starts = try Model.Subject.initialMachines()
+                let starts = try Model.initialMachines()
                 precondition(starts.map(\.cursor).sorted() == [1, 3])
                 var directSet: Swift.Set<Int> = [1, 4]
                 var directArray: [Int] = [2, 2]
@@ -78,7 +78,7 @@ enum CollectionFieldIdentityFixtures {
                     let insertion = Model(members: [1, 4], values: [2, 2, cursor + 1], cursor: cursor + 1, spare: 1,
                         observed: 1, maximum: Int.max, ready: false)
                     let expected: [Model.Action: Model] = [.removeMember: removal, .appendValue: insertion]
-                    var destinations: [Model.Action: [Model.Subject.Identity]] = [:]
+                    var destinations: [Model.Action: [Model.Identity]] = [:]
                     for label in expected.keys {
                         destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }

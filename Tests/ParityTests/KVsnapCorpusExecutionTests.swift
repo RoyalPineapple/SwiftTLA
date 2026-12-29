@@ -76,7 +76,7 @@ struct KVsnapCorpusExecutionTests {
         let writeKeys = try #require(TLAStateProjection.Token(validating: "write_keys"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         enum StartError: Error { case noWriterOfFirstKey(Model.Transaction) }
-        func start(_ transaction: Model.Transaction, from machine: Model.Subject) throws -> Model.Subject {
+        func start(_ transaction: Model.Transaction, from machine: Model) throws -> Model {
             let starts = try machine.successors().filter { $0.action == .start(process: transaction) }
             let selected = try starts.first { successor in
                 let projection = try successor.machine.formalProjection(of: successor.machine.snapshot)
@@ -87,7 +87,7 @@ struct KVsnapCorpusExecutionTests {
             return selected.machine
         }
 
-        var machine = try start(.t1, from: Model.Subject.makeMachine())
+        var machine = try start(.t1, from: Model.makeMachine())
         machine = try start(.t2, from: machine)
         for transaction in [Model.Transaction.t1, .t2] {
             try machine.step(.read(process: transaction))

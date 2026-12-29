@@ -9,7 +9,7 @@ import Testing
 struct OutputsOnlyParentTests {
     @Test("An owned member's output becomes the model's own output in the same turn: three states")
     func ownedCheck() throws {
-        let report = try CheckRequest<OwnedAnnouncer.Subject>("owned announcer", checking: [], deadlock: nil)
+        let report = try CheckRequest<OwnedAnnouncer.Interleaving>("owned announcer", checking: [], deadlock: nil)
             .checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish:\n\(report)")
@@ -21,7 +21,7 @@ struct OutputsOnlyParentTests {
 
     @Test("A linked member's output becomes the model's own output when the model takes it: five states")
     func linkedCheck() throws {
-        let report = try CheckRequest<LinkedAnnouncer.Subject>("linked announcer", checking: [], deadlock: nil)
+        let report = try CheckRequest<LinkedAnnouncer.Interleaving>("linked announcer", checking: [], deadlock: nil)
             .checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish:\n\(report)")
@@ -33,8 +33,8 @@ struct OutputsOnlyParentTests {
 
     @Test("The actor hands the model's own output to the application, once")
     func ownedActor() async throws {
-        let said = Locked<[OwnedAnnouncer.Subject.Output]>([])
-        let actor = try await OwnedAnnouncer.Subject.Actor { output, _, _ in said.withLock { $0.append(output) } }
+        let said = Locked<[OwnedAnnouncer.Interleaving.Output]>([])
+        let actor = try await OwnedAnnouncer.Interleaving.Actor { output, _, _ in said.withLock { $0.append(output) } }
         try await actor.settle()
         #expect(said.withLock { $0 } == [.announced])
         #expect(try await actor.model.arrival.moves == 2)
@@ -42,8 +42,8 @@ struct OutputsOnlyParentTests {
 
     @Test("The actor takes the linked member's output later and hands the announcement on, once")
     func linkedActor() async throws {
-        let said = Locked<[LinkedAnnouncer.Subject.Output]>([])
-        let actor = try await LinkedAnnouncer.Subject.Actor { output, _, _ in said.withLock { $0.append(output) } }
+        let said = Locked<[LinkedAnnouncer.Interleaving.Output]>([])
+        let actor = try await LinkedAnnouncer.Interleaving.Actor { output, _, _ in said.withLock { $0.append(output) } }
         try await actor.settle()
         #expect(said.withLock { $0 } == [.announced])
         #expect(try await actor.model.$arrival.member.moves == 2)

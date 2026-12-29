@@ -48,7 +48,7 @@ enum CompileAssumptionFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = AssumptionInsertionModel
-                let starts = try Model.Subject.initialMachines()
+                let starts = try Model.initialMachines()
                 precondition(starts.count == 1)
                 let start = starts[0]
                 let before = start.snapshot
@@ -63,7 +63,7 @@ enum CompileAssumptionFixtures {
                 print("host", ordinaryInts.sorted(), ordinaryFlags.contains(true))
 
                 let successful: [Model.Action] = [.ordered, .reordered, .flag]
-                var arrivals: [Model.Action: [Model.Subject.Identity]] = [:]
+                var arrivals: [Model.Action: [Model.Identity]] = [:]
                 for action in successful {
                     arrivals[action] = try start.successors(for: action).map(\.snapshot)
                 }

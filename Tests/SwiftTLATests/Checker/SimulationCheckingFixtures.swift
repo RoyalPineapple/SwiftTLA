@@ -57,7 +57,7 @@ struct LaterTraceSafetySimulationModel {
 }
 
 extension LaterTraceSafetySimulationModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("sampled", checking: [.NonNegative], deadlock: nil, checkingMode: .simulation(traces: 2, maximumDepth: 2))]
     }
 }
@@ -85,7 +85,7 @@ struct SampledTemporalViolationModel {
 }
 
 extension SampledTemporalViolationModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("sampled", checking: [.EventuallyThree], expectingViolations: [.EventuallyThree], deadlock: nil,
               checkingMode: .simulation(traces: 1, maximumDepth: 2))]
     }
@@ -104,7 +104,7 @@ struct SampledTemporalNonproofModel {
 }
 
 extension SampledTemporalNonproofModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("sampled", checking: [.EventuallyZero], deadlock: nil, checkingMode: .simulation(traces: 1, maximumDepth: 1))]
     }
 }
@@ -128,7 +128,7 @@ struct SampledFairTemporalModel {
 }
 
 extension SampledFairTemporalModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("sampled", checking: [.EventuallyOne], deadlock: nil, checkingMode: .simulation(traces: 1, maximumDepth: 1))]
     }
 }
@@ -146,7 +146,7 @@ struct SampledFairTemporalViolationModel {
 }
 
 extension SampledFairTemporalViolationModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("sampled", checking: [.EventuallyTwo], expectingViolations: [.EventuallyTwo], deadlock: nil,
               checkingMode: .simulation(traces: 1, maximumDepth: 1))]
     }

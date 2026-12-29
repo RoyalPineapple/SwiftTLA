@@ -32,7 +32,7 @@ private func show(_ name: String, _ report: CheckReport) {
 }
 
 @Test func chapterOneRuntime() throws {
-    var deli = try Deli.Subject.makeMachine()
+    var deli = try Deli.makeMachine()
     do {
         try deli.send(.serve)
         Issue.record("Served an empty line")

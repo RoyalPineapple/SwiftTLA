@@ -9,13 +9,13 @@ struct DictionaryConfigurationTests {
     @Test("The package's formal dictionary representation preserves all starts and the preferred start")
     func preferredFormalDictionaryStart() throws {
         typealias Model = PreferredFormalDictionarySurface
-        let starts = try Model.Subject.initialMachines()
+        let starts = try Model.initialMachines()
         let initialFlags: Model.Flags = [0: true, 2: false]
         #expect(starts.count == 2)
         #expect(Set(starts.map(\.value)) == [1, 2])
         #expect(starts.allSatisfy { $0.flags == initialFlags })
 
-        var preferred = try Model.Subject.makeMachine()
+        var preferred = try Model.makeMachine()
         #expect(preferred == Model.initial)
         try preferred.send(.copyFlag)
         let copied: Model.Flags = preferred.flags

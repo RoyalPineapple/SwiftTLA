@@ -11,7 +11,7 @@ struct RequestPolicyTests {
         var filters: Bool { self == .both || self == .admission }
     }
 
-    private typealias Machine = PendingSettlement.Subject
+    private typealias Machine = PendingSettlement.Interleaving
 
     // A directed request has already been offered a slot. Stop the regular
     // input visitor at that physical attempt and call the generated receiving

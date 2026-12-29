@@ -80,7 +80,7 @@ enum NestedFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = NestedIdentity
-                let starts = try Model.Subject.initialMachines()
+                let starts = try Model.initialMachines()
                 precondition(starts.map(\.y).sorted() == [2, 5])
                 for entry in starts {
                     let y = entry.y
@@ -99,7 +99,7 @@ enum NestedFieldIdentityFixtures {
                     let expected: [Model.Action: Model] = [
                         .combine: arithmetic, .compare: comparisons, .lazy: lazyBooleans
                     ]
-                    var destinations: [Model.Action: [Model.Subject.Identity]] = [:]
+                    var destinations: [Model.Action: [Model.Identity]] = [:]
                     for label in expected.keys {
                         destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }

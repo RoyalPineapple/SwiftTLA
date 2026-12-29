@@ -6,8 +6,8 @@ struct LinkedOperationAvailabilityTests {
     @Test func compositeExposesOnlyItsPublicDoorActions() throws {
         let link = try #require(ThreeLevels._SwiftTLASystem._links.first { $0.role == "relay" })
         #expect(link.operations == ["begin"])
-        #expect(CountRelay.Subject._inputNames == ["begin": "begin"])
-        #expect(SystemLink._operations(CountRelay.Subject.self, direct: ["counted"], forwarding: []) == nil)
+        #expect(CountRelay.Interleaving._inputNames == ["begin": "begin"])
+        #expect(SystemLink._operations(CountRelay.Interleaving.self, direct: ["counted"], forwarding: []) == nil)
     }
 
     @Test func unusedServiceHasAKnownEmptyInputScope() throws {

@@ -11,7 +11,7 @@ struct StructSequenceInputTests {
         typealias Model = SortedSequenceInput
         let configuration = Model.Configuration(alphabet: [1, 3])
         let expected: Set<[Int]> = [[1, 1], [1, 3], [3, 3]]
-        let starts = try Model.Subject.initialMachines(configuration: configuration)
+        let starts = try Model.initialMachines(configuration: configuration)
         #expect(starts.count == expected.count)
         #expect(Set(starts.map { $0.row }) == expected)
         #expect(Array.allSorted(of: [3, 1, 3], counts: [2]) == expected)
@@ -24,7 +24,7 @@ struct StructSequenceInputTests {
             #expect(try start.violatedInvariants(atLevel: 1).isEmpty)
         }
 
-        let scenario = CheckRequest<Model.Subject>("Sorted", configuration: configuration, checking: [.Prefix])
+        let scenario = CheckRequest<Model>("Sorted", configuration: configuration, checking: [.Prefix])
         let rendered = try checkedScenario(scenario, in: "StructSequenceInputFixtures.swift")
         let source = rendered.tlaBundle.tla
         #expect(rendered.checkNames == ["Prefix"])
@@ -37,16 +37,16 @@ struct StructSequenceInputTests {
         typealias Model = UnboundedSequenceInput
         let configuration = Model.Configuration(alphabet: [1, 3])
         let row = [1, 3, 1, 3, 1]
-        var machine = try Model.Subject.makeMachine(.init(alphabet: configuration.alphabet, row: row), configuration: configuration)
+        var machine = try Model.makeMachine(.init(alphabet: configuration.alphabet, row: row), configuration: configuration)
         try machine.send(.keep)
         #expect(machine.row == row)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try Model.Subject.makeMachine(.init(alphabet: configuration.alphabet, row: [2]), configuration: configuration)
+            try Model.makeMachine(.init(alphabet: configuration.alphabet, row: [2]), configuration: configuration)
         }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
-            try Model.Subject.initialMachines(configuration: configuration)
+            try Model.initialMachines(configuration: configuration)
         }
-        let request = CheckRequest<Model.Subject>("unbounded", configuration: configuration, checking: [])
+        let request = CheckRequest<Model>("unbounded", configuration: configuration, checking: [])
         let settings = try #require(try request.externalRunParameters())
         let source = try String(contentsOf: testSourceFile("StructSequenceInputFixtures.swift"), encoding: .utf8)
         let checked = try checkedModel(source: source, declaration: "UnboundedSequenceInput")

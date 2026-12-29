@@ -5,7 +5,7 @@ import Testing
 /// The model supplies the answers for every ordering of each graph's arrivals and checks the verdict
 /// against an independent enumeration of paths.
 struct CheckerSelfCheckTests {
-    private typealias Machine = CheckerSelfCheck.Subject
+    private typealias Machine = CheckerSelfCheck.Interleaving
 
     private static let termination: Set<Machine.Property> = [
         .answers, .checker(.explore(.exploration(.terminates)))

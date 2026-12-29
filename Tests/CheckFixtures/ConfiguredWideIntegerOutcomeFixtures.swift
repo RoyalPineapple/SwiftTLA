@@ -24,8 +24,8 @@ struct ConfiguredWideIntegerSuccessModel {
 
 extension ConfiguredWideIntegerSuccessModel {
     /// `wideSend` checks only the public send of `add`.
-    static func scenarios() throws -> [CheckRequest<Subject>] {
-        let add = Subject.Expect(sending: .add, from: .init(small: 0, maximum: 0, committed: false),
+    static func scenarios() throws -> [CheckRequest<Self>] {
+        let add = Self.Expect(sending: .add, from: .init(small: 0, maximum: 0, committed: false),
             toProduce: .init(small: 2_147_483_648, maximum: Int.max, committed: true))
         return [.init("wideSend", checking: [], interactions: .init([add]))]
     }
@@ -71,8 +71,8 @@ struct ConfiguredWideIntegerParameterModel {
 }
 
 extension ConfiguredWideIntegerParameterModel {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
-        [.init("Boundary", configuration: .init(increment: 2, ceiling: Int.max), checking: Set(Subject.Property.allCases))]
+    static func scenarios() throws -> [CheckRequest<Self>] {
+        [.init("Boundary", configuration: .init(increment: 2, ceiling: Int.max), checking: Set(Self.Property.allCases))]
     }
 }
 

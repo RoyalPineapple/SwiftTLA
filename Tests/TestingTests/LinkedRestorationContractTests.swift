@@ -5,7 +5,7 @@ import Testing
 struct LinkedRestorationContractTests {
     @Test func generatedLeafAndCompositeHaveCompiledSwiftIdentities() throws {
         let leaf = try #require(FiniteChime._compiledSwiftDigest)
-        let composite = try #require(CountRelay.Subject._compiledSwiftDigest)
+        let composite = try #require(CountRelay.Interleaving._compiledSwiftDigest)
         for digest in [leaf, composite] {
             #expect(digest.utf8.count == 64)
             #expect(digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) || (65...70).contains($0) })

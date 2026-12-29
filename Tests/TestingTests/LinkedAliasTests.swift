@@ -42,7 +42,7 @@ struct LinkedAliasTests {
         let report = try await #check(DirectAliasOwner.self)
         #expect(report.claims["noDoubleAllocation"] == .held)
         #expect(report.claims["completed"] == .reached)
-        #expect(DirectAliasOwner.Subject.capacities == [1, 1])
+        #expect(DirectAliasOwner.Interleaving.capacities == [1, 1])
         let witness = try #require(report.witnesses["completed"])
         let turns = witness.steps.compactMap(\.turn)
         try checkPhysicalTurns(turns, path: ["buyer"])
@@ -53,9 +53,9 @@ struct LinkedAliasTests {
         #expect(addresses.map { $0.hops.map(\.role) } == [["buyer"], ["buyer"]])
         #expect(addresses.map { $0.hops.map(\.requirement) } == [["secondary"], ["primary"]])
 
-        let machine = try DirectAliasOwner.Subject.makeMachine()
-        let property = try #require(DirectAliasOwner.Subject.Property.allCases.firstIndex {
-            DirectAliasOwner.Subject.formalPropertyNames[$0] == "completed"
+        let machine = try DirectAliasOwner.Interleaving.makeMachine()
+        let property = try #require(DirectAliasOwner.Interleaving.Property.allCases.firstIndex {
+            DirectAliasOwner.Interleaving.formalPropertyNames[$0] == "completed"
         })
         try machine.verify(turns, property: property)
         var tampered = turns
@@ -73,8 +73,8 @@ struct LinkedAliasTests {
         let report = try await #check(ForwardedAliasOwner.self)
         #expect(report.claims["noDoubleAllocation"] == .held)
         #expect(report.claims["completed"] == .reached)
-        #expect(ForwardedAliasOwner.Subject.capacities == [1, 1])
-        #expect(AliasForwarder.Subject.capacities.isEmpty)
+        #expect(ForwardedAliasOwner.Interleaving.capacities == [1, 1])
+        #expect(AliasForwarder.Interleaving.capacities.isEmpty)
         let witness = try #require(report.witnesses["completed"])
         let turns = witness.steps.compactMap(\.turn)
         try checkPhysicalTurns(turns, path: ["shop", "buyer"])
@@ -84,9 +84,9 @@ struct LinkedAliasTests {
         #expect(addresses.map(\.operation) == ["Reserve", "Reserve"])
         #expect(addresses.map { $0.hops.map(\.role) } == [["shop", "buyer"], ["shop", "buyer"]])
         #expect(addresses.map { $0.hops.map(\.requirement) } == [["secondary", "secondary"], ["primary", "primary"]])
-        let machine = try ForwardedAliasOwner.Subject.makeMachine()
-        let property = try #require(ForwardedAliasOwner.Subject.Property.allCases.firstIndex {
-            ForwardedAliasOwner.Subject.formalPropertyNames[$0] == "completed"
+        let machine = try ForwardedAliasOwner.Interleaving.makeMachine()
+        let property = try #require(ForwardedAliasOwner.Interleaving.Property.allCases.firstIndex {
+            ForwardedAliasOwner.Interleaving.formalPropertyNames[$0] == "completed"
         })
         try machine.verify(turns, property: property)
         let index = try #require(turns.firstIndex { $0.events.delivered.first?.sender == "inventory" })

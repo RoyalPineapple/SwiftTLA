@@ -5,7 +5,7 @@ import Testing
 /// The model of breadth-first exploration control keeps its invariants in every reachable state.
 struct ExplorationControlModelTests {
     private typealias Control = SwiftTLAEngineModels.ExplorationControl
-    private typealias Driver = ExplorationControlSelfCheck.Subject
+    private typealias Driver = ExplorationControlSelfCheck.Interleaving
 
     @Test("Every reachable control state keeps the model's invariants", arguments: [1, 2, 3, 5])
     func everyReachableControlStateKeepsTheInvariants(budget: Int) throws {
@@ -41,7 +41,7 @@ struct ExplorationControlModelTests {
     @Test("An evaluation failure cannot leave a probe or source active")
     func rejectsOpenFault() throws {
         let configuration = Control.Configuration(budget: 1)
-        let machine = try Control.Subject.makeMachine(configuration: configuration)
+        let machine = try _CheckedSubject<Control>.makeMachine(configuration: configuration)
         let changed = machine.replacing(outcome: .evaluationFailure)
         #expect(try changed.violatedInvariants(checking: [.failureClosesTheSearch], atLevel: 1) == [.failureClosesTheSearch])
     }
@@ -49,7 +49,7 @@ struct ExplorationControlModelTests {
     @Test("termination rejects a stalled expansion even when deadlock checking is disabled")
     func rejectsStalledExpansion() throws {
         let configuration = Control.Configuration(budget: 2)
-        let initial = try Control.Subject.makeMachine(configuration: configuration)
+        let initial = try _CheckedSubject<Control>.makeMachine(configuration: configuration)
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
         let stalled = initial.replacing(phase: .expanding, discovered: 1, head: 2, layerEnd: 1)
         let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())
@@ -63,7 +63,7 @@ struct ExplorationControlModelTests {
     @Test("The control claims reject a premature state-limit result and a source outside its active layer")
     func rejectsFalseBudgetAndLayerEvidence() throws {
         let configuration = Control.Configuration(budget: 2)
-        var machine = try Control.Subject.makeMachine(configuration: configuration)
+        var machine = try _CheckedSubject<Control>.makeMachine(configuration: configuration)
         try machine.step(.admitInitial)
         let budget = machine.replacing(phase: .done, outcome: .stateLimit)
         #expect(try budget.violatedInvariants(checking: [.stateLimitRequiresFullBudget], atLevel: 1) == [.stateLimitRequiresFullBudget])

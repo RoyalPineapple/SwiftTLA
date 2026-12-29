@@ -12,7 +12,7 @@ struct PublicRouteTests {
 
     @Test("Named calls, typed dispatch, live inputs and both graph requests agree through refusal")
     func ownedHandlerRoute() async throws {
-        typealias Machine = HandledDoorbell.Subject
+        typealias Machine = HandledDoorbell.Interleaving
         var named = HandledDoorbell()
         var generic = HandledDoorbell()
         let root = try Machine.makeMachine()

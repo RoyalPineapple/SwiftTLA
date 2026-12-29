@@ -6,7 +6,7 @@ struct StructActionConstraintTests {
     @Test("The before and after states filter checking edges while public send can still execute them")
     func filtersOnlyChecking() throws {
         typealias Model = StructTransitionCounter
-        let initial = try Model.Subject.makeMachine()
+        let initial = try Model.makeMachine()
         var application = initial
         try application.send(.advance)
         try application.send(.stay)
@@ -19,7 +19,7 @@ struct StructActionConstraintTests {
         #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.advance])
         #expect(graph.deadlockedStates.isEmpty)
 
-        let bundle = try CheckedTurn(machine: Model.Subject.self, in: "StructActionConstraintFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: Model.self, in: "StructActionConstraintFixtures.swift").bundle
         #expect(bundle.tla.contains("permits == LET advanced == count' = count + 1 IN advanced /\\ flipped /= flipped' /\\ count' < 2"))
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT permits"))
     }
@@ -27,9 +27,9 @@ struct StructActionConstraintTests {
     @Test("Several action constraints all limit the search, and the report names each by its method or @TLAName")
     func namesEachConstraint() throws {
         typealias Model = TwoActionConstraints
-        #expect(Model.Subject.actionConstraintNames == ["belowThree", "Steady"])
-        #expect(Model.Subject.stateConstraintNames == ["belowFour"])
-        let initial = try Model.Subject.makeMachine()
+        #expect(Model.actionConstraintNames == ["belowThree", "Steady"])
+        #expect(Model.stateConstraintNames == ["belowFour"])
+        let initial = try Model.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 8,
             checking: .init(properties: [], checkDeadlock: false))
         // `belowThree` stops the step to three; `Steady` stops the jump by two.
@@ -41,7 +41,7 @@ struct StructActionConstraintTests {
         try application.send(.step)
         #expect(application.count == 3)
 
-        let report = try CheckRequest<Model.Subject>("all", checking: [], deadlock: nil)
+        let report = try CheckRequest<Model>("all", checking: [], deadlock: nil)
             .checkReport(maximumStates: 8)
         #expect(report.coverage.context.actionConstraintNames == ["belowThree", "Steady"])
         #expect(report.description.contains("action constraint belowThree, Steady"))

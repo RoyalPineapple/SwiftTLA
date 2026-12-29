@@ -6,8 +6,8 @@ import SwiftTLAMacros
 import Testing
 
 struct NestedChangedBehaviorTests {
-    private typealias Machine = ConfiguredBoundaryRoot.Subject
-    private typealias Relay = ConfiguredBoundaryRelay.Subject
+    private typealias Machine = ConfiguredBoundaryRoot.Interleaving
+    private typealias Relay = ConfiguredBoundaryRelay.Interleaving
 
     /// The enclosing executable and its configuration are identical in all runs.
     /// Install a separately generated initial leaf with a new configuration at the

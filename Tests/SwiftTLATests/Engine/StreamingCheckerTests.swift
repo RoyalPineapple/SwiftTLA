@@ -3,8 +3,8 @@ import Testing
 
 struct StreamingCheckerTests {
     private func started(violations: Bool = false, goals: Bool = false, shorter: Bool = false,
-                         graph: Bool = false) throws -> Checker.Subject {
-        var checker = try Checker.Subject.makeMachine(configuration: .init(
+                         graph: Bool = false) throws -> Checker.Interleaving {
+        var checker = try Checker.Interleaving.makeMachine(configuration: .init(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: shorter,
             stopOnViolation: violations, stopOnReachability: goals, retainGraph: graph, temporalClaims: 0))
         let questions = try checker.send(.start)
@@ -13,8 +13,8 @@ struct StreamingCheckerTests {
     }
 
     /// The initial state answers the constraint and claims before identity.
-    private func initial(_ checker: inout Checker.Subject, goal: Bool = false, broken: Bool = false) throws
-        -> [Checker.Subject.Output] {
+    private func initial(_ checker: inout Checker.Interleaving, goal: Bool = false, broken: Bool = false) throws
+        -> [Checker.Interleaving.Output] {
         let boundary = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
         #expect(boundary == [.checkConstraint])
         let claims = try checker.send(.constraint(holds: true))
@@ -24,7 +24,7 @@ struct StreamingCheckerTests {
         return try checker.send(.safety(broken: .init(members: [broken])))
     }
 
-    private func admitStart(_ checker: inout Checker.Subject) throws {
+    private func admitStart(_ checker: inout Checker.Interleaving) throws {
         let lookup = try initial(&checker)
         #expect(lookup == [.lookUpIdentity])
         let admission = try checker.send(.identity(seen: 0, moved: false))
@@ -90,9 +90,9 @@ struct StreamingCheckerTests {
         let configuration = Checker.Configuration(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: true, stopOnReachability: false, retainGraph: false, temporalClaims: 0)
-        var machine = try Checker.Subject.makeMachine(configuration: configuration)
+        var machine = try Checker.Interleaving.makeMachine(configuration: configuration)
         var held = CheckerRun(configuration: configuration)
-        func compare(_ input: Checker.Subject.Action, _ reply: Checker.StepInput) throws {
+        func compare(_ input: Checker.Interleaving.Action, _ reply: Checker.StepInput) throws {
             let expected = try machine.sendTakingOnlyOutcome(input)
             let actual = try held.send(reply)
             #expect(actual == expected)
@@ -118,7 +118,7 @@ struct StreamingCheckerTests {
         #expect(reached == [.found(number: 1), .finished(outcome: .reachability)])
     }
 
-    private func probingShorterStop() throws -> Checker.Subject {
+    private func probingShorterStop() throws -> Checker.Interleaving {
         var checker = try started(violations: true, shorter: true)
         for _ in 0..<3 { try admitStart(&checker) }
         let expand = try checker.send(.initialsDone)
@@ -190,7 +190,7 @@ struct StreamingCheckerTests {
 
     @Test("The checker replays a violation before asking for the next temporal claim")
     func temporalClaimOrder() throws {
-        var checker = try Checker.Subject.makeMachine(configuration: .init(
+        var checker = try Checker.Interleaving.makeMachine(configuration: .init(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 2))
         _ = try checker.send(.start)

@@ -41,7 +41,7 @@ struct EscapedStateNamesModel {
 }
 
 extension EscapedStateNamesModel {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [.init("one", label: "One", configuration: .init(switch: 1), checking: [.`defer`])]
     }
 }

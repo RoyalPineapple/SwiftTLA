@@ -126,8 +126,8 @@ struct SettleCheckTests {
 
     @Test("A member that waits with a turn that changes nothing keeps no one busy: its holder takes its input")
     func heldWaiterTakesInput() throws {
-        var machine = try WaiterHost.Subject.makeMachine()
-        guard case .settles = try WaiterHost.Subject._checkSettling(from: [machine], maximumStates: 100)
+        var machine = try WaiterHost.Interleaving.makeMachine()
+        guard case .settles = try WaiterHost.Interleaving._checkSettling(from: [machine], maximumStates: 100)
         else { Issue.record("WaiterHost did not settle"); return }
         try machine.send(.poke)  // Throws when the waiting member keeps the holder busy.
     }
@@ -136,9 +136,9 @@ struct SettleCheckTests {
     func copiesAddedByInput() throws {
         var pools = MemberIDPools()
         pools.sizes[ObjectIdentifier(CopyTicker.self)] = 2
-        let room = try TickerRoom.Subject.makeMachine()
+        let room = try TickerRoom.Interleaving.makeMachine()
         let verdict = try MemberIDPools.$current.withValue(pools) {
-            try TickerRoom.Subject._checkSettling(from: [room], maximumStates: 5_000)
+            try TickerRoom.Interleaving._checkSettling(from: [room], maximumStates: 5_000)
         }
         if case .runsForever = verdict { Issue.record("The ticker copies were judged to run for ever") }
         var app = room
@@ -161,9 +161,9 @@ struct SettleCheckTests {
 
     @Test("A random pick that is no step is not taken: the run picks among the steps, so the input waits")
     func pickAmongSteps() async throws {
-        let start = try MixedOnceGate.Subject.makeMachine()
+        let start = try MixedOnceGate.Interleaving.makeMachine()
         for _ in 0..<40 {
-            let actor = try await MixedOnceGate.Subject.Actor(machine: start, handler: nil)
+            let actor = try await MixedOnceGate.Interleaving.Actor(machine: start, handler: nil)
             try await actor.send(.poke)
             #expect(try await !actor.model.early)
         }
@@ -171,8 +171,8 @@ struct SettleCheckTests {
 
     @Test("A turn taken in place that changes nothing is not taken for ever: the run stops, as the check says")
     func inPlaceWaitStops() throws {
-        var machine = try GatedHost.Subject.makeMachine()
-        guard case .settles = try GatedHost.Subject._checkSettling(from: [machine], maximumStates: 100)
+        var machine = try GatedHost.Interleaving.makeMachine()
+        guard case .settles = try GatedHost.Interleaving._checkSettling(from: [machine], maximumStates: 100)
         else { Issue.record("GatedHost did not settle"); return }
         try machine.send(.poke)
     }
@@ -181,15 +181,15 @@ struct SettleCheckTests {
     func longQuietStretch() throws {
         var waiter = try SlowWaiter.makeMachine()
         #expect(throws: Never.self) { try waiter.send(.arm) }
-        var host = try SlowHost.Subject.makeMachine()
+        var host = try SlowHost.Interleaving.makeMachine()
         #expect(throws: Never.self) { try host.send(.poke) }
     }
 
     @Test("A member turn that can only write back what it holds keeps its holder from no input")
     func stutteringMemberLeavesHolderFree() throws {
-        let graph = try ReachabilityGraph(initialMachines: RePokeHost.Subject.initialMachines(), maximumStates: 64)
+        let graph = try ReachabilityGraph(initialMachines: RePokeHost.Interleaving.initialMachines(), maximumStates: 64)
         #expect(!graph.safetyViolations.isEmpty)
-        var machine = try RePokeHost.Subject.makeMachine()
+        var machine = try RePokeHost.Interleaving.makeMachine()
         try machine.send(.poke)
         // The member settles at 3, so the second poke is taken, as the check allows.
         try machine.send(.poke)
@@ -197,11 +197,11 @@ struct SettleCheckTests {
 
     @Test("A member that keeps writing the same value into an array is quiet, so its holder takes each input")
     func arrayStutterRests() throws {
-        let start = try ArrayStutterHost.Subject.makeMachine()
-        guard case .settles = try ArrayStutterHost.Subject._checkSettling(from: [start], maximumStates: 64)
+        let start = try ArrayStutterHost.Interleaving.makeMachine()
+        guard case .settles = try ArrayStutterHost.Interleaving._checkSettling(from: [start], maximumStates: 64)
         else { Issue.record("ArrayStutterHost was not found to settle"); return }
         // The turn runs in place and counts as a step until the guard, whose quiet test compares the state.
-        var machine = try ArrayStutterHost.Subject.makeMachine()
+        var machine = try ArrayStutterHost.Interleaving.makeMachine()
         try machine.send(.poke)
         try machine.send(.poke)
         #expect(try machine._liveState.pokes == 2)
@@ -212,11 +212,11 @@ struct SettleCheckTests {
     func sameValueWrites() throws {
         var counter = try CappedCounter.makeMachine()
         try counter.send(.arm)
-        var host = try CappedHost.Subject.makeMachine()
+        var host = try CappedHost.Interleaving.makeMachine()
         try host.send(.poke)
-        var collector = try CollectorHost.Subject.makeMachine()
+        var collector = try CollectorHost.Interleaving.makeMachine()
         try collector.send(.poke)
-        guard case .settles = try CappedHost.Subject._checkSettling(from: [try CappedHost.Subject.makeMachine()],
+        guard case .settles = try CappedHost.Interleaving._checkSettling(from: [try CappedHost.Interleaving.makeMachine()],
                                                                    maximumStates: 40_000)
         else { Issue.record("CappedHost did not settle"); return }
     }

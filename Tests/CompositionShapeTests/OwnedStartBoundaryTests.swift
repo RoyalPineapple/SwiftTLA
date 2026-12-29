@@ -4,7 +4,7 @@ import Testing
 /// A manual specification with no declaration of network ownership. Before
 /// the cut, this started a second implementation by enumerating the boxes.
 private protocol ManualRoot: SystemSpecification where Configuration == EmptyModelConfiguration,
-    Action == LampShelf.Subject.Action, Property == LampShelf.Subject.Property, Output == Never,
+    Action == LampShelf.Interleaving.Action, Property == LampShelf.Interleaving.Property, Output == Never,
     SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
 
 private extension ManualRoot {
@@ -12,7 +12,7 @@ private extension ManualRoot {
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
     static var name: String { "MissingOwnedStart" }
     static var members: [SystemMember<Self>] {
-        [SystemMember(LampShelf.Subject.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]
+        [SystemMember(LampShelf.Interleaving.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
     static var _links: [SystemLink] { [] }
     static var _outputSites: [SystemOutputSite<Self>] { [] }
@@ -82,14 +82,14 @@ struct OwnedStartBoundaryTests {
     }
 
     @Test func generatedLayouts() throws {
-        let nested = try #require(try LampRoom.Subject.initialMachines().first)
-        let copies = try #require(try WO_OC_NNN.Subject.initialMachines(copies: ["p.ms": 0]).first)
+        let nested = try #require(try LampRoom.Interleaving.initialMachines().first)
+        let copies = try #require(try WO_OC_NNN.Interleaving.initialMachines(copies: ["p.ms": 0]).first)
         #expect(nested.snapshot.owned != nil)
         #expect(copies.snapshot.owned != nil)
 
-        let network = try #require(try T_L1_NNN.Subject.initialMachines().first)
-        let shell = try #require(try WO_L1_NNN.Subject.initialMachines().first)
-        let family = try #require(try WO_LC_NNN.Subject.initialMachines(copies: ["p.ms": 0]).first)
+        let network = try #require(try T_L1_NNN.Interleaving.initialMachines().first)
+        let shell = try #require(try WO_L1_NNN.Interleaving.initialMachines().first)
+        let family = try #require(try WO_LC_NNN.Interleaving.initialMachines(copies: ["p.ms": 0]).first)
         #expect(network.snapshot.owned == nil)
         #expect(shell.snapshot.owned == nil)
         #expect(family.snapshot.owned == nil)

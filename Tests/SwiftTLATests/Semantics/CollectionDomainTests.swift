@@ -23,7 +23,7 @@ struct CollectionDomainTests {
     @Test("The generated action chooses once per distinct subset, even for an array with repeated elements")
     func choices() throws {
         let configuration = Model.Configuration(alphabet: [1, 2], lengths: [0, 2])
-        let machines = try Model.Subject.initialMachines(configuration: configuration)
+        let machines = try Model.initialMachines(configuration: configuration)
         let rows: Set<[Int]> = [[], [1, 1], [1, 2], [2, 1], [2, 2]]
         #expect(machines.count == rows.count)
         #expect(Set(machines.map { $0.row }) == rows)
@@ -107,11 +107,11 @@ struct CollectionDomainTests {
 
     @Test("Empty and invalid length domains retain their distinct meanings")
     func lengthDomains() throws {
-        let empty = try Model.Subject.initialMachines(configuration: .init(alphabet: [], lengths: [0, 1]))
+        let empty = try Model.initialMachines(configuration: .init(alphabet: [], lengths: [0, 1]))
         #expect(empty.map { $0.row } == [[]])
-        #expect(try Model.Subject.initialMachines(configuration: .init(alphabet: [1], lengths: [])).isEmpty)
+        #expect(try Model.initialMachines(configuration: .init(alphabet: [1], lengths: [])).isEmpty)
         do {
-            _ = try Model.Subject.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
+            _ = try Model.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
             Issue.record("Startup accepted a negative sequence length")
         } catch let event as InitialEvaluationFailure {
             #expect(event.site == .initializer(0))
@@ -123,7 +123,7 @@ struct CollectionDomainTests {
 
     @Test("Unbounded sequence membership checks each reached row without trying to enumerate Seq")
     func membership() throws {
-        let scenario = CheckRequest<Model.Subject>("membership",
+        let scenario = CheckRequest<Model>("membership",
             configuration: .init(alphabet: [1, 2], lengths: [0, 2]), checking: [.Members])
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.safetyViolations.count == 5)

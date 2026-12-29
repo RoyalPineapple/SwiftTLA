@@ -6,7 +6,7 @@ import Testing
 struct ConfigurationAdmissionTests {
     @Test("The leaf and the actual holder each ask their own fixed getter")
     func configuredOwners() throws {
-        typealias Machine = BoundedAdmissionHolder.Subject
+        typealias Machine = BoundedAdmissionHolder.Interleaving
         for rejected in [0, 3] {
             #expect(throws: ExplorationError.assumptionViolated) {
                 try Machine.initialMachines(configuration: .init(ceiling: rejected))
@@ -21,7 +21,7 @@ struct ConfigurationAdmissionTests {
 
     @Test("An empty start domain does not hide a disjoint member's false setting")
     func zeroProduct() throws {
-        typealias Machine = AdmissionWithEmptyPeer.Subject
+        typealias Machine = AdmissionWithEmptyPeer.Interleaving
         #expect(throws: ExplorationError.assumptionViolated) {
             try Machine.initialMachines(configuration: .init(ids: [], bound: 0))
         }
@@ -36,7 +36,7 @@ struct ConfigurationAdmissionTests {
 
     @Test("A fixed getter needs the real author value even when there are no starts")
     func noGetterReceiver() throws {
-        typealias Machine = AdmissionNeedsOwner.Subject
+        typealias Machine = AdmissionNeedsOwner.Interleaving
         #expect(throws: SystemMachineError.noAssumptionReceiver(model: "AdmissionNeedsOwner", name: "ordered")) {
             try Machine.initialMachines(configuration: .init(ids: []))
         }
@@ -50,7 +50,7 @@ struct ConfigurationAdmissionTests {
 extension ConfigurationAdmissionTests {
     @Test("Network startup checks both declarations, while live startup does not ask a checker question")
     func linkedReceiver() throws {
-        typealias Machine = LinkedAdmissionGate.Subject
+        typealias Machine = LinkedAdmissionGate.Interleaving
         for rejected in [0, 3] {
             #expect(throws: ExplorationError.assumptionViolated) {
                 try Machine.initialMachines(configuration: .init(count: rejected))

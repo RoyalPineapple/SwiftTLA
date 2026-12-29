@@ -179,9 +179,9 @@ struct NativeEnablednessTests {
 }
 
 extension BoundStepEnabledness {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [.init("choicesValidation", label: "Choices", configuration: .init(choices: [1, 2]),
-              checking: Set(Subject.Property.allCases))]
+              checking: Set(Self.Property.allCases))]
     }
 }
 

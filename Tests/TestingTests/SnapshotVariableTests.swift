@@ -32,10 +32,10 @@ struct SnapshotVariableTests {
 
     @Test("A step changes the snapshot exactly when it changes an exported variable")
     func snapshotsHaveNoHiddenState() throws {
-        #expect(try disagreements(FairTallyHolder.Subject.self).isEmpty)
-        #expect(try disagreements(FairChoiceHolder.Subject.self).isEmpty)
-        #expect(try disagreements(AnnouncementListener.Subject.self).isEmpty)
-        #expect(try disagreements(FiniteDoorbell.Subject.self).isEmpty)
-        #expect(try disagreements(LinkedCopiesRoom.Subject.self, copies: ["lamps": 2]).isEmpty)
+        #expect(try disagreements(FairTallyHolder.Interleaving.self).isEmpty)
+        #expect(try disagreements(FairChoiceHolder.Interleaving.self).isEmpty)
+        #expect(try disagreements(AnnouncementListener.Interleaving.self).isEmpty)
+        #expect(try disagreements(FiniteDoorbell.Interleaving.self).isEmpty)
+        #expect(try disagreements(LinkedCopiesRoom.Interleaving.self, copies: ["lamps": 2]).isEmpty)
     }
 }

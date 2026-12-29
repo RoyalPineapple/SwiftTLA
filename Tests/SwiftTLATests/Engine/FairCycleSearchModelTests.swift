@@ -174,7 +174,7 @@ struct FairCycleSearchModelTests {
 
     @Test("without a fair start the holder can stutter forever without receiving an answer")
     func terminationRequiresFairness() throws {
-        typealias Holder = FairCycleSearchSelfCheck.Subject
+        typealias Holder = FairCycleSearchSelfCheck.Interleaving
         let question = FairCycleProblem(edges: [[.init(target: 1, rank: 1, takes: [])]],
                                         strong: [], enabled: [[]], required: [], root: 1)
         let report = try CheckRequest<Holder>("no promise", configuration: question.configuration,
@@ -188,9 +188,9 @@ struct FairCycleSearchModelTests {
         var generator = SeededGenerator(state: 0xC1A1_0001)
         for _ in 0..<40 {
             let problem = FairCycleProblem.random(nodes: 3, conditions: 2, using: &generator)
-            let report = try CheckRequest<FairCycleSearchSelfCheck.Subject>(
+            let report = try CheckRequest<FairCycleSearchSelfCheck.Interleaving>(
                 "fair cycle", configuration: problem.configuration,
-                checking: Set(FairCycleSearchSelfCheck.Subject.Property.allCases), deadlock: nil)
+                checking: Set(FairCycleSearchSelfCheck.Interleaving.Property.allCases), deadlock: nil)
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("\(problem): \(report.description)")

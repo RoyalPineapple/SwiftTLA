@@ -7,7 +7,7 @@ import Testing
 struct LinkedBudgetTests {
     @Test("An interrupted first row installs no partial reduction, and a limit that covers discovery and refinement is enough")
     func partialRow() throws {
-        typealias Machine = WideBudgetOwner.Subject
+        typealias Machine = WideBudgetOwner.Interleaving
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
         let root = try #require(starts.first)
         let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
@@ -39,7 +39,7 @@ struct LinkedBudgetTests {
 
     @Test("The linked plan identifies concrete redirects with or without parent recording")
     func captureDoesNotDetermineRedirects() throws {
-        typealias Machine = WideBudgetOwner.Subject
+        typealias Machine = WideBudgetOwner.Interleaving
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 3, wrongReplyAt: -1))
         let selection = try ClaimSelection<Machine>(model: "WideBudgetOwner", selection: [])
         let request = CheckRequest<Machine>("WideBudgetOwner", checking: selection.checked, deadlock: nil, starts: { _ in starts })
@@ -142,7 +142,7 @@ struct LinkedBudgetTests {
     @Test("The ordinary preparation and warm restoration cover 63, 64, 65 and 81 actual service states",
           arguments: [62, 63, 64, 80])
     func widePreparation(alternatives: Int) throws {
-        typealias Machine = WideBudgetOwner.Subject
+        typealias Machine = WideBudgetOwner.Interleaving
         let starts = try Machine.initialMachines(configuration: .init(alternatives: alternatives, wrongReplyAt: -1))
         try prepared(Machine.self, name: "WideBudgetOwner", starts: starts,
                      expectedStates: alternatives + 1, expectedEdges: alternatives, expectedClasses: 2, reply: .bool(true))
@@ -150,7 +150,7 @@ struct LinkedBudgetTests {
 
     @Test("The two-state dense typed domain has 1,200 edges even though its cutoff used to count only 1,024 units of work")
     func densePreparation() throws {
-        typealias Machine = DenseBudgetOwner.Subject
+        typealias Machine = DenseBudgetOwner.Interleaving
         let starts = try Machine.initialMachines()
         try prepared(Machine.self, name: "DenseBudgetOwner", starts: starts,
                      expectedStates: 2, expectedEdges: 1_200, expectedClasses: 1, reply: .int(0))
@@ -200,7 +200,7 @@ struct LinkedBudgetTests {
         let turns = witness.steps.compactMap(\.turn)
         let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "service" }
         #expect(replies.map(\.arguments) == [[.int(0)]])
-        typealias Machine = DenseBudgetOwner.Subject
+        typealias Machine = DenseBudgetOwner.Interleaving
         let start = try Machine.makeMachine()
         let property = try #require(Machine.Property.allCases.firstIndex { Machine.formalPropertyNames[$0] == "completed" })
         try start.verify(turns, property: property)
@@ -226,7 +226,7 @@ struct LinkedBudgetTests {
         let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "service" }
         #expect(replies.map(\.receiver) == ["client"])
         #expect(replies.map(\.arguments) == [[.bool(false)]])
-        typealias Machine = WideBudgetOwner.Subject
+        typealias Machine = WideBudgetOwner.Interleaving
         let machine = try Machine.makeMachine(configuration: .init(alternatives: 80, wrongReplyAt: 80))
         let property = try #require(Machine.Property.allCases.firstIndex {
             Machine.formalPropertyNames[$0] == "successfulIfFinished"
@@ -257,7 +257,7 @@ struct LinkedBudgetTests {
 
     @Test("A cancelled discovery of a wide leaf cannot publish cached evidence")
     func cancelledWideDiscovery() async throws {
-        typealias Machine = WideBudgetOwner.Subject
+        typealias Machine = WideBudgetOwner.Interleaving
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
         let request = CheckRequest<Machine>("WideBudgetOwner", checking: Set(Machine.Property.allCases), deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

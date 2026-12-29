@@ -8,12 +8,12 @@ struct DuplicateSuccessorDeduplicationTests {
 
     @Test("Every arm retains its physical slot and endpoint, while application dispatch offers distinct results")
     func preservesEveryArmInOrder() throws {
-        let start = try Model.Subject.makeMachine()
+        let start = try Model.makeMachine()
         let first: Slot = .first(Model.Mark(label: "a", weight: 1))
         let second: Slot = .first(Model.Mark(label: "b", weight: 2))
         let empty: Slot = .second(.none)
         let marks: FormalDictionary<Int, Slot> = [1: first, 2: second]
-        var reached: [Model.Subject] = []
+        var reached: [Model] = []
         var scripts: [RecordedChoice] = []
         try start.visitOutcomes(for: .pick) { outcome in
             guard case .step(let step) = outcome else { return true }
@@ -68,9 +68,9 @@ struct DuplicateSuccessorDeduplicationTests {
     func referenceIdentity() throws {
         // ObserverIdentity.tla, using the native production key directly. The visit's
         // script and arm are evidence and do not enter the key.
-        let start = try Model.Subject.makeMachine()
-        typealias Move = MachineStep<Model.Subject>
-        typealias Key = MachineStepKey<Model.Subject>
+        let start = try Model.makeMachine()
+        typealias Move = MachineStep<Model>
+        typealias Key = MachineStepKey<Model>
         func effect(_ n: Int, copy: Int? = nil) -> TransitionEffectObservation {
             var value = TransitionEffectObservation(n, named: "event", fields: [.init("value", n)])
             value.copyNumber = copy
@@ -98,7 +98,7 @@ struct DuplicateSuccessorDeduplicationTests {
 
     @Test("A consumer stop leaves a physical prefix even when its last arm repeats the first")
     func stopsOnThirdArm() throws {
-        let start = try Model.Subject.makeMachine()
+        let start = try Model.makeMachine()
         var choices: [[Int]] = []
         try start.visitOutcomes(for: .pick) { outcome in
             guard case .step = outcome else { return true }

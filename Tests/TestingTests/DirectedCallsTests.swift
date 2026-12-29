@@ -6,7 +6,7 @@ import Testing
 struct DirectedCallsTests {
     @Test("Store claims can observe a serviced request before its caller receives the answer")
     func pendingReply() throws {
-        let start = try Store.Subject.makeMachine()
+        let start = try Store.Interleaving.makeMachine()
         let starts = try start.steps()
         try #require(starts.count == 2)
         for send in starts {
@@ -22,7 +22,7 @@ struct DirectedCallsTests {
 
     @Test("An ordinary event and its directed return share one pending outbox")
     func mixedOutbox() throws {
-        typealias Machine = MeterOwner.Subject
+        typealias Machine = MeterOwner.Interleaving
         let start = try Machine.makeMachine(configuration: .init(factor: 3))
         let sent = try advanceMeter(start)
         let captured = try #require(sent.snapshot.physicalQueues[1].pending.first?.lease)
@@ -56,7 +56,7 @@ struct DirectedCallsTests {
         }
     }
 
-    private func advanceMeter(_ machine: MeterOwner.Subject) throws -> MeterOwner.Subject {
+    private func advanceMeter(_ machine: MeterOwner.Interleaving) throws -> MeterOwner.Interleaving {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
@@ -95,7 +95,7 @@ struct DirectedCallsTests {
         #expect(report.claims["completed"] == .held)
         #expect(report.claims["checkoutWins"] == .reached)
         #expect(report.claims["warehouseWins"] == .reached)
-        #expect(Store.Subject.capacities == [2, 2])
+        #expect(Store.Interleaving.capacities == [2, 2])
         for winner in ["checkoutWins", "warehouseWins"] {
             let witness = try #require(report.witnesses[winner])
             #expect(witness.steps.count == 9)
@@ -110,7 +110,7 @@ extension DirectedCallsTests {
         #expect(report.claims["oneWinner"] == .held)
         #expect(report.claims["exactlyOneAfterBothAnswers"] == .held)
         #expect(report.claims["completed"] == .held)
-        let machine = try TwoCounters.Subject.makeMachine()
+        let machine = try TwoCounters.Interleaving.makeMachine()
         for (claim, winner, loser) in [("firstWins", "first", "second"), ("secondWins", "second", "first")] {
             let witness = try #require(report.witnesses[claim])
             var turns = witness.steps.compactMap(\.turn)
@@ -119,8 +119,8 @@ extension DirectedCallsTests {
             let answers = messages.filter { $0.sender == "inventory" }
             #expect(answers.map(\.receiver) == [winner, loser])
             #expect(answers.map(\.arguments) == [[.bool(true)], [.bool(false)]])
-            let property = try #require(TwoCounters.Subject.Property.allCases.firstIndex {
-                TwoCounters.Subject.formalPropertyNames[$0] == claim
+            let property = try #require(TwoCounters.Interleaving.Property.allCases.firstIndex {
+                TwoCounters.Interleaving.formalPropertyNames[$0] == claim
             })
             try machine.verify(turns, property: property)
             let index = try #require(turns.firstIndex { $0.events.delivered.first?.sender == "inventory" })
@@ -140,7 +140,7 @@ extension DirectedCallsTests {
         let report = try await #check(IndependentInventoryStore.self)
         #expect(report.claims["untouchedUntilAnswered"] == .held)
         #expect(report.claims["bothWin"] == .reached)
-        #expect(IndependentInventoryStore.Subject.capacities == [1, 1, 1, 1])
+        #expect(IndependentInventoryStore.Interleaving.capacities == [1, 1, 1, 1])
         let witness = try #require(report.witnesses["bothWin"])
         #expect(witness.steps.count == 9)
         let deliveries = witness.steps.compactMap(\.turn).flatMap(\.events.delivered)

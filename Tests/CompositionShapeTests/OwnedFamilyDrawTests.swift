@@ -12,7 +12,7 @@ struct OwnedFamilyDrawTests {
     @Test(arguments: [UInt64(0), 3])
     func onlyASuccessfulFamilyConsumesItsStartingRank(_ seed: UInt64) throws {
         let first = seed == 0
-        let rows: [(mode: Int, name: String, expected: [FamilyDrawRoom.Subject.Output])] = [
+        let rows: [(mode: Int, name: String, expected: [FamilyDrawRoom.Interleaving.Output])] = [
             (0, "off", [.secondRan(member: first)]),
             (1, "onlyA", [.firstRan(member: false), .secondRan(member: !first)]),
             (2, "onlyB", [.firstRan(member: true), .secondRan(member: !first)]),
@@ -22,7 +22,7 @@ struct OwnedFamilyDrawTests {
         ]
         for row in rows {
             var random = Seed(value: seed)
-            var room = try FamilyDrawRoom.Subject.makeMachine()
+            var room = try FamilyDrawRoom.Interleaving.makeMachine()
             let outputs = try room.send(.start(mode: row.mode), using: &random)
             #expect(outputs == row.expected, "\(row.name), seed \(seed)")
         }

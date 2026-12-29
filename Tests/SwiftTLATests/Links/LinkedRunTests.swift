@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Public linked execution", .timeLimit(.minutes(1)))
 struct LinkedRunTests {
-    private typealias Hub = LinkedHub.Subject
+    private typealias Hub = LinkedHub.Interleaving
 
     @Test func aFullMailboxBlocksOnlyUntilItsHeadMoves() throws {
         let id = MemberID<HubLight>()
@@ -47,7 +47,7 @@ struct LinkedRunTests {
     @Test("A holder's value is delivered even when its receiver has no external candidate for it")
     func selectedBinding() throws {
         let summer = try HeldSummer.makeMachine()
-        let sent = HeldSummer.Subject.Action.sum(values: [2, 5])
+        let sent = HeldSummer.Action.sum(values: [2, 5])
         #expect(try !summer.actionCandidates().contains(sent))
         let input = try HeldSummer._deliveryInput(sent)
         var accepted: [[Int]] = []
@@ -58,7 +58,7 @@ struct LinkedRunTests {
                     Issue.record("Unexpected delivery event")
                     return
                 }
-                let moved = try step.members[0].member.machine(as: HeldSummer.Subject.self)
+                let moved = try step.members[0].member.machine(as: HeldSummer.self)
                 accepted.append(try moved._systemModelForStep().values)
             }
         #expect(accepted == [[2, 5]])
@@ -78,8 +78,8 @@ struct LinkedRunTests {
                                        configuration: .init(value: EmptyModelConfiguration()))
             var doors = LinkedCopies<Element>([:], role: "lamps")
             doors.insert(Element(value: 17), forKey: id)
-            let installed = try context.storedCopies(0, as: Element.Subject.self, doors)
-            let copies = try installed.copies(as: Element.Subject.self)
+            let installed = try context.storedCopies(0, as: _CheckedSubject<Element>.self, doors)
+            let copies = try installed.copies(as: _CheckedSubject<Element>.self)
             precondition(copies.count == 1 && copies[0].number == 1)
             let actual = try copies[0].machine._systemModelForStep()
             precondition(actual.value == 17)
@@ -87,8 +87,8 @@ struct LinkedRunTests {
             let current = SystemModels(members: [installed], configuration: context.configuration)
             var retained = try current._doors(0, of: Element.self, role: "lamps")
             retained.insert(Element(value: 3), forKey: id)
-            let same = try current.storedCopies(0, as: Element.Subject.self, retained)
-            let previous = try same.copies(as: Element.Subject.self)[0].machine._systemModelForStep()
+            let same = try current.storedCopies(0, as: _CheckedSubject<Element>.self, retained)
+            let previous = try same.copies(as: _CheckedSubject<Element>.self)[0].machine._systemModelForStep()
             precondition(previous.value == 17)
             let log = _AuthoredEffectLog()
             _AuthoredEffectLog.$current.withValue(log) {
@@ -97,8 +97,8 @@ struct LinkedRunTests {
             }
             let resets = log.takeRequests()
             precondition(resets.count == 1 && resets[0].output.copyNumber == id.number)
-            let replaced = try current.storedCopies(0, as: Element.Subject.self, retained)
-            let replacement = try replaced.copies(as: Element.Subject.self)[0].machine._systemModelForStep()
+            let replaced = try current.storedCopies(0, as: _CheckedSubject<Element>.self, retained)
+            let replacement = try replaced.copies(as: _CheckedSubject<Element>.self)[0].machine._systemModelForStep()
             precondition(replacement.value == -4)
         }
     }

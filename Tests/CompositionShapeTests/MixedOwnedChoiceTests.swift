@@ -5,7 +5,7 @@ struct MixedOwnedChoiceTests {
     @Test func aRawSiteRetainsTheSilentBindingBesideItsMovingSibling() throws {
         var pending = MixedHolder()
         pending.start(moving: true)
-        let machine = try MixedHolder.Subject.makeMachine()._systemStored(pending)
+        let machine = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
         let outcomes = try machine.siteBindings(1)
         try #require(outcomes.count == 2)
         #expect(outcomes.allSatisfy { $0.requests.isEmpty })
@@ -32,7 +32,7 @@ struct MixedOwnedChoiceTests {
     func aProbeSeesEveryMovingAlternativeWithoutConsumingThePicker(_ moving: Bool) throws {
         var pending = MixedHolder()
         pending.start(moving: moving)
-        let machine = try MixedHolder.Subject.makeMachine()._systemStored(pending)
+        let machine = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
         let allowed = try machine.isEnabled(.cancel)
         #expect(allowed == !moving)
         let candidates = try machine.inputCandidates()
@@ -59,7 +59,7 @@ struct MixedOwnedChoiceTests {
     func runDoesNotAdmitCancelBySamplingASilentSibling(_ moving: Bool) throws {
         var pending = MixedHolder()
         pending.start(moving: moving)
-        let start = try MixedHolder.Subject.makeMachine()._systemStored(pending)
+        let start = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
         for seed in UInt64(0)..<8 {
             var random = Seed(seed: seed)
             var machine = start

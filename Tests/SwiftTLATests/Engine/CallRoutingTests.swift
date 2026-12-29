@@ -3,7 +3,7 @@
 import Testing
 
 struct CallRoutingTests {
-    private typealias Engine = CallRouting.Subject
+    private typealias Engine = CallRouting.Interleaving
 
     /// The router, stepped one action at a time; a refused action leaves it as it was.
     private struct Router {

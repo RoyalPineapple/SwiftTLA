@@ -3,16 +3,16 @@
 import Testing
 
 struct ForwardedRetirementTests {
-    private typealias Machine = ForwardedRetirementStore.Subject
+    private typealias Machine = ForwardedRetirementStore.Interleaving
 
-    private func shop(_ machine: Machine) throws -> ForwardedRetirementShop.Subject {
-        try #require(machine.snapshot.members.compactMap { $0.base as? ForwardedRetirementShop.Subject }.first)
+    private func shop(_ machine: Machine) throws -> ForwardedRetirementShop.Interleaving {
+        try #require(machine.snapshot.members.compactMap { $0.base as? ForwardedRetirementShop.Interleaving }.first)
     }
 
-    private func buyer(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Subject {
+    private func buyer(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout {
         let nested = try shop(machine)
         let copy = try #require(nested.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
-        return try #require(copy.machine as? Checkout.Subject)
+        return try #require(copy.machine as? Checkout)
     }
 
     private func stock(_ machine: Machine) throws -> Inventory {

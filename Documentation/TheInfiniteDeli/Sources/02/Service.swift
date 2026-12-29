@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 @Test func earlyPickup() throws {
-    var deli = try Deli.Subject.makeMachine(configuration: .init(menu: Set(MenuItem.allCases)))
+    var deli = try Deli.Interleaving.makeMachine(configuration: .init(menu: Set(MenuItem.allCases)))
     try deli.step(.order(item: .blt))
     let before = deli.snapshot
     #expect(try !deli.isEnabled(.pickup(number: .one)))
@@ -28,7 +28,7 @@ import Testing
 
 @Test func reversePickup() async throws {
     let events = Mutex([Deli.Output]())
-    let deli = try await Deli.Subject.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
+    let deli = try await Deli.Interleaving.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     try await deli.send(.order(item: .blt))
@@ -59,7 +59,7 @@ import Testing
 }
 
 @Test func lastBackFirstOut() throws {
-    var deli = try Deli.Subject.makeMachine(configuration: .init(menu: [.blt]))
+    var deli = try Deli.Interleaving.makeMachine(configuration: .init(menu: [.blt]))
     for _ in Buzzer.allCases { _ = try deli.send(.order(item: .blt)) }
     _ = try deli.send(.pickup(number: .two))
     _ = try deli.send(.pickup(number: .three))

@@ -26,7 +26,7 @@ struct PendingTurnTests {
 
     @Test("send takes the holder's input while an owned member waits, then the member finishes")
     func ownedWaitTakesSend() throws {
-        var machine = try PendingOwnedMember.Subject.makeMachine()
+        var machine = try PendingOwnedMember.Interleaving.makeMachine()
         #expect(try machine.enabledActions() == [.unlock])
         try machine.send(.unlock)
         // The door is open: its own `#when(!open)` refuses a second unlock.
@@ -57,7 +57,7 @@ struct PendingTurnTests {
 
     @Test("step takes an owned member's turn only once it can complete")
     func ownedStepAgreesWithCheck() throws {
-        var machine = try PendingOwnedMember.Subject.makeMachine()
+        var machine = try PendingOwnedMember.Interleaving.makeMachine()
         #expect(try machine.successors().map(\.action) == [.unlock])
         try machine.step(.unlock)
         // Now the member's turn can complete, and it is the only move.
@@ -79,7 +79,7 @@ struct PendingTurnTests {
         let report = try await #check(PendingHearer.self)
         #expect(report.outcome == .held)
         #expect(report.claims["hears"] == .reached)
-        var machine = try PendingHearer.Subject.makeMachine()
+        var machine = try PendingHearer.Interleaving.makeMachine()
         let turns = try machine.successors().map(\.action)
         // The member's loud wait is a step, so it keeps the holder busy: the input waits.
         #expect(turns.count == 1 && !turns.contains(.unlock), "\(turns)")

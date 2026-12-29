@@ -129,7 +129,7 @@ struct GroupJudgeModelTests {
         typealias Search = SwiftTLAEngineModels.FairLoopSearch
         let graph = SwiftTLAEngineModels.StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [])
         let promises = SwiftTLAEngineModels.Fairness(strong: [true, false], takes: [false, false], enabled: [false, true])
-        let initial = try Search.Subject.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<Search>.makeMachine()._systemModel()
         let forged = Search(splitter: initial.splitter, judge: initial.judge, searching: initial.searching,
             graph: graph, fairness: promises, meeting: initial.meeting, waiting: initial.waiting,
             retry: initial.retry, fair: [[1]], rejected: initial.rejected)
@@ -145,9 +145,9 @@ struct GroupJudgeModelTests {
         var generator = SeededGenerator(state: 0xC0_3D1C8)
         for _ in 0..<60 {
             let problem = ComponentProblem.random(using: &generator)
-            let report = try CheckRequest<FairLoopSearchSelfCheck.Subject>(
+            let report = try CheckRequest<FairLoopSearchSelfCheck.Interleaving>(
                 "verdict", configuration: problem.configuration,
-                checking: Set(FairLoopSearchSelfCheck.Subject.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
+                checking: Set(FairLoopSearchSelfCheck.Interleaving.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("\(problem): \(report.description)")
                 continue

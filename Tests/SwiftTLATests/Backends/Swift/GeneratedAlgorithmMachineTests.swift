@@ -44,7 +44,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(Counter.Action.allCases.map(label) == ["advance", "Terminating"])
         #expect(Counter.Action(rawValue: "Terminating") == .Terminating)
 
-        var machine = try Counter.Subject.makeMachine()
+        var machine = try _CheckedSubject<Counter>.makeMachine()
         let scopes = try machine.fairnessConditions()
         #expect(scopes.map(\.name) == ["Next", "advance"])
         let whole = try #require(scopes.first { $0.name == "Next" })

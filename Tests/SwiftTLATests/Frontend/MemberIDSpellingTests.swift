@@ -4,7 +4,7 @@ import Testing
 
 struct MemberIDSpellingTests {
     @Test func bothMemberIDSpellingsUseTheOwnedCopiesPool() throws {
-        typealias Machine = MemberIDSpellingOwner.Subject
+        typealias Machine = MemberIDSpellingOwner.Interleaving
         let ids = MemberID<MemberIDSpellingChild>.pool(2)
         var machine = try #require(Machine.initialMachines(copies: ["children": 2]).first)
         #expect(Set(try machine.successors().map(\.action)) == [.add(id: ids[0]), .add(id: ids[1])])

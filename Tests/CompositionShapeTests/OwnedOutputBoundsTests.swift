@@ -24,7 +24,7 @@ struct OwnedOutputBoundsTests {
         let short = _OwnedTurn(number: first.number, box: first.box, turn: first.turn, copy: first.copy)
         let incomplete = P_WL_OC_PON._sends(short)
         #expect(incomplete[0] == LinkSlots.uncountable)
-        let system = try H8.Subject.makeMachine()
+        let system = try H8.Interleaving.makeMachine()
         #expect(try system.admits(demand: .none))
         #expect(throws: SystemMachineError.exceededQueueBound) {
             _ = try system.admits(demand: incomplete)
@@ -61,7 +61,7 @@ struct OwnedOutputBoundsTests {
 
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
         var driver = SearchDriver()
-        let start = SearchDriver.Subject.Action.start
+        let start = SearchDriver.Interleaving.Action.start
         #expect(SearchDriver._sends(start).sendsNothing)
         let started = driver._apply(start)
         #expect(started)

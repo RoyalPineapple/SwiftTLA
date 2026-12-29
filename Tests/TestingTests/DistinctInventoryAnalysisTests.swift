@@ -5,7 +5,7 @@ import SwiftTLATesting
 import Testing
 
 struct DistinctInventoryAnalysisTests {
-    private typealias Machine = DistinctInventoryAnalysisStore.Subject
+    private typealias Machine = DistinctInventoryAnalysisStore.Interleaving
 
     private func inventory(_ machine: Machine, role: String) throws -> ReducedInventory {
         let index = try #require(DistinctInventoryAnalysisStore._SwiftTLASystem.members.firstIndex { $0.role == role })

@@ -37,10 +37,10 @@ enum ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = ExecutableTwins
-                let starts = try Model.Subject.initialMachines()
+                let starts = try Model.initialMachines()
                 precondition(starts.map(\.second).sorted() == [0, 8])
                 for entry in [0, 8] {
-                    let start = try Model.Subject.makeMachine(.init(second: entry))
+                    let start = try Model.makeMachine(.init(second: entry))
                     precondition(start == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
                     let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
@@ -93,11 +93,11 @@ extension ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Counter = FieldIdentityCounter
-                let entry = try Counter.Subject.makeMachine()
+                let entry = try _CheckedSubject<Counter>.makeMachine()
                 let before = entry.snapshot
                 precondition(entry == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let expected = Counter(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
-                var visited: [Counter.Subject.Identity] = []
+                var visited: [_CheckedSubject<Counter>.Identity] = []
                 let found = try entry.visitSuccessors { label, next in
                     precondition(label == .tick)
                     visited.append(next.snapshot)

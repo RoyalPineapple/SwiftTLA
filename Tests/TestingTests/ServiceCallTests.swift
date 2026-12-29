@@ -143,7 +143,7 @@ struct ServiceCallTests {
     @Test("A holder started with the one gateway: its member asks it once per request, inside the holder's step")
     func holderAsksTheGateway() async throws {
         let gateway = Shelves(open: true)
-        let actor = try await LibraryBranch.Subject.Actor(services: gateway)
+        let actor = try await LibraryBranch.Interleaving.Actor(services: gateway)
         try await actor.send(.go)
         try await actor.send(.go)
         #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
@@ -154,7 +154,7 @@ struct ServiceCallTests {
         let report = try await #check(AdmittingHolder.self)
         #expect(report.claims["follows"] == .held, "\(report)")
         #expect(report.claims["reachesTwo"] == .reached, "\(report)")
-        let actor = try await AdmittingHolder.Subject.Actor()
+        let actor = try await AdmittingHolder.Interleaving.Actor()
         try await actor.send(.step)
         try await actor.send(.step)
         let model = try await actor.model

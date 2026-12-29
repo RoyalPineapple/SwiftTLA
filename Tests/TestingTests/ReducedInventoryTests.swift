@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 struct ReducedInventoryTests {
-    private typealias Machine = ReducedInventoryStore.Subject
+    private typealias Machine = ReducedInventoryStore.Interleaving
     private static let selected: Set<Machine.Property> = [
         .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
     ]
@@ -156,9 +156,9 @@ struct ReducedInventoryTests {
         let replies = witness.steps.compactMap(\.turn).flatMap(\.events.delivered).filter { $0.sender == "inventory" }
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
-        let start = try ObservableInventoryStore.Subject.makeMachine()
-        let property = try #require(ObservableInventoryStore.Subject.Property.allCases.firstIndex {
-            ObservableInventoryStore.Subject.formalPropertyNames[$0] == "bothWin"
+        let start = try ObservableInventoryStore.Interleaving.makeMachine()
+        let property = try #require(ObservableInventoryStore.Interleaving.Property.allCases.firstIndex {
+            ObservableInventoryStore.Interleaving.formalPropertyNames[$0] == "bothWin"
         })
         try start.verify(witness.steps.compactMap(\.turn), property: property)
     }

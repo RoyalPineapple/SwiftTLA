@@ -13,7 +13,7 @@ struct DeadlockScenarios {
 }
 
 extension DeadlockScenarios {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [
             .init("unexpectedDeadlock", label: "Unexpected deadlock", checking: []),
             .init("expectedDeadlock", label: "Expected deadlock", checking: [], deadlock: .violated)
@@ -52,7 +52,7 @@ struct InitialFailureWithSiblingModel {
 }
 
 extension InitialFailureWithSiblingModel {
-    static func scenarios() -> [CheckRequest<Subject>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("validation", label: "Initial outcomes", checking: [.definedQuotient])]
     }
 }

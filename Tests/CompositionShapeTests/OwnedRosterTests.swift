@@ -6,7 +6,7 @@ struct OwnedRosterTests {
     /// the pre-input roster was empty or all its previous members had finished.
     @Test func eachNewCopyRunsBeforeSendReturns() throws {
         for order in [[1, 2], [2, 1]] {
-            let starts = try T_OC_PNN.Subject.initialMachines(copies: ["ms": 2])
+            let starts = try T_OC_PNN.Interleaving.initialMachines(copies: ["ms": 2])
             var machine = try #require(starts.first)
             try #require(machine.snapshot.owned != nil)
             var seen = Set<MemberID<M_PNN>>()
@@ -25,7 +25,7 @@ struct OwnedRosterTests {
 
 extension OwnedRosterTests {
     @Test func replaceMemberWithoutChangingCount() throws {
-        let starts = try ReplaceRoster.Subject.initialMachines(copies: ["ms": 2, "standby": 2])
+        let starts = try ReplaceRoster.Interleaving.initialMachines(copies: ["ms": 2, "standby": 2])
         let first = MemberID<M_PNN>(number: 1)
         let second = MemberID<M_PNN>(number: 2)
         var idle = try #require(starts.first)

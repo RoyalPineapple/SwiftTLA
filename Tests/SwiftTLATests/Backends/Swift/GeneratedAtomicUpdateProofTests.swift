@@ -66,7 +66,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveSharedConditionalWrite {
             static func main() throws {
-                let models = try \#(modelName).Subject.initialMachines()
+                let models = try \#(modelName)._checkerSubject.initialMachines()
                 guard let machine = models.first(where: { $0.left == 4 && $0.increment == 0 })
                 else { fatalError("Missing authored initial state") }
                 var attempted = machine
@@ -154,7 +154,7 @@ struct GeneratedAtomicUpdateProofTests {
 
         @main struct ObserveConditionalOverflow {
             static func main() throws {
-                let models = try GeneratedScalarConditionalOverflowProofModel.Subject.initialMachines()
+                let models = try _CheckedSubject<GeneratedScalarConditionalOverflowProofModel>.initialMachines()
                 for var machine in models where machine.left < machine.right && machine.increment == 0 {
                     try machine.send(.choose)
                     let expected = GeneratedScalarConditionalOverflowProofModel(

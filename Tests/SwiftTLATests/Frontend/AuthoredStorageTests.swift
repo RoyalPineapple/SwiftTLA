@@ -83,7 +83,7 @@ struct AuthoredStorageTests {
                 for b: Set<Model.Node> in [[], [.b]] { expected.append(state(label, count, a: a, b: b)) }
             }
         }
-        let initial = try Model.Subject.makeMachine()
+        let initial = try Model.makeMachine()
         #expect(initial == state("start", 0, a: [], b: []))
         var reached = [initial]
         var index = 0
@@ -115,7 +115,7 @@ struct AuthoredStorageTests {
 
     @Test("A payload record is the action's own argument")
     func payloadIsTheAuthoredRecord() throws {
-        let initial = try Model.Subject.makeMachine()
+        let initial = try Model.makeMachine()
         let written = try initial.successors(for: .write(note: Model.Note(label: "y", count: 2)))
         #expect(written == [state("y", 2, a: [], b: [])])
         #expect(try initial.successors(for: .write(note: Model.Note(label: "z", count: 2))).isEmpty)

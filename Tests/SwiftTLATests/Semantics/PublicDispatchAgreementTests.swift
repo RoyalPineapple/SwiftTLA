@@ -140,7 +140,7 @@ struct PublicDispatchAgreementTests {
     @Test("A global-freeze exclusion leaves the same action available to live send")
     func globalFreezeDoesNotAuthorizeOrDisablePublicDispatch() throws {
         typealias Model = DispatchWithFrozenSearch
-        let start = try Model.Subject.makeMachine()
+        let start = try Model.makeMachine()
         var live = start
         let goal = try #require(try start.successors(for: .recordGoal).first)
         try live.send(.recordGoal)
@@ -151,7 +151,7 @@ struct PublicDispatchAgreementTests {
         let omitted = checked[0].snapshot
 
         let freeze = try FreezeOnFirstHit<Model>([\.bins], whenContaining: 1)
-        let scenario = CheckRequest<Model.Subject>("firstOnly", checking: [], deadlock: nil, freezing: freeze)
+        let scenario = CheckRequest<Model>("firstOnly", checking: [], deadlock: nil, freezing: freeze)
         let frozen = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         guard case .exhausted(let graph) = frozen.outcome else {
             Issue.record("Expected to exhaust the two retained states")
@@ -175,7 +175,7 @@ struct PublicDispatchAgreementTests {
         #expect(live == .init(stage: 2, bins: ["only": 2], unchanged: 17))
         #expect(!graph.contains(live.snapshot))
 
-        let ordinary = CheckRequest<Model.Subject>("ordinary", checking: [], deadlock: nil)
+        let ordinary = CheckRequest<Model>("ordinary", checking: [], deadlock: nil)
         let graphWithoutFreeze = try ordinary.explore(maximumStates: 3)
         #expect(graphWithoutFreeze.transitions[goal.snapshot, default: []].map(\.target) == [live.snapshot])
     }

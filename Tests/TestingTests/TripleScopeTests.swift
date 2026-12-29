@@ -6,7 +6,7 @@ import SwiftTLAMacros
 import Testing
 
 struct TripleScopeTests {
-    private typealias Machine = TripleScopeStore.Subject
+    private typealias Machine = TripleScopeStore.Interleaving
 
     private struct StockState: Hashable {
         let available: Bool

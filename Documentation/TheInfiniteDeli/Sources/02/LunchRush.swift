@@ -6,7 +6,7 @@ import Testing
 
 @Test func lunchRush() async throws {
     let events = Mutex([Deli.Output]())
-    let deli = try await Deli.Subject.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
+    let deli = try await Deli.Interleaving.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     let menu = MenuItem.allCases

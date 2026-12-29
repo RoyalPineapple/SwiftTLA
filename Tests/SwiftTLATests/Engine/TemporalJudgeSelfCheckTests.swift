@@ -4,7 +4,7 @@ import Testing
 
 @Suite(.serialized)
 struct TemporalJudgeSelfCheckTests {
-    private typealias Search = SwiftTLAEngineModels.TemporalJudgeSelfCheck.Subject
+    private typealias Search = SwiftTLAEngineModels.TemporalJudgeSelfCheck.Interleaving
 
     /// SwiftTLA-checker-tlc/TemporalCases.tla, Problems[n]. Claim 2 in expected/verdicts.csv.
     /// RefFairness.Keeps counts named moves only. RefTrace.Replayable reserves zero for implicit stutter.

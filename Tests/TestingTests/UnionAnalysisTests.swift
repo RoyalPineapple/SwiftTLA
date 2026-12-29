@@ -8,7 +8,7 @@ import Testing
 struct UnionAnalysisTests {
     @Test("Separate owners share the required action table but never consume each other's unit")
     func separateOwners() async throws {
-        typealias Machine = IndependentUnionStore.Subject
+        typealias Machine = IndependentUnionStore.Interleaving
         let start = try Machine.makeMachine()
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
@@ -46,7 +46,7 @@ struct UnionAnalysisTests {
 
     @Test("Aliases union both callers at the same owner and the first request wins its only unit")
     func sharedOwner() async throws {
-        typealias Machine = SharedUnionStore.Subject
+        typealias Machine = SharedUnionStore.Interleaving
         let start = try Machine.makeMachine()
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
@@ -86,7 +86,7 @@ struct UnionAnalysisTests {
 
     @Test("An independent reserve-only and remove-only scope each has two classes even though their union needs three")
     func separateScopedPartitions() async throws {
-        typealias Machine = IndependentScopedInventoryStore.Subject
+        typealias Machine = IndependentScopedInventoryStore.Interleaving
         let start = try Machine.makeMachine()
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -153,7 +153,7 @@ struct UnionAnalysisTests {
 
     @Test("A shared observable inventory retains the reply distinction in its union and reaches a double grant")
     func sharedObservableScope() async throws {
-        typealias Machine = ObservableInventoryStore.Subject
+        typealias Machine = ObservableInventoryStore.Interleaving
         let start = try Machine.makeMachine()
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)

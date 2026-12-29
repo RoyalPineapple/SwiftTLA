@@ -18,7 +18,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input that picks and calls a picking member neither traps nor leaves the check's states")
     func holderPicksAndCallsPickingMember() throws {
-        let start = try ReviewDiceTable.Subject.makeMachine()
+        let start = try ReviewDiceTable.Interleaving.makeMachine()
         let states = try reachable(from: start)
         for seed in 0..<40 {
             var generator = ReviewSeededGenerator(state: UInt64(seed))
@@ -32,7 +32,7 @@ struct LiveMachineReviewTests {
 
     @Test("A held member's process turn that picks neither traps nor leaves the check's states")
     func heldMemberTurnPicks() throws {
-        let start = try ReviewDiceDesk.Subject.makeMachine()
+        let start = try ReviewDiceDesk.Interleaving.makeMachine()
         let states = try reachable(from: start)
         for seed in 0..<40 {
             var generator = ReviewSeededGenerator(state: UInt64(seed))
@@ -45,7 +45,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input waits while a member cycles without saying anything, as the check does")
     func silentMemberCycleIsNotQuiet() throws {
-        let start = try ReviewPanel.Subject.makeMachine()
+        let start = try ReviewPanel.Interleaving.makeMachine()
         let states = try reachable(from: start)
         var machine = start
         #expect(throws: MachineRunError.stillRunning(steps: SystemScheduling.maximumInsideSteps())) {
@@ -57,7 +57,7 @@ struct LiveMachineReviewTests {
 
     @Test("A holder's input refused after silent member turns is refused once, at the state after the turns")
     func refusedAfterSilentTurns() throws {
-        let start = try ReviewWalkHall.Subject.makeMachine()
+        let start = try ReviewWalkHall.Interleaving.makeMachine()
         let states = try reachable(from: start)
         // The input's own guard already refuses at startup. No turn may be committed here.
         var early = start

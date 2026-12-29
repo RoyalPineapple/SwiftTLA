@@ -57,7 +57,7 @@ struct HeldRequestTests {
 
     @Test(arguments: [true, false])
     func aLinkedTurnWaitsForItsOwnReply(_ answer: Bool) throws {
-        let root = try WideBudgetOwner.Subject.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
+        let root = try WideBudgetOwner.Interleaving.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
         let first = try #require(client._turnList.first)
         let ready = client._linkedKey
@@ -100,7 +100,7 @@ struct HeldRequestTests {
     }
 
     @Test func aPendingLinkCannotIssueASecondRequest() throws {
-        let root = try WideBudgetOwner.Subject.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
+        let root = try WideBudgetOwner.Interleaving.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
         let site = try #require(client._turnList.first)
         let took = client._take(site)

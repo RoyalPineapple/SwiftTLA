@@ -5,8 +5,8 @@ import Testing
 struct ManagedCheckerTests {
     @Test("The plain engine and macro construct their inspector and take the same first step")
     func ownedInitialization() throws {
-        var engine = try SwiftTLA.ClaimReview.Subject.makeMachine()
-        var macro = try SwiftTLAEngineModels.ClaimReview.Subject.makeMachine()
+        var engine = try SwiftTLA.ClaimReview.Interleaving.makeMachine()
+        var macro = try SwiftTLAEngineModels.ClaimReview.Interleaving.makeMachine()
         let start = try engine._liveState
         #expect(start.inspection.phase == .idle)
         #expect(!start.inspection.probe && !start.inspection.reached && !start.inspection.failed)
@@ -25,16 +25,16 @@ struct ManagedCheckerTests {
 
     @Test("The production review requests observations in order and applies the stop rules to this candidate")
     func orderedRequests() throws {
-        var worker = try SwiftTLA.ClaimReview.Subject.makeMachine()
+        var worker = try SwiftTLA.ClaimReview.Interleaving.makeMachine()
         let refused = GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")
         for bits in 0..<64 {
-            func send(_ input: SwiftTLA.ClaimReview.Subject.Action) throws -> [SwiftTLA.ClaimReview.Subject.Output] {
+            func send(_ input: SwiftTLA.ClaimReview.Interleaving.Action) throws -> [SwiftTLA.ClaimReview.Interleaving.Output] {
                 try worker.send(input)
             }
             let excluded = bits & 1 != 0, redirected = bits & 2 != 0
             let stopViolation = bits & 4 != 0, stopGoal = bits & 8 != 0
             let failed = bits & 16 != 0, reached = bits & 32 != 0
-            let begin = SwiftTLA.ClaimReview.Subject.Action.begin(excluded: excluded, redirected: redirected,
+            let begin = SwiftTLA.ClaimReview.Interleaving.Action.begin(excluded: excluded, redirected: redirected,
                 violations: stopViolation, goals: stopGoal)
             #expect(try send(begin) == [.reachability])
             let waiting = worker.snapshot

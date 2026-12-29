@@ -23,13 +23,13 @@ struct DirectedScheduleTests {
 
     @Test("Every history preserves the requester's result even when the loser resumes first")
     func allOrders() throws {
-        try compare(Store.Subject.self, callers: ["checkout", "warehouse"]) {
+        try compare(Store.Interleaving.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
-        try compare(MixedStore.Subject.self, callers: ["checkout", "warehouse"]) {
+        try compare(MixedStore.Interleaving.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
-        try compare(TwoCounters.Subject.self, callers: ["first", "second"]) {
+        try compare(TwoCounters.Interleaving.self, callers: ["first", "second"]) {
             [Client($0.first.answered, $0.first.reserved), Client($0.second.answered, $0.second.reserved)]
         }
     }

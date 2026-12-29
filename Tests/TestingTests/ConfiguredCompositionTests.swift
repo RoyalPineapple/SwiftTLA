@@ -40,7 +40,7 @@ struct ConfiguredCompositionTests {
     @Test("Two constructed services keep their own settings through every restore")
     func twoServices() async throws {
         let settings = ConfiguredTwinWriter.Configuration(shallow: 1, deep: 2)
-        let size = try Self.explore(ConfiguredTwinWriter.Subject.initialMachines(configuration: settings)) { machine in
+        let size = try Self.explore(ConfiguredTwinWriter.Interleaving.initialMachines(configuration: settings)) { machine in
             let model = try machine._systemModel()
             #expect(model.shallow == 1 && model.deep == 2 && model.receiptsMatch)
             let near = try journal(machine, "near"), far = try journal(machine, "far")
@@ -58,7 +58,7 @@ struct ConfiguredCompositionTests {
     @Test("Nested configured processes interleave without sharing settings or services")
     func nested() async throws {
         let settings = ConfiguredNestedWriters.Configuration(depth: 2)
-        let size = try Self.explore(ConfiguredNestedWriters.Subject.initialMachines(configuration: settings)) { machine in
+        let size = try Self.explore(ConfiguredNestedWriters.Interleaving.initialMachines(configuration: settings)) { machine in
             let model = try machine._systemModel()
             #expect(model.settingsStayApart)
             #expect([0, 2].contains(model.left.first) && [0, 3].contains(model.right.first))
@@ -74,7 +74,7 @@ struct ConfiguredCompositionTests {
     func ownStateAndHandler(factor: Int) throws {
         let settings = ConfiguredMeterProcess.Configuration(factor: factor)
         var retained: Set<TLAValue> = []
-        let size = try Self.explore(ConfiguredMeterProcess.Subject.initialMachines(configuration: settings)) { (machine: ConfiguredMeterProcess.Subject) in
+        let size = try Self.explore(ConfiguredMeterProcess.Interleaving.initialMachines(configuration: settings)) { (machine: ConfiguredMeterProcess.Interleaving) in
             let model = try machine._systemModel()
             #expect(model.factor == factor && model.eventComesFirst)
             #expect(machine.configuration == settings)
@@ -135,7 +135,7 @@ struct ConfiguredCompositionTests {
     @Test("Linked copies interleave with a configured process and follow the limit")
     func copies() async {
         await #expect(processExitsWith: .success) {
-            let starts = try ConfiguredLinkedCopies.Subject.initialMachines(configuration: .init(limit: 1), copies: ["lamps": 2])
+            let starts = try ConfiguredLinkedCopies.Interleaving.initialMachines(configuration: .init(limit: 1), copies: ["lamps": 2])
             let size = try ConfiguredCompositionTests.explore(starts) { machine in
                 let model = try machine._systemModel()
                 #expect(model.limit == 1 && model.withinLimit)
@@ -149,8 +149,8 @@ struct ConfiguredCompositionTests {
 
     @Test("The running machine finishes with its own settings")
     func live() async throws {
-        let machine = try ConfiguredTwinWriter.Subject.makeMachine(configuration: .init(shallow: 1, deep: 2))
-        let actor = try await ConfiguredTwinWriter.Subject.Actor(machine: machine, handler: nil)
+        let machine = try ConfiguredTwinWriter.Interleaving.makeMachine(configuration: .init(shallow: 1, deep: 2))
+        let actor = try await ConfiguredTwinWriter.Interleaving.Actor(machine: machine, handler: nil)
         try await actor.settle()
         let model = try await actor.model
         #expect(model.shallow == 1 && model.deep == 2)

@@ -51,7 +51,7 @@ struct SequenceIndexConversionTests {
     @Test("a preferred zero-based sequence alias preserves all legal starts")
     func preferredSequenceAliasPreservesAllLegalStarts() throws {
         typealias Model = AuthoredSequenceStorageModel
-        let starts = try Model.Subject.initialMachines()
+        let starts = try Model.initialMachines()
         #expect(starts.count == 2)
         #expect(Set(starts.map(\.marked)) == [false, true])
         for start in starts {
@@ -60,10 +60,10 @@ struct SequenceIndexConversionTests {
             #expect(sequence.element(at: 3) == nil)
         }
 
-        let preferred = try Model.Subject.makeMachine()
+        let preferred = try Model.makeMachine()
         #expect(preferred == Model.initial)
         let other = Model(zero: preferred.zero, one: preferred.one, marked: true)
-        let selected = try Model.Subject.makeMachine(other)
+        let selected = try Model.makeMachine(other)
         #expect(selected == other)
     }
 

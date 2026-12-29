@@ -17,7 +17,7 @@ struct ViewIdentityCounter {
 }
 
 extension ViewIdentityCounter {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [.init("quotient", checking: [], view: "quotient")]
     }
 }

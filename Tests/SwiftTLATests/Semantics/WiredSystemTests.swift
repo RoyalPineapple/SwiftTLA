@@ -6,7 +6,7 @@ import Testing
 struct WiredSystemTests {
     @Test("The pairing model, with its members at file scope: each answer is taken inside the step that asks")
     func pairingMatchesHandWrittenSystem() throws {
-        let report = try CheckRequest<Pairing.Subject>("pairing", checking: Set(Pairing.Subject.Property.allCases))
+        let report = try CheckRequest<Pairing.Interleaving>("pairing", checking: Set(Pairing.Interleaving.Property.allCases))
             .checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")

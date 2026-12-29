@@ -44,7 +44,7 @@ struct DictionaryKeyIdentityTests {
 
     @Test func authoredStateKeepsOrdinaryAndFormalDictionaryTypes() throws {
         typealias Model = AuthoredDictionaryKeyIdentityModel
-        var machine = try Model.Subject.makeMachine()
+        var machine = try Model.makeMachine()
         let before: Model.Values = machine.values
         #expect(before == [.first: 1, .second: 2])
         try machine.step(.update)
@@ -59,21 +59,21 @@ struct DictionaryKeyIdentityTests {
         let first = Model.Key(id: 1, group: false)
         let second = Model.Key(id: 2, group: false)
         let otherGroup = Model.Key(id: 3, group: true)
-        let left = try Model.Subject.makeMachine(.init(values: [first: 7]))
-        let right = try Model.Subject.makeMachine(.init(values: [second: 7]))
+        let left = try Model.makeMachine(.init(values: [first: 7]))
+        let right = try Model.makeMachine(.init(values: [second: 7]))
         // Model state compares formally, so Swift equality distinguishes the keys as the snapshot does.
         #expect(left.values != right.values)
         #expect(left.values.tlaValue != right.values.tlaValue)
         #expect(left.snapshot != right.snapshot)
 
-        let original = try Model.Subject.makeMachine(.init(values: [first: 7, otherGroup: 7]))
-        let reordered = try Model.Subject.makeMachine(.init(values: [otherGroup: 7, first: 7]))
+        let original = try Model.makeMachine(.init(values: [first: 7, otherGroup: 7]))
+        let reordered = try Model.makeMachine(.init(values: [otherGroup: 7, first: 7]))
         #expect(original.snapshot == reordered.snapshot)
         #expect(original.snapshot.hashValue == reordered.snapshot.hashValue)
 
         let expected = Set([left.snapshot, right.snapshot, original.snapshot])
         #expect(expected.count == 3)
-        let graph = try CheckRequest<Model.Subject>("dictionaryStarts", checking: []).explore(maximumStates: 4)
+        let graph = try CheckRequest<Model>("dictionaryStarts", checking: []).explore(maximumStates: 4)
         #expect(graph.initialStates == expected)
         #expect(Set(graph.transitions.keys) == expected)
         #expect(graph.transitions.allSatisfy { source, edges in
@@ -124,7 +124,7 @@ struct DictionaryKeyIdentityTests {
         #expect(!generated.contains("_NativeString"))
         #expect(!generated.contains("\\u{301}"))
 
-        let original = try Model.Subject.makeMachine()
+        let original = try Model.makeMachine()
         let authored: Model.Values = ["e\u{301}": 1, "spare": 9]
         let selected = Model(values: authored, marked: original.marked)
         #expect(selected == original)
@@ -133,7 +133,7 @@ struct DictionaryKeyIdentityTests {
         #expect(projection.value(for: values) == .function([.string("é"): .int(1), .string("spare"): .int(9)]))
         #expect(try selected.formalProjection(of: selected.snapshot) == projection)
 
-        var machine = try Model.Subject.makeMachine(selected)
+        var machine = try Model.makeMachine(selected)
         #expect(machine.snapshot == original.snapshot)
         try machine.step(.mark)
         try machine.step(.update)

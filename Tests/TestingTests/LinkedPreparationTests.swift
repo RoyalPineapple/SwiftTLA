@@ -228,7 +228,7 @@ struct LinkedPreparationTests {
 
     @Test("Independent configured discoveries overlap under one worker budget and preserve both reply histories")
     func independentDiscoveries() throws {
-        typealias Machine = DistinctInventoryAnalysisStore.Subject
+        typealias Machine = DistinctInventoryAnalysisStore.Interleaving
         let starts = try Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
         let left = Job(phase: .discovery, path: "leftStock")
         let right = Job(phase: .discovery, path: "rightStock")
@@ -242,7 +242,7 @@ struct LinkedPreparationTests {
 
     @Test("A single union discovery prepares two distinct scope partitions concurrently")
     func independentPartitions() throws {
-        typealias Machine = TripleScopeStore.Subject
+        typealias Machine = TripleScopeStore.Interleaving
         let starts = try Machine.initialMachines()
         let reserve = Job(phase: .partition, path: "firstStock")
         let remove = Job(phase: .partition, path: "damagedStock")
@@ -254,7 +254,7 @@ struct LinkedPreparationTests {
 
     @Test("Two aliases of one faulty service require one discovery and retain the double-grant witness")
     func sharedFaultyService() throws {
-        typealias Machine = ObservableInventoryStore.Subject
+        typealias Machine = ObservableInventoryStore.Interleaving
         let starts = try Machine.initialMachines()
         let expected: Set<Job> = [.init(phase: .discovery, path: "inventory"), .init(phase: .partition, path: "inventory")]
         let reference = try compareWorkers(Machine.self, name: "ObservableInventoryStore", starts: starts,
@@ -271,7 +271,7 @@ struct LinkedPreparationTests {
     @Test("The default preparation budget overlaps independent discoveries",
           .enabled(if: ProcessInfo.processInfo.activeProcessorCount >= 3))
     func defaultWorkersOverlap() throws {
-        typealias Machine = DistinctInventoryAnalysisStore.Subject
+        typealias Machine = DistinctInventoryAnalysisStore.Interleaving
         let starts = try Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
         let selection = try ClaimSelection<Machine>(model: "DistinctInventoryAnalysisStore", selection: [])
         let request = CheckRequest<Machine>("DistinctInventoryAnalysisStore", checking: selection.checked, deadlock: nil, starts: { _ in starts })
@@ -449,13 +449,13 @@ struct LinkedPreparationTests {
           arguments: [false, true])
     func cancelledPreparation(duringPartition: Bool) async throws {
         if duringPartition {
-            let starts = try TripleScopeStore.Subject.initialMachines()
-            try await cancelPreparation(TripleScopeStore.Subject.self, name: "TripleScopeStore", starts: starts,
+            let starts = try TripleScopeStore.Interleaving.initialMachines()
+            try await cancelPreparation(TripleScopeStore.Interleaving.self, name: "TripleScopeStore", starts: starts,
                                         held: .init(phase: .partition, path: "firstStock"),
                                         sibling: .init(phase: .partition, path: "damagedStock"))
         } else {
-            let starts = try DistinctInventoryAnalysisStore.Subject.initialMachines(configuration: .init(rightDebugChangesReserve: true))
-            try await cancelPreparation(DistinctInventoryAnalysisStore.Subject.self, name: "DistinctInventoryAnalysisStore", starts: starts,
+            let starts = try DistinctInventoryAnalysisStore.Interleaving.initialMachines(configuration: .init(rightDebugChangesReserve: true))
+            try await cancelPreparation(DistinctInventoryAnalysisStore.Interleaving.self, name: "DistinctInventoryAnalysisStore", starts: starts,
                                         held: .init(phase: .discovery, path: "leftStock"),
                                         sibling: .init(phase: .discovery, path: "rightStock"))
         }

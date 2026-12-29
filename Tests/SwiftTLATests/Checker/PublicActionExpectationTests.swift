@@ -45,14 +45,14 @@ struct PublicActionExpectationTests {
     @Test("rejection cannot pass after only the hidden control location changes")
     func rejectedControlTransfer() throws {
         typealias Model = ScenarioFairnessSelectionModel
-        let start = try #require(Model.Subject.initialMachines().first)
+        let start = try #require(Model.initialMachines().first)
         let advanced = try #require(start.successors().first).machine
         #expect(start.entered == advanced.entered)
         try #require(start.snapshot != advanced.snapshot)
         let laterAction = try #require(advanced.successors().first).action
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
                                                   from: start, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
-        let observed = expectation._check(make: { try Model.Subject.makeMachine($0) }, send: { machine, action in
+        let observed = expectation._check(make: { try Model.makeMachine($0) }, send: { machine, action in
             do { try machine.step(action) } catch {
                 machine = advanced
                 throw error
@@ -79,7 +79,7 @@ struct PublicActionExpectationTests {
         typealias Model = NestedAdditionOverflowModel
         await #expect(processExitsWith: .success) {
             do {
-                var machine = try Model.Subject.makeMachine()
+                var machine = try Model.makeMachine()
                 let before = machine.snapshot
                 do {
                     try machine.send(.advance)
@@ -91,12 +91,12 @@ struct PublicActionExpectationTests {
             }
         }
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try Model.Subject.makeMachine()
+            let machine = try Model.makeMachine()
             let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
                 from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
             guard machine.count == .max - 1 else { return }
             atTrap {
-                expected._check(make: { try Model.Subject.makeMachine($0) },
+                expected._check(make: { try Model.makeMachine($0) },
                     send: { try $0.step($1) }, state: { $0 })
             }
         })
@@ -108,15 +108,15 @@ struct PublicActionExpectationTests {
         expected: PublicActionExpectation<NestedAdditionOverflowModel, NestedAdditionOverflowModel.Action>
     ) {
         typealias Model = NestedAdditionOverflowModel
-        let machine = try Model.Subject.makeMachine()
+        let machine = try Model.makeMachine()
         let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
             from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         // The author's turn traps on the overflow, so the generated machine is checked by `overflowStopsTheProcess`.
         let contract = try expected._formalContract(state: { state in
-            let start = try Model.Subject.makeMachine(state)
+            let start = try Model.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try checkedPublicActions(Model.Subject.self, in: "OrderedStepFixtures.swift", contracts: [contract])
+        let rendered = try checkedPublicActions(Model.self, in: "OrderedStepFixtures.swift", contracts: [contract])
         return (rendered, expected)
     }
 
@@ -125,7 +125,7 @@ struct PublicActionExpectationTests {
         typealias Model = NestedAdditionOverflowModel
         let (rendered, expected) = try selectedOverflowExport()
         let check = try #require(rendered.publicActionChecks.first)
-        let request = CheckRequest<Model.Subject>("Selected", checking: [], interactions: .init([expected]))
+        let request = CheckRequest<Model>("Selected", checking: [], interactions: .init([expected]))
         let selected = try checkedScenario(request, in: "OrderedStepFixtures.swift")
         let visible = try #require(selected.publicActionChecks.first)
         #expect(selected.tlaBundle.root.tla == rendered.tlaBundle.root.tla)
@@ -163,7 +163,7 @@ struct PublicActionExpectationTests {
     ) {
         typealias Model = StandardFoldLibraryModel
         typealias Expectation = PublicActionExpectation<Model, Model.Action>
-        let machine = try Model.Subject.makeMachine()
+        let machine = try Model.makeMachine()
         var empty = machine
         empty.total = 5
         var folded = machine
@@ -179,7 +179,7 @@ struct PublicActionExpectationTests {
         let contracts = try expectations.map { expectation in
             try expectation._formalContract(state: foldProjection(of:), call: machine.formalCall(for:))
         }
-        let rendered = try checkedPublicActions(Model.Subject.self, in: "StandardFoldLibraryFixtures.swift", contracts: contracts)
+        let rendered = try checkedPublicActions(Model.self, in: "StandardFoldLibraryFixtures.swift", contracts: contracts)
         return (rendered, expectations, machine)
     }
 
@@ -189,7 +189,7 @@ struct PublicActionExpectationTests {
         let (rendered, expectations, machine) = try foldExport()
         // A native send of the overflowing action stops the process, so only the successful sends run natively.
         let native = expectations.dropFirst(2).map {
-            $0._check(make: { try Model.Subject.makeMachine($0) },
+            $0._check(make: { try Model.makeMachine($0) },
                 send: { try $0.send($1) }, state: { $0 }).verdict
         }
         #expect(native == [.passed, .passed])
@@ -240,14 +240,14 @@ struct PublicActionExpectationTests {
         expectation: PublicActionExpectation<GeneratedSkipFrameModel, GeneratedSkipFrameModel.Action>
     ) {
         typealias Model = GeneratedSkipFrameModel
-        let machine = try Model.Subject.makeMachine()
+        let machine = try Model.makeMachine()
         let impossible = PublicActionExpectation<Model, Model.Action>("impossible", sending: .stay,
             from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         let contract = try impossible._formalContract(state: { state in
-            let start = try Model.Subject.makeMachine(state)
+            let start = try Model.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try checkedPublicActions(Model.Subject.self, in: "GeneratedSkipFrameFixtures.swift", contracts: [contract])
+        let rendered = try checkedPublicActions(Model.self, in: "GeneratedSkipFrameFixtures.swift", contracts: [contract])
         let check = try #require(rendered.publicActionChecks.first)
         return (check, impossible)
     }
@@ -256,7 +256,7 @@ struct PublicActionExpectationTests {
     func impossibleOverflowIsACheckedOutcome() throws {
         typealias Model = GeneratedSkipFrameModel
         let (check, impossible) = try impossibleOverflowExport()
-        let native = impossible._check(make: { try Model.Subject.makeMachine($0) },
+        let native = impossible._check(make: { try Model.makeMachine($0) },
             send: { try $0.send($1) }, state: { $0 })
         #expect(native.verdict == .failed)
         #expect(check.name == "impossible")

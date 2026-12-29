@@ -20,7 +20,7 @@ struct ConfiguredFunctionDomainModel {
 }
 
 extension ConfiguredFunctionDomainModel {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("empty", label: "Empty", configuration: .init(size: 0), checking: [.total]),
             .init("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [.total])
@@ -46,7 +46,7 @@ struct ConfiguredFunctionMappingModel {
 }
 
 extension ConfiguredFunctionMappingModel {
-    static func scenarios() throws -> [CheckRequest<Subject>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("empty", label: "Empty", configuration: .init(size: 0), checking: []),
             .init("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [])

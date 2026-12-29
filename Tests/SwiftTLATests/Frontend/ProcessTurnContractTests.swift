@@ -121,7 +121,7 @@ struct ProcessTurnContractTests {
         typealias Model = ProcessTransfer
         let credit = 41
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
-        var machine = try Model.Subject.makeMachine(.init(credit: credit))
+        var machine = try Model.makeMachine(.init(credit: credit))
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
             let successors = try machine.successors(for: .prepare)
             try #require(successors.count == 1)

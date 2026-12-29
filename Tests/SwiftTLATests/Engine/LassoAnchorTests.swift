@@ -12,10 +12,10 @@ struct LassoAnchorTests {
         let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: [1, 2, 3, 4],
                                   actionRanks: [7, 1, 2, 2, 3, 4, 5])
         let region = LassoRegion(first: enabled, via: via, second: enabled, visit: [], allowed: allMoves, stutter: enabled)
-        var machine = try LassoSearch.Subject.makeMachine()
+        var machine = try LassoSearch.Interleaving.makeMachine()
         var steps = 0
         var replies: [LassoSearch.Output] = []
-        let question = LassoSearch.Subject.Action.find(input: input, groups: [[3], [1, 2]], region: region)
+        let question = LassoSearch.Interleaving.Action.find(input: input, groups: [[3], [1, 2]], region: region)
         try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
             replies.append(contentsOf: outputs)
         }

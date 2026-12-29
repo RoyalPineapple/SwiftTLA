@@ -3,7 +3,7 @@ import Testing
 
 struct InitialValueTests {
     @Test func restoringMixedRolesKeepsBothSelectedChoices() throws {
-        let roots = try RestoredBox.Subject.initialMachines()
+        let roots = try RestoredBox.Interleaving.initialMachines()
         try #require(roots.count == 6)
         var selected: [Int] = []
         for root in roots {
@@ -17,7 +17,7 @@ struct InitialValueTests {
     }
 
     @Test func networkHolderKeepsItsSelectedValueAcrossAnInputAndDelivery() throws {
-        for var machine in try RestoredBox.Subject.initialMachines() {
+        for var machine in try RestoredBox.Interleaving.initialMachines() {
             let start = try machine.ownedState
             let inputs = try machine.actionCandidates()
             #expect(inputs.filter { $0 == .clear }.count == 1)
@@ -45,7 +45,7 @@ struct InitialValueTests {
         #expect(values.allSatisfy { $0.shelf.end == 7 && $0.shelf.limit.end == 7 && $0.other.end == 5 })
         let rows = values.map { $0.place * 8 + $0.shelf.pick * 4 + $0.shelf.limit.value * 2 + $0.other.value }
         #expect(rows == Array(0...15))
-        let machines = try ChosenStore.Subject.initialMachines()
+        let machines = try ChosenStore.Interleaving.initialMachines()
         let recorded = try machines.map { try $0._liveState.structuralIdentity }
         #expect(recorded == values.map(\.structuralIdentity))
     }

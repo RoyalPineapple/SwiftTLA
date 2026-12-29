@@ -17,7 +17,7 @@ struct MultipleStartTests {
     }
 
     @Test func linkedStartsKeepEveryCombinationAndAllTheirDeliveries() throws {
-        let machines = try StartingDesk.Subject.initialMachines()
+        let machines = try StartingDesk.Interleaving.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 15)
         #expect(graph.initialStates.count == 6)
         #expect(Array(graph.states.prefix(6)) == machines.map(\.snapshot))
@@ -38,7 +38,7 @@ struct MultipleStartTests {
     }
 
     @Test func aQueuedSnapshotIsNotAnEmptyMailboxStart() throws {
-        let machines = try StartingDesk.Subject.initialMachines()
+        let machines = try StartingDesk.Interleaving.initialMachines()
         let sent = try #require(try machines.flatMap { try $0.successors() }.first?.machine)
         #expect(machines.allSatisfy { $0.snapshot.queues.allSatisfy(\.pending.isEmpty) })
         #expect(sent.snapshot.queues.map(\.pending.count).reduce(0, +) == 1)
