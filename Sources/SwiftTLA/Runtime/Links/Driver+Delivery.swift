@@ -1,4 +1,14 @@
 extension Driver {
+    /// Queue-only operations and the acceptance probe need the stored value.
+    /// Only actual delivery binds each dynamic copy to its current inbox.
+    private static func stored(_ machine: some SystemMemberMachine) throws -> M {
+        if let network = machine.snapshot as? SystemSnapshot {
+            return try network._model(as: M.self)
+        }
+        guard let receiver = try machine._systemModelForStep() as? M else { throw SystemMachineError.memberMismatch }
+        return receiver
+    }
+
     /// Bind one physical recipient. A missing direction has zero capacity.
     /// The installed receiver includes its current process and member state.
     init(_ state: SystemMemberState, copy: Int?, inbox: (any WireMailbox)?, outbox: (any WireMailbox)?) throws {
@@ -13,10 +23,8 @@ extension Driver {
         } else {
             subject = state.base
         }
-        guard let subject, let receiver = try subject._systemModelForStep() as? M else {
-            throw SystemMachineError.memberMismatch
-        }
-        try self.init(receiver: receiver, inbox: mailbox(inbox), outbox: mailbox(outbox), offers: [], tickets: [])
+        guard let subject else { throw SystemMachineError.memberMismatch }
+        try self.init(receiver: Self.stored(subject), inbox: mailbox(inbox), outbox: mailbox(outbox), offers: [], tickets: [])
     }
 
     /// Resolve the typed head once. The receiver is the value at this occurrence,
@@ -44,15 +52,14 @@ extension Driver {
             outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
         }
         var receiver: M
-        if case .acceptance = demand, let network = machine.snapshot as? SystemSnapshot {
-            receiver = try network._model(as: M.self)
-        } else if case .delivery = demand {
+        switch demand {
+        case .acceptance:
+            receiver = try stored(machine)
+        case .delivery:
             guard let admitted = try machine._systemModelForDelivery(binding.selected) else {
                 return try visit(.capacityRejected)
             }
             receiver = admitted
-        } else {
-            receiver = try machine._systemModelForStep()
         }
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
