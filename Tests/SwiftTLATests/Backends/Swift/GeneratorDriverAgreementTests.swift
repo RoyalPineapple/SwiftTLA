@@ -145,7 +145,6 @@ struct GeneratorDriverAgreementTests {
             #expect(generated.components(separatedBy: "Self._domain_inferred_0").count == 3)
             #expect(generated.components(separatedBy: "_swiftTLADomain_explicitArray_0(contains:").count == 2)
             #expect(generated.components(separatedBy: "_swiftTLADomain_explicitSet_0(contains:").count == 2)
-            #expect(generated.contains("Self._admits(action, on: receiver)"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Signal.allCases)"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Set(Signal.allCases))"))
             expansions.append(generated)

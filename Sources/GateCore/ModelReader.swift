@@ -75,8 +75,8 @@ struct ModelReader {
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A refusal for the requests themselves comes from the model's header.
-        // A composed body also contains generated priority tests and carried
-        // child queries. Only this declaration's own selections need Swift cases.
+        // Carried child queries already belong to their own declarations.
+        // Generate cases for this declaration's selections only.
         var importedModules = Set<String>()
         // The attached declaration sees nested targets. A sibling projection
         // needs the target's checked fields and process plan in the module read.

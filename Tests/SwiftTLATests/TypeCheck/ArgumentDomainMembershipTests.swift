@@ -180,3 +180,28 @@ extension ArgumentDomainMembershipTests {
     }
 }
 #endif
+
+extension ArgumentDomainMembershipTests {
+    @Test func aNewSourceUsesItsOwnInputRange() throws {
+        var machine = try MovingInputRange.makeMachine()
+        let before: [MovingInputRange.Action] = [.take(value: 1), .take(value: 2), .take(value: 3), .take(value: 4), .reset]
+        #expect(try machine.enabledActions() == before)
+        try machine.send(.take(value: 3))
+        let after = Array(before.dropFirst(2))
+        #expect(try machine.enabledActions() == after)
+        var offered: [MovingInputRange.Action] = []
+        try machine.visitOutcomes(for: nil) { event in
+            if case .step(let step) = event { offered.append(step.action) }
+            return true
+        }
+        #expect(offered == after)
+        #expect(try machine.successors(for: .take(value: 2)).isEmpty)
+        #expect(try !machine.isEnabled(.take(value: 2)))
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value is not one of its @In values")) {
+            try machine.send(.take(value: 2))
+        }
+        #expect(machine.first == 3)
+        try machine.send(.reset)
+        #expect(try machine.enabledActions() == before)
+    }
+}

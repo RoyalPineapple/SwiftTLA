@@ -2188,8 +2188,9 @@ extension SwiftEmitter {
         }
         """ : ""
         let input = model.surface.isOwnPart ? model.inputActionType : "Action"
-        let admission = admitCases.isEmpty ? "" :
-            "guard \(admissionOwner)._admits(action, on: self) else { return }\n            "
+        let admits = "\(admissionOwner)._admits(action, on: self)"
+        let selectedAdmission = admitCases.isEmpty ? "" : "guard selected == nil || \(admits) else { return }"
+        let sendAdmission = admitCases.isEmpty ? "" : "guard \(admits) else { return .none }"
         if !admitCases.isEmpty, hasUnmodeledCases || admitCases.count < model.api.actions.count {
             admitCases.append("default: return true")
         }
@@ -2256,7 +2257,7 @@ extension SwiftEmitter {
         \(replyTransport)
         private func _visitOutcomes(for action: Action\(request),
                                     _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            \(admission)switch action {
+            switch action {
                 \(visitorCases.joined(separator: "\n"))
             }
         }
@@ -2274,6 +2275,7 @@ extension SwiftEmitter {
                     guard try visit(.attempt(action)) else { throw _StopSuccessorTraversal() }
                     var callbackFailed = false
                     do {
+                        \(selectedAdmission)
                         try _visitOutcomes(for: action\(checking), { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
@@ -2295,10 +2297,17 @@ extension SwiftEmitter {
             } catch is _StopSuccessorTraversal {}
         }
         public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) { try isEnabled($0) }
+            var result: [Action] = []
+            try \(admissionOwner)._visitActionCandidates(\(routedModel.isEmpty ? "" : "model: self")) { action in
+                var accepted = false
+                try _visitOutcomes(for: action\(checking)) { _, _ in accepted = true }
+                if accepted { SwiftTLA._appendNativeOutcome(&result, action) }
+            }
+            return result
         }
         private func _sendOutcome(for action: Action\(request)) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
+            \(sendAdmission)
+            return try SwiftTLA._nativeCollectSendOutcome { visit in
                 try _visitOutcomes(for: action\(forward), visit)
             }
         }
