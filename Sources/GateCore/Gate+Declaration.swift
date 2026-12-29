@@ -278,20 +278,12 @@ extension Gate {
         }
     }
 
-    /// The source of linked records, enums and authored libraries, set by the model macro for its expansion. Without them a
-    /// model whose fields, inputs or outputs carry a shared record could not be read here: it would get no in-place
-    /// steps and escape the checks-before-writes rule.
-    @TaskLocal package static var linkedShared: [String] = []
-
-    /// Engine clients share the same target trees instead of parsing each linked text in each role.
-    @TaskLocal package static var targetLinks: [DeclSyntax]?
-
     package static func foldedLink(_ syntax: DeclSyntax) -> DeclSyntax {
         OperatorTable.standardOperators.foldAll(syntax) { _ in }.as(DeclSyntax.self) ?? syntax
     }
 
-    private static func declarations() -> [DeclSyntax] {
-        targetLinks ?? linkedShared.compactMap { text in
+    package static func declarations(_ sources: [String]) -> [DeclSyntax] {
+        sources.compactMap { text in
             let file = parse(text)
             let folded = OperatorTable.standardOperators.foldAll(file) { _ in }.as(SourceFileSyntax.self) ?? file
             return folded.statements.first?.item.as(DeclSyntax.self)
@@ -299,10 +291,9 @@ extension Gate {
     }
 
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
-    package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
-        // The compiler stack runs on its own thread, which does not inherit task-local values.
-        let shared = declarations()
-        return CompilerStack.run {
+    package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false,
+                              shared: [DeclSyntax] = []) -> DeclarationResult {
+        CompilerStack.run {
             read(declaration: declaration, nestedInModel: nestedInModel, sharedSources: shared)
         }
     }

@@ -44,13 +44,16 @@ extension Driver: PhysicalDriver {
     /// including any saved program counters. Only deliver executes the operation.
     func visitDelivery<Receiver: SystemMemberMachine>(
         _ machine: Receiver, box: Int, demand: ReceiverDemand, services: ServiceCalls?,
-        binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
-        reply: (M.StepReply, Bool) throws -> (leases: LinkedLeases, label: TransitionEffectObservation?),
+        binding: (action: (M.StepInput) throws -> Receiver.Action, admits: (Receiver.Action, M) -> Bool),
+        returnPath: (endpoint: () throws -> Int, leases: LinkedLeases),
+        reply: (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
         var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
+        let selected = try binding.action(request.input)
+        let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
         let outbox: Mailbox<Publication>
         let retainedCapacity: Int?
         if case .delivery(let dropped?) = demand {
@@ -68,15 +71,15 @@ extension Driver: PhysicalDriver {
         case .acceptance:
             receiver = self.receiver
         case .delivery:
-            guard let admitted = try machine._systemModelForDelivery(binding.selected) else {
+            guard let admitted = try machine._systemModelForDelivery(selected) else {
                 return try visit(.capacityRejected)
             }
             receiver = admitted
         }
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
-        guard Receiver.withSuppliedIDs(binding.selected, bounded: !MemberIDPools.current.sizes.isEmpty,
-                                       { binding.admits(binding.selected, receiver) }) else { return }
+        guard Receiver.withSuppliedIDs(selected, bounded: !MemberIDPools.current.sizes.isEmpty,
+                                       { binding.admits(selected, receiver) }) else { return }
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
@@ -109,9 +112,18 @@ extension Driver: PhysicalDriver {
             // The driver has written this exact suffix. A directed result follows
             // all events and transfers its saved route even without a receipt.
             var additions = after.outbox.pending.dropFirst(outbox.pending.count)
-            let answer = try request.ticket.map { ticket in
-                guard case .reply(ticket, let value)? = additions.popLast() else { throw SystemMachineError.memberMismatch }
-                return try reply(value, capture != nil)
+            let answer = try route.map { call, address -> (leases: LinkedLeases, label: TransitionEffectObservation?) in
+                guard case .reply(let ticket, let value)? = additions.popLast(), ticket == request.ticket else {
+                    throw SystemMachineError.memberMismatch
+                }
+                // Validate the case against the reserved operation even when no
+                // observer needs to see the payload or the caller's address.
+                var result = try reply(value, address.operation, capture != nil)
+                result?.address = address
+                result?.lease = call
+                var next = returnPath.leases
+                try next.complete(call, at: address)
+                return (next, result)
             }
             var labels: [TransitionEffectObservation] = []
             var published = after.outbox

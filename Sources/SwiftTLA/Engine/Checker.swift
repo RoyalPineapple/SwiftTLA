@@ -4031,7 +4031,7 @@ struct Checker {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -4974,7 +4974,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("cd115ec1ccffc9f6ee978fd33119e550f228939f6b8da71a2b6958261f8344b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("0e122bfa9115acf1221b2eb67cb1ce238de1138f63a1b2e015ab46dce49e3ade", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

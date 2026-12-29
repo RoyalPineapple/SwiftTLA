@@ -26,11 +26,11 @@ enum OrderedIntSourceWitness {
         let processes = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .filter { structAttribute("Process", in: $0.attributes) != nil }
         if processes.isEmpty {
-            let parsed = try LinkedDeclarations.$sourceDeclarations.withValue(shared.mapValues { .source($0.trimmedDescription) }) {
-                try LinkedDeclarations.$targetSyntax.withValue(shared) {
-                    try CompiledModel(declaration: model).parsedSpecification
-                }
-            }
+            var target = LinkedDeclarations.Target()
+            target.byName = shared.mapValues { .value($0) }
+            target.imports = shared.keys.sorted().compactMap { shared[$0].map(Gate.foldedLink) }
+            let links = LinkedDeclarations(TLAStandardLibrary.linked, target: target)
+            let parsed = try CompiledModel(declaration: model, links: links).parsedSpecification
             try verifyStruct(model, parsed: parsed)
         } else {
             let result = Gate.check(declaration: model)

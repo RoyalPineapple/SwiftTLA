@@ -1252,7 +1252,7 @@ struct FairLoopSearch {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -1680,7 +1680,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("f7c0484e6067c4e091e71290f0e9acc3d450a601f83b00404a2d41a69e86bdfb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("1678275eb2a8e6d52a213fbc50f395f7dd09420f0c6b012b9edc0b84c30c99da", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

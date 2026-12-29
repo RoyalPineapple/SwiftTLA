@@ -2735,7 +2735,7 @@ struct Explore {
         public static var _requirements: [String] {
             []
         }
-        public static var _ownerFieldNames: [Swift.String] {
+        public static var _ownerFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
             Model.__swifttlaFormalProjectionTokens.map {
                 $0.description
             }
@@ -3371,7 +3371,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("373610de6c6651e83d8eb80b61f467d686545b9094e9d1378c7a3e7a0028e67c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("2ea4a74e66dfd546ad161a24e0318704c8447d8944dd3bbb09615dd1650aaaea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

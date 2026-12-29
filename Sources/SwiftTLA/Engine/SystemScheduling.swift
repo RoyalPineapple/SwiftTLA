@@ -1715,29 +1715,6 @@ struct SystemScheduling {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2863,7 +2840,7 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -3458,7 +3435,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("fe58b526aeff2e76b2f84ccad002c0e5d2f73fe47af51b48c9c6a15547381c69", _build, [])
+        return ("e9a99892b67f46aa9f486da37e02728fefd45f77119f20d821e0e228c549e84a", _build, [])
     }
 
     @_documentation(visibility: internal)

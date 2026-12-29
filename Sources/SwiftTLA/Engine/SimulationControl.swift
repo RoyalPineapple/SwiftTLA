@@ -1804,29 +1804,6 @@ struct SimulationControl {
         self
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2580,7 +2557,7 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -3207,7 +3184,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("46834f4e4a6aad34e9ae99d3f3756341ae5337f8b1877042799fe085547ce5f3", _build, [])
+        return ("bf200906147f29a61864c1d5681928e5db7997350b7b5e78d0b48e7195deafd6", _build, [])
     }
 
     @_documentation(visibility: internal)

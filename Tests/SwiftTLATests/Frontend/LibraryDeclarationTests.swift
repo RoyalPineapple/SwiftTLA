@@ -1,4 +1,6 @@
 import Foundation
+import SwiftTLACompilerSupport
+import SwiftTLAModelExpansion
 import enum SwiftTLAGateCore.Gate
 import SharedTypeFixtures
 import SwiftTLAMacros
@@ -241,11 +243,7 @@ struct LibraryDeclarationTests {
         }
     }
 
-    private enum LinkedRow: TLALinked {
-        static var tlaSwiftName: String { "EdgeRow" }
-        static let body = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
-        static var tlaLinkage: TLALinkage { .source(body) }
-    }
+    private static let row = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
 
     private enum RowLookup: TLALinked {
         static var tlaSwiftName: String { "RowLookup" }
@@ -272,11 +270,13 @@ struct LibraryDeclarationTests {
 
     @Test func aLinkedLibrarySubscriptsAnArrayInASharedRecord() throws {
         let source = Self.rowClient()
-        let linked = TLAStandardLibrary.linked + [LinkedRow.self, RowLookup.self]
-        let compiled = try CompiledModel(fixtureSource: source, declarationNamed: "RowClient", linked: linked)
+        let files = ["@TLAShared " + Self.row, "@TLALibrary " + RowLookup.body]
+        let target = try MacroExpansionHost.sourceDeclarations(in: files.map(MacroExpansionHost.parseEngineSource))
+        let declaration = try CompiledModel.sourceDeclaration(in: source, named: "RowClient")
+        let compiled = try CompiledModel(declaration: declaration, links: LinkedDeclarations(TLAStandardLibrary.linked, target: target))
         _ = try compiled.nativeMembers()
         let checked = Gate.check(sources: [("RowClient.swift", "import Rows\n" + source)], libraries: [
-            "Rows": [("EdgeRow.swift", "@TLAShared " + LinkedRow.body), ("RowLookup.swift", "@TLALibrary " + RowLookup.body)]
+            "Rows": [("EdgeRow.swift", files[0]), ("RowLookup.swift", files[1])]
         ])
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let bundle = try CheckedGraphSpecification(result: checked, declaration: "RowClient",
@@ -288,7 +288,7 @@ struct LibraryDeclarationTests {
     }
 
     @Test func aCallerRecordCannotSupplyAMissingLibraryDependency() throws {
-        let source = Self.rowClient(nested: LinkedRow.body)
+        let source = Self.rowClient(nested: Self.row)
         let linked = TLAStandardLibrary.linked + [RowLookup.self]
         // The same declaration inside the caller is sufficient for the field, but invisible to RowLookup.
         _ = try CompiledModel(fixtureSource: source.replacingOccurrences(of: "RowLookup.matches(row, at: 0)",

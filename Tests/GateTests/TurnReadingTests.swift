@@ -315,7 +315,7 @@ struct TurnReadingTests {
         #expect(linked.diagnostics.isEmpty, "\(linked.diagnostics)")
         let resolved = try #require(linked.models.first)
         #expect(resolved.helpers.map(\.name.swift) == ["Rules.save"])
-        let bound = Gate.$linkedShared.withValue([library]) { Gate.check(declaration: model) }
+        let bound = Gate.check(declaration: model, shared: Gate.declarations([library]))
         #expect(bound.inPlaceSteps == ["finish"])
         #expect(bound.choosingInputs?.isEmpty == true)
         #expect(bound.writtenFields["finish"] == ["done", "entries"])

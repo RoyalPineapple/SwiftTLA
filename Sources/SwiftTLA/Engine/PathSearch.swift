@@ -1645,63 +1645,6 @@ struct PathSearch {
         return try actionCandidates().contains(action)
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        4
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        guard Self._isInput(action) else {
-            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-        }
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: Self._effectObservations(in: next))]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-        case 1:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .start = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 2:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .take = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 3:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .scan = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 4:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .write = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        default:
-            return []
-        }
-    }
-
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
         try snapshot._value__swiftTLA_effects_18.map(OutputRequests.describe)
     }
@@ -2566,7 +2509,7 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -3126,7 +3069,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("eb8c8972f34d51051b1870ce6eeee1007090ba44f391177359452865fd9a55ca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("99c3260d0e006747de67ee58db83408b26ec0bbfb6b54f68b3f45d58080bb030", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

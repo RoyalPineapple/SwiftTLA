@@ -936,47 +936,6 @@ package struct NumericFold {
         return try actionCandidates().contains(action)
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        2
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        guard Self._isInput(action) else {
-            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-        }
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-        case 1:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .cancel = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 2:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .accumulate = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1329,7 +1288,7 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1595,7 +1554,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("b04aefadd2a4a28ede4b719a672dc27f983a3ea6fac2df40aef571500bbcf010", _build, [])
+        return ("e9462f0a156b8efa5b0d4d9a578c7d74b886d92d9cc70561c0f803a99b392b0a", _build, [])
     }
 
     @_documentation(visibility: internal)

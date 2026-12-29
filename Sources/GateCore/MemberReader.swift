@@ -138,6 +138,9 @@ struct Member {
     /// Every queue in its state, at any depth: the path through its record, the room, and for a mailbox of another
     /// model, that model as this one's code names it.
     var queues: [(path: [Int], room: Int, link: String?, inbox: [Int]?)] = []
+    /// Record paths of copy dictionaries whose claims observe a pair of continuing values.
+    var pairedCopies: Set<[Int]> = []
+    var comparesEndpoints: Bool { model.claims.contains { $0.role.readsMove } }
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
     let outputGraph: OwnedOutputGraph
     var effects: OperationEffects?
@@ -826,9 +829,14 @@ extension StmtReader {
             }
             change = (.dictSetting, [whole, address, fresh])
             // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
-            if !held.member.model.processes.isEmpty {
+            if !held.member.model.processes.isEmpty || held.member.comparesEndpoints {
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
-                switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
+                let before = CopyLifetime.before(infix, target: .init(collection: name, key: only.expression))
+                if held.member.model.processes.isEmpty, before != .free {
+                    throw expressions.refuse(infix, "A transition constraint compares one continuing copy. Make a new copy in a "
+                        + "separate step under a free id: `try #when(\(target) == nil)`.")
+                }
+                switch before {
                 case .free: break
                 case .removed:
                     throw expressions.refuse(infix, "Removing a copy from `\(name)` and making one in the same step could hand the removed "

@@ -297,3 +297,80 @@ extension CheckedOutputTLCTests {
         #expect(actualRows == expectedRows)
     }
 }
+
+struct CopyTransitionLifetimeTests {
+    private let latch = """
+        @TLAModel struct Latch {
+            private(set) var raised = false
+            @Action mutating func flip() { raised = !raised }
+            @ActionConstraint func rises(next: Self) -> Bool { !raised && next.raised }
+        }
+        """
+
+    @Test("An owned copy with a transition constraint must be born under a free id")
+    func ownedReplacement() {
+        let checked = Gate.check(source: latch + """
+
+            @TLAModel struct Bank {
+                @Owned private(set) var latches: [MemberID<Latch>: Latch] = [:]
+                @Action mutating func replace(_ id: MemberID<Latch>) throws {
+                    try #when(latches[id] != nil)
+                    latches[id] = Latch()
+                }
+            }
+            """, file: "Bank.swift", copies: ["latches": 1])
+        #expect(!checked.models.contains { $0.name.swift == "Bank" })
+        #expect(checked.diagnostics.contains { $0.message.contains("transition constraint") && $0.message.contains("latches[id] == nil") })
+    }
+
+    private let links = """
+
+        @TLAModel struct Bank {
+            @Linked var latches: [MemberID<Latch>: Latch] = [:]
+            @Action mutating func add(_ id: MemberID<Latch>) {
+                $latches.insert(Latch(), forKey: id)
+            }
+            @Action mutating func remove(_ id: MemberID<Latch>) {
+                $latches.removeValue(forKey: id)
+            }
+        }
+        """
+
+    @Test("A caller cannot pair a deleted copy with the next lifetime across two owned calls")
+    func nestedReplacement() {
+        let checked = Gate.check(source: latch + links + """
+
+            @TLAModel struct Desk {
+                @Owned private(set) var bank = Bank()
+                @Action mutating func cycle(_ id: MemberID<Latch>) {
+                    bank.remove(id)
+                    bank.add(id)
+                }
+            }
+            """, file: "Desk.swift", copies: ["latches": 1])
+        #expect(checked.models.contains { $0.name.swift == "Bank" })
+        #expect(!checked.models.contains { $0.name.swift == "Desk" })
+        #expect(checked.diagnostics.contains { $0.message.contains("retired copy") })
+    }
+
+    @Test("Duplicate linked insertion, mutually exclusive arms and separate roles preserve unambiguous endpoints")
+    func distinctLifetimes() throws {
+        let checked = Gate.check(source: latch + links + """
+
+            @TLAModel struct Desk {
+                @Owned private(set) var left = Bank()
+                @Owned private(set) var right = Bank()
+                @Action mutating func transfer(_ id: MemberID<Latch>, _ add: Bool) {
+                    if add { left.add(id) } else { left.remove(id) }
+                    right.add(id)
+                    right.add(id)
+                }
+            }
+            """, file: "Desk.swift", copies: ["latches": 1])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let desk = try #require(checked.models.first { $0.name.swift == "Desk" })
+        let exported = try desk.exported()
+        #expect(exported.configuration.contains("ACTION_CONSTRAINT left_latches_rises"))
+        #expect(exported.configuration.contains("ACTION_CONSTRAINT right_latches_rises"))
+    }
+}

@@ -64,8 +64,14 @@ struct LinkedRunTests {
         inbox.append(.init(ticket: nil, input: try HeldSummer._deliveryInput(second)))
         let outbox = SwiftTLA.Mailbox<Driver<HeldSummer>.Publication>(capacity: 1)
         let driver = Driver(receiver: summer, inbox: inbox, outbox: outbox, offers: [], tickets: [])
+        var decoded: [HeldSummer.Action] = []
+        func decode(_ input: HeldSummer.StepInput) throws -> HeldSummer.Action {
+            let action = try HeldSummer._deliveryAction(input)
+            decoded.append(action)
+            return action
+        }
         try driver.visitDelivery(summer, box: 0, demand: .delivery(dropping: []), services: nil,
-            binding: (sent, HeldSummer._deliveryAdmits), reply: { _, _ in
+            binding: (decode, HeldSummer._deliveryAdmits), returnPath: ({ 0 }, LinkedLeases()), reply: { _, _, _ in
                 Issue.record("An unticketed request must not publish a directed result")
                 throw SystemMachineError.memberMismatch
             }, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
@@ -79,6 +85,7 @@ struct LinkedRunTests {
                 let moved = try step.members[0].member.machine(as: HeldSummer.self)
                 accepted.append(try moved._systemModelForStep().values)
             }
+        #expect(decoded == [sent])
         #expect(accepted == [[2, 5]])
 
         let receiver = DenseBudgetService()

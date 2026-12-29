@@ -1205,63 +1205,6 @@ package struct InitializationCertificate {
         return try actionCandidates().contains(action)
     }
 
-    @_documentation(visibility: internal)
-    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-        4
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInputOutcomes(_ action: Action, services _: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        guard Self._isInput(action) else {
-            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-        }
-        var next = self
-        try next._step(action)
-        return [(machine: next, requests: [])]
-    }
-
-    @_documentation(visibility: internal)
-    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType, services _services: SwiftTLA.ServiceCalls? = nil) throws
-        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-        switch number {
-        case 1:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .nextToAdmit = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 2:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .admit = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 3:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .cover = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        case 4:
-            return try _liveTurnOutcomes(actionCandidates().filter {
-                    if case .certify = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }, services: _services)
-        default:
-            return []
-        }
-    }
-
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
     public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1661,7 +1604,7 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public static var _formalFieldNames: [Swift.String] {
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
             $0.description
         }
@@ -1964,7 +1907,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("ef9779be3910668e85f2ff9094426db3fd89a8ce3f9413ef5f2ef992a26ca130", _build, [])
+        return ("312e409f0db168491c8c39dc32989f3f8a09ec3e187f71c9dd6524e1d6b88940", _build, [])
     }
 
     @_documentation(visibility: internal)

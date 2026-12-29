@@ -5,7 +5,7 @@ import SwiftTLACompilerSupport
 extension ParserSession {
     func resolveLinkedLibrary(named name: String) -> LinkedLibrary? {
         guard case .source(let source, let formalModule) = linkedLibraries[name] else { return linkedLibraries[name] }
-        if let library = linked.declarations[name]?.as(EnumDeclSyntax.self) {
+        if case .library(let library)? = linked.target?.byName[name] {
             let entry = LinkedLibrary.declaration(library, formalModule: formalModule)
             linkedLibraries[name] = entry
             return entry
@@ -99,7 +99,7 @@ extension ParserSession {
         // this library can have a local declaration with the same Swift name.
         var reached = syntax
         reached.memberBlock.members = MemberBlockItemListSyntax(functions.helpers.map { MemberBlockItemSyntax(decl: $0.declaration) })
-        let shared = try linked.sharedDeclarations(namedIn: reached, typeParameters: [], actionNamespace: nil)
+        let shared = linked.sharedDeclarations(namedIn: reached, typeParameters: [], actionNamespace: nil)
         let source = try SourceDeclarationTypes.metadata(in: syntax.memberBlock.members, linked: shared)
         var remaining = linkedLibraries
         remaining.removeValue(forKey: name)
