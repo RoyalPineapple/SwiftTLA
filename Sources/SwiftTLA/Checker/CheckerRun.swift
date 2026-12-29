@@ -555,30 +555,9 @@ public struct CheckerRun {
         return request
     }
 
-    /// A reply is an owned call of the Checker's own action. The small @In domains enumerate its sample checks.
-    /// This edge accepts graph-sized answers at the size of the query. The generated dispatch still runs the
-    /// author's guards, choices and output handlers. No permission is installed on the caller's task or on other models.
+    /// The bounded @In examples enumerate open checks. This typed call carries the
+    /// actual reply. Checker and its owned callees validate its shape and phase.
     private static func answer(_ reply: Checker.StepInput, on checker: inout Checker) throws -> Bool {
-        switch reply {
-        case .arrive(let changed, let containsGoal, _):
-            guard changed.members.count == checker.frozenFields, containsGoal.members.count == checker.frozenFields else { return false }
-        case .identity(let seen, _):
-            guard seen >= 0, seen <= checker.explore.exploration.discovered else { return false }
-        case .observedGoals(let found):
-            guard found.members.count == checker.goals else { return false }
-        case .safety(let broken):
-            guard broken.members.count == checker.invariants else { return false }
-        case .scopes(let mask, _):
-            guard mask.members.count == checker.temporalClaims else { return false }
-        case .observedBoundary(let failed):
-            guard failed.members.count == checker.temporalClaims else { return false }
-        case .judged, .checkedPrefix, .sealed, .analyze, .observedLeaf, .observedPrefix:
-            // The Checker validates the pending exchange. The typed graph and
-            // predicate payloads can exceed the bounded open-input examples.
-            break
-        default:
-            guard Checker._admits(reply, on: checker) else { return false }
-        }
         func perform(on value: inout Checker) throws {
             try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try value._performStep(reply) }
         }

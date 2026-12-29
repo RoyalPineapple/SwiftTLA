@@ -4,6 +4,43 @@ import Testing
 struct FiniteArrivalTests {
     private let empty = FieldSet(members: [])
 
+    @Test("The authored owner checks the actual reply widths, even outside the open example domains")
+    func variableReplyDomains() throws {
+        var run = CheckerRun(configuration: .init(budget: 2, goals: 2, invariants: 2,
+            usesView: false, frozenFields: 2, shorterStops: false, stopOnViolation: false,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 2))
+        let fields = FieldSet(members: [false, false])
+        let goals = GoalSet(members: [false, false])
+        let arrival = Checker.StepInput.arrive(changed: fields, containsGoal: fields, permitted: true)
+        func refused(_ reply: Checker.StepInput) {
+            let before = run.checker
+            #expect(throws: ComposedRefusal.self) { _ = try run.send(reply) }
+            #expect(run.checker._sameTurnState(as: before))
+            #expect(run.checker._said.isEmpty)
+        }
+        refused(.scopes(finite: .init(members: [true]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: false))
+        _ = try run.send(.start)
+        refused(.arrive(changed: empty, containsGoal: fields, permitted: true))
+        refused(.arrive(changed: fields, containsGoal: empty, permitted: true))
+        _ = try run.send(arrival)
+        _ = try run.send(.constraint(holds: false))
+        refused(.observedGoals(found: .init(members: [true])))
+        _ = try run.send(.observedGoals(found: goals))
+        refused(.safety(broken: .init(members: [true])))
+        let pass = Checker.StepInput.safety(broken: .init(members: [false, false]))
+        #expect(try run.send(pass) == [.temporal])
+        refused(.observedBoundary(failed: .init(members: [true])))
+        refused(.observedBoundary(failed: .init(members: [false, true])))
+        #expect(try run.send(.observedBoundary(failed: goals)) == [.skipped])
+        for reply in [arrival, .constraint(holds: true), .observedGoals(found: goals), pass] {
+            _ = try run.send(reply)
+        }
+        refused(.identity(seen: -1, moved: false))
+        refused(.identity(seen: 1, moved: false))
+        #expect(try run.send(.identity(seen: 0, moved: false)) == [.admitted(state: .init(number: 1))])
+    }
+
     @Test("The first admitted representative closes a row once, including a partial row on budget exhaustion")
     func interruptedRow() throws {
         var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
