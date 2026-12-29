@@ -156,7 +156,7 @@ extension SwiftBackend {
     private static func networkStart(_ system: WiredSystemSyntax.System) -> String {
         let receives = system.own?.checked.processes.first?.plan?.turns.contains { $0.call != nil } == true
         let delivery = receives ? """
-            public static func _receive(_ response: SwiftTLA.TransitionEffectObservation,
+            public static func _receive(_ response: any Swift.Sendable,
                 address: SwiftTLA.LinkedReturnAddress, on _model: inout Model) throws {
                 try Model._heldReceiving(response, address: address, on: &_model)
             }

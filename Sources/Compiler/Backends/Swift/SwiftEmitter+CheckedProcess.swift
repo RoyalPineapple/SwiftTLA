@@ -408,7 +408,7 @@ extension SwiftEmitter {
         for (index, turn) in plan.turns.enumerated() {
             guard let invocation = turn.call else { continue }
             guard model.processTurnActions[0].indices.contains(index),
-                  let resultType = authored.linkedReturns[turn.name], let operation = authored.linkedOperations[turn.name] else {
+                  let reply = authored.linkedReplies[turn.name] else {
                 throw unsupported("a linked turn missing its checked action signature")
             }
             let binding = program[model.processTurnActions[0][index].compiledAction].bindings.first?.binder
@@ -443,16 +443,16 @@ extension SwiftEmitter {
             case \(index):
                 \(family)
                 guard address.service == \(String(reflecting: invocation.role)),
-                      address.operation == \(operation),
+                      address.operation == \(reply.receiver)._LinkedOperation_\(reply.method),
+                      let _reply = response as? \(reply.receiver).StepReply, case .`\(reply.method)`(let _received) = _reply,
                       \(position) == \(positionOwner)._authoredPosition\(suffix)(_ControlLocation.location\(here.ordinal)), \(pending)
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
-                let _received = try response.value(as: \(resultType).self)
                 \(decision.destination)
                 (\(targets)) = (\(values))
             """)
         }
         return try nativeDeclarations("""
-        fileprivate static func _heldReceiving(_ response: SwiftTLA.TransitionEffectObservation,
+        fileprivate static func _heldReceiving(_ response: any Swift.Sendable,
             address: SwiftTLA.LinkedReturnAddress, on _model: inout \(model.typeName)) throws {
             guard !address.retired, address.process == \(String(reflecting: process.formalName))
             else { throw SwiftTLA.TransitionEffectError.invalidRequest }

@@ -84,6 +84,15 @@ struct HeldRequestTests {
             #expect(reply.lease == lease)
             let answer = try reply.value(as: Bool.self)
             answers.append(answer)
+            let value = WideBudgetService.StepReply.ask(answer)
+            var waitingClient = pending
+            for other: any Sendable in [GuardedReplyService.StepReply.reserve(answer), answer] as [any Sendable] {
+                #expect(throws: TransitionEffectError.invalidRequest) {
+                    try WideBudgetClient._SwiftTLASystem._receive(other, address: address, on: &waitingClient)
+                }
+                #expect(_ownedIdentity(waitingClient) == _ownedIdentity(pending))
+            }
+            try WideBudgetClient._SwiftTLASystem._receive(value, address: address, on: &waitingClient)
             let delivered = try response.machine.steps()
             try #require(delivered.count == 1)
             let resumed = delivered[0].machine
@@ -92,8 +101,9 @@ struct HeldRequestTests {
             var client = try resumed._systemModelForStep().client
             let identity = _ownedIdentity(client)
             #expect(identity != _ownedIdentity(pending))
+            #expect(identity == _ownedIdentity(waitingClient))
             do {
-                try WideBudgetClient._SwiftTLASystem._receive(reply, address: address, on: &client)
+                try WideBudgetClient._SwiftTLASystem._receive(value, address: address, on: &client)
                 Issue.record("A second reply cannot resume a completed request")
             } catch TransitionEffectError.invalidRequest {}
             #expect(_ownedIdentity(client) == identity)

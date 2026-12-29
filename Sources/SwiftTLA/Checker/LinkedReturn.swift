@@ -17,7 +17,7 @@ extension SystemMachine {
     }
 
     /// Apply the resolved route as one delivery, without a queue at any forwarding role.
-    static func returnStep(_ message: TransitionEffectObservation, to address: LinkedReturnAddress, through boxes: ArraySlice<Int>,
+    static func returnStep(_ message: any Sendable, to address: LinkedReturnAddress, through boxes: ArraySlice<Int>,
                            models: SystemModels) throws -> SystemBoxStep {
         guard let hop = address.hops.first else {
             guard boxes.isEmpty else { throw SystemMachineError.memberMismatch }
@@ -43,7 +43,7 @@ extension SystemMachine {
         return .init(members: [.init(box: index, member: changed)], requests: [])
     }
 
-    func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
+    func returning(_ message: any Sendable, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine {
         let models = snapshot.models
         let step = try Self.returnStep(message, to: address, through: boxes, models: models)

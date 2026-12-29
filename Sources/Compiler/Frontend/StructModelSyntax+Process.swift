@@ -90,16 +90,6 @@ extension StructModelSyntax {
             }
         }
 
-        var linkedReturns: [String: String] {
-            linkedCalls.mapValues { $0.returnTypeSyntax.trimmedDescription }
-        }
-
-        var linkedOperations: [String: String] {
-            linkedCalls.mapValues { call in
-                "\(call.serviceType.trimmedDescription)._LinkedOperation_\(call.invocation.name)"
-            }
-        }
-
         /// Preserve the source prefix and append the resolved call's request in
         /// its lexical scope, so a candidate evaluates its inputs once, after
         /// the prefix's own writes. The ordinary authored-step runner collects it.

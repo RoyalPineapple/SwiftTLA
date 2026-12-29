@@ -9,10 +9,10 @@ struct ForwardedRetirementTests {
         try #require(machine.snapshot.members.compactMap { $0.base as? ForwardedRetirementShop.Interleaving }.first)
     }
 
-    private func buyer(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout {
+    private func buyer(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Interleaving {
         let nested = try shop(machine)
         let copy = try #require(nested.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
-        return try #require(copy.machine as? Checkout)
+        return try #require(copy.machine as? Checkout.Interleaving)
     }
 
     private func stock(_ machine: Machine) throws -> Inventory {
@@ -43,25 +43,21 @@ struct ForwardedRetirementTests {
     }
 
     private func checkRetiredRoute(_ machine: Machine, reply: TransitionEffectObservation) throws {
-        let outbox = try #require(machine.wires.first {
-            $0.carried == nil && $0.senderRole(in: ForwardedRetirementStore._SwiftTLASystem.members) == "inventory"
-        })
         let address = try #require(reply.address)
+        let lease = try #require(reply.lease)
         try #require(address.retired && address.hops.count == 2)
-        let retirement = try outbox.answer(machine.snapshot.models, front: reply)
-        #expect(retirement.members.isEmpty && retirement.requests.isEmpty)
+        let saved = try #require(machine.snapshot.leases.completion(lease))
+        #expect(saved.hops == address.hops)
+        #expect(saved.operation == address.operation)
 
         // Preserve the outer service binding, operation, value and lifetime.
         // Only the inner buyer's requirement is invalid.
-        let secondHop = address.hops[1]
-        var forged = reply
-        forged.address?.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
-        #expect(forged.address?.hops.first == address.hops.first)
-        #expect(forged.address?.retired == true)
-        #expect(forged.baseName == reply.baseName)
-        #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.answer(machine.snapshot.models, front: forged)
-        }
+        let secondHop = saved.hops[1]
+        var forged = saved
+        forged.hops[1] = .init(role: secondHop.role, requirement: "unknownLink", copy: secondHop.copy)
+        var leases = machine.snapshot.leases
+        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(lease, at: forged) }
+        #expect(try leases.consume(lease, at: saved) == .retire)
     }
 
     @Test("Nested copy bounds govern checked enumeration while live callers supply an explicit ID")

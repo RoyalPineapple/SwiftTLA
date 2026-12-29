@@ -125,7 +125,7 @@ protocol LinkedProvider: Sendable {
     var transport: WireStorage { get }
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
-    func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
+    func returning(_ message: any Sendable, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine
     func verify(_ turns: [RecordedTurn], property: Int?) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]

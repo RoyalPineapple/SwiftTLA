@@ -138,8 +138,9 @@ package struct StructModelSyntax {
         }
         facts.turnIdentity = turnIdentity
         for process in processes {
-            facts.linkedReturns.merge(process.linkedReturns) { first, _ in first }
-            facts.linkedOperations.merge(process.linkedOperations) { first, _ in first }
+            for (region, call) in process.linkedCalls {
+                facts.linkedReplies[region] = (call.serviceType.trimmedDescription, call.invocation.name)
+            }
         }
         facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)

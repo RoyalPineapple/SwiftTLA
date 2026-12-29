@@ -267,7 +267,7 @@ public protocol SystemSpecification: Sendable {
     static func output(_ request: TransitionEffectObservation) throws -> Output
     /// Operations and fields on the enclosing value have no member slot.
     static func _networkRoots(_ parts: SystemModels) throws -> [Model]
-    static func _receive(_ response: TransitionEffectObservation, address: LinkedReturnAddress, on model: inout Model) throws
+    static func _receive(_ response: any Sendable, address: LinkedReturnAddress, on model: inout Model) throws
     static func _visitOwnerInputs(_ model: Model, _ visit: (Action) throws -> Void) throws
     static func _ownerFinished(_ model: Model) -> Bool
     static var _ownerInputs: [String: String] { get }
@@ -341,7 +341,7 @@ extension SystemSpecification where Model: _LinkedComposable, Model._Turn == _Ow
 
 extension SystemSpecification {
     public static func _networkRoots(_: SystemModels) throws -> [Model] { throw SystemMachineError.memberMismatch }
-    public static func _receive(_: TransitionEffectObservation, address _: LinkedReturnAddress, on _: inout Model) throws {
+    public static func _receive(_: any Sendable, address _: LinkedReturnAddress, on _: inout Model) throws {
         throw SystemMachineError.memberMismatch
     }
     public static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
@@ -1725,19 +1725,16 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             outbox.append(.event(try message.value(as: M.Output.self)))
             return outbox
         }
-        @Sendable func response(_ ticket: Int, _ value: M.StepReply, _ endpoint: Int,
-                                _ leases: LinkedLeases) throws -> TransitionEffectObservation {
-            let (call, address) = try leases.answer(at: endpoint, ticket: ticket)
-            guard var message = try reply(value) else { throw SystemMachineError.memberMismatch }
-            message.lease = call
-            message.address = address
-            return message
-        }
         let label: Label = { queue, index, endpoint, leases in
             guard let outbox = queue as? Outbox else { throw SystemMachineError.memberMismatch }
             switch outbox.pending[index] {
             case .event(let event): return M._Outputs._observation(event)
-            case .reply(let ticket, let value): return try response(ticket, value, endpoint, leases)
+            case .reply(let ticket, let value):
+                let (call, address) = try leases.answer(at: endpoint, ticket: ticket)
+                guard var message = try reply(value) else { throw SystemMachineError.memberMismatch }
+                message.lease = call
+                message.address = address
+                return message
             }
         }
         let deliver: Deliver = { wire, models, queue, demand, services, visit in
@@ -1764,8 +1761,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                     try visit(.step(step, branch: branch, taken: taken, nested: nested))
                 }
             case .reply(let ticket, let value):
-                let front = try response(ticket, value, wire.endpoint, models.leases)
-                var step = try wire.answer(models, front: front)
+                var step = try wire.answer(models, ticket: ticket, value: value)
                 try demand.accepted()
                 step.consumed = remaining
                 try visit(.step(step))
@@ -1846,17 +1842,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     /// A reply follows the exact path reserved by its caller. The receiver
     /// might have been removed while the request was waiting to be served.
-    private func answer(_ models: SystemModels, front: TransitionEffectObservation) throws -> SystemBoxStep {
-        guard carried == nil, let address = front.address, let call = front.lease,
-              try call.address.endpoint == endpoint, front.baseName == "_return_" + address.operation
-        else { throw SystemMachineError.memberMismatch }
+    private func answer(_ models: SystemModels, ticket: Int, value: any Sendable) throws -> SystemBoxStep {
+        let (call, address) = try models.leases.answer(at: endpoint, ticket: ticket)
         var step: SystemBoxStep
         var leases = models.leases
         switch try leases.consume(call, at: address) {
         case .invalid: throw SystemMachineError.memberMismatch
         case .retire: step = SystemBoxStep(members: [], requests: [])
         case .resume:
-            step = try SystemMachine<Spec>.returnStep(front, to: address, through: call.caller.path[...], models: models)
+            step = try SystemMachine<Spec>.returnStep(value, to: address, through: call.caller.path[...], models: models)
         }
         step.acknowledged = leases
         return step

@@ -15,9 +15,9 @@ struct RetiredCallerTests {
         }
     }
 
-    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout {
+    private func caller(_ machine: Machine, id: MemberID<Checkout>) throws -> Checkout.Interleaving {
         let copy = try #require(machine.snapshot.members.flatMap(\.copies).first { $0.number == id.number })
-        return try #require(copy.machine as? Checkout)
+        return try #require(copy.machine as? Checkout.Interleaving)
     }
 
     private func inventory(_ machine: Machine) throws -> Inventory {
@@ -56,6 +56,16 @@ struct RetiredCallerTests {
         #expect(machine.snapshot.leases.disposition(original) == .resume)
         #expect(sent.copy == id.number)
         #expect(!sent.retired)
+
+        // Both replies carry Bool. Only reserve can complete this suspension.
+        var buyer = try caller(machine, id: id)._systemModelForStep()
+        let pending = _ownedIdentity(buyer)
+        #expect(throws: TransitionEffectError.invalidRequest) {
+            try Checkout._SwiftTLASystem._receive(Inventory.StepReply.remove(true), address: sent, on: &buyer)
+        }
+        #expect(_ownedIdentity(buyer) == pending)
+        try Checkout._SwiftTLASystem._receive(Inventory.StepReply.reserve(true), address: sent, on: &buyer)
+        #expect(_ownedIdentity(buyer) != pending)
 
         if servedBeforeRemoval {
             try takeInside(&machine, recording: &turns) { self.messages($0, replies: true).count == 1 }
@@ -102,33 +112,20 @@ struct RetiredCallerTests {
         #expect(try oldReply.value(as: Bool.self))
         #expect(messages(machine, replies: false).first?.address == live)
 
-        // Retirement excuses an absent lifetime, never a forged binding. The
-        // physical outbox still validates the original operation and route.
-        let outbox = try #require(machine.wires.first {
-            $0.carried == nil && $0.senderRole(in: RetiredCallerStore._SwiftTLASystem.members) == "inventory"
-        })
-        let originalHop = try #require(oldReply.address?.hops.first)
-        let validRetirement = try outbox.answer(machine.snapshot.models, front: oldReply)
-        #expect(validRetirement.members.isEmpty && validRetirement.requests.isEmpty)
-        var switched = oldReply
-        switched.lease = current
-        #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.answer(machine.snapshot.models, front: switched)
-        }
+        // A projected label marks retirement. Only the original, unaltered
+        // binding may consume the saved continuation, even on a stale reply.
+        let originalHop = try #require(sent.hops.first)
+        var leases = machine.snapshot.leases
+        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(current, at: sent) }
         let owner = original.caller
-        var wrongOwner = oldReply
-        wrongOwner.lease = .init(address: original.address, caller: LeasePool.caller(
+        let wrongOwner = LeasePool.Call(address: original.address, caller: LeasePool.caller(
             path: owner.path + [0], key: owner.key, lifetime: owner.lifetime, process: owner.process, site: owner.site))
-        #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.answer(machine.snapshot.models, front: wrongOwner)
-        }
-        var forged = oldReply
-        forged.address?.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
-        #expect(forged.address?.retired == true)
-        #expect(forged.baseName == oldReply.baseName)
-        #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.answer(machine.snapshot.models, front: forged)
-        }
+        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(wrongOwner, at: sent) }
+        var forged = sent
+        forged.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
+        #expect(throws: SystemMachineError.memberMismatch) { _ = try leases.consume(original, at: forged) }
+        #expect(try leases.consume(original, at: sent) == .retire)
+        #expect(leases.disposition(current) == .resume)
 
         try takeInside(&machine, recording: &turns) {
             self.messages($0, replies: true).isEmpty && self.messages($0, replies: false).first?.address == live

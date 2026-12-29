@@ -112,10 +112,8 @@ package struct GeneratedSurface: Sendable {
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
         /// The process functions in reading order and the continuations the parser resolved for both backends.
         package var processes: [SwiftTLACheckedModel.Model.Process] = []
-        /// Checked linked operation's exact Swift result alias, keyed by the synthetic region name.
-        var linkedReturns: [String: String] = [:]
-        /// The service's resolved formal operation name, including any @TLAName.
-        var linkedOperations: [String: String] = [:]
+        /// The receiver type supplies both the Swift reply case and its formal operation name.
+        var linkedReplies: [String: (receiver: String, method: String)] = [:]
         /// One getter serves both the checker and any visible value queries. A
         /// missing input set means the declaration needs a sibling to resolve it.
         struct Claim: Sendable {
