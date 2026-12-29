@@ -663,7 +663,7 @@ extension ModelExpansion {
             let authoring = targetBinding
                 ? operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
                 : try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
-            let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled))
+            let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled, holder: ownPart))
                 + (sentByHolder(compiled).map { [$0] } ?? [])
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
                   checked?.model != nil || system != nil || compiled.surface.effectsType != nil || !dependencies.isEmpty

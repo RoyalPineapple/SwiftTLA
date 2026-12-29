@@ -432,9 +432,8 @@ extension SwiftEmitter {
         """
     }
 
-    /// A caller's request for each action that answers, on the model's struct, whether or not the model has members:
-    /// the action of its `Machine`, which for a model with members is the own action under its own name.
-    func linkedRequestMembers() throws -> [String] {
+    /// Address a returning action through the same input case the receiver admits.
+    func linkedRequestMembers(holder: Bool) throws -> [String] {
         try model.inputActions.compactMap { api, method -> String? in
             guard returnsValue(method.name) else { return nil }
             let bindings = api.bindings.filter(\.isPublic)
@@ -445,10 +444,10 @@ extension SwiftEmitter {
             }
             let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
             let action = ".\(api.swiftIdentifier)" + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
-            let request = model.surface.isOwnPart
-                ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(model.inputActionType)\(action))" : action
+            let request = holder ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(action))" : action
+            let receiverAction = holder ? "Interleaving.Action" : "Action"
             return """
-                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Action {
+                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> \(receiverAction) {
                     \(request)
                 }
                 """

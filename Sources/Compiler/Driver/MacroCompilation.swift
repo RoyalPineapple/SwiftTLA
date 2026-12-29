@@ -666,7 +666,7 @@ package enum SwiftBackend {
     /// What a caller that awaits one of the model's actions names on the model's struct, whether or not the model has
     /// members: the request, the answer's type, an optional answer's present value, and the operation the request
     /// names, spelled as TLA+ spells the action.
-    package static func answerMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+    package static func answerMembers(for compilation: MacroCompilation, holder: Bool) throws -> [DeclSyntax] {
         let types = compilation.api.actions.flatMap { api -> [DeclSyntax] in
             let action = compilation.program[api.compiledAction]
             guard let method = compilation.methods[action.id]?.name,
@@ -675,7 +675,7 @@ package enum SwiftBackend {
                 + (answer.presentType.map { ["public typealias _LinkedPresent_\(raw: method) = \(raw: $0)"] } ?? [])
                 + ["public static var _LinkedOperation_\(raw: method): String { \(literal: action.renderedName) }"]
         }
-        return try SwiftEmitter(model: compilation).linkedRequestMembers().map { DeclSyntax(stringLiteral: $0) } + types
+        return try SwiftEmitter(model: compilation).linkedRequestMembers(holder: holder).map { DeclSyntax(stringLiteral: $0) } + types
     }
 
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
