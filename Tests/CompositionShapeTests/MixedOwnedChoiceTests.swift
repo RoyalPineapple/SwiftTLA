@@ -50,15 +50,17 @@ struct MixedOwnedChoiceTests {
         try machine.visitLive(.cancel, inputOnly: true) { _ in offered += 1; return true }
         #expect(offered == (allowed ? 1 : 0))
         #expect(enabled.allSatisfy { candidates.contains($0) })
-        let run = _ModelRun(model: pending)
-        let turns = pending._turnList
-        try #require(turns.count == 1)
+        let roster = TurnRoster(pending, fixed: MixedHolder._fixedTurns)
+        try #require(roster.count == 1)
         for seed in UInt64(0)..<8 {
             var random = Seed(seed: seed)
             let live = ChoicePicker(using: &random)
             let untouched = ChoicePicker(using: &random)
-            let quiet = try ChoicePicker.$current.withValue(live) { try run.isQuiet(turns) }
-            #expect(quiet == !moving)
+            let available = try ChoicePicker.$current.withValue(live) {
+                try roster.canMove(at: 1, on: pending) { try $0._take($1, includeStutters: false) }
+            }
+            #expect(available == moving)
+            #expect(pending.child.phase == 1)
             #expect(live.index(below: 1_000_000) == untouched.index(below: 1_000_000))
         }
     }

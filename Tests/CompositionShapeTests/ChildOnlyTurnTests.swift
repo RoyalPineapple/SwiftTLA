@@ -32,8 +32,12 @@ struct ChildOnlyTurnTests {
         let start = try machine._liveState
         let turns = start._turnList
         try #require(turns.count == 2)
-        let quiet = try _ModelRun(model: start).isQuiet(turns)
-        #expect(!quiet)
+        var schedule = _TurnOrder()
+        schedule.execution = LiveExecution(stepLimit: 1)
+        var settled = machine
+        var committed = 0
+        try MachineRun.run(&settled, input: nil, committed: &committed, schedule: &schedule) { _, _ in }
+        #expect(committed == 1)
         #expect(!start.worker.lamp.on)
         #expect(try machine.isEnabled(.accept))
 
@@ -47,7 +51,7 @@ struct ChildOnlyTurnTests {
         #expect(after.worker.lamp.on)
         #expect(!after.accepted)
         #expect(try next.isEnabled(.accept))
-        #expect(try _ModelRun(model: after).isQuiet(turns))
+        #expect(settled.snapshot == next.snapshot)
         var selected = start
         let tick = try #require(turns.first { ChildOnlyRoom._ownedAction($0) == ._inside_worker(._inside_self(.tick)) })
         let ran = selected._take(tick)
