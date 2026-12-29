@@ -79,9 +79,12 @@ package struct OperationEffects: Sendable {
     package struct Ports: Equatable, Sendable {
         package let outputs: Int
         package let links: [String: Int]
+        /// Box indices from the owner to each nested scalar receiver.
+        package let nested: [[Int]: Int]
 
         func joining(_ other: Self) -> Self {
-            Self(outputs: max(outputs, other.outputs), links: links.merging(other.links, uniquingKeysWith: max))
+            Self(outputs: max(outputs, other.outputs), links: links.merging(other.links, uniquingKeysWith: max),
+                 nested: nested.merging(other.nested, uniquingKeysWith: max))
         }
     }
 
@@ -110,7 +113,7 @@ package struct OperationEffects: Sendable {
     package let hasMembers: Bool
 
     package init?(_ model: Model, outputs: FieldID?, routes: [MessageDestination: String],
-                  outboxes: [FieldID: String], withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
+                  outboxes: [FieldID: String], nested: [MessageDestination: [Int]] = [:], withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
                   roles members: [(String, OperationEffects?)] = [], own: Bool = true, pending: [Int: String] = [:]) {
         guard messages.count == model.actions.count else { return nil }
         // A linked sender with no incoming route still occupies a port in the
@@ -121,7 +124,9 @@ package struct OperationEffects: Sendable {
         let empty = Dictionary(uniqueKeysWithValues: ports.map { ($0, 0) })
         let rows = messages.enumerated().map { index, most in
             var links = empty
+            var held: [[Int]: Int] = [:]
             for (destination, count) in most {
+                if let path = nested[destination], count > 0 { held[path] = count }
                 if let name = routes[destination] { links[name] = Stmt.reserving(links[name, default: 0], rate: count) }
             }
             // A required service gets the request when its owner binds it. Concrete queues
@@ -130,7 +135,7 @@ package struct OperationEffects: Sendable {
                 links[requirement] = Stmt.reserving(links[requirement, default: 0], rate: 1)
             }
             let published = outputs.map { most[.queue($0, path: []), default: 0] } ?? 0
-            return Ports(outputs: published, links: links)
+            return Ports(outputs: published, links: links, nested: held)
         }
         operations = Dictionary(zip(model.actions.map(\.name.unescapedSwift), rows), uniquingKeysWith: { $0.joining($1) })
 
@@ -186,7 +191,9 @@ package struct OperationEffects: Sendable {
                 for (field, name) in outboxes {
                     links[name] = messages[index][.queue(field, path: []), default: 0]
                 }
-                resolved[site] = Ports(outputs: row.outputs, links: links)
+                // A carried turn checks its own subtree when it is dispatched.
+                let nested = row.nested.filter { $0.key.first.map { $0 + 1 } != site.boxes.first }
+                resolved[site] = Ports(outputs: row.outputs, links: links, nested: nested)
             }
             network = resolved
         } else {

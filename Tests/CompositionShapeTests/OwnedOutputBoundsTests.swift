@@ -2,6 +2,27 @@
 import Testing
 
 struct OwnedOutputBoundsTests {
+    @Test("An owned copy must wait for the real shared inbox of its enclosing holder")
+    func nestedRoomBeforeAddingCopy() throws {
+        typealias Machine = WO_OC_NNS.Interleaving
+        let ids = MemberID<M_NNS>.pool(2)
+        var machine = try #require(Machine.initialMachines(copies: ["p.ms": 2]).first)
+        try machine.step(.add(id: ids[1]))
+        let waiting = machine.snapshot
+        #expect(try !machine.isEnabled(.add(id: ids[0])))
+        #expect(try machine._liveInputOutcomes(.add(id: ids[0])).isEmpty)
+        #expect(machine.snapshot == waiting)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            _ = try machine.admits(demand: LinkSlots([], nested: [.init([0, 100], 1)]),
+                                   on: machine.wires, from: waiting.models)
+        }
+        try machine.step(._inside_p(.deliver_self__send_svc))
+        try machine.step(.add(id: ids[0]))
+        let result = try machine._systemModelForStep()
+        #expect(result.sentIDs == Set(ids))
+        #expect(result.p.heard == Set(ids))
+    }
+
     @Test func aCopiedHoldersOwnTurnKeepsItsPhysicalOutputBound() throws {
         let ids = MemberID<M_PON>.pool(2)
         var panel = P_WL_OC_PON()
@@ -25,9 +46,9 @@ struct OwnedOutputBoundsTests {
         let incomplete = P_WL_OC_PON._sends(short)
         #expect(incomplete[0] == LinkSlots.uncountable)
         let system = try H8.Interleaving.makeMachine()
-        #expect(try system.admits(demand: .none, on: system.wires, queues: system.snapshot.physicalQueues))
+        #expect(try system.admits(demand: .none, on: system.wires, from: system.snapshot.models))
         #expect(throws: SystemMachineError.exceededQueueBound) {
-            _ = try system.admits(demand: incomplete, on: system.wires, queues: system.snapshot.physicalQueues)
+            _ = try system.admits(demand: incomplete, on: system.wires, from: system.snapshot.models)
         }
         let answered = panel._take(turns[1])
         #expect(answered)

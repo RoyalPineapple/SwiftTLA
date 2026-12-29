@@ -1,6 +1,11 @@
 import SwiftTLACheckedModel
 
 extension OperationEffects.Ports {
+    package var nestedInboxes: String {
+        let entries = nested.sorted { $0.key.lexicographicallyPrecedes($1.key) }
+        return "[" + entries.map { ".init(\($0.key), \($0.value))" }.joined(separator: ", ") + "]"
+    }
+
     /// Nil is missing evidence. Zero and a checked unbounded rate both have rows.
     package func demand(for link: String?) -> Int? {
         guard let link else { return outputs }
@@ -11,16 +16,18 @@ extension OperationEffects.Ports {
 extension OperationEffects {
     /// Select only the already bound turn site. A dictionary key or an earlier copy
     /// coming or going changes a turn's ordinal, never this path of physical roles.
-    package func turnSelector(site: String, link: String?, owned: Bool, physical: Bool = false) -> String? {
+    package func turnSelector(site: String, link: String?, owned: Bool, physical: Bool = false,
+                              nested: Bool = false) -> String? {
         let turns = physical ? network ?? self.turns : self.turns
-        let missing = "SwiftTLA.LinkSlots.uncountable"
+        let missing = nested ? "[.init([], SwiftTLA.LinkSlots.uncountable)]" : "SwiftTLA.LinkSlots.uncountable"
+        if nested, turns.values.allSatisfy({ $0.nested.isEmpty }) { return "return []" }
         var cases: [String] = []
         let entries = turns.keys.sorted {
             $0.boxes == $1.boxes ? $0.number < $1.number : $0.boxes.lexicographicallyPrecedes($1.boxes)
         }
         for turn in entries where owned || turn.roles.isEmpty {
-            guard let count = turns[turn]?.demand(for: link) else { return nil }
-            let demand = String(count)
+            guard let row = turns[turn], let count = row.demand(for: link) else { return nil }
+            let demand = nested ? row.nestedInboxes : String(count)
             var cursor = site
             var tests: [String] = []
             if owned {
@@ -52,10 +59,28 @@ extension Gate.Result {
             let destinations: [String?] = [nil] + table.destinations.sorted().map(Optional.some)
             for operation in table.operations.keys.sorted() {
                 guard let row = table.operations[operation] else { continue }
+                if table.hasMembers {
+                    let field = record.demandName(module: module, operation: operation, link: "$nested")
+                    declarations.append("nonisolated var \(field): [SwiftTLA.LinkSlots.Nested] { \(row.nestedInboxes) }")
+                }
                 for link in destinations {
                     let field = record.demandName(module: module, operation: operation, link: link)
                     guard let value = row.demand(for: link) else { continue }
                     declarations.append("nonisolated var \(field): Swift.Int { \(value) }")
+                }
+            }
+            if table.hasMembers {
+                for network in [false, true] {
+                    let operation: String? = network ? "$network" : nil
+                    let name = record.demandName(module: module, operation: operation, link: "$nested")
+                    let site = network ? "SwiftTLA._OwnedTurn" : "Swift.Int"
+                    guard let selection = table.turnSelector(site: "_site", link: nil, owned: network,
+                                                             physical: network, nested: true) else { continue }
+                    declarations.append("""
+                        nonisolated func \(name)(_ _site: \(site)) -> [SwiftTLA.LinkSlots.Nested] {
+                            \(selection)
+                        }
+                        """)
                 }
             }
             for link in destinations + table.outboxes.map(Optional.some) {

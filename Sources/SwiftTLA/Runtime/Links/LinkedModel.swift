@@ -87,12 +87,29 @@ public struct LinkSlots: Sendable, Equatable {
     /// One count per link; empty when the step sends nothing.
     @usableFromInline let counts: [Int]
 
-    @inlinable public init(_ counts: [Int]) { self.counts = counts.allSatisfy { $0 == 0 } ? [] : counts }
+    /// A concrete path through scalar owned members to a nested inbox.
+    @_documentation(visibility: internal)
+    public struct Nested: Sendable, Equatable {
+        let path: [Int]
+        let count: Int
+
+        public init(_ path: [Int], _ count: Int) {
+            self.path = path
+            self.count = count
+        }
+    }
+
+    @usableFromInline let nested: [Nested]
+
+    @inlinable public init(_ counts: [Int], nested: [Nested] = []) {
+        self.counts = counts.allSatisfy { $0 == 0 } ? [] : counts
+        self.nested = nested
+    }
 
     /// A step that sends nothing.
     @inlinable public static var none: LinkSlots { LinkSlots([]) }
 
-    @inlinable public var sendsNothing: Bool { counts.isEmpty }
+    @inlinable public var sendsNothing: Bool { counts.isEmpty && nested.isEmpty }
 
     /// The most the step puts on `link`.
     @inlinable public subscript(_ link: Int) -> Int { link < counts.count ? counts[link] : 0 }
@@ -101,5 +118,8 @@ public struct LinkSlots: Sendable, Equatable {
     public static let uncountable = Int(Int32.max)
 
     /// Whether every link's count is a real one. A holder's count can be a multiple of a member's uncountable one.
-    @inlinable public var counted: Bool { counts.allSatisfy { $0 < Self.uncountable } }
+    public var counted: Bool {
+        counts.allSatisfy { $0 >= 0 && $0 < Self.uncountable }
+            && nested.allSatisfy { $0.path.count >= 2 && $0.count > 0 && $0.count < Self.uncountable }
+    }
 }

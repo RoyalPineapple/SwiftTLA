@@ -31,7 +31,8 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let links = system.members.filter(\.isLinked) + system.requirements
         let capacity = Capacity(effects: effects, receipt: receipt, links: links.map(\.handle),
-                                outputs: saysOwnOutputs(system), source: host.name)
+                                outputs: saysOwnOutputs(system), source: host.name,
+                                holds: system.members.contains { !$0.isLinked && !$0.isCopies })
         if (!system.enabledMembers.isEmpty || system.needsEnabledReceipt) && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "A selected member turn needs an entirely owned holder.", source: host.name)
         }
@@ -831,7 +832,7 @@ extension SwiftBackend {
             }
         }
         // A linked member's output runs the receiver's checked handler in the same step.
-        let sendsOnLinks = system.members.contains(where: \.isLinked) || !system.requirements.isEmpty
+        let sendsOnLinks = !capacity.links.isEmpty || capacity.hasNested
         let turns = compiled?.insideTurnActions ?? []
         var sendBounds: [String] = []
         for action in sendsOnLinks ? system.own?.actions ?? [] : [] {
@@ -1583,16 +1584,18 @@ extension SwiftBackend {
         let effects: OperationEffects?
         let receipt: (module: String, record: Gate.Record)?
         let links: [String]
+        let hasNested: Bool
         private let silent: Bool
         private let source: Syntax
 
         package init(
             effects: OperationEffects?, receipt: (module: String, record: Gate.Record)?,
-            links: [String], outputs: Bool, source: some SyntaxProtocol
+            links: [String], outputs: Bool, source: some SyntaxProtocol, holds: Bool = false
         ) {
             self.effects = effects
             self.receipt = receipt
             self.links = links
+            self.hasNested = holds && (effects.map { $0.operations.values.contains { !$0.nested.isEmpty } } ?? (receipt != nil))
             self.silent = links.isEmpty && !outputs
             self.source = Syntax(source)
         }
@@ -1618,6 +1621,25 @@ extension SwiftBackend {
             return receipt.record.demandName(module: receipt.module, operation: operation, link: link)
         }
 
+        private func nested(_ operation: String?, site: String? = nil) throws -> String {
+            guard hasNested else { return "" }
+            if let effects {
+                if let site {
+                    let network = operation != nil
+                    guard let body = effects.turnSelector(site: site, link: nil, owned: network,
+                                                          physical: network, nested: true) else {
+                        throw missingDemand("a turn", link: nil)
+                    }
+                    return ", nested: { () -> [SwiftTLA.LinkSlots.Nested] in\n\(body)\n}()"
+                }
+                guard let operation, let row = effects.operations[operation] else { throw missingDemand("an input", link: nil) }
+                return ", nested: " + row.nestedInboxes
+            }
+            guard let receipt else { throw missingDemand("a nested inbox", link: nil) }
+            let name = receipt.record.demandName(module: receipt.module, operation: operation, link: "$nested")
+            return ", nested: " + name + (site.map { "(\($0))" } ?? "")
+        }
+
         /// The dispatch and the receipt use the same one-based owner turn.
         /// Different process sites can call the same authored method.
         func ownerTurn(_ site: Int) throws -> String {
@@ -1634,7 +1656,7 @@ extension SwiftBackend {
                 }
                 return value
             }
-            return "SwiftTLA.LinkSlots([0, " + entries.joined(separator: ", ") + "])"
+            return "SwiftTLA.LinkSlots([0, " + entries.joined(separator: ", ") + "]" + (try nested(nil, site: String(site))) + ")"
         }
 
         /// The typed request selects the checked output count for both callers and mailbox admission.
@@ -1647,13 +1669,13 @@ extension SwiftBackend {
         }
 
         package func input(_ operation: String) throws -> String {
-            if silent { return "SwiftTLA.LinkSlots.none" }
+            if silent && !hasNested { return "SwiftTLA.LinkSlots.none" }
             let values = try ([nil] + links.map(Optional.some)).map { try bound(operation, link: $0) }
-            return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))])"
+            return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))]\(try nested(operation)))"
         }
 
         package func turn(_ site: String, owned: Bool, physical: Bool = false, outboxes: [String] = []) throws -> String {
-            if silent { return "SwiftTLA.LinkSlots.none" }
+            if silent && !(physical && hasNested) { return "SwiftTLA.LinkSlots.none" }
             let values = try ([nil] + (links + outboxes).map(Optional.some)).map { link -> String in
                 if let effects {
                     guard let body = effects.turnSelector(site: site, link: link, owned: owned, physical: physical) else {
@@ -1665,7 +1687,8 @@ extension SwiftBackend {
                 let name = receipt.record.demandName(module: receipt.module, operation: physical ? "$network" : nil, link: link)
                 return "\(name)(\(site))"
             }
-            return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))])"
+            let extra = physical ? try nested("$network", site: site) : ""
+            return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))]\(extra))"
         }
 
         var unknown: String {

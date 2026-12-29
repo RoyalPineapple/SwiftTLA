@@ -2245,7 +2245,22 @@ struct ModelReader {
             for wire in localWires {
                 if case .output = wire.route { outboxes[wire.field] = wire.role }
             }
+            // Carry each scalar inbox's physical address across owned boundaries.
+            // Dictionary queues are addressed by the selected copy at the send.
+            var inboxes: [MessageDestination: [Int]] = [:]
+            for (box, role) in roles.enumerated() where role.copies == nil {
+                if let inbox = role.queues?.inbox {
+                    inboxes[.queue(inbox, path: [])] = [box]
+                } else if role.queues == nil {
+                    for queue in role.member.queues {
+                        if let child = queue.inbox {
+                            inboxes[.queue(role.field, path: queue.path)] = [box] + child
+                        }
+                    }
+                }
+            }
             let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes, outboxes: outboxes,
+                nested: inboxes.filter { $0.value.count > 1 },
                 withoutInbox: Set(withoutInbox), messages: messages, networkSites: networkSites, roles: ownedRoles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
@@ -2277,7 +2292,7 @@ struct ModelReader {
             member.pendingCalls = pendingCalls
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
-                return ([position] + room.path, room.room, room.link)
+                return ([position] + room.path, room.room, room.link, inboxes[.queue(room.field, path: room.path)])
             }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else {

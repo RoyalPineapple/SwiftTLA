@@ -365,7 +365,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if let replay, replay.expectedSite != nil { return }
             try withIDPools {
                 try Spec.visitInputs(at: models, selected: selected, supplied: supplied, services: services,
-                                     admits: { try admits(demand: Spec._sends($0), on: shape.wires, queues: models.queues) }) { action, event in
+                                     admits: { try admits(demand: Spec._sends($0), on: shape.wires, from: models) }) { action, event in
                     try publish(event, from: models, on: shape.routes, as: action, site: nil,
                                 services: services, visit)
                 }
@@ -564,7 +564,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         if rest <= Spec._ownerTurnCount {
             try Spec.visitOwnerTurns(_systemModelForStep(), at: rest) { turn, action in
                 guard selected == nil || selected == action else { return }
-                guard try admits(demand: Spec._sends(action), on: wires, queues: models.queues) else {
+                guard try admits(demand: Spec._sends(action), on: wires, from: models) else {
                     if try !visit(.capacityRejected(action)) { throw EndOfNetwork.stop }
                     return
                 }
@@ -590,7 +590,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let checksLinks = !member.isLinked || shape.routes.hasBindings(for: box)
             if publishing != nil || checksLinks && wires.contains(where: { $0.port != nil }) {
                 guard let site = try position.address(number, box: box),
-                      try admits(demand: Spec._sends(site), on: wires, queues: models.queues, publishing: publishing) else { return }
+                      try admits(demand: Spec._sends(site), on: wires, from: models, publishing: publishing) else { return }
             }
             var successful = false
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
@@ -644,15 +644,31 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard snapshot.owned == nil else { return try _systemModelForStep() }
         let models = snapshot.models
         let wires = shape(for: models.members).wires
-        guard try admits(demand: Spec._sends(action), on: wires, queues: models.queues) else { return nil }
+        guard try admits(demand: Spec._sends(action), on: wires, from: models) else { return nil }
         return try Self.modelForStep(at: snapshot)
     }
 
-    func admits(demand: LinkSlots, on wires: [SystemWire<Spec>], queues: [any WireMailbox], publishing: Int? = nil) throws -> Bool {
+    func admits(demand: LinkSlots, on wires: [SystemWire<Spec>], from models: SystemModels, publishing: Int? = nil) throws -> Bool {
         if demand.sendsNothing { return true }
         // A missing plan cannot justify suppressing an occurrence, even if a
         // different port would refuse for lack of room.
         guard demand.counted else { throw SystemMachineError.exceededQueueBound }
+        for destination in demand.nested {
+            var members = models.members
+            for box in destination.path.dropLast() {
+                guard members.indices.contains(box), let child = members[box].base?.snapshot as? SystemSnapshot else {
+                    throw SystemMachineError.memberMismatch
+                }
+                members = child.members
+            }
+            guard let box = destination.path.last, members.indices.contains(box),
+                  let queue = members[box].driver?.queues.inbox else { throw SystemMachineError.memberMismatch }
+            guard queue.hasRoom(for: destination.count) else {
+                RefusalReasons.note("A wire this step can send on is full")
+                return false
+            }
+        }
+        let queues = models.queues
         for (index, wire) in wires.enumerated() {
             guard let port = index == publishing ? wire.outputPort : wire.port else { continue }
             let count = demand[port]
@@ -677,7 +693,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // A filtering handler instead needs its checked, post-filter row.
         let filtered = target.flatMap { wires[$0].dropped.isEmpty ? nil : $0 }
         let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
-        guard try admits(demand: Spec._sends(site), on: wires, queues: models.queues, publishing: filtered) else {
+        guard try admits(demand: Spec._sends(site), on: wires, from: models, publishing: filtered) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return .noRoom
         }
