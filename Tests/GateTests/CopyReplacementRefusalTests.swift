@@ -287,13 +287,13 @@ extension CheckedOutputTLCTests {
         let result = Gate.check(source: try CopyReplacementRefusalTests.ownedCallerHall(), file: "Hall.swift", copies: ["callers": 2])
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let hall = try #require(result.models.first { $0.name.swift == "OwnedCallerHall" })
-        let found = try graph(hall, count: 117)
+        let found = try graph(hall, count: 122)
         let expected = try composed("OwnedCallerHall", found)
         // TLC assigns field order by first encounter. Compare every labelled
         // edge with record keys sorted, keeping caller IDs and FIFO order.
         let actualRows = Set(found.map(CompositionShapeTLCTests.sortingRecordFields))
         let expectedRows = Set(expected.map(CompositionShapeTLCTests.sortingRecordFields))
-        try #require(expectedRows.count == 303)
+        try #require(expectedRows.count == 399)
         #expect(actualRows == expectedRows)
     }
 }

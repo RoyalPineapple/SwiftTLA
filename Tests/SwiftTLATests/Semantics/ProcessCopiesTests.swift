@@ -3,7 +3,7 @@
 import Testing
 
 struct ProcessCopiesTests {
-    @Test("An owned process keeps the parent busy until it finishes and its handler removes it")
+    @Test("A hire can race either step of a running worker until its handler removes it")
     func owned() throws {
         var machine = try #require(OwnedShift.Interleaving.initialMachines(copies: ["workers": 2]).first)
         let ids = MemberID<ShiftWorker>.pool(2)
@@ -17,8 +17,10 @@ struct ProcessCopiesTests {
                     return true
                 }
             }
-            #expect(steps.count == 1)
-            let turn = try #require(steps.first)
+            #expect(steps.filter { $0.inside == nil }.map(\.action) == [.hire(id: ids[0])])
+            let worker = steps.filter { $0.inside != nil }
+            try #require(worker.count == 1)
+            let turn = worker[0]
             #expect(try machine.formalCall(for: turn.action).arguments.first == ids[1].tlaValue)
             let before = machine.snapshot
             machine = turn.successor
@@ -80,7 +82,12 @@ extension ProcessCopiesTests {
             try machine.step(.hire(id: id))
             var obligations = Set<String>()
             for _ in 0..<2 {
-                let turn = try #require(machine.successors().first)
+                let turns = try machine.successors().filter { step in
+                    if case .hire = step.action { return false }
+                    return true
+                }
+                try #require(turns.count == 1)
+                let turn = turns[0]
                 let matching = conditions.filter { $0.matches(turn.action) }
                 #expect(!matching.isEmpty)
                 for condition in matching {
@@ -100,7 +107,7 @@ extension ProcessCopiesTests {
 }
 
 extension ProcessCopiesTests {
-    @Test("Quiet owned copies serialize hires while linked copies can interleave every turn")
+    @Test("Both owned and linked copies can interleave every turn")
     func graphs() throws {
         let owned = try #require(OwnedShift.Interleaving.initialMachines(copies: ["workers": 2]).first)
         let linked = try #require(LinkedShift.Interleaving.initialMachines(copies: ["workers": 2]).first)
@@ -111,9 +118,9 @@ extension ProcessCopiesTests {
             return
         }
         // Each graph has two phases, before and after the first completion.
-        // Owned allows only no worker, or one of two workers in one of two turns.
-        #expect(own.states.count == 10)
-        #expect(own.transitions.values.reduce(0) { $0 + $1.count } == 12)
+        // Each owned id cycles through absent, start and finish independently.
+        #expect(own.states.count == 18)
+        #expect(own.transitions.values.reduce(0) { $0 + $1.count } == 36)
         // Each linked id cycles through absent, inbox, start, finish, outbox.
         #expect(peer.states.count == 50)
         #expect(peer.transitions.values.reduce(0) { $0 + $1.count } == 100)

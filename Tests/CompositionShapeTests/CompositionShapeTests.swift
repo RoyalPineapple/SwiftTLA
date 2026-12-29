@@ -142,13 +142,13 @@ struct CompositionShapeTests {
     }
 }
 
-/// A second request waits for the first copy's finish. Once it finishes,
-/// the service queue can still withhold room, independently of priority.
+/// A second request can race the first copy's finish as soon as the nested
+/// service has accepted its first ping and made room for another.
 private func checkQueuedCopy<Spec: SystemSpecification>(
     _ graph: ReachabilityGraph<SystemMachine<Spec>>, observed: (SystemSnapshot) throws -> [String]
 ) throws {
-    #expect(graph.stateCount == 63)
-    #expect(graph.edgeCount == 116)
+    #expect(graph.stateCount == 67)
+    #expect(graph.edgeCount == 131)
     var waiting = 0
     var ready = 0
     for (state, edges) in graph.transitions {
@@ -159,8 +159,17 @@ private func checkQueuedCopy<Spec: SystemSpecification>(
         guard fields.contains("heard={}"), fields.filter({ $0 == "rung=TRUE" }).count == 1 else { continue }
         waiting += 1
         let request = machine.wires[inbox].delivery
-        #expect(!edges.contains { $0.action == request })
-        #expect(try machine.successors(for: request).isEmpty)
+        let hasRoom = fields.contains("pinged=TRUE")
+        let deliveries = edges.filter { $0.action == request }
+        #expect(deliveries.count == (hasRoom ? 1 : 0))
+        let inputs = try machine.successors(for: request)
+        #expect(inputs.map(\.snapshot) == deliveries.map(\.target))
+        for delivery in deliveries {
+            let after = try observed(delivery.target)
+            #expect(after.contains("heard={}"))
+            #expect(after.filter { $0 == "rung=TRUE" }.count == 2)
+            #expect(delivery.target.queues[inbox].pending.isEmpty)
+        }
         let unaccepted = try #require(Spec.unacceptedMessage)
         #expect(try machine.violatedInvariants(checking: [unaccepted], atLevel: 0).isEmpty)
         let finishes = try edges.filter { try !observed($0.target).contains("heard={}") }
@@ -171,7 +180,8 @@ private func checkQueuedCopy<Spec: SystemSpecification>(
         // prevents delivery without turning the queued request into refusal.
         let settled = SystemMachine<Spec>(snapshot: next)
         #expect(try settled.violatedInvariants(checking: [unaccepted], atLevel: 0).isEmpty)
-        if graph.actions(leaving: next).contains(request) { ready += 1 }
+        #expect(graph.actions(leaving: next).contains(request) == hasRoom)
+        if hasRoom { ready += 1 }
     }
     #expect(waiting == 6)
     #expect(ready == 4)

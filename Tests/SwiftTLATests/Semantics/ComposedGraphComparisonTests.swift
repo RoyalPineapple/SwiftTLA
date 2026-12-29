@@ -83,8 +83,9 @@ struct ComposedGraphComparisonTests {
             Issue.record("\(report)")
             return
         }
-        // TLC finds 6 distinct states for the export with two workers.
-        #expect(graph.states.count == 6)
+        // Before the first finish each id can be absent, starting or finishing.
+        // Afterwards hiring is closed and at most one worker remains.
+        #expect(graph.states.count == 9 + 5)
     }
 
     @Test("The production claim review agrees with the exported protocol on every incoming edge")

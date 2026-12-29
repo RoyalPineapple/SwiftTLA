@@ -4,6 +4,22 @@ import SwiftTLATesting
 import Testing
 
 struct ComposedSwapsTests {
+    @Test("Watching for ambiguous choices visits each candidate once")
+    func choiceOrder() {
+        var seen: [Int] = []
+        let (minimum, multiple) = ChoiceAmbiguity.watching {
+            _choose(from: [2, 4, 3, 1]) { seen.append($0); return $0 != 3 }
+        }
+        #expect(minimum == 1 && multiple)
+        #expect(seen == [2, 4, 3, 1])
+        seen.removeAll()
+        let (only, ambiguous) = ChoiceAmbiguity.watching {
+            _choose(from: [[2], [4], [3], [1]]) { seen.append($0[0]); return $0 == [3] }
+        }
+        #expect(only == [3] && !ambiguous)
+        #expect(seen == [2, 4, 3, 1])
+    }
+
     @Test("The checker keeps one concrete state per family, including the claim's fixed fillings")
     func families() throws {
         typealias Machine = SwapFavouringTill

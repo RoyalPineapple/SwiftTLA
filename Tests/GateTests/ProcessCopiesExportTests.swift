@@ -57,19 +57,20 @@ extension CheckedOutputTLCTests {
         print("Semantic probe · stalled-process-copies · TLC=deadlock for blocked owned and linked workers")
     }
 
-    @Test func singletonRunsBeforeHire() throws {
-        for (name, count) in [("OwnedShift", 11), ("LinkedShift", 51)] {
+    @Test func singletonCompetesWithHire() throws {
+        for (name, count) in [("OwnedShift", 36), ("LinkedShift", 100)] {
             let states = try graph(ProcessCopiesExportTests.shift(name, starter: true), count: count)
             let initial = try #require(states.first { !$0.contains("-> ") })
             let steps = states.filter { $0.hasPrefix(initial + " -") }
-            #expect(steps.count == 1)
-            #expect(steps.first?.contains(" -starter_begin-> ") == true)
+            #expect(steps.count == 3)
+            #expect(steps.filter { $0.contains(" -starter_begin-> ") }.count == 1)
+            #expect(steps.filter { $0.contains(" -hire-> ") }.count == 2)
         }
-        print("Semantic probe · mixed-process-copies · TLC=owned singleton runs before the first hire")
+        print("Semantic probe · mixed-process-copies · TLC=owned singleton and both hires are offered at startup")
     }
 
     @Test func processCopies() throws {
-        for (name, count, edges) in [("OwnedShift", 10, 12), ("LinkedShift", 50, 100)] {
+        for (name, count, edges) in [("OwnedShift", 18, 36), ("LinkedShift", 50, 100)] {
             let states = try graph(ProcessCopiesExportTests.shift(name), count: count)
             #expect(states.count == edges + 1)
             // TLC prints record fields in intern order, which can differ between modules.
@@ -80,6 +81,6 @@ extension CheckedOutputTLCTests {
             })
             #expect(try canonical == composed(name, canonical))
         }
-        print("Semantic probe · process-copies · TLC=10 owned states, 50 linked states, exact labeled edges for 2 ids")
+        print("Semantic probe · process-copies · TLC=18 owned states, 50 linked states, exact labeled edges for 2 ids")
     }
 }

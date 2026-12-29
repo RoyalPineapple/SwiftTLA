@@ -7,13 +7,13 @@ struct OwnedCallerHallTests {
     /// with the held oracle. Exercise every remove and stale return natively.
     @Test func aReopenedCallerCannotReceiveItsOldAnswer() throws {
         let starts = try OwnedCallerHall.Interleaving.initialMachines(copies: ["callers": 2])
-        let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 118)
+        let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 123)
         let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/ComposedGraphs/OwnedCallerHall.graph")
         let rows = Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
         let actual = try StrictShapeGraph(graph, callerType: String(describing: HallCaller.self))
         let oracle = try StrictShapeGraph(held: rows, detail: .contents)
-        #expect(graph.stateCount == 117)
-        #expect(graph.edgeCount == 302)
+        #expect(graph.stateCount == 122)
+        #expect(graph.edgeCount == 398)
         if let mismatch = actual.mismatch(with: oracle) { Issue.record("\(mismatch)") }
 
         var requests = 0, answers = 0, retired = 0, reopened = 0
@@ -48,7 +48,7 @@ struct OwnedCallerHallTests {
             if before.contains(where: { $0.number == reply.address?.copy }) { reopened += 1 }
             #expect(to.members == from.members)
         }
-        #expect(requests == 22 && answers == 10)
-        #expect(retired == 48 && reopened == 28)
+        #expect(requests == 30 && answers == 10)
+        #expect(retired == 52 && reopened == 30)
     }
 }

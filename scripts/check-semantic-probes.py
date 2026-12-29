@@ -165,9 +165,9 @@ def cases():
     yield ("CheckedOutputTLCTests/roomForTwoAtOneAddress",
            "Semantic probe · linked-copy-capacity · TLC=19 states and 51 labeled edges with room for two")
     yield ("CheckedOutputTLCTests/processCopies",
-           "Semantic probe · process-copies · TLC=10 owned states, 50 linked states, exact labeled edges for 2 ids")
-    yield ("CheckedOutputTLCTests/singletonRunsBeforeHire",
-           "Semantic probe · mixed-process-copies · TLC=owned singleton runs before the first hire")
+           "Semantic probe · process-copies · TLC=18 owned states, 50 linked states, exact labeled edges for 2 ids")
+    yield ("CheckedOutputTLCTests/singletonCompetesWithHire",
+           "Semantic probe · mixed-process-copies · TLC=owned singleton and both hires are offered at startup")
     yield ("CheckedOutputTLCTests/unfinishedCopiesCanDeadlock",
            "Semantic probe · stalled-process-copies · TLC=deadlock for blocked owned and linked workers")
     yield ("CheckedOutputTLCTests/refusedMessageIsAFinding",

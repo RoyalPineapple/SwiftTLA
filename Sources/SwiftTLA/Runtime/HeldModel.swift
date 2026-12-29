@@ -116,17 +116,19 @@ struct _ModelRun<Model: _LinkedModel> {
         // A run without a picker, as the checker runs its engine models, takes only steps with one outcome: a step that
         // had several stops the run before it, with `ambiguousAction`.
         let attempts = ChoicePicker.picking.map(ChoicePicker.Attempts.init)
-        let ambiguity = attempts == nil ? Locked(false) : nil
+        lazy var strict = ChoiceScript(single: true)
         func taking(_ step: (inout Model) throws -> Bool) throws -> Bool {
             if let attempts { return try attempts.take { try step(&model) } }
-            guard let ambiguity else { return false }
-            // Such a step leaves the struct as it was, so the run stops at the state before it.
-            let ran = try _PickWithoutPicker.$ambiguous.withValue(ambiguity) { try step(&model) }
-            if ambiguity.withLock({ $0 }) {
+            // The single-choice cursor refuses the first ambiguous pick. A generated
+            // guard may translate that refusal to false, so inspect it before commit.
+            do {
+                let ran = try ChoiceScript.$current.withValue(strict) { try step(&model) }
+                if strict.ambiguous { throw GeneratedMachineError.ambiguousAction }
+                return ran
+            } catch GeneratedMachineError.ambiguousAction {
                 try settled()
                 throw GeneratedMachineError.ambiguousAction
             }
-            return ran
         }
         // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
         // so itself: `_take` is false for it, in place (`_heldTake` compares what it wrote) and on a copy (which
@@ -171,17 +173,6 @@ struct _ModelRun<Model: _LinkedModel> {
         return accepted
     }
 }
-
-/// Whether a step with several outcomes was taken by a run without a picker, which must stop before it.
-enum _PickWithoutPicker {
-    @TaskLocal static var ambiguous: Locked<Bool>?
-}
-
-/// Whether the current run takes only steps with one outcome (`_PickWithoutPicker`).
-@usableFromInline var _tracksAmbiguousPicks: Bool { _PickWithoutPicker.ambiguous != nil }
-
-/// Records that a step with several outcomes was refused in a run that takes only steps with one.
-@usableFromInline func _noteAmbiguousPick() { _PickWithoutPicker.ambiguous?.withLock { $0 = true } }
 
 /// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
 @_documentation(visibility: internal)
@@ -265,12 +256,9 @@ struct TurnRoster<Model: _LinkedModel> {
         for turn in turns[range] {
             var next = model
             let ran = try attempt(&next, turn)
-            if _PickWithoutPicker.ambiguous?.withLock({ $0 }) == true { return false }
+            if ChoiceScript.current?.ambiguous == true { return false }
             guard ran else { continue }
-            if chosen != nil {
-                _noteAmbiguousPick()
-                return false
-            }
+            if chosen != nil { throw GeneratedMachineError.ambiguousAction }
             chosen = next
         }
         guard let chosen else { return false }
