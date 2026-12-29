@@ -379,6 +379,20 @@ struct ChildProcessCheckTests {
         #expect(selected.claims["litOnlyAfterPress"] == .held)
     }
 
+    #if compiler(>=6.3)
+    @Test("a test parameter supplies the configuration and state limit in each child", arguments: [1, 2])
+    func parameterized(_ cap: Int) async throws {
+        let leaf = try await #check(BoundedUnitCounter.self, configuration: .init(limit: cap), maximumStates: cap + 2)
+        #expect(leaf.outcome == .held)
+        #expect(leaf.maximumStates == cap + 2)
+        #expect(leaf.distinctStates == cap + 1)
+
+        let holder = try await #check(LimitedDoorbell.self, configuration: .init(presses: cap), claims: \.litNoMoreThanPressed)
+        #expect(holder.claims == ["litNoMoreThanPressed": .held])
+        #expect(holder.distinctStates == cap + 1)
+    }
+    #endif
+
     @Test("a model with members is checked with its own configuration")
     func configuredWiredModel() async throws {
         let one = try await #check(LimitedDoorbell.self, configuration: .init(presses: 1))

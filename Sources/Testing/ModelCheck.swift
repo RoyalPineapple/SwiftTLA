@@ -58,8 +58,8 @@ public macro check<Model: CheckableModel>(
     maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
-/// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
-/// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
+/// Checks a model with one configuration. On Swift 6.3 or newer a test can pass its Codable, Sendable
+/// parameters in the configuration expression. The child constructs the configuration and the model.
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
     _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,

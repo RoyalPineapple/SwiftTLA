@@ -30,6 +30,15 @@ struct AssumptionCheckTests {
         #expect(report.claims == ["lowIsPositive": .held, "ordered": .held])
     }
 
+    #if compiler(>=6.3)
+    @Test("assumptions use the test case's own input", arguments: [1, 2])
+    func parameterized(low: Int) async throws {
+        let report = try await #check(OrderedLimits.self, configuration: .init(low: low, high: low + 1))
+        #expect(report.outcome == .held)
+        #expect(report.claims == ["lowIsPositive": .held, "ordered": .held])
+    }
+    #endif
+
     @Test("the first false assumption fails the check, and the ones after it do not run")
     func violated() async throws {
         var report: CheckReport?
