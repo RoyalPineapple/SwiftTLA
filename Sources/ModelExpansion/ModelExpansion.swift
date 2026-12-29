@@ -10,11 +10,10 @@ import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
 import enum SwiftTLACheckedModel.Stmt
 
-/// The default linked declarations shared by built-in and author-defined model plugins.
+/// The standard formal modules and authored helpers available to every model.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
 
-/// What the built-in model plugin and swifttla-generate link: the standard declarations, and the types and
-/// operators the engine models share. An author's plugin does not link the engine's.
+/// The built-in model plugin also needs the types and operators shared by the engine's source files.
 package var engineLinkedDeclarations: [any TLALinked.Type] {
     // A generation round owns the entire target, including deletions.
     // The installed engine supplies declarations only outside such a round.
@@ -881,10 +880,8 @@ extension ModelExpansion {
         }
     }
 
-    /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
-    /// machine loads a state into the author's struct with. `systemMember` says that the macro declares the conformance
-    /// `SystemMemberModel`, which a model that a system can hold then gets: a macro of a plugin that does not declare
-    /// it gives none. `assumptionModel` says the same of `AssumptionModel`, which an assumption-only model gets.
+    /// Swift requests only the conformances the declaration still needs.
+    /// A holdable model can supply `SystemMemberModel`, and an assumption-only model can supply `AssumptionModel`.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
         conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
