@@ -874,6 +874,13 @@ package struct GlobalFreezePolicy {
         try out.sequence(value, GlobalFreezePolicy._nativeFormalVisit3)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1140,7 +1147,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("e84dc49fe56bb46b702123fa160c19fef08431627e79a101522bf0f12d195134", _build, [])
+        return ("f64c2bdec035138c31544b03306758321bb4ec9583a3d9991b4829cf9b796103", _build, [])
     }
 
     @_documentation(visibility: internal)

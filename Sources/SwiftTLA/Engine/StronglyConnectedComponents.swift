@@ -1753,6 +1753,13 @@ package struct StronglyConnectedComponents {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2080,7 +2087,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("a377e3debbf72230de7901da100d1ebe5aad3d5c9204dbdea19e15a4edae93f0", _build, [])
+        return ("11012cc7fa6b5ed28b2b10723c60baa88fab859d77d14678fb2e91098de96195", _build, [])
     }
 
     @_documentation(visibility: internal)

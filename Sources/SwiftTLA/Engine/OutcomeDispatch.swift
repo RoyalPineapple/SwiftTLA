@@ -1155,6 +1155,13 @@ package struct OutcomeDispatch {
         try out.integer(value)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1449,7 +1456,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("c798162c2c680025489535828f5330c1699895405f4ec0c9fb21a9b2c818f3f0", _build, [])
+        return ("bb1098d7a8c69cb530cf671abf63da833cbc8826cad33c8b3e545b155ee83921", _build, [])
     }
 
     @_documentation(visibility: internal)

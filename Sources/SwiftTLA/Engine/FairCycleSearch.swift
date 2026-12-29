@@ -2674,6 +2674,13 @@ struct FairCycleSearch {
         return SwiftTLA.TLAValue.record(TLARecord([.init("members", try FairCycleSearch._nativeFormalValue2(value.`members`))]))
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -3249,7 +3256,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("6393d212333ffd3896ef35e2f11b39716d393fa89b8239543286257d05b8c1d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("61b957b20756d9bb703012115c459c3ef86877b5db559b5043bb040e54d359cb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

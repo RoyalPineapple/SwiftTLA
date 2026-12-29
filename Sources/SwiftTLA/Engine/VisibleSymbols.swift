@@ -1892,6 +1892,13 @@ package struct VisibleSymbols {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2248,7 +2255,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("173007e31bf49c9517b5fff5b53f5cdd224c10f92e43d645c2fee20666c43cae", _build, [])
+        return ("1bf55b4b36d93d3ebbc58ae5ee4373a381338921fb76e050430737b94fef56dd", _build, [])
     }
 
     @_documentation(visibility: internal)

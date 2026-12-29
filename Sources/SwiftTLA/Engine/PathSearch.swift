@@ -2521,6 +2521,13 @@ struct PathSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -3071,7 +3078,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("cb750fdf2293d0ec42e77b7e7310ae239491a79b59e9ef6d0c4de352fab9e7ae", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ecc8adf6b542584c677ba1cd0aeb1a5c18fc26e7e720c86ca5e30e0c65b65c14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

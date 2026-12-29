@@ -1267,6 +1267,13 @@ struct ClaimInspection {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1626,7 +1633,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("60924ec950eac9d17ca18dc8bace86d504a543a5aa135ab56634539873d1d488", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("52ef4d775d04030af851fc9acaf469ac89c7ff170a59379938d21ee6118892a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

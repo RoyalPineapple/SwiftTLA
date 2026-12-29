@@ -2172,6 +2172,13 @@ package struct ValueNumbering {
         try out.sequence(value, ValueNumbering._nativeFormalVisit14)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2538,7 +2545,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("c840220e2f7ce39194e4dd3f81d620ef52d33b16b4f212e7f8f6989945438d18", _build, [])
+        return ("963456111def0ab8b233d1c5790d28d543b26f94c5d8b848aa845835c18a8db6", _build, [])
     }
 
     @_documentation(visibility: internal)

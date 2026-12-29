@@ -1226,6 +1226,11 @@ struct FairLoopSearch {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
         try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
@@ -1647,7 +1652,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("e455d9a4ad7a3a374531cf21e789bc992a4726c8850c65c0f2c6b2e19edf7882", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4cf9c2eb1e73239ad081706624caf5603bf5ee6e46aa2ea314a4785aa2c073c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1107,6 +1107,13 @@ public struct LeasePool {
         try out.members(value, LeasePool._nativeFormalVisit7)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1489,7 +1496,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("5fc4d7b3bcae47afc2a3d48d0cda06f8845db4acc672639accafacbc066e40b1", _build, [])
+        return ("b303eb0098dd143e7b37285766839bd101d62629933d2f87ea64fbfd9a47ba2b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2153,6 +2153,13 @@ package struct ShortestTraceSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2540,7 +2547,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("8d983353f946e65999e49912190fb487ce7d8f20443c45223d679185464736a9", _build, [])
+        return ("0836ba958dbebe27ed0fcc34858ee708d310726f0b049a63ee00603c4632ccaa", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1628,6 +1628,13 @@ package struct InitializationCertificate {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1921,7 +1928,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("28d68d3ba060d677c87ba70b6ca5db53e6538b24308aa1b41199220ef7d6ad55", _build, [])
+        return ("38ca01836ac8ca6cbd99dd98699300ee27d6b2e0c994ec313c1b943d5527f917", _build, [])
     }
 
     @_documentation(visibility: internal)

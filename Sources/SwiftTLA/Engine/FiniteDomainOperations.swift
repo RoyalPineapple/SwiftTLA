@@ -1369,6 +1369,13 @@ package struct FiniteDomainOperations {
         try out.members(value, FiniteDomainOperations._nativeFormalVisit11)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1703,7 +1710,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("3347052c3ad30e3a1d4d452158b030cdee3b6af2b75b0218e2b4583e057b8cd3", _build, [])
+        return ("868d83836512e7821f5397a211c023a68f23adcc294c027598bf3f0776108c7f", _build, [])
     }
 
     @_documentation(visibility: internal)

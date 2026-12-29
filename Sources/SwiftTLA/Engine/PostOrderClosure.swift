@@ -1744,6 +1744,13 @@ package struct PostOrderClosure {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2068,7 +2075,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("1a537b67c4e448df6cc4dff5e91a572c928780fc7991006075961e48a493be41", _build, [])
+        return ("a9f57ed6f4b02aa3314dd1286aa915bd6bfb79ededea4a55dbe0225da6f854c7", _build, [])
     }
 
     @_documentation(visibility: internal)

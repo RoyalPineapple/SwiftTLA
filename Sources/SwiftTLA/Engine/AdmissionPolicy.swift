@@ -1582,6 +1582,13 @@ package struct AdmissionPolicy {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1950,7 +1957,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("1a09b8b9815f7b010de51929e1bba94f89c2507d4a33146dfd09e01633a54720", _build, [])
+        return ("ab52e43e742d1e3d3ac18f43acff824bfb1956a7de11ba39961b46001133dacd", _build, [])
     }
 
     @_documentation(visibility: internal)

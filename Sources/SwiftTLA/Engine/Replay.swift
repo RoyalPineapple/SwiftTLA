@@ -1098,6 +1098,13 @@ struct Replay {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1376,7 +1383,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("c32507a0b242773befdb823a9f566eb9d8ce68548ac1d1623342d6274dd46754", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("eee89212b59cdb26010d25de8135297348132963e6041754774681f39d60bdd8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -2673,6 +2673,11 @@ struct Explore {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
 
 
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
@@ -3304,7 +3309,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("e3aa84006239c08c352f1f053852aace403842fe014774cb81b0743ccd630b5f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("6909a675e98c271196ef1e48111ac428c452e2bb04433322aef68ac094b30e8e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

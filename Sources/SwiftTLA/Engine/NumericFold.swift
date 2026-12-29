@@ -1306,6 +1306,13 @@ package struct NumericFold {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1562,7 +1569,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("32ba58114cc9bdc91a92c0aba031ef7a2f63c039739d5dbefa9bcc41c7875278", _build, [])
+        return ("ad0e18c96bda7005e1c1f96d7765396ac7259664ba8d11d39d8d74e8389a3b8a", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1814,6 +1814,13 @@ struct TarjanSplitter {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2248,7 +2255,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("393313b86595be096165979b7782de17404f8e506fe6f76357f40f6b00b4fe1a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("dbd26d66cd6b0ef0eb8594c3e0f1d1fedeebbf1ddc4d1b6e592bb48224b9dbc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

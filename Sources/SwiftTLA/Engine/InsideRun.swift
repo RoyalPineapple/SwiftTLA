@@ -1334,6 +1334,13 @@ package struct InsideRun {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1592,7 +1599,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("6a7cd273073e173354f9a53e666d978e8a82952b47fd3afedb76600b5d6898e9", _build, [])
+        return ("df76dfc181072caafa9a1fac34cdf8fa9c1950f9f3775becf762798d6764de8b", _build, [])
     }
 
     @_documentation(visibility: internal)

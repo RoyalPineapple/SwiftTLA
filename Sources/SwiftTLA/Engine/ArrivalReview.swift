@@ -1907,6 +1907,11 @@ struct ArrivalReview {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
 
 
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
@@ -2360,7 +2365,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("f71eae4005502a10ef5f1a7bf367cb769786d94527f68128854e20dbcabcb687", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("eb3743322b863dc1f2fba262c27378034b1e8cbba27bf9c7617af0ed24b46115", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

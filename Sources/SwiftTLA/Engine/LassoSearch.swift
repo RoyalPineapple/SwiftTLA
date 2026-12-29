@@ -1882,6 +1882,11 @@ struct LassoSearch {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
         try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
@@ -2471,7 +2476,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("da3908a08272a6d2255b43a45da0e5f681d0061000f8b68525109c60ade8c344", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("00b9af25610dfe3d6dc31e87a164d55b2bb520c5ac081a814df2af4776cd0e0f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

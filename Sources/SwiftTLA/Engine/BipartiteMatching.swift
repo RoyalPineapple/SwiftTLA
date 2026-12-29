@@ -1770,6 +1770,13 @@ struct BipartiteMatching {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2083,7 +2090,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("6a7a83aef9b7b540bb418175ed7062425602ed485a8edc7a551866bbc3c68e0a", _build, [])
+        return ("9b56f2de20bf68382503665b214d190eae8131ce7d1e85e3eab35517b9db8165", _build, [])
     }
 
     @_documentation(visibility: internal)

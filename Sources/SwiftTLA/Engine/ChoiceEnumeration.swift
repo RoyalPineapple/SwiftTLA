@@ -1197,6 +1197,13 @@ package struct ChoiceEnumeration {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1491,7 +1498,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("005e6cdc87314bca37f4345ed65cee25743d1f06355099d3a8be4a0bc97a8b4b", _build, [])
+        return ("9a7dbca568916acda119650840cf9e429c1150cf87f718c3a9bd0f6c200cd3fb", _build, [])
     }
 
     @_documentation(visibility: internal)

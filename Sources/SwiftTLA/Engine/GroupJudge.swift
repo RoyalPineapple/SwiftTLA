@@ -994,6 +994,13 @@ struct GroupJudge {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1216,7 +1223,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("266909bddef45c335c696c03ab01b8927e5ec6257597fe4f8b0b9dbf2169b83b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0352dc257f5433e2a1a71c686c7852a429757da19ac226d2d00151fd06061c25", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

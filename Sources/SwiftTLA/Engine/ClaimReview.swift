@@ -1073,6 +1073,11 @@ struct ClaimReview {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
 
 
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
@@ -1435,7 +1440,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("26118717cd6afcc7ce40db5a483a71de0bca740bb219c145bc5bbca9ad174519", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("0f51c7d9cd1b499ff78193c07336a586a5495b3a95ba5747be92627c32023090", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

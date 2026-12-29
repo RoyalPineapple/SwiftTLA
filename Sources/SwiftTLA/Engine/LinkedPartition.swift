@@ -1090,6 +1090,13 @@ package struct LinkedPartition {
         try out.function(value, key: LinkedPartition._nativeFormalVisit16, value: LinkedPartition._nativeFormalVisit6)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1340,7 +1347,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("d3a173dbaa21374aaf5e63d22b2aa7eff08de809f1598346440345b392b68c00", _build, [])
+        return ("85ea37de4a30e01760aeec43d0e51124845f13b935251d503ccbbfb7fce3f1ce", _build, [])
     }
 
     @_documentation(visibility: internal)

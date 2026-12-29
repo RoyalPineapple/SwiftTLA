@@ -1148,6 +1148,11 @@ struct RetainedClaims {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
         try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
@@ -1489,7 +1494,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("d94978a002e53d0a0ff7310ac5aa05651ba79ab0c242acace252aeacfa339979", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("cd0a476fe6fae9563a870ac6358d2443c4d93338162b27b029a730d1f4107090", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

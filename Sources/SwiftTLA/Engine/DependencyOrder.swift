@@ -1721,6 +1721,13 @@ package struct DependencyOrder {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2037,7 +2044,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("abdbe71e4e03cabfeae082e6b7be57e32a8498d6fa04fd5bf98a8b43238f0a94", _build, [])
+        return ("f6cea5c2653f3bafd52b3edf1df23cf9c7385e0ec6e987829e70277cc5e25466", _build, [])
     }
 
     @_documentation(visibility: internal)

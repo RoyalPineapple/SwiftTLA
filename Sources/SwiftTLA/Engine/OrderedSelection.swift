@@ -842,6 +842,13 @@ package struct OrderedSelection {
         try out.integer(value)
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1076,7 +1083,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("dc0bd549f04e15ee085df8070120e8ad5a695047bdf788becfc200047d03d203", _build, [])
+        return ("e0143d8ee44dbfe869c11ab18ab5f631e3f4aa19860efee1d4a42496a02617bd", _build, [])
     }
 
     @_documentation(visibility: internal)

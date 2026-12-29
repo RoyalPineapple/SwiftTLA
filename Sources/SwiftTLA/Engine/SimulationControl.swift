@@ -2553,6 +2553,13 @@ struct SimulationControl {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -3170,7 +3177,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("65867df186e7902f5e89b169bd79df1f4b12b5d4a9ecae2cc62feb5194cf1c24", _build, [])
+        return ("292abb5f90f7c941dd44119660df8b816bbbec28dbf91815dfbacf1e939b7908", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2675,6 +2675,11 @@ struct TemporalJudge {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
         @_documentation(visibility: internal)
         public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
         try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
@@ -3357,7 +3362,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("db6a0f7ae28c2fd201b02391ff5939e3fbe9fa1404a3980c7cbd232f6a907ff5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("a1740dbca2f1e127a9f57ec24ee9b1d413826debc810d5b9dd8eb26d4910e8b4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

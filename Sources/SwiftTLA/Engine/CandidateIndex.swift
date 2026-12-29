@@ -1398,6 +1398,13 @@ package struct CandidateIndex {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -1740,7 +1747,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("dfac9a108bd5be5e13abeb9f2c1c2fc67938dc28e0355ccf2d8b08b4c4627d49", _build, [])
+        return ("74f4a6480ab4618c8e9edc679d70ed1035344a2e7627ee99619ff2b71ead71fb", _build, [])
     }
 
     @_documentation(visibility: internal)

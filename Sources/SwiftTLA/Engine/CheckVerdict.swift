@@ -1787,6 +1787,13 @@ package struct CheckVerdict {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -2212,7 +2219,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4149ec8c6f71dc1f9cf40577955839593bcf3346961401b290b03cdb920ecb4a", _build, [])
+        return ("2fd87de901cf54080a4966c31ce0200eec2935dd5495ae5bae7f53d3d6fcc97c", _build, [])
     }
 
     @_documentation(visibility: internal)

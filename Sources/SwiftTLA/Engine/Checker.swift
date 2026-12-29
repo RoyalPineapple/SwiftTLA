@@ -3973,6 +3973,11 @@ struct Checker {
         public static var _requirements: [String] {
             []
         }
+        public static var _ownerFieldNames: [Swift.String] {
+            Model.__swifttlaFormalProjectionTokens.map {
+                $0.description
+            }
+        }
 
 
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
@@ -4911,7 +4916,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("5fd46361d8379683043646a6c7b8a54022e6e74e3eea6cd4f99d33b661460435", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("3658ad4468977b0164f5d7da6c2eaa41f7aabb56385b496ba4329ed9af59bb50", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

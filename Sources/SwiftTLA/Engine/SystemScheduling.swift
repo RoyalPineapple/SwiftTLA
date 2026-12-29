@@ -2814,6 +2814,13 @@ struct SystemScheduling {
                 }, _nativeDepth))
     }
 
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [Swift.String] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
     /// The checker supplies a lazy projection. Live calls supply the actual value.
     @_documentation(visibility: internal)
     public static func _admits(_ _input: Action,
@@ -3399,7 +3406,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("329d3387bd0c17162955c14a7aa2b20b75c897e85525c4f7600314a407bbb1ac", _build, [])
+        return ("b426d099cc9d0a8a8bbaae9324db3016e4db1742bbb60b2deb01a2e43c781487", _build, [])
     }
 
     @_documentation(visibility: internal)
