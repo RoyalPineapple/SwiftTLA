@@ -112,12 +112,11 @@ struct LinkedLeases: Sendable {
 
     /// The caller can be removed between the service invocation and
     /// delivery. Transfer its saved route only when its answer is committed.
-    mutating func complete(_ message: TransitionEffectObservation, on endpoint: Int) throws {
-        guard let call = message.lease, endpoint == call.address.endpoint,
-              let original = endpoints[endpoint]?.requests[call.address.ticket], original == message.address
-        else { throw SystemMachineError.memberMismatch }
+    mutating func complete(_ call: LeasePool.Call, at address: LinkedReturnAddress) throws {
+        let endpoint = call.address.endpoint
+        guard endpoints[endpoint]?.requests[call.address.ticket] == address else { throw SystemMachineError.memberMismatch }
         do {
-            try endpoints[endpoint]?.complete(call, value: original)
+            try endpoints[endpoint]?.complete(call, value: address)
         } catch {
             throw SystemMachineError.memberMismatch
         }

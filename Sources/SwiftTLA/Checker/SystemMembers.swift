@@ -1083,7 +1083,7 @@ struct SystemBoxStep: Sendable {
     var consumed: (any WireMailbox)?
     var outbox: (any WireMailbox)?
     var published: [TransitionEffectObservation] = []
-    /// Commit the endpoint consumed by this reply only with its FIFO drain.
+    /// Commit a completion or its consumption together with the corresponding FIFO change.
     var acknowledged: LinkedLeases?
     /// Nil for a member-only change. The holder is never a member slot.
     var owner: NetworkOwner?
@@ -1925,12 +1925,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             else { throw SystemMachineError.memberMismatch }
             let selected = try action(request.input)
             let route = try request.ticket.map { try models.leases.request(at: wire.endpoint, ticket: $0) }
-            func answer(_ value: M.StepReply) throws -> TransitionEffectObservation? {
+            func answer(_ value: M.StepReply) throws -> (leases: LinkedLeases, label: TransitionEffectObservation) {
                 guard let (call, address) = route, var result = try reply(value),
                       result.baseName == "_return_" + address.operation else { throw SystemMachineError.memberMismatch }
                 result.address = address
                 result.lease = call
-                return result
+                var leases = models.leases
+                try leases.complete(call, at: address)
+                return (leases, result)
             }
             if let copy {
                 let state = states[receiver]

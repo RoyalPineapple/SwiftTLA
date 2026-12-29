@@ -24,7 +24,7 @@ extension Driver {
     static func visitDelivery<Receiver: SystemMemberMachine>(
         _ machine: Receiver, box: Int, inbox: Mailbox<Request>, demand: ReceiverDemand, services: ServiceCalls?,
         binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
-        reply: (M.StepReply) throws -> TransitionEffectObservation?,
+        reply: (M.StepReply) throws -> (leases: LinkedLeases, label: TransitionEffectObservation),
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
@@ -83,22 +83,27 @@ extension Driver {
                 guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
             }
-            // The driver already wrote the FIFO. Translate only newly committed
-            // publications for handler receipts and the destination lease.
+            // The driver has written this exact suffix. A directed result follows
+            // all events and transfers its saved route even without a receipt.
+            var additions = after.outbox.pending.dropFirst(outbox.pending.count)
+            let answer = try request.ticket.map { ticket in
+                guard case .reply(ticket, let value)? = additions.popLast() else { throw SystemMachineError.memberMismatch }
+                return try reply(value)
+            }
             var labels: [TransitionEffectObservation] = []
             var published = retained
-            for index in outbox.pending.count..<after.outbox.pending.count {
-                let item = after.outbox.pending[index]
-                switch item {
-                case .event(let event):
+            if retained != nil || capture != nil {
+                for item in additions {
+                    guard case .event(let event) = item else { throw SystemMachineError.memberMismatch }
                     let label = M._Outputs._observation(event)
                     if omitted.contains(label.baseName) { continue }
-                    labels.append(label)
-                case .reply(let issued, let result):
-                    guard request.ticket == issued, let answer = try reply(result) else { throw SystemMachineError.memberMismatch }
-                    labels.append(answer)
+                    if capture != nil { labels.append(label) }
+                    published?.append(item)
                 }
-                published?.append(item)
+                if let answer {
+                    if capture != nil { labels.append(answer.label) }
+                    if let item = after.outbox.pending.last { published?.append(item) }
+                }
             }
             var installed = after.receiver
             try bind?(&installed, nil)
@@ -117,6 +122,7 @@ extension Driver {
                 step.consumed = after.inbox
                 step.outbox = published ?? after.outbox
                 step.published = labels
+                step.acknowledged = answer?.leases
                 let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
                     taken: taken, inside: nil, outputs: labels, posts: posts)]
                 try visit(.step(step, nested: nested))

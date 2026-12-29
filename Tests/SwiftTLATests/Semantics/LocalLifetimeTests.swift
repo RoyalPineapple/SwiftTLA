@@ -30,10 +30,7 @@ struct LocalLifetimeTests {
         #expect(calls.map(leases.disposition) == [.retire, .retire, .retire, .resume, .resume])
         let replacement = try leases.reserve(current, on: 2, through: [1], capacity: 6)
         #expect(!calls.contains(replacement))
-        var stale = try _linkedResult(false, operation: current.operation)
-        stale.address = current
-        stale.lease = calls[0]
-        try leases.complete(stale, on: 2)
+        try leases.complete(calls[0], at: current)
         #expect(try leases.consume(calls[0], at: current) == .retire)
         #expect(leases.disposition(replacement) == .resume)
         #expect(throws: SystemMachineError.memberMismatch) {
@@ -52,10 +49,10 @@ struct LocalLifetimeTests {
         let ready = try leases.reserve(first, on: 4, through: [1, 3], capacity: 2)
         let queued = try leases.reserve(second, on: 5, through: [1, 3], capacity: 2)
         let unaffected = try leases.reserve(independent, on: 5, through: [1, 3], capacity: 2)
-        var answer = try _linkedResult(false, operation: first.operation)
-        answer.address = first
-        answer.lease = ready
-        try leases.complete(answer, on: 4)
+        #expect(throws: SystemMachineError.memberMismatch) { try leases.complete(ready, at: independent) }
+        #expect(leases.completion(ready) == nil)
+        try leases.complete(ready, at: first)
+        #expect(throws: SystemMachineError.memberMismatch) { try leases.complete(ready, at: first) }
         #expect(throws: SystemMachineError.memberMismatch) {
             try leases.reserve(first, on: 6, through: [1, 3], capacity: 2)
         }
@@ -66,8 +63,7 @@ struct LocalLifetimeTests {
         #expect(try leases.consume(ready, at: first) == .retire)
         #expect(throws: SystemMachineError.memberMismatch) { try leases.consume(ready, at: first) }
         #expect(leases.disposition(replacement) == .resume)
-        answer.lease = replacement
-        try leases.complete(answer, on: 4)
+        try leases.complete(replacement, at: first)
         #expect(try leases.consume(replacement, at: first) == .resume)
         #expect(leases.disposition(replacement) == .invalid)
     }
@@ -81,10 +77,7 @@ struct LocalLifetimeTests {
         var source = LinkedLeases()
         let retired = try source.reserve(one, on: 4, through: [3], capacity: 2)
         let active = try source.reserve(two, on: 4, through: [3], capacity: 2)
-        var stale = try _linkedResult(false, operation: one.operation)
-        stale.address = one
-        stale.lease = retired
-        try source.complete(stale, on: 4)
+        try source.complete(retired, at: one)
         var target = LinkedLeases()
         #expect(throws: SystemMachineError.memberMismatch) {
             try target.carry(from: source, endpoint: 4, to: 7) { _ in (route("client", copy: 1), [5]) }
