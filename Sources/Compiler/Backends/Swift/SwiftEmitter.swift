@@ -265,7 +265,7 @@ struct SwiftEmitter {
         case .oneOf(let first, let second):
             if let name = typeDeclarations.names[type] { return name }
             return "OneOf<\(try swiftType(first)), \(try swiftType(second))>"
-        case .nominalRecord(let name, _): return typeDeclarations.names[type] ?? name
+        case .nominalRecord(let name, _): return model.surface.authoredRecords[type]?.swiftName ?? name
         case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
             let name = ["Pair", "Triple", "Quadruple", "Quintuple"][elements.count - 2]
             return "\(name)<\(try elements.map(swiftType).joined(separator: ", "))>"
@@ -538,7 +538,7 @@ struct SwiftEmitter {
 
     func authoredFieldStorage(_ type: CompiledValueType, index: Int) -> AuthoredFieldStorage? {
         guard case .nominalRecord(_, let fields) = type,
-              let authored = model.authoredRecordFields[type]?[fields[index].name] else { return nil }
+              let authored = model.surface.authoredRecords[type]?.fields[fields[index].name] else { return nil }
         let computed = computedSwiftType(fields[index].type)
         switch (authored, computed) {
         case (.swiftString, .formalString?): return .swiftString
@@ -568,7 +568,7 @@ struct SwiftEmitter {
     /// storages `authoredFieldStorage` reads and writes. Any other spelling has no generated form.
     func verifyAuthoredRecordFields() throws {
         for type in typeDeclarations.nominalRecords {
-            guard case .nominalRecord(let name, let fields) = type, let authored = model.authoredRecordFields[type] else { continue }
+            guard case .nominalRecord(let name, let fields) = type, let authored = model.surface.authoredRecords[type]?.fields else { continue }
             for (index, field) in fields.enumerated() {
                 guard let spelling = authored[field.name], authoredFieldStorage(type, index: index) == nil else { continue }
                 if case .builder = spelling { continue }

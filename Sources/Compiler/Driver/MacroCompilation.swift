@@ -30,8 +30,8 @@ package struct GeneratedSurface: Sendable {
     var shadowedSwiftCollections: Set<String> = []
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
-    /// The author's Swift type of each field of each record the model declares, by the record's type.
-    package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
+    /// The Swift spelling to use from generated scopes, alongside each record's declared field types.
+    var authoredRecords: [CompiledValueType: (swiftName: String, fields: [String: AuthoredSwiftType])] = [:]
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
@@ -492,7 +492,7 @@ package final class MacroCompilation: Sendable {
                 walk(first, firstType)
                 walk(second, secondType)
             case (.nominalRecord(_, let fields), .nominal):
-                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecordFields[type] else { return }
+                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecords[type]?.fields else { return }
                 for field in fields {
                     if let fieldType = authoredFields[field.name] { walk(field.type, fieldType) }
                 }
@@ -508,7 +508,7 @@ package final class MacroCompilation: Sendable {
             if let authored = surface.authoredConfigurationTypes[parameter.reference.name],
                let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
         }
-        for record in surface.authoredRecordFields.keys { walk(record, .nominal("")) }
+        for record in surface.authoredRecords.keys { walk(record, .nominal("")) }
         // The first conflict in spelling order, so the same model always reports the same one.
         if let (type, spelled) = spellings.filter({ $0.value.count > 1 }).min(by: { $0.key.swiftType < $1.key.swiftType }) {
             let names = spelled.map { spelling -> String in
@@ -572,7 +572,7 @@ package final class MacroCompilation: Sendable {
             guard let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
         case .nominalRecord(_, let fields):
-            guard !surface.customEqualityTypes.contains(type), surface.authoredRecordFields[type] != nil else { return false }
+            guard !surface.customEqualityTypes.contains(type), surface.authoredRecords[type] != nil else { return false }
             return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
         case .array(let element), .set(let element):
             return swiftEqualityIsFormal(element, program: program, surface: surface, visiting: &visiting)
@@ -596,8 +596,7 @@ package final class MacroCompilation: Sendable {
     }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
     /// Every record the model declares is stored as the author's own struct.
-    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
-    var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] { surface.authoredRecordFields }
+    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecords.keys) }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
     var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }

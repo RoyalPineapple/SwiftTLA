@@ -344,9 +344,13 @@ package enum ModelSourceCompiler {
         surface.sharedTypeNames = read.sharedTypeNames
         for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
         let sourceIdentities = surface.sourceSetIdentities
+        // The resolver sees a detached list of members. Keep nominal identity stable and qualify
+        // nested records with the declaring model wherever generated Swift references them.
+        let nested = Set(metadata.structQualifications.values)
         for (type, record) in resolver.authoredRecords {
-            surface.authoredRecordFields[type] = record.fields
             guard case .nominalRecord(let name, _) = type else { continue }
+            let spelling = nested.contains(record.declarationName) ? read.typeName + "." + name : name
+            surface.authoredRecords[type] = (spelling, record.fields)
             if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
             if customEquality.records.contains(record.declarationName) {
                 surface.customEqualityTypes.insert(type)
