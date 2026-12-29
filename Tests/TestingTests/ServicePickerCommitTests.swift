@@ -2,6 +2,33 @@
 import Testing
 
 struct ServicePickerCommitTests {
+    @Test func lateAnswersCannotEnterAnotherInvocationOfTheSameSite() throws {
+        func begin(_ calls: ServiceCalls, _ site: String) throws -> ServiceCalls.Question {
+            #expect(throws: Refusal(reason: "The process waits for the service's reply")) {
+                try calls.answer(site: site) { _ in 0 }
+            }
+            return try #require(calls.takeQuestions().first)
+        }
+        let left = ServiceCalls(), right = ServiceCalls()
+        let first = try begin(left, "pay")
+        let foreign = try begin(right, "pay")
+        let another = try begin(left, "refund")
+        #expect(!left.give(9, for: foreign))
+        #expect(!right.give(8, for: first))
+        try #require(left.give(2, for: another))
+        try #require(left.give(1, for: first))
+        try #require(right.give(3, for: foreign))
+        let (amount, reads) = try left.reading(1) { try left.answer(site: "pay") { _ in 0 } }
+        #expect(amount == 1 && reads == ["pay"])
+        left.taken(reads)
+        let next = try begin(left, "pay")
+        #expect(!left.give(4, for: first))
+        try #require(left.give(5, for: next))
+        #expect(try left.answer(site: "pay") { _ in 0 } == 5)
+        #expect(try left.answer(site: "refund") { _ in 0 } == 2)
+        #expect(try right.answer(site: "pay") { _ in 0 } == 3)
+    }
+
     private struct Seed: RandomNumberGenerator {
         mutating func next() -> UInt64 { 3 }
     }

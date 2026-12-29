@@ -152,18 +152,30 @@ public protocol ServiceMachine: ActorMachine {}
 /// Each service call's step has a site, its name, which stays the same while its process waits there.
 @_documentation(visibility: internal)
 public final class ServiceCalls: Sendable {
-    struct Question: Sendable {
+    final class Question: Sendable {
         let site: String
-        fileprivate let owner: ObjectIdentifier
         fileprivate let request: LeasePool.Call
         fileprivate let accepts: @Sendable (any Sendable) -> Bool
         let ask: @Sendable (any Sendable) async -> any Sendable
+
+        fileprivate init<Answer: Sendable>(site: String, request: LeasePool.Call,
+                                           ask: @escaping @Sendable (any Sendable) async -> Answer) {
+            self.site = site
+            self.request = request
+            accepts = { $0 is Answer }
+            self.ask = { await ask($0) }
+        }
+    }
+
+    /// The gateway task retains its question. Only this IO boundary knows
+    /// its identity, so a late callback cannot enter another invocation.
+    private struct Slot: Sendable {
+        weak var question: Question?
+        var endpoint: ReplyEndpoint<String, any Sendable>
     }
 
     private struct State: Sendable {
-        /// One completion reserved before each invocation, consumed on commit.
-        var slots: [String: ReplyEndpoint<String, any Sendable>] = [:]
-        var nextTicket = 1
+        var slots: [String: Slot] = [:]
         var questions: [Question] = []
         /// A live attempt records just the replies it actually read.
         var reading: Int?
@@ -200,25 +212,23 @@ public final class ServiceCalls: Sendable {
 
     func answer<Answer: Sendable>(site: String, _ call: @escaping @Sendable (any Sendable) async -> Answer) throws -> Answer {
         try state.withLock { state in
-            if let answer = state.slots[site]?.replies.ready.first?.value {
+            if let answer = state.slots[site]?.endpoint.replies.ready.first?.value {
                 if state.reading != nil { state.read.insert(site) }
                 guard let answer = answer as? Answer else { preconditionFailure("A service call's answer has another type.") }
                 return answer
             }
             if state.slots[site] == nil {
-                let ticket = state.nextTicket
-                state.nextTicket += 1
+                // Each pending site is a separate one-place endpoint. The
+                // ticket remains occupied through receipt until commit.
                 let number = state.reading ?? 0
-                let caller = LeasePool.caller(path: [], key: number, lifetime: ticket, process: number, site: ticket)
-                var slot = ReplyEndpoint<String, any Sendable>(
-                    calls: LeasePool(endpoint: number, tickets: [ticket], callers: [caller]),
+                let caller = LeasePool.caller(path: [], key: number, lifetime: 1, process: number, site: number)
+                var endpoint = ReplyEndpoint<String, any Sendable>(
+                    calls: LeasePool(endpoint: number, tickets: [1], callers: [caller]),
                     replies: Continuations(capacity: 1))
-                let request = try slot.reserve(ticket, for: caller, route: site)
-                state.slots[site] = slot
-                state.questions.append(Question(
-                    site: site, owner: ObjectIdentifier(self), request: request,
-                    accepts: { $0 is Answer }, ask: { await call($0) }
-                ))
+                let request = try endpoint.reserve(1, for: caller, route: site)
+                let question = Question(site: site, request: request, ask: call)
+                state.slots[site] = Slot(question: question, endpoint: endpoint)
+                state.questions.append(question)
             }
             throw Refusal(reason: "The process waits for the service's reply")
         }
@@ -244,8 +254,8 @@ public final class ServiceCalls: Sendable {
         guard !replies.isEmpty else { return }
         state.withLock { state in
             for site in replies {
-                guard let request = state.slots[site]?.replies.ready.first?.request,
-                      (try? state.slots[site]?.consume(request).disposition) == .resume else {
+                guard let request = state.slots[site]?.endpoint.replies.ready.first?.request,
+                      (try? state.slots[site]?.endpoint.consume(request).disposition) == .resume else {
                     preconditionFailure("Missing completion for a committed service turn")
                 }
                 state.slots[site] = nil
@@ -271,12 +281,11 @@ public final class ServiceCalls: Sendable {
     }
 
     func give(_ answer: any Sendable, for question: Question) -> Bool {
-        guard question.owner == ObjectIdentifier(self), question.accepts(answer) else { return false }
+        guard question.accepts(answer) else { return false }
         return state.withLock { state in
-            let ticket = question.request.address.ticket
-            guard state.slots[question.site]?.requests[ticket] == question.site else { return false }
+            guard state.slots[question.site]?.question === question else { return false }
             do {
-                try state.slots[question.site]?.complete(question.request, value: answer)
+                try state.slots[question.site]?.endpoint.complete(question.request, value: answer)
                 return true
             } catch { return false }
         }
