@@ -1518,6 +1518,10 @@ struct LassoSearch {
     /// The machine of the system, as a model holding it names it.
     public typealias Machine = Interleaving
 
+    public static var _checkerSubject: Interleaving.Type {
+        Interleaving.self
+    }
+
     public struct OwnedState {
         public let `own`: LassoSearch.State
         public let `cycles`: FairCycleSearch.Machine._OwnedState
@@ -2484,7 +2488,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("59707b0996a9517053f1e1beaf5c315fda61c143ccb809123abaf4e9120e2467", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("2cbe60d28ac084f8299c6f8f227933ab730742b08a4d71eb4c497ffee568f20a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -2678,6 +2678,10 @@ struct FairCycleSearch {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -3210,7 +3214,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("e03acf235ac6a2ba04ddbe0e63a98c01cab3ba8590e7629849b8612596378aed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d965082e404361e9e784ba293db05c7d2221fb72f524f80e75ee28a2bd76039a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

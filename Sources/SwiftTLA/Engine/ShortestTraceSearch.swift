@@ -2142,6 +2142,10 @@ package struct ShortestTraceSearch {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2551,7 +2555,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("3d2dade0c938cb200116b8aff16300ebc3eef863d3feb1f6e9c7394427d26e70", _build, [])
+        return ("2e727285b705f09a7a2ae84137c47a8bd252b63f397e9c3c09c43fcfa536cbf2", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1334,6 +1334,10 @@ struct ClaimInspection {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -1618,7 +1622,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("89053cd46ed3e05c54322ed5e5d60fca6867d61f37d33d3378e67d3987bdcfda", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7fbddc94a7a4c65911820fe7dc04c1634454f6cdec1ab71322c99a31e168474a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

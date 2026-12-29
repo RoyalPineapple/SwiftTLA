@@ -915,6 +915,10 @@ struct FairLoopSearch {
     /// The machine of the system, as a model holding it names it.
     public typealias Machine = Interleaving
 
+    public static var _checkerSubject: Interleaving.Type {
+        Interleaving.self
+    }
+
     public struct OwnedState {
         public let `own`: FairLoopSearch.State
         public let `splitter`: TarjanSplitter.Machine._OwnedState
@@ -1680,7 +1684,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("d21c93e6dbf61d12497a59791af239b5e6918c0fdeb274aaa4a1d11f0b0ece62", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6337b153460d335cfa194de7b3af869ae1d575c6574e2a34a01f1e8147d6cd5b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

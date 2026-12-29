@@ -1746,6 +1746,10 @@ struct BipartiteMatching {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2050,7 +2054,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("2231196b804d0ef2824428c70ad2378ea7216427a8e5f9a128a871ad1cd075f5", _build, [])
+        return ("4fa9ae6b4a9045d11bed2dbc558989ad9262108f1defc06b7a1b0f0e22b205c3", _build, [])
     }
 
     @_documentation(visibility: internal)

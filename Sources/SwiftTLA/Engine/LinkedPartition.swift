@@ -1128,6 +1128,10 @@ package struct LinkedPartition {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1341,7 +1345,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("3f54bcd0abc8b2c86ffed4481c94887c3ed28467f6dc92e5abf9ceb3c9fcdebc", _build, [])
+        return ("0a31c9f6d3550ecce9fe649da96f586cdddf69cc8d8ff8fa58f09adee9725ae1", _build, [])
     }
 
     @_documentation(visibility: internal)

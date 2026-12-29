@@ -1481,6 +1481,10 @@ package struct CandidateIndex {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1753,7 +1757,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("7de37aa19a028f921fdc4be692fd478311e4a86248b6df63b891418aaaca1cff", _build, [])
+        return ("b9f92d3d64d4ed68ad7a66e29ad4539e272e8ee66c7287b2ee5dbc8b4ee31317", _build, [])
     }
 
     @_documentation(visibility: internal)

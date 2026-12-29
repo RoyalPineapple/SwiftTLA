@@ -1233,6 +1233,10 @@ package struct ChoiceEnumeration {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1488,7 +1492,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("db3c70ab3576eeb1c0da38644cf163cf328883a9363d5512e429857d6450456a", _build, [])
+        return ("60adcaf87f37ef5c0c9abd0b4d693c33e37c08ee72eb01a7ea57ff31713bc205", _build, [])
     }
 
     @_documentation(visibility: internal)

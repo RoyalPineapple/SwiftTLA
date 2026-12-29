@@ -928,6 +928,10 @@ package struct GlobalFreezePolicy {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1174,7 +1178,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("cbbc3cd0b2434204550750c11a2886a6a3c7677c8d52212c4e5a3807c5fb1ac4", _build, [])
+        return ("d579f8e36ad56ba27f0168099bc4b01357b13ef668c769c7218cc286daf9824c", _build, [])
     }
 
     @_documentation(visibility: internal)

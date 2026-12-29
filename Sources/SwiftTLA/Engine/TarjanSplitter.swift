@@ -1821,6 +1821,10 @@ struct TarjanSplitter {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -2184,7 +2188,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("c5a3f9de96c3a7e9be840acfbf4de2fc48a84333773abc7bd3be32c7553afc75", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2b7200aeedc4d84fb62bb30a20915c32c4ab9d4da3ed2fdef785be6663366f0b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

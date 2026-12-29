@@ -1227,6 +1227,10 @@ package struct OutcomeDispatch {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1475,7 +1479,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("9c27e2968707ae549baa12edea9adb79ca440deca83fab8164aea396b8cf49ae", _build, [])
+        return ("86746291d8a15f712cd018ae0c3c1f9e5fca61ab5f229ecdde662d5f1b880dc7", _build, [])
     }
 
     @_documentation(visibility: internal)

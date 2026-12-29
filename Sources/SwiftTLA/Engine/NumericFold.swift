@@ -1321,6 +1321,10 @@ package struct NumericFold {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1576,7 +1580,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("72c1146f4d97d32ba131e2e6250d3c0dd4296d1134fc38cf321c16b620d137bf", _build, [])
+        return ("cd7c82b39400b3ff686693278ff4ba5c44f5983f2010829f1167ed27fa9d7ccf", _build, [])
     }
 
     @_documentation(visibility: internal)

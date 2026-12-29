@@ -1216,6 +1216,10 @@ public struct LeasePool {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (LeasePool) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1494,7 +1498,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("97e754a3250c8141a2fa28a8cd831b426d0f0f84ea01372a93706677ccfa9f5b", _build, [])
+        return ("e0caa3299d28ad2e3f383e674b5726bbecee9f6be632f2334ceb8020b015ef98", _build, [])
     }
 
     @_documentation(visibility: internal)

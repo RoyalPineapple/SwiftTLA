@@ -1715,6 +1715,10 @@ package struct DependencyOrder {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2031,7 +2035,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("6e5736dbc71b7ceb2e4e9fb7c4d64a487701b3efa5d0fd13e89ae55b5e1a96f0", _build, [])
+        return ("5e1bbb2ffe8c3950531c1cd1da6301deddd870a079c36f56003a198fba1ead63", _build, [])
     }
 
     @_documentation(visibility: internal)

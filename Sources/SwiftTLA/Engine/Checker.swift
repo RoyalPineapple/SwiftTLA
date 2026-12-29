@@ -2383,6 +2383,10 @@ struct Checker {
     /// The machine of the system, as a model holding it names it.
     public typealias Machine = Interleaving
 
+    public static var _checkerSubject: Interleaving.Type {
+        Interleaving.self
+    }
+
     public struct OwnedState {
         public let `own`: Checker.State
         public let `explore`: Explore.Machine._OwnedState
@@ -4159,7 +4163,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("e79026bb9f92e5924868e391a3c0752737f1dc6075de4995ae8dce1ff707e81b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("3c35cca2209f3679b7675f8aa71b91a6e12c26441a6257abe4ad4540b86c0354", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     @_documentation(visibility: internal)

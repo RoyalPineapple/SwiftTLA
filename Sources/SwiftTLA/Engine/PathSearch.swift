@@ -2540,6 +2540,10 @@ struct PathSearch {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -2899,7 +2903,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("455c526b9ff29956bec3c0990e11c97bb48308b425deaa2f735b2492c47344fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("77811782b7359427a8546e7e6929db14da614d5365f93d5e5070df95ebabb935", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

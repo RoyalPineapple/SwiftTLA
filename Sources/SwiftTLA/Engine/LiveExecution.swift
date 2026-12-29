@@ -1360,6 +1360,10 @@ package struct LiveExecution {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1624,7 +1628,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("4daccdadbc7972c6e37d8bc6be988792bcef82a1933795a279805ad7339de7a3", _build, [])
+        return ("892ff58f8348bbcc4312edcb679380232e7c7d44a31a8fdf902a12fc33fb141c", _build, [])
     }
 
     @_documentation(visibility: internal)

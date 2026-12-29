@@ -1206,6 +1206,10 @@ struct Scheduler {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1469,7 +1473,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("734e703468f37265707f55eb6fea0ceccd89b92050cc5e6806b07ea7f5a56ad0", _build, [])
+        return ("9ee827ac74ae5acac975352adc78a32970dc3800cec46a969e595118eedef8a4", _build, [])
     }
 
     @_documentation(visibility: internal)

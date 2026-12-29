@@ -1703,6 +1703,10 @@ package struct PostOrderClosure {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2026,7 +2030,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("1a158cfeb863ac5d5f6cb7d0e19425f3eb6c5d3f1815cc620bd6d7da0e97d898", _build, [])
+        return ("d661ca5183fc64fafd5f154266addd930fa366d6aad045397cc245abe7e283a2", _build, [])
     }
 
     @_documentation(visibility: internal)

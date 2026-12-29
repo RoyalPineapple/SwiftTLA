@@ -1137,6 +1137,10 @@ package struct PublicActionVerdict {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1383,7 +1387,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("42e46bba9cf9a7b49696d585c591afdc58307aa99de2b7b2b00fb3a38d3b33bd", _build, [])
+        return ("2672f21e88f33b23f61b2592e2656bfb605b16dd7706ddf988a18e55d69a5e45", _build, [])
     }
 
     @_documentation(visibility: internal)

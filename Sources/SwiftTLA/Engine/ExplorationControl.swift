@@ -2065,6 +2065,10 @@ struct ExplorationControl {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2404,7 +2408,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("015f9fa70fe0011a5e5a7f879dea8d724e4656b737557bb0a3b6e3df2d21c937", _build, [])
+        return ("95258aaa48682a8d605b89ec66f4bb26d85be9303677564f3bf3fff0087dc35a", _build, [])
     }
 
     @_documentation(visibility: internal)

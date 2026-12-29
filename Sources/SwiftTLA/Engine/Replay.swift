@@ -1137,6 +1137,10 @@ struct Replay {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -1370,7 +1374,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("bf4523891d66b7ba0f026b5fe4651ed646cda59d5c8312987fcb9833551432d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("cb09bc7ddc817852cf65b3b4284b194d39bd107b14daf0ea544b7e06a48b07e1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

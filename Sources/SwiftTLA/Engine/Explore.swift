@@ -1918,6 +1918,10 @@ struct Explore {
     /// The machine of the system, as a model holding it names it.
     public typealias Machine = Interleaving
 
+    public static var _checkerSubject: Interleaving.Type {
+        Interleaving.self
+    }
+
     public struct OwnedState {
         public let `own`: Explore.State
         public let `exploration`: ExplorationControl.Machine._OwnedState
@@ -3314,7 +3318,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("3eb142bcf22befc0161ae3cf2219345ced91604b5f928afc7f5cc169da9e0ef7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("646fd27bf48e7aacb304d1e873233aa67b19230b49e3d795b04e0cd0e97bf21f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

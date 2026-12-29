@@ -989,6 +989,10 @@ struct GroupJudge {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
@@ -1177,7 +1181,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("6f1488501c358467ceeacd6bb5d09379906e63d4ae2d8f4816d728d2f920759e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("eaea702200ae9fa5aae33ca37f36c6910f3c52075a4622ce1a93fc99c81f55f7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

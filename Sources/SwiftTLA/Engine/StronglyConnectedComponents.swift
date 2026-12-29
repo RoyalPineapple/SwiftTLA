@@ -1715,6 +1715,10 @@ package struct StronglyConnectedComponents {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2075,7 +2079,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("74f74a4068909a625443cfd70fd9f7f313a7ca2f11b6e13eb2c4772e81924c9d", _build, [])
+        return ("636b8c170a2d1f6f83d8f1b9b096bf974636b8f8c102cb9bf67baed91b31179a", _build, [])
     }
 
     @_documentation(visibility: internal)

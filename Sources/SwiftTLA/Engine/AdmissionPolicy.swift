@@ -1618,6 +1618,10 @@ package struct AdmissionPolicy {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1952,7 +1956,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("20a714705a45574383fba36dd16a043133dea1c505acf9611c5635d968c3b1a7", _build, [])
+        return ("dd9cd1d8a6a0c1243ec8b20c3586a13e045665fc853c6ff87ed44757e2b11232", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1276,6 +1276,10 @@ package struct InsideRun {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (InsideRun) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1521,7 +1525,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("c0c2c253dac59a1e2cfa1249725c2b733e5defee0c0e16c22372715508b63033", _build, [])
+        return ("27e3e2a70c7d67536cd734d055eca78fe4c55d66d829969e29b5c12f100987f1", _build, [])
     }
 
     @_documentation(visibility: internal)

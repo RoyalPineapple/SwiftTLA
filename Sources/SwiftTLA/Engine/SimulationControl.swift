@@ -2787,6 +2787,10 @@ struct SimulationControl {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -3207,7 +3211,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("2161ac3fd7603bc7cf14ae14bac068016e84ad42b332a99df8e14c5502ab6bb3", _build, [])
+        return ("22cb7adb58cba88208e932bd3497dbbe4f78a11f10897f8bc182ceed2edce0f2", _build, [])
     }
 
     @_documentation(visibility: internal)

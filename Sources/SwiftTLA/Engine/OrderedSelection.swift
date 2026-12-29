@@ -896,6 +896,10 @@ package struct OrderedSelection {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1105,7 +1109,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("ee7df9470284b768dc8563c8dcd6ffe867b2105e4c21b37f4d751f6d94d3600c", _build, [])
+        return ("d5e08634546b3e19b390054524c26a4329a1c9d598520f5a4a1adfde494f3b6e", _build, [])
     }
 
     @_documentation(visibility: internal)

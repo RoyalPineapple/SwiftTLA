@@ -803,6 +803,10 @@ struct RetainedClaims {
     /// The machine of the system, as a model holding it names it.
     public typealias Machine = Interleaving
 
+    public static var _checkerSubject: Interleaving.Type {
+        Interleaving.self
+    }
+
     public struct OwnedState {
         public let `own`: RetainedClaims.State
         public let `review`: ProjectionReview.Machine._OwnedState
@@ -1523,7 +1527,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("8b35091c56009fa88a55d7e97c0afb817fef3e8dde17bd7cd34e08d2121120bb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("22018bc278f96b7ea689e834e1b75ce443e9ba030d3b43a23c092569e65932d9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1817,6 +1817,10 @@ package struct ReplayControl {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2177,7 +2181,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("832698116e39be908121e84d6531b0d6644e70d00093372e61cb89b42686c202", _build, [])
+        return ("8ef3c4163744d212fef228e003361fa61e913f539e391af334eb12c70c0b406a", _build, [])
     }
 
     @_documentation(visibility: internal)

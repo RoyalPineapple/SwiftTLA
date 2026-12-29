@@ -1832,6 +1832,10 @@ package struct CheckVerdict {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2182,7 +2186,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("84b37914699a6d0e331fb852f89d797c75005bb55a33caee6fc6b0eb5a975821", _build, [])
+        return ("acf716ddac4e4b257e850d355b5ae360f72387b6f703cc476cc6928191ded903", _build, [])
     }
 
     @_documentation(visibility: internal)

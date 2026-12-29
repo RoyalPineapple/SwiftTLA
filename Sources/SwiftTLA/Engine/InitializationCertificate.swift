@@ -1653,6 +1653,10 @@ package struct InitializationCertificate {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1933,7 +1937,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("03810db0b959d789b75ff0f1451169099d44f48ff940ad92db9d3af004912e3b", _build, [])
+        return ("7ee1b2e0cfb0f90a5478cd00faac4339f5b9202a354d49bca45235cab5b613b8", _build, [])
     }
 
     @_documentation(visibility: internal)

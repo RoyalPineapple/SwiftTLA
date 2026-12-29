@@ -1089,6 +1089,10 @@ package struct ExactExplorationVerdict {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1323,7 +1327,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3084ad9dafc40042e4f08448c4b83a93ee42e1e9c29fdd5082b42ca8c9a33f2d", _build, [])
+        return ("29b5dd1ec21ed009562f89aa1b77d8a52a10d4e55370a21248b63d6870bee7c8", _build, [])
     }
 
     @_documentation(visibility: internal)

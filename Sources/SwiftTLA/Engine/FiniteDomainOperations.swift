@@ -1467,6 +1467,10 @@ package struct FiniteDomainOperations {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1727,7 +1731,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("2af52e1bcb9c9aee5cb283b301068709f109fd2313babe4a6c18a0b43d7eff64", _build, [])
+        return ("48322a35cc2858e3183ef50ff74bdc3020d9b3ead599a81abae746d7d4fc5fb8", _build, [])
     }
 
     @_documentation(visibility: internal)

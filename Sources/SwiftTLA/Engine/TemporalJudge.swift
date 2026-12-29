@@ -2193,6 +2193,10 @@ struct TemporalJudge {
     /// The machine of the system, as a model holding it names it.
     public typealias Machine = Interleaving
 
+    public static var _checkerSubject: Interleaving.Type {
+        Interleaving.self
+    }
+
     public struct OwnedState {
         public let `own`: TemporalJudge.State
         public let `paths`: PathSearch.Machine._OwnedState
@@ -3337,7 +3341,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("0e483ea595ae836c71acce5fc74f73d1f6f5ce2a3db7b30c81fce05cc51ec329", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("43e0aa9a580a395397407e4bb0c71cf824927fd30689c301340322fa0831b36f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

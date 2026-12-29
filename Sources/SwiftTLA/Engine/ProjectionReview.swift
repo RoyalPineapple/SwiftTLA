@@ -2188,6 +2188,10 @@ package struct ProjectionReview {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ProjectionReview) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2618,7 +2622,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("ddeb072420fc6e195ab23890bc1be410ff1591caa18095294ee38b593071cc71", _build, [])
+        return ("09b12b23c655c07c2fdbe6890e776bd17c2bcd35c996dcdd52a1da5f0cb396ef", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2173,6 +2173,10 @@ package struct ValueNumbering {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2530,7 +2534,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("2ef97a9315adcf5e2d297fe9186b3ef9f894c5750b3013172098323ba8d8d12d", _build, [])
+        return ("bd7204bbb5e94c94b382bdfd0aa2995672d68688020c4cb65655fff4536688a6", _build, [])
     }
 
     @_documentation(visibility: internal)

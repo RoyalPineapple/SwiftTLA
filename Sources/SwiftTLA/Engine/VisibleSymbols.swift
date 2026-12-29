@@ -1866,6 +1866,10 @@ package struct VisibleSymbols {
         false
     }
 
+    public static var _checkerSubject: Machine.Type {
+        Machine.self
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -2202,7 +2206,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("49dfa58dd3699e6a860fa472822d8d94f9023b69c82aea6646e32b839133652b", _build, [])
+        return ("0e49cc1ca8ebda3ca73c6e17834749f1521dff82c051e0b7b1f3c0c8002c01ce", _build, [])
     }
 
     @_documentation(visibility: internal)
