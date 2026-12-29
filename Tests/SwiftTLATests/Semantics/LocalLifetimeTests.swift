@@ -176,16 +176,16 @@ struct LocalLifetimeTests {
     @Test func retiredCompletionCannotWakeTheNextLifetime() throws {
         let prior = caller(1)
         let next = caller(1, lifetime: 2)
-        var endpoint = ReplyEndpoint<Int>(calls: LeasePool(endpoint: 2, tickets: [1, 2], callers: [prior, next]),
+        var endpoint = ReplyEndpoint<Int, Int>(calls: LeasePool(endpoint: 2, tickets: [1, 2], callers: [prior, next]),
                                           replies: Continuations(capacity: 2))
         let original = try endpoint.reserve(1, for: prior, route: 17)
         endpoint.retire(prior)
         let current = try endpoint.reserve(2, for: next, route: 23)
         #expect(throws: Refusal(reason: "no completed call")) { try endpoint.consume(original) }
         #expect(endpoint.requests == [1: 17, 2: 23])
-        try endpoint.complete(current)
-        try endpoint.complete(original)
-        #expect(throws: Refusal(reason: "not an outstanding call")) { try endpoint.complete(current) }
+        try endpoint.complete(current, value: 23)
+        try endpoint.complete(original, value: 17)
+        #expect(throws: Refusal(reason: "not an outstanding call")) { try endpoint.complete(current, value: 23) }
         #expect(endpoint.replies.ready.map(\.value) == [23, 17])
         #expect(try endpoint.consume(original) == .retire)
         #expect(endpoint.replies.ready.map(\.value) == [23])
@@ -196,7 +196,7 @@ struct LocalLifetimeTests {
     @Test func closingTheReceiverDrainsTwoAcceptedCallsBeforeReuse() throws {
         let first = caller(7, process: 1)
         let second = caller(7, process: 2)
-        var server = ReplyEndpoint<Int>(
+        var server = ReplyEndpoint<Int, Int>(
             calls: LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second]),
             replies: Continuations(capacity: 3))
         var driver = StockDriver(receiver: UnitStock(), inbox: .init(capacity: 2),
@@ -216,7 +216,7 @@ struct LocalLifetimeTests {
         for expected in [a, b] {
             let delivered = driver._take(deliver)
             try #require(delivered)
-            try server.complete(expected)
+            try server.complete(expected, value: expected == a ? 7 : 8)
             #expect(server.replies.ready.map(\.value) == [expected == a ? 7 : 8])
             #expect(throws: Refusal(reason: "receiver closed")) { try driver.post(.take, ticket: 3) }
             #expect(!server.calls.reusable && !driver.reusable)

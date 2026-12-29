@@ -16,7 +16,7 @@ struct LinkedLeases: Sendable {
         }
     }
 
-    private var endpoints: [Int: ReplyEndpoint<LinkedReturnAddress>] = [:]
+    private var endpoints: [Int: ReplyEndpoint<LinkedReturnAddress, LinkedReturnAddress>] = [:]
     private var waiting: [Wait: LeasePool.Call] = [:]
     private var descendants: [[LinkedReturnAddress.Hop]: Set<Wait>] = [:]
 
@@ -82,7 +82,7 @@ struct LinkedLeases: Sendable {
         guard let call = message.lease, endpoint == call.address.endpoint,
               let original = request(call), original == message.address,
               disposition(call) != .invalid else { throw SystemMachineError.memberMismatch }
-        try endpoints[endpoint]?.complete(call)
+        try endpoints[endpoint]?.complete(call, value: original)
     }
 
     func check(_ message: TransitionEffectObservation, on endpoint: Int) throws {
