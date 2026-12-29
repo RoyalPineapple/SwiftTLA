@@ -142,7 +142,7 @@ struct LiveReadinessTests {
         var member = try ReadinessWitness.makeMachine()
         try member.step(.arm(failAt: 2))
         let members = [SystemMemberState(member), SystemMemberState(member)]
-        let start = SystemMachine<TwinSites>(members: members, queues: [],
+        let start = SystemMachine<TwinSites>(members: members,
                                                configuration: .init(value: EmptyModelConfiguration()),
                                                owner: NetworkOwner(SerialSites(members)))
         typealias Machine = SystemMachine<TwinSites>

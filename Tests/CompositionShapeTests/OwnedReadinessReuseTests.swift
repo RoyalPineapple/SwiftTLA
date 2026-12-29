@@ -98,7 +98,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, queues: [], configuration: child.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
                           owner: NetworkOwner(SerialSites(parts)))
         let source = PendingSource(owner)
         func check() throws {
@@ -136,7 +136,7 @@ struct OwnedReadinessReuseTests {
         let child = try start()
         let root = try child._systemModelForStep()
         let parts = [SystemMemberState(child)]
-        let owner = Owner(members: parts, queues: [], configuration: child.snapshot.configuration,
+        let owner = Owner(members: parts, configuration: child.snapshot.configuration,
                           owner: NetworkOwner(SerialSites(parts)))
         var steps: [MachineStep<Owner>] = []
         try TurnReceipt.recording {
