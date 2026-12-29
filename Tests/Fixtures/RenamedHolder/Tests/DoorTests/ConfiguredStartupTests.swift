@@ -52,8 +52,8 @@ func configuredDeliveryUsesTheOutbox(_ outbox: Int) throws {
     try #require(starts.count == 1 && backups.count == 1)
     var first = try #require(starts.first)
     var second = try #require(backups.first)
-    try first.step(._input_post(.post(input: .take(amount: 1), ticket: 1)))
-    try second.step(._input_post(.post(input: .take(amount: 1), ticket: 1)))
+    try first.step(.post(input: .take(amount: 1), ticket: 1))
+    try second.step(.post(input: .take(amount: 1), ticket: 1))
 
     // A post changes only the inbox. Read both snapshots through the same reporter.
     let old = try first.describeFieldsForReport(starts[0].snapshot)

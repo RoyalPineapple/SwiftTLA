@@ -536,9 +536,6 @@ package enum WiredSystemSyntax {
             configuration: configuration.map(\.field))
     }
 
-    /// The system action for an authored input of the holder.
-    package static func inputCaseName(_ name: String) -> String { "_input_" + name }
-
     /// The case of a system's `Action` that holds an inside step of the member `handle`, as the member's own action.
     package static func insideCaseName(_ handle: String) -> String { Gate.EnabledSite.insideCaseName(handle) }
 

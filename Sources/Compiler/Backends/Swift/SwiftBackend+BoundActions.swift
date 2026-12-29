@@ -68,9 +68,6 @@ extension SwiftBackend {
             guard name == method.action.name.unescapedSwift, input.parameters.count == method.action.parameters.count else {
                 throw SourceParseDiagnostic(message: "Resolve this action's checked input.", source: method.method)
             }
-            if receiver != nil {
-                surface.input("OwnAction", operation: name, ownArguments: !input.parameters.isEmpty)
-            }
             let fields = try method.action.parameters.map { ($0.label, try binding.boundType($0.type)) }
             return .init(name: method.method.name.trimmedDescription, fields: fields)
         }
@@ -104,13 +101,13 @@ extension SwiftBackend {
         var extra = ""
         let shape: String
         if let receiver {
+            surface.inputs(operations)
             let child = WiredSystemSyntax.insideCaseName(receiver.handle)
             extra = "case 1: return SwiftTLA._ownedMemberAction(\(receiver.type).self, turn).map(Action.\(child))"
             shape = """
                 public enum OwnAction: Swift.Hashable, Swift.Sendable {
                     public typealias Action = OwnAction
                     \(roster)
-                    \(SwiftEmitter.systemActionsSource(operations))
                 }
                 """
         } else {

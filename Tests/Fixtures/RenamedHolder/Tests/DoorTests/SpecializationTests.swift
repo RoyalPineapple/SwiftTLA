@@ -160,7 +160,7 @@ private func verify<M: SwiftTLA.Model>(
                         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 0, 1, 2],
                         receiver: .init(initial: initial), inbox: .init(capacity: 1), outbox: .init(capacity: capacity)))
                     accepted = try verifyEdges(machines, seed: initial, stock: stock, capacity: capacity,
-                        room: { $0 }, encoded: { $0.encoded }, post: { ._input_post(.post(input: .take(amount: $0), ticket: $1)) },
+                        room: { $0 }, encoded: { $0.encoded }, post: { .post(input: .take(amount: $0), ticket: $1) },
                         deliver: ._inside_self(.deliver),
                         amount: { switch $0 { case .take(let n): n } },
                         event: { switch $0 { case .notice(let n): n } },
@@ -170,7 +170,7 @@ private func verify<M: SwiftTLA.Model>(
                         offers: [.take(amount: 1), .take(amount: 2)], tickets: [nil, 0, 1, 2],
                         receiver: .init(initial: initial), inbox: .init(capacity: 1), outbox: .init(capacity: capacity)))
                     accepted = try verifyEdges(machines, seed: initial, stock: stock, capacity: capacity,
-                        room: { $0 }, encoded: { $0.encoded }, post: { ._input_post(.post(input: .take(amount: $0), ticket: $1)) },
+                        room: { $0 }, encoded: { $0.encoded }, post: { .post(input: .take(amount: $0), ticket: $1) },
                         deliver: ._inside_self(.deliver),
                         amount: { switch $0 { case .take(let n): n } },
                         event: { switch $0 { case .notice(let n): n } },

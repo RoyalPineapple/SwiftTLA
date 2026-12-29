@@ -30,8 +30,8 @@ struct LocalRoomTests {
     @Test(arguments: [1, 2])
     func physicalAdmission(_ capacity: Int) throws {
         let inputs: [DeliveryRoom.Interleaving.Action] = [
-            ._input_either(.either), ._input_both(.both), ._input_optionalPair(.optionalPair),
-            ._input_loop(.loop), ._input_bothTargets(.bothTargets), ._input_oneTarget(.oneTarget)
+            .either, .both, .optionalPair,
+            .loop, .bothTargets, .oneTarget
         ]
         let settings = DeliveryRoom.Configuration(capacity: capacity)
         let starts = try DeliveryRoom.Interleaving.initialMachines(configuration: settings)
@@ -43,7 +43,7 @@ struct LocalRoomTests {
                     var before = root
                     for slot in [1] + Array(repeating: 2, count: used) + Array(repeating: 3, count: other)
                         + Array(repeating: 4, count: out) {
-                        try before.step(._input_prepare(.prepare(slot: slot)))
+                        try before.step(.prepare(slot: slot))
                     }
                     let model = try before._systemModelForStep()
                     let original = model.structuralIdentity

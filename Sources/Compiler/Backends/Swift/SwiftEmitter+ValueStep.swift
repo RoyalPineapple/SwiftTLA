@@ -147,7 +147,7 @@ extension SwiftEmitter {
             if holder != nil || !allInputs {
                 let arguments = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
                 let own = ".\(name)\(ValueStep.payload(arguments))"
-                let action = holder == nil ? own : ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(own))"
+                let action = holder == nil ? own : "._input(\(own))"
                 actions.append("case \(pattern): return \(action)")
             }
             if !allInputs {
