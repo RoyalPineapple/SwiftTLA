@@ -43,8 +43,14 @@ struct RoomForHandlerSendsTests {
         #expect(graph.states.count == 3, "#check: \(graph.states.count) states")
     }
 
-    /// The second turn takes the quiet branch. Its handler can still send one message,
-    /// so the only step from the full state is the delivery of the first message.
+    @Test func anEmptyWireCannotAdmitAnOversizedReservation() throws {
+        let start = try UndersizedHandler.Machine.makeMachine()
+        #expect(try !start.isEnabled(.quiet))
+        #expect(try start.successors().isEmpty)
+        #expect(try start._systemModel().worker.count == 0)
+    }
+
+    /// The quiet turn needs two slots. Only draining the first ping can free both.
     @Test func memberCallingTurnWaitsForRoom() throws {
         let start = try #require(try HandlerTurnReservation.Machine.initialMachines().first)
         let full = try #require(try start.successors().first).machine

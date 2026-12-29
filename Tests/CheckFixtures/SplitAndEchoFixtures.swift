@@ -46,8 +46,8 @@ struct SplitAndEcho {
     @Outputs enum Output: Hashable, Sendable { case bothBack }
 
     @Owned private(set) var splitter = Splitter()
-    @Linked var left = Echo()
-    @Linked var right = Echo()
+    @Linked(capacity: 2) var left = Echo()
+    @Linked(capacity: 2) var right = Echo()
 
     @Action mutating func split() throws {
         try splitter.split()

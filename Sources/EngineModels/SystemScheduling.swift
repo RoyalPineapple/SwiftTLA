@@ -32,7 +32,7 @@ import SwiftTLAMacros
 ///
 /// ## Queue order
 ///
-/// The actual typed queues use the generated `frontIndex(queued:)` and `appendIndex(queued:)` decisions in `SystemMachine` and `SystemMembers`. The positions start at 1. The front is position 1 if a message exists and zero if the queue is empty. The next append position is the current length plus one.
+/// This model numbers FIFO positions. The concrete queues use Mailbox. The positions start at 1. The front is position 1 if a message exists and zero if the queue is empty. The next append position is the current length plus one.
 ///
 /// The finite model records a row of message IDs in `queueIDs` for every wire, ordered oldest to newest. Each wire has its own sequence numbers which wrap modulo its capacity plus one. `sent` is the next sequence ID to assign. `removed` is the ID of the oldest queued message. A send appends the next ID, and a delivery removes the front ID, advancing the corresponding counter. `lastRemoved` records the ID selected by the last removing pick and uses -1 when that pick removed nothing.
 ///

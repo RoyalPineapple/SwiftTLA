@@ -82,13 +82,15 @@ struct LiveMachineTests {
         #expect(await actor.state.entered)
     }
 
-    @Test("A full door refuses the input that would write to it, and nothing changes")
+    @Test("A door with one slot left refuses a two-slot input without changing state")
     func fullWireRefuses() throws {
         var machine = try LiveDoorbell.Machine.makeMachine()
         try machine.send(.mute)
-        // The muted chime refuses the ring, so the message waits and fills the door.
+        // The muted chime refuses the ring, leaving one slot free for a two-slot reservation.
         #expect(try machine.send(.press) == [.clicked])
         let before = machine.snapshot
+        #expect(before.queues.first?.pending.count == 1)
+        #expect(before.queues.first?.capacity == 2)
         // A linked delivery is independent of input admission. Ask for the
         // delivery itself to see why the ring still occupies the door.
         let (ready, refusal) = try RefusalReasons.collecting {
