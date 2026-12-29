@@ -6,17 +6,24 @@ public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
     services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Author._Said], Machine) throws -> Void
 ) throws {
-    func kept(_ model: Author) throws -> Machine { try unmoved?(model) ?? store(model) }
+    let bind = services?.gateway == nil ? nil : Author._bindServices
+    func publish(_ value: Author, moved: Bool) throws -> Machine {
+        var model = value
+        try bind?(&model, nil)
+        if !moved, let unmoved { return try unmoved(model) }
+        return try store(model)
+    }
     var run = _ModelRun(model: loaded)
     if Machine.self is any ServiceMachine.Type, services == nil, ChoicePicker.current != nil {
-        machine = try kept(run.model)
+        machine = try publish(run.model, moved: false)
         throw ServiceWithoutGateway(call: "\(Author.self)")
     }
     do {
+        try bind?(&run.model, services)
         try run.run(&machine, input: input, admitted: admitted, everyStep: everyStep, guarded: guarded,
-                    committed: &committed, services: services, store: { try $1 ? store($0) : kept($0) }, deliver: deliver)
+                    committed: &committed, services: services, store: publish, deliver: deliver)
     } catch {
-        if !run.stored { machine = try run.moved ? store(run.model) : kept(run.model) }
+        if !run.stored { machine = try publish(run.model, moved: run.moved) }
         throw error
     }
 }

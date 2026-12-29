@@ -13,6 +13,10 @@ public protocol _LinkedModel: Sendable {
     /// One thing a step emits: an output, a send on a link, an awaited request, or an answer to one.
     associatedtype _Said: Sendable
 
+    /// Connect synchronous services on the running value. Passing nil restores
+    /// its checked answers before a snapshot leaves the run.
+    static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { get }
+
     /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
     static var _fixedTurns: [_Turn]? { get }
     /// The value's turns now, in reading order. They can differ from state to state (a holder of copies has the turns

@@ -361,7 +361,6 @@ package struct StructModelSyntax {
             configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
         header.serviceNeeds = serviceNeeds
-        header.servicesAnswerInPlace = Gate.answersEveryRequestInPlace(model)
         return header
     }
 
@@ -378,14 +377,7 @@ package struct StructModelSyntax {
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
             let body: String
             if let request = requests[requirement.name.text] {
-                // A struct rebuilt during an app's run asks the run's gateway; a check tries every reply.
-                let arguments = requirement.signature.parameterClause.parameters.map { parameter in
-                    let name = (parameter.secondName ?? parameter.firstName).text
-                    return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
-                }.joined(separator: ", ")
-                let checked = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
-                body = "if let _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) { "
-                    + "return _gateway.\(requirement.name.text)(\(arguments)) }; return \(checked)"
+                body = request.replies.map { "return SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
             } else {
                 // Typed as `Never`, so a requirement that returns nothing needs no value either.
                 body = "let _: Never = SwiftTLA._serviceProperty()"
@@ -644,15 +636,6 @@ package struct StructModelSyntax {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
                 source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
             }
-            // Whoever runs the model for an app connects it once, before its first step: each property's requests
-            // answered in place then go to the app's gateway, which conforms to `Services`.
-            source += """
-                /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
-                \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
-                \(properties.map { "    _swiftTLAGateway_\($0.name) = gateway" }.joined(separator: "\n"))
-                }
-
-                """
         }
         if let reason = notHoldableReason(typeName: typeName) {
             // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.

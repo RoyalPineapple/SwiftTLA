@@ -128,6 +128,7 @@ struct ServiceCallTests {
         try await actor.send(.visit)
         let model = try await actor.model
         #expect(model.visits == 2 && model.found == open && !model.missed)
+        #expect(!(model.library is Shelves))
         #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
     }
 
@@ -138,13 +139,16 @@ struct ServiceCallTests {
         #expect(report.claims["canMiss"] == .reached, "\(report)")
     }
 
-    @Test("A holder started with the one gateway: its member asks it once per request, inside the holder's step")
-    func holderAsksTheGateway() async throws {
-        let gateway = Shelves(open: true)
+    @Test("A holder asks its gateway once per synchronous request and publishes only checked service views", arguments: [false, true])
+    func holderAsksTheGateway(open: Bool) async throws {
+        let gateway = Shelves(open: open)
         let actor = try await LibraryBranch.Interleaving.Actor(services: gateway)
         try await actor.send(.go)
         try await actor.send(.go)
-        #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
+        let state = try await actor.model
+        #expect(state.visit.visits == 2 && state.visit.found == open && !state.visit.missed)
+        #expect(!(state.visit.library is Shelves))
+        #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
     }
 
     @Test("A holder keeps the value its owned member's action returns, in the same step, in a check and in an app")

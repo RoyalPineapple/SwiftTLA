@@ -396,16 +396,6 @@ extension SwiftEmitter {
                 } == true
                 """
         }
-        // The run loop drives the struct through the one model protocol (`_runOnModel`), a model that awaits a service
-        // too: its turns read their answers from the run's `ServiceCalls`. The struct a run loads asks the app's gateway
-        // for its requests answered in place, which the run carries too.
-        let loaded = model.authoredHeader?.servicesAnswerInPlace == true ? """
-            try { () throws -> \(type) in
-                var _model = self
-                if let _gateway = _services?.gateway(as: (any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
-                return _model
-            }()
-            """ : "self"
         // A live run owns the collection buffers until it stores the result.
         let release = model.api.variables.compactMap { field in
             model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)\n" }
@@ -433,7 +423,7 @@ extension SwiftEmitter {
                                                  guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                                  deliver _deliver: ([Output], Self) throws -> Void) throws {
-                let _loaded = \(loaded)
+                let _loaded = self
                 \(release)try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, services: _services, loaded: _loaded, store: { \(store) },
                                          \(unmoved)deliver: _deliver)

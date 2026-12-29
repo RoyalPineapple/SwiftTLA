@@ -9,6 +9,7 @@ struct ServicePickerCommitTests {
     // Exercise the runtime's commit predicate independently of which service
     // calls and choices currently lower to a single generated step.
     private struct ReplyTurn: _LinkedModel {
+        static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { nil }
         enum Input: Sendable { case unused }
         enum Turn: Sendable { case read }
         var _said: [Never] = []

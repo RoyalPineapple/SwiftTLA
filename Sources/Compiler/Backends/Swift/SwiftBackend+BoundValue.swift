@@ -7,12 +7,28 @@ extension SwiftBackend {
     /// value has one Swift conformance per receiver role in this module.
     static func boundValue(_ binding: Gate.Result.Binding, identity: String) throws -> String {
         try validateBoundInputs(binding)
+        let services: String
+        if binding.receivers.isEmpty {
+            services = "nil"
+        } else {
+            let (role, child) = try binding.boundReceiver
+            services = """
+                { _model, _calls in
+                    if let _bind = \(child)._bindServices {
+                        try _model._swiftTLAWith_\(role) { try _bind(&$0, _calls) }
+                    }
+                }
+                """
+        }
         return """
             \(identity)
             public typealias _Input = Interleaving.Action
             public typealias _Turn = SwiftTLA._OwnedTurn
             public typealias _Said = Swift.Never
 
+            public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+                \(services)
+            }
             public static var _hasLinkedMembers: Swift.Bool { false }
             public static func _initialValues(configuration: Configuration, checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
                 try _SwiftTLASystem._ownedInitialValues(configuration: configuration, checking: &checking)

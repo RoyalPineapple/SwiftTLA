@@ -241,6 +241,7 @@ struct OwnedReadinessReuseTests {
 /// Log actual turn entries on the generated tree. Setup supplies its fields.
 /// The checked run has no further inputs. The log stays outside state identity.
 private struct CountedTree: _LinkedComposable {
+    static var _bindServices: (@Sendable (inout Self, ServiceCalls?) throws -> Void)? { nil }
     static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {
         try ReadinessTree._heldFields(left.tree, right.tree, into: &visitor)
         try visitor.setting(left.excluded, right.excluded)
