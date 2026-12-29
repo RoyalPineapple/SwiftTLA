@@ -24,7 +24,7 @@ import SwiftTLAMacros
 ///
 /// ## The routing, delivery and capacity decisions
 ///
-/// `requestRoute(wireMatches:passthroughMatches:)` selects the first matching wire. If no wire matches, it selects the first matching passthrough to the outside of the system. The caller supplies comparisons of box and effect identity. A positive result is a one-based wire number. A negative result is the negated one-based passthrough number. Zero means ignore the request.
+/// `requestRoute(wire:passthrough:)` prefers a bound wire to a passthrough. Each input names the first matching declaration, numbered from one, or zero when absent. A negative result names a passthrough. Zero drops the request.
 ///
 /// `delivery(queued:accepted:)` waits if the queue is empty. If a message waits and the receiver accepts it, the step delivers the first message. A receiver that refuses the message at the front is a defect of the model: the message would wait for good and hold back every message behind it. The system's built-in claim `NoUnacceptedMessage` fails there, through the generated `isUnaccepted(queued:accepted:)`. A step held back by the capacity rule is not a refusal: it waits until the queue it sends on has room.
 ///
@@ -168,12 +168,9 @@ struct SystemScheduling {
 
     // MARK: The decisions `SystemMachine` calls
 
-    /// The destination of a request. Positive numbers name wires, negative numbers name passthroughs (both numbered
-    /// from one), and zero ignores the request. The caller supplies the identity comparisons of the box and effect.
-    static func requestRoute(wireMatches: [Bool], passthroughMatches: [Bool]) -> Int {
-        let wires = (1..<wireMatches.count + 1).map { wire in wire }.filter { wire in wireMatches[wire - 1] }
-        let outputs = (1..<passthroughMatches.count + 1).map { output in output }.filter { output in passthroughMatches[output - 1] }
-        return !wires.isEmpty ? wires[0] : (!outputs.isEmpty ? -outputs[0] : 0)
+    /// Binding resolves role and copy identity before the first post.
+    static func requestRoute(wire: Int, passthrough: Int) -> Int {
+        wire > 0 ? wire : -passthrough
     }
 
     /// A process that finished is not blocked. An action-only model still has an ordinary deadlock when a caller
@@ -494,7 +491,9 @@ struct SystemScheduling {
     @Invariant var routingChoosesFirstMatch: Bool {
         let wireMatches = (1..<senders.count + 1).map { wire in accepting.contains(wire) }
         let outputMatches = (senders.count + 1..<senders.count + processes + 1).map { step in ready.contains(step) }
-        let destination = Self.requestRoute(wireMatches: wireMatches, passthroughMatches: outputMatches)
+        let wires = (1..<wireMatches.count + 1).map { wire in wire }.filter { wire in wireMatches[wire - 1] }
+        let outputs = (1..<outputMatches.count + 1).map { output in output }.filter { output in outputMatches[output - 1] }
+        let destination = Self.requestRoute(wire: wires.isEmpty ? 0 : wires[0], passthrough: outputs.isEmpty ? 0 : outputs[0])
         let wireCorrect = destination > 0 && destination <= wireMatches.count && wireMatches[destination - 1]
             && (0..<destination - 1).allSatisfy { earlier in !wireMatches[earlier] }
         let outputCorrect = destination < 0 && -destination <= outputMatches.count && outputMatches[-destination - 1]

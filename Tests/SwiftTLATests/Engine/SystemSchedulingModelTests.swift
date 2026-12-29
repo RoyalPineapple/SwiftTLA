@@ -222,7 +222,9 @@ struct SystemSchedulingModelTests {
             for outputs in masks {
                 let expected = wires.firstIndex(of: true).map { $0 + 1 }
                     ?? outputs.firstIndex(of: true).map { -($0 + 1) } ?? 0
-                #expect(SystemScheduling.requestRoute(wireMatches: wires, passthroughMatches: outputs) == expected)
+                let wire = wires.indices.first { wires[$0] }.map { $0 + 1 } ?? 0
+                let output = outputs.indices.first { outputs[$0] }.map { $0 + 1 } ?? 0
+                #expect(SystemScheduling.requestRoute(wire: wire, passthrough: output) == expected)
             }
         }
     }
