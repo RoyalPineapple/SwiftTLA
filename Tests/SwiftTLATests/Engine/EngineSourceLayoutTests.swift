@@ -113,6 +113,8 @@ struct EngineSourceLayoutTests {
         #expect(round.registry.contains("[Sample.self, Samples.self]"))
         let model = try #require(outputs.last)
         #expect(model.source.contains("struct Machine"))
+        #expect(model.source.contains("_swiftTLADeclaration"))
+        #expect(!model.source.contains("SwiftTLAGateRecord"))
         // A single input uses the same census, even for declarations in a later file.
         let next = try MacroExpansionHost.EngineTarget(names: names) { name in
             try MacroExpansionHost.parseEngineSource(try #require(sources[name]))

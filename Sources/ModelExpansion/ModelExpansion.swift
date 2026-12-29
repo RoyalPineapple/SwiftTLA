@@ -351,6 +351,15 @@ extension ModelExpansion {
         let binding = operationDemand(of: model, in: context)
         let module = binding?.module ?? ""
         let identity = binding?.record ?? Gate.Record(model, file: "", enclosing: [])
+        let witness: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+                (\(literal: identity.name), \(literal: identity.digest))
+            }
+            """
+        // A generator round already owns every engine declaration. Its runtime module
+        // does not run the build plugin. Keep the identity used to compare formal output.
+        if module == "SwiftTLA", Gate.targetLinks != nil { return [witness] }
         let key = "_record_" + module
         let record: DeclSyntax = """
             @_documentation(visibility: internal)
@@ -364,12 +373,6 @@ extension ModelExpansion {
             public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
                 let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord().\(raw: symmetryKey)
                 return records[\(literal: identity.key)]
-            }
-            """
-        let witness: DeclSyntax = """
-            @_documentation(visibility: internal)
-            public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-                (\(literal: identity.name), \(literal: identity.digest))
             }
             """
         // The macro read this model alone and could not judge it, so its rules (every refusal before the first write
