@@ -3,6 +3,34 @@
 import Testing
 
 struct BoundRouteAdmissionTests {
+    @Test("The recipient reserves only retained publications while preserving their FIFO order")
+    func roomForVisibleEvents() throws {
+        var one = try SelectOne.Interleaving.makeMachine()
+        try one.step(._inside_self(.first))
+        try one.step(.deliver_self__send_pair)
+        #expect(one.snapshot.queues.flatMap(\.pending).map(\.baseName) == ["changed"])
+        try one.step(._inside_self(.second))
+        #expect(try !one.isEnabled(.deliver_self__send_pair))
+        try one.step(.deliver_pair_outputs)
+        try one.step(.deliver_self__send_pair)
+        try one.step(.deliver_pair_outputs)
+        #expect(try one._systemModelForStep().count == 2)
+
+        var both = try SelectBoth.Interleaving.makeMachine()
+        try both.step(._inside_self(.first))
+        try both.step(.deliver_self__send_pair)
+        #expect(both.snapshot.queues.flatMap(\.pending).map(\.baseName) == ["notice", "changed"])
+        try both.step(._inside_self(.second))
+        try both.step(.deliver_pair_outputs)
+        #expect(try both._systemModelForStep().count == 10)
+        #expect(try !both.isEnabled(.deliver_self__send_pair))
+        try both.step(.deliver_pair_outputs)
+        try both.step(.deliver_self__send_pair)
+        try both.step(.deliver_pair_outputs)
+        try both.step(.deliver_pair_outputs)
+        #expect(try both._systemModelForStep().count == 22)
+    }
+
     @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
     func wholeHandler() throws {
         typealias Machine = RoomDoor.Interleaving

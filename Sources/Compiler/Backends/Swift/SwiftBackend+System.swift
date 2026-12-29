@@ -737,6 +737,7 @@ extension SwiftBackend {
         }
         let links = system.members.filter(\.isLinked)
         let outputs = inFlightHandlers(system)
+        let outboxes = outputs.map { "$" + $0.memberHandle }
         let transfers = system.members.flatMap { caller in
             caller.bindings.map {
                 LinkedWire.Binding(caller: caller.handle, requirement: $0.label, target: $0.target, use: .sibling)
@@ -785,7 +786,7 @@ extension SwiftBackend {
             let delivery = SystemFormalNames.deliveryStepName(from: handle, effect: "outputs")
             switch wire {
             case .output:
-                guard let handler = outputs.first(where: { $0.memberHandle == handle }) else {
+                guard let (index, handler) = outputs.enumerated().first(where: { $0.element.memberHandle == handle }) else {
                     throw SourceParseDiagnostic(message: "No output handler for '\(handle)'.", source: member.site)
                 }
                 try addWire(wire, delivery) { box in
@@ -798,7 +799,7 @@ extension SwiftBackend {
                         },
                         dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
                         capacity: \(member.widths.outbox), delivery: .\(name(delivery))\(many ? "(_id)" : ""),
-                        outputs: { try \(member.typeName)._returnSlots($0, $1) })
+                        outputPort: \(capacity.links.count + 1 + index))
                     """
                 }
             case .input:
@@ -844,28 +845,12 @@ extension SwiftBackend {
                     + "return \(try capacity.ownerTurn(offset + 1)) }")
             }
         }
-        // A linked receiver can also send to another member through a supplied
-        // door. Its checked receive row resolves aliases in the enclosing system.
-        for wire in wires where !wire.output && roles[wire.handle]?.bindings.isEmpty == false {
-            sendBounds.append("if case .\(name(wire.delivery)) = _action { "
-                + "return \(try capacity.input("$" + wire.handle + ".receive")) }")
-        }
-        for wire in wires where wire.output && sendsOnLinks && outputs.contains(where: { $0.memberHandle == wire.handle }) {
-            sendBounds.append("if case .\(name(wire.delivery)) = _action { "
-                + "return \(try capacity.input("$" + wire.handle + ".outputs")) }")
-        }
         let sendBoundsSource = sendBounds.isEmpty
             ? "public static func _sends(_: Action) -> SwiftTLA.LinkSlots { .none }"
             : """
             public static func _sends(_ _action: Action) -> SwiftTLA.LinkSlots {
                 \(sendBounds.joined(separator: "\n"))
                 return .none
-            }
-            """
-        let networkReturns = system.holdsOnlyOwned ? "" : """
-            @_documentation(visibility: internal)
-            public static func _returnSlots(_ machine: \(systemMachineName), _ site: Swift.Int) throws -> Swift.Int {
-                try machine._returnSlots(site)
             }
             """
         var surface = WiredActionSurface()
@@ -1184,7 +1169,6 @@ extension SwiftBackend {
         public static var _checkerSubject: \(checked).Type { \(checked).self }
 
         \(queries.owner)
-        \(networkReturns)
         \(system.own != nil ? "" : try initialValuesSource(system, memberSettings: memberSettings))
         \(temporalSelections.joined(separator: "\n"))
 
@@ -1194,7 +1178,7 @@ extension SwiftBackend {
             public static var _hasLinkedMembers: \(nativeBoolType) { Model._hasLinkedMembers }
             \(sendBoundsSource)
             public static func _sends(_ _site: SwiftTLA._OwnedTurn) -> SwiftTLA.LinkSlots {
-                \(try capacity.turn("_site", owned: true, physical: true))
+                \(try capacity.turn("_site", owned: true, physical: true, outboxes: outboxes))
             }
             public typealias Gateway = any \(typeName).Services
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
@@ -1695,9 +1679,9 @@ extension SwiftBackend {
             return "SwiftTLA.LinkSlots([\(values.joined(separator: ", "))])"
         }
 
-        package func turn(_ site: String, owned: Bool, physical: Bool = false) throws -> String {
+        package func turn(_ site: String, owned: Bool, physical: Bool = false, outboxes: [String] = []) throws -> String {
             if silent { return "SwiftTLA.LinkSlots.none" }
-            let values = try ([nil] + links.map(Optional.some)).map { link -> String in
+            let values = try ([nil] + (links + outboxes).map(Optional.some)).map { link -> String in
                 if let effects {
                     guard let body = effects.turnSelector(site: site, link: link, owned: owned, physical: physical) else {
                         throw missingDemand("a turn", link: link)

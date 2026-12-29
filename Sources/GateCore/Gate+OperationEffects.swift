@@ -58,7 +58,7 @@ extension Gate.Result {
                     declarations.append("nonisolated var \(field): Swift.Int { \(value) }")
                 }
             }
-            for link in destinations {
+            for link in destinations + table.outboxes.map(Optional.some) {
                 let field = record.demandName(module: module, operation: nil, link: link)
                 if table.hasMembers,
                    let selection = table.turnSelector(site: "_site", link: link, owned: true, physical: true) {
@@ -69,6 +69,7 @@ extension Gate.Result {
                         }
                         """)
                 }
+                if let link, table.outboxes.contains(link) { continue }
                 for owned in [false, true] {
                     let site = owned ? "SwiftTLA._OwnedTurn" : "Swift.Int"
                     guard let selection = table.turnSelector(site: "_site", link: link, owned: owned) else { continue }

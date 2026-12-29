@@ -336,6 +336,8 @@ struct LoweringTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
+        try match(SelectOne.Interleaving.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
+        try match(SelectBoth.Interleaving.self, name: "SelectBoth", states: 11, moves: 12, file: "PublicationRoomFixtures")
         try match(OneOutlet1.Interleaving.self, name: "OneOutlet1", states: 15, moves: 16)
         try match(OneOutlet2.Interleaving.self, name: "OneOutlet2", states: 17, moves: 20)
         try match(TwoOutlets1.Interleaving.self, name: "TwoOutlets1", states: 16, moves: 24)

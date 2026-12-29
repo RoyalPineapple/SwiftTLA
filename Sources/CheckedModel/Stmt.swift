@@ -98,6 +98,9 @@ package struct OperationEffects: Sendable {
     }
 
     package let destinations: Set<String>
+    /// The owner's checked physical rows also account for retained events
+    /// and replies. A dropped payload is evaluated but occupies no slot.
+    package let outboxes: [String]
     package let operations: [String: Ports]
     package let turns: [Turn: Ports]
     /// Action identity survives carrying even when the child owns a queue.
@@ -107,13 +110,14 @@ package struct OperationEffects: Sendable {
     package let hasMembers: Bool
 
     package init?(_ model: Model, outputs: FieldID?, routes: [MessageDestination: String],
-                  withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
+                  outboxes: [FieldID: String], withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
                   roles members: [(String, OperationEffects?)] = [], own: Bool = true, pending: [Int: String] = [:]) {
         guard messages.count == model.actions.count else { return nil }
         // A linked sender with no incoming route still occupies a port in the
         // typed declaration. Only a resolved absence proves zero demand.
         let ports = withoutInbox.union(routes.values)
         destinations = ports
+        self.outboxes = outboxes.values.sorted()
         let empty = Dictionary(uniqueKeysWithValues: ports.map { ($0, 0) })
         let rows = messages.enumerated().map { index, most in
             var links = empty
@@ -177,7 +181,12 @@ package struct OperationEffects: Sendable {
             var resolved: [Turn: Ports] = [:]
             for (index, site) in networkSites {
                 guard rows.indices.contains(index), resolved[site] == nil else { return nil }
-                resolved[site] = rows[index]
+                let row = rows[index]
+                var links = row.links
+                for (field, name) in outboxes {
+                    links[name] = messages[index][.queue(field, path: []), default: 0]
+                }
+                resolved[site] = Ports(outputs: row.outputs, links: links)
             }
             network = resolved
         } else {

@@ -31,10 +31,16 @@ extension Driver {
         var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
         let outbox: Mailbox<Publication>
-        if case .delivery(let publications?, _) = demand {
+        let retained: Mailbox<Publication>?
+        if case .delivery(let publications?, let dropped) = demand {
             guard let typed = publications as? Mailbox<Publication> else { throw SystemMachineError.memberMismatch }
-            outbox = typed
+            // The owner admitted this filtered batch before delivery. Only the
+            // retained events occupy the destination. The driver evaluates all
+            // payloads and delivers any addressed reply after the final event.
+            retained = dropped.isEmpty ? nil : typed
+            outbox = dropped.isEmpty ? typed : Mailbox(capacity: LinkSlots.uncountable - 1)
         } else {
+            retained = nil
             // Reception ignores space. A recipient with no publication port has no physical limit either.
             outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
         }
@@ -80,24 +86,20 @@ extension Driver {
             // The driver already wrote the FIFO. Translate only newly committed
             // publications for handler receipts and the destination lease.
             var labels: [TransitionEffectObservation] = []
-            var accepted: [Publication]?
+            var published = retained
             for index in outbox.pending.count..<after.outbox.pending.count {
                 let item = after.outbox.pending[index]
                 switch item {
                 case .event(let event):
                     let label = M._Outputs._observation(event)
-                    if omitted.contains(label.baseName) {
-                        if accepted == nil { accepted = Array(after.outbox.pending.prefix(index)) }
-                        continue
-                    }
+                    if omitted.contains(label.baseName) { continue }
                     labels.append(label)
                 case .reply(let issued, let result):
                     guard request.ticket == issued, let answer = try reply(result) else { throw SystemMachineError.memberMismatch }
                     labels.append(answer)
                 }
-                accepted?.append(item)
+                published?.append(item)
             }
-            let published = accepted.map { Mailbox(capacity: outbox.capacity, pending: $0) } ?? after.outbox
             var installed = after.receiver
             try bind?(&installed, nil)
             let next = try machine._systemStored(installed)
@@ -113,7 +115,7 @@ extension Driver {
                 guard let accepted else { return try visit(.capacityRejected) }
                 var step = SystemBoxStep(box: box, replacing(accepted, routed))
                 step.inbox = after.inbox
-                step.outbox = published
+                step.outbox = published ?? after.outbox
                 step.published = labels
                 let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
                     taken: taken, inside: nil, outputs: labels, posts: posts)]

@@ -1,0 +1,66 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct TwoPosts {
+    @Outputs enum Output: Hashable, Sendable {
+        case notice
+        case changed
+    }
+
+    private(set) var posted = 0
+
+    @Action mutating func post() {
+        outputs.notice()
+        outputs.changed()
+        posted += 1
+    }
+}
+
+@TLAModel
+struct SelectOne {
+    @Linked var pair = TwoPosts()
+    private(set) var count = 0
+
+    @Process private static func submit() async throws {
+        try await first()
+        try await second()
+    }
+
+    @Step private mutating func first() throws { try $pair.send(.post) }
+    @Step private mutating func second() throws { try $pair.send(.post) }
+
+    @Outputs(of: \Self.$pair)
+    private mutating func receive(_ event: TwoPosts.Output) {
+        switch event {
+        case .notice: break
+        case .changed: count += 1
+        }
+    }
+
+    @Invariant var bounded: Bool { count <= 2 }
+}
+
+@TLAModel
+struct SelectBoth {
+    @Linked(capacity: 1, outboxCapacity: 2) var pair = TwoPosts()
+    private(set) var count = 0
+
+    @Process private static func submit() async throws {
+        try await first()
+        try await second()
+    }
+
+    @Step private mutating func first() throws { try $pair.send(.post) }
+    @Step private mutating func second() throws { try $pair.send(.post) }
+
+    @Outputs(of: \Self.$pair)
+    private mutating func receive(_ event: TwoPosts.Output) {
+        switch event {
+        case .notice: count += 10
+        case .changed: count += 1
+        }
+    }
+
+    @Invariant var bounded: Bool { count <= 22 }
+}

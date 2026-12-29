@@ -1745,7 +1745,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         try label(queue, index, endpoint, leases)
     }
 
-    private(set) var turnOutputs: (@Sendable (any SystemMemberMachine, Int) throws -> Int)?
+    /// The outbox of this handler in its owner's checked physical turn row.
+    private(set) var outputPort: Int?
     /// The statically bound destination. Copy addresses resolve in the individual request.
     private(set) var port: Int?
     var copyNumber: Int?
@@ -1928,15 +1929,12 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,
-        outputs: @escaping @Sendable (Sender, Int) throws -> Int
+        outputPort: Int
     ) where Sender.SystemModel == M {
         self.sender = sender
         handlerName = method
         (make, transfer, label) = Self.publications(of: receiver, reply: reply)
-        turnOutputs = { instance, number in
-            guard let machine = instance as? Sender else { throw SystemMachineError.memberMismatch }
-            return try outputs(machine, number)
-        }
+        self.outputPort = outputPort
         carried = nil
         self.dropped = dropped
         linkedMember = sender

@@ -528,15 +528,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let position = try memberSite(box: box, offset: rest, in: models.members)
             // A carried send can leave through a supplied door or an owned
             // output handler. Its owner has already resolved shared destinations.
-            if !member.isLinked || Spec._bindings.contains(where: { $0.box == box }),
-               wires.contains(where: { $0.port != nil }) {
-                guard let site = try position.address(number, box: box), try admits(demand: Spec._sends(site), on: wires) else { return }
-            }
-            if member.isLinked, let outbox = outputWire(for: box, copy: position.copy, in: wires),
-               let outputs = wires[outbox].turnOutputs {
-                let count = try outputs(position.machine, position.turn)
-                guard count < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-                guard snapshot.physicalQueues[outbox].hasRoom(for: count) else { return }
+            let publishing = member.isLinked ? outputWire(for: box, copy: position.copy, in: wires) : nil
+            let checksLinks = !member.isLinked || Spec._bindings.contains { $0.box == box }
+            if publishing != nil || checksLinks && wires.contains(where: { $0.port != nil }) {
+                guard let site = try position.address(number, box: box),
+                      try admits(demand: Spec._sends(site), on: wires, publishing: publishing) else { return }
             }
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
                 try publish(event, from: models, on: wires, onto: snapshot.physicalQueues, as: action, site: number,
@@ -586,13 +582,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         try admits(demand: Spec._sends(action), on: wires)
     }
 
-    func admits(demand: LinkSlots, on wires: [SystemWire<Spec>]) throws -> Bool {
+    func admits(demand: LinkSlots, on wires: [SystemWire<Spec>], publishing: Int? = nil) throws -> Bool {
         if demand.sendsNothing { return true }
         // A missing plan cannot justify suppressing an occurrence, even if a
         // different port would refuse for lack of room.
         guard demand.counted else { throw SystemMachineError.exceededQueueBound }
         for (index, wire) in wires.enumerated() {
-            guard let port = wire.port else { continue }
+            guard let port = index == publishing ? wire.outputPort : wire.port else { continue }
             let count = demand[port]
             guard snapshot.physicalQueues[index].hasRoom(for: count) else {
                 RefusalReasons.note("A wire this step can send on is full")
@@ -612,13 +608,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         let queue = snapshot.physicalQueues[index]
         guard queue.count > 0 else { return nil }
-        guard try admits(wire.delivery, on: wires) else {
+        let other = wire.counterpart(in: wires)
+        let target = wire.carried == nil ? nil : other
+        // Driver can reserve the raw batch when every event is retained.
+        // A filtering handler instead needs its checked, post-filter row.
+        let filtered = target.flatMap { wires[$0].dropped.isEmpty ? nil : $0 }
+        let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
+        guard try admits(demand: Spec._sends(site), on: wires, publishing: filtered) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return .noRoom
         }
         var front = Front.refused
-        let other = wire.counterpart(in: wires)
-        let target = wire.carried == nil ? nil : other
         try evaluating(wire.delivery) {
             let demand = ReceiverDemand.delivery(to: target.map { snapshot.physicalQueues[$0] },
                                                  dropping: target.map { wires[$0].dropped } ?? [])
@@ -890,7 +890,6 @@ struct SystemStepLayout: Sendable {
 protocol ScheduledSystem {
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?
-    func _returnSlots(_ site: Int) throws -> Int
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
@@ -964,11 +963,5 @@ extension SystemMachine {
             return try memberSite(box: box, offset: rest, in: parts).address(site, box: box)
         }
         throw SystemMachineError.memberMismatch
-    }
-
-    @_documentation(visibility: internal)
-    public func _returnSlots(_ site: Int) throws -> Int {
-        guard let address = try routingSite(site) else { return LinkSlots.uncountable }
-        return Spec._sends(address)[0]
     }
 }

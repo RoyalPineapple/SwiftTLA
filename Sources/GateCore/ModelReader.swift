@@ -2203,7 +2203,11 @@ struct ModelReader {
                 guard let queues = role.queues, queues.inbox == nil else { return nil }
                 return String(role.name.drop { $0 == "$" })
             }
-            let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes,
+            var outboxes: [FieldID: String] = [:]
+            for wire in localWires {
+                if case .output = wire.route { outboxes[wire.field] = wire.role }
+            }
+            let effects = OperationEffects(member.model, outputs: member.outputs, routes: routes, outboxes: outboxes,
                 withoutInbox: Set(withoutInbox), messages: messages, networkSites: networkSites, roles: ownedRoles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
