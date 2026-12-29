@@ -76,6 +76,43 @@ struct SharedDiscoveryTests {
         }
     }
 
+    #if os(macOS) || os(Linux)
+    @Test("Process death exposes only complete incoming slots, even without sealing the writer")
+    func killedDuringExploration() async throws {
+        let child = await #expect(processExitsWith: .signal(SIGKILL), observing: [\.standardOutputContent]) {
+            let id = UUID()
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+            func make(_ name: String) throws -> SharedDiscovery {
+                let part = folder.appendingPathComponent(name)
+                try FileManager.default.createDirectory(at: part, withIntermediateDirectories: true,
+                                                        attributes: [.posixPermissions: 0o700])
+                var writer = try SharedDiscoveryTests().writer(in: part, capacity: 3)
+                try writer.append(id: 0, source: nil, slot: 0, occurrence: 4, receipt: nil)
+                try writer.append(id: 1, source: nil, slot: 0, occurrence: 7, receipt: nil)
+                return writer
+            }
+            let before = try make("before")
+            var after = try make("after")
+            try after.append(id: 2, source: 1, slot: 5, occurrence: 9, receipt: Data([2, 1]))
+            FileHandle.standardOutput.write(Data(id.uuidString.utf8))
+            raise(SIGKILL)
+            // Keep both writers open through the signal.
+            _ = try before.finish()
+            _ = try after.finish()
+        }
+        let bytes = try #require(child?.standardOutputContent)
+        let id = try #require(UUID(uuidString: String(decoding: bytes, as: UTF8.self)))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let before = try reader(in: folder.appendingPathComponent("before"))
+        let after = try reader(in: folder.appendingPathComponent("after"))
+        #expect(before.count == 2 && before.entry(2) == nil)
+        #expect(after.count == 3 && after.entry(1)?.occurrence == 7)
+        #expect(after.entry(2)?.source == 1 && after.entry(2)?.slot == 5)
+        #expect(after.entry(2)?.occurrence == 9 && after.receipt(2) == Data([2, 1]))
+    }
+    #endif
+
     private struct Recorder: CheckSiteRecorder {
         func startingInitial() {}
         func startingChoice(_ selected: Int, of count: Int) {}
