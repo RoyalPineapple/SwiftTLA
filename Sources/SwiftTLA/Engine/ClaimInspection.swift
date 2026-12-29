@@ -1187,7 +1187,7 @@ struct ClaimInspection {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
-                try Self._ownedProjection($0)
+                try Self._ownedProjection($0, binding: .root)
             },
                                  unmoved: {
                 $0
@@ -1195,7 +1195,7 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedProjection(_ model: Self) throws -> Self {
+    public static func _ownedProjection(_ model: Self, binding _: SwiftTLA.SystemLinkReference.Start) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
@@ -1626,7 +1626,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("20812cb56dbd007caf9fe9e08304c4e1864169bc10d6fcc48679f76622b188ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("60924ec950eac9d17ca18dc8bace86d504a543a5aa135ab56634539873d1d488", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1617,7 +1617,7 @@ struct TarjanSplitter {
         self.groups = []
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
-                try Self._ownedProjection($0)
+                try Self._ownedProjection($0, binding: .root)
             },
                                      unmoved: {
                 $0
@@ -1625,7 +1625,7 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedProjection(_ model: Self) throws -> Self {
+    public static func _ownedProjection(_ model: Self, binding _: SwiftTLA.SystemLinkReference.Start) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
@@ -2248,7 +2248,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8a1b19970e3510d95a220f4d8f85571bfe7197c6b9d300be46c3fa856841c969", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("393313b86595be096165979b7782de17404f8e506fe6f76357f40f6b00b4fe1a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

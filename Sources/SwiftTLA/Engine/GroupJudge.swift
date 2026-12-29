@@ -876,7 +876,7 @@ struct GroupJudge {
         let _loaded = self
         try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                  committed: &_committed, schedule: &_schedule, services: _services, loaded: _loaded, store: {
-                try Self._ownedProjection($0)
+                try Self._ownedProjection($0, binding: .root)
             },
                                  unmoved: {
                 $0
@@ -884,7 +884,7 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _ownedProjection(_ model: Self) throws -> Self {
+    public static func _ownedProjection(_ model: Self, binding _: SwiftTLA.SystemLinkReference.Start) throws -> Self {
         var value = model
         value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
         value._swiftTLAOutputs._said = []
@@ -1216,7 +1216,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("d4c470f04e1f029c357d1676984c8408d393500911bf18d0acbdc09a1eca9070", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("266909bddef45c335c696c03ab01b8927e5ec6257597fe4f8b0b9dbf2169b83b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
