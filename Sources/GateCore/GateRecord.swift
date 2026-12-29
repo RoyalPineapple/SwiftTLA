@@ -188,8 +188,6 @@ extension Gate.Result.Binding {
                 public typealias Configuration = _SwiftTLASystem.Configuration
                 public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
                 public static var _checkerSubject: Interleaving.Type { Interleaving.self }
-||||||| parent of 057f31f09 (Require the bound reduction facts at #check and retire the separate authorization Boolean)
-                public typealias Machine = Interleaving
                 public nonisolated static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(parameter).\(role)Symmetry }
             }
             """

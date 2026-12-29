@@ -263,9 +263,6 @@ public struct AssumptionCheckMacro: ExpressionMacro {
                 return try await SwiftTLATesting._checkModel(named: \(name), failing: [], maximumStates: 0, location: .init(\(place)),
                     valueSymmetry: \(model)._swiftTLAValueSymmetry, sentByHolder: nil, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {\(childParameters)
-||||||| parent of 057f31f09 (Require the bound reduction facts at #check and retire the separate authorization Boolean)
-                    valueSymmetry: \(model)._swiftTLAValueSymmetry, sentByHolder: nil, checking: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         \(child)
                     }
                 }, recovering: { nil })

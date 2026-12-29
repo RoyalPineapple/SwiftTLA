@@ -35,8 +35,6 @@ struct CrossFileMachineConformanceTests {
             struct Impostor: CheckableModel {
                 typealias Subject = \(name).Subject
                 static var _checkerSubject: Subject.Type { Subject.self }
-||||||| parent of 057f31f09 (Require the bound reduction facts at #check and retire the separate authorization Boolean)
-                typealias Machine = \(name).Machine
                 static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { \(name)._swiftTLAValueSymmetry }
             }
             """
