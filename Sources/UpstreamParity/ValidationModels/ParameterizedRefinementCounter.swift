@@ -38,7 +38,7 @@ package struct ParameterizedRefinementCounter {
 }
 
 extension ParameterizedRefinementCounter {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
+    package static func scenarios() throws -> [CheckRequest<Subject>] {
         [
             .init("limitOne", label: "Limit one", configuration: .init(limit: 1), checking: [.Refines], deadlock: .violated),
             .init("limitTwo", label: "Limit two", configuration: .init(limit: 2), checking: [.Refines], deadlock: .violated)

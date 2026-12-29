@@ -21,9 +21,9 @@ package struct SelectedChecksModel {
 }
 
 extension SelectedChecksModel {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Subject>] {
         [
-            .init("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
+            .init("All", checking: Set(Subject.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
             .init("Selected", checking: [.Safe, .Reached], deadlock: nil, interactions: .init([
                 .init("advancesFromZero", sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)),
                 .init("rejectsAfterAdvance", sending: .advance, from: .init(value: 1),
@@ -55,7 +55,7 @@ package struct UnselectedPredicateModel {
 }
 
 extension UnselectedPredicateModel {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Subject>] {
         [.init("graphOnly", label: "Graph only", checking: [], deadlock: nil)]
     }
 }

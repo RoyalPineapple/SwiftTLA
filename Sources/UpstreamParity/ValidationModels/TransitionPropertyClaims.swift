@@ -48,8 +48,8 @@ package struct TransitionPropertyClaims {
 }
 
 extension TransitionPropertyClaims {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    package static func scenarios() throws -> [CheckRequest<Subject>] {
+        let properties = Set(Subject.Property.allCases)
         return [
             .init("Two", configuration: .init(limit: 2), checking: properties, expectingViolations: [.preservesParity]),
             .init("Three", configuration: .init(limit: 3), checking: properties, expectingViolations: [.preservesParity])

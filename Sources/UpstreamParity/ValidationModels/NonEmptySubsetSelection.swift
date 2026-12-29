@@ -25,7 +25,7 @@ package struct NonEmptySubsetSelectionModel: Sendable {
 }
 
 extension NonEmptySubsetSelectionModel {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
+    package static func scenarios() throws -> [CheckRequest<Subject>] {
         [
             .init("twoMembers", configuration: .init(members: [1, 2]), checking: []),
             .init("threeMembers", configuration: .init(members: [1, 2, 3]), checking: [])

@@ -25,8 +25,8 @@ package struct ParameterizedAtomicSteps: Sendable {
 }
 
 extension ParameterizedAtomicSteps {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    package static func scenarios() throws -> [CheckRequest<Subject>] {
+        let properties = Set(Subject.Property.allCases)
         return [
             .init("Empty", configuration: .init(members: []), checking: properties, deadlock: .violated),
             .init("One", configuration: .init(members: [0]), checking: properties),

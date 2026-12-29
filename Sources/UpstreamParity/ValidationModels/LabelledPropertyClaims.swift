@@ -21,9 +21,9 @@ package struct LabelledPropertyClaims {
 }
 
 extension LabelledPropertyClaims {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Subject>] {
         [
-            .init("All", label: "Shared scenario", checking: Set(Machine.Property.allCases), expectingViolations: [.safe, .eventually]),
+            .init("All", label: "Shared scenario", checking: Set(Subject.Property.allCases), expectingViolations: [.safe, .eventually]),
             .init("Selected", label: "Shared scenario", checking: [.reachable, .always])
         ]
     }
