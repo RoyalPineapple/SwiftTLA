@@ -2196,7 +2196,11 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -2609,7 +2613,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("ce90cadb2786547f9f8293adcd54aa6d19b683048e5cfe217d3005a8dc07a279", _build, [])
+        return ("02a630f76121f1e0a47e33d715bd53cb9dc4d9bdd20d520ae6617c81e19e2e60", _build, [])
     }
 
     @_documentation(visibility: internal)

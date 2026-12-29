@@ -1488,7 +1488,11 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1728,7 +1732,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("633a9d804ae7061fe6e075bba132f767486327dba391ab2ca788a4a589771359", _build, [])
+        return ("2bec30bee648809aca92bfee17649d5e6f82b24e4a52461786ce755bb2958e27", _build, [])
     }
 
     @_documentation(visibility: internal)

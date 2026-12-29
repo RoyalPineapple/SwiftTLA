@@ -1793,7 +1793,8 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2066,7 +2067,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("c8cfba25ad9ae6de748f5c615c6a0f7cb925c456d5226a788d671442e4ead70f", _build, [])
+        return ("f1c60219553643e1c23714e99b8b26470fe7f0d4400d1876749bf3586419b87a", _build, [])
     }
 
     @_documentation(visibility: internal)

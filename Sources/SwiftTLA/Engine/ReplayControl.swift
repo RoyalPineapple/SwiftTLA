@@ -1881,7 +1881,11 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -2219,7 +2223,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("8ec6c62258c3ecb4a125273d604baf777a7b0b6fe70e2ad2bc2049082c34e601", _build, [])
+        return ("c02fafc138e5c4aa76e2046f1c72f620f01b609f7d4bd0fb822e45422cc27aa2", _build, [])
     }
 
     @_documentation(visibility: internal)

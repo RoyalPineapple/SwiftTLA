@@ -1627,7 +1627,11 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1945,7 +1949,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("01f09bc7dd15f90c0e37d8fb0e0075f8b458e91d0df666752758d7ec9d87e75e", _build, [])
+        return ("a507515cca5ca1b81c239c3c335929587dd4552964e36a360d10436cdab3c03a", _build, [])
     }
 
     @_documentation(visibility: internal)

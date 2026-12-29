@@ -2734,7 +2734,11 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -3066,7 +3070,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("bb3a4df41592f990149cae8f50bbfe4ebf5dd4d688022462e006c86140e3968c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ef4a59e7c08c635d02515f8d082a3ba6f07c536dd58d93a7d38796ee91638795", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

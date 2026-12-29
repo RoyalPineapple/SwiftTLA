@@ -1491,7 +1491,11 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1735,7 +1739,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b1b13f38b0bf8c279bc192e7eb35d683cc11cad62be6df8b062fa63d70b3de1c", _build, [])
+        return ("0b080486e0eb05ab204477bc4d3b2077d22d44263fb38f72dbf01de8dda1f222", _build, [])
     }
 
     @_documentation(visibility: internal)

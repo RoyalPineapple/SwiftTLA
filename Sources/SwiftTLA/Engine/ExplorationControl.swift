@@ -2086,7 +2086,11 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -2398,7 +2402,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("fb6edd12c96e15ad307a6e08bb5d30820b51b2130cf923193c2ae0f4f5b8dc50", _build, [])
+        return ("03cba2e2996051c28ec120f77f08a7ffcdcadef032e9fb1b67641a16588f8dfc", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1375,7 +1375,8 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1590,7 +1591,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("0149282ba6e8d207339898341554fe484666f053aa5f657c2a891e2df8be03fc", _build, [])
+        return ("9c7dfac5b658a4526924e17313e01d85c2b12576e4622313657af0626863f354", _build, [])
     }
 
     @_documentation(visibility: internal)

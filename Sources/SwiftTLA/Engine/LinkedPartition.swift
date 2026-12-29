@@ -1151,7 +1151,11 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1335,7 +1339,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("f284bf7b735766fe2892672da4100a57a3634eeac489a9030fa1000a4f931278", _build, [])
+        return ("e510642105fec1bc98d96008f7c82137a016fdf7fc96761ee8178165fe6fed06", _build, [])
     }
 
     @_documentation(visibility: internal)

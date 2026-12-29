@@ -458,7 +458,11 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1638,7 +1642,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("9c5200bfcea8e8126d5cf72a7db0478504bffcb8010182e8d758eea647116682", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("7a786c039fff4e8f9ccf82f094282c14efa33141211a2014ebfe5304efeac351", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

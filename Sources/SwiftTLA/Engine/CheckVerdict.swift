@@ -1877,7 +1877,11 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -2207,7 +2211,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7ed1d66a144444f17a696327ac73f97192fc5ab0b88669acffb287291b17b56c", _build, [])
+        return ("98dc86a7d4af4dfaba0f8516015810a716e6c9e6657755abe6e384e2e1848ac8", _build, [])
     }
 
     @_documentation(visibility: internal)

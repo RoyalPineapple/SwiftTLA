@@ -2791,7 +2791,11 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -3244,7 +3248,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("a6f3f329e7ed612953e6caf4bf9702b8f1d80228e087d7d4ddb5791dd701ffde", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("23a088f21d21d5c7bb83bb4c76c73993705fb2677777e783768db8f697c4af4d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

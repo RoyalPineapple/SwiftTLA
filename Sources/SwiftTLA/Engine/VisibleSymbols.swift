@@ -1945,7 +1945,8 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2246,7 +2247,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("771e630347f68af075e2e59ee368615485b546e54eb88cb9bace7be3b1cf5666", _build, [])
+        return ("69a7c2d5943281e7d3087849127054272e0737952393a6b094b458d49c5e3647", _build, [])
     }
 
     @_documentation(visibility: internal)

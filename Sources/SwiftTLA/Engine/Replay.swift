@@ -1175,7 +1175,11 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1371,7 +1375,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("da5f74397d40c43c43637b5d7bc557bebc9c7a2506f539ecb99bd4061fdaeb4b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1a9df4cbeaccb2befdad6a45039c543574749f70167ac51a554251404caa0bc2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -3024,7 +3024,11 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -3395,7 +3399,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("d3ce1345f9b06d95a48f4f93570f69774be4eb4122fe279a7087164c12ff8965", _build, [])
+        return ("c05273aab78479caad2321e6fb1ce8eacef68de60e4a5c2bec83fafc3e4a607c", _build, [])
     }
 
     @_documentation(visibility: internal)

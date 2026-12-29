@@ -1258,7 +1258,11 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1486,7 +1490,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("322ee04db650374f85e9ef98fb1506454803f6489ccb6b8633b941cd53d7687f", _build, [])
+        return ("94d3b8d58d61a5a4a9fb2ea01d9018ebfa00505152c6b66bc7655687de75f09c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1220,7 +1220,11 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -3348,7 +3352,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("afad9410813b2ec07f0a6eb8c4a27c6ab9c6e1492dc20f6c45be17e1be72be36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("5fc71b79f08d0b27c6fce2b05f376615ba2bfd3d24754ff5defd51c8252112ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

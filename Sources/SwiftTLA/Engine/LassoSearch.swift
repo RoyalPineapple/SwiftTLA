@@ -850,7 +850,11 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -2462,7 +2466,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("c0e9809cf0f1b559c0b5592c6dd65cb151dd62aef5732334fea0f6ce22888dc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("b2aaa2dd7cd38b8d5734d16db9dc1ac06ed846965ad46bfa63c24a97bd47ebda", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

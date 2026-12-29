@@ -895,7 +895,11 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1071,7 +1075,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("c0e1c656985dc4c83708b3b403f59e07316acf425a08f495b06063efb4c0d773", _build, [])
+        return ("b6f514c834cd3f5e013aee8efcb8cd266ec6bb427f25575d096991bcd9086f5b", _build, [])
     }
 
     @_documentation(visibility: internal)

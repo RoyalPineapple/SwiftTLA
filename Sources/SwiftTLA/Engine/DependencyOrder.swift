@@ -1774,7 +1774,8 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2035,7 +2036,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("65f8c7171279f97ea7df5fee7f400cf8008550e38f9a55e15b78f03780f31479", _build, [])
+        return ("651e7b4ea18c0d381d550c3d1cb9c51b20861d8a70d009f167d3f031561a5b0a", _build, [])
     }
 
     @_documentation(visibility: internal)

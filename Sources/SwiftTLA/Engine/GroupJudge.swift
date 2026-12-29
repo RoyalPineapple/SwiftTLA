@@ -1059,7 +1059,11 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1211,7 +1215,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("72c7ea21f8b96a48e220457b171435354f8b9c77fa8bc534f11f232779bd0c60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9a09a46518e1ee59c4cb3976628d1218a8ec74bae9b1feed944ff0b39b6a5d13", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

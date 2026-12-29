@@ -1823,7 +1823,8 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2081,7 +2082,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("19581d9ab13a8e7231540f4a4d93333b8d48b4a963dcb2795e9e1a7fab7541fe", _build, [])
+        return ("ec5e911d36b614a4653a775b9e617341672b8372796baa1704c40f359cb8da7d", _build, [])
     }
 
     @_documentation(visibility: internal)

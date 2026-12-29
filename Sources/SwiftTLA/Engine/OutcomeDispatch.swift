@@ -1228,7 +1228,11 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1444,7 +1448,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("3b138b3eae62229a1f6f2947990683649878400fa1bf6dab9bb9369bbe18448d", _build, [])
+        return ("9429c85862db2f16c4c31803b9a74aa38e65e4edc384a8e4bccab6d5a18d9eb1", _build, [])
     }
 
     @_documentation(visibility: internal)

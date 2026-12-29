@@ -2210,7 +2210,8 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2538,7 +2539,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("f51ea6ebaa7de89c555fec4d89f5d6a82d135a16ba294856c6df20d8897c09eb", _build, [])
+        return ("db266c800ac4286207eab736b0b379dda6096402704063a3244b341e8c97acea", _build, [])
     }
 
     @_documentation(visibility: internal)

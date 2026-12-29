@@ -1911,7 +1911,11 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -2243,7 +2247,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("3ad9c9551f6e8fd516a5cb326b3427c06ae891dac9a130bf40b115f0f85c9d48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b8418e0b15b8cc48b71ad6a8e02a6b64935d0ec371f4b6f88d5297e9c006e65e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

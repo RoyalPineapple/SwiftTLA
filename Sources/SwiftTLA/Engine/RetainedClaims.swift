@@ -395,7 +395,11 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1480,7 +1484,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("89668f241c9015ebdcdf76f21746bfcdd29946542900179ce5ec85f6bf531d21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("6ddea09d4632c8e339b0fcbe937c8363be268cac7c66fc5cd6ed423675479708", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

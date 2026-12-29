@@ -1222,13 +1222,25 @@ public struct LeasePool {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
         switch reply {
         case .reserve(let _value):
-            return try SwiftTLA._linkedResult(_value, operation: Self._LinkedOperation_reserve)
+            let operation = Self._LinkedOperation_reserve
+            guard requested == nil || requested == operation else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+            return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
         case .consume(let _value):
-            return try SwiftTLA._linkedResult(_value, operation: Self._LinkedOperation_consume)
+            let operation = Self._LinkedOperation_consume
+            guard requested == nil || requested == operation else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
+            return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
         default:
+            guard requested == nil else {
+                throw SwiftTLA.SystemMachineError.memberMismatch
+            }
             return nil
         }
     }
@@ -1476,7 +1488,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("8d62f8f04b6d486092d48c1262c6c7e0d1ce3acf1867693d59238416b08250b6", _build, [])
+        return ("62d05955952c760fa79720612c48e34b94196a5b2a1c9e97bd6c05d2cd6d82b5", _build, [])
     }
 
     @_documentation(visibility: internal)

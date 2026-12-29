@@ -919,7 +919,11 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1135,7 +1139,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("5cb4b402a38298c9b0b423aab74987c09cb1b85a57e87d119bf446a8fe7c1579", _build, [])
+        return ("7afc343fa28ffbe6b114b178560e84a07d2a79045ac4f1903ba5c355f5dd6be5", _build, [])
     }
 
     @_documentation(visibility: internal)

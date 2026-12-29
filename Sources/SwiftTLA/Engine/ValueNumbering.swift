@@ -2233,7 +2233,8 @@ package struct ValueNumbering {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2536,7 +2537,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("b1fed18de9846f3ff9afc56a0e84cd17e53c32406e3377414d6242769efc8b57", _build, [])
+        return ("3c528cf4a4d4ef06fd1092ae13338ab9f5bdb9c0116834ba77e9e370da0cfff0", _build, [])
     }
 
     @_documentation(visibility: internal)

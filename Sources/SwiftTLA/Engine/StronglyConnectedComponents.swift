@@ -1798,7 +1798,8 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2078,7 +2079,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("497f5d031e12dba8e145d4e31420c5738fb2bb5a32f3ab6638b0ee9ca81fe932", _build, [])
+        return ("76419370d8a4df2356a52e3a828ea463f5691842c52a71bfad0f5745bb7ca7e8", _build, [])
     }
 
     @_documentation(visibility: internal)

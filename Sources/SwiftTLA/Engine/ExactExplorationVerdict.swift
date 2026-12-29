@@ -1106,7 +1106,11 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -1320,7 +1324,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("fed087d04f6115fbff6c34e4d4e70a26d4544e7fb0edfbcebab43a71412d53e0", _build, [])
+        return ("f3855081b5dc4b9080f6f5acc8411cf308e31a58ef900d74526594aa0a054049", _build, [])
     }
 
     @_documentation(visibility: internal)

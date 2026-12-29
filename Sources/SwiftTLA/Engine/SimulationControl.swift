@@ -2771,7 +2771,11 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -3165,7 +3169,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("318e16928fe0b7fe75655ec6bb72a4f447b7daf360d8668d64a58a0d3057aa29", _build, [])
+        return ("257c2f6c3f0e0114138bc585a6cb4c443927ba01ab5894900fb48c87b4d7080d", _build, [])
     }
 
     @_documentation(visibility: internal)

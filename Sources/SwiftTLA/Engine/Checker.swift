@@ -1420,7 +1420,11 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {
+    public static func _stepResponse(_ reply: StepReply, matching requested: String?, recording: Bool)
+        throws -> SwiftTLA.TransitionEffectObservation? {
+        guard requested == nil else {
+            throw SwiftTLA.SystemMachineError.memberMismatch
+        }
         return nil
     }
 
@@ -4902,7 +4906,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("2dcddfeb0b0125b1c83366b3e47f49d638f3ad9068919045bebfb53df1e53c68", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("c1167804f2b23e64fe7e9a6bfeb702da146732a77bfe7e530b55d99154f0d018", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)
