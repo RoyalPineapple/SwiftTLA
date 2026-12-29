@@ -185,6 +185,39 @@ struct LibraryBranch {
     @Reachable var canMiss: Bool { visit.missed }
 }
 
+/// The same gateway is lent to the sender, the queued receiver and its next turn.
+@TLAModel
+struct LibraryAnnex {
+    @Owned private(set) var reader = LibraryVisit()
+    private(set) var pending = false
+
+    @Action mutating func start() throws {
+        try reader.visit()
+        pending = true
+    }
+
+    @Process private mutating func run() async throws {
+        while true { try await finish() }
+    }
+
+    @Step private mutating func finish() throws {
+        try #when(pending)
+        try reader.visit()
+        pending = false
+    }
+}
+
+@TLAModel
+struct LibraryNetwork {
+    @Owned private(set) var local = LibraryVisit()
+    @Linked(capacity: 1) var annex = LibraryAnnex()
+
+    @Action mutating func go() throws {
+        try local.visit()
+        try $annex.send(.start)
+    }
+}
+
 /// A member whose action returns a value: the number it gives what it admits.
 @TLAModel
 struct AdmittedCount {

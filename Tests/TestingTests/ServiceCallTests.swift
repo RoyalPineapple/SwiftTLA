@@ -151,6 +151,40 @@ struct ServiceCallTests {
         #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
     }
 
+    @Test("A sender, linked receiver and its process borrow one gateway without publishing it", arguments: [false, true])
+    func mountedLibrary(open: Bool) throws {
+        let gateway = Shelves(open: open)
+        let services = ServiceCalls(gateway: gateway)
+        var machine = try LibraryNetwork.Interleaving.makeMachine()
+        let box = try #require(LibraryNetwork._SwiftTLASystem.members.firstIndex { $0.role == "annex" })
+        var commits = 0
+        var seen: [Int] = []
+        try MachineRun.run(&machine, input: .go, committed: &commits, services: services, everyStep: true) { _, value in
+            let local = try value._systemModelForStep().local
+            let member = try value.snapshot.members[box].machine(as: LibraryAnnex.Interleaving.self)
+            let annex = try member._systemModelForStep()
+            #expect(!(local.library is Shelves) && !(annex.reader.library is Shelves))
+            #expect(local.visits == 1 && local.found == open && !local.missed)
+            #expect(annex.pending == (annex.reader.visits == 1))
+            #expect(annex.reader.found == (open && annex.reader.visits > 0) && !annex.reader.missed)
+            seen.append(annex.reader.visits)
+        }
+        #expect(commits == 3 && seen == [0, 1, 2])
+        let first = open ? ["note 1", "open", "shelf"] : ["note 1", "open"]
+        #expect(gateway.calls == first + first + (open ? ["note 2", "open", "shelf"] : ["note 2", "open"]))
+    }
+
+    @Test("An incompatible gateway fails before a network action can commit")
+    func wrongGateway() throws {
+        var machine = try LibraryNetwork.Interleaving.makeMachine()
+        let original = machine.snapshot
+        var commits = 0
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try MachineRun.run(&machine, input: .go, committed: &commits, services: ServiceCalls(gateway: InstantTimer())) { _, _ in }
+        }
+        #expect(machine.snapshot == original && commits == 0)
+    }
+
     @Test("A holder keeps the value its owned member's action returns, in the same step, in a check and in an app")
     func memberValue() async throws {
         let report = try await #check(AdmittingHolder.self)
