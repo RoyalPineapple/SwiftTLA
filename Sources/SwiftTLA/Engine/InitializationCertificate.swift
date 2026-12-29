@@ -1773,10 +1773,6 @@ package struct InitializationCertificate {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -1893,7 +1889,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("63a35a10e2a0ead48e62366de76e2282f8ac7df831958e467a7277187a1cecda", _build, [])
+        return ("ef672ec003a84027eee25b5b39c8fac4308e73ca9e6bc4e407b3077074a276b4", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -882,27 +882,6 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 3 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.limit) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.applies) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.finished) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), limit: _field0, applies: _field1, finished: _field2, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -1197,10 +1176,6 @@ package struct ExactExplorationVerdict {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -1317,7 +1292,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("bab6e7279b657b2c9fd097cdb7acb331251114fe306de6a18809cc9cf04c9362", _build, [])
+        return ("06664205c10b05ab588b42c8e6f7a41af8a557579fcbdbdb162f9d46d3fe7d05", _build, [])
     }
 
     @_documentation(visibility: internal)

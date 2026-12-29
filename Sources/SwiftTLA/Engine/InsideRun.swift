@@ -1480,10 +1480,6 @@ package struct InsideRun {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -1590,7 +1586,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("b000c8768ea97edd175256626ad0e694404018ea47e50e41542375a0744cb645", _build, [])
+        return ("f316372f96b3f7ff46442fc56d8cff229fdc9020b363c841f82719f2c886fefa", _build, [])
     }
 
     @_documentation(visibility: internal)

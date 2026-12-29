@@ -2228,45 +2228,6 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 9 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.phase) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.outcome) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.result) else {
-            return nil
-        }
-        guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.eligible) else {
-            return nil
-        }
-        guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: self.tracesDone) else {
-            return nil
-        }
-        guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: self.depth) else {
-            return nil
-        }
-        guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: self.inspection) else {
-            return nil
-        }
-        guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: self.rawSuccessorSeen) else {
-            return nil
-        }
-        guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: self.observedRawSinceLastStep) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), phase: _field0, outcome: _field1, result: _field2, eligible: _field3, tracesDone: _field4, depth: _field5, inspection: _field6, rawSuccessorSeen: _field7, observedRawSinceLastStep: _field8, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -2975,10 +2936,6 @@ struct SimulationControl {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -3099,7 +3056,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("50c148dbf52b18424fc69ee499f90796eecd112ec8c038614bc77be75a92b472", _build, [])
+        return ("4061e4db78b5df1bbbef19b9595379fc675415a554d5f2d6810d2ef23697aa4d", _build, [])
     }
 
     @_documentation(visibility: internal)

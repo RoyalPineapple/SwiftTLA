@@ -2058,10 +2058,6 @@ package struct VisibleSymbols {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2238,7 +2234,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("e83199ad03cd8ac081662cf985172a4bf7d42d008c09185f97609bb3f3d72b27", _build, [])
+        return ("9a990770733f7fd653246104dc0e07f832b90f540c8794a1e32be24d5dcc0de7", _build, [])
     }
 
     @_documentation(visibility: internal)

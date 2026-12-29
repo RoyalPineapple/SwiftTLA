@@ -1990,10 +1990,6 @@ struct TarjanSplitter {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2179,7 +2175,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("90d1f71db860ec673f59038428c2d27ebbba2fb0ff66ce5c34614ee926a92f0e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("67cd65e5c85972e1fff77782c6d2e98ddc37729391e800434723110202fb6167", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1914,10 +1914,6 @@ package struct PostOrderClosure {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2056,7 +2052,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("9f09c362e87e8a6bbe952fd6090e1ce5fb04f8cf4e114eb3552edfc23ae41419", _build, [])
+        return ("f1d7fb186fb1fcfbf8e5b640197f84886b8024282d4e1497eaa621cdf9230522", _build, [])
     }
 
     @_documentation(visibility: internal)

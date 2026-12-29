@@ -1196,30 +1196,6 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 4 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.phase) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.committed) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.failed) else {
-            return nil
-        }
-        guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.everStopped) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), phase: _field0, committed: _field1, failed: _field2, everStopped: _field3, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -1541,10 +1517,6 @@ package struct LiveExecution {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -1631,7 +1603,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("c3fde57960807ca8d3896c5e784b367fae6485d8567a3c057fd7017e129cb1fd", _build, [])
+        return ("a019b21e6b39d6e0fafc3acf0f50347c1fde4b0fbdd23776ae5a770768da4fa2", _build, [])
     }
 
     @_documentation(visibility: internal)

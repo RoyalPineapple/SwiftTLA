@@ -1429,60 +1429,6 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 14 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.phase) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.verdict) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.step) else {
-            return nil
-        }
-        guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.dispatched) else {
-            return nil
-        }
-        guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: self.matched) else {
-            return nil
-        }
-        guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: self.shapesAccepted) else {
-            return nil
-        }
-        guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: self.branchesAccepted) else {
-            return nil
-        }
-        guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: self.configurationsAccepted) else {
-            return nil
-        }
-        guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: self.observedAction) else {
-            return nil
-        }
-        guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: self.observedBranchEvidence) else {
-            return nil
-        }
-        guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: self.observedBranchMatch) else {
-            return nil
-        }
-        guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: self.observedDispatch) else {
-            return nil
-        }
-        guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: self.observedConfiguration) else {
-            return nil
-        }
-        guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: self.observedSnapshot) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), phase: _field0, verdict: _field1, step: _field2, dispatched: _field3, matched: _field4, shapesAccepted: _field5, branchesAccepted: _field6, configurationsAccepted: _field7, observedAction: _field8, observedBranchEvidence: _field9, observedBranchMatch: _field10, observedDispatch: _field11, observedConfiguration: _field12, observedSnapshot: _field13, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -1939,10 +1885,6 @@ package struct ReplayControl {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -2119,7 +2061,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("47b1231e9f99334508067e8cc99d7c2cef7cf78184933a01593ed617ab762735", _build, [])
+        return ("52a82db19addc15728448a692788e4993321df9249da9b69ebef01ca361e12db", _build, [])
     }
 
     @_documentation(visibility: internal)

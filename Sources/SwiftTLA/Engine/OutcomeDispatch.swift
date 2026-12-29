@@ -970,30 +970,6 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 4 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.observations) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.successes) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.outcome) else {
-            return nil
-        }
-        guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.phase) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), observations: _field0, successes: _field1, outcome: _field2, phase: _field3, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -1324,10 +1300,6 @@ package struct OutcomeDispatch {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -1414,7 +1386,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("13cd96ebb0fb2ddedc9559d754f5592949a11f3e72a1e01717a51bc4532820c9", _build, [])
+        return ("0a93d31aff19d2ecd7c50258299232777ef2b019b59764f4d8ad5ab89877b89d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1065,42 +1065,6 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 8 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.script) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.taken) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.sizes) else {
-            return nil
-        }
-        guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.orderCount) else {
-            return nil
-        }
-        guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: self.orderNodes) else {
-            return nil
-        }
-        guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: self.node) else {
-            return nil
-        }
-        guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: self.ended) else {
-            return nil
-        }
-        guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: self.phase) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), script: _field0, taken: _field1, sizes: _field2, orderCount: _field3, orderNodes: _field4, node: _field5, ended: _field6, phase: _field7, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -1375,10 +1339,6 @@ package struct ChoiceEnumeration {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -1485,7 +1445,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("17c37c9b0e3a306cce9636a14f7e75bf60be645419974ae95ae4e66301823025", _build, [])
+        return ("d645a4848af584c8112638dacbdb0bff4eb17aa0b3314f968e458e5ffc9c123b", _build, [])
     }
 
     @_documentation(visibility: internal)

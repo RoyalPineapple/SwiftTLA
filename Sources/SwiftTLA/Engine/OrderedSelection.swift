@@ -745,27 +745,6 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 3 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.position) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.selected) else {
-            return nil
-        }
-        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.finished) else {
-            return nil
-        }
-        let _result = Self(_swiftTLAFields: (), position: _field0, selected: _field1, finished: _field2, configuration: configuration)
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -987,10 +966,6 @@ package struct OrderedSelection {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -1061,7 +1036,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("90d386e313837cbeba14f0aebe01b374ee56dc9cbda28e8651d94e001e9db61c", _build, [])
+        return ("6f7be5d3a82ed1bf58a330bbcc23889f2627e33fb7d2839302e987b277f14815", _build, [])
     }
 
     @_documentation(visibility: internal)

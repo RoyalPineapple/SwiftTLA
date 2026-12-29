@@ -2336,10 +2336,6 @@ package struct ValueNumbering {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2502,7 +2498,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("c6837cfdf40748541ef35de3983c6a9a39be58a7de5c9c3b295b4d5dc64c626f", _build, [])
+        return ("51e7a4b7858eb2b0b98bc5cf824fee7eed1f0075a34c8a8a99a3e2d9f7385b7f", _build, [])
     }
 
     @_documentation(visibility: internal)

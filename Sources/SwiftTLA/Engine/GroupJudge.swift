@@ -747,24 +747,6 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-        guard _saved.entries.count == 3 else {
-            return nil
-        }
-        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.graph) else {
-            return nil
-        }
-        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.fairness) else {
-            return nil
-        }
-        let _result = Self._binding(_value: Self(_swiftTLAFields: (), graph: _field0, fairness: _field1), _value__swiftTLA_effects_2: [])
-        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-            return nil
-        }
-        return _result
-    }
-
-    @_documentation(visibility: internal)
     public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         try _formalCall(for: action)
     }
@@ -1058,10 +1040,6 @@ struct GroupJudge {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
@@ -1127,7 +1105,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("1752cc6133785413ca3bcee34f856d32c300348363a3ac2758563e428e10a6b6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("abab801c30d63103c4fe0225924fbc5de850d3b63469b8a174d945983f7e367c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

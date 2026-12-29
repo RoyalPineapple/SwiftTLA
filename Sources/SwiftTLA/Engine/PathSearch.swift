@@ -2689,10 +2689,6 @@ struct PathSearch {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2902,7 +2898,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("5706418c1519bd98791848b875d8f357a8c53517654778d33ed6a14f8f3f6622", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("42c5e0b8ed224e95020a7c38de606a4b3183a87df57c4e8f9736149fde14f852", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

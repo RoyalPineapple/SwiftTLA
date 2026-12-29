@@ -1950,10 +1950,6 @@ package struct StronglyConnectedComponents {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2072,7 +2068,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("ece64cbbfca09deaf04a891fe47c022559dc326b4e081a42095fd5575cef0479", _build, [])
+        return ("5a3673040201d1d7281839d6d6a94a233bdfe79d22dbf20661b0be3c2563dc92", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2925,10 +2925,6 @@ struct FairCycleSearch {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -3178,7 +3174,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("904cb3d07f2b34bbdca9d70cb3b74d563174fb83c80e73d51f608e6d404c0b0a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("04a324655f607d1a59f3a08cb06c4a2e4b843e66dd3a5aa403bd5ab001a7b9bf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

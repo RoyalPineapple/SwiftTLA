@@ -1450,10 +1450,6 @@ package struct NumericFold {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -1540,7 +1536,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("09df5626a8366c83682a512bce588549cc614ac893fd610c60b86879837a181e", _build, [])
+        return ("f0a52033a82d65e442d1d6a58baf29a150506928d2839deda57f563507863ff5", _build, [])
     }
 
     @_documentation(visibility: internal)

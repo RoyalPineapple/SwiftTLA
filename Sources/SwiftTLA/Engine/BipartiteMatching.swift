@@ -1929,10 +1929,6 @@ struct BipartiteMatching {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2061,7 +2057,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("ccf8e8cb21953a65de3ea93a97aa880e237062bd343c6386f8a8d2ddd3b375df", _build, [])
+        return ("fff8c7b9c921d627b7919ee336985af6a4a8f32bee5edc448e2bc05dbcdb9e47", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1877,10 +1877,6 @@ package struct DependencyOrder {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2007,7 +2003,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("a1f6433e3fde1f27cdf5b563f4504dd4a9e475b2461225977e6d0a6d01d9ff9f", _build, [])
+        return ("5d7333e7315a54ee604e44c7abfad83bd86bea4eba8c94e6c998b9bb28c8a5e5", _build, [])
     }
 
     @_documentation(visibility: internal)

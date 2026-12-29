@@ -2350,10 +2350,6 @@ package struct ShortestTraceSearch {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
     public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
@@ -2514,7 +2510,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("e3b8119ef5d05f05447063de04e6e945ee18744a7603279e71150dbe9b18ff78", _build, [])
+        return ("54b3b167d7f900a50dd49b97b7b0625bd116caf9eb7d303b57e82c6ef3a48bad", _build, [])
     }
 
     @_documentation(visibility: internal)
