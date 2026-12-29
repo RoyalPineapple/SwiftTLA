@@ -49,23 +49,43 @@ struct LiveExecutionModelTests {
 
     @Test("failure before commitment allows another input; failure after commitment stops the actor")
     func checksCommitment() throws {
-        let scenario = CheckRequest<LiveExecution>("commitment", configuration: .init(stepLimit: 3),
-            checking: Set(LiveExecution.Property.allCases), deadlock: nil)
-        let graph = try scenario.explore(maximumStates: 100)
+        typealias Machine = LiveExecution.Interleaving
+        let scenario = CheckRequest<Machine>("commitment", configuration: .init(stepLimit: 3),
+            checking: Set(Machine.Property.allCases), deadlock: nil)
+        let report = try scenario.checkReport(maximumStates: 100)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record(report.description)
+            return
+        }
         #expect(graph.safetyViolations.isEmpty)
-        let states = graph.transitions.keys
+        #expect(graph.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
+        let states = try graph.states.map { try $0._model(as: LiveExecution.self) }
         #expect(states.contains { $0.failed && $0.committed == 0 && $0.phase == .idle })
         #expect(states.contains { $0.failed && $0.committed == 1 && $0.phase == .stopped })
         #expect(states.contains { $0.committed == 3 && $0.phase == .idle })
-        let report = try scenario.checkReport(maximumStates: 100)
-        guard case .exhausted(let reached) = report.outcome else {
-            Issue.record("\(report.description)")
-            return
-        }
-        #expect(reached.temporalResults[.admittedRunEventuallyEnds]?.status == .satisfied)
-        let stopped = try #require(states.first { $0.phase == .stopped })
-        let corrupted = stopped.replacing(phase: .idle, committed: 0, failed: false)
+        let running = states.filter { $0.phase == .running && $0.committed == 1 }
+        #expect(Set(running.map { $0.scheduler.order }) == [[1, 2], [2, 1]])
+
+        let index = try #require(states.firstIndex { $0.phase == .stopped })
+        let stopped = states[index]
+        let forged = LiveExecution(stepLimit: stopped.stepLimit, scheduler: stopped.scheduler,
+                                   phase: .idle, committed: 0, failed: false, everStopped: stopped.everStopped)
+        let corrupted = try Machine(snapshot: graph.states[index])._systemStored(forged)
         #expect(try corrupted.violatedInvariants(checking: [.stoppingIsPermanent], atLevel: 1) == [.stoppingIsPermanent])
+    }
+
+    @Test("Only a committed position spends budget and moves to the back")
+    func commitmentRotatesTheOwnedOrder() throws {
+        var run = LiveExecution(stepLimit: 1)
+        try run.begin(inDomain: true)
+        try run.prepare(count: 2, previous: [2, 1])
+        #expect(run.scheduler.order == [2, 1])
+        #expect(throws: Refusal.self) { try run.commit(position: 3) }
+        #expect(run.committed == 0 && run.scheduler.order == [2, 1])
+        try run.commit(position: 2)
+        #expect(run.committed == 1 && run.scheduler.order == [1, 2])
+        #expect(throws: Refusal.self) { try run.commit(position: 1) }
+        #expect(run.committed == 1 && run.scheduler.order == [1, 2])
     }
 
     @Test("closed and stopped inputs take precedence, cancellation precedes the step limit")
@@ -88,13 +108,5 @@ struct LiveExecutionModelTests {
                 #expect(LiveExecution.stepAdmission(steps: steps, limit: 3, cancelled: cancelled) == expected)
             }
         }
-    }
-}
-
-private extension LiveExecution {
-    func replacing(phase phaseValue: Phase? = nil, committed committedValue: Int? = nil,
-        failed failedValue: Bool? = nil) -> Self {
-        Self(stepLimit: stepLimit, phase: phaseValue ?? phase, committed: committedValue ?? committed,
-            failed: failedValue ?? failed, everStopped: everStopped)
     }
 }

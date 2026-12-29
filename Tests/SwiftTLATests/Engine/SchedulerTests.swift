@@ -5,24 +5,24 @@ import Testing
 /// The scheduler keeps every fairness mark the check assumes, while turns join, leave, and are offered and withdrawn
 /// between any two picks; and it serves a strongly fair turn that an order kept by position starves.
 struct SchedulerTests {
-    private typealias Rule = SwiftTLAEngineModels.Scheduler
-    private typealias Machine = Rule
+    private typealias Environment = SwiftTLAEngineModels.SchedulerSelfCheck
+    private typealias Machine = Environment.Interleaving
 
     @Test("An arrival before park keeps the drain and an arrival after park starts another")
     func arrivalAtPark() throws {
-        var scheduler = Rule(count: 1)
-        try scheduler.join(turn: 1)
-        try scheduler.offer(turn: 1)
-        try scheduler.withdraw(turn: 1)
-        #expect(scheduler.reserved)
-        try scheduler.offer(turn: 1)
-        #expect(throws: Refusal.self) { try scheduler.park() }
-        #expect(scheduler.reserved && scheduler.ready == [1])
-        try scheduler.withdraw(turn: 1)
-        try scheduler.park()
-        #expect(!scheduler.reserved)
-        try scheduler.offer(turn: 1)
-        #expect(scheduler.reserved && scheduler.ready == [1])
+        var environment = Environment(count: 1)
+        try environment.join(turn: 1)
+        try environment.offer(turn: 1)
+        try environment.withdraw(turn: 1)
+        #expect(environment.reserved)
+        try environment.offer(turn: 1)
+        #expect(throws: Refusal.self) { try environment.park() }
+        #expect(environment.reserved && environment.ready == [1])
+        try environment.withdraw(turn: 1)
+        try environment.park()
+        #expect(!environment.reserved)
+        try environment.offer(turn: 1)
+        #expect(environment.reserved && environment.ready == [1])
     }
 
     private static func scenario(count: Int) -> CheckRequest<Machine> {
@@ -37,15 +37,15 @@ struct SchedulerTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        let states = graph.states
+        let states = try graph.states.map { try $0._model(as: Environment.self) }
         // Not vacuous: a turn is passed over as often as the claim allows, every turn has a place, and a disabled
         // turn keeps its age until it actually leaves.
         #expect(states.contains { state in state.overtaken.contains(count - 1) })
-        #expect(states.contains { state in state.order.count == count })
+        #expect(states.contains { state in state.scheduler.order.count == count })
         #expect(states.contains { state in
-            state.order.contains { turn in !state.ready.contains(turn) && state.overtaken[turn - 1] > 0 }
+            state.scheduler.order.contains { turn in !state.ready.contains(turn) && state.overtaken[turn - 1] > 0 }
         } == (count > 1))
-        print("Scheduler: \(count) turns, \(graph.transitions.count) states")
+        print("Scheduler: \(count) turns, \(states.count) states")
     }
 
     // MARK: The run that starves a turn when the order is kept by position
@@ -104,7 +104,7 @@ struct SchedulerTests {
         var order: [Int] = []
         let served = Self.timesTRan(rounds: 20, pick: { ready, present in
             let numbers = ready.map(\.rawValue)
-            order = Rule.reconcile(present.map(\.rawValue), in: order)
+            order = SwiftTLA.AdmissionRules.reconcile(present.map(\.rawValue), in: order)
             let chosen = SwiftTLA.AdmissionRules.firstReady(numbers, in: order)
             order = SwiftTLA.AdmissionRules.afterRunning(chosen, in: order)
             return Turn(rawValue: chosen)!
@@ -114,22 +114,22 @@ struct SchedulerTests {
 
     @Test("An absent readiness bit keeps age, a departed lifetime loses it even if the same key returns")
     func reusesKeyAfterDeparture() throws {
-        var scheduler = Rule(count: 2)
-        try scheduler.join(turn: 1)
-        try scheduler.join(turn: 2)
-        try scheduler.offer(turn: 1)
-        try scheduler.offer(turn: 2)
-        try scheduler.pick()
-        try scheduler.withdraw(turn: 2)
-        #expect(scheduler.order == [2, 1])
-        #expect(scheduler.overtaken == [0, 1])
-        try scheduler.leave(turn: 2)
-        #expect(scheduler.order == [1])
-        try scheduler.join(turn: 2)
-        try scheduler.offer(turn: 2)
-        #expect(scheduler.overtaken == [0, 0])
-        try scheduler.pick()
-        #expect(scheduler.ran == 1)
+        var environment = Environment(count: 2)
+        try environment.join(turn: 1)
+        try environment.join(turn: 2)
+        try environment.offer(turn: 1)
+        try environment.offer(turn: 2)
+        try environment.pick()
+        try environment.withdraw(turn: 2)
+        #expect(environment.scheduler.order == [2, 1])
+        #expect(environment.overtaken == [0, 1])
+        try environment.leave(turn: 2)
+        #expect(environment.scheduler.order == [1])
+        try environment.join(turn: 2)
+        try environment.offer(turn: 2)
+        #expect(environment.overtaken == [0, 0])
+        try environment.pick()
+        #expect(environment.ran == 1)
     }
 
     // MARK: The run that starves a turn when the order starts afresh on every input
@@ -156,7 +156,7 @@ struct SchedulerTests {
     func servesAStrongTurnAcrossInputs() {
         var order: [Int] = []
         let pick = { (ready: [Int]) -> Int in
-            order = Rule.reconcile([1, 2], in: order)
+            order = SwiftTLA.AdmissionRules.reconcile([1, 2], in: order)
             let chosen = SwiftTLA.AdmissionRules.firstReady(ready, in: order)
             order = SwiftTLA.AdmissionRules.afterRunning(chosen, in: order)
             return chosen
