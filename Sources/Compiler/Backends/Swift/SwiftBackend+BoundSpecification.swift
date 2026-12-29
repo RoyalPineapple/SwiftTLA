@@ -121,7 +121,8 @@ extension SwiftBackend {
             """
         return """
             public static var _ownerTurnCount: Int { \(binding.owner.sites.count) }
-            public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+            public static func _ownerFairness(_ configuration: Configuration) throws
+                -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
                 [\(marks.joined(separator: ",\n"))]
             }
             public static func _boundCall(_ action: Action) -> SwiftTLA.FormalActionCall? {

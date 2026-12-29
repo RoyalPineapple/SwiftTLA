@@ -2217,7 +2217,7 @@ extension SwiftEmitter {
             labelCases.append("default: []")
             visitorCases.append("default: return")
         }
-        let formalForwarder = model.supportsPublicActions ? """
+        let formalForwarder = model.supportsPublicActions || model.isSystemMember ? """
             try Self._formalCall(for: action)
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
@@ -2606,7 +2606,8 @@ extension SwiftEmitter {
         // binder loops, strengths and projection expressions are shared.
         let owner = readsOwnedValue
         let stateType = owner ? model.typeName : "Self"
-        let call = owner ? "Self._formalCall" : "formalCall"
+        let member = model.isSystemMember && methodName == "fairnessConditions"
+        let call = owner || member ? "Self._formalCall" : "formalCall"
         if owner, conditions.contains(where: { $0.preserved != nil && $0.projection == nil }) {
             // The unprojected move test for a preserving clause covers only
             // this role's variables, even when the same turn mutates a child.
@@ -2746,12 +2747,27 @@ extension SwiftEmitter {
             }
             fairness.append("(name: \(String(reflecting: name + (condition.projection == nil ? "" : " [projection \(index)]"))), isStrong: \(condition.isStrong), matches: \(matcher), changes: \(changes))")
         }
-        let settings = owner && !program.layout.parameters.isEmpty
-            ? "let configuration = \(SwiftBackend.systemSpecificationName)._refinementConfiguration(of: self)\n_ = configuration\n" : ""
         let conditionType = owner ? "SwiftTLA.MachineFairnessCondition<\(stateType), Action>" : "MachineFairnessCondition<Self, Action>"
+        // Bind fairness to the declared settings. An empty copy family still
+        // has a promise per ID, but it has no receiver value to initialize.
+        let signature: String
+        if owner {
+            signature = "fileprivate static func \(methodName)(configuration: \(SwiftBackend.systemSpecificationName).Configuration)"
+        } else if member {
+            let settingType = program.layout.parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
+            signature = "public static func _memberFairness(configuration: \(settingType))"
+            let settings = program.layout.parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration()" : "configuration"
+            declarations += try fragments.declarations("""
+            public func fairnessConditions() throws -> [\(conditionType)] {
+                try Self._memberFairness(configuration: \(settings))
+            }
+            """)
+        } else {
+            signature = "\(methodName == "fairnessConditions" ? "public" : "fileprivate") func \(methodName)()"
+        }
         declarations += try fragments.declarations("""
-        \(methodName == "fairnessConditions" ? "public" : "fileprivate") func \(methodName)() throws -> [\(conditionType)] {
-            \(settings)\(configuredFairness.isEmpty ? "let" : "var") _fairness: [\(conditionType)] = [\(fairness.joined(separator: ",\n"))]
+        \(signature) throws -> [\(conditionType)] {
+            \(configuredFairness.isEmpty ? "let" : "var") _fairness: [\(conditionType)] = [\(fairness.joined(separator: ",\n"))]
             \(configuredFairness.joined(separator: "\n"))
             return _fairness.sorted { $0.name < $1.name }
         }
