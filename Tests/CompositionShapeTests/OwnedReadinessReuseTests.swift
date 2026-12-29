@@ -22,7 +22,12 @@ struct OwnedReadinessReuseTests {
         let machine = try Machine._ownedProjection(root, binding: .root)
         try machine.visitBindings(machine.row, selected: nil, inputsOnly: true) { _ in true }
         #expect(log.withLock { $0 } == [true])
-        try machine.visitBindings(machine.row, selected: 3, source: .external, inputsOnly: true) { _ in true }
+        // This owner has no formal payload. Classifying an operation cannot
+        // read its arguments or require a TLA+ rendering.
+        #expect(Machine._isInput(3))
+        #expect(!Machine._isInput(1))
+        #expect(log.withLock { $0 } == [true])
+        try machine.visitLive(3, inputOnly: true) { _ in true }
         #expect(log.withLock { $0 } == [true, false, true])
         #expect(root.attempts.isEmpty)
     }
@@ -619,6 +624,7 @@ private enum Polling: SystemSpecification {
     static func _visitOwnerInputs(_ model: Model, pools _: MemberIDPools, _ visit: (Action) throws -> Void) throws {
         if model.admission != nil { try visit(3) }
     }
+    static func _isInput(_ action: Action) -> Bool { action == 3 }
     static func _acceptsArguments(_ action: Action, on model: Model) throws -> Bool {
         model.admission?.withLock { $0.append(false) }
         return action == 3 && model.admission != nil
@@ -715,6 +721,7 @@ private protocol PollingNetwork: SystemSpecification where Model == SerialSites,
 
 extension PollingNetwork {
     static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _: (Action) throws -> Void) throws {}
+    static func _isInput(_: Action) -> Bool { false }
     static func _acceptsArguments(_: Action, on _: Model) throws -> Bool { false }
     static var _ownerFieldNames: [String] { [] }
     static var name: String { "LinkedPolling" }
