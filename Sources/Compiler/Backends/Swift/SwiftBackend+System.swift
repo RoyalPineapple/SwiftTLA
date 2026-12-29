@@ -1517,9 +1517,12 @@ extension SwiftBackend {
         }
         for (index, member) in system.members.filter({ !$0.isLinked }).enumerated() {
             let name = WiredSystemSyntax.insideCaseName(member.handle)
-            let copied = member.isCopies ? "_turn._copyID(\(member.typeName).self), " : ""
-            cases.append("case \(index + first): return SwiftTLA._ownedMemberAction(\(member.typeName).self, _turn)"
-                + ".map { .`\(name)`(\(copied)$0) }")
+            // The child action can be Never. Pass the case constructor itself so
+            // an inert member does not generate an unreachable closure body.
+            let action = "SwiftTLA._ownedMemberAction(\(member.typeName).self, _turn)"
+            let lift = "Interleaving.Action.`\(name)`"
+            let projected = member.isCopies ? "_turn._copyAction(\(action), using: \(lift))" : "\(action).map(\(lift))"
+            cases.append("case \(index + first): return \(projected)")
         }
         return """
             @_documentation(visibility: internal)
