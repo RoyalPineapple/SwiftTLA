@@ -18,8 +18,20 @@ struct TwoPosts {
 }
 
 @TLAModel
+struct PairSender {
+    @Linked var recipient: TwoPosts
+    private(set) var submitted = 0
+
+    @Action mutating func post() throws {
+        try $recipient.send(.post)
+        submitted += 1
+    }
+}
+
+@TLAModel
 struct SelectOne {
     @Linked var pair = TwoPosts()
+    @Owned private(set) var sender = PairSender(recipient: \Self.$pair)
     private(set) var count = 0
 
     @Process private static func submit() async throws {
@@ -27,8 +39,8 @@ struct SelectOne {
         try await second()
     }
 
-    @Step private mutating func first() throws { try $pair.send(.post) }
-    @Step private mutating func second() throws { try $pair.send(.post) }
+    @Step private mutating func first() throws { try sender.post() }
+    @Step private mutating func second() throws { try sender.post() }
 
     @Outputs(of: \Self.$pair)
     private mutating func receive(_ event: TwoPosts.Output) {
@@ -44,6 +56,7 @@ struct SelectOne {
 @TLAModel
 struct SelectBoth {
     @Linked(capacity: 1, outboxCapacity: 2) var pair = TwoPosts()
+    @Owned private(set) var sender = PairSender(recipient: \Self.$pair)
     private(set) var count = 0
 
     @Process private static func submit() async throws {
@@ -51,8 +64,8 @@ struct SelectBoth {
         try await second()
     }
 
-    @Step private mutating func first() throws { try $pair.send(.post) }
-    @Step private mutating func second() throws { try $pair.send(.post) }
+    @Step private mutating func first() throws { try sender.post() }
+    @Step private mutating func second() throws { try sender.post() }
 
     @Outputs(of: \Self.$pair)
     private mutating func receive(_ event: TwoPosts.Output) {
