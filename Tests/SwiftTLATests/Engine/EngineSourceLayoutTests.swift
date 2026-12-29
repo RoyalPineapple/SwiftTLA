@@ -40,8 +40,6 @@ struct EngineSourceLayoutTests {
                 }
             }
             """
-        // No census means a standalone client of the installed engine.
-        _ = try Self.expand(client)
         let model = Parser.parse(source: client)
         let schema = Parser.parse(source: """
             @TLAShared
@@ -73,8 +71,10 @@ struct EngineSourceLayoutTests {
             let output = try? MacroExpansionHost.expandEngineSource(model, target: target, in: context)
             #expect(output == nil || !context.diagnostics.isEmpty)
         }
-        // Unwinding a failed expansion restores standalone linkage.
-        _ = try Self.expand(client)
+        // The next target must resolve against its own declarations.
+        let restored = BasicMacroExpansionContext()
+        _ = try MacroExpansionHost.expandEngineSource(model, target: [schema, helper, model], in: restored)
+        #expect(restored.diagnostics.isEmpty)
     }
 
     @Test("The engine target reads each peer once and lists helpers in deterministic order")
@@ -355,9 +355,19 @@ struct EngineSourceLayoutTests {
         }
     }
 
+    private static func expandOwner(_ owner: String, with members: [String: String]) throws -> String {
+        var sources = members
+        sources["Owner.swift"] = owner
+        let target = try MacroExpansionHost.EngineTarget(names: Array(sources.keys)) { name in
+            try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
+        }
+        let outputs = try target.expand(only: "Owner.swift")
+        return try #require(outputs.first).source
+    }
+
     @Test("An engine model with @Owned members and an @Outputs method expands to its system machine")
     func modelWithMembers() throws {
-        let expanded = try Self.expand("""
+        let expanded = try Self.expandOwner("""
             @TLAModel
             struct PingPair {
                 @Owned private(set) var pinger = Pinger()
@@ -368,13 +378,31 @@ struct EngineSourceLayoutTests {
                 }
 
                 @Outputs(of: \\Self.pinger)
-                private mutating func pingerSaid(_ output: Pinger.Output) throws {
+                private mutating func pingerSaid(_ output: Pinger.Output) {
                     switch output {
-                    case .ping: try ponger.hear()
+                    case .ping: ponger.hear()
                     }
                 }
             }
-            """)
+            """, with: [
+                "Pinger.swift": """
+                    @TLAModel struct Pinger {
+                        @Outputs enum Output { case ping }
+                        private(set) var sent = 0
+                        @Action mutating func go() throws {
+                            try #when(sent < 2)
+                            sent += 1
+                            outputs.ping()
+                        }
+                    }
+                    """,
+                "Ponger.swift": """
+                    @TLAModel struct Ponger {
+                        private(set) var received = 0
+                        @Action mutating func hear() { received += 1 }
+                    }
+                    """
+            ])
         for marker in ["@TLAModel", "@Owned", "@Outputs"] {
             #expect(!expanded.contains(marker))
         }
@@ -411,13 +439,20 @@ struct EngineSourceLayoutTests {
 
     @Test("An inferred linked property retains its authored type and constructor when expanded")
     func linkedConstructor() throws {
-        let expanded = try Self.expand("""
+        let expanded = try Self.expandOwner("""
             @TLAModel
             struct Store {
                 @Linked(capacity: 2) var inventory = Inventory()
-                @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory)
+                @Action mutating func place() throws { try $inventory.send(.reserve) }
             }
-            """)
+            """, with: [
+                "Inventory.swift": """
+                    @TLAModel struct Inventory {
+                        private(set) var reserved = false
+                        @Action mutating func reserve() { reserved = true }
+                    }
+                    """
+            ])
         let file = Parser.parse(source: expanded)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         try Self.expectMember("inventory", type: "Inventory", in: model, linked: true)
