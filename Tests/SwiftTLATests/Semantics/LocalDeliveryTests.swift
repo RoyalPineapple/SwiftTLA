@@ -12,6 +12,23 @@ struct LocalDeliveryTests {
         return try #require(starts.first)
     }
 
+    @Test("The imported holder includes nonpublic state in typed identity and formal projection")
+    func boundPublicationIdentity() throws {
+        func driver(_ count: Int) -> InventoryDriver {
+            InventoryDriver(receiver: DeliveryInventory(initial: 4), inbox: .init(capacity: 2), outbox: .init(capacity: 3),
+                offers: [], tickets: [], closed: false, publicationPlan: .retained(dropping: ["notice"], count: count))
+        }
+        let one = driver(1)
+        let two = driver(2)
+        #expect(one.structuralIdentity == driver(1).structuralIdentity)
+        #expect(one.structuralIdentity != two.structuralIdentity)
+        let token = try #require(TLAStateProjection.Token(validating: "publicationPlan"))
+        for model in [one, two] {
+            let fields = try _heldFormal(InventoryDriver.self, model)
+            #expect(fields.value(for: token) == model.publicationPlan.tlaValue)
+        }
+    }
+
     @Test("The live executor retries a blocked FIFO head on the last drain and commits it once")
     func actorReleasesRoom() async throws {
         let start = try start(stock: 4, room: 3)
