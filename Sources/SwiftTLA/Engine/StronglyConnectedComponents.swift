@@ -446,46 +446,6 @@ package struct StronglyConnectedComponents {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State : SwiftTLA._AuthoredModelState {
-        package var index: [Int]
-        package var lowlink: [Int]
-        package var component: [Int]
-        package var parent: [Int]
-        package var cursor: [Int]
-        package var stack: [Int]
-        package var top: Int
-        package var discovered: Int
-        package var components: Int
-        package var root: Int
-        package var current: Int
-        package var candidate: Int
-        public init(index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int = 0, discovered: Int = 0, components: Int = 0, root: Int = 0, current: Int = 0, candidate: Int = 0) {
-            self.index = index
-            self.lowlink = lowlink
-            self.component = component
-            self.parent = parent
-            self.cursor = cursor
-            self.stack = stack
-            self.top = top
-            self.discovered = discovered
-            self.components = components
-            self.root = root
-            self.current = current
-            self.candidate = candidate
-        }
-        public typealias Effects = Never
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.index: .init(swiftName: "index", formalName: "index"), \State.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"), \State.component: .init(swiftName: "component", formalName: "component"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.top: .init(swiftName: "top", formalName: "top"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.components: .init(swiftName: "components", formalName: "components"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.index: "index", \State.lowlink: "lowlink", \State.component: "component", \State.parent: "parent", \State.cursor: "cursor", \State.stack: "stack", \State.top: "top", \State.discovered: "discovered", \State.components: "components", \State.root: "root", \State.current: "current", \State.candidate: "candidate"]
-        }
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = StronglyConnectedComponents(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-    }
-
     package struct Configuration {
         package let count: Int
         package let offsets: [Int]
@@ -502,15 +462,15 @@ package struct StronglyConnectedComponents {
          }
 
         public static var modelCompilationIdentity: String? {
-            StronglyConnectedComponents.Machine._configurationIdentity
+            StronglyConnectedComponents._configurationIdentity
         }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            StronglyConnectedComponents.Machine._configurationFields
+            StronglyConnectedComponents._configurationFields
         }
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-            try StronglyConnectedComponents.Machine._projectConfiguration(self)
+            try StronglyConnectedComponents._projectConfiguration(self)
         }
     }
 
@@ -558,1164 +518,1397 @@ package struct StronglyConnectedComponents {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: Hashable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = StronglyConnectedComponents.State
-        public typealias Action = StronglyConnectedComponents.Action
-        public typealias Configuration = StronglyConnectedComponents.Configuration
-        fileprivate static var _configurationIdentity: String {
-            "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
-        }
-        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-            [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
-                \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
-                \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets")]
-        }
-        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "count")!, value: SwiftTLA._nativeFormalInt(input.`count`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(input.`offsets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(input.`targets`))])
-        }
-        public let configuration: Configuration
-        public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
-            configuration._nativeReportFields
-        }
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case cursorsStayInRange
-            case indicesNumberTheDiscoveredStates
-            case statesBeforeTheRootAreDiscovered
-            case stackHoldsExactlyTheOpenStates
-            case lowlinkNamesAStateOfTheSameComponent
-            case searchPathFollowsReadEdges
-            case readEdgesBoundTheLowlink
-            case componentsFinishInDepthFirstOrder
-            case discoveryFollowsRootAndEdgeOrder
-            case componentNumbersAreDense
-            case edgesLeaveAFinishedComponentOnlyForEarlierOnes
-            case finishedComponentsAreStronglyConnected
-            case finishedRunPutsEveryStateInAComponent
-            case terminates
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
-                .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
-                .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
-                .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
-                .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
-                .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
-                .componentsFinishInDepthFirstOrder: "componentsFinishInDepthFirstOrder",
-                .discoveryFollowsRootAndEdgeOrder: "discoveryFollowsRootAndEdgeOrder",
-                .componentNumbersAreDense: "componentNumbersAreDense",
-                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "edgesLeaveAFinishedComponentOnlyForEarlierOnes",
-                .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
-                .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
-                .terminates: "terminates"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
-                .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
-                .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
-                .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
-                .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
-                .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
-                .componentsFinishInDepthFirstOrder: "componentsFinishInDepthFirstOrder",
-                .discoveryFollowsRootAndEdgeOrder: "discoveryFollowsRootAndEdgeOrder",
-                .componentNumbersAreDense: "componentNumbersAreDense",
-                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "edgesLeaveAFinishedComponentOnlyForEarlierOnes",
-                .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
-                .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
-                .terminates: "terminates"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
-                .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
-                .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
-                .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
-                .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
-                .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
-                .componentsFinishInDepthFirstOrder: "componentsFinishInDepthFirstOrder",
-                .discoveryFollowsRootAndEdgeOrder: "discoveryFollowsRootAndEdgeOrder",
-                .componentNumbersAreDense: "componentNumbersAreDense",
-                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "finishedEdgesLeadToEarlierComponents",
-                .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
-                .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
-                .terminates: "terminates"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+    fileprivate static var _configurationIdentity: String {
+        "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
+    }
 
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("Done")],
-            fixed: [],
-            claims: [:],
-            choosesAmong: false, isSymmetric: false,
-            settings: [])], texts: ["Done", "nextRoot", "walk"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 194, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 211, column: 5, endLine: 221, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 224, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 229, column: 5, endLine: 240, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 245, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 262, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 276, column: 5, endLine: 286, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .componentsFinishInDepthFirstOrder: .init(file: "StronglyConnectedComponents.swift", line: 302, column: 5, endLine: 309, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .discoveryFollowsRootAndEdgeOrder: .init(file: "StronglyConnectedComponents.swift", line: 313, column: 5, endLine: 326, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 330, column: 5, endLine: 338, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 343, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 356, column: 5, endLine: 372, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 375, column: 5, endLine: 380, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "StronglyConnectedComponents"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
-        }
-        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
+    fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+        [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
+            \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
+            \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets")]
+    }
 
-            return try Self.initialMachines(configuration: configuration)
+    fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "count")!, value: SwiftTLA._nativeFormalInt(input.`count`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try StronglyConnectedComponents._nativeFormalValue0(input.`offsets`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try StronglyConnectedComponents._nativeFormalValue0(input.`targets`))])
+    }
+
+    public var configuration: Configuration {
+        Configuration(count: self.`count`, offsets: self.`offsets`, targets: self.`targets`)
+    }
+
+    public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
+        configuration._nativeReportFields
+    }
+
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case cursorsStayInRange
+        case indicesNumberTheDiscoveredStates
+        case statesBeforeTheRootAreDiscovered
+        case stackHoldsExactlyTheOpenStates
+        case lowlinkNamesAStateOfTheSameComponent
+        case searchPathFollowsReadEdges
+        case readEdgesBoundTheLowlink
+        case componentsFinishInDepthFirstOrder
+        case discoveryFollowsRootAndEdgeOrder
+        case componentNumbersAreDense
+        case edgesLeaveAFinishedComponentOnlyForEarlierOnes
+        case finishedComponentsAreStronglyConnected
+        case finishedRunPutsEveryStateInAComponent
+        case terminates
+    }
+
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
+            .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
+            .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
+            .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
+            .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
+            .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
+            .componentsFinishInDepthFirstOrder: "componentsFinishInDepthFirstOrder",
+            .discoveryFollowsRootAndEdgeOrder: "discoveryFollowsRootAndEdgeOrder",
+            .componentNumbersAreDense: "componentNumbersAreDense",
+            .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "edgesLeaveAFinishedComponentOnlyForEarlierOnes",
+            .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
+            .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
+            .terminates: "terminates"]
+    }
+
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
+            .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
+            .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
+            .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
+            .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
+            .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
+            .componentsFinishInDepthFirstOrder: "componentsFinishInDepthFirstOrder",
+            .discoveryFollowsRootAndEdgeOrder: "discoveryFollowsRootAndEdgeOrder",
+            .componentNumbersAreDense: "componentNumbersAreDense",
+            .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "edgesLeaveAFinishedComponentOnlyForEarlierOnes",
+            .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
+            .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
+            .terminates: "terminates"]
+    }
+
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
+            .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
+            .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
+            .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
+            .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
+            .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
+            .componentsFinishInDepthFirstOrder: "componentsFinishInDepthFirstOrder",
+            .discoveryFollowsRootAndEdgeOrder: "discoveryFollowsRootAndEdgeOrder",
+            .componentNumbersAreDense: "componentNumbersAreDense",
+            .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "finishedEdgesLeadToEarlierComponents",
+            .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
+            .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
+            .terminates: "terminates"]
+    }
+
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("Done")],
+        fixed: [],
+        claims: [:],
+        choosesAmong: false, isSymmetric: false,
+        settings: [])], texts: ["Done", "nextRoot", "walk"])
+    }
+
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 194, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 211, column: 5, endLine: 221, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 224, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 229, column: 5, endLine: 240, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 245, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 262, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 276, column: 5, endLine: 286, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .componentsFinishInDepthFirstOrder: .init(file: "StronglyConnectedComponents.swift", line: 302, column: 5, endLine: 309, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .discoveryFollowsRootAndEdgeOrder: .init(file: "StronglyConnectedComponents.swift", line: 313, column: 5, endLine: 326, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 330, column: 5, endLine: 338, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 343, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 356, column: 5, endLine: 372, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 375, column: 5, endLine: 380, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
+    }
+
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "StronglyConnectedComponents"
+    }
+
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "9859b2deebf005afc3cd8ac46b664a89a16327e2754e6811be771ff45f3841fb"
+    }
+
+    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
+
+        return try Self.initialMachines(configuration: configuration)
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "index")!, value: try StronglyConnectedComponents._nativeFormalValue0(state.index)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, value: try StronglyConnectedComponents._nativeFormalValue0(state.lowlink)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "component")!, value: try StronglyConnectedComponents._nativeFormalValue0(state.component)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try StronglyConnectedComponents._nativeFormalValue0(state.parent)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try StronglyConnectedComponents._nativeFormalValue0(state.cursor)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try StronglyConnectedComponents._nativeFormalValue0(state.stack)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "top")!, value: SwiftTLA._nativeFormalInt(state.top)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: SwiftTLA._nativeFormalInt(state.discovered)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "components")!, value: SwiftTLA._nativeFormalInt(state.components)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
+        try Self.makeMachine(state, configuration: configuration)
+    }
+
+    public func _checkArrivalEvaluation() throws {
+        try visitOutcomes(for: nil) { _ in
+            true
         }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "index")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.index)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.lowlink)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "component")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.component)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.parent)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.cursor)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.stack)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "top")!, value: SwiftTLA._nativeFormalInt(state.top)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: SwiftTLA._nativeFormalInt(state.discovered)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "components")!, value: SwiftTLA._nativeFormalInt(state.components)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate))])
+    }
+
+    var _value_pc_12: _ControlLocation {
+        Self._authoredLocation(self._swiftTLAPosition)
+    }
+
+    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+
+    var _swiftTLACarried: _Carried {
+        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch value {
+        case .location0:
+            return "nextRoot"
+        case .location1:
+            return "walk"
+        case .location2:
+            return "Done"
         }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        return (identity: (), stored_pc: label(_value_pc_12))
+    }
+
+    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), index: self.index, lowlink: self.lowlink, component: self.component, parent: self.parent, cursor: self.cursor, stack: self.stack, top: self.top, discovered: self.discovered, components: self.components, root: self.root, current: self.current, candidate: self.candidate, configuration: configuration), _value_pc_12: self._value_pc_12)
+        return invariant._read(_value)
+    }
+
+    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), index: self.index, lowlink: self.lowlink, component: self.component, parent: self.parent, cursor: self.cursor, stack: self.stack, top: self.top, discovered: self.discovered, components: self.components, root: self.root, current: self.current, candidate: self.candidate, configuration: configuration), _value_pc_12: self._value_pc_12)
+        var _all = true
+        if !StronglyConnectedComponents._readInvariant0(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant1(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant2(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant3(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant4(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant5(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant6(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant7(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant8(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant9(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant10(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant11(_value) {
+            _all = false
+        }
+        if !StronglyConnectedComponents._readInvariant12(_value) {
+            _all = false
+        }
+        return _all
+    }
+
+    private static func _binding(_value: Self, _value_pc_12: _ControlLocation) -> Self {
+        var _subject = _value
+
+        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_12)
+        return _subject
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.index == rhs.index else {
+            return false
+        }
+        guard lhs.lowlink == rhs.lowlink else {
+            return false
+        }
+        guard lhs.component == rhs.component else {
+            return false
+        }
+        guard lhs.parent == rhs.parent else {
+            return false
+        }
+        guard lhs.cursor == rhs.cursor else {
+            return false
+        }
+        guard lhs.stack == rhs.stack else {
+            return false
+        }
+        guard lhs.top == rhs.top else {
+            return false
+        }
+        guard lhs.discovered == rhs.discovered else {
+            return false
+        }
+        guard lhs.components == rhs.components else {
+            return false
+        }
+        guard lhs.root == rhs.root else {
+            return false
+        }
+        guard lhs.current == rhs.current else {
+            return false
+        }
+        guard lhs.candidate == rhs.candidate else {
+            return false
+        }
+        guard (lhs.`_value_pc_12` == rhs.`_value_pc_12`) else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.index)
+        hasher.combine(self.lowlink)
+        hasher.combine(self.component)
+        hasher.combine(self.parent)
+        hasher.combine(self.cursor)
+        hasher.combine(self.stack)
+        hasher.combine(self.top)
+        hasher.combine(self.discovered)
+        hasher.combine(self.components)
+        hasher.combine(self.root)
+        hasher.combine(self.current)
+        hasher.combine(self.candidate)
+        hasher.combine(self.`_value_pc_12`)
+    }
+
+    static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
+        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+        switch label {
+        case "nextRoot":
+            return .location0
+        case "walk":
+            return .location1
+        case "Done":
+            return .location2
+        default:
+            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+        }
+        }
+        return Self._binding(_value: state, _value_pc_12: try location(carried.stored_pc))
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try configuration.formalParameters()
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        configuration == other.configuration
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.index: "index",
+            \Self.lowlink: "lowlink",
+            \Self.component: "component",
+            \Self.parent: "parent",
+            \Self.cursor: "cursor",
+            \Self.stack: "stack",
+            \Self.top: "top",
+            \Self.discovered: "discovered",
+            \Self.components: "components",
+            \Self.root: "root",
+            \Self.current: "current",
+            \Self.candidate: "candidate"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.index: .init(swiftName: "index", formalName: "index"),
+            \Self.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"),
+            \Self.component: .init(swiftName: "component", formalName: "component"),
+            \Self.parent: .init(swiftName: "parent", formalName: "parent"),
+            \Self.cursor: .init(swiftName: "cursor", formalName: "cursor"),
+            \Self.stack: .init(swiftName: "stack", formalName: "stack"),
+            \Self.top: .init(swiftName: "top", formalName: "top"),
+            \Self.discovered: .init(swiftName: "discovered", formalName: "discovered"),
+            \Self.components: .init(swiftName: "components", formalName: "components"),
+            \Self.root: .init(swiftName: "root", formalName: "root"),
+            \Self.current: .init(swiftName: "current", formalName: "current"),
+            \Self.candidate: .init(swiftName: "candidate", formalName: "candidate")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.index == rhs.index else {
+            return false
+        }
+        guard lhs.lowlink == rhs.lowlink else {
+            return false
+        }
+        guard lhs.component == rhs.component else {
+            return false
+        }
+        guard lhs.parent == rhs.parent else {
+            return false
+        }
+        guard lhs.cursor == rhs.cursor else {
+            return false
+        }
+        guard lhs.stack == rhs.stack else {
+            return false
+        }
+        guard lhs.top == rhs.top else {
+            return false
+        }
+        guard lhs.discovered == rhs.discovered else {
+            return false
+        }
+        guard lhs.components == rhs.components else {
+            return false
+        }
+        guard lhs.root == rhs.root else {
+            return false
+        }
+        guard lhs.current == rhs.current else {
+            return false
+        }
+        guard lhs.candidate == rhs.candidate else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "index")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, SwiftTLA._nativeFormalProjectionToken(validating: "component")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "top")!, SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "components")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.candidate, StronglyConnectedComponents._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.component, StronglyConnectedComponents._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.components, StronglyConnectedComponents._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.current, StronglyConnectedComponents._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.cursor, StronglyConnectedComponents._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.discovered, StronglyConnectedComponents._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.index, StronglyConnectedComponents._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.lowlink, StronglyConnectedComponents._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.parent, StronglyConnectedComponents._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, StronglyConnectedComponents._nativeFormalVisit6)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.root, StronglyConnectedComponents._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.stack, StronglyConnectedComponents._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.top, StronglyConnectedComponents._nativeFormalVisit1)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ left: StronglyConnectedComponents, _ right: StronglyConnectedComponents, into visitor: inout Visitor
+    ) throws {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.candidate, right.candidate, StronglyConnectedComponents._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.component, right.component, StronglyConnectedComponents._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.components, right.components, StronglyConnectedComponents._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.current, right.current, StronglyConnectedComponents._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.cursor, right.cursor, StronglyConnectedComponents._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.discovered, right.discovered, StronglyConnectedComponents._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.index, right.index, StronglyConnectedComponents._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.lowlink, right.lowlink, StronglyConnectedComponents._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.parent, right.parent, StronglyConnectedComponents._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), StronglyConnectedComponents._nativeFormalVisit6)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.root, right.root, StronglyConnectedComponents._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.stack, right.stack, StronglyConnectedComponents._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.top, right.top, StronglyConnectedComponents._nativeFormalVisit1)
+        try visitor.setting(left.`count`, right.`count`)
+        try visitor.setting(left.`offsets`, right.`offsets`)
+        try visitor.setting(left.`targets`, right.`targets`)
+    }
+
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["nextRoot": .init(file: "StronglyConnectedComponents.swift", line: 139, column: 5, endLine: 147, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+            "walk": .init(file: "StronglyConnectedComponents.swift", line: 152, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
+    }
+
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = StronglyConnectedComponents(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`)
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            let _value_pc_12: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
+                    try SwiftTLA._nativeFormalProjection([])
+                }) {
+                _ControlLocation.location0
+            }
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_12: _value_pc_12))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines(configuration: Configuration) throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
+    }
+
+    public static func makeMachine(configuration: Configuration) throws -> Self {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        return try Self.makeMachine(configuration: configuration, using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public static func makeMachine(configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+        return try SwiftTLA._randomNativeOutcome(
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
+        missing: .noInitialState, using: &generator)
+    }
+
+    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
+        return try SwiftTLA._singleNativeOutcome(
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
+            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location0
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next, _value_pc_12: state._value_pc_12)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _authoredPosition(_ location: _ControlLocation) -> StronglyConnectedComponents.Position {
+        switch location {
+        case .location0:
+            return .`nextRoot`
+        case .location1:
+            return .`walk`
+        case .location2:
+            return .finished
+        }
+    }
+
+    private static func _authoredLocation(_ position: StronglyConnectedComponents.Position)
+        -> _ControlLocation {
+        switch position {
+        case .`nextRoot`:
+            return .location0
+        case .`walk`:
+            return .location1
+        case .finished:
+            return .location2
+
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "nextRoot" where call.arguments.count == 0:
+            return .nextRoot
+        case "walk" where call.arguments.count == 0:
+            return .walk
+        case "Terminating" where call.arguments.count == 0:
+            return .Terminating
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
             try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
-            try Self.makeMachine(state, configuration: configuration)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
-            }
-        }
-        private var _value: StronglyConnectedComponents
-        var _value_pc_12: _ControlLocation {
-            Self._authoredLocation(_value._swiftTLAPosition)
-        }
+    }
 
-        typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-        var _swiftTLACarried: _Carried {
-            func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-            switch value {
-            case .location0:
-                return "nextRoot"
-            case .location1:
-                return "walk"
-            case .location2:
-                return "Done"
-            }
-            }
-            return (identity: (), stored_pc: label(_value_pc_12))
-        }
-        public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, _value_pc_12: self._value_pc_12, configuration: configuration)._value
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, _value_pc_12: self._value_pc_12, configuration: configuration)._value
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant7(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant8(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant9(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant10(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant11(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant12(_value) {
-                _all = false
-            }
-            return _all
-        }
-        private init(_value: StronglyConnectedComponents, _value_pc_12: _ControlLocation, configuration: Configuration) {
-            self._value = _value
-            self.configuration = configuration
-
-            self._value._swiftTLAPosition = Self._authoredPosition(_value_pc_12)
-        }
-        private init(state: State, _value_pc_12: _ControlLocation, configuration: Configuration) {
-            self.init(_value: StronglyConnectedComponents(_swiftTLALoading: state, configuration: configuration), _value_pc_12: _value_pc_12, configuration: configuration)
-        }
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            guard lhs.state == rhs.state else {
-                return false
-            }
-            guard (lhs.`_value_pc_12` == rhs.`_value_pc_12`) else {
-                return false
-            }
-            return true
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
-            hasher.combine(self.state)
-            hasher.combine(self.`_value_pc_12`)
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: _Carried, configuration: Configuration) throws -> Self {
-            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-            switch label {
-            case "nextRoot":
-                return .location0
-            case "walk":
-                return .location1
-            case "Done":
-                return .location2
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
-            }
-            }
-            return Self(state: state, _value_pc_12: try location(carried.stored_pc), configuration: configuration)
-        }
-        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
-        }
-        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try configuration.formalParameters()
-        }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            configuration == other.configuration
-        }
-        public var state: State {
-            State(index: _value.index, lowlink: _value.lowlink, component: _value.component, parent: _value.parent, cursor: _value.cursor, stack: _value.stack, top: _value.top, discovered: _value.discovered, components: _value.components, root: _value.root, current: _value.current, candidate: _value.candidate)
-        }
-        public var snapshot: Self {
-            self
-        }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "index")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, SwiftTLA._nativeFormalProjectionToken(validating: "component")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "top")!, SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "components")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
-        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
-        }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.candidate, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.component, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.components, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.current, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.cursor, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.discovered, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.index, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.lowlink, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.parent, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, StronglyConnectedComponents.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.root, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.stack, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.top, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: StronglyConnectedComponents, _ right: StronglyConnectedComponents, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.candidate, right.candidate, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.component, right.component, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.components, right.components, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.current, right.current, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.cursor, right.cursor, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.discovered, right.discovered, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.index, right.index, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.lowlink, right.lowlink, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.parent, right.parent, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), StronglyConnectedComponents.Machine._nativeFormalVisit6)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.root, right.root, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.stack, right.stack, StronglyConnectedComponents.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.top, right.top, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-            try visitor.setting(left.`count`, right.`count`)
-            try visitor.setting(left.`offsets`, right.`offsets`)
-            try visitor.setting(left.`targets`, right.`targets`)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["nextRoot": .init(file: "StronglyConnectedComponents.swift", line: 139, column: 5, endLine: 147, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                "walk": .init(file: "StronglyConnectedComponents.swift", line: 152, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
-            var result: [Self] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = StronglyConnectedComponents(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`)
-                let _start = State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                let _value_pc_12: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }) {
-                    _ControlLocation.location0
-                }
-                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, _value_pc_12: _value_pc_12, configuration: configuration))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration)
-        }
-        public static func makeMachine(configuration: Configuration) throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(configuration: configuration, using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(configuration: Configuration, using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            return try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
-        }
-        public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
-            return try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Self],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
-                _to = _ControlLocation.location2
-            }
-                let candidate = Self(_value: _next, _value_pc_12: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors1(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
-                _to = _ControlLocation.location0
-            }
-                let candidate = Self(_value: _next, _value_pc_12: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors2(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-                }) { _next in
-
-                let candidate = Self(_value: _next, _value_pc_12: state._value_pc_12, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _authoredPosition(_ location: _ControlLocation) -> StronglyConnectedComponents.Position {
-            switch location {
-            case .location0:
-                return .`nextRoot`
-            case .location1:
-                return .`walk`
-            case .location2:
-                return .finished
-            }
-        }
-        private static func _authoredLocation(_ position: StronglyConnectedComponents.Position)
-            -> _ControlLocation {
-            switch position {
-            case .`nextRoot`:
-                return .location0
-            case .`walk`:
-                return .location1
-            case .finished:
-                return .location2
-
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "nextRoot" where call.arguments.count == 0:
-                return .nextRoot
-            case "walk" where call.arguments.count == 0:
-                return .walk
-            case "Terminating" where call.arguments.count == 0:
-                return .Terminating
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .nextRoot:
-                return FormalActionCall(name: "nextRoot", arguments: [])
-            case .walk:
-                return FormalActionCall(name: "walk", arguments: [])
-            case .Terminating:
-                return FormalActionCall(name: "Terminating", arguments: [])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
             case .nextRoot:
-                []
-            case .walk:
-                []
-            case .Terminating:
-                []
-            }
+            return FormalActionCall(name: "nextRoot", arguments: [])
+        case .walk:
+            return FormalActionCall(name: "walk", arguments: [])
+        case .Terminating:
+            return FormalActionCall(name: "Terminating", arguments: [])
         }
+    }
 
-
-        private func _visitOutcomes(for action: Action,
-                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .nextRoot:
-            return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
-            case .walk:
-                return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
-            case .Terminating:
-                return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _value) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, { next, reply in
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _value, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, visit)
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            self = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
-        /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
-        /// takes one at random.
-        ///
-        /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
-        /// `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
-        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
-        /// the first.
-        /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
-        ///
-        /// After an error the machine holds the state after its last completed step. No step is half applied.
-        @discardableResult
-        public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-            var _model = _value
-            var _at = self._value_pc_12
-            _value.index = []
-            _value.lowlink = []
-            _value.component = []
-            _value.parent = []
-            _value.cursor = []
-            _value.stack = []
-            defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-            var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
-            while true {
-                switch _at {
-                case .location0:
-            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
-            var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
-                _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location1:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
-                _turn = try SwiftTLA._authoredResult(_model.`walk`())
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location2:
-                    return steps
-                }
-                steps += 1
-            }
-        }
-        public typealias Output = Never
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            throw SwiftTLA.TransitionEffectError.invalidRequest
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard Self._isInput(action) else {
-                return false
-            }
-            return try actionCandidates().contains(action)
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            2
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: [])]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .nextRoot = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            case 2:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .walk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            default:
-                return []
-            }
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        @_documentation(visibility: internal)
-        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            self._value_pc_12 != _ControlLocation.location2
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
-        }
-        private static func _invariant0(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`indicesNumberTheDiscoveredStates`
-        }
-        private static func _invariant1(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`statesBeforeTheRootAreDiscovered`
-        }
-        private static func _invariant2(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`stackHoldsExactlyTheOpenStates`
-        }
-        private static func _invariant3(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`lowlinkNamesAStateOfTheSameComponent`
-        }
-        private static func _invariant4(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
-        }
-        fileprivate static func _readInvariant5(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`searchPathFollowsReadEdges`
-        }
-        private static func _invariant5(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant5(_model)
-        }
-        fileprivate static func _readInvariant6(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`readEdgesBoundTheLowlink`
-        }
-        private static func _invariant6(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant6(_model)
-        }
-        fileprivate static func _readInvariant7(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`componentsFinishInDepthFirstOrder`
-        }
-        private static func _invariant7(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant7(_model)
-        }
-        fileprivate static func _readInvariant8(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`discoveryFollowsRootAndEdgeOrder`
-        }
-        private static func _invariant8(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant8(_model)
-        }
-        fileprivate static func _readInvariant9(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`componentNumbersAreDense`
-        }
-        private static func _invariant9(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant9(_model)
-        }
-        fileprivate static func _readInvariant10(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedEdgesLeadToEarlierComponents`
-        }
-        private static func _invariant10(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant10(_model)
-        }
-        fileprivate static func _readInvariant11(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedComponentsAreStronglyConnected`
-        }
-        private static func _invariant11(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant11(_model)
-        }
-        fileprivate static func _readInvariant12(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunPutsEveryStateInAComponent`
-        }
-        private static func _invariant12(in state: Self, model _model: StronglyConnectedComponents,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant12(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .indicesNumberTheDiscoveredStates, .statesBeforeTheRootAreDiscovered, .stackHoldsExactlyTheOpenStates, .lowlinkNamesAStateOfTheSameComponent, .searchPathFollowsReadEdges, .readEdgesBoundTheLowlink, .componentsFinishInDepthFirstOrder, .discoveryFollowsRootAndEdgeOrder, .componentNumbersAreDense, .edgesLeaveAFinishedComponentOnlyForEarlierOnes, .finishedComponentsAreStronglyConnected, .finishedRunPutsEveryStateInAComponent]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
-            }
-            if SwiftTLA._nativeSetContains(checking, .indicesNumberTheDiscoveredStates), try !Self._invariant1(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .indicesNumberTheDiscoveredStates)
-            }
-            if SwiftTLA._nativeSetContains(checking, .statesBeforeTheRootAreDiscovered), try !Self._invariant2(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .statesBeforeTheRootAreDiscovered)
-            }
-            if SwiftTLA._nativeSetContains(checking, .stackHoldsExactlyTheOpenStates), try !Self._invariant3(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .stackHoldsExactlyTheOpenStates)
-            }
-            if SwiftTLA._nativeSetContains(checking, .lowlinkNamesAStateOfTheSameComponent), try !Self._invariant4(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .lowlinkNamesAStateOfTheSameComponent)
-            }
-            if SwiftTLA._nativeSetContains(checking, .searchPathFollowsReadEdges), try !Self._invariant5(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .searchPathFollowsReadEdges)
-            }
-            if SwiftTLA._nativeSetContains(checking, .readEdgesBoundTheLowlink), try !Self._invariant6(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .readEdgesBoundTheLowlink)
-            }
-            if SwiftTLA._nativeSetContains(checking, .componentsFinishInDepthFirstOrder), try !Self._invariant7(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .componentsFinishInDepthFirstOrder)
-            }
-            if SwiftTLA._nativeSetContains(checking, .discoveryFollowsRootAndEdgeOrder), try !Self._invariant8(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .discoveryFollowsRootAndEdgeOrder)
-            }
-            if SwiftTLA._nativeSetContains(checking, .componentNumbersAreDense), try !Self._invariant9(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .componentNumbersAreDense)
-            }
-            if SwiftTLA._nativeSetContains(checking, .edgesLeaveAFinishedComponentOnlyForEarlierOnes), try !Self._invariant10(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .edgesLeaveAFinishedComponentOnlyForEarlierOnes)
-            }
-            if SwiftTLA._nativeSetContains(checking, .finishedComponentsAreStronglyConnected), try !Self._invariant11(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .finishedComponentsAreStronglyConnected)
-            }
-            if SwiftTLA._nativeSetContains(checking, .finishedRunPutsEveryStateInAComponent), try !Self._invariant12(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .finishedRunPutsEveryStateInAComponent)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .nextRoot:
+            []
+        case .walk:
+            []
+        case .Terminating:
             []
         }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    }
+
+    private func _visitOutcomes(for action: Action,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        switch action {
+            case .nextRoot:
+        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        case .walk:
+            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+        case .Terminating:
+            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+                    try _visitOutcomes(for: action, { next, reply in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                reply: reply, branch: branch))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        try SwiftTLA._nativeFilter(actionCandidates()) {
+            try isEnabled($0)
+        }
+    }
+
+    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, visit)
+        }
+    }
+
+    private mutating func _applySelected(_ action: Action) throws {
+        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = next
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        try SwiftTLA._pickingChoices {
+            try _step(action)
+        }
+    }
+
+    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        try SwiftTLA._pickingChoices(using: &generator) {
+            try _step(action)
+        }
+    }
+
+    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+    /// is part of, and throws `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        try _applySelected(action)
+    }
+
+    /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
+    /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
+    /// takes one at random.
+    ///
+    /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
+    /// `maximumSteps` steps did not reach the end. Throws
+    /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+    /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+    /// the first.
+    /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
+    ///
+    /// After an error the machine holds the state after its last completed step. No step is half applied.
+    @discardableResult
+    public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+        var _model = self
+        var _at = self._value_pc_12
+        self.index = []
+        self.lowlink = []
+        self.component = []
+        self.parent = []
+        self.cursor = []
+        self.stack = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
+        }
+        var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
+        while true {
+            switch _at {
+            case .location0:
+        try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
+        var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
+            _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location1:
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
+                var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
+            _turn = try SwiftTLA._authoredResult(_model.`walk`())
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location2:
+                return steps
+            }
+            steps += 1
+        }
+    }
+
+    public typealias Output = Never
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        throw SwiftTLA.TransitionEffectError.invalidRequest
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard Self._isInput(action) else {
+            return false
+        }
+        return try actionCandidates().contains(action)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        2
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInputOutcomes(_ action: Action) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        var next = self
+        try next._step(action)
+        return [(machine: next, requests: [])]
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        switch number {
+        case 1:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .nextRoot = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        case 2:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .walk = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        default:
             return []
         }
-        private static func _temporal13(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            let _model = state._value
-            return _model.`terminates`
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
-            if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                    try Self._temporal13(in: state, nextState: nextState, configuration: configuration)
-                }
-            }
-            return result
-        }
+    }
 
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-            let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextRoot or walk", isStrong: false, matches: { action in
-                        if case .nextRoot = action {
-                            return true
-                        };
-                        if case .walk = action {
-                            return true
-                        };
-                        return false
-                    }, changes: nil)]
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            "validConfiguration"
-        }
-        private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = state._value
-            return _model.`validConfiguration`
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try Self._assumptionsHold(in: self, configuration: configuration)
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        }
-        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-        }
-        public typealias SystemModel = StronglyConnectedComponents
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            [:]
-        }
-        @_documentation(visibility: internal)
-        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
-            ("position", nil)
-        }
+    public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate)
-        }
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        self._value_pc_12 != _ControlLocation.location2
+    }
 
+    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
 
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            return try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
+    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        }
+    fileprivate static func _readInvariant0(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`cursorsStayInRange`
+    }
 
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
+    private static func _invariant0(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant0(_model)
+    }
+
+    fileprivate static func _readInvariant1(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`indicesNumberTheDiscoveredStates`
+    }
+
+    private static func _invariant1(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant1(_model)
+    }
+
+    fileprivate static func _readInvariant2(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`statesBeforeTheRootAreDiscovered`
+    }
+
+    private static func _invariant2(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant2(_model)
+    }
+
+    fileprivate static func _readInvariant3(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`stackHoldsExactlyTheOpenStates`
+    }
+
+    private static func _invariant3(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant3(_model)
+    }
+
+    fileprivate static func _readInvariant4(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`lowlinkNamesAStateOfTheSameComponent`
+    }
+
+    private static func _invariant4(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant4(_model)
+    }
+
+    fileprivate static func _readInvariant5(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`searchPathFollowsReadEdges`
+    }
+
+    private static func _invariant5(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant5(_model)
+    }
+
+    fileprivate static func _readInvariant6(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`readEdgesBoundTheLowlink`
+    }
+
+    private static func _invariant6(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant6(_model)
+    }
+
+    fileprivate static func _readInvariant7(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`componentsFinishInDepthFirstOrder`
+    }
+
+    private static func _invariant7(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant7(_model)
+    }
+
+    fileprivate static func _readInvariant8(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`discoveryFollowsRootAndEdgeOrder`
+    }
+
+    private static func _invariant8(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant8(_model)
+    }
+
+    fileprivate static func _readInvariant9(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`componentNumbersAreDense`
+    }
+
+    private static func _invariant9(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant9(_model)
+    }
+
+    fileprivate static func _readInvariant10(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`finishedEdgesLeadToEarlierComponents`
+    }
+
+    private static func _invariant10(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant10(_model)
+    }
+
+    fileprivate static func _readInvariant11(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`finishedComponentsAreStronglyConnected`
+    }
+
+    private static func _invariant11(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant11(_model)
+    }
+
+    fileprivate static func _readInvariant12(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`finishedRunPutsEveryStateInAComponent`
+    }
+
+    private static func _invariant12(in state: Self, model _model: StronglyConnectedComponents,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant12(_model)
+    }
+
+    public static var invariantProperties: [Property] {
+        [.cursorsStayInRange, .indicesNumberTheDiscoveredStates, .statesBeforeTheRootAreDiscovered, .stackHoldsExactlyTheOpenStates, .lowlinkNamesAStateOfTheSameComponent, .searchPathFollowsReadEdges, .readEdgesBoundTheLowlink, .componentsFinishInDepthFirstOrder, .discoveryFollowsRootAndEdgeOrder, .componentNumbersAreDense, .edgesLeaveAFinishedComponentOnlyForEarlierOnes, .finishedComponentsAreStronglyConnected, .finishedRunPutsEveryStateInAComponent]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+        var result: [Property] = []
+        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        @_documentation(visibility: internal)
-        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            2
+        if SwiftTLA._nativeSetContains(checking, .indicesNumberTheDiscoveredStates), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .indicesNumberTheDiscoveredStates)
         }
-        @_documentation(visibility: internal)
-        public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            switch number {
-            case 1:
-                return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
-            case 2:
-                return try _visitSystemTurn(of: .walk, for: selected, visit)
-            default:
-                return
-            }
+        if SwiftTLA._nativeSetContains(checking, .statesBeforeTheRootAreDiscovered), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .statesBeforeTheRootAreDiscovered)
         }
-        @_documentation(visibility: internal)
-        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = self._value_pc_12
-            switch number {
-            case 1:
-            guard case .location0 = _at else {
-                return false
-            }
-            var _model = _value
-            _value.index = []
-            _value.lowlink = []
-            _value.component = []
-            _value.parent = []
-            _value.cursor = []
-            _value.stack = []
-            defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = _value
-                _value.index = []
-            _value.lowlink = []
-            _value.component = []
-            _value.parent = []
-            _value.cursor = []
-            _value.stack = []
-                defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
+        if SwiftTLA._nativeSetContains(checking, .stackHoldsExactlyTheOpenStates), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .stackHoldsExactlyTheOpenStates)
+        }
+        if SwiftTLA._nativeSetContains(checking, .lowlinkNamesAStateOfTheSameComponent), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .lowlinkNamesAStateOfTheSameComponent)
+        }
+        if SwiftTLA._nativeSetContains(checking, .searchPathFollowsReadEdges), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .searchPathFollowsReadEdges)
+        }
+        if SwiftTLA._nativeSetContains(checking, .readEdgesBoundTheLowlink), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .readEdgesBoundTheLowlink)
+        }
+        if SwiftTLA._nativeSetContains(checking, .componentsFinishInDepthFirstOrder), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .componentsFinishInDepthFirstOrder)
+        }
+        if SwiftTLA._nativeSetContains(checking, .discoveryFollowsRootAndEdgeOrder), try !Self._invariant8(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .discoveryFollowsRootAndEdgeOrder)
+        }
+        if SwiftTLA._nativeSetContains(checking, .componentNumbersAreDense), try !Self._invariant9(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .componentNumbersAreDense)
+        }
+        if SwiftTLA._nativeSetContains(checking, .edgesLeaveAFinishedComponentOnlyForEarlierOnes), try !Self._invariant10(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .edgesLeaveAFinishedComponentOnlyForEarlierOnes)
+        }
+        if SwiftTLA._nativeSetContains(checking, .finishedComponentsAreStronglyConnected), try !Self._invariant11(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .finishedComponentsAreStronglyConnected)
+        }
+        if SwiftTLA._nativeSetContains(checking, .finishedRunPutsEveryStateInAComponent), try !Self._invariant12(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .finishedRunPutsEveryStateInAComponent)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        return []
+    }
+
+    private static func _temporal13(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        let _model = state
+        return _model.`terminates`
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+        if SwiftTLA._nativeSetContains(checking, .terminates) {
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
+                try Self._temporal13(in: state, nextState: nextState, configuration: configuration)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
-                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+        return result
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextRoot or walk", isStrong: false, matches: { action in
+                    if case .nextRoot = action {
+                        return true
+                    };
+                    if case .walk = action {
+                        return true
+                    };
                     return false
-                }
-                var _at = _ControlLocation.location1
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
+                }, changes: nil)]
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        "validConfiguration"
+    }
+
+    private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _model = state
+        return _model.`validConfiguration`
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._assumptionsHold(in: self, configuration: configuration)
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+        }
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+    }
+
+    public typealias SystemModel = StronglyConnectedComponents
+
+    public typealias SystemEffects = SwiftTLA.NoWiredEffects
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        [:]
+    }
+
+    @_documentation(visibility: internal)
+    public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+        ("position", nil)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        return try _formalCall(for: action)
+    }
+
+    /// The model's actions, as a model holding it names them.
+    @dynamicMemberLookup
+    public struct SystemActions: Sendable {
+        public init() {
+        }
+
+        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+            SwiftTLA.SystemNoAction()
+        }
+
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (self, [])
+    }
+
+    @_documentation(visibility: internal)
+    public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        2
+    }
+
+    @_documentation(visibility: internal)
+    public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        switch number {
+        case 1:
+            return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
+        case 2:
+            return try _visitSystemTurn(of: .walk, for: selected, visit)
+        default:
+            return
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        var _at = self._value_pc_12
+        switch number {
+        case 1:
+        guard case .location0 = _at else {
+            return false
+        }
+        var _model = self
+        self.index = []
+        self.lowlink = []
+        self.component = []
+        self.parent = []
+        self.cursor = []
+        self.stack = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
+        }
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        return true
+        case 2:
+            guard case .location1 = _at else {
+            return false
+        }
+            var _model = self
+            self.index = []
+        self.lowlink = []
+        self.component = []
+        self.parent = []
+        self.cursor = []
+        self.stack = []
+            defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
+        }
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        default:
+            return nil
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
+                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        switch number {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+            return false
+        }
+        var _at = _ControlLocation.location0
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
                 return false
             }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
-            }
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> StronglyConnectedComponents {
-            _value
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: StronglyConnectedComponents) throws -> Self {
-            Self(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            var _released = _loaded
-            _released.index = []
-            _released.lowlink = []
-            _released.component = []
-            _released.parent = []
-            _released.cursor = []
-            _released.stack = []
-            self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                         deliver: _deliver)
-        }
-
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            .init(1 ... 2)
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
-            } catch is SwiftTLA.Refusal {
+            var _at = _ControlLocation.location1
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+            }) else {
             return false
-            }
         }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: StronglyConnectedComponents) -> Self {
-            Self(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`))
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        default:
+            return nil
         }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
-        }
-        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
-        }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, StronglyConnectedComponents.Machine._nativeFormalVisit1)
-        }
-        private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextRoot"))
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .location0:
-                try out.literal(StronglyConnectedComponents.Machine._nativeFormalLiteral3)
-            case .location1:
-                try out.literal(StronglyConnectedComponents.Machine._nativeFormalLiteral4)
-            case .location2:
-                try out.literal(StronglyConnectedComponents.Machine._nativeFormalLiteral5)
-            }
-        }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> StronglyConnectedComponents) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _visitActionCandidates(model _model: StronglyConnectedComponents, _ visit: (Action) throws -> Void) throws {
-            do {
-                try visit(.nextRoot)
-            }
+    }
 
-            do {
-                try visit(.walk)
-            }
+    @_documentation(visibility: internal)
+    public func _systemModel() throws -> StronglyConnectedComponents {
+        self
+    }
 
-            do {
-                try visit(.Terminating)
-            }
+    @_documentation(visibility: internal)
+    public func _systemStored(_ _model: StronglyConnectedComponents) throws -> Self {
+        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
+    }
 
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _loaded = try _systemModel()
+        var _released = _loaded
+        _released.index = []
+        _released.lowlink = []
+        _released.component = []
+        _released.parent = []
+        _released.cursor = []
+        _released.stack = []
+        self = Self._heldMachine(_released)
+        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
+                Self._heldMachine($0)
+            },
+                                     deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 2)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        } catch is SwiftTLA.Refusal {
+        return false
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldMachine(_ _model: StronglyConnectedComponents) -> Self {
+        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, StronglyConnectedComponents._nativeFormalVisit1)
+    }
+
+    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextRoot"))
+
+    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
+
+    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+
+    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .location0:
+            try out.literal(StronglyConnectedComponents._nativeFormalLiteral3)
+        case .location1:
+            try out.literal(StronglyConnectedComponents._nativeFormalLiteral4)
+        case .location2:
+            try out.literal(StronglyConnectedComponents._nativeFormalLiteral5)
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> StronglyConnectedComponents) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: StronglyConnectedComponents, _ visit: (Action) throws -> Void) throws {
+        do {
+            try visit(.nextRoot)
+        }
+
+        do {
+            try visit(.walk)
+        }
+
+        do {
+            try visit(.Terminating)
+        }
+
     }
 
     public enum StepInput: Sendable {
@@ -1731,75 +1924,75 @@ package struct StronglyConnectedComponents {
         false
     }
 
-    public static var _checkerSubject: Machine.Type {
-        Machine.self
+    public static var _checkerSubject: Self.Type {
+        Self.self
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: StronglyConnectedComponents.Subject.Property
         fileprivate let _read: @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: StronglyConnectedComponents.Subject.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cursorsStayInRange`: Self {
             Self(.cursorsStayInRange, read: {
-                    Machine._readInvariant0($0)
+                    StronglyConnectedComponents._readInvariant0($0)
                 })
         }
         static var `indicesNumberTheDiscoveredStates`: Self {
             Self(.indicesNumberTheDiscoveredStates, read: {
-                    Machine._readInvariant1($0)
+                    StronglyConnectedComponents._readInvariant1($0)
                 })
         }
         static var `statesBeforeTheRootAreDiscovered`: Self {
             Self(.statesBeforeTheRootAreDiscovered, read: {
-                    Machine._readInvariant2($0)
+                    StronglyConnectedComponents._readInvariant2($0)
                 })
         }
         static var `stackHoldsExactlyTheOpenStates`: Self {
             Self(.stackHoldsExactlyTheOpenStates, read: {
-                    Machine._readInvariant3($0)
+                    StronglyConnectedComponents._readInvariant3($0)
                 })
         }
         static var `lowlinkNamesAStateOfTheSameComponent`: Self {
             Self(.lowlinkNamesAStateOfTheSameComponent, read: {
-                    Machine._readInvariant4($0)
+                    StronglyConnectedComponents._readInvariant4($0)
                 })
         }
         static var `searchPathFollowsReadEdges`: Self {
             Self(.searchPathFollowsReadEdges, read: {
-                    Machine._readInvariant5($0)
+                    StronglyConnectedComponents._readInvariant5($0)
                 })
         }
         static var `readEdgesBoundTheLowlink`: Self {
             Self(.readEdgesBoundTheLowlink, read: {
-                    Machine._readInvariant6($0)
+                    StronglyConnectedComponents._readInvariant6($0)
                 })
         }
         static var `componentsFinishInDepthFirstOrder`: Self {
             Self(.componentsFinishInDepthFirstOrder, read: {
-                    Machine._readInvariant7($0)
+                    StronglyConnectedComponents._readInvariant7($0)
                 })
         }
         static var `discoveryFollowsRootAndEdgeOrder`: Self {
             Self(.discoveryFollowsRootAndEdgeOrder, read: {
-                    Machine._readInvariant8($0)
+                    StronglyConnectedComponents._readInvariant8($0)
                 })
         }
         static var `componentNumbersAreDense`: Self {
             Self(.componentNumbersAreDense, read: {
-                    Machine._readInvariant9($0)
+                    StronglyConnectedComponents._readInvariant9($0)
                 })
         }
         static var `finishedEdgesLeadToEarlierComponents`: Self {
             Self(.edgesLeaveAFinishedComponentOnlyForEarlierOnes, read: {
-                    Machine._readInvariant10($0)
+                    StronglyConnectedComponents._readInvariant10($0)
                 })
         }
         static var `finishedComponentsAreStronglyConnected`: Self {
             Self(.finishedComponentsAreStronglyConnected, read: {
-                    Machine._readInvariant11($0)
+                    StronglyConnectedComponents._readInvariant11($0)
                 })
         }
     }
@@ -1810,80 +2003,94 @@ package struct StronglyConnectedComponents {
     }
 
     public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: StronglyConnectedComponents.Subject.Property
         fileprivate let _read: @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: StronglyConnectedComponents.Subject.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cursorsStayInRange`: Self {
             Self(.cursorsStayInRange, read: {
-                    Machine._readInvariant0($0)
+                    StronglyConnectedComponents._readInvariant0($0)
                 })
         }
         static var `indicesNumberTheDiscoveredStates`: Self {
             Self(.indicesNumberTheDiscoveredStates, read: {
-                    Machine._readInvariant1($0)
+                    StronglyConnectedComponents._readInvariant1($0)
                 })
         }
         static var `statesBeforeTheRootAreDiscovered`: Self {
             Self(.statesBeforeTheRootAreDiscovered, read: {
-                    Machine._readInvariant2($0)
+                    StronglyConnectedComponents._readInvariant2($0)
                 })
         }
         static var `stackHoldsExactlyTheOpenStates`: Self {
             Self(.stackHoldsExactlyTheOpenStates, read: {
-                    Machine._readInvariant3($0)
+                    StronglyConnectedComponents._readInvariant3($0)
                 })
         }
         static var `lowlinkNamesAStateOfTheSameComponent`: Self {
             Self(.lowlinkNamesAStateOfTheSameComponent, read: {
-                    Machine._readInvariant4($0)
+                    StronglyConnectedComponents._readInvariant4($0)
                 })
         }
         static var `searchPathFollowsReadEdges`: Self {
             Self(.searchPathFollowsReadEdges, read: {
-                    Machine._readInvariant5($0)
+                    StronglyConnectedComponents._readInvariant5($0)
                 })
         }
         static var `readEdgesBoundTheLowlink`: Self {
             Self(.readEdgesBoundTheLowlink, read: {
-                    Machine._readInvariant6($0)
+                    StronglyConnectedComponents._readInvariant6($0)
                 })
         }
         static var `componentsFinishInDepthFirstOrder`: Self {
             Self(.componentsFinishInDepthFirstOrder, read: {
-                    Machine._readInvariant7($0)
+                    StronglyConnectedComponents._readInvariant7($0)
                 })
         }
         static var `discoveryFollowsRootAndEdgeOrder`: Self {
             Self(.discoveryFollowsRootAndEdgeOrder, read: {
-                    Machine._readInvariant8($0)
+                    StronglyConnectedComponents._readInvariant8($0)
                 })
         }
         static var `componentNumbersAreDense`: Self {
             Self(.componentNumbersAreDense, read: {
-                    Machine._readInvariant9($0)
+                    StronglyConnectedComponents._readInvariant9($0)
                 })
         }
         static var `finishedEdgesLeadToEarlierComponents`: Self {
             Self(.edgesLeaveAFinishedComponentOnlyForEarlierOnes, read: {
-                    Machine._readInvariant10($0)
+                    StronglyConnectedComponents._readInvariant10($0)
                 })
         }
         static var `finishedComponentsAreStronglyConnected`: Self {
             Self(.finishedComponentsAreStronglyConnected, read: {
-                    Machine._readInvariant11($0)
+                    StronglyConnectedComponents._readInvariant11($0)
                 })
         }
         static var `finishedRunPutsEveryStateInAComponent`: Self {
             Self(.finishedRunPutsEveryStateInAComponent, read: {
-                    Machine._readInvariant12($0)
+                    StronglyConnectedComponents._readInvariant12($0)
                 })
         }
     }
 
-    public typealias _Input = Machine.Action
+    public struct CheckedInvariant: Sendable {
+        fileprivate let _property: StronglyConnectedComponents.Subject.Property
+        fileprivate let _read: @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: StronglyConnectedComponents.Subject.Property, read: @escaping @Sendable (StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `finishedRunPutsEveryStateInAComponent`: Self {
+            Self(.finishedRunPutsEveryStateInAComponent, read: {
+                    StronglyConnectedComponents._readInvariant12($0)
+                })
+        }
+    }
+
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
@@ -1903,11 +2110,11 @@ package struct StronglyConnectedComponents {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
@@ -1931,7 +2138,7 @@ package struct StronglyConnectedComponents {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1939,13 +2146,7 @@ package struct StronglyConnectedComponents {
     }
 
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
+        Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
@@ -1953,7 +2154,7 @@ package struct StronglyConnectedComponents {
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
@@ -1961,14 +2162,14 @@ package struct StronglyConnectedComponents {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
     }
 
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
             .nextRoot
@@ -1990,9 +2191,6 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
 
     }
@@ -2012,7 +2210,7 @@ package struct StronglyConnectedComponents {
                 })]
     }
 
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
 
@@ -2022,7 +2220,7 @@ package struct StronglyConnectedComponents {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int) {
+    package init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int) {
         self.count = count
         self.offsets = offsets
         self.targets = targets
@@ -2076,14 +2274,32 @@ package struct StronglyConnectedComponents {
         0
     }
 
+    private init(_swiftTLAFields _: (), index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int, configuration: Configuration) {
+        self.index = index
+        self.lowlink = lowlink
+        self.component = component
+        self.parent = parent
+        self.cursor = cursor
+        self.stack = stack
+        self._swiftTLAState_top = top
+        self._swiftTLAState_discovered = discovered
+        self._swiftTLAState_components = components
+        self._swiftTLAState_root = root
+        self._swiftTLAState_current = current
+        self._swiftTLAState_candidate = candidate
+        self.count = configuration.count
+        self.offsets = configuration.offsets
+        self.targets = configuration.targets
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], component _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], cursor _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], top _field9: @escaping (_Source) throws -> Int, discovered _field10: @escaping (_Source) throws -> Int, components _field11: @escaping (_Source) throws -> Int, root _field12: @escaping (_Source) throws -> Int, current _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int,
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], component _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], cursor _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], top _field9: @escaping (_Source) throws -> Int, discovered _field10: @escaping (_Source) throws -> Int, components _field11: @escaping (_Source) throws -> Int, root _field12: @escaping (_Source) throws -> Int, current _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()))
-        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(index: _field3(_snapshot), lowlink: _field4(_snapshot), component: _field5(_snapshot), parent: _field6(_snapshot), cursor: _field7(_snapshot), stack: _field8(_snapshot), top: _field9(_snapshot), discovered: _field10(_snapshot), components: _field11(_snapshot), root: _field12(_snapshot), current: _field13(_snapshot), candidate: _field14(_snapshot))
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), index: _field3(_snapshot), lowlink: _field4(_snapshot), component: _field5(_snapshot), parent: _field6(_snapshot), cursor: _field7(_snapshot), stack: _field8(_snapshot), top: _field9(_snapshot), discovered: _field10(_snapshot), components: _field11(_snapshot), root: _field12(_snapshot), current: _field13(_snapshot), candidate: _field14(_snapshot), configuration: _configuration)
+            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -2095,7 +2311,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("7975ad6407ab27ed519e47539dbe530f4a5c5193b7bc4ced04a12f96b8b0d7b2", _build, [])
+        return ("48905ec5f74faff6c9045d905bc01d68c9198a235bffff80edde4ebe3913bce9", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2122,36 +2338,13 @@ extension StronglyConnectedComponents.Configuration {
 extension StronglyConnectedComponents.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension StronglyConnectedComponents: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension StronglyConnectedComponents {
-    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`index` = _swiftTLAState.`index`
-        self.`lowlink` = _swiftTLAState.`lowlink`
-        self.`component` = _swiftTLAState.`component`
-        self.`parent` = _swiftTLAState.`parent`
-        self.`cursor` = _swiftTLAState.`cursor`
-        self.`stack` = _swiftTLAState.`stack`
-        self.`_swiftTLAState_top` = _swiftTLAState.`top`
-        self.`_swiftTLAState_discovered` = _swiftTLAState.`discovered`
-        self.`_swiftTLAState_components` = _swiftTLAState.`components`
-        self.`_swiftTLAState_root` = _swiftTLAState.`root`
-        self.`_swiftTLAState_current` = _swiftTLAState.`current`
-        self.`_swiftTLAState_candidate` = _swiftTLAState.`candidate`
-        self.`count` = _swiftTLAConfiguration.`count`
-        self.`offsets` = _swiftTLAConfiguration.`offsets`
-        self.`targets` = _swiftTLAConfiguration.`targets`
-        if let _swiftTLALoadedPosition {
-            self._swiftTLAPosition = _swiftTLALoadedPosition
-        }
-    }
+extension StronglyConnectedComponents: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension StronglyConnectedComponents: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension StronglyConnectedComponents: SwiftTLA.Model {
 }
 
 extension StronglyConnectedComponents: SwiftTLA._AuthoredStepAssertions {

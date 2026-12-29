@@ -428,82 +428,6 @@ package struct ReplayControl {
 
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    package struct State : SwiftTLA._AuthoredModelState {
-        package var phase: Phase
-        package var verdict: Verdict
-        package var step: Int
-        package var dispatched: Int
-        package var matched: Int
-        package var shapesAccepted: Int
-        package var branchesAccepted: Int
-        package var configurationsAccepted: Int
-        package var observedAction: Bool
-        package var observedBranchEvidence: Bool
-        package var observedBranchMatch: Bool
-        package var observedDispatch: Bool
-        package var observedConfiguration: Bool
-        package var observedSnapshot: Bool
-        public init(phase: Phase = .shape, verdict: Verdict = .pending, step: Int = 0, dispatched: Int = 0, matched: Int = 0, shapesAccepted: Int = 0, branchesAccepted: Int = 0, configurationsAccepted: Int = 0, observedAction: Bool = false, observedBranchEvidence: Bool = false, observedBranchMatch: Bool = false, observedDispatch: Bool = false, observedConfiguration: Bool = false, observedSnapshot: Bool = false) {
-            self.phase = phase
-            self.verdict = verdict
-            self.step = step
-            self.dispatched = dispatched
-            self.matched = matched
-            self.shapesAccepted = shapesAccepted
-            self.branchesAccepted = branchesAccepted
-            self.configurationsAccepted = configurationsAccepted
-            self.observedAction = observedAction
-            self.observedBranchEvidence = observedBranchEvidence
-            self.observedBranchMatch = observedBranchMatch
-            self.observedDispatch = observedDispatch
-            self.observedConfiguration = observedConfiguration
-            self.observedSnapshot = observedSnapshot
-        }
-        public typealias Effects = Never
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict"), \State.step: .init(swiftName: "step", formalName: "step"), \State.dispatched: .init(swiftName: "dispatched", formalName: "dispatched"), \State.matched: .init(swiftName: "matched", formalName: "matched"), \State.shapesAccepted: .init(swiftName: "shapesAccepted", formalName: "shapesAccepted"), \State.branchesAccepted: .init(swiftName: "branchesAccepted", formalName: "branchesAccepted"), \State.configurationsAccepted: .init(swiftName: "configurationsAccepted", formalName: "configurationsAccepted"), \State.observedAction: .init(swiftName: "observedAction", formalName: "observedAction"), \State.observedBranchEvidence: .init(swiftName: "observedBranchEvidence", formalName: "observedBranchEvidence"), \State.observedBranchMatch: .init(swiftName: "observedBranchMatch", formalName: "observedBranchMatch"), \State.observedDispatch: .init(swiftName: "observedDispatch", formalName: "observedDispatch"), \State.observedConfiguration: .init(swiftName: "observedConfiguration", formalName: "observedConfiguration"), \State.observedSnapshot: .init(swiftName: "observedSnapshot", formalName: "observedSnapshot")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.verdict: "verdict", \State.step: "step", \State.dispatched: "dispatched", \State.matched: "matched", \State.shapesAccepted: "shapesAccepted", \State.branchesAccepted: "branchesAccepted", \State.configurationsAccepted: "configurationsAccepted", \State.observedAction: "observedAction", \State.observedBranchEvidence: "observedBranchEvidence", \State.observedBranchMatch: "observedBranchMatch", \State.observedDispatch: "observedDispatch", \State.observedConfiguration: "observedConfiguration", \State.observedSnapshot: "observedSnapshot"]
-        }
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = ReplayControl(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = ReplayControl(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant7(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant8(_value) {
-                _all = false
-            }
-            return _all
-        }
-    }
-
     package struct Configuration {
         package let traceCount: Int
 
@@ -516,15 +440,15 @@ package struct ReplayControl {
          }
 
         public static var modelCompilationIdentity: String? {
-            ReplayControl.Machine._configurationIdentity
+            ReplayControl._configurationIdentity
         }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            ReplayControl.Machine._configurationFields
+            ReplayControl._configurationFields
         }
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-            try ReplayControl.Machine._projectConfiguration(self)
+            try ReplayControl._projectConfiguration(self)
         }
     }
 
@@ -555,1220 +479,1460 @@ package struct ReplayControl {
         }
     }
 
-    public struct Machine: Hashable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = ReplayControl.State
-        public typealias Action = ReplayControl.Action
-        public typealias Configuration = ReplayControl.Configuration
-        fileprivate static var _configurationIdentity: String {
-            "19b7692b5b5b2be49b230a15c4c5beb0cd8ec506762fcfda330055b46795e149"
-        }
-        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-            [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount")]
-        }
-        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceCount")!, value: SwiftTLA._nativeFormalInt(input.`traceCount`))])
-        }
-        public let configuration: Configuration
-        public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
-            configuration._nativeReportFields
-        }
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case cursorCountsMatchedPrefix
-            case dispatchFollowsPrecedingMatches
-            case arrivalChecksFollowDispatch
-            case acceptedChecksFollowTraceOrder
-            case failureReasonsMatchObservations
-            case approvalsRequireMatchingObservations
-            case successMatchesWholeTrace
-            case branchFailurePrecedesDispatch
-            case doneHasVerdict
-            case terminates
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorCountsMatchedPrefix: "cursorCountsMatchedPrefix",
-                .dispatchFollowsPrecedingMatches: "dispatchFollowsPrecedingMatches",
-                .arrivalChecksFollowDispatch: "arrivalChecksFollowDispatch",
-                .acceptedChecksFollowTraceOrder: "acceptedChecksFollowTraceOrder",
-                .failureReasonsMatchObservations: "failureReasonsMatchObservations",
-                .approvalsRequireMatchingObservations: "approvalsRequireMatchingObservations",
-                .successMatchesWholeTrace: "successMatchesWholeTrace",
-                .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
-                .doneHasVerdict: "doneHasVerdict",
-                .terminates: "terminates"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorCountsMatchedPrefix: "cursorCountsMatchedPrefix",
-                .dispatchFollowsPrecedingMatches: "dispatchFollowsPrecedingMatches",
-                .arrivalChecksFollowDispatch: "arrivalChecksFollowDispatch",
-                .acceptedChecksFollowTraceOrder: "acceptedChecksFollowTraceOrder",
-                .failureReasonsMatchObservations: "failureReasonsMatchObservations",
-                .approvalsRequireMatchingObservations: "approvalsRequireMatchingObservations",
-                .successMatchesWholeTrace: "successMatchesWholeTrace",
-                .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
-                .doneHasVerdict: "doneHasVerdict",
-                .terminates: "terminates"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorCountsMatchedPrefix: "cursorCountsMatchedPrefix",
-                .dispatchFollowsPrecedingMatches: "dispatchFollowsPrecedingMatches",
-                .arrivalChecksFollowDispatch: "arrivalChecksFollowDispatch",
-                .acceptedChecksFollowTraceOrder: "acceptedChecksFollowTraceOrder",
-                .failureReasonsMatchObservations: "failureReasonsMatchObservations",
-                .approvalsRequireMatchingObservations: "approvalsRequireMatchingObservations",
-                .successMatchesWholeTrace: "successMatchesWholeTrace",
-                .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
-                .doneHasVerdict: "doneHasVerdict",
-                .terminates: "terminates"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("shape"), SwiftTLA.TLAValue.string("branch"), SwiftTLA.TLAValue.string("dispatch"), SwiftTLA.TLAValue.string("configuration"), SwiftTLA.TLAValue.string("snapshot"), SwiftTLA.TLAValue.string("done")],
-            fixed: [0, 1, 2, 3, 4, 5],
-            claims: [.acceptedChecksFollowTraceOrder: [0, 2, 3, 4, 5], .approvalsRequireMatchingObservations: [0], .arrivalChecksFollowDispatch: [3, 4], .branchFailurePrecedesDispatch: [], .cursorCountsMatchedPrefix: [], .dispatchFollowsPrecedingMatches: [2], .doneHasVerdict: [5], .failureReasonsMatchObservations: [], .successMatchesWholeTrace: [], .terminates: [5]],
-            choosesAmong: false, isSymmetric: true,
-            settings: []),
-                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("succeeded"), SwiftTLA.TLAValue.string("malformed"), SwiftTLA.TLAValue.string("branchMismatch"), SwiftTLA.TLAValue.string("dispatchFailure"), SwiftTLA.TLAValue.string("configurationMismatch"), SwiftTLA.TLAValue.string("snapshotMismatch")],
-                        fixed: [0, 1, 2, 3, 4, 5, 6],
-                        claims: [.acceptedChecksFollowTraceOrder: [1, 2, 3, 5, 6], .approvalsRequireMatchingObservations: [1, 2], .arrivalChecksFollowDispatch: [], .branchFailurePrecedesDispatch: [3, 4], .cursorCountsMatchedPrefix: [1], .dispatchFollowsPrecedingMatches: [], .doneHasVerdict: [0], .failureReasonsMatchObservations: [2, 3, 4, 5, 6], .successMatchesWholeTrace: [1], .terminates: []],
-                        choosesAmong: false, isSymmetric: true,
-                        settings: [])], texts: ["answerBranch", "answerConfiguration", "answerDispatch", "answerShape", "answerSnapshot", "branch", "branchMismatch", "configuration", "configurationMismatch", "dispatch", "dispatchFailure", "done", "malformed", "pending", "shape", "snapshot", "snapshotMismatch", "succeeded"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorCountsMatchedPrefix: .init(file: "ReplayControl.swift", line: 137, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .dispatchFollowsPrecedingMatches: .init(file: "ReplayControl.swift", line: 142, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .arrivalChecksFollowDispatch: .init(file: "ReplayControl.swift", line: 147, column: 5, endLine: 149, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .acceptedChecksFollowTraceOrder: .init(file: "ReplayControl.swift", line: 151, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .failureReasonsMatchObservations: .init(file: "ReplayControl.swift", line: 165, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .approvalsRequireMatchingObservations: .init(file: "ReplayControl.swift", line: 173, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .successMatchesWholeTrace: .init(file: "ReplayControl.swift", line: 184, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .branchFailurePrecedesDispatch: .init(file: "ReplayControl.swift", line: 188, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                .doneHasVerdict: .init(file: "ReplayControl.swift", line: 192, column: 5, endLine: 192, endColumn: 86, fileID: "SwiftTLA/ReplayControl.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "ReplayControl"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "19b7692b5b5b2be49b230a15c4c5beb0cd8ec506762fcfda330055b46795e149"
-        }
-        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
-
-            return try Self.initialMachines(configuration: configuration)
-        }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ReplayControl.Machine._nativeFormalValue0(state.phase)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try ReplayControl.Machine._nativeFormalValue1(state.verdict)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "step")!, value: SwiftTLA._nativeFormalInt(state.step)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "dispatched")!, value: SwiftTLA._nativeFormalInt(state.dispatched)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "matched")!, value: SwiftTLA._nativeFormalInt(state.matched)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shapesAccepted")!, value: SwiftTLA._nativeFormalInt(state.shapesAccepted)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "branchesAccepted")!, value: SwiftTLA._nativeFormalInt(state.branchesAccepted)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "configurationsAccepted")!, value: SwiftTLA._nativeFormalInt(state.configurationsAccepted)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedAction")!, value: SwiftTLA.TLAValue.bool(state.observedAction)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchEvidence")!, value: SwiftTLA.TLAValue.bool(state.observedBranchEvidence)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchMatch")!, value: SwiftTLA.TLAValue.bool(state.observedBranchMatch)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedDispatch")!, value: SwiftTLA.TLAValue.bool(state.observedDispatch)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, value: SwiftTLA.TLAValue.bool(state.observedConfiguration)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!, value: SwiftTLA.TLAValue.bool(state.observedSnapshot))])
-        }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
-        }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
-            try Self.makeMachine(state, configuration: configuration)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
-            }
-        }
-        private var _value: ReplayControl
-
-
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, configuration: configuration)._value
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, configuration: configuration)._value
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant7(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant8(_value) {
-                _all = false
-            }
-            return _all
-        }
-        private init(_value: ReplayControl, configuration: Configuration) {
-            self._value = _value
-            self.configuration = configuration
-
-
-        }
-        private init(state: State, configuration: Configuration) {
-            self.init(_value: ReplayControl(_swiftTLALoading: state, configuration: configuration), configuration: configuration)
-        }
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            guard lhs.state == rhs.state else {
-                return false
-            }
-            return true
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
-            hasher.combine(self.state)
-        }
-        @_documentation(visibility: internal)
-        public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(state: state, configuration: configuration)
-        }
-        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
-        }
-        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try configuration.formalParameters()
-        }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            configuration == other.configuration
-        }
-        public var state: State {
-            State(phase: _value.phase, verdict: _value.verdict, step: _value.step, dispatched: _value.dispatched, matched: _value.matched, shapesAccepted: _value.shapesAccepted, branchesAccepted: _value.branchesAccepted, configurationsAccepted: _value.configurationsAccepted, observedAction: _value.observedAction, observedBranchEvidence: _value.observedBranchEvidence, observedBranchMatch: _value.observedBranchMatch, observedDispatch: _value.observedDispatch, observedConfiguration: _value.observedConfiguration, observedSnapshot: _value.observedSnapshot)
-        }
-        public var snapshot: Self {
-            self
-        }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, SwiftTLA._nativeFormalProjectionToken(validating: "step")!, SwiftTLA._nativeFormalProjectionToken(validating: "dispatched")!, SwiftTLA._nativeFormalProjectionToken(validating: "matched")!, SwiftTLA._nativeFormalProjectionToken(validating: "shapesAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "branchesAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "configurationsAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedAction")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchEvidence")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchMatch")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedDispatch")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!]
-        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
-        }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.branchesAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.configurationsAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.dispatched, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.matched, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.observedAction, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.observedBranchEvidence, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.observedBranchMatch, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.observedConfiguration, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.observedDispatch, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.observedSnapshot, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ReplayControl.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.shapesAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.step, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.verdict, ReplayControl.Machine._nativeFormalVisit18)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ReplayControl, _ right: ReplayControl, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.branchesAccepted, right.branchesAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.configurationsAccepted, right.configurationsAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.dispatched, right.dispatched, ReplayControl.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.matched, right.matched, ReplayControl.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.observedAction, right.observedAction, ReplayControl.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.observedBranchEvidence, right.observedBranchEvidence, ReplayControl.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.observedBranchMatch, right.observedBranchMatch, ReplayControl.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.observedConfiguration, right.observedConfiguration, ReplayControl.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.observedDispatch, right.observedDispatch, ReplayControl.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.observedSnapshot, right.observedSnapshot, ReplayControl.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ReplayControl.Machine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.shapesAccepted, right.shapesAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.step, right.step, ReplayControl.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.verdict, right.verdict, ReplayControl.Machine._nativeFormalVisit18)
-            try visitor.setting(left.`traceCount`, right.`traceCount`)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["answerBranch": .init(file: "ReplayControl.swift", line: 82, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                "answerConfiguration": .init(file: "ReplayControl.swift", line: 107, column: 5, endLine: 117, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                "answerDispatch": .init(file: "ReplayControl.swift", line: 95, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                "answerShape": .init(file: "ReplayControl.swift", line: 70, column: 5, endLine: 80, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
-                "answerSnapshot": .init(file: "ReplayControl.swift", line: 119, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
-            var result: [Self] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = ReplayControl(traceCount: configuration.`traceCount`)
-                let _start = State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, configuration: configuration))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration)
-        }
-        public static func makeMachine(configuration: Configuration) throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(configuration: configuration, using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(configuration: Configuration, using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            return try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
-        }
-        public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
-            return try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Self],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-        }
-        @_documentation(visibility: internal)
-        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
-            guard _saved.entries.count == 14 else {
-                return nil
-            }
-            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Phase.self) else {
-                return nil
-            }
-            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Verdict.self) else {
-                return nil
-            }
-            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
-                return nil
-            }
-            guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
-                return nil
-            }
-            return try Self.makeMachine(State(phase: _decoded0, verdict: _decoded1, step: _decoded2, dispatched: _decoded3, matched: _decoded4, shapesAccepted: _decoded5, branchesAccepted: _decoded6, configurationsAccepted: _decoded7, observedAction: _decoded8, observedBranchEvidence: _decoded9, observedBranchMatch: _decoded10, observedDispatch: _decoded11, observedConfiguration: _decoded12, observedSnapshot: _decoded13), configuration: configuration)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Self, _hasAction_1: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerShape`(hasAction: _hasAction_1))
-                }) { _next in
-
-                let candidate = Self(_value: _next, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors1(from state: Self, _hasEvidence_7: SwiftTLA.TLAValue.BooleanLiteralType, _matchesArm_8: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerBranch`(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
-                }) { _next in
-
-                let candidate = Self(_value: _next, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors2(from state: Self, _succeeded_15: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerDispatch`(succeeded: _succeeded_15))
-                }) { _next in
-
-                let candidate = Self(_value: _next, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors3(from state: Self, _matches_21: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerConfiguration`(matches: _matches_21))
-                }) { _next in
-
-                let candidate = Self(_value: _next, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors4(from state: Self, _matches_27: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerSnapshot`(matches: _matches_27))
-                }) { _next in
-
-                let candidate = Self(_value: _next, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "answerShape" where call.arguments.count == 1:
-                return .answerShape(hasAction: try call._recordedArgument(0))
-            case "answerBranch" where call.arguments.count == 2:
-                return .answerBranch(hasEvidence: try call._recordedArgument(0), matchesArm: try call._recordedArgument(1))
-            case "answerDispatch" where call.arguments.count == 1:
-                return .answerDispatch(succeeded: try call._recordedArgument(0))
-            case "answerConfiguration" where call.arguments.count == 1:
-                return .answerConfiguration(matches: try call._recordedArgument(0))
-            case "answerSnapshot" where call.arguments.count == 1:
-                return .answerSnapshot(matches: try call._recordedArgument(0))
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .answerShape(hasAction: let _hasAction_1):
-                return FormalActionCall(name: "answerShape", arguments: [SwiftTLA.TLAValue.bool(_hasAction_1)])
-            case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
-                return FormalActionCall(name: "answerBranch", arguments: [SwiftTLA.TLAValue.bool(_hasEvidence_7), SwiftTLA.TLAValue.bool(_matchesArm_8)])
-            case .answerDispatch(succeeded: let _succeeded_15):
-                return FormalActionCall(name: "answerDispatch", arguments: [SwiftTLA.TLAValue.bool(_succeeded_15)])
-            case .answerConfiguration(matches: let _matches_21):
-                return FormalActionCall(name: "answerConfiguration", arguments: [SwiftTLA.TLAValue.bool(_matches_21)])
-            case .answerSnapshot(matches: let _matches_27):
-                return FormalActionCall(name: "answerSnapshot", arguments: [SwiftTLA.TLAValue.bool(_matches_27)])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
-            case .answerShape:
-                ["hasAction"]
-            case .answerBranch:
-                ["hasEvidence", "matchesArm"]
-            case .answerDispatch:
-                ["succeeded"]
-            case .answerConfiguration:
-                ["matches"]
-            case .answerSnapshot:
-                ["matches"]
-            }
-        }
-
-
-        private func _visitOutcomes(for action: Action,
-                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard Self._admits(action, on: _value) else {
-                return
-            }
-                    switch action {
-                case .answerShape(hasAction: let _hasAction_1):
-            return try Self._visitSuccessors0(from: self, _hasAction_1: _hasAction_1, configuration: configuration, visit)
-            case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
-                return try Self._visitSuccessors1(from: self, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, visit)
-            case .answerDispatch(succeeded: let _succeeded_15):
-                return try Self._visitSuccessors2(from: self, _succeeded_15: _succeeded_15, configuration: configuration, visit)
-            case .answerConfiguration(matches: let _matches_21):
-                return try Self._visitSuccessors3(from: self, _matches_21: _matches_21, configuration: configuration, visit)
-            case .answerSnapshot(matches: let _matches_27):
-                return try Self._visitSuccessors4(from: self, _matches_27: _matches_27, configuration: configuration, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _value) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, { next, reply in
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _value, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, visit)
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            self = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        public typealias Output = Never
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            throw SwiftTLA.TransitionEffectError.invalidRequest
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: [])]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-
-            default:
-                return []
-            }
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorCountsMatchedPrefix`
-        }
-        private static func _invariant0(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`dispatchFollowsPrecedingMatches`
-        }
-        private static func _invariant1(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`arrivalChecksFollowDispatch`
-        }
-        private static func _invariant2(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`acceptedChecksFollowTraceOrder`
-        }
-        private static func _invariant3(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failureReasonsMatchObservations`
-        }
-        private static func _invariant4(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
-        }
-        fileprivate static func _readInvariant5(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`approvalsRequireMatchingObservations`
-        }
-        private static func _invariant5(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant5(_model)
-        }
-        fileprivate static func _readInvariant6(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`successMatchesWholeTrace`
-        }
-        private static func _invariant6(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant6(_model)
-        }
-        fileprivate static func _readInvariant7(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`branchFailurePrecedesDispatch`
-        }
-        private static func _invariant7(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant7(_model)
-        }
-        fileprivate static func _readInvariant8(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`doneHasVerdict`
-        }
-        private static func _invariant8(in state: Self, model _model: ReplayControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant8(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.cursorCountsMatchedPrefix, .dispatchFollowsPrecedingMatches, .arrivalChecksFollowDispatch, .acceptedChecksFollowTraceOrder, .failureReasonsMatchObservations, .approvalsRequireMatchingObservations, .successMatchesWholeTrace, .branchFailurePrecedesDispatch, .doneHasVerdict]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .cursorCountsMatchedPrefix), try !Self._invariant0(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cursorCountsMatchedPrefix)
-            }
-            if SwiftTLA._nativeSetContains(checking, .dispatchFollowsPrecedingMatches), try !Self._invariant1(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .dispatchFollowsPrecedingMatches)
-            }
-            if SwiftTLA._nativeSetContains(checking, .arrivalChecksFollowDispatch), try !Self._invariant2(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .arrivalChecksFollowDispatch)
-            }
-            if SwiftTLA._nativeSetContains(checking, .acceptedChecksFollowTraceOrder), try !Self._invariant3(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .acceptedChecksFollowTraceOrder)
-            }
-            if SwiftTLA._nativeSetContains(checking, .failureReasonsMatchObservations), try !Self._invariant4(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .failureReasonsMatchObservations)
-            }
-            if SwiftTLA._nativeSetContains(checking, .approvalsRequireMatchingObservations), try !Self._invariant5(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .approvalsRequireMatchingObservations)
-            }
-            if SwiftTLA._nativeSetContains(checking, .successMatchesWholeTrace), try !Self._invariant6(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .successMatchesWholeTrace)
-            }
-            if SwiftTLA._nativeSetContains(checking, .branchFailurePrecedesDispatch), try !Self._invariant7(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .branchFailurePrecedesDispatch)
-            }
-            if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), try !Self._invariant8(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .doneHasVerdict)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
-            []
-        }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
-            return []
-        }
-        private static func _temporal9(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            let _model = state._value
-            return _model.`terminates`
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
-            if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                    try Self._temporal9(in: state, nextState: nextState, configuration: configuration)
-                }
-            }
-            return result
-        }
-
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-            let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
-                    }, changes: nil)]
-
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            "validTraceCount"
-        }
-        private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = state._value
-            return _model.`validTraceCount`
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try Self._assumptionsHold(in: self, configuration: configuration)
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
-
-        }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-            case location3 = 3
-            case location4 = 4
-        }
-        public typealias SystemModel = ReplayControl
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["answerBranch": "answerBranch", "answerConfiguration": "answerConfiguration", "answerDispatch": "answerDispatch", "answerShape": "answerShape", "answerSnapshot": "answerSnapshot"]
-        }
-
-
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)
-        }
-
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 14 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _value.phase) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _value.verdict) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _value.step) else {
-                return nil
-            }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _value.dispatched) else {
-                return nil
-            }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _value.matched) else {
-                return nil
-            }
-            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _value.shapesAccepted) else {
-                return nil
-            }
-            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _value.branchesAccepted) else {
-                return nil
-            }
-            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _value.configurationsAccepted) else {
-                return nil
-            }
-            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _value.observedAction) else {
-                return nil
-            }
-            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _value.observedBranchEvidence) else {
-                return nil
-            }
-            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _value.observedBranchMatch) else {
-                return nil
-            }
-            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _value.observedDispatch) else {
-                return nil
-            }
-            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _value.observedConfiguration) else {
-                return nil
-            }
-            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _value.observedSnapshot) else {
-                return nil
-            }
-            let _result = Self(state: State(phase: _field0, verdict: _field1, step: _field2, dispatched: _field3, matched: _field4, shapesAccepted: _field5, branchesAccepted: _field6, configurationsAccepted: _field7, observedAction: _field8, observedBranchEvidence: _field9, observedBranchMatch: _field10, observedDispatch: _field11, observedConfiguration: _field12, observedSnapshot: _field13), configuration: configuration)
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var answerShape: _SystemCall_answerShape<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .answerShape = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var answerBranch: _SystemCall_answerBranch<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .answerBranch = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var answerDispatch: _SystemCall_answerDispatch<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .answerDispatch = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var answerConfiguration: _SystemCall_answerConfiguration<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .answerConfiguration = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var answerSnapshot: _SystemCall_answerSnapshot<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .answerSnapshot = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-            public static var answerShape: Self {
-                Self()
-            }
-            public static var answerBranch: Self {
-                Self()
-            }
-            public static var answerDispatch: Self {
-                Self()
-            }
-            public static var answerConfiguration: Self {
-                Self()
-            }
-            public static var answerSnapshot: Self {
-                Self()
-            }
-        }
-        /// `answerShape` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_answerShape<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(hasAction _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.answerShape(hasAction: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerShape<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `answerBranch` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_answerBranch<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(hasEvidence _a0: SwiftTLA.TLAValue.BooleanLiteralType, matchesArm _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.answerBranch(hasEvidence: _a0, matchesArm: _a1))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerBranch<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `answerDispatch` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_answerDispatch<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(succeeded _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.answerDispatch(succeeded: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerDispatch<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `answerConfiguration` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_answerConfiguration<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(matches _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.answerConfiguration(matches: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerConfiguration<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `answerSnapshot` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_answerSnapshot<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(matches _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.answerSnapshot(matches: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerSnapshot<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-
-
-
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> ReplayControl {
-            _value
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: ReplayControl) throws -> Self {
-            Self(_value: _model, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                     deliver: _deliver)
-        }
-
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ReplayControl,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: ReplayControl) -> Self {
-            Self(_value: _model, configuration: Configuration(traceCount: _model.`traceCount`))
-        }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout ReplayControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || Self._admits(_input, on: _model) else {
-                return false
-            }
-            guard let _request = ReplayControl._stepInput(_input) else {
-                return false
-            }
-            return SwiftTLA._stepInPlace {
-                _ = try _model._performStep(_request)
-                return true
-            } == true
-        }
-        private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`branch`:
-                    return SwiftTLA._nativeFormalString("branch")
-                case .`configuration`:
-                    return SwiftTLA._nativeFormalString("configuration")
-                case .`dispatch`:
-                    return SwiftTLA._nativeFormalString("dispatch")
-                case .`done`:
-                    return SwiftTLA._nativeFormalString("done")
-                case .`shape`:
-                    return SwiftTLA._nativeFormalString("shape")
-                case .`snapshot`:
-                    return SwiftTLA._nativeFormalString("snapshot")
-                }
-            }()
-        }
-        private static func _nativeFormalValue1(_ value: Verdict) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`branchMismatch`:
-                    return SwiftTLA._nativeFormalString("branchMismatch")
-                case .`configurationMismatch`:
-                    return SwiftTLA._nativeFormalString("configurationMismatch")
-                case .`dispatchFailure`:
-                    return SwiftTLA._nativeFormalString("dispatchFailure")
-                case .`malformed`:
-                    return SwiftTLA._nativeFormalString("malformed")
-                case .`pending`:
-                    return SwiftTLA._nativeFormalString("pending")
-                case .`snapshotMismatch`:
-                    return SwiftTLA._nativeFormalString("snapshotMismatch")
-                case .`succeeded`:
-                    return SwiftTLA._nativeFormalString("succeeded")
-                }
-            }()
-        }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
-        }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
-        }
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("branch"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("configuration"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("dispatch"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("shape"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("snapshot"))
-        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .`branch`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral4)
-            case .`configuration`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral5)
-            case .`dispatch`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral6)
-            case .`done`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral7)
-            case .`shape`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral8)
-            case .`snapshot`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral9)
-            }
-        }
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("branchMismatch"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("configurationMismatch"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("dispatchFailure"))
-        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("malformed"))
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pending"))
-        private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("snapshotMismatch"))
-        private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("succeeded"))
-        private static func _nativeFormalVisit18<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .`branchMismatch`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral11)
-            case .`configurationMismatch`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral12)
-            case .`dispatchFailure`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral13)
-            case .`malformed`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral14)
-            case .`pending`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral15)
-            case .`snapshotMismatch`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral16)
-            case .`succeeded`:
-                try out.literal(ReplayControl.Machine._nativeFormalLiteral17)
-            }
-        }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> ReplayControl) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            switch _input {
-            case .answerShape(hasAction: let _hasAction_1):
-                guard Self._domain_answerShape_0.contains(_hasAction_1) else {
-                    SwiftTLA._noteRefusal("hasAction is not one of its @In values")
-                    return false
-                }
-                return true
-            case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
-                guard Self._domain_answerBranch_0.contains(_hasEvidence_7) else {
-                    SwiftTLA._noteRefusal("hasEvidence is not one of its @In values")
-                    return false
-                }
-                guard Self._domain_answerBranch_1.contains(_matchesArm_8) else {
-                    SwiftTLA._noteRefusal("matchesArm is not one of its @In values")
-                    return false
-                }
-                return true
-            case .answerDispatch(succeeded: let _succeeded_15):
-                guard Self._domain_answerDispatch_0.contains(_succeeded_15) else {
-                    SwiftTLA._noteRefusal("succeeded is not one of its @In values")
-                    return false
-                }
-                return true
-            case .answerConfiguration(matches: let _matches_21):
-                guard Self._domain_answerConfiguration_0.contains(_matches_21) else {
-                    SwiftTLA._noteRefusal("matches is not one of its @In values")
-                    return false
-                }
-                return true
-            case .answerSnapshot(matches: let _matches_27):
-                guard Self._domain_answerSnapshot_0.contains(_matches_27) else {
-                    SwiftTLA._noteRefusal("matches is not one of its @In values")
-                    return false
-                }
-                return true
-            }
-        }
-        fileprivate static func _visitActionCandidates(model _model: ReplayControl, _ visit: (Action) throws -> Void) throws {
-            do {
-                for _hasAction_1 in Self._domain_answerShape_0 {
-                    try visit(.answerShape(hasAction: _hasAction_1))
-                }
-            }
-
-            do {
-                for _hasEvidence_7 in Self._domain_answerBranch_0 {
-                    for _matchesArm_8 in Self._domain_answerBranch_1 {
-                        try visit(.answerBranch(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
-                    }
-                }
-            }
-
-            do {
-                for _succeeded_15 in Self._domain_answerDispatch_0 {
-                    try visit(.answerDispatch(succeeded: _succeeded_15))
-                }
-            }
-
-            do {
-                for _matches_21 in Self._domain_answerConfiguration_0 {
-                    try visit(.answerConfiguration(matches: _matches_21))
-                }
-            }
-
-            do {
-                for _matches_27 in Self._domain_answerSnapshot_0 {
-                    try visit(.answerSnapshot(matches: _matches_27))
-                }
-            }
-
-        }
-        static let _domain_answerBranch_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerBranch_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerConfiguration_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerDispatch_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerShape_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-        static let _domain_answerSnapshot_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    fileprivate static var _configurationIdentity: String {
+        "19b7692b5b5b2be49b230a15c4c5beb0cd8ec506762fcfda330055b46795e149"
     }
 
-    public typealias StepInput = Machine.Action
+    fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+        [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount")]
+    }
 
-    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+    fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceCount")!, value: SwiftTLA._nativeFormalInt(input.`traceCount`))])
+    }
+
+    public var configuration: Configuration {
+        Configuration(traceCount: self.`traceCount`)
+    }
+
+    public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
+        configuration._nativeReportFields
+    }
+
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case cursorCountsMatchedPrefix
+        case dispatchFollowsPrecedingMatches
+        case arrivalChecksFollowDispatch
+        case acceptedChecksFollowTraceOrder
+        case failureReasonsMatchObservations
+        case approvalsRequireMatchingObservations
+        case successMatchesWholeTrace
+        case branchFailurePrecedesDispatch
+        case doneHasVerdict
+        case terminates
+    }
+
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorCountsMatchedPrefix: "cursorCountsMatchedPrefix",
+            .dispatchFollowsPrecedingMatches: "dispatchFollowsPrecedingMatches",
+            .arrivalChecksFollowDispatch: "arrivalChecksFollowDispatch",
+            .acceptedChecksFollowTraceOrder: "acceptedChecksFollowTraceOrder",
+            .failureReasonsMatchObservations: "failureReasonsMatchObservations",
+            .approvalsRequireMatchingObservations: "approvalsRequireMatchingObservations",
+            .successMatchesWholeTrace: "successMatchesWholeTrace",
+            .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
+            .doneHasVerdict: "doneHasVerdict",
+            .terminates: "terminates"]
+    }
+
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorCountsMatchedPrefix: "cursorCountsMatchedPrefix",
+            .dispatchFollowsPrecedingMatches: "dispatchFollowsPrecedingMatches",
+            .arrivalChecksFollowDispatch: "arrivalChecksFollowDispatch",
+            .acceptedChecksFollowTraceOrder: "acceptedChecksFollowTraceOrder",
+            .failureReasonsMatchObservations: "failureReasonsMatchObservations",
+            .approvalsRequireMatchingObservations: "approvalsRequireMatchingObservations",
+            .successMatchesWholeTrace: "successMatchesWholeTrace",
+            .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
+            .doneHasVerdict: "doneHasVerdict",
+            .terminates: "terminates"]
+    }
+
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorCountsMatchedPrefix: "cursorCountsMatchedPrefix",
+            .dispatchFollowsPrecedingMatches: "dispatchFollowsPrecedingMatches",
+            .arrivalChecksFollowDispatch: "arrivalChecksFollowDispatch",
+            .acceptedChecksFollowTraceOrder: "acceptedChecksFollowTraceOrder",
+            .failureReasonsMatchObservations: "failureReasonsMatchObservations",
+            .approvalsRequireMatchingObservations: "approvalsRequireMatchingObservations",
+            .successMatchesWholeTrace: "successMatchesWholeTrace",
+            .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
+            .doneHasVerdict: "doneHasVerdict",
+            .terminates: "terminates"]
+    }
+
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("shape"), SwiftTLA.TLAValue.string("branch"), SwiftTLA.TLAValue.string("dispatch"), SwiftTLA.TLAValue.string("configuration"), SwiftTLA.TLAValue.string("snapshot"), SwiftTLA.TLAValue.string("done")],
+        fixed: [0, 1, 2, 3, 4, 5],
+        claims: [.acceptedChecksFollowTraceOrder: [0, 2, 3, 4, 5], .approvalsRequireMatchingObservations: [0], .arrivalChecksFollowDispatch: [3, 4], .branchFailurePrecedesDispatch: [], .cursorCountsMatchedPrefix: [], .dispatchFollowsPrecedingMatches: [2], .doneHasVerdict: [5], .failureReasonsMatchObservations: [], .successMatchesWholeTrace: [], .terminates: [5]],
+        choosesAmong: false, isSymmetric: true,
+        settings: []),
+                SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("succeeded"), SwiftTLA.TLAValue.string("malformed"), SwiftTLA.TLAValue.string("branchMismatch"), SwiftTLA.TLAValue.string("dispatchFailure"), SwiftTLA.TLAValue.string("configurationMismatch"), SwiftTLA.TLAValue.string("snapshotMismatch")],
+                    fixed: [0, 1, 2, 3, 4, 5, 6],
+                    claims: [.acceptedChecksFollowTraceOrder: [1, 2, 3, 5, 6], .approvalsRequireMatchingObservations: [1, 2], .arrivalChecksFollowDispatch: [], .branchFailurePrecedesDispatch: [3, 4], .cursorCountsMatchedPrefix: [1], .dispatchFollowsPrecedingMatches: [], .doneHasVerdict: [0], .failureReasonsMatchObservations: [2, 3, 4, 5, 6], .successMatchesWholeTrace: [1], .terminates: []],
+                    choosesAmong: false, isSymmetric: true,
+                    settings: [])], texts: ["answerBranch", "answerConfiguration", "answerDispatch", "answerShape", "answerSnapshot", "branch", "branchMismatch", "configuration", "configurationMismatch", "dispatch", "dispatchFailure", "done", "malformed", "pending", "shape", "snapshot", "snapshotMismatch", "succeeded"])
+    }
+
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.cursorCountsMatchedPrefix: .init(file: "ReplayControl.swift", line: 137, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .dispatchFollowsPrecedingMatches: .init(file: "ReplayControl.swift", line: 142, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .arrivalChecksFollowDispatch: .init(file: "ReplayControl.swift", line: 147, column: 5, endLine: 149, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .acceptedChecksFollowTraceOrder: .init(file: "ReplayControl.swift", line: 151, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .failureReasonsMatchObservations: .init(file: "ReplayControl.swift", line: 165, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .approvalsRequireMatchingObservations: .init(file: "ReplayControl.swift", line: 173, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .successMatchesWholeTrace: .init(file: "ReplayControl.swift", line: 184, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .branchFailurePrecedesDispatch: .init(file: "ReplayControl.swift", line: 188, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            .doneHasVerdict: .init(file: "ReplayControl.swift", line: 192, column: 5, endLine: 192, endColumn: 86, fileID: "SwiftTLA/ReplayControl.swift")]
+    }
+
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "ReplayControl"
+    }
+
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "19b7692b5b5b2be49b230a15c4c5beb0cd8ec506762fcfda330055b46795e149"
+    }
+
+    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
+
+        return try Self.initialMachines(configuration: configuration)
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ReplayControl._nativeFormalValue0(state.phase)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try ReplayControl._nativeFormalValue1(state.verdict)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "step")!, value: SwiftTLA._nativeFormalInt(state.step)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "dispatched")!, value: SwiftTLA._nativeFormalInt(state.dispatched)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "matched")!, value: SwiftTLA._nativeFormalInt(state.matched)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shapesAccepted")!, value: SwiftTLA._nativeFormalInt(state.shapesAccepted)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "branchesAccepted")!, value: SwiftTLA._nativeFormalInt(state.branchesAccepted)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "configurationsAccepted")!, value: SwiftTLA._nativeFormalInt(state.configurationsAccepted)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedAction")!, value: SwiftTLA.TLAValue.bool(state.observedAction)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchEvidence")!, value: SwiftTLA.TLAValue.bool(state.observedBranchEvidence)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchMatch")!, value: SwiftTLA.TLAValue.bool(state.observedBranchMatch)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedDispatch")!, value: SwiftTLA.TLAValue.bool(state.observedDispatch)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, value: SwiftTLA.TLAValue.bool(state.observedConfiguration)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!, value: SwiftTLA.TLAValue.bool(state.observedSnapshot))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
+        try Self.makeMachine(state, configuration: configuration)
+    }
+
+    public func _checkArrivalEvaluation() throws {
+        try visitOutcomes(for: nil) { _ in
+            true
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, verdict: self.verdict, step: self.step, dispatched: self.dispatched, matched: self.matched, shapesAccepted: self.shapesAccepted, branchesAccepted: self.branchesAccepted, configurationsAccepted: self.configurationsAccepted, observedAction: self.observedAction, observedBranchEvidence: self.observedBranchEvidence, observedBranchMatch: self.observedBranchMatch, observedDispatch: self.observedDispatch, observedConfiguration: self.observedConfiguration, observedSnapshot: self.observedSnapshot, configuration: configuration))
+        return invariant._read(_value)
+    }
+
+    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, verdict: self.verdict, step: self.step, dispatched: self.dispatched, matched: self.matched, shapesAccepted: self.shapesAccepted, branchesAccepted: self.branchesAccepted, configurationsAccepted: self.configurationsAccepted, observedAction: self.observedAction, observedBranchEvidence: self.observedBranchEvidence, observedBranchMatch: self.observedBranchMatch, observedDispatch: self.observedDispatch, observedConfiguration: self.observedConfiguration, observedSnapshot: self.observedSnapshot, configuration: configuration))
+        var _all = true
+        if !ReplayControl._readInvariant0(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant1(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant2(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant3(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant4(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant5(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant6(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant7(_value) {
+            _all = false
+        }
+        if !ReplayControl._readInvariant8(_value) {
+            _all = false
+        }
+        return _all
+    }
+
+    private static func _binding(_value: Self) -> Self {
+        _value
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.phase == rhs.phase else {
+            return false
+        }
+        guard lhs.verdict == rhs.verdict else {
+            return false
+        }
+        guard lhs.step == rhs.step else {
+            return false
+        }
+        guard lhs.dispatched == rhs.dispatched else {
+            return false
+        }
+        guard lhs.matched == rhs.matched else {
+            return false
+        }
+        guard lhs.shapesAccepted == rhs.shapesAccepted else {
+            return false
+        }
+        guard lhs.branchesAccepted == rhs.branchesAccepted else {
+            return false
+        }
+        guard lhs.configurationsAccepted == rhs.configurationsAccepted else {
+            return false
+        }
+        guard lhs.observedAction == rhs.observedAction else {
+            return false
+        }
+        guard lhs.observedBranchEvidence == rhs.observedBranchEvidence else {
+            return false
+        }
+        guard lhs.observedBranchMatch == rhs.observedBranchMatch else {
+            return false
+        }
+        guard lhs.observedDispatch == rhs.observedDispatch else {
+            return false
+        }
+        guard lhs.observedConfiguration == rhs.observedConfiguration else {
+            return false
+        }
+        guard lhs.observedSnapshot == rhs.observedSnapshot else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.phase)
+        hasher.combine(self.verdict)
+        hasher.combine(self.step)
+        hasher.combine(self.dispatched)
+        hasher.combine(self.matched)
+        hasher.combine(self.shapesAccepted)
+        hasher.combine(self.branchesAccepted)
+        hasher.combine(self.configurationsAccepted)
+        hasher.combine(self.observedAction)
+        hasher.combine(self.observedBranchEvidence)
+        hasher.combine(self.observedBranchMatch)
+        hasher.combine(self.observedDispatch)
+        hasher.combine(self.observedConfiguration)
+        hasher.combine(self.observedSnapshot)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _machineForRefinement(_ state: Self, configuration: Configuration) -> Self {
+        state
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try configuration.formalParameters()
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        configuration == other.configuration
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.phase: "phase",
+            \Self.verdict: "verdict",
+            \Self.step: "step",
+            \Self.dispatched: "dispatched",
+            \Self.matched: "matched",
+            \Self.shapesAccepted: "shapesAccepted",
+            \Self.branchesAccepted: "branchesAccepted",
+            \Self.configurationsAccepted: "configurationsAccepted",
+            \Self.observedAction: "observedAction",
+            \Self.observedBranchEvidence: "observedBranchEvidence",
+            \Self.observedBranchMatch: "observedBranchMatch",
+            \Self.observedDispatch: "observedDispatch",
+            \Self.observedConfiguration: "observedConfiguration",
+            \Self.observedSnapshot: "observedSnapshot"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.phase: .init(swiftName: "phase", formalName: "phase"),
+            \Self.verdict: .init(swiftName: "verdict", formalName: "verdict"),
+            \Self.step: .init(swiftName: "step", formalName: "step"),
+            \Self.dispatched: .init(swiftName: "dispatched", formalName: "dispatched"),
+            \Self.matched: .init(swiftName: "matched", formalName: "matched"),
+            \Self.shapesAccepted: .init(swiftName: "shapesAccepted", formalName: "shapesAccepted"),
+            \Self.branchesAccepted: .init(swiftName: "branchesAccepted", formalName: "branchesAccepted"),
+            \Self.configurationsAccepted: .init(swiftName: "configurationsAccepted", formalName: "configurationsAccepted"),
+            \Self.observedAction: .init(swiftName: "observedAction", formalName: "observedAction"),
+            \Self.observedBranchEvidence: .init(swiftName: "observedBranchEvidence", formalName: "observedBranchEvidence"),
+            \Self.observedBranchMatch: .init(swiftName: "observedBranchMatch", formalName: "observedBranchMatch"),
+            \Self.observedDispatch: .init(swiftName: "observedDispatch", formalName: "observedDispatch"),
+            \Self.observedConfiguration: .init(swiftName: "observedConfiguration", formalName: "observedConfiguration"),
+            \Self.observedSnapshot: .init(swiftName: "observedSnapshot", formalName: "observedSnapshot")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.phase == rhs.phase else {
+            return false
+        }
+        guard lhs.verdict == rhs.verdict else {
+            return false
+        }
+        guard lhs.step == rhs.step else {
+            return false
+        }
+        guard lhs.dispatched == rhs.dispatched else {
+            return false
+        }
+        guard lhs.matched == rhs.matched else {
+            return false
+        }
+        guard lhs.shapesAccepted == rhs.shapesAccepted else {
+            return false
+        }
+        guard lhs.branchesAccepted == rhs.branchesAccepted else {
+            return false
+        }
+        guard lhs.configurationsAccepted == rhs.configurationsAccepted else {
+            return false
+        }
+        guard lhs.observedAction == rhs.observedAction else {
+            return false
+        }
+        guard lhs.observedBranchEvidence == rhs.observedBranchEvidence else {
+            return false
+        }
+        guard lhs.observedBranchMatch == rhs.observedBranchMatch else {
+            return false
+        }
+        guard lhs.observedDispatch == rhs.observedDispatch else {
+            return false
+        }
+        guard lhs.observedConfiguration == rhs.observedConfiguration else {
+            return false
+        }
+        guard lhs.observedSnapshot == rhs.observedSnapshot else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, SwiftTLA._nativeFormalProjectionToken(validating: "step")!, SwiftTLA._nativeFormalProjectionToken(validating: "dispatched")!, SwiftTLA._nativeFormalProjectionToken(validating: "matched")!, SwiftTLA._nativeFormalProjectionToken(validating: "shapesAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "branchesAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "configurationsAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedAction")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchEvidence")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchMatch")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedDispatch")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.branchesAccepted, ReplayControl._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.configurationsAccepted, ReplayControl._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.dispatched, ReplayControl._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.matched, ReplayControl._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.observedAction, ReplayControl._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.observedBranchEvidence, ReplayControl._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.observedBranchMatch, ReplayControl._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.observedConfiguration, ReplayControl._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.observedDispatch, ReplayControl._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.observedSnapshot, ReplayControl._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.phase, ReplayControl._nativeFormalVisit10)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.shapesAccepted, ReplayControl._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.step, ReplayControl._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.verdict, ReplayControl._nativeFormalVisit18)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ left: ReplayControl, _ right: ReplayControl, into visitor: inout Visitor
+    ) throws {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.branchesAccepted, right.branchesAccepted, ReplayControl._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.configurationsAccepted, right.configurationsAccepted, ReplayControl._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.dispatched, right.dispatched, ReplayControl._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.matched, right.matched, ReplayControl._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.observedAction, right.observedAction, ReplayControl._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.observedBranchEvidence, right.observedBranchEvidence, ReplayControl._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.observedBranchMatch, right.observedBranchMatch, ReplayControl._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.observedConfiguration, right.observedConfiguration, ReplayControl._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.observedDispatch, right.observedDispatch, ReplayControl._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.observedSnapshot, right.observedSnapshot, ReplayControl._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ReplayControl._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.shapesAccepted, right.shapesAccepted, ReplayControl._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.step, right.step, ReplayControl._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.verdict, right.verdict, ReplayControl._nativeFormalVisit18)
+        try visitor.setting(left.`traceCount`, right.`traceCount`)
+    }
+
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["answerBranch": .init(file: "ReplayControl.swift", line: 82, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            "answerConfiguration": .init(file: "ReplayControl.swift", line: 107, column: 5, endLine: 117, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            "answerDispatch": .init(file: "ReplayControl.swift", line: 95, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            "answerShape": .init(file: "ReplayControl.swift", line: 70, column: 5, endLine: 80, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+            "answerSnapshot": .init(file: "ReplayControl.swift", line: 119, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift")]
+    }
+
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = ReplayControl(traceCount: configuration.`traceCount`)
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines(configuration: Configuration) throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
+    }
+
+    public static func makeMachine(configuration: Configuration) throws -> Self {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        return try Self.makeMachine(configuration: configuration, using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public static func makeMachine(configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+        return try SwiftTLA._randomNativeOutcome(
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
+        missing: .noInitialState, using: &generator)
+    }
+
+    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
+        return try SwiftTLA._singleNativeOutcome(
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
+            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+        guard _saved.entries.count == 14 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Phase.self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Verdict.self) else {
+            return nil
+        }
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        return try Self.makeMachine(Self(_swiftTLAFields: (), phase: _decoded0, verdict: _decoded1, step: _decoded2, dispatched: _decoded3, matched: _decoded4, shapesAccepted: _decoded5, branchesAccepted: _decoded6, configurationsAccepted: _decoded7, observedAction: _decoded8, observedBranchEvidence: _decoded9, observedBranchMatch: _decoded10, observedDispatch: _decoded11, observedConfiguration: _decoded12, observedSnapshot: _decoded13, configuration: configuration), configuration: configuration)
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(from state: Self, _hasAction_1: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`answerShape`(hasAction: _hasAction_1))
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors1(from state: Self, _hasEvidence_7: SwiftTLA.TLAValue.BooleanLiteralType, _matchesArm_8: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`answerBranch`(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors2(from state: Self, _succeeded_15: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`answerDispatch`(succeeded: _succeeded_15))
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors3(from state: Self, _matches_21: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`answerConfiguration`(matches: _matches_21))
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors4(from state: Self, _matches_27: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`answerSnapshot`(matches: _matches_27))
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "answerShape" where call.arguments.count == 1:
+            return .answerShape(hasAction: try call._recordedArgument(0))
+        case "answerBranch" where call.arguments.count == 2:
+            return .answerBranch(hasEvidence: try call._recordedArgument(0), matchesArm: try call._recordedArgument(1))
+        case "answerDispatch" where call.arguments.count == 1:
+            return .answerDispatch(succeeded: try call._recordedArgument(0))
+        case "answerConfiguration" where call.arguments.count == 1:
+            return .answerConfiguration(matches: try call._recordedArgument(0))
+        case "answerSnapshot" where call.arguments.count == 1:
+            return .answerSnapshot(matches: try call._recordedArgument(0))
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
+            try Self._formalCall(for: action)
+    }
+
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
+            case .answerShape(hasAction: let _hasAction_1):
+            return FormalActionCall(name: "answerShape", arguments: [SwiftTLA.TLAValue.bool(_hasAction_1)])
+        case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
+            return FormalActionCall(name: "answerBranch", arguments: [SwiftTLA.TLAValue.bool(_hasEvidence_7), SwiftTLA.TLAValue.bool(_matchesArm_8)])
+        case .answerDispatch(succeeded: let _succeeded_15):
+            return FormalActionCall(name: "answerDispatch", arguments: [SwiftTLA.TLAValue.bool(_succeeded_15)])
+        case .answerConfiguration(matches: let _matches_21):
+            return FormalActionCall(name: "answerConfiguration", arguments: [SwiftTLA.TLAValue.bool(_matches_21)])
+        case .answerSnapshot(matches: let _matches_27):
+            return FormalActionCall(name: "answerSnapshot", arguments: [SwiftTLA.TLAValue.bool(_matches_27)])
+        }
+    }
+
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .answerShape:
+            ["hasAction"]
+        case .answerBranch:
+            ["hasEvidence", "matchesArm"]
+        case .answerDispatch:
+            ["succeeded"]
+        case .answerConfiguration:
+            ["matches"]
+        case .answerSnapshot:
+            ["matches"]
+        }
+    }
+
+    private func _visitOutcomes(for action: Action,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard Self._admits(action, on: self) else {
+            return
+        }
+                switch action {
+            case .answerShape(hasAction: let _hasAction_1):
+        return try Self._visitSuccessors0(from: self, _hasAction_1: _hasAction_1, configuration: configuration, visit)
+        case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
+            return try Self._visitSuccessors1(from: self, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, visit)
+        case .answerDispatch(succeeded: let _succeeded_15):
+            return try Self._visitSuccessors2(from: self, _succeeded_15: _succeeded_15, configuration: configuration, visit)
+        case .answerConfiguration(matches: let _matches_21):
+            return try Self._visitSuccessors3(from: self, _matches_21: _matches_21, configuration: configuration, visit)
+        case .answerSnapshot(matches: let _matches_27):
+            return try Self._visitSuccessors4(from: self, _matches_27: _matches_27, configuration: configuration, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+                    try _visitOutcomes(for: action, { next, reply in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                reply: reply, branch: branch))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        try SwiftTLA._nativeFilter(actionCandidates()) {
+            try isEnabled($0)
+        }
+    }
+
+    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, visit)
+        }
+    }
+
+    private mutating func _applySelected(_ action: Action) throws {
+        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = next
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        try SwiftTLA._pickingChoices {
+            try _step(action)
+        }
+    }
+
+    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        try SwiftTLA._pickingChoices(using: &generator) {
+            try _step(action)
+        }
+    }
+
+    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+    /// is part of, and throws `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        try _applySelected(action)
+    }
+
+    public typealias Output = Never
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        throw SwiftTLA.TransitionEffectError.invalidRequest
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInputOutcomes(_ action: Action) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        var next = self
+        try next._step(action)
+        return [(machine: next, requests: [])]
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        switch number {
+
+        default:
+            return []
+        }
+    }
+
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
+
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _readInvariant0(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`cursorCountsMatchedPrefix`
+    }
+
+    private static func _invariant0(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant0(_model)
+    }
+
+    fileprivate static func _readInvariant1(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`dispatchFollowsPrecedingMatches`
+    }
+
+    private static func _invariant1(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant1(_model)
+    }
+
+    fileprivate static func _readInvariant2(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`arrivalChecksFollowDispatch`
+    }
+
+    private static func _invariant2(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant2(_model)
+    }
+
+    fileprivate static func _readInvariant3(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`acceptedChecksFollowTraceOrder`
+    }
+
+    private static func _invariant3(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant3(_model)
+    }
+
+    fileprivate static func _readInvariant4(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`failureReasonsMatchObservations`
+    }
+
+    private static func _invariant4(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant4(_model)
+    }
+
+    fileprivate static func _readInvariant5(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`approvalsRequireMatchingObservations`
+    }
+
+    private static func _invariant5(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant5(_model)
+    }
+
+    fileprivate static func _readInvariant6(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`successMatchesWholeTrace`
+    }
+
+    private static func _invariant6(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant6(_model)
+    }
+
+    fileprivate static func _readInvariant7(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`branchFailurePrecedesDispatch`
+    }
+
+    private static func _invariant7(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant7(_model)
+    }
+
+    fileprivate static func _readInvariant8(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`doneHasVerdict`
+    }
+
+    private static func _invariant8(in state: Self, model _model: ReplayControl,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant8(_model)
+    }
+
+    public static var invariantProperties: [Property] {
+        [.cursorCountsMatchedPrefix, .dispatchFollowsPrecedingMatches, .arrivalChecksFollowDispatch, .acceptedChecksFollowTraceOrder, .failureReasonsMatchObservations, .approvalsRequireMatchingObservations, .successMatchesWholeTrace, .branchFailurePrecedesDispatch, .doneHasVerdict]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+        var result: [Property] = []
+        if SwiftTLA._nativeSetContains(checking, .cursorCountsMatchedPrefix), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .cursorCountsMatchedPrefix)
+        }
+        if SwiftTLA._nativeSetContains(checking, .dispatchFollowsPrecedingMatches), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .dispatchFollowsPrecedingMatches)
+        }
+        if SwiftTLA._nativeSetContains(checking, .arrivalChecksFollowDispatch), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .arrivalChecksFollowDispatch)
+        }
+        if SwiftTLA._nativeSetContains(checking, .acceptedChecksFollowTraceOrder), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .acceptedChecksFollowTraceOrder)
+        }
+        if SwiftTLA._nativeSetContains(checking, .failureReasonsMatchObservations), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .failureReasonsMatchObservations)
+        }
+        if SwiftTLA._nativeSetContains(checking, .approvalsRequireMatchingObservations), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .approvalsRequireMatchingObservations)
+        }
+        if SwiftTLA._nativeSetContains(checking, .successMatchesWholeTrace), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .successMatchesWholeTrace)
+        }
+        if SwiftTLA._nativeSetContains(checking, .branchFailurePrecedesDispatch), try !Self._invariant7(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .branchFailurePrecedesDispatch)
+        }
+        if SwiftTLA._nativeSetContains(checking, .doneHasVerdict), try !Self._invariant8(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .doneHasVerdict)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        return []
+    }
+
+    private static func _temporal9(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        let _model = state
+        return _model.`terminates`
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+        if SwiftTLA._nativeSetContains(checking, .terminates) {
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
+                try Self._temporal9(in: state, nextState: nextState, configuration: configuration)
+            }
+        }
+        return result
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "Next", isStrong: false, matches: { _ in
+                    true
+                }, changes: nil)]
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        "validTraceCount"
+    }
+
+    private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _model = state
+        return _model.`validTraceCount`
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._assumptionsHold(in: self, configuration: configuration)
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+        case location3 = 3
+        case location4 = 4
+    }
+
+    public typealias SystemModel = ReplayControl
+
+    public typealias SystemEffects = SwiftTLA.NoWiredEffects
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        ["answerBranch": "answerBranch", "answerConfiguration": "answerConfiguration", "answerDispatch": "answerDispatch", "answerShape": "answerShape", "answerSnapshot": "answerSnapshot"]
+    }
+
+    @_documentation(visibility: internal)
+    public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        try configuration.formalParameters()
+    }
+
+    @_documentation(visibility: internal)
+    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+        guard _saved.entries.count == 14 else {
+            return nil
+        }
+        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.phase) else {
+            return nil
+        }
+        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.verdict) else {
+            return nil
+        }
+        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.step) else {
+            return nil
+        }
+        guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: self.dispatched) else {
+            return nil
+        }
+        guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: self.matched) else {
+            return nil
+        }
+        guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: self.shapesAccepted) else {
+            return nil
+        }
+        guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: self.branchesAccepted) else {
+            return nil
+        }
+        guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: self.configurationsAccepted) else {
+            return nil
+        }
+        guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: self.observedAction) else {
+            return nil
+        }
+        guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: self.observedBranchEvidence) else {
+            return nil
+        }
+        guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: self.observedBranchMatch) else {
+            return nil
+        }
+        guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: self.observedDispatch) else {
+            return nil
+        }
+        guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: self.observedConfiguration) else {
+            return nil
+        }
+        guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: self.observedSnapshot) else {
+            return nil
+        }
+        let _result = Self._binding(_value: Self(_swiftTLAFields: (), phase: _field0, verdict: _field1, step: _field2, dispatched: _field3, matched: _field4, shapesAccepted: _field5, branchesAccepted: _field6, configurationsAccepted: _field7, observedAction: _field8, observedBranchEvidence: _field9, observedBranchMatch: _field10, observedDispatch: _field11, observedConfiguration: _field12, observedSnapshot: _field13, configuration: configuration))
+        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+            return nil
+        }
+        return _result
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try _formalCall(for: action)
+    }
+
+    /// The model's actions, as a model holding it names them.
+    @dynamicMemberLookup
+    public struct SystemActions: Sendable {
+        public init() {
+        }
+        public var answerShape: _SystemCall_answerShape<Action> {
+        .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .answerShape = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public var answerBranch: _SystemCall_answerBranch<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .answerBranch = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public var answerDispatch: _SystemCall_answerDispatch<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .answerDispatch = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public var answerConfiguration: _SystemCall_answerConfiguration<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .answerConfiguration = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public var answerSnapshot: _SystemCall_answerSnapshot<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .answerSnapshot = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+            SwiftTLA.SystemNoAction()
+        }
+        public static var answerShape: Self {
+            Self()
+        }
+        public static var answerBranch: Self {
+            Self()
+        }
+        public static var answerDispatch: Self {
+            Self()
+        }
+        public static var answerConfiguration: Self {
+            Self()
+        }
+        public static var answerSnapshot: Self {
+            Self()
+        }
+    }
+
+    /// `answerShape` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_answerShape<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(hasAction _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+            _lift.wrap(Action.answerShape(hasAction: _a0))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerShape<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    /// `answerBranch` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_answerBranch<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(hasEvidence _a0: SwiftTLA.TLAValue.BooleanLiteralType, matchesArm _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+            _lift.wrap(Action.answerBranch(hasEvidence: _a0, matchesArm: _a1))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerBranch<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    /// `answerDispatch` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_answerDispatch<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(succeeded _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+            _lift.wrap(Action.answerDispatch(succeeded: _a0))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerDispatch<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    /// `answerConfiguration` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_answerConfiguration<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(matches _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+            _lift.wrap(Action.answerConfiguration(matches: _a0))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerConfiguration<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    /// `answerSnapshot` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_answerSnapshot<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(matches _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+            _lift.wrap(Action.answerSnapshot(matches: _a0))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerSnapshot<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (self, [])
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemModel() throws -> ReplayControl {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStored(_ _model: ReplayControl) throws -> Self {
+        Self._binding(_value: _model)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _loaded = try _systemModel()
+        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                                 committed: &_committed, loaded: _loaded, store: {
+                Self._heldMachine($0)
+            },
+                                 deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        []
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ReplayControl,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldMachine(_ _model: ReplayControl) -> Self {
+        Self._binding(_value: _model)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldApply(_ _input: Action, on _model: inout ReplayControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: _model) else {
+            return false
+        }
+        guard let _request = ReplayControl._stepInput(_input) else {
+            return false
+        }
+        return SwiftTLA._stepInPlace {
+            _ = try _model._performStep(_request)
+            return true
+        } == true
+    }
+
+    private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
+        return try { () throws -> SwiftTLA.TLAValue in
+            switch value {
+            case .`branch`:
+                return SwiftTLA._nativeFormalString("branch")
+            case .`configuration`:
+                return SwiftTLA._nativeFormalString("configuration")
+            case .`dispatch`:
+                return SwiftTLA._nativeFormalString("dispatch")
+            case .`done`:
+                return SwiftTLA._nativeFormalString("done")
+            case .`shape`:
+                return SwiftTLA._nativeFormalString("shape")
+            case .`snapshot`:
+                return SwiftTLA._nativeFormalString("snapshot")
+            }
+        }()
+    }
+
+    private static func _nativeFormalValue1(_ value: Verdict) throws -> SwiftTLA.TLAValue {
+        return try { () throws -> SwiftTLA.TLAValue in
+            switch value {
+            case .`branchMismatch`:
+                return SwiftTLA._nativeFormalString("branchMismatch")
+            case .`configurationMismatch`:
+                return SwiftTLA._nativeFormalString("configurationMismatch")
+            case .`dispatchFailure`:
+                return SwiftTLA._nativeFormalString("dispatchFailure")
+            case .`malformed`:
+                return SwiftTLA._nativeFormalString("malformed")
+            case .`pending`:
+                return SwiftTLA._nativeFormalString("pending")
+            case .`snapshotMismatch`:
+                return SwiftTLA._nativeFormalString("snapshotMismatch")
+            case .`succeeded`:
+                return SwiftTLA._nativeFormalString("succeeded")
+            }
+        }()
+    }
+
+    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.boolean(value)
+    }
+
+    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("branch"))
+
+    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("configuration"))
+
+    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("dispatch"))
+
+    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
+
+    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("shape"))
+
+    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("snapshot"))
+
+    private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .`branch`:
+            try out.literal(ReplayControl._nativeFormalLiteral4)
+        case .`configuration`:
+            try out.literal(ReplayControl._nativeFormalLiteral5)
+        case .`dispatch`:
+            try out.literal(ReplayControl._nativeFormalLiteral6)
+        case .`done`:
+            try out.literal(ReplayControl._nativeFormalLiteral7)
+        case .`shape`:
+            try out.literal(ReplayControl._nativeFormalLiteral8)
+        case .`snapshot`:
+            try out.literal(ReplayControl._nativeFormalLiteral9)
+        }
+    }
+
+    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("branchMismatch"))
+
+    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("configurationMismatch"))
+
+    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("dispatchFailure"))
+
+    private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("malformed"))
+
+    private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pending"))
+
+    private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("snapshotMismatch"))
+
+    private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("succeeded"))
+
+    private static func _nativeFormalVisit18<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .`branchMismatch`:
+            try out.literal(ReplayControl._nativeFormalLiteral11)
+        case .`configurationMismatch`:
+            try out.literal(ReplayControl._nativeFormalLiteral12)
+        case .`dispatchFailure`:
+            try out.literal(ReplayControl._nativeFormalLiteral13)
+        case .`malformed`:
+            try out.literal(ReplayControl._nativeFormalLiteral14)
+        case .`pending`:
+            try out.literal(ReplayControl._nativeFormalLiteral15)
+        case .`snapshotMismatch`:
+            try out.literal(ReplayControl._nativeFormalLiteral16)
+        case .`succeeded`:
+            try out.literal(ReplayControl._nativeFormalLiteral17)
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> ReplayControl) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _input {
+        case .answerShape(hasAction: let _hasAction_1):
+            guard Self._domain_answerShape_0.contains(_hasAction_1) else {
+                SwiftTLA._noteRefusal("hasAction is not one of its @In values")
+                return false
+            }
+            return true
+        case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
+            guard Self._domain_answerBranch_0.contains(_hasEvidence_7) else {
+                SwiftTLA._noteRefusal("hasEvidence is not one of its @In values")
+                return false
+            }
+            guard Self._domain_answerBranch_1.contains(_matchesArm_8) else {
+                SwiftTLA._noteRefusal("matchesArm is not one of its @In values")
+                return false
+            }
+            return true
+        case .answerDispatch(succeeded: let _succeeded_15):
+            guard Self._domain_answerDispatch_0.contains(_succeeded_15) else {
+                SwiftTLA._noteRefusal("succeeded is not one of its @In values")
+                return false
+            }
+            return true
+        case .answerConfiguration(matches: let _matches_21):
+            guard Self._domain_answerConfiguration_0.contains(_matches_21) else {
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
+                return false
+            }
+            return true
+        case .answerSnapshot(matches: let _matches_27):
+            guard Self._domain_answerSnapshot_0.contains(_matches_27) else {
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
+                return false
+            }
+            return true
+        }
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: ReplayControl, _ visit: (Action) throws -> Void) throws {
+        do {
+            for _hasAction_1 in Self._domain_answerShape_0 {
+                try visit(.answerShape(hasAction: _hasAction_1))
+            }
+        }
+
+        do {
+            for _hasEvidence_7 in Self._domain_answerBranch_0 {
+                for _matchesArm_8 in Self._domain_answerBranch_1 {
+                    try visit(.answerBranch(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
+                }
+            }
+        }
+
+        do {
+            for _succeeded_15 in Self._domain_answerDispatch_0 {
+                try visit(.answerDispatch(succeeded: _succeeded_15))
+            }
+        }
+
+        do {
+            for _matches_21 in Self._domain_answerConfiguration_0 {
+                try visit(.answerConfiguration(matches: _matches_21))
+            }
+        }
+
+        do {
+            for _matches_27 in Self._domain_answerSnapshot_0 {
+                try visit(.answerSnapshot(matches: _matches_27))
+            }
+        }
+
+    }
+
+    static let _domain_answerBranch_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    static let _domain_answerBranch_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    static let _domain_answerConfiguration_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    static let _domain_answerDispatch_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    static let _domain_answerShape_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    static let _domain_answerSnapshot_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+
+    public typealias StepInput = Action
+
+    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
@@ -1812,60 +1976,60 @@ package struct ReplayControl {
         false
     }
 
-    public static var _checkerSubject: Machine.Type {
-        Machine.self
+    public static var _checkerSubject: Self.Type {
+        Self.self
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: ReplayControl.Subject.Property
         fileprivate let _read: @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ReplayControl.Subject.Property, read: @escaping @Sendable (ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cursorCountsMatchedPrefix`: Self {
             Self(.cursorCountsMatchedPrefix, read: {
-                    Machine._readInvariant0($0)
+                    ReplayControl._readInvariant0($0)
                 })
         }
         static var `dispatchFollowsPrecedingMatches`: Self {
             Self(.dispatchFollowsPrecedingMatches, read: {
-                    Machine._readInvariant1($0)
+                    ReplayControl._readInvariant1($0)
                 })
         }
         static var `arrivalChecksFollowDispatch`: Self {
             Self(.arrivalChecksFollowDispatch, read: {
-                    Machine._readInvariant2($0)
+                    ReplayControl._readInvariant2($0)
                 })
         }
         static var `acceptedChecksFollowTraceOrder`: Self {
             Self(.acceptedChecksFollowTraceOrder, read: {
-                    Machine._readInvariant3($0)
+                    ReplayControl._readInvariant3($0)
                 })
         }
         static var `failureReasonsMatchObservations`: Self {
             Self(.failureReasonsMatchObservations, read: {
-                    Machine._readInvariant4($0)
+                    ReplayControl._readInvariant4($0)
                 })
         }
         static var `approvalsRequireMatchingObservations`: Self {
             Self(.approvalsRequireMatchingObservations, read: {
-                    Machine._readInvariant5($0)
+                    ReplayControl._readInvariant5($0)
                 })
         }
         static var `successMatchesWholeTrace`: Self {
             Self(.successMatchesWholeTrace, read: {
-                    Machine._readInvariant6($0)
+                    ReplayControl._readInvariant6($0)
                 })
         }
         static var `branchFailurePrecedesDispatch`: Self {
             Self(.branchFailurePrecedesDispatch, read: {
-                    Machine._readInvariant7($0)
+                    ReplayControl._readInvariant7($0)
                 })
         }
         static var `doneHasVerdict`: Self {
             Self(.doneHasVerdict, read: {
-                    Machine._readInvariant8($0)
+                    ReplayControl._readInvariant8($0)
                 })
         }
     }
@@ -1878,37 +2042,37 @@ package struct ReplayControl {
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
         let _value = self
         var _all = true
-        if !Machine._readInvariant0(_value) {
+        if !ReplayControl._readInvariant0(_value) {
             _all = false
         }
-        if !Machine._readInvariant1(_value) {
+        if !ReplayControl._readInvariant1(_value) {
             _all = false
         }
-        if !Machine._readInvariant2(_value) {
+        if !ReplayControl._readInvariant2(_value) {
             _all = false
         }
-        if !Machine._readInvariant3(_value) {
+        if !ReplayControl._readInvariant3(_value) {
             _all = false
         }
-        if !Machine._readInvariant4(_value) {
+        if !ReplayControl._readInvariant4(_value) {
             _all = false
         }
-        if !Machine._readInvariant5(_value) {
+        if !ReplayControl._readInvariant5(_value) {
             _all = false
         }
-        if !Machine._readInvariant6(_value) {
+        if !ReplayControl._readInvariant6(_value) {
             _all = false
         }
-        if !Machine._readInvariant7(_value) {
+        if !ReplayControl._readInvariant7(_value) {
             _all = false
         }
-        if !Machine._readInvariant8(_value) {
+        if !ReplayControl._readInvariant8(_value) {
             _all = false
         }
         return _all
     }
 
-    public typealias _Input = Machine.Action
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
@@ -1928,11 +2092,11 @@ package struct ReplayControl {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
@@ -1956,7 +2120,7 @@ package struct ReplayControl {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1964,13 +2128,7 @@ package struct ReplayControl {
     }
 
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
+        Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
@@ -1978,7 +2136,7 @@ package struct ReplayControl {
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
@@ -1986,14 +2144,14 @@ package struct ReplayControl {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
     }
 
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
             nil
@@ -2007,12 +2165,9 @@ package struct ReplayControl {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Machine._visitActionCandidates(model: self) { _candidate in
-        if Machine._isInput(_candidate) {
+        try Self._visitActionCandidates(model: self) { _candidate in
+        if Self._isInput(_candidate) {
             try _visit(_candidate)
         }
         }
@@ -2027,7 +2182,7 @@ package struct ReplayControl {
         [.next(strong: false)]
     }
 
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
 
@@ -2055,7 +2210,7 @@ package struct ReplayControl {
         self.traceCount = traceCount
     }
 
-    init(traceCount: Int, phase: Phase, verdict: Verdict, step: Int, dispatched: Int, matched: Int, shapesAccepted: Int, branchesAccepted: Int, configurationsAccepted: Int, observedAction: Bool, observedBranchEvidence: Bool, observedBranchMatch: Bool, observedDispatch: Bool, observedConfiguration: Bool, observedSnapshot: Bool) {
+    package init(traceCount: Int, phase: Phase, verdict: Verdict, step: Int, dispatched: Int, matched: Int, shapesAccepted: Int, branchesAccepted: Int, configurationsAccepted: Int, observedAction: Bool, observedBranchEvidence: Bool, observedBranchMatch: Bool, observedDispatch: Bool, observedConfiguration: Bool, observedSnapshot: Bool) {
         self.traceCount = traceCount
         self._swiftTLAState_phase = phase
         self._swiftTLAState_verdict = verdict
@@ -2157,14 +2312,32 @@ package struct ReplayControl {
         false
     }
 
+    private init(_swiftTLAFields _: (), phase: Phase, verdict: Verdict, step: Int, dispatched: Int, matched: Int, shapesAccepted: Int, branchesAccepted: Int, configurationsAccepted: Int, observedAction: Bool, observedBranchEvidence: Bool, observedBranchMatch: Bool, observedDispatch: Bool, observedConfiguration: Bool, observedSnapshot: Bool, configuration: Configuration) {
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_verdict = verdict
+        self._swiftTLAState_step = step
+        self._swiftTLAState_dispatched = dispatched
+        self._swiftTLAState_matched = matched
+        self._swiftTLAState_shapesAccepted = shapesAccepted
+        self._swiftTLAState_branchesAccepted = branchesAccepted
+        self._swiftTLAState_configurationsAccepted = configurationsAccepted
+        self._swiftTLAState_observedAction = observedAction
+        self._swiftTLAState_observedBranchEvidence = observedBranchEvidence
+        self._swiftTLAState_observedBranchMatch = observedBranchMatch
+        self._swiftTLAState_observedDispatch = observedDispatch
+        self._swiftTLAState_observedConfiguration = observedConfiguration
+        self._swiftTLAState_observedSnapshot = observedSnapshot
+        self.traceCount = configuration.traceCount
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, traceCount _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, verdict _field2: @escaping (_Source) throws -> Verdict, step _field3: @escaping (_Source) throws -> Int, dispatched _field4: @escaping (_Source) throws -> Int, matched _field5: @escaping (_Source) throws -> Int, shapesAccepted _field6: @escaping (_Source) throws -> Int, branchesAccepted _field7: @escaping (_Source) throws -> Int, configurationsAccepted _field8: @escaping (_Source) throws -> Int, observedAction _field9: @escaping (_Source) throws -> Bool, observedBranchEvidence _field10: @escaping (_Source) throws -> Bool, observedBranchMatch _field11: @escaping (_Source) throws -> Bool, observedDispatch _field12: @escaping (_Source) throws -> Bool, observedConfiguration _field13: @escaping (_Source) throws -> Bool, observedSnapshot _field14: @escaping (_Source) throws -> Bool,
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(traceCount: _field0(()))
-        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(phase: _field1(_snapshot), verdict: _field2(_snapshot), step: _field3(_snapshot), dispatched: _field4(_snapshot), matched: _field5(_snapshot), shapesAccepted: _field6(_snapshot), branchesAccepted: _field7(_snapshot), configurationsAccepted: _field8(_snapshot), observedAction: _field9(_snapshot), observedBranchEvidence: _field10(_snapshot), observedBranchMatch: _field11(_snapshot), observedDispatch: _field12(_snapshot), observedConfiguration: _field13(_snapshot), observedSnapshot: _field14(_snapshot))
-            return Machine._machineForRefinement(state, configuration: _configuration)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), phase: _field1(_snapshot), verdict: _field2(_snapshot), step: _field3(_snapshot), dispatched: _field4(_snapshot), matched: _field5(_snapshot), shapesAccepted: _field6(_snapshot), branchesAccepted: _field7(_snapshot), configurationsAccepted: _field8(_snapshot), observedAction: _field9(_snapshot), observedBranchEvidence: _field10(_snapshot), observedBranchMatch: _field11(_snapshot), observedDispatch: _field12(_snapshot), observedConfiguration: _field13(_snapshot), observedSnapshot: _field14(_snapshot), configuration: _configuration)
+            return Self._machineForRefinement(state, configuration: _configuration)
         }
     }
 
@@ -2176,7 +2349,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("d4b57a1fc70e822f08f53ae66378a90e2e61d102ad2317032cb92bf4ce37f686", _build, [])
+        return ("eadb1b21e1c43c7d865ec412131d4c20a19e40aebe4f90c061c80c94093d9e6b", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2194,33 +2367,13 @@ extension ReplayControl.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalC
 extension ReplayControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ReplayControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension ReplayControl {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
-        self.`_swiftTLAState_verdict` = _swiftTLAState.`verdict`
-        self.`_swiftTLAState_step` = _swiftTLAState.`step`
-        self.`_swiftTLAState_dispatched` = _swiftTLAState.`dispatched`
-        self.`_swiftTLAState_matched` = _swiftTLAState.`matched`
-        self.`_swiftTLAState_shapesAccepted` = _swiftTLAState.`shapesAccepted`
-        self.`_swiftTLAState_branchesAccepted` = _swiftTLAState.`branchesAccepted`
-        self.`_swiftTLAState_configurationsAccepted` = _swiftTLAState.`configurationsAccepted`
-        self.`_swiftTLAState_observedAction` = _swiftTLAState.`observedAction`
-        self.`_swiftTLAState_observedBranchEvidence` = _swiftTLAState.`observedBranchEvidence`
-        self.`_swiftTLAState_observedBranchMatch` = _swiftTLAState.`observedBranchMatch`
-        self.`_swiftTLAState_observedDispatch` = _swiftTLAState.`observedDispatch`
-        self.`_swiftTLAState_observedConfiguration` = _swiftTLAState.`observedConfiguration`
-        self.`_swiftTLAState_observedSnapshot` = _swiftTLAState.`observedSnapshot`
-        self.`traceCount` = _swiftTLAConfiguration.`traceCount`
-    }
+extension ReplayControl: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension ReplayControl: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension ReplayControl: SwiftTLA.Model {
 }
 
 extension ReplayControl: SwiftTLA._AuthoredStepAssertions {

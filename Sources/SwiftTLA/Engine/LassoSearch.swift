@@ -684,70 +684,6 @@ struct LassoSearch {
 
     var answers: TemporalProperty { .leadsTo(phase != .idle, phase == .idle) }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var phase: Phase
-        var graph : StateGraph
-        var fairness : Fairness
-        var stateRanks: [Int]
-        var actionRanks: [Int]
-        var region : LassoRegion
-        var groups: [Set<Int>]
-        var group : SwiftTLA.TLAValue.IntegerLiteralType
-        var roots: [Int]
-        var eligible: Set<Int>
-        var layer : SwiftTLA.TLAValue.IntegerLiteralType
-        var nearest: Set<Int>
-        var required: [Bool]
-        var offsets: [Int]
-        var targets: [Int]
-        var moves: [Int]
-        var takes: [Bool]
-        var root : SwiftTLA.TLAValue.IntegerLiteralType
-        var starts: [Int]
-        var start : SwiftTLA.TLAValue.IntegerLiteralType
-        var triggers: [Int]
-        var trigger : SwiftTLA.TLAValue.IntegerLiteralType
-        var first : Trace
-        var loop: [Int]
-        var loopMoves: [Int]
-        var best : Trace
-        public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), fairness: Fairness = Fairness(strong: [], takes: [], enabled: []), stateRanks: [Int] = [], actionRanks: [Int] = [], region: LassoRegion = LassoRegion(first: [], via: [], second: [], visit: [], allowed: [], stutter: []), groups: [Set<Int>] = [], group: SwiftTLA.TLAValue.IntegerLiteralType = 0, roots: [Int] = [], eligible: Set<Int> = [], layer: SwiftTLA.TLAValue.IntegerLiteralType = 0, nearest: Set<Int> = [], required: [Bool] = [], offsets: [Int] = [0], targets: [Int] = [], moves: [Int] = [], takes: [Bool] = [], root: SwiftTLA.TLAValue.IntegerLiteralType = 0, starts: [Int] = [], start: SwiftTLA.TLAValue.IntegerLiteralType = 0, triggers: [Int] = [], trigger: SwiftTLA.TLAValue.IntegerLiteralType = 0, first: Trace = Trace(path: [], loop: [], edges: []), loop: [Int] = [], loopMoves: [Int] = [], best: Trace = Trace(path: [], loop: [], edges: [])) {
-            self.phase = phase
-            self.graph = graph
-            self.fairness = fairness
-            self.stateRanks = stateRanks
-            self.actionRanks = actionRanks
-            self.region = region
-            self.groups = groups
-            self.group = group
-            self.roots = roots
-            self.eligible = eligible
-            self.layer = layer
-            self.nearest = nearest
-            self.required = required
-            self.offsets = offsets
-            self.targets = targets
-            self.moves = moves
-            self.takes = takes
-            self.root = root
-            self.starts = starts
-            self.start = start
-            self.triggers = triggers
-            self.trigger = trigger
-            self.first = first
-            self.loop = loop
-            self.loopMoves = loopMoves
-            self.best = best
-        }
-        public typealias Effects = OutputRequests
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness"), \State.stateRanks: .init(swiftName: "stateRanks", formalName: "stateRanks"), \State.actionRanks: .init(swiftName: "actionRanks", formalName: "actionRanks"), \State.region: .init(swiftName: "region", formalName: "region"), \State.groups: .init(swiftName: "groups", formalName: "groups"), \State.group: .init(swiftName: "group", formalName: "group"), \State.roots: .init(swiftName: "roots", formalName: "roots"), \State.eligible: .init(swiftName: "eligible", formalName: "eligible"), \State.layer: .init(swiftName: "layer", formalName: "layer"), \State.nearest: .init(swiftName: "nearest", formalName: "nearest"), \State.required: .init(swiftName: "required", formalName: "required"), \State.offsets: .init(swiftName: "offsets", formalName: "offsets"), \State.targets: .init(swiftName: "targets", formalName: "targets"), \State.moves: .init(swiftName: "moves", formalName: "moves"), \State.takes: .init(swiftName: "takes", formalName: "takes"), \State.root: .init(swiftName: "root", formalName: "root"), \State.starts: .init(swiftName: "starts", formalName: "starts"), \State.start: .init(swiftName: "start", formalName: "start"), \State.triggers: .init(swiftName: "triggers", formalName: "triggers"), \State.trigger: .init(swiftName: "trigger", formalName: "trigger"), \State.first: .init(swiftName: "first", formalName: "first"), \State.loop: .init(swiftName: "loop", formalName: "loop"), \State.loopMoves: .init(swiftName: "loopMoves", formalName: "loopMoves"), \State.best: .init(swiftName: "best", formalName: "best")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.graph: "graph", \State.fairness: "fairness", \State.stateRanks: "stateRanks", \State.actionRanks: "actionRanks", \State.region: "region", \State.groups: "groups", \State.group: "group", \State.roots: "roots", \State.eligible: "eligible", \State.layer: "layer", \State.nearest: "nearest", \State.required: "required", \State.offsets: "offsets", \State.targets: "targets", \State.moves: "moves", \State.takes: "takes", \State.root: "root", \State.starts: "starts", \State.start: "start", \State.triggers: "triggers", \State.trigger: "trigger", \State.first: "first", \State.loop: "loop", \State.loopMoves: "loopMoves", \State.best: "best"]
-        }
-    }
-
     enum Action: Hashable, Sendable {
         case find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion)
         case reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion, queue: [Int], ends: [Int], parent: [Int], via: [Int])
@@ -1050,7 +986,7 @@ struct LassoSearch {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_cycles: try _parts.model(0, as: FairCycleSearch.Machine.self), _paths: try _parts.model(1, as: PathSearch.Machine.self))
+        let _members = _SwiftTLAInitialMembers(_cycles: try _parts.model(0, as: FairCycleSearch.Subject.self), _paths: try _parts.model(1, as: PathSearch.Subject.self))
         return try _holderStarts(configuration: .init()) { _ in
             _members
         }
@@ -1514,19 +1450,66 @@ struct LassoSearch {
     /// run, the order the engine model `SystemScheduling` picks.
     public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
 
-    /// The machine of the system, as a model holding it names it.
-    public typealias Machine = Interleaving
-
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
     }
 
     public struct OwnedState {
-        public let `own`: LassoSearch.State
-        public let `cycles`: FairCycleSearch.Machine._OwnedState
-        public let `paths`: PathSearch.Machine._OwnedState
-        public init(`own`: LassoSearch.State, `cycles`: FairCycleSearch.Machine._OwnedState, `paths`: PathSearch.Machine._OwnedState) {
-            self.`own` = `own`
+        public let `phase`: Phase
+        public let `graph`: StateGraph
+        public let `fairness`: Fairness
+        public let `stateRanks`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `actionRanks`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `region`: LassoRegion
+        public let `groups`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]
+        public let `group`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `roots`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `eligible`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
+        public let `layer`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `nearest`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
+        public let `required`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `offsets`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `targets`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `moves`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `takes`: [SwiftTLA.TLAValue.BooleanLiteralType]
+        public let `root`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `starts`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `start`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `triggers`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `trigger`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `first`: Trace
+        public let `loop`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `loopMoves`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `best`: Trace
+        public let `cycles`: FairCycleSearch.Subject._OwnedState
+        public let `paths`: PathSearch.Subject._OwnedState
+        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [SwiftTLA.TLAValue.IntegerLiteralType], `actionRanks`: [SwiftTLA.TLAValue.IntegerLiteralType], `region`: LassoRegion, `groups`: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], `group`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [SwiftTLA.TLAValue.IntegerLiteralType], `eligible`: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `layer`: SwiftTLA.TLAValue.IntegerLiteralType, `nearest`: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `required`: [SwiftTLA.TLAValue.BooleanLiteralType], `offsets`: [SwiftTLA.TLAValue.IntegerLiteralType], `targets`: [SwiftTLA.TLAValue.IntegerLiteralType], `moves`: [SwiftTLA.TLAValue.IntegerLiteralType], `takes`: [SwiftTLA.TLAValue.BooleanLiteralType], `root`: SwiftTLA.TLAValue.IntegerLiteralType, `starts`: [SwiftTLA.TLAValue.IntegerLiteralType], `start`: SwiftTLA.TLAValue.IntegerLiteralType, `triggers`: [SwiftTLA.TLAValue.IntegerLiteralType], `trigger`: SwiftTLA.TLAValue.IntegerLiteralType, `first`: Trace, `loop`: [SwiftTLA.TLAValue.IntegerLiteralType], `loopMoves`: [SwiftTLA.TLAValue.IntegerLiteralType], `best`: Trace, `cycles`: FairCycleSearch.Subject._OwnedState, `paths`: PathSearch.Subject._OwnedState) {
+            self.`phase` = `phase`
+            self.`graph` = `graph`
+            self.`fairness` = `fairness`
+            self.`stateRanks` = `stateRanks`
+            self.`actionRanks` = `actionRanks`
+            self.`region` = `region`
+            self.`groups` = `groups`
+            self.`group` = `group`
+            self.`roots` = `roots`
+            self.`eligible` = `eligible`
+            self.`layer` = `layer`
+            self.`nearest` = `nearest`
+            self.`required` = `required`
+            self.`offsets` = `offsets`
+            self.`targets` = `targets`
+            self.`moves` = `moves`
+            self.`takes` = `takes`
+            self.`root` = `root`
+            self.`starts` = `starts`
+            self.`start` = `start`
+            self.`triggers` = `triggers`
+            self.`trigger` = `trigger`
+            self.`first` = `first`
+            self.`loop` = `loop`
+            self.`loopMoves` = `loopMoves`
+            self.`best` = `best`
             self.`cycles` = `cycles`
             self.`paths` = `paths`
         }
@@ -1536,40 +1519,40 @@ struct LassoSearch {
     }
 
     private init(_swiftTLAOwned _state: OwnedState) {
-        self.`_swiftTLAState_phase` = _state.own.phase
-        self.`_swiftTLAState_graph` = _state.own.graph
-        self.`_swiftTLAState_fairness` = _state.own.fairness
-        self.`_swiftTLAState_stateRanks` = _state.own.stateRanks
-        self.`_swiftTLAState_actionRanks` = _state.own.actionRanks
-        self.`_swiftTLAState_region` = _state.own.region
-        self.`_swiftTLAState_groups` = _state.own.groups
-        self.`_swiftTLAState_group` = _state.own.group
-        self.`_swiftTLAState_roots` = _state.own.roots
-        self.`_swiftTLAState_eligible` = _state.own.eligible
-        self.`_swiftTLAState_layer` = _state.own.layer
-        self.`_swiftTLAState_nearest` = _state.own.nearest
-        self.`_swiftTLAState_required` = _state.own.required
-        self.`_swiftTLAState_offsets` = _state.own.offsets
-        self.`_swiftTLAState_targets` = _state.own.targets
-        self.`_swiftTLAState_moves` = _state.own.moves
-        self.`_swiftTLAState_takes` = _state.own.takes
-        self.`_swiftTLAState_root` = _state.own.root
-        self.`_swiftTLAState_starts` = _state.own.starts
-        self.`_swiftTLAState_start` = _state.own.start
-        self.`_swiftTLAState_triggers` = _state.own.triggers
-        self.`_swiftTLAState_trigger` = _state.own.trigger
-        self.`_swiftTLAState_first` = _state.own.first
-        self.`_swiftTLAState_loop` = _state.own.loop
-        self.`_swiftTLAState_loopMoves` = _state.own.loopMoves
-        self.`_swiftTLAState_best` = _state.own.best
-        self._cycles = FairCycleSearch.Machine._ownedModel(_state.`cycles`)
-        self._paths = PathSearch.Machine._ownedModel(_state.`paths`)
+        self.`_swiftTLAState_phase` = _state.phase
+        self.`_swiftTLAState_graph` = _state.graph
+        self.`_swiftTLAState_fairness` = _state.fairness
+        self.`_swiftTLAState_stateRanks` = _state.stateRanks
+        self.`_swiftTLAState_actionRanks` = _state.actionRanks
+        self.`_swiftTLAState_region` = _state.region
+        self.`_swiftTLAState_groups` = _state.groups
+        self.`_swiftTLAState_group` = _state.group
+        self.`_swiftTLAState_roots` = _state.roots
+        self.`_swiftTLAState_eligible` = _state.eligible
+        self.`_swiftTLAState_layer` = _state.layer
+        self.`_swiftTLAState_nearest` = _state.nearest
+        self.`_swiftTLAState_required` = _state.required
+        self.`_swiftTLAState_offsets` = _state.offsets
+        self.`_swiftTLAState_targets` = _state.targets
+        self.`_swiftTLAState_moves` = _state.moves
+        self.`_swiftTLAState_takes` = _state.takes
+        self.`_swiftTLAState_root` = _state.root
+        self.`_swiftTLAState_starts` = _state.starts
+        self.`_swiftTLAState_start` = _state.start
+        self.`_swiftTLAState_triggers` = _state.triggers
+        self.`_swiftTLAState_trigger` = _state.trigger
+        self.`_swiftTLAState_first` = _state.first
+        self.`_swiftTLAState_loop` = _state.loop
+        self.`_swiftTLAState_loopMoves` = _state.loopMoves
+        self.`_swiftTLAState_best` = _state.best
+        self._cycles = FairCycleSearch.Subject._ownedModel(_state.`cycles`)
+        self._paths = PathSearch.Subject._ownedModel(_state.`paths`)
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: LassoSearch.Subject.Property
         fileprivate let _read: @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: LassoSearch.Subject.Property, read: @escaping @Sendable (LassoSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1590,7 +1573,7 @@ struct LassoSearch {
         }
         public typealias _OwnedState = LassoSearch.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: LassoSearch.State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), cycles: FairCycleSearch.Machine._ownedState(_model._cycles), paths: PathSearch.Machine._ownedState(_model._paths))
+            _OwnedState(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best, cycles: FairCycleSearch.Subject._ownedState(_model._cycles), paths: PathSearch.Subject._ownedState(_model._paths))
         }
         public static func _ownedModel(_ state: _OwnedState) -> Model {
             Model(_swiftTLAOwned: state)
@@ -1680,7 +1663,7 @@ struct LassoSearch {
         }
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            Model.State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best)._nativeReportFieldList
+            [(name: "actionRanks", value: SwiftTLA._reportValue(_model.actionRanks)), (name: "best", value: SwiftTLA._reportValue(_model.best)), (name: "eligible", value: SwiftTLA._reportValue(_model.eligible)), (name: "fairness", value: SwiftTLA._reportValue(_model.fairness)), (name: "first", value: SwiftTLA._reportValue(_model.first)), (name: "graph", value: SwiftTLA._reportValue(_model.graph)), (name: "group", value: SwiftTLA._reportValue(_model.group)), (name: "groups", value: SwiftTLA._reportValue(_model.groups)), (name: "layer", value: SwiftTLA._reportValue(_model.layer)), (name: "loop", value: SwiftTLA._reportValue(_model.loop)), (name: "loopMoves", value: SwiftTLA._reportValue(_model.loopMoves)), (name: "moves", value: SwiftTLA._reportValue(_model.moves)), (name: "nearest", value: SwiftTLA._reportValue(_model.nearest)), (name: "offsets", value: SwiftTLA._reportValue(_model.offsets)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "region", value: SwiftTLA._reportValue(_model.region)), (name: "required", value: SwiftTLA._reportValue(_model.required)), (name: "root", value: SwiftTLA._reportValue(_model.root)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "start", value: SwiftTLA._reportValue(_model.start)), (name: "starts", value: SwiftTLA._reportValue(_model.starts)), (name: "stateRanks", value: SwiftTLA._reportValue(_model.stateRanks)), (name: "takes", value: SwiftTLA._reportValue(_model.takes)), (name: "targets", value: SwiftTLA._reportValue(_model.targets)), (name: "trigger", value: SwiftTLA._reportValue(_model.trigger)), (name: "triggers", value: SwiftTLA._reportValue(_model.triggers))]
         }
         public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -1701,8 +1684,8 @@ struct LassoSearch {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(LassoSearch.Action)
-        case `_inside_cycles`(FairCycleSearch.Machine.Action)
-        case `_inside_paths`(PathSearch.Machine.Action)
+        case `_inside_cycles`(FairCycleSearch.Subject.Action)
+        case `_inside_paths`(PathSearch.Subject.Action)
         case `_input_find`(LassoSearch.Action)
         public static var `find`: LassoSearch._SystemCall_find<Action> {
             SystemActions().`find`._value
@@ -1774,8 +1757,8 @@ struct LassoSearch {
         public enum Property: Hashable, CaseIterable, Sendable {
             case `witnessCloses`
         case `answers`
-        case `cycles`(FairCycleSearch.Machine.Property)
-        case `paths`(PathSearch.Machine.Property)
+        case `cycles`(FairCycleSearch.Subject.Property)
+        case `paths`(PathSearch.Subject.Property)
 
             public static var allCases: [Property] {
                 [.`witnessCloses`, .`answers`] + _SwiftTLASystem.memberProperties
@@ -1797,7 +1780,7 @@ struct LassoSearch {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(FairCycleSearch.Machine.self, role: "cycles",
+            SwiftTLA.SystemMember(FairCycleSearch.Subject.self, role: "cycles",
 
                 action: Action.`_inside_cycles`,
                 memberAction: { action in
@@ -1807,7 +1790,7 @@ struct LassoSearch {
                     return memberAction
                 },
                 property: Property.`cycles`),
-            SwiftTLA.SystemMember(PathSearch.Machine.self, role: "paths",
+            SwiftTLA.SystemMember(PathSearch.Subject.self, role: "paths",
 
                 action: Action.`_inside_paths`,
                 memberAction: { action in
@@ -1857,13 +1840,13 @@ struct LassoSearch {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 0, FairCycleSearch.Machine.self,
+            SwiftTLA.SystemHandler(from: 0, FairCycleSearch.Subject.self,
                 method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`answered`(_output))
                 },
                 dropping: []),
-            SwiftTLA.SystemHandler(from: 1, PathSearch.Machine.self,
+            SwiftTLA.SystemHandler(from: 1, PathSearch.Subject.self,
                 method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`received`(_output))
@@ -1904,8 +1887,8 @@ struct LassoSearch {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> LassoSearch {
         var _system = try _models._root(as: Model.self)
-        _system.`_cycles` = try _models.model(0, as: FairCycleSearch.Machine.self)
-        _system.`_paths` = try _models.model(1, as: PathSearch.Machine.self)
+        _system.`_cycles` = try _models.model(0, as: FairCycleSearch.Subject.self)
+        _system.`_paths` = try _models.model(1, as: PathSearch.Subject.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1930,13 +1913,13 @@ struct LassoSearch {
 
         public static func store(_ _model: LassoSearch, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: FairCycleSearch.Machine.self, _model.`_cycles`),
-                try _models.stored(1, as: PathSearch.Machine.self, _model.`_paths`)]
+            [try _models.stored(0, as: FairCycleSearch.Subject.self, _model.`_cycles`),
+                try _models.stored(1, as: PathSearch.Subject.self, _model.`_paths`)]
         }
 
         @_documentation(visibility: internal)
         public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        FairCycleSearch.Machine._takesMemberTurns || PathSearch.Machine._takesMemberTurns || false
+        FairCycleSearch.Subject._takesMemberTurns || PathSearch.Subject._takesMemberTurns || false
         }
 
     }
@@ -1959,7 +1942,7 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Machine.Action
+    public typealias _Input = Interleaving.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1973,7 +1956,7 @@ struct LassoSearch {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 0:
             switch _turn.turn {
@@ -2212,20 +2195,8 @@ struct LassoSearch {
         }
     }
 
-    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
-    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-        _wiring.owned(self.`cycles`, role: "cycles") {
-            $1(&$0.`cycles`)
-        }
-        _wiring.owned(self.`paths`, role: "paths") {
-            $1(&$0.`paths`)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
         _action
     }
 
@@ -2487,7 +2458,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("87d727791987a282ea4c703a68296f626085cb1efda49174ef12971ebceaf45b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("8ee358c6c54c2b9e0b867d6b7eb56989137d7ceb86c2e0af9230ef17abcbd0af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

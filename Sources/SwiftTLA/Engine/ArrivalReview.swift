@@ -576,30 +576,6 @@ struct ArrivalReview {
     /// An initial state or a view may redirect an arrival to another concrete representative.
     var probesOnlyRedirects: Bool { phase != .probing || ((initial || usesView) && redirected) }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var phase: Phase
-        var excluded : SwiftTLA.TLAValue.BooleanLiteralType
-        var initial : SwiftTLA.TLAValue.BooleanLiteralType
-        var redirected : SwiftTLA.TLAValue.BooleanLiteralType
-        var decision: Decision
-        var seenState: Int
-        public init(phase: Phase = .idle, excluded: SwiftTLA.TLAValue.BooleanLiteralType = false, initial: SwiftTLA.TLAValue.BooleanLiteralType = false, redirected: SwiftTLA.TLAValue.BooleanLiteralType = false, decision: Decision = .none, seenState: Int = 0) {
-            self.phase = phase
-            self.excluded = excluded
-            self.initial = initial
-            self.redirected = redirected
-            self.decision = decision
-            self.seenState = seenState
-        }
-        public typealias Effects = OutputRequests
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.excluded: .init(swiftName: "excluded", formalName: "excluded"), \State.initial: .init(swiftName: "initial", formalName: "initial"), \State.redirected: .init(swiftName: "redirected", formalName: "redirected"), \State.decision: .init(swiftName: "decision", formalName: "decision"), \State.seenState: .init(swiftName: "seenState", formalName: "seenState")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.excluded: "excluded", \State.initial: "initial", \State.redirected: "redirected", \State.decision: "decision", \State.seenState: "seenState"]
-        }
-    }
-
     enum Action: Hashable, Sendable {
         case beginInitial
         case arrive(frozen: Bool, permitted: Bool)
@@ -1085,7 +1061,7 @@ struct ArrivalReview {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ClaimReview.Machine.self))
+        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ClaimReview.Subject.self))
         return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
             _members
         }
@@ -1333,27 +1309,34 @@ struct ArrivalReview {
     /// run, the order the engine model `SystemScheduling` picks.
     public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
 
-    /// The machine of the system, as a model holding it names it.
-    public typealias Machine = Interleaving
-
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
     }
 
     public struct OwnedState {
-        public let `own`: ArrivalReview.State
-        public let `review`: ClaimReview.Machine._OwnedState
-        public init(`own`: ArrivalReview.State, `review`: ClaimReview.Machine._OwnedState) {
-            self.`own` = `own`
+        public let `phase`: Phase
+        public let `excluded`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `initial`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `redirected`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `decision`: Decision
+        public let `seenState`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `review`: ClaimReview.Subject._OwnedState
+        public init(`phase`: Phase, `excluded`: SwiftTLA.TLAValue.BooleanLiteralType, `initial`: SwiftTLA.TLAValue.BooleanLiteralType, `redirected`: SwiftTLA.TLAValue.BooleanLiteralType, `decision`: Decision, `seenState`: SwiftTLA.TLAValue.IntegerLiteralType, `review`: ClaimReview.Subject._OwnedState) {
+            self.`phase` = `phase`
+            self.`excluded` = `excluded`
+            self.`initial` = `initial`
+            self.`redirected` = `redirected`
+            self.`decision` = `decision`
+            self.`seenState` = `seenState`
             self.`review` = `review`
         }
 
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: ArrivalReview.Subject.Property
         fileprivate let _read: @Sendable (ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: ArrivalReview.Subject.Property, read: @escaping @Sendable (ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1398,7 +1381,7 @@ struct ArrivalReview {
         }
         public typealias _OwnedState = ArrivalReview.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: ArrivalReview.State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), review: ClaimReview.Machine._ownedState(_model._review))
+            _OwnedState(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState, review: ClaimReview.Subject._ownedState(_model._review))
         }
 
         public typealias _Invariant = ArrivalReview.Invariant
@@ -1524,7 +1507,7 @@ struct ArrivalReview {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            Model.State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState)._nativeReportFieldList
+            [(name: "decision", value: SwiftTLA._reportValue(_model.decision)), (name: "excluded", value: SwiftTLA._reportValue(_model.excluded)), (name: "initial", value: SwiftTLA._reportValue(_model.initial)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "redirected", value: SwiftTLA._reportValue(_model.redirected)), (name: "seenState", value: SwiftTLA._reportValue(_model.seenState))]
         }
         public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -1545,7 +1528,7 @@ struct ArrivalReview {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(ArrivalReview.Action)
-        case `_inside_review`(ClaimReview.Machine.Action)
+        case `_inside_review`(ClaimReview.Subject.Action)
         case `_input_beginInitial`(ArrivalReview.Action)
         public static var `beginInitial`: Action {
             SystemActions().`beginInitial`._value
@@ -1827,7 +1810,7 @@ struct ArrivalReview {
         case `retainsOnlyKnownStates`
         case `reviewsOnlyInClaims`
         case `probesOnlyRedirects`
-        case `review`(ClaimReview.Machine.Property)
+        case `review`(ClaimReview.Subject.Property)
 
             public static var allCases: [Property] {
                 [.`admitsOnlyNewIncludedStates`, .`retainsOnlyKnownStates`, .`reviewsOnlyInClaims`, .`probesOnlyRedirects`] + _SwiftTLASystem.memberProperties
@@ -1846,7 +1829,7 @@ struct ArrivalReview {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(ClaimReview.Machine.self, role: "review",
+            SwiftTLA.SystemMember(ClaimReview.Subject.self, role: "review",
 
                 action: Action.`_inside_review`,
                 memberAction: { action in
@@ -1879,7 +1862,7 @@ struct ArrivalReview {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 0, ClaimReview.Machine.self,
+            SwiftTLA.SystemHandler(from: 0, ClaimReview.Subject.self,
                 method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 188, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`reviewed`(_output))
@@ -1942,7 +1925,7 @@ struct ArrivalReview {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> ArrivalReview {
         var _system = try _models._root(as: Model.self)
-        _system.`_review` = try _models.model(0, as: ClaimReview.Machine.self)
+        _system.`_review` = try _models.model(0, as: ClaimReview.Subject.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1967,12 +1950,12 @@ struct ArrivalReview {
 
         public static func store(_ _model: ArrivalReview, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: ClaimReview.Machine.self, _model.`_review`)]
+            [try _models.stored(0, as: ClaimReview.Subject.self, _model.`_review`)]
         }
 
         @_documentation(visibility: internal)
         public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ClaimReview.Machine._takesMemberTurns || false
+        ClaimReview.Subject._takesMemberTurns || false
         }
 
     }
@@ -1988,7 +1971,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Machine.Action
+    public typealias _Input = Interleaving.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2002,7 +1985,7 @@ struct ArrivalReview {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
             return SwiftTLA._ownedMemberAction(ClaimReview.self, _turn).map {
@@ -2198,17 +2181,8 @@ struct ArrivalReview {
         }
     }
 
-    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
-    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-        _wiring.owned(self.`review`, role: "review") {
-            $1(&$0.`review`)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
         _action
     }
 
@@ -2378,7 +2352,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("07876c66ab6526009abdf0ebdbd058f1facfbce26d1cf66f67972b7e4a783be5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("6b5404bda6307ecbcf07db5e02031a988ec433323bdbb0ad35dc81ae31c18817", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

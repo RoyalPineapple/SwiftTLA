@@ -202,32 +202,6 @@ package struct NumericFold {
     }
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State : SwiftTLA._AuthoredModelState {
-        var negative: [Int]
-        var nonnegative: [Int]
-        var total: Int
-        var accumulated: Int
-        var overflow: Bool
-        public init(negative: [Int], nonnegative: [Int], total: Int = 0, accumulated: Int = 0, overflow: Bool = false) {
-            self.negative = negative
-            self.nonnegative = nonnegative
-            self.total = total
-            self.accumulated = accumulated
-            self.overflow = overflow
-        }
-        public typealias Effects = Never
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.negative: .init(swiftName: "negative", formalName: "negative"), \State.nonnegative: .init(swiftName: "nonnegative", formalName: "nonnegative"), \State.total: .init(swiftName: "total", formalName: "total"), \State.accumulated: .init(swiftName: "accumulated", formalName: "accumulated"), \State.overflow: .init(swiftName: "overflow", formalName: "overflow")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.negative: "negative", \State.nonnegative: "nonnegative", \State.total: "total", \State.accumulated: "accumulated", \State.overflow: "overflow"]
-        }
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = NumericFold(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-    }
-
     package struct Configuration {
         let operands: [Int]
         let minimum: Int
@@ -244,15 +218,15 @@ package struct NumericFold {
          }
 
         public static var modelCompilationIdentity: String? {
-            NumericFold.Machine._configurationIdentity
+            NumericFold._configurationIdentity
         }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            NumericFold.Machine._configurationFields
+            NumericFold._configurationFields
         }
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-            try NumericFold.Machine._projectConfiguration(self)
+            try NumericFold._projectConfiguration(self)
         }
     }
 
@@ -300,1016 +274,1173 @@ package struct NumericFold {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: Hashable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = NumericFold.State
-        public typealias Action = NumericFold.Action
-        public typealias Configuration = NumericFold.Configuration
-        fileprivate static var _configurationIdentity: String {
-            "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
-        }
-        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-            [\Configuration.`operands`: .init(swiftName: "operands", formalName: "operands"),
-                \Configuration.`minimum`: .init(swiftName: "minimum", formalName: "minimum"),
-                \Configuration.`maximum`: .init(swiftName: "maximum", formalName: "maximum")]
-        }
-        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "operands")!, value: try NumericFold.Machine._nativeFormalValue0(input.`operands`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "minimum")!, value: SwiftTLA._nativeFormalInt(input.`minimum`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "maximum")!, value: SwiftTLA._nativeFormalInt(input.`maximum`))])
-        }
-        public let configuration: Configuration
-        public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
-            configuration._nativeReportFields
-        }
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case cancelledOperandsKeepTheirSign
-            case accumulationStaysRepresentable
-            case successAccumulatesEveryRemainingValue
-            case cancellationConservesExactSum
-            case accumulationMatchesExactPrefix
-            case resultMatchesMathematicalSum
-            case terminates
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cancelledOperandsKeepTheirSign: "cancelledOperandsKeepTheirSign",
-                .accumulationStaysRepresentable: "accumulationStaysRepresentable",
-                .successAccumulatesEveryRemainingValue: "successAccumulatesEveryRemainingValue",
-                .cancellationConservesExactSum: "cancellationConservesExactSum",
-                .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
-                .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
-                .terminates: "terminates"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cancelledOperandsKeepTheirSign: "cancelledOperandsKeepTheirSign",
-                .accumulationStaysRepresentable: "accumulationStaysRepresentable",
-                .successAccumulatesEveryRemainingValue: "successAccumulatesEveryRemainingValue",
-                .cancellationConservesExactSum: "cancellationConservesExactSum",
-                .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
-                .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
-                .terminates: "terminates"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cancelledOperandsKeepTheirSign: "cancelledOperandsKeepTheirSign",
-                .accumulationStaysRepresentable: "accumulationStaysRepresentable",
-                .successAccumulatesEveryRemainingValue: "successAccumulatesEveryRemainingValue",
-                .cancellationConservesExactSum: "cancellationConservesExactSum",
-                .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
-                .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
-                .terminates: "terminates"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+    fileprivate static var _configurationIdentity: String {
+        "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
+    }
 
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("cancel"), SwiftTLA.TLAValue.string("accumulate"), SwiftTLA.TLAValue.string("Done")],
-            fixed: [],
-            claims: [:],
-            choosesAmong: false, isSymmetric: false,
-            settings: [])], texts: ["Done", "accumulate", "cancel"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .accumulationStaysRepresentable: .init(file: "NumericFold.swift", line: 114, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .successAccumulatesEveryRemainingValue: .init(file: "NumericFold.swift", line: 117, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .cancellationConservesExactSum: .init(file: "NumericFold.swift", line: 154, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .accumulationMatchesExactPrefix: .init(file: "NumericFold.swift", line: 157, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .resultMatchesMathematicalSum: .init(file: "NumericFold.swift", line: 161, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "NumericFold"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
-        }
-        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
+    fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+        [\Configuration.`operands`: .init(swiftName: "operands", formalName: "operands"),
+            \Configuration.`minimum`: .init(swiftName: "minimum", formalName: "minimum"),
+            \Configuration.`maximum`: .init(swiftName: "maximum", formalName: "maximum")]
+    }
 
-            return try Self.initialMachines(configuration: configuration)
+    fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "operands")!, value: try NumericFold._nativeFormalValue0(input.`operands`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "minimum")!, value: SwiftTLA._nativeFormalInt(input.`minimum`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "maximum")!, value: SwiftTLA._nativeFormalInt(input.`maximum`))])
+    }
+
+    public var configuration: Configuration {
+        Configuration(operands: self.`operands`, minimum: self.`minimum`, maximum: self.`maximum`)
+    }
+
+    public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
+        configuration._nativeReportFields
+    }
+
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case cancelledOperandsKeepTheirSign
+        case accumulationStaysRepresentable
+        case successAccumulatesEveryRemainingValue
+        case cancellationConservesExactSum
+        case accumulationMatchesExactPrefix
+        case resultMatchesMathematicalSum
+        case terminates
+    }
+
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cancelledOperandsKeepTheirSign: "cancelledOperandsKeepTheirSign",
+            .accumulationStaysRepresentable: "accumulationStaysRepresentable",
+            .successAccumulatesEveryRemainingValue: "successAccumulatesEveryRemainingValue",
+            .cancellationConservesExactSum: "cancellationConservesExactSum",
+            .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
+            .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
+            .terminates: "terminates"]
+    }
+
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cancelledOperandsKeepTheirSign: "cancelledOperandsKeepTheirSign",
+            .accumulationStaysRepresentable: "accumulationStaysRepresentable",
+            .successAccumulatesEveryRemainingValue: "successAccumulatesEveryRemainingValue",
+            .cancellationConservesExactSum: "cancellationConservesExactSum",
+            .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
+            .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
+            .terminates: "terminates"]
+    }
+
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cancelledOperandsKeepTheirSign: "cancelledOperandsKeepTheirSign",
+            .accumulationStaysRepresentable: "accumulationStaysRepresentable",
+            .successAccumulatesEveryRemainingValue: "successAccumulatesEveryRemainingValue",
+            .cancellationConservesExactSum: "cancellationConservesExactSum",
+            .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
+            .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
+            .terminates: "terminates"]
+    }
+
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("cancel"), SwiftTLA.TLAValue.string("accumulate"), SwiftTLA.TLAValue.string("Done")],
+        fixed: [],
+        claims: [:],
+        choosesAmong: false, isSymmetric: false,
+        settings: [])], texts: ["Done", "accumulate", "cancel"])
+    }
+
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+            .accumulationStaysRepresentable: .init(file: "NumericFold.swift", line: 114, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+            .successAccumulatesEveryRemainingValue: .init(file: "NumericFold.swift", line: 117, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+            .cancellationConservesExactSum: .init(file: "NumericFold.swift", line: 154, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+            .accumulationMatchesExactPrefix: .init(file: "NumericFold.swift", line: 157, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+            .resultMatchesMathematicalSum: .init(file: "NumericFold.swift", line: 161, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
+    }
+
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "NumericFold"
+    }
+
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
+    }
+
+    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
+
+        return try Self.initialMachines(configuration: configuration)
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, value: try NumericFold._nativeFormalValue0(state.negative)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, value: try NumericFold._nativeFormalValue0(state.nonnegative)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "total")!, value: SwiftTLA._nativeFormalInt(state.total)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, value: SwiftTLA._nativeFormalInt(state.accumulated)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, value: SwiftTLA.TLAValue.bool(state.overflow))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
+        try Self.makeMachine(state, configuration: configuration)
+    }
+
+    public func _checkArrivalEvaluation() throws {
+        try visitOutcomes(for: nil) { _ in
+            true
         }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, value: try NumericFold.Machine._nativeFormalValue0(state.negative)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, value: try NumericFold.Machine._nativeFormalValue0(state.nonnegative)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "total")!, value: SwiftTLA._nativeFormalInt(state.total)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, value: SwiftTLA._nativeFormalInt(state.accumulated)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, value: SwiftTLA.TLAValue.bool(state.overflow))])
+    }
+
+    var _value_pc_5: _ControlLocation {
+        Self._authoredLocation(self._swiftTLAPosition)
+    }
+
+    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+
+    var _swiftTLACarried: _Carried {
+        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch value {
+        case .location0:
+            return "cancel"
+        case .location1:
+            return "accumulate"
+        case .location2:
+            return "Done"
         }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        return (identity: (), stored_pc: label(_value_pc_5))
+    }
+
+    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), negative: self.negative, nonnegative: self.nonnegative, total: self.total, accumulated: self.accumulated, overflow: self.overflow, configuration: configuration), _value_pc_5: self._value_pc_5)
+        return invariant._read(_value)
+    }
+
+    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), negative: self.negative, nonnegative: self.nonnegative, total: self.total, accumulated: self.accumulated, overflow: self.overflow, configuration: configuration), _value_pc_5: self._value_pc_5)
+        var _all = true
+        if !NumericFold._readInvariant0(_value) {
+            _all = false
+        }
+        if !NumericFold._readInvariant1(_value) {
+            _all = false
+        }
+        if !NumericFold._readInvariant2(_value) {
+            _all = false
+        }
+        if !NumericFold._readInvariant3(_value) {
+            _all = false
+        }
+        if !NumericFold._readInvariant4(_value) {
+            _all = false
+        }
+        if !NumericFold._readInvariant5(_value) {
+            _all = false
+        }
+        return _all
+    }
+
+    private static func _binding(_value: Self, _value_pc_5: _ControlLocation) -> Self {
+        var _subject = _value
+
+        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_5)
+        return _subject
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.negative == rhs.negative else {
+            return false
+        }
+        guard lhs.nonnegative == rhs.nonnegative else {
+            return false
+        }
+        guard lhs.total == rhs.total else {
+            return false
+        }
+        guard lhs.accumulated == rhs.accumulated else {
+            return false
+        }
+        guard lhs.overflow == rhs.overflow else {
+            return false
+        }
+        guard (lhs.`_value_pc_5` == rhs.`_value_pc_5`) else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.negative)
+        hasher.combine(self.nonnegative)
+        hasher.combine(self.total)
+        hasher.combine(self.accumulated)
+        hasher.combine(self.overflow)
+        hasher.combine(self.`_value_pc_5`)
+    }
+
+    static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
+        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+        switch label {
+        case "cancel":
+            return .location0
+        case "accumulate":
+            return .location1
+        case "Done":
+            return .location2
+        default:
+            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+        }
+        }
+        return Self._binding(_value: state, _value_pc_5: try location(carried.stored_pc))
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try configuration.formalParameters()
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        configuration == other.configuration
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.negative: "negative",
+            \Self.nonnegative: "nonnegative",
+            \Self.total: "total",
+            \Self.accumulated: "accumulated",
+            \Self.overflow: "overflow"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.negative: .init(swiftName: "negative", formalName: "negative"),
+            \Self.nonnegative: .init(swiftName: "nonnegative", formalName: "nonnegative"),
+            \Self.total: .init(swiftName: "total", formalName: "total"),
+            \Self.accumulated: .init(swiftName: "accumulated", formalName: "accumulated"),
+            \Self.overflow: .init(swiftName: "overflow", formalName: "overflow")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.negative == rhs.negative else {
+            return false
+        }
+        guard lhs.nonnegative == rhs.nonnegative else {
+            return false
+        }
+        guard lhs.total == rhs.total else {
+            return false
+        }
+        guard lhs.accumulated == rhs.accumulated else {
+            return false
+        }
+        guard lhs.overflow == rhs.overflow else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, SwiftTLA._nativeFormalProjectionToken(validating: "total")!, SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.accumulated, NumericFold._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.negative, NumericFold._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.nonnegative, NumericFold._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.overflow, NumericFold._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot._value_pc_5, NumericFold._nativeFormalVisit7)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.total, NumericFold._nativeFormalVisit1)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ left: NumericFold, _ right: NumericFold, into visitor: inout Visitor
+    ) throws {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.accumulated, right.accumulated, NumericFold._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.negative, right.negative, NumericFold._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.nonnegative, right.nonnegative, NumericFold._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overflow, right.overflow, NumericFold._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), NumericFold._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.total, right.total, NumericFold._nativeFormalVisit1)
+        try visitor.setting(left.`operands`, right.`operands`)
+        try visitor.setting(left.`minimum`, right.`minimum`)
+        try visitor.setting(left.`maximum`, right.`maximum`)
+    }
+
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["accumulate": .init(file: "NumericFold.swift", line: 97, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+            "cancel": .init(file: "NumericFold.swift", line: 83, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
+    }
+
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = NumericFold(operands: configuration.`operands`, minimum: configuration.`minimum`, maximum: configuration.`maximum`)
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            let _value_pc_5: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 5, projectingBefore: {
+                    try SwiftTLA._nativeFormalProjection([])
+                }) {
+                _ControlLocation.location0
+            }
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_5: _value_pc_5))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines(configuration: Configuration) throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
+    }
+
+    public static func makeMachine(configuration: Configuration) throws -> Self {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        return try Self.makeMachine(configuration: configuration, using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public static func makeMachine(configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+        return try SwiftTLA._randomNativeOutcome(
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
+        missing: .noInitialState, using: &generator)
+    }
+
+    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
+        return try SwiftTLA._singleNativeOutcome(
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
+            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location0) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`cancel`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_5: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location1) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`accumulate`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_5: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next, _value_pc_5: state._value_pc_5)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _authoredPosition(_ location: _ControlLocation) -> NumericFold.Position {
+        switch location {
+        case .location0:
+            return .`cancel`
+        case .location1:
+            return .`accumulate`
+        case .location2:
+            return .finished
+        }
+    }
+
+    private static func _authoredLocation(_ position: NumericFold.Position)
+        -> _ControlLocation {
+        switch position {
+        case .`cancel`:
+            return .location0
+        case .`accumulate`:
+            return .location1
+        case .finished:
+            return .location2
+
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "cancel" where call.arguments.count == 0:
+            return .cancel
+        case "accumulate" where call.arguments.count == 0:
+            return .accumulate
+        case "Terminating" where call.arguments.count == 0:
+            return .Terminating
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
             try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
-            try Self.makeMachine(state, configuration: configuration)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
-            }
-        }
-        private var _value: NumericFold
-        var _value_pc_5: _ControlLocation {
-            Self._authoredLocation(_value._swiftTLAPosition)
-        }
+    }
 
-        typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-        var _swiftTLACarried: _Carried {
-            func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-            switch value {
-            case .location0:
-                return "cancel"
-            case .location1:
-                return "accumulate"
-            case .location2:
-                return "Done"
-            }
-            }
-            return (identity: (), stored_pc: label(_value_pc_5))
-        }
-        public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, _value_pc_5: self._value_pc_5, configuration: configuration)._value
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, _value_pc_5: self._value_pc_5, configuration: configuration)._value
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            return _all
-        }
-        private init(_value: NumericFold, _value_pc_5: _ControlLocation, configuration: Configuration) {
-            self._value = _value
-            self.configuration = configuration
-
-            self._value._swiftTLAPosition = Self._authoredPosition(_value_pc_5)
-        }
-        private init(state: State, _value_pc_5: _ControlLocation, configuration: Configuration) {
-            self.init(_value: NumericFold(_swiftTLALoading: state, configuration: configuration), _value_pc_5: _value_pc_5, configuration: configuration)
-        }
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            guard lhs.state == rhs.state else {
-                return false
-            }
-            guard (lhs.`_value_pc_5` == rhs.`_value_pc_5`) else {
-                return false
-            }
-            return true
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
-            hasher.combine(self.state)
-            hasher.combine(self.`_value_pc_5`)
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: _Carried, configuration: Configuration) throws -> Self {
-            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-            switch label {
-            case "cancel":
-                return .location0
-            case "accumulate":
-                return .location1
-            case "Done":
-                return .location2
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
-            }
-            }
-            return Self(state: state, _value_pc_5: try location(carried.stored_pc), configuration: configuration)
-        }
-        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
-        }
-        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try configuration.formalParameters()
-        }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            configuration == other.configuration
-        }
-        public var state: State {
-            State(negative: _value.negative, nonnegative: _value.nonnegative, total: _value.total, accumulated: _value.accumulated, overflow: _value.overflow)
-        }
-        public var snapshot: Self {
-            self
-        }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, SwiftTLA._nativeFormalProjectionToken(validating: "total")!, SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
-        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
-        }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.accumulated, NumericFold.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.negative, NumericFold.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.nonnegative, NumericFold.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.overflow, NumericFold.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot._value_pc_5, NumericFold.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.total, NumericFold.Machine._nativeFormalVisit1)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: NumericFold, _ right: NumericFold, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.accumulated, right.accumulated, NumericFold.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.negative, right.negative, NumericFold.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.nonnegative, right.nonnegative, NumericFold.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overflow, right.overflow, NumericFold.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), NumericFold.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.total, right.total, NumericFold.Machine._nativeFormalVisit1)
-            try visitor.setting(left.`operands`, right.`operands`)
-            try visitor.setting(left.`minimum`, right.`minimum`)
-            try visitor.setting(left.`maximum`, right.`maximum`)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["accumulate": .init(file: "NumericFold.swift", line: 97, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                "cancel": .init(file: "NumericFold.swift", line: 83, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
-            var result: [Self] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = NumericFold(operands: configuration.`operands`, minimum: configuration.`minimum`, maximum: configuration.`maximum`)
-                let _start = State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                let _value_pc_5: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 5, projectingBefore: {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }) {
-                    _ControlLocation.location0
-                }
-                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, _value_pc_5: _value_pc_5, configuration: configuration))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration)
-        }
-        public static func makeMachine(configuration: Configuration) throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(configuration: configuration, using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(configuration: Configuration, using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            return try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
-        }
-        public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
-            return try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Self],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location0) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`cancel`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location0
-            } else {
-                _to = _ControlLocation.location1
-            }
-                let candidate = Self(_value: _next, _value_pc_5: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors1(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location1) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`accumulate`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
-                _to = _ControlLocation.location2
-            }
-                let candidate = Self(_value: _next, _value_pc_5: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors2(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-                }) { _next in
-
-                let candidate = Self(_value: _next, _value_pc_5: state._value_pc_5, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _authoredPosition(_ location: _ControlLocation) -> NumericFold.Position {
-            switch location {
-            case .location0:
-                return .`cancel`
-            case .location1:
-                return .`accumulate`
-            case .location2:
-                return .finished
-            }
-        }
-        private static func _authoredLocation(_ position: NumericFold.Position)
-            -> _ControlLocation {
-            switch position {
-            case .`cancel`:
-                return .location0
-            case .`accumulate`:
-                return .location1
-            case .finished:
-                return .location2
-
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "cancel" where call.arguments.count == 0:
-                return .cancel
-            case "accumulate" where call.arguments.count == 0:
-                return .accumulate
-            case "Terminating" where call.arguments.count == 0:
-                return .Terminating
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .cancel:
-                return FormalActionCall(name: "cancel", arguments: [])
-            case .accumulate:
-                return FormalActionCall(name: "accumulate", arguments: [])
-            case .Terminating:
-                return FormalActionCall(name: "Terminating", arguments: [])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
             case .cancel:
-                []
-            case .accumulate:
-                []
-            case .Terminating:
-                []
-            }
+            return FormalActionCall(name: "cancel", arguments: [])
+        case .accumulate:
+            return FormalActionCall(name: "accumulate", arguments: [])
+        case .Terminating:
+            return FormalActionCall(name: "Terminating", arguments: [])
         }
+    }
 
-
-        private func _visitOutcomes(for action: Action,
-                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .cancel:
-            return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
-            case .accumulate:
-                return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
-            case .Terminating:
-                return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _value) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, { next, reply in
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _value, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, visit)
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            self = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
-        /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
-        /// takes one at random.
-        ///
-        /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
-        /// `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
-        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
-        /// the first.
-        /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
-        ///
-        /// After an error the machine holds the state after its last completed step. No step is half applied.
-        @discardableResult
-        public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-            var _model = _value
-            var _at = self._value_pc_5
-            _value.negative = []
-            _value.nonnegative = []
-            defer {
-                self = Self(_value: _model, _value_pc_5: _at, configuration: configuration)
-            }
-            var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
-            while true {
-                switch _at {
-                case .location0:
-            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cancel")
-            var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "cancel") {
-                _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location1:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "accumulate")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "accumulate") {
-                _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location2:
-                    return steps
-                }
-                steps += 1
-            }
-        }
-        public typealias Output = Never
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            throw SwiftTLA.TransitionEffectError.invalidRequest
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard Self._isInput(action) else {
-                return false
-            }
-            return try actionCandidates().contains(action)
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            2
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: [])]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .cancel = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            case 2:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .accumulate = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            default:
-                return []
-            }
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        @_documentation(visibility: internal)
-        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            self._value_pc_5 != _ControlLocation.location2
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cancelledOperandsKeepTheirSign`
-        }
-        private static func _invariant0(in state: Self, model _model: NumericFold,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`accumulationStaysRepresentable`
-        }
-        private static func _invariant1(in state: Self, model _model: NumericFold,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`successAccumulatesEveryRemainingValue`
-        }
-        private static func _invariant2(in state: Self, model _model: NumericFold,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cancellationConservesExactSum`
-        }
-        private static func _invariant3(in state: Self, model _model: NumericFold,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`accumulationMatchesExactPrefix`
-        }
-        private static func _invariant4(in state: Self, model _model: NumericFold,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
-        }
-        fileprivate static func _readInvariant5(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`resultMatchesMathematicalSum`
-        }
-        private static func _invariant5(in state: Self, model _model: NumericFold,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant5(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.cancelledOperandsKeepTheirSign, .accumulationStaysRepresentable, .successAccumulatesEveryRemainingValue, .cancellationConservesExactSum, .accumulationMatchesExactPrefix, .resultMatchesMathematicalSum]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .cancelledOperandsKeepTheirSign), try !Self._invariant0(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cancelledOperandsKeepTheirSign)
-            }
-            if SwiftTLA._nativeSetContains(checking, .accumulationStaysRepresentable), try !Self._invariant1(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .accumulationStaysRepresentable)
-            }
-            if SwiftTLA._nativeSetContains(checking, .successAccumulatesEveryRemainingValue), try !Self._invariant2(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .successAccumulatesEveryRemainingValue)
-            }
-            if SwiftTLA._nativeSetContains(checking, .cancellationConservesExactSum), try !Self._invariant3(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cancellationConservesExactSum)
-            }
-            if SwiftTLA._nativeSetContains(checking, .accumulationMatchesExactPrefix), try !Self._invariant4(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .accumulationMatchesExactPrefix)
-            }
-            if SwiftTLA._nativeSetContains(checking, .resultMatchesMathematicalSum), try !Self._invariant5(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .resultMatchesMathematicalSum)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .cancel:
+            []
+        case .accumulate:
+            []
+        case .Terminating:
             []
         }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    }
+
+    private func _visitOutcomes(for action: Action,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        switch action {
+            case .cancel:
+        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        case .accumulate:
+            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+        case .Terminating:
+            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+                    try _visitOutcomes(for: action, { next, reply in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                reply: reply, branch: branch))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        try SwiftTLA._nativeFilter(actionCandidates()) {
+            try isEnabled($0)
+        }
+    }
+
+    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, visit)
+        }
+    }
+
+    private mutating func _applySelected(_ action: Action) throws {
+        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = next
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        try SwiftTLA._pickingChoices {
+            try _step(action)
+        }
+    }
+
+    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        try SwiftTLA._pickingChoices(using: &generator) {
+            try _step(action)
+        }
+    }
+
+    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+    /// is part of, and throws `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        try _applySelected(action)
+    }
+
+    /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
+    /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
+    /// takes one at random.
+    ///
+    /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
+    /// `maximumSteps` steps did not reach the end. Throws
+    /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+    /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+    /// the first.
+    /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
+    ///
+    /// After an error the machine holds the state after its last completed step. No step is half applied.
+    @discardableResult
+    public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+        var _model = self
+        var _at = self._value_pc_5
+        self.negative = []
+        self.nonnegative = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_5: _at)
+        }
+        var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
+        while true {
+            switch _at {
+            case .location0:
+        try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cancel")
+        var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "cancel") {
+            _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+        }
+        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location1:
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "accumulate")
+                var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "accumulate") {
+            _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location2:
+                return steps
+            }
+            steps += 1
+        }
+    }
+
+    public typealias Output = Never
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        throw SwiftTLA.TransitionEffectError.invalidRequest
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard Self._isInput(action) else {
+            return false
+        }
+        return try actionCandidates().contains(action)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        2
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInputOutcomes(_ action: Action) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        var next = self
+        try next._step(action)
+        return [(machine: next, requests: [])]
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        switch number {
+        case 1:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .cancel = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        case 2:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .accumulate = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        default:
             return []
         }
-        private static func _temporal6(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            let _model = state._value
-            return _model.`terminates`
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
-            if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                    try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
-                }
-            }
-            return result
-        }
+    }
 
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-            let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "cancel or accumulate", isStrong: false, matches: { action in
-                        if case .cancel = action {
-                            return true
-                        };
-                        if case .accumulate = action {
-                            return true
-                        };
-                        return false
-                    }, changes: nil)]
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            "validConfiguration"
-        }
-        private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = state._value
-            return _model.`validConfiguration`
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try Self._assumptionsHold(in: self, configuration: configuration)
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        }
-        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-        }
-        public typealias SystemModel = NumericFold
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            [:]
-        }
-        @_documentation(visibility: internal)
-        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
-            ("position", nil)
-        }
+    public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow)
-        }
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        self._value_pc_5 != _ControlLocation.location2
+    }
 
+    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
 
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            return try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
+    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        }
+    fileprivate static func _readInvariant0(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`cancelledOperandsKeepTheirSign`
+    }
 
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
+    private static func _invariant0(in state: Self, model _model: NumericFold,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant0(_model)
+    }
+
+    fileprivate static func _readInvariant1(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`accumulationStaysRepresentable`
+    }
+
+    private static func _invariant1(in state: Self, model _model: NumericFold,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant1(_model)
+    }
+
+    fileprivate static func _readInvariant2(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`successAccumulatesEveryRemainingValue`
+    }
+
+    private static func _invariant2(in state: Self, model _model: NumericFold,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant2(_model)
+    }
+
+    fileprivate static func _readInvariant3(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`cancellationConservesExactSum`
+    }
+
+    private static func _invariant3(in state: Self, model _model: NumericFold,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant3(_model)
+    }
+
+    fileprivate static func _readInvariant4(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`accumulationMatchesExactPrefix`
+    }
+
+    private static func _invariant4(in state: Self, model _model: NumericFold,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant4(_model)
+    }
+
+    fileprivate static func _readInvariant5(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`resultMatchesMathematicalSum`
+    }
+
+    private static func _invariant5(in state: Self, model _model: NumericFold,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant5(_model)
+    }
+
+    public static var invariantProperties: [Property] {
+        [.cancelledOperandsKeepTheirSign, .accumulationStaysRepresentable, .successAccumulatesEveryRemainingValue, .cancellationConservesExactSum, .accumulationMatchesExactPrefix, .resultMatchesMathematicalSum]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+        var result: [Property] = []
+        if SwiftTLA._nativeSetContains(checking, .cancelledOperandsKeepTheirSign), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .cancelledOperandsKeepTheirSign)
         }
-        @_documentation(visibility: internal)
-        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            2
+        if SwiftTLA._nativeSetContains(checking, .accumulationStaysRepresentable), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .accumulationStaysRepresentable)
         }
-        @_documentation(visibility: internal)
-        public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            switch number {
-            case 1:
-                return try _visitSystemTurn(of: .cancel, for: selected, visit)
-            case 2:
-                return try _visitSystemTurn(of: .accumulate, for: selected, visit)
-            default:
-                return
-            }
+        if SwiftTLA._nativeSetContains(checking, .successAccumulatesEveryRemainingValue), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .successAccumulatesEveryRemainingValue)
         }
-        @_documentation(visibility: internal)
-        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = self._value_pc_5
-            switch number {
-            case 1:
-            guard case .location0 = _at else {
-                return false
-            }
-            var _model = _value
-            _value.negative = []
-            _value.nonnegative = []
-            defer {
-                self = Self(_value: _model, _value_pc_5: _at, configuration: configuration)
-            }
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = _value
-                _value.negative = []
-            _value.nonnegative = []
-                defer {
-                self = Self(_value: _model, _value_pc_5: _at, configuration: configuration)
-            }
-                let _was0 = _model.accumulated
-            let _was1 = _model.overflow
-            let _was2 = _model.total
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-            if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
-                return false
-            }
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
+        if SwiftTLA._nativeSetContains(checking, .cancellationConservesExactSum), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .cancellationConservesExactSum)
+        }
+        if SwiftTLA._nativeSetContains(checking, .accumulationMatchesExactPrefix), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .accumulationMatchesExactPrefix)
+        }
+        if SwiftTLA._nativeSetContains(checking, .resultMatchesMathematicalSum), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .resultMatchesMathematicalSum)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        return []
+    }
+
+    private static func _temporal6(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        let _model = state
+        return _model.`terminates`
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+        if SwiftTLA._nativeSetContains(checking, .terminates) {
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
+                try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
-                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+        return result
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "cancel or accumulate", isStrong: false, matches: { action in
+                    if case .cancel = action {
+                        return true
+                    };
+                    if case .accumulate = action {
+                        return true
+                    };
                     return false
-                }
-                var _at = _ControlLocation.location1
-                let _was0 = _model.accumulated
-            let _was1 = _model.overflow
-            let _was2 = _model.total
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-            if !_includeStutters, case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
-                return false
-            }
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
-            }
+                }, changes: nil)]
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        "validConfiguration"
+    }
+
+    private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _model = state
+        return _model.`validConfiguration`
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._assumptionsHold(in: self, configuration: configuration)
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+        }
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+    }
+
+    public typealias SystemModel = NumericFold
+
+    public typealias SystemEffects = SwiftTLA.NoWiredEffects
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        [:]
+    }
+
+    @_documentation(visibility: internal)
+    public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+        ("position", nil)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        return try _formalCall(for: action)
+    }
+
+    /// The model's actions, as a model holding it names them.
+    @dynamicMemberLookup
+    public struct SystemActions: Sendable {
+        public init() {
         }
 
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> NumericFold {
-            _value
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: NumericFold) throws -> Self {
-            Self(_value: _model, _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            var _released = _loaded
-            _released.negative = []
-            _released.nonnegative = []
-            self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                         deliver: _deliver)
+        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+            SwiftTLA.SystemNoAction()
         }
 
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            .init(1 ... 2)
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (self, [])
+    }
+
+    @_documentation(visibility: internal)
+    public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        2
+    }
+
+    @_documentation(visibility: internal)
+    public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        switch number {
+        case 1:
+            return try _visitSystemTurn(of: .cancel, for: selected, visit)
+        case 2:
+            return try _visitSystemTurn(of: .accumulate, for: selected, visit)
+        default:
+            return
         }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
-            } catch is SwiftTLA.Refusal {
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        var _at = self._value_pc_5
+        switch number {
+        case 1:
+        guard case .location0 = _at else {
             return false
-            }
         }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: NumericFold) -> Self {
-            Self(_value: _model, _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition), configuration: Configuration(operands: _model.`operands`, minimum: _model.`minimum`, maximum: _model.`maximum`))
+        var _model = self
+        self.negative = []
+        self.nonnegative = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_5: _at)
         }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout NumericFold, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+            }) else {
+            return false
         }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
+        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        return true
+        case 2:
+            guard case .location1 = _at else {
+            return false
         }
-        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
+            var _model = self
+            self.negative = []
+        self.nonnegative = []
+            defer {
+            self = Self._binding(_value: _model, _value_pc_5: _at)
         }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, NumericFold.Machine._nativeFormalVisit1)
+            let _was0 = _model.accumulated
+        let _was1 = _model.overflow
+        let _was2 = _model.total
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
+            }) else {
+            return false
         }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+        if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
+            return false
         }
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("cancel"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("accumulate"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .location0:
-                try out.literal(NumericFold.Machine._nativeFormalLiteral4)
-            case .location1:
-                try out.literal(NumericFold.Machine._nativeFormalLiteral5)
-            case .location2:
-                try out.literal(NumericFold.Machine._nativeFormalLiteral6)
-            }
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        default:
+            return nil
         }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> NumericFold) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _visitActionCandidates(model _model: NumericFold, _ visit: (Action) throws -> Void) throws {
-            do {
-                try visit(.cancel)
-            }
+    }
 
-            do {
-                try visit(.accumulate)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
+    @_documentation(visibility: internal)
+    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
+                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        switch number {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+            return false
         }
+        var _at = _ControlLocation.location0
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                return false
+            }
+            var _at = _ControlLocation.location1
+            let _was0 = _model.accumulated
+        let _was1 = _model.overflow
+        let _was2 = _model.total
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+        if !_includeStutters, case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
+            return false
+        }
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        default:
+            return nil
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemModel() throws -> NumericFold {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStored(_ _model: NumericFold) throws -> Self {
+        Self._binding(_value: _model, _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _loaded = try _systemModel()
+        var _released = _loaded
+        _released.negative = []
+        _released.nonnegative = []
+        self = Self._heldMachine(_released)
+        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
+                Self._heldMachine($0)
+            },
+                                     deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 2)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        } catch is SwiftTLA.Refusal {
+        return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldMachine(_ _model: NumericFold) -> Self {
+        Self._binding(_value: _model, _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldApply(_ _input: Action, on _model: inout NumericFold, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, NumericFold._nativeFormalVisit1)
+    }
+
+    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.boolean(value)
+    }
+
+    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("cancel"))
+
+    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("accumulate"))
+
+    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+
+    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .location0:
+            try out.literal(NumericFold._nativeFormalLiteral4)
+        case .location1:
+            try out.literal(NumericFold._nativeFormalLiteral5)
+        case .location2:
+            try out.literal(NumericFold._nativeFormalLiteral6)
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> NumericFold) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: NumericFold, _ visit: (Action) throws -> Void) throws {
+        do {
+            try visit(.cancel)
+        }
+
+        do {
+            try visit(.accumulate)
+        }
+
+        do {
+            try visit(.Terminating)
+        }
+
     }
 
     public enum StepInput: Sendable {
@@ -1325,30 +1456,30 @@ package struct NumericFold {
         false
     }
 
-    public static var _checkerSubject: Machine.Type {
-        Machine.self
+    public static var _checkerSubject: Self.Type {
+        Self.self
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: NumericFold.Subject.Property
         fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: NumericFold.Subject.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `accumulationStaysRepresentable`: Self {
             Self(.accumulationStaysRepresentable, read: {
-                    Machine._readInvariant1($0)
+                    NumericFold._readInvariant1($0)
                 })
         }
         static var `cancellationConservesExactSum`: Self {
             Self(.cancellationConservesExactSum, read: {
-                    Machine._readInvariant3($0)
+                    NumericFold._readInvariant3($0)
                 })
         }
         static var `accumulationMatchesExactPrefix`: Self {
             Self(.accumulationMatchesExactPrefix, read: {
-                    Machine._readInvariant4($0)
+                    NumericFold._readInvariant4($0)
                 })
         }
     }
@@ -1359,45 +1490,69 @@ package struct NumericFold {
     }
 
     public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: NumericFold.Subject.Property
         fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: NumericFold.Subject.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cancelledOperandsKeepTheirSign`: Self {
             Self(.cancelledOperandsKeepTheirSign, read: {
-                    Machine._readInvariant0($0)
+                    NumericFold._readInvariant0($0)
                 })
         }
         static var `accumulationStaysRepresentable`: Self {
             Self(.accumulationStaysRepresentable, read: {
-                    Machine._readInvariant1($0)
+                    NumericFold._readInvariant1($0)
                 })
         }
         static var `successAccumulatesEveryRemainingValue`: Self {
             Self(.successAccumulatesEveryRemainingValue, read: {
-                    Machine._readInvariant2($0)
+                    NumericFold._readInvariant2($0)
                 })
         }
         static var `cancellationConservesExactSum`: Self {
             Self(.cancellationConservesExactSum, read: {
-                    Machine._readInvariant3($0)
+                    NumericFold._readInvariant3($0)
                 })
         }
         static var `accumulationMatchesExactPrefix`: Self {
             Self(.accumulationMatchesExactPrefix, read: {
-                    Machine._readInvariant4($0)
+                    NumericFold._readInvariant4($0)
                 })
         }
         static var `resultMatchesMathematicalSum`: Self {
             Self(.resultMatchesMathematicalSum, read: {
-                    Machine._readInvariant5($0)
+                    NumericFold._readInvariant5($0)
                 })
         }
     }
 
-    public typealias _Input = Machine.Action
+    public struct CheckedInvariant: Sendable {
+        fileprivate let _property: NumericFold.Subject.Property
+        fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: NumericFold.Subject.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cancelledOperandsKeepTheirSign`: Self {
+            Self(.cancelledOperandsKeepTheirSign, read: {
+                    NumericFold._readInvariant0($0)
+                })
+        }
+        static var `successAccumulatesEveryRemainingValue`: Self {
+            Self(.successAccumulatesEveryRemainingValue, read: {
+                    NumericFold._readInvariant2($0)
+                })
+        }
+        static var `resultMatchesMathematicalSum`: Self {
+            Self(.resultMatchesMathematicalSum, read: {
+                    NumericFold._readInvariant5($0)
+                })
+        }
+    }
+
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
@@ -1417,11 +1572,11 @@ package struct NumericFold {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
@@ -1445,7 +1600,7 @@ package struct NumericFold {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1453,13 +1608,7 @@ package struct NumericFold {
     }
 
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
+        Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
@@ -1467,7 +1616,7 @@ package struct NumericFold {
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
@@ -1475,14 +1624,14 @@ package struct NumericFold {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
     }
 
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
             .cancel
@@ -1504,9 +1653,6 @@ package struct NumericFold {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
 
     }
@@ -1526,7 +1672,7 @@ package struct NumericFold {
                 })]
     }
 
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
 
@@ -1565,14 +1711,25 @@ package struct NumericFold {
         false
     }
 
+    private init(_swiftTLAFields _: (), negative: [Int], nonnegative: [Int], total: Int, accumulated: Int, overflow: Bool, configuration: Configuration) {
+        self.negative = negative
+        self.nonnegative = nonnegative
+        self._swiftTLAState_total = total
+        self._swiftTLAState_accumulated = accumulated
+        self._swiftTLAState_overflow = overflow
+        self.operands = configuration.operands
+        self.minimum = configuration.minimum
+        self.maximum = configuration.maximum
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine._Carried, operands _field0: (()) throws -> [Int], minimum _field1: (()) throws -> Int, maximum _field2: (()) throws -> Int, negative _field3: @escaping (_Source) throws -> [Int], nonnegative _field4: @escaping (_Source) throws -> [Int], total _field5: @escaping (_Source) throws -> Int, accumulated _field6: @escaping (_Source) throws -> Int, overflow _field7: @escaping (_Source) throws -> Bool,
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ _carry: @escaping (_Source) -> Self._Carried, operands _field0: (()) throws -> [Int], minimum _field1: (()) throws -> Int, maximum _field2: (()) throws -> Int, negative _field3: @escaping (_Source) throws -> [Int], nonnegative _field4: @escaping (_Source) throws -> [Int], total _field5: @escaping (_Source) throws -> Int, accumulated _field6: @escaping (_Source) throws -> Int, overflow _field7: @escaping (_Source) throws -> Bool,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(operands: _field0(()), minimum: _field1(()), maximum: _field2(()))
-        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(negative: _field3(_snapshot), nonnegative: _field4(_snapshot), total: _field5(_snapshot), accumulated: _field6(_snapshot), overflow: _field7(_snapshot))
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), negative: _field3(_snapshot), nonnegative: _field4(_snapshot), total: _field5(_snapshot), accumulated: _field6(_snapshot), overflow: _field7(_snapshot), configuration: _configuration)
+            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -1584,7 +1741,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("497d8b95435af92f7c6f4ec5bc96b5c703dce69eab837f9c68017c1a368d5805", _build, [])
+        return ("e292622e3a6d149f98d485a62ace6974f6cc30f66c424f4fcca6adfd6c7854fe", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -1596,29 +1753,13 @@ package struct NumericFold {
 extension NumericFold.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension NumericFold: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension NumericFold {
-    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`negative` = _swiftTLAState.`negative`
-        self.`nonnegative` = _swiftTLAState.`nonnegative`
-        self.`_swiftTLAState_total` = _swiftTLAState.`total`
-        self.`_swiftTLAState_accumulated` = _swiftTLAState.`accumulated`
-        self.`_swiftTLAState_overflow` = _swiftTLAState.`overflow`
-        self.`operands` = _swiftTLAConfiguration.`operands`
-        self.`minimum` = _swiftTLAConfiguration.`minimum`
-        self.`maximum` = _swiftTLAConfiguration.`maximum`
-        if let _swiftTLALoadedPosition {
-            self._swiftTLAPosition = _swiftTLALoadedPosition
-        }
-    }
+extension NumericFold: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension NumericFold: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension NumericFold: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension NumericFold: SwiftTLA.Model {
 }
 
 extension NumericFold: SwiftTLA._AuthoredStepAssertions {

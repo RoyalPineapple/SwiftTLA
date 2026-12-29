@@ -69,6 +69,9 @@ extension Checker {
         case .`initialsDone`: return true
         case .`expanded`: return true
         case .`stepped`: return true
+        case .`analyze`: return true
+        case .`observedLeaf`: return true
+        case .`observedPrefix`: return true
         case .`checkedPrefix`: return true
         case .`judged`: return true
         case .`sealed`: return true

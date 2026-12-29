@@ -223,20 +223,6 @@ struct RetainedClaims {
 
     var answers: TemporalProperty { .eventually(published && review.phase == .done) }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var published : SwiftTLA.TLAValue.BooleanLiteralType
-        public init(published: SwiftTLA.TLAValue.BooleanLiteralType = false) {
-            self.published = published
-        }
-        public typealias Effects = OutputRequests
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.published: .init(swiftName: "published", formalName: "published")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.published: "published"]
-        }
-    }
-
     enum Action: Hashable, Sendable {
         case advance
         case answerTransition(allowed: Bool)
@@ -566,7 +552,7 @@ struct RetainedClaims {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ProjectionReview.Machine.self))
+        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ProjectionReview.Subject.self))
         return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
             _members
         }
@@ -799,27 +785,24 @@ struct RetainedClaims {
     /// run, the order the engine model `SystemScheduling` picks.
     public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
 
-    /// The machine of the system, as a model holding it names it.
-    public typealias Machine = Interleaving
-
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
     }
 
     public struct OwnedState {
-        public let `own`: RetainedClaims.State
-        public let `review`: ProjectionReview.Machine._OwnedState
-        public init(`own`: RetainedClaims.State, `review`: ProjectionReview.Machine._OwnedState) {
-            self.`own` = `own`
+        public let `published`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `review`: ProjectionReview.Subject._OwnedState
+        public init(`published`: SwiftTLA.TLAValue.BooleanLiteralType, `review`: ProjectionReview.Subject._OwnedState) {
+            self.`published` = `published`
             self.`review` = `review`
         }
 
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: RetainedClaims.Subject.Property
         fileprivate let _read: @Sendable (RetainedClaims) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (RetainedClaims) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: RetainedClaims.Subject.Property, read: @escaping @Sendable (RetainedClaims) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -840,7 +823,7 @@ struct RetainedClaims {
         }
         public typealias _OwnedState = RetainedClaims.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: RetainedClaims.State(published: _model.published), review: ProjectionReview.Machine._ownedState(_model._review))
+            _OwnedState(published: _model.published, review: ProjectionReview.Subject._ownedState(_model._review))
         }
 
         public typealias _Invariant = RetainedClaims.Invariant
@@ -938,7 +921,7 @@ struct RetainedClaims {
         }
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            Model.State(published: _model.published)._nativeReportFieldList
+            [(name: "published", value: SwiftTLA._reportValue(_model.published))]
         }
         public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -959,7 +942,7 @@ struct RetainedClaims {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(RetainedClaims.Action)
-        case `_inside_review`(ProjectionReview.Machine.Action)
+        case `_inside_review`(ProjectionReview.Subject.Action)
         case `_input_answerTransition`(RetainedClaims.Action)
         public static var `answerTransition`: RetainedClaims._SystemCall_answerTransition<Action> {
             SystemActions().`answerTransition`._value
@@ -1081,7 +1064,7 @@ struct RetainedClaims {
         public enum Property: Hashable, CaseIterable, Sendable {
             case `publishedOnlyAtAQuestionOrVerdict`
         case `answers`
-        case `review`(ProjectionReview.Machine.Property)
+        case `review`(ProjectionReview.Subject.Property)
 
             public static var allCases: [Property] {
                 [.`publishedOnlyAtAQuestionOrVerdict`, .`answers`] + _SwiftTLASystem.memberProperties
@@ -1100,7 +1083,7 @@ struct RetainedClaims {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(ProjectionReview.Machine.self, role: "review",
+            SwiftTLA.SystemMember(ProjectionReview.Subject.self, role: "review",
                 configuration: { _configuration in
                     ProjectionReview.Configuration(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`)
                 },
@@ -1165,7 +1148,7 @@ struct RetainedClaims {
         }
 
         /// Every effect of `review` is taken: by a method that handles its outputs, or as an output of the model's own.
-        private enum `_EveryEffectOf_review`: ProjectionReview.Machine.SystemEffects._EveryEffect {
+        private enum `_EveryEffectOf_review`: ProjectionReview.Subject.SystemEffects._EveryEffect {
 
         }
 
@@ -1190,7 +1173,7 @@ struct RetainedClaims {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> RetainedClaims {
         var _system = try _models._root(as: Model.self)
-        _system.`_review` = try _models.model(0, as: ProjectionReview.Machine.self)
+        _system.`_review` = try _models.model(0, as: ProjectionReview.Subject.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -1215,12 +1198,12 @@ struct RetainedClaims {
 
         public static func store(_ _model: RetainedClaims, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: ProjectionReview.Machine.self, _model.`_review`)]
+            [try _models.stored(0, as: ProjectionReview.Subject.self, _model.`_review`)]
         }
 
         @_documentation(visibility: internal)
         public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ProjectionReview.Machine._takesMemberTurns || false
+        ProjectionReview.Subject._takesMemberTurns || false
         }
 
     }
@@ -1243,7 +1226,7 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Machine.Action
+    public typealias _Input = Interleaving.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1257,7 +1240,7 @@ struct RetainedClaims {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 0:
             switch _turn.turn {
@@ -1455,17 +1438,8 @@ struct RetainedClaims {
         }
     }
 
-    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
-    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-        _wiring.owned(self.`review`, role: "review") {
-            $1(&$0.`review`)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
         _action
     }
 
@@ -1526,7 +1500,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("490e03f0cba72333e085e22bd9cffd0bc9d83da7b7961d4e0e0fd3cf808ad46f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("778e9cecfb110736b7ded29f652fa87c288590c49f28b2e2dafc99cdc130272b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -191,36 +191,6 @@ struct Replay {
             && step >= 0 && step < trace.edges.count && trace.edges[step] > 0)
     }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var trace : Trace
-        var step: Int
-        var replaying : SwiftTLA.TLAValue.BooleanLiteralType
-        public init(trace: Trace = Trace(path: [], loop: [], edges: []), step: Int = 0, replaying: SwiftTLA.TLAValue.BooleanLiteralType = false) {
-            self.trace = trace
-            self.step = step
-            self.replaying = replaying
-        }
-        public typealias Effects = OutputRequests
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.trace: .init(swiftName: "trace", formalName: "trace"), \State.step: .init(swiftName: "step", formalName: "step"), \State.replaying: .init(swiftName: "replaying", formalName: "replaying")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.trace: "trace", \State.step: "step", \State.replaying: "replaying"]
-        }
-        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Replay(_swiftTLALoading: self)
-            return invariant._read(_value)
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Replay(_swiftTLALoading: self)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            return _all
-        }
-    }
-
     enum Action: Hashable, Sendable {
         case replay(trace: Trace)
         case retire
@@ -267,826 +237,932 @@ struct Replay {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    public struct Machine: Hashable, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = Replay.State
-        public typealias Action = Replay.Action
-        public typealias Effects = Replay.Effects
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case asksOnlyMoves
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.asksOnlyMoves: "asksOnlyMoves"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.asksOnlyMoves: "asksOnlyMoves"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.asksOnlyMoves: "asksOnlyMoves"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case asksOnlyMoves
+    }
 
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["confirm", "confirmed", "diverged", "replay", "retire", "stepped"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.asksOnlyMoves: .init(file: "Replay.swift", line: 75, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "Replay"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "ec6ce6b1962976e8cbda45be79fb2477cd1a19a7280c9bd3552c385e961f41c5"
-        }
-        public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.asksOnlyMoves: "asksOnlyMoves"]
+    }
 
-            return try Self.initialMachines()
-        }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, value: try Replay.Machine._nativeFormalValue1(state.trace)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "step")!, value: SwiftTLA._nativeFormalInt(state.step)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "replaying")!, value: SwiftTLA.TLAValue.bool(state.replaying))])
-        }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
-        }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-            try Self.makeMachine(state)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
-            }
-        }
-        private var _value: Replay
-        var _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation] {
-            _value._swiftTLAArriving ?? []
-        }
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.asksOnlyMoves: "asksOnlyMoves"]
+    }
 
-        typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
-        var _swiftTLACarried: _Carried {
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.asksOnlyMoves: "asksOnlyMoves"]
+    }
 
-            return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_3)
-        }
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
 
-        private init(_value: Replay, _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation]) {
-            self._value = _value
+        return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["confirm", "confirmed", "diverged", "replay", "retire", "stepped"])
+    }
 
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.asksOnlyMoves: .init(file: "Replay.swift", line: 75, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
+    }
 
-            self._value._swiftTLAArriving = _value__swiftTLA_effects_3
-        }
-        private init(state: State, _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation]) {
-            self.init(_value: Replay(_swiftTLALoading: state), _value__swiftTLA_effects_3: _value__swiftTLA_effects_3)
-        }
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "Replay"
+    }
 
-            guard lhs.state == rhs.state else {
-                return false
-            }
-            guard (lhs.`_value__swiftTLA_effects_3` == rhs.`_value__swiftTLA_effects_3`) else {
-                return false
-            }
-            return true
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "ec6ce6b1962976e8cbda45be79fb2477cd1a19a7280c9bd3552c385e961f41c5"
+    }
 
-            hasher.combine(self.state)
-            hasher.combine(self.`_value__swiftTLA_effects_3`)
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: _Carried) throws -> Self {
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
 
-            return Self(state: state, _value__swiftTLA_effects_3: carried.stored__swiftTLA_effects)
-        }
-        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
-        }
-        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try SwiftTLA._nativeFormalProjection([])
-        }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return try Self.initialMachines()
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, value: try Replay._nativeFormalValue1(state.trace)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "step")!, value: SwiftTLA._nativeFormalInt(state.step)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "replaying")!, value: SwiftTLA.TLAValue.bool(state.replaying))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+        try Self.makeMachine(state)
+    }
+
+    public func _checkArrivalEvaluation() throws {
+        try visitOutcomes(for: nil) { _ in
             true
         }
-        public var state: State {
-            State(trace: _value.trace, step: _value.step, replaying: _value.replaying)
+    }
+
+    var _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation] {
+        self._swiftTLAArriving ?? []
+    }
+
+    typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
+
+    var _swiftTLACarried: _Carried {
+
+        return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_3)
+    }
+
+    private static func _binding(_value: Self, _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation]) -> Self {
+        var _subject = _value
+
+        _subject._swiftTLAArriving = _value__swiftTLA_effects_3
+        return _subject
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.trace == rhs.trace else {
+            return false
         }
-        public var snapshot: Self {
-            self
+        guard lhs.step == rhs.step else {
+            return false
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, SwiftTLA._nativeFormalProjectionToken(validating: "step")!, SwiftTLA._nativeFormalProjectionToken(validating: "replaying")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
-        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
+        guard lhs.replaying == rhs.replaying else {
+            return false
         }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.replaying, Replay.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot._value__swiftTLA_effects_3) {
+        guard (lhs.`_value__swiftTLA_effects_3` == rhs.`_value__swiftTLA_effects_3`) else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.trace)
+        hasher.combine(self.step)
+        hasher.combine(self.replaying)
+        hasher.combine(self.`_value__swiftTLA_effects_3`)
+    }
+
+    static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
+
+        return Self._binding(_value: state, _value__swiftTLA_effects_3: carried.stored__swiftTLA_effects)
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try SwiftTLA._nativeFormalProjection([])
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.trace: "trace",
+            \Self.step: "step",
+            \Self.replaying: "replaying"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.trace: .init(swiftName: "trace", formalName: "trace"),
+            \Self.step: .init(swiftName: "step", formalName: "step"),
+            \Self.replaying: .init(swiftName: "replaying", formalName: "replaying")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.trace == rhs.trace else {
+            return false
+        }
+        guard lhs.step == rhs.step else {
+            return false
+        }
+        guard lhs.replaying == rhs.replaying else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, SwiftTLA._nativeFormalProjectionToken(validating: "step")!, SwiftTLA._nativeFormalProjectionToken(validating: "replaying")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.replaying, Replay._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot._value__swiftTLA_effects_3) {
+            try $1.projected(.tuple(try $0.map {
+                        try $0.formalValue
+                    }))
+        }
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.step, Replay._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.trace, Replay._nativeFormalVisit6)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ left: Replay, _ right: Replay, into visitor: inout Visitor
+    ) throws {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.replaying, right.replaying, Replay._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
-            }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.step, Replay.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.trace, Replay.Machine._nativeFormalVisit6)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: Replay, _ right: Replay, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.replaying, right.replaying, Replay.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
-                    try $1.projected(.tuple(try $0.map {
-                                try $0.formalValue
-                            }))
-                })
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.step, right.step, Replay.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.trace, right.trace, Replay.Machine._nativeFormalVisit6)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["replay": .init(file: "Replay.swift", line: 23, column: 5, endLine: 28, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
-                "retire": .init(file: "Replay.swift", line: 31, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
-                "stepped": .init(file: "Replay.swift", line: 35, column: 5, endLine: 44, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
-            var result: [Self] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = Replay()
-                let _start = State(trace: _model.trace, step: _model.step, replaying: _model.replaying)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                let _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation] = []
-                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, _value__swiftTLA_effects_3: _value__swiftTLA_effects_3))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines() throws -> [Self] {
-            try Self._initialStates(_selectedInitial: nil as State?, _checking: true)
-        }
-        public static func makeMachine() throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            return try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Self],
-            missing: .noInitialState, using: &generator)
-        }
-        public static func makeMachine(_ initial: State) throws -> Self {
-            return try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Self],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Self, ___binder_4_1_4_0_4_0_1_0_s0_0: Trace,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`replay`(trace: ___binder_4_1_4_0_4_0_1_0_s0_0))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-
-                let candidate = Self(_value: _next, _value__swiftTLA_effects_3: _effects)
-                try visit(candidate, nil)
-                })
-
-        }
-        private static func _visitSuccessors1(from state: Self,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`retire`())
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-
-                let candidate = Self(_value: _next, _value__swiftTLA_effects_3: _effects)
-                try visit(candidate, nil)
-                })
-
-        }
-        private static func _visitSuccessors2(from state: Self, _taken_27: SwiftTLA.TLAValue.BooleanLiteralType,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_27))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-
-                let candidate = Self(_value: _next, _value__swiftTLA_effects_3: _effects)
-                try visit(candidate, nil)
-                })
-
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "replay" where call.arguments.count == 1:
-                return .replay(trace: try call._recordedArgument(0))
-            case "retire" where call.arguments.count == 0:
-                return .retire
-            case "stepped" where call.arguments.count == 1:
-                return .stepped(taken: try call._recordedArgument(0))
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .replay(trace: let ___binder_4_1_4_0_4_0_1_0_s0_0):
-                return FormalActionCall(name: "replay", arguments: [try Replay.Machine._nativeFormalValue1(___binder_4_1_4_0_4_0_1_0_s0_0)])
-            case .retire:
-                return FormalActionCall(name: "retire", arguments: [])
-            case .stepped(taken: let _taken_27):
-                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_27)])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
-            case .replay:
-                ["__binder_4_1_4_0_4_0_1_0_s0"]
-            case .retire:
-                []
-            case .stepped:
-                ["taken"]
-            }
-        }
-        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
-        @_documentation(visibility: internal)
-        public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            switch action {
-            case .replay:
-                return true
-            default:
-                return false
-            }
-        }
-
-        private func _visitOutcomes(for action: Action,
-                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard Self._admits(action, on: _value) else {
-                return
-            }
-                    switch action {
-                case .replay(trace: let ___binder_4_1_4_0_4_0_1_0_s0_0):
-            return try Self._visitSuccessors0(from: self, ___binder_4_1_4_0_4_0_1_0_s0_0: ___binder_4_1_4_0_4_0_1_0_s0_0, visit)
-            case .retire:
-                return try Self._visitSuccessors1(from: self, visit)
-            case .stepped(taken: let _taken_27):
-                return try Self._visitSuccessors2(from: self, _taken_27: _taken_27, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _value) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, { next, reply in
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _value, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, visit)
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            self = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        public typealias Output = OutputRequests.Declaration
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            try OutputRequests._output(_request)
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: Self._effectObservations(in: next))]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-
-            default:
-                return []
-            }
-        }
-        public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_3.map(OutputRequests.describe)
-        }
-        private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_3
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`asksOnlyMoves`
-        }
-        private static func _invariant0(in state: Self, model _model: Replay,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.asksOnlyMoves]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .asksOnlyMoves), try !Self._invariant0(in: self, model: _value, atLevel: level) {
-                SwiftTLA._appendNativeOutcome(&result, .asksOnlyMoves)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
-            []
-        }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
-            return []
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-            return [:]
-        }
-
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-            let _fairness: [MachineFairnessCondition<Self, Action>] = []
-
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || !after._value__swiftTLA_effects_3.isEmpty)
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            nil
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
-
-        }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-        }
-        enum NativeUnion0: Hashable, Sendable {
-            case alternative1(Record_diverged)
-            case alternative2(Record_confirmed)
-            case alternative3(Record_confirm)
-        }
-        struct Record_diverged: Hashable, Sendable {
-            let `diverged`: Record_at
-            init(`diverged` _field0: Record_at) {
-                self.`diverged` = _field0
-            }
-        }
-        struct Record_at: Hashable, Sendable, SwiftTLA._GeneratedRecordValue {
-            let `at`: SwiftTLA.TLAValue.IntegerLiteralType
-            init(`at` _field0: SwiftTLA.TLAValue.IntegerLiteralType) {
-                self.`at` = _field0
-            }
-            static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                SwiftTLA._formalValuesEqual(lhs.`at`, rhs.`at`)
-            }
-            static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-                SwiftTLA._FormalHash.record(namesWord: 0xb73a6ef1760e722a, into: &hasher)
-            SwiftTLA._combineFormalHash(value.`at`, into: &hasher)
-            }
-            static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _formallyEqual(lhs, rhs)
-            }
-            static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-                _formalHash(value, into: &hasher)
-            }
-            static var _formalKind: SwiftTLA._FormalKind {
-                .record(namesWord: 0xb73a6ef1760e722a)
-            }
-            static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
-                if keyPath == \Self.`at` {
-                return "at"
-            }
-                return nil
-            }
-            static var defaultValue: Self {
-                Self(at: Self._formalRecordDefault(for: \Self.`at`))
-            }
-            static var formalValueShape: SwiftTLA.FormalValueShape {
-                .record([.init(name: "at", shape: Self._formalRecordShape(for: \Self.`at`))])
-            }
-            var tlaValue: SwiftTLA.TLAValue {
-                .record(SwiftTLA.TLARecord([.init("at", self.`at`.tlaValue)]))
-            }
-            init?(formalValue: SwiftTLA.TLAValue) {
-                guard case .record(let record) = formalValue,
-            record.fields.count == 1,
-            record.fields[0].name.utf8.elementsEqual("at".utf8),
-            let raw0 = record.value(named: "at"), let value0 = Self._formalRecordValue(raw0, for: \Self.`at`) else {
-                return nil
-            }
-                self.init(at: value0)
-            }
-        }
-        struct Record_confirmed: Hashable, Sendable {
-            let `confirmed`: Record_trace
-            init(`confirmed` _field0: Record_trace) {
-                self.`confirmed` = _field0
-            }
-        }
-        struct Record_trace: Hashable, Sendable {
-            let `trace`: Trace
-            init(`trace` _field0: Trace) {
-                self.`trace` = _field0
-            }
-        }
-        struct Record_confirm: Hashable, Sendable {
-            let `confirm`: Record_edge_from_to
-            init(`confirm` _field0: Record_edge_from_to) {
-                self.`confirm` = _field0
-            }
-        }
-        struct Record_edge_from_to: Hashable, Sendable {
-            let `edge`: SwiftTLA.TLAValue.IntegerLiteralType
-            let `from`: StateID
-            let `to`: StateID
-            init(`edge` _field0: SwiftTLA.TLAValue.IntegerLiteralType, `from` _field1: StateID, `to` _field2: StateID) {
-                self.`edge` = _field0
-                self.`from` = _field1
-                self.`to` = _field2
-            }
-        }
-        public typealias SystemModel = Replay
-        public typealias SystemEffects = OutputRequests
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["replay": "replay", "retire": "retire", "stepped": "stepped"]
-        }
-
-
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(trace: _model.trace, step: _model.step, replaying: _model.replaying)
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedModel(_ state: State) -> SystemModel {
-            SystemModel(_swiftTLALoading: state)
-        }
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try SwiftTLA.TLAStateProjection(validating: [])
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 4 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _value.trace) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _value.step) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _value.replaying) else {
-                return nil
-            }
-            let _result = Self(state: State(trace: _field0, step: _field1, replaying: _field2), _value__swiftTLA_effects_3: [])
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var replay: _SystemCall_replay<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .replay = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var retire: SwiftTLA.SystemAction<Action> {
-                .init(Action.retire)
-            }
-            public var stepped: _SystemCall_stepped<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .stepped = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-            public static var replay: Self {
-                Self()
-            }
-            public static var stepped: Self {
-                Self()
-            }
-        }
-        /// `replay` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_replay<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(trace _a0: Trace) -> Result {
-                _lift.wrap(Action.replay(trace: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_replay<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `stepped` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_stepped<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(taken _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.stepped(taken: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_stepped<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(_value: _value, _value__swiftTLA_effects_3: []), Self._effectObservations(in: self))
-        }
-
-
-
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> Replay {
-            _value
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: Replay) throws -> Self {
-            Self(_value: _model, _value__swiftTLA_effects_3: [])
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                     committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                     unmoved: {
-                    Self._heldUnmoved($0)
-                }, deliver: _deliver)
-        }
-        private static func _heldUnmoved(_ _model: Replay) -> Self {
-            Self(_value: _model, _value__swiftTLA_effects_3: _model._swiftTLAArriving ?? [])
-        }
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Replay,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: Replay) -> Self {
-            Self(_value: _model, _value__swiftTLA_effects_3: SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
-        }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout Replay, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || Self._admits(_input, on: _model) else {
-                return false
-            }
-            guard let _request = Replay._stepInput(_input) else {
-                return false
-            }
-            return SwiftTLA._stepInPlace {
-                _ = try _model._performStep(_request)
-                return true
-            } == true
-        }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
-        }
-        private static func _nativeFormalValue1(_ value: Trace) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Replay.Machine._nativeFormalValue0(value.`path`)), .init("loop", try Replay.Machine._nativeFormalValue0(value.`loop`)), .init("edges", try Replay.Machine._nativeFormalValue0(value.`edges`))]))
-        }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
-        }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
-        }
-        private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
-        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, Replay.Machine._nativeFormalVisit3)
-        }
-        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Trace, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.record(Replay.Machine._nativeFormalRecord4) { ordinal, child in
-                switch ordinal {
-                case 0:
-                    try Replay.Machine._nativeFormalVisit5(value.`path`, &child)
-                case 1:
-                    try Replay.Machine._nativeFormalVisit5(value.`loop`, &child)
-                case 2:
-                    try Replay.Machine._nativeFormalVisit5(value.`edges`, &child)
-                default:
-                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-                }
-            }
-        }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> Replay) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            switch _input {
-            case .stepped(taken: let _taken_27):
-                let _model = try _load()
-                guard _model._swiftTLADomain_stepped_0(contains: _taken_27) else {
-                    SwiftTLA._noteRefusal("taken is not one of its @In values")
-                    return false
-                }
-                return true
-            default:
-                return true
-            }
-        }
-        fileprivate static func _visitActionCandidates(model _model: Replay, _ visit: (Action) throws -> Void) throws {
-            do {
-                for ___binder_4_1_4_0_4_0_1_0_s0_0 in ([] as [Trace]) {
-                    try visit(.replay(trace: ___binder_4_1_4_0_4_0_1_0_s0_0))
-                }
-            }
-
-            do {
-                try visit(.retire)
-            }
-
-            do {
-                for _taken_27 in _model._swiftTLADomain_stepped_0() {
-                    try visit(.stepped(taken: _taken_27))
-                }
-            }
-
-        }
-        static let _domain_replay_0: [Trace] = SwiftTLA._authoredDomain([] as [Trace])
+            })
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.step, right.step, Replay._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.trace, right.trace, Replay._nativeFormalVisit6)
     }
 
-    public typealias StepInput = Machine.Action
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["replay": .init(file: "Replay.swift", line: 23, column: 5, endLine: 28, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+            "retire": .init(file: "Replay.swift", line: 31, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+            "stepped": .init(file: "Replay.swift", line: 35, column: 5, endLine: 44, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
+    }
 
-    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = Replay()
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            let _value__swiftTLA_effects_3: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_3: _value__swiftTLA_effects_3))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines() throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
+    }
+
+    public static func makeMachine() throws -> Self {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        return try Self.makeMachine(using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public static func makeMachine(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+        return try SwiftTLA._randomNativeOutcome(
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
+        missing: .noInitialState, using: &generator)
+    }
+
+    public static func makeMachine(_ initial: Self) throws -> Self {
+        return try SwiftTLA._singleNativeOutcome(
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self],
+            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(from state: Self, ___binder_4_1_4_0_4_0_1_0_s0_0: Trace,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`replay`(trace: ___binder_4_1_4_0_4_0_1_0_s0_0))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects in
+
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_3: _effects)
+            try visit(candidate, nil)
+            })
+
+    }
+
+    private static func _visitSuccessors1(from state: Self,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`retire`())
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects in
+
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_3: _effects)
+            try visit(candidate, nil)
+            })
+
+    }
+
+    private static func _visitSuccessors2(from state: Self, _taken_27: SwiftTLA.TLAValue.BooleanLiteralType,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_27))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects in
+
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_3: _effects)
+            try visit(candidate, nil)
+            })
+
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "replay" where call.arguments.count == 1:
+            return .replay(trace: try call._recordedArgument(0))
+        case "retire" where call.arguments.count == 0:
+            return .retire
+        case "stepped" where call.arguments.count == 1:
+            return .stepped(taken: try call._recordedArgument(0))
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
+            try Self._formalCall(for: action)
+    }
+
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
+            case .replay(trace: let ___binder_4_1_4_0_4_0_1_0_s0_0):
+            return FormalActionCall(name: "replay", arguments: [try Replay._nativeFormalValue1(___binder_4_1_4_0_4_0_1_0_s0_0)])
+        case .retire:
+            return FormalActionCall(name: "retire", arguments: [])
+        case .stepped(taken: let _taken_27):
+            return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_27)])
+        }
+    }
+
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .replay:
+            ["__binder_4_1_4_0_4_0_1_0_s0"]
+        case .retire:
+            []
+        case .stepped:
+            ["taken"]
+        }
+    }
+
+    /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+    @_documentation(visibility: internal)
+    public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch action {
+        case .replay:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func _visitOutcomes(for action: Action,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard Self._admits(action, on: self) else {
+            return
+        }
+                switch action {
+            case .replay(trace: let ___binder_4_1_4_0_4_0_1_0_s0_0):
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_4_0_4_0_1_0_s0_0: ___binder_4_1_4_0_4_0_1_0_s0_0, visit)
+        case .retire:
+            return try Self._visitSuccessors1(from: self, visit)
+        case .stepped(taken: let _taken_27):
+            return try Self._visitSuccessors2(from: self, _taken_27: _taken_27, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+                    try _visitOutcomes(for: action, { next, reply in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
+                                reply: reply, branch: branch))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        try SwiftTLA._nativeFilter(actionCandidates()) {
+            try isEnabled($0)
+        }
+    }
+
+    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, visit)
+        }
+    }
+
+    private mutating func _applySelected(_ action: Action) throws {
+        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = next
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        try SwiftTLA._pickingChoices {
+            try _step(action)
+        }
+    }
+
+    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        try SwiftTLA._pickingChoices(using: &generator) {
+            try _step(action)
+        }
+    }
+
+    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+    /// is part of, and throws `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        try _applySelected(action)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        try OutputRequests._output(_request)
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInputOutcomes(_ action: Action) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        var next = self
+        try next._step(action)
+        return [(machine: next, requests: Self._effectObservations(in: next))]
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        switch number {
+
+        default:
+            return []
+        }
+    }
+
+    public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
+        try snapshot._value__swiftTLA_effects_3.map(OutputRequests.describe)
+    }
+
+    private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
+        snapshot._value__swiftTLA_effects_3
+    }
+
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
+
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _readInvariant0(_ _model: Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`asksOnlyMoves`
+    }
+
+    private static func _invariant0(in state: Self, model _model: Replay,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant0(_model)
+    }
+
+    public static var invariantProperties: [Property] {
+        [.asksOnlyMoves]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+        var result: [Property] = []
+        if SwiftTLA._nativeSetContains(checking, .asksOnlyMoves), try !Self._invariant0(in: self, model: self, atLevel: level) {
+            SwiftTLA._appendNativeOutcome(&result, .asksOnlyMoves)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        return []
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+        return [:]
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = []
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        before != after && (!Self._sameFields(before, after) || !after._value__swiftTLA_effects_3.isEmpty)
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        nil
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+    }
+
+    enum NativeUnion0: Hashable, Sendable {
+        case alternative1(Record_diverged)
+        case alternative2(Record_confirmed)
+        case alternative3(Record_confirm)
+    }
+
+    struct Record_diverged: Hashable, Sendable {
+        let `diverged`: Record_at
+        init(`diverged` _field0: Record_at) {
+            self.`diverged` = _field0
+        }
+    }
+
+    struct Record_at: Hashable, Sendable, SwiftTLA._GeneratedRecordValue {
+        let `at`: SwiftTLA.TLAValue.IntegerLiteralType
+        init(`at` _field0: SwiftTLA.TLAValue.IntegerLiteralType) {
+            self.`at` = _field0
+        }
+        static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            SwiftTLA._formalValuesEqual(lhs.`at`, rhs.`at`)
+        }
+        static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            SwiftTLA._FormalHash.record(namesWord: 0xb73a6ef1760e722a, into: &hasher)
+        SwiftTLA._combineFormalHash(value.`at`, into: &hasher)
+        }
+        static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _formallyEqual(lhs, rhs)
+        }
+        static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            _formalHash(value, into: &hasher)
+        }
+        static var _formalKind: SwiftTLA._FormalKind {
+            .record(namesWord: 0xb73a6ef1760e722a)
+        }
+        static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+            if keyPath == \Self.`at` {
+            return "at"
+        }
+            return nil
+        }
+        static var defaultValue: Self {
+            Self(at: Self._formalRecordDefault(for: \Self.`at`))
+        }
+        static var formalValueShape: SwiftTLA.FormalValueShape {
+            .record([.init(name: "at", shape: Self._formalRecordShape(for: \Self.`at`))])
+        }
+        var tlaValue: SwiftTLA.TLAValue {
+            .record(SwiftTLA.TLARecord([.init("at", self.`at`.tlaValue)]))
+        }
+        init?(formalValue: SwiftTLA.TLAValue) {
+            guard case .record(let record) = formalValue,
+        record.fields.count == 1,
+        record.fields[0].name.utf8.elementsEqual("at".utf8),
+        let raw0 = record.value(named: "at"), let value0 = Self._formalRecordValue(raw0, for: \Self.`at`) else {
+            return nil
+        }
+            self.init(at: value0)
+        }
+    }
+
+    struct Record_confirmed: Hashable, Sendable {
+        let `confirmed`: Record_trace
+        init(`confirmed` _field0: Record_trace) {
+            self.`confirmed` = _field0
+        }
+    }
+
+    struct Record_trace: Hashable, Sendable {
+        let `trace`: Trace
+        init(`trace` _field0: Trace) {
+            self.`trace` = _field0
+        }
+    }
+
+    struct Record_confirm: Hashable, Sendable {
+        let `confirm`: Record_edge_from_to
+        init(`confirm` _field0: Record_edge_from_to) {
+            self.`confirm` = _field0
+        }
+    }
+
+    struct Record_edge_from_to: Hashable, Sendable {
+        let `edge`: SwiftTLA.TLAValue.IntegerLiteralType
+        let `from`: StateID
+        let `to`: StateID
+        init(`edge` _field0: SwiftTLA.TLAValue.IntegerLiteralType, `from` _field1: StateID, `to` _field2: StateID) {
+            self.`edge` = _field0
+            self.`from` = _field1
+            self.`to` = _field2
+        }
+    }
+
+    public typealias SystemModel = Replay
+
+    public typealias SystemEffects = OutputRequests
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        ["replay": "replay", "retire": "retire", "stepped": "stepped"]
+    }
+
+    @_documentation(visibility: internal)
+    public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        try SwiftTLA.TLAStateProjection(validating: [])
+    }
+
+    @_documentation(visibility: internal)
+    public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+        guard _saved.entries.count == 4 else {
+            return nil
+        }
+        guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: self.trace) else {
+            return nil
+        }
+        guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: self.step) else {
+            return nil
+        }
+        guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: self.replaying) else {
+            return nil
+        }
+        let _result = Self._binding(_value: Self(_swiftTLAFields: (), trace: _field0, step: _field1, replaying: _field2), _value__swiftTLA_effects_3: [])
+        guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+            return nil
+        }
+        return _result
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try _formalCall(for: action)
+    }
+
+    /// The model's actions, as a model holding it names them.
+    @dynamicMemberLookup
+    public struct SystemActions: Sendable {
+        public init() {
+        }
+        public var replay: _SystemCall_replay<Action> {
+        .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .replay = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public var retire: SwiftTLA.SystemAction<Action> {
+            .init(Action.retire)
+        }
+        public var stepped: _SystemCall_stepped<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                    if case .stepped = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }))
+        }
+        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+            SwiftTLA.SystemNoAction()
+        }
+        public static var replay: Self {
+            Self()
+        }
+        public static var stepped: Self {
+            Self()
+        }
+    }
+
+    /// `replay` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_replay<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(trace _a0: Trace) -> Result {
+            _lift.wrap(Action.replay(trace: _a0))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_replay<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    /// `stepped` with its arguments, as the action of a model that holds this one.
+    public struct _SystemCall_stepped<Result>: SwiftTLA.SystemActionCall {
+        public let _lift: SwiftTLA.SystemLift<Action, Result>
+        public func callAsFunction(taken _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+            _lift.wrap(Action.stepped(taken: _a0))
+        }
+        public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                   _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_stepped<Outer> {
+            .init(_lift: _lift.lifted(wrap, unwrap))
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (Self._binding(_value: self, _value__swiftTLA_effects_3: []), Self._effectObservations(in: self))
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemModel() throws -> Replay {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStored(_ _model: Replay) throws -> Self {
+        Self._binding(_value: _model, _value__swiftTLA_effects_3: [])
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _loaded = try _systemModel()
+        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                                 committed: &_committed, loaded: _loaded, store: {
+                Self._heldMachine($0)
+            },
+                                 unmoved: {
+                Self._heldUnmoved($0)
+            }, deliver: _deliver)
+    }
+
+    private static func _heldUnmoved(_ _model: Replay) -> Self {
+        Self._binding(_value: _model, _value__swiftTLA_effects_3: _model._swiftTLAArriving ?? [])
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        []
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Replay,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldMachine(_ _model: Replay) -> Self {
+        Self._binding(_value: _model, _value__swiftTLA_effects_3: SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldApply(_ _input: Action, on _model: inout Replay, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: _model) else {
+            return false
+        }
+        guard let _request = Replay._stepInput(_input) else {
+            return false
+        }
+        return SwiftTLA._stepInPlace {
+            _ = try _model._performStep(_request)
+            return true
+        } == true
+    }
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalValue1(_ value: Trace) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Replay._nativeFormalValue0(value.`path`)), .init("loop", try Replay._nativeFormalValue0(value.`loop`)), .init("edges", try Replay._nativeFormalValue0(value.`edges`))]))
+    }
+
+    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.boolean(value)
+    }
+
+    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
+
+    private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, Replay._nativeFormalVisit3)
+    }
+
+    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Trace, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.record(Replay._nativeFormalRecord4) { ordinal, child in
+            switch ordinal {
+            case 0:
+                try Replay._nativeFormalVisit5(value.`path`, &child)
+            case 1:
+                try Replay._nativeFormalVisit5(value.`loop`, &child)
+            case 2:
+                try Replay._nativeFormalVisit5(value.`edges`, &child)
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+            }
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> Replay) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _input {
+        case .stepped(taken: let _taken_27):
+            let _model = try _load()
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_27) else {
+                SwiftTLA._noteRefusal("taken is not one of its @In values")
+                return false
+            }
+            return true
+        default:
+            return true
+        }
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: Replay, _ visit: (Action) throws -> Void) throws {
+        do {
+            for ___binder_4_1_4_0_4_0_1_0_s0_0 in ([] as [Trace]) {
+                try visit(.replay(trace: ___binder_4_1_4_0_4_0_1_0_s0_0))
+            }
+        }
+
+        do {
+            try visit(.retire)
+        }
+
+        do {
+            for _taken_27 in _model._swiftTLADomain_stepped_0() {
+                try visit(.stepped(taken: _taken_27))
+            }
+        }
+
+    }
+
+    static let _domain_replay_0: [Trace] = SwiftTLA._authoredDomain([] as [Trace])
+
+    public typealias StepInput = Action
+
+    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
         _action
     }
 
@@ -1122,22 +1198,22 @@ struct Replay {
         false
     }
 
-    public static var _checkerSubject: Machine.Type {
-        Machine.self
+    public static var _checkerSubject: Self.Type {
+        Self.self
     }
 
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: Replay.Subject.Property
         fileprivate let _read: @Sendable (Replay) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (Replay) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: Replay.Subject.Property, read: @escaping @Sendable (Replay) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `asksOnlyMoves`: Self {
             Self(.asksOnlyMoves, read: {
-                    Machine._readInvariant0($0)
+                    Replay._readInvariant0($0)
                 })
         }
     }
@@ -1150,7 +1226,7 @@ struct Replay {
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
         let _value = self
         var _all = true
-        if !Machine._readInvariant0(_value) {
+        if !Replay._readInvariant0(_value) {
             _all = false
         }
         return _all
@@ -1167,7 +1243,7 @@ struct Replay {
         }
     }
 
-    public typealias _Input = Machine.Action
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
@@ -1187,11 +1263,11 @@ struct Replay {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
@@ -1220,7 +1296,7 @@ struct Replay {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1228,13 +1304,7 @@ struct Replay {
     }
 
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
+        Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
@@ -1242,7 +1312,7 @@ struct Replay {
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
@@ -1250,14 +1320,14 @@ struct Replay {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
     }
 
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         default:
             nil
@@ -1271,12 +1341,9 @@ struct Replay {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Machine._visitActionCandidates(model: self) { _candidate in
-        if Machine._isInput(_candidate) {
+        try Self._visitActionCandidates(model: self) { _candidate in
+        if Self._isInput(_candidate) {
             try _visit(_candidate)
         }
         }
@@ -1291,7 +1358,7 @@ struct Replay {
         []
     }
 
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
 
@@ -1327,14 +1394,20 @@ struct Replay {
         false
     }
 
+    private init(_swiftTLAFields _: (), trace: Trace, step: Int, replaying: SwiftTLA.TLAValue.BooleanLiteralType) {
+        self._swiftTLAState_trace = trace
+        self._swiftTLAState_step = step
+        self._swiftTLAState_replaying = replaying
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine._Carried, trace _field0: @escaping (_Source) throws -> Trace, step _field1: @escaping (_Source) throws -> Int, replaying _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ _carry: @escaping (_Source) -> Self._Carried, trace _field0: @escaping (_Source) throws -> Trace, step _field1: @escaping (_Source) throws -> Int, replaying _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
 
-        return try check(Machine.initialMachines()) { _snapshot in
-            let state = try State(trace: _field0(_snapshot), step: _field1(_snapshot), replaying: _field2(_snapshot))
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot))
+        return try check(Self.initialMachines()) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), trace: _field0(_snapshot), step: _field1(_snapshot), replaying: _field2(_snapshot))
+            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
         }
     }
 
@@ -1359,7 +1432,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("14eb9c8736d22a8e2966f0457234547e5a0323fc1629407c7330063b4d5ea1d8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("36fcf77b44fa4f4b32bec421766183c7f29b4ee66ee0fbc4f19b4de15d622f2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
@@ -1368,21 +1441,13 @@ struct Replay {
     }
 }
 
-extension Replay: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension Replay {
-    init(_swiftTLALoading _swiftTLAState: State) {
-        self.`_swiftTLAState_trace` = _swiftTLAState.`trace`
-        self.`_swiftTLAState_step` = _swiftTLAState.`step`
-        self.`_swiftTLAState_replaying` = _swiftTLAState.`replaying`
-    }
+extension Replay: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension Replay: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension Replay: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension Replay: SwiftTLA.Model {
 }
 
 extension Replay: SwiftTLA._AuthoredStepAssertions {

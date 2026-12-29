@@ -930,52 +930,6 @@ struct Explore {
         arrival.phase == .idle || phase == .admitting || (phase == .expanding && exploration.visiting)
     }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var phase: Phase
-        var limited : SwiftTLA.TLAValue.BooleanLiteralType
-        var roots : SwiftTLA.TLAValue.IntegerLiteralType
-        var occurrences : SwiftTLA.TLAValue.IntegerLiteralType
-        var redirects : SwiftTLA.TLAValue.IntegerLiteralType
-        var reached : GoalSet
-        var firstHits: [Int]
-        var unfrozenMove : SwiftTLA.TLAValue.BooleanLiteralType
-        var moved : SwiftTLA.TLAValue.BooleanLiteralType
-        var sources: [Int]
-        var firstBreaks: [Int]
-        var stop : SwiftTLA.TLAValue.IntegerLiteralType
-        var stopLeads : SwiftTLA.TLAValue.BooleanLiteralType
-        var shorterStop : SwiftTLA.TLAValue.IntegerLiteralType
-        var window : SwiftTLA.TLAValue.IntegerLiteralType
-        var full : SwiftTLA.TLAValue.BooleanLiteralType
-        var overBudget : SwiftTLA.TLAValue.BooleanLiteralType
-        public init(phase: Phase = .idle, limited: SwiftTLA.TLAValue.BooleanLiteralType = false, roots: SwiftTLA.TLAValue.IntegerLiteralType = 0, occurrences: SwiftTLA.TLAValue.IntegerLiteralType = 0, redirects: SwiftTLA.TLAValue.IntegerLiteralType = 0, reached: GoalSet = GoalSet(members: []), firstHits: [Int] = [], unfrozenMove: SwiftTLA.TLAValue.BooleanLiteralType = false, moved: SwiftTLA.TLAValue.BooleanLiteralType = false, sources: [Int] = [], firstBreaks: [Int] = [], stop: SwiftTLA.TLAValue.IntegerLiteralType = 0, stopLeads: SwiftTLA.TLAValue.BooleanLiteralType = false, shorterStop: SwiftTLA.TLAValue.IntegerLiteralType = 0, window: SwiftTLA.TLAValue.IntegerLiteralType = 0, full: SwiftTLA.TLAValue.BooleanLiteralType = false, overBudget: SwiftTLA.TLAValue.BooleanLiteralType = false) {
-            self.phase = phase
-            self.limited = limited
-            self.roots = roots
-            self.occurrences = occurrences
-            self.redirects = redirects
-            self.reached = reached
-            self.firstHits = firstHits
-            self.unfrozenMove = unfrozenMove
-            self.moved = moved
-            self.sources = sources
-            self.firstBreaks = firstBreaks
-            self.stop = stop
-            self.stopLeads = stopLeads
-            self.shorterStop = shorterStop
-            self.window = window
-            self.full = full
-            self.overBudget = overBudget
-        }
-        public typealias Effects = OutputRequests
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.limited: .init(swiftName: "limited", formalName: "limited"), \State.roots: .init(swiftName: "roots", formalName: "roots"), \State.occurrences: .init(swiftName: "occurrences", formalName: "occurrences"), \State.redirects: .init(swiftName: "redirects", formalName: "redirects"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.firstHits: .init(swiftName: "firstHits", formalName: "firstHits"), \State.unfrozenMove: .init(swiftName: "unfrozenMove", formalName: "unfrozenMove"), \State.moved: .init(swiftName: "moved", formalName: "moved"), \State.sources: .init(swiftName: "sources", formalName: "sources"), \State.firstBreaks: .init(swiftName: "firstBreaks", formalName: "firstBreaks"), \State.stop: .init(swiftName: "stop", formalName: "stop"), \State.stopLeads: .init(swiftName: "stopLeads", formalName: "stopLeads"), \State.shorterStop: .init(swiftName: "shorterStop", formalName: "shorterStop"), \State.window: .init(swiftName: "window", formalName: "window"), \State.full: .init(swiftName: "full", formalName: "full"), \State.overBudget: .init(swiftName: "overBudget", formalName: "overBudget")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.limited: "limited", \State.roots: "roots", \State.occurrences: "occurrences", \State.redirects: "redirects", \State.reached: "reached", \State.firstHits: "firstHits", \State.unfrozenMove: "unfrozenMove", \State.moved: "moved", \State.sources: "sources", \State.firstBreaks: "firstBreaks", \State.stop: "stop", \State.stopLeads: "stopLeads", \State.shorterStop: "shorterStop", \State.window: "window", \State.full: "full", \State.overBudget: "overBudget"]
-        }
-    }
-
     enum Action: Hashable, Sendable {
         case start
         case arrive(changed: FieldSet, containsGoal: FieldSet, permitted: Bool)
@@ -1639,7 +1593,7 @@ struct Explore {
     }
 
     fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
-        let _members = _SwiftTLAInitialMembers(_exploration: try _parts.model(0, as: ExplorationControl.Machine.self), _arrival: try _parts.model(1, as: ArrivalReview.Machine.self))
+        let _members = _SwiftTLAInitialMembers(_exploration: try _parts.model(0, as: ExplorationControl.Subject.self), _arrival: try _parts.model(1, as: ArrivalReview.Subject.self))
         return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
             _members
         }
@@ -1914,19 +1868,48 @@ struct Explore {
     /// run, the order the engine model `SystemScheduling` picks.
     public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
 
-    /// The machine of the system, as a model holding it names it.
-    public typealias Machine = Interleaving
-
     public static var _checkerSubject: Interleaving.Type {
         Interleaving.self
     }
 
     public struct OwnedState {
-        public let `own`: Explore.State
-        public let `exploration`: ExplorationControl.Machine._OwnedState
-        public let `arrival`: ArrivalReview.Machine._OwnedState
-        public init(`own`: Explore.State, `exploration`: ExplorationControl.Machine._OwnedState, `arrival`: ArrivalReview.Machine._OwnedState) {
-            self.`own` = `own`
+        public let `phase`: Phase
+        public let `limited`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `roots`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `redirects`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `reached`: GoalSet
+        public let `firstHits`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `moved`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `sources`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `firstBreaks`: [SwiftTLA.TLAValue.IntegerLiteralType]
+        public let `stop`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `window`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `full`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `exploration`: ExplorationControl.Subject._OwnedState
+        public let `arrival`: ArrivalReview.Subject._OwnedState
+        public init(`phase`: Phase, `limited`: SwiftTLA.TLAValue.BooleanLiteralType, `roots`: SwiftTLA.TLAValue.IntegerLiteralType, `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType, `redirects`: SwiftTLA.TLAValue.IntegerLiteralType, `reached`: GoalSet, `firstHits`: [SwiftTLA.TLAValue.IntegerLiteralType], `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType, `moved`: SwiftTLA.TLAValue.BooleanLiteralType, `sources`: [SwiftTLA.TLAValue.IntegerLiteralType], `firstBreaks`: [SwiftTLA.TLAValue.IntegerLiteralType], `stop`: SwiftTLA.TLAValue.IntegerLiteralType, `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType, `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType, `window`: SwiftTLA.TLAValue.IntegerLiteralType, `full`: SwiftTLA.TLAValue.BooleanLiteralType, `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType, `exploration`: ExplorationControl.Subject._OwnedState, `arrival`: ArrivalReview.Subject._OwnedState) {
+            self.`phase` = `phase`
+            self.`limited` = `limited`
+            self.`roots` = `roots`
+            self.`occurrences` = `occurrences`
+            self.`redirects` = `redirects`
+            self.`reached` = `reached`
+            self.`firstHits` = `firstHits`
+            self.`unfrozenMove` = `unfrozenMove`
+            self.`moved` = `moved`
+            self.`sources` = `sources`
+            self.`firstBreaks` = `firstBreaks`
+            self.`stop` = `stop`
+            self.`stopLeads` = `stopLeads`
+            self.`shorterStop` = `shorterStop`
+            self.`window` = `window`
+            self.`full` = `full`
+            self.`overBudget` = `overBudget`
             self.`exploration` = `exploration`
             self.`arrival` = `arrival`
         }
@@ -1934,9 +1917,9 @@ struct Explore {
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: Explore.Subject.Property
         fileprivate let _read: @Sendable (Explore) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (Explore) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: Explore.Subject.Property, read: @escaping @Sendable (Explore) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
@@ -1973,7 +1956,7 @@ struct Explore {
         }
         public typealias _OwnedState = Explore.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: Explore.State(phase: _model.phase, limited: _model.limited, roots: _model.roots, occurrences: _model.occurrences, redirects: _model.redirects, reached: _model.reached, firstHits: _model.firstHits, unfrozenMove: _model.unfrozenMove, moved: _model.moved, sources: _model.sources, firstBreaks: _model.firstBreaks, stop: _model.stop, stopLeads: _model.stopLeads, shorterStop: _model.shorterStop, window: _model.window, full: _model.full, overBudget: _model.overBudget), exploration: ExplorationControl.Machine._ownedState(_model._exploration), arrival: ArrivalReview.Machine._ownedState(_model._arrival))
+            _OwnedState(phase: _model.phase, limited: _model.limited, roots: _model.roots, occurrences: _model.occurrences, redirects: _model.redirects, reached: _model.reached, firstHits: _model.firstHits, unfrozenMove: _model.unfrozenMove, moved: _model.moved, sources: _model.sources, firstBreaks: _model.firstBreaks, stop: _model.stop, stopLeads: _model.stopLeads, shorterStop: _model.shorterStop, window: _model.window, full: _model.full, overBudget: _model.overBudget, exploration: ExplorationControl.Subject._ownedState(_model._exploration), arrival: ArrivalReview.Subject._ownedState(_model._arrival))
         }
 
         public typealias _Invariant = Explore.Invariant
@@ -2131,7 +2114,7 @@ struct Explore {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            Model.State(phase: _model.phase, limited: _model.limited, roots: _model.roots, occurrences: _model.occurrences, redirects: _model.redirects, reached: _model.reached, firstHits: _model.firstHits, unfrozenMove: _model.unfrozenMove, moved: _model.moved, sources: _model.sources, firstBreaks: _model.firstBreaks, stop: _model.stop, stopLeads: _model.stopLeads, shorterStop: _model.shorterStop, window: _model.window, full: _model.full, overBudget: _model.overBudget)._nativeReportFieldList
+            [(name: "firstBreaks", value: SwiftTLA._reportValue(_model.firstBreaks)), (name: "firstHits", value: SwiftTLA._reportValue(_model.firstHits)), (name: "full", value: SwiftTLA._reportValue(_model.full)), (name: "limited", value: SwiftTLA._reportValue(_model.limited)), (name: "moved", value: SwiftTLA._reportValue(_model.moved)), (name: "occurrences", value: SwiftTLA._reportValue(_model.occurrences)), (name: "overBudget", value: SwiftTLA._reportValue(_model.overBudget)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "reached", value: SwiftTLA._reportValue(_model.reached)), (name: "redirects", value: SwiftTLA._reportValue(_model.redirects)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "shorterStop", value: SwiftTLA._reportValue(_model.shorterStop)), (name: "sources", value: SwiftTLA._reportValue(_model.sources)), (name: "stop", value: SwiftTLA._reportValue(_model.stop)), (name: "stopLeads", value: SwiftTLA._reportValue(_model.stopLeads)), (name: "unfrozenMove", value: SwiftTLA._reportValue(_model.unfrozenMove)), (name: "window", value: SwiftTLA._reportValue(_model.window))]
         }
         public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -2152,8 +2135,8 @@ struct Explore {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(Explore.Action)
-        case `_inside_exploration`(ExplorationControl.Machine.Action)
-        case `_inside_arrival`(ArrivalReview.Machine.Action)
+        case `_inside_exploration`(ExplorationControl.Subject.Action)
+        case `_inside_arrival`(ArrivalReview.Subject.Action)
         case `_input_start`(Explore.Action)
         public static var `start`: Action {
             SystemActions().`start`._value
@@ -2566,8 +2549,8 @@ struct Explore {
             case `streamsWithoutEdges`
         case `endsWithTheExploration`
         case `reviewsOnlyArrivals`
-        case `exploration`(ExplorationControl.Machine.Property)
-        case `arrival`(ArrivalReview.Machine.Property)
+        case `exploration`(ExplorationControl.Subject.Property)
+        case `arrival`(ArrivalReview.Subject.Property)
 
             public static var allCases: [Property] {
                 [.`streamsWithoutEdges`, .`endsWithTheExploration`, .`reviewsOnlyArrivals`] + _SwiftTLASystem.memberProperties
@@ -2589,7 +2572,7 @@ struct Explore {
         }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
-            SwiftTLA.SystemMember(ExplorationControl.Machine.self, role: "exploration",
+            SwiftTLA.SystemMember(ExplorationControl.Subject.self, role: "exploration",
                 configuration: { _configuration in
                     ExplorationControl.Configuration(budget: _configuration.`budget`)
                 },
@@ -2601,7 +2584,7 @@ struct Explore {
                     return memberAction
                 },
                 property: Property.`exploration`),
-            SwiftTLA.SystemMember(ArrivalReview.Machine.self, role: "arrival",
+            SwiftTLA.SystemMember(ArrivalReview.Subject.self, role: "arrival",
                 configuration: { _configuration in
                     ArrivalReview.Configuration(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`)
                 },
@@ -2636,7 +2619,7 @@ struct Explore {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 1, ArrivalReview.Machine.self,
+            SwiftTLA.SystemHandler(from: 1, ArrivalReview.Subject.self,
                 method: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`reviewed`(_output))
@@ -2683,7 +2666,7 @@ struct Explore {
         }
 
         /// Every effect of `exploration` is taken: by a method that handles its outputs, or as an output of the model's own.
-        private enum `_EveryEffectOf_exploration`: ExplorationControl.Machine.SystemEffects._EveryEffect {
+        private enum `_EveryEffectOf_exploration`: ExplorationControl.Subject.SystemEffects._EveryEffect {
 
         }
 
@@ -2711,8 +2694,8 @@ struct Explore {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Explore {
         var _system = try _models._root(as: Model.self)
-        _system.`_exploration` = try _models.model(0, as: ExplorationControl.Machine.self)
-        _system.`_arrival` = try _models.model(1, as: ArrivalReview.Machine.self)
+        _system.`_exploration` = try _models.model(0, as: ExplorationControl.Subject.self)
+        _system.`_arrival` = try _models.model(1, as: ArrivalReview.Subject.self)
         if let _idle = _models._isIdle {
             _system._swiftTLAIsIdle = _idle
         }
@@ -2737,13 +2720,13 @@ struct Explore {
 
         public static func store(_ _model: Explore, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
-            [try _models.stored(0, as: ExplorationControl.Machine.self, _model.`_exploration`),
-                try _models.stored(1, as: ArrivalReview.Machine.self, _model.`_arrival`)]
+            [try _models.stored(0, as: ExplorationControl.Subject.self, _model.`_exploration`),
+                try _models.stored(1, as: ArrivalReview.Subject.self, _model.`_arrival`)]
         }
 
         @_documentation(visibility: internal)
         public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ExplorationControl.Machine._takesMemberTurns || ArrivalReview.Machine._takesMemberTurns || false
+        ExplorationControl.Subject._takesMemberTurns || ArrivalReview.Subject._takesMemberTurns || false
         }
 
     }
@@ -2760,7 +2743,7 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public typealias _Input = Machine.Action
+    public typealias _Input = Interleaving.Action
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2774,7 +2757,7 @@ struct Explore {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Interleaving.Action? {
         switch _turn.box {
         case 1:
             return SwiftTLA._ownedMemberAction(ExplorationControl.self, _turn).map {
@@ -3006,20 +2989,8 @@ struct Explore {
         }
     }
 
-    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
-    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-        _wiring.owned(self.`exploration`, role: "exploration") {
-            $1(&$0.`exploration`)
-        }
-        _wiring.owned(self.`arrival`, role: "arrival") {
-            $1(&$0.`arrival`)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Interleaving.Action) -> _Input {
         _action
     }
 
@@ -3317,7 +3288,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("39ff834039e83aafb35a93c82a9c4f432b00c550e94d9fc866aa0c2c11779271", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("353a62bf3eeabeda0825d038faa705f8d75769fc77c40abcac364e2ad1056f51", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

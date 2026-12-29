@@ -367,46 +367,6 @@ struct BipartiteMatching {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var partner: [Int]
-        var owner: [Int]
-        var seen: [Int]
-        var from: [Int]
-        var via: [Int]
-        var cursor: [Int]
-        var root: Int
-        var current: Int
-        var candidate: Int
-        var walker: Int
-        var gift: Int
-        var failed: Bool
-        public init(partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int = 0, current: Int = 0, candidate: Int = 0, walker: Int = 0, gift: Int = 0, failed: Bool = false) {
-            self.partner = partner
-            self.owner = owner
-            self.seen = seen
-            self.from = from
-            self.via = via
-            self.cursor = cursor
-            self.root = root
-            self.current = current
-            self.candidate = candidate
-            self.walker = walker
-            self.gift = gift
-            self.failed = failed
-        }
-        public typealias Effects = Never
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.partner: .init(swiftName: "partner", formalName: "partner"), \State.owner: .init(swiftName: "owner", formalName: "owner"), \State.seen: .init(swiftName: "seen", formalName: "seen"), \State.from: .init(swiftName: "from", formalName: "from"), \State.via: .init(swiftName: "via", formalName: "via"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.gift: .init(swiftName: "gift", formalName: "gift"), \State.failed: .init(swiftName: "failed", formalName: "failed")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.partner: "partner", \State.owner: "owner", \State.seen: "seen", \State.from: "from", \State.via: "via", \State.cursor: "cursor", \State.root: "root", \State.current: "current", \State.candidate: "candidate", \State.walker: "walker", \State.gift: "gift", \State.failed: "failed"]
-        }
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = BipartiteMatching(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-    }
-
     struct Configuration {
         let leftCount: Int
         let rightCount: Int
@@ -425,15 +385,15 @@ struct BipartiteMatching {
          }
 
         public static var modelCompilationIdentity: String? {
-            BipartiteMatching.Machine._configurationIdentity
+            BipartiteMatching._configurationIdentity
         }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            BipartiteMatching.Machine._configurationFields
+            BipartiteMatching._configurationFields
         }
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-            try BipartiteMatching.Machine._projectConfiguration(self)
+            try BipartiteMatching._projectConfiguration(self)
         }
     }
 
@@ -493,1270 +453,1496 @@ struct BipartiteMatching {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: Hashable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = BipartiteMatching.State
-        public typealias Action = BipartiteMatching.Action
-        public typealias Configuration = BipartiteMatching.Configuration
-        fileprivate static var _configurationIdentity: String {
-            "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
-        }
-        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-            [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
-                \Configuration.`rightCount`: .init(swiftName: "rightCount", formalName: "rightCount"),
-                \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
-                \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets")]
-        }
-        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "leftCount")!, value: SwiftTLA._nativeFormalInt(input.`leftCount`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rightCount")!, value: SwiftTLA._nativeFormalInt(input.`rightCount`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try BipartiteMatching.Machine._nativeFormalValue0(input.`offsets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try BipartiteMatching.Machine._nativeFormalValue0(input.`targets`))])
-        }
-        public let configuration: Configuration
-        public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
-            configuration._nativeReportFields
-        }
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case cursorsStayInRange
-            case matchingIsAPartialInjectionOfCandidates
-            case leftVerticesBeforeTheRootAreMatched
-            case searchFollowsAlternatingPaths
-            case augmentationWalksBackToTheRoot
-            case failureIsAHallViolation
-            case finishedRunMatchesEveryLeftVertex
-            case terminates
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
-                .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
-                .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
-                .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
-                .failureIsAHallViolation: "failureIsAHallViolation",
-                .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
-                .terminates: "terminates"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
-                .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
-                .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
-                .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
-                .failureIsAHallViolation: "failureIsAHallViolation",
-                .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
-                .terminates: "terminates"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
-                .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
-                .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
-                .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
-                .failureIsAHallViolation: "failureIsAHallViolation",
-                .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
-                .terminates: "terminates"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+    fileprivate static var _configurationIdentity: String {
+        "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
+    }
 
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextLeft"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("foundPath"), SwiftTLA.TLAValue.string("augment"), SwiftTLA.TLAValue.string("Done")],
-            fixed: [],
-            claims: [:],
-            choosesAmong: false, isSymmetric: false,
-            settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 216, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 232, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 243, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 259, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 272, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 293, column: 5, endLine: 298, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "BipartiteMatching"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
-        }
-        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
+    fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+        [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
+            \Configuration.`rightCount`: .init(swiftName: "rightCount", formalName: "rightCount"),
+            \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
+            \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets")]
+    }
 
-            return try Self.initialMachines(configuration: configuration)
+    fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "leftCount")!, value: SwiftTLA._nativeFormalInt(input.`leftCount`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rightCount")!, value: SwiftTLA._nativeFormalInt(input.`rightCount`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try BipartiteMatching._nativeFormalValue0(input.`offsets`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try BipartiteMatching._nativeFormalValue0(input.`targets`))])
+    }
+
+    public var configuration: Configuration {
+        Configuration(leftCount: self.`leftCount`, rightCount: self.`rightCount`, offsets: self.`offsets`, targets: self.`targets`)
+    }
+
+    public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
+        configuration._nativeReportFields
+    }
+
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case cursorsStayInRange
+        case matchingIsAPartialInjectionOfCandidates
+        case leftVerticesBeforeTheRootAreMatched
+        case searchFollowsAlternatingPaths
+        case augmentationWalksBackToTheRoot
+        case failureIsAHallViolation
+        case finishedRunMatchesEveryLeftVertex
+        case terminates
+    }
+
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
+            .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
+            .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
+            .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
+            .failureIsAHallViolation: "failureIsAHallViolation",
+            .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
+            .terminates: "terminates"]
+    }
+
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
+            .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
+            .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
+            .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
+            .failureIsAHallViolation: "failureIsAHallViolation",
+            .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
+            .terminates: "terminates"]
+    }
+
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
+            .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
+            .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
+            .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
+            .failureIsAHallViolation: "failureIsAHallViolation",
+            .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
+            .terminates: "terminates"]
+    }
+
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+        return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextLeft"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("foundPath"), SwiftTLA.TLAValue.string("augment"), SwiftTLA.TLAValue.string("Done")],
+        fixed: [],
+        claims: [:],
+        choosesAmong: false, isSymmetric: false,
+        settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"])
+    }
+
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 216, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 232, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 243, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 259, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 272, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 293, column: 5, endLine: 298, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
+    }
+
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "BipartiteMatching"
+    }
+
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
+    }
+
+    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
+
+        return try Self.initialMachines(configuration: configuration)
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, value: try BipartiteMatching._nativeFormalValue0(state.partner)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, value: try BipartiteMatching._nativeFormalValue0(state.owner)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, value: try BipartiteMatching._nativeFormalValue0(state.seen)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "from")!, value: try BipartiteMatching._nativeFormalValue0(state.from)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "via")!, value: try BipartiteMatching._nativeFormalValue0(state.via)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try BipartiteMatching._nativeFormalValue0(state.cursor)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, value: SwiftTLA._nativeFormalInt(state.gift)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, value: SwiftTLA.TLAValue.bool(state.failed))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
+        try Self.makeMachine(state, configuration: configuration)
+    }
+
+    public func _checkArrivalEvaluation() throws {
+        try visitOutcomes(for: nil) { _ in
+            true
         }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, value: try BipartiteMatching.Machine._nativeFormalValue0(state.partner)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, value: try BipartiteMatching.Machine._nativeFormalValue0(state.owner)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, value: try BipartiteMatching.Machine._nativeFormalValue0(state.seen)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "from")!, value: try BipartiteMatching.Machine._nativeFormalValue0(state.from)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "via")!, value: try BipartiteMatching.Machine._nativeFormalValue0(state.via)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try BipartiteMatching.Machine._nativeFormalValue0(state.cursor)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, value: SwiftTLA._nativeFormalInt(state.gift)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, value: SwiftTLA.TLAValue.bool(state.failed))])
+    }
+
+    var _value_pc_12: _ControlLocation {
+        Self._authoredLocation(self._swiftTLAPosition)
+    }
+
+    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+
+    var _swiftTLACarried: _Carried {
+        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch value {
+        case .location0:
+            return "nextLeft"
+        case .location1:
+            return "scan"
+        case .location2:
+            return "foundPath"
+        case .location3:
+            return "augment"
+        case .location4:
+            return "Done"
         }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        return (identity: (), stored_pc: label(_value_pc_12))
+    }
+
+    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), partner: self.partner, owner: self.owner, seen: self.seen, from: self.from, via: self.via, cursor: self.cursor, root: self.root, current: self.current, candidate: self.candidate, walker: self.walker, gift: self.gift, failed: self.failed, configuration: configuration), _value_pc_12: self._value_pc_12)
+        return invariant._read(_value)
+    }
+
+    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = Self._binding(_value: Self(_swiftTLAFields: (), partner: self.partner, owner: self.owner, seen: self.seen, from: self.from, via: self.via, cursor: self.cursor, root: self.root, current: self.current, candidate: self.candidate, walker: self.walker, gift: self.gift, failed: self.failed, configuration: configuration), _value_pc_12: self._value_pc_12)
+        var _all = true
+        if !BipartiteMatching._readInvariant0(_value) {
+            _all = false
+        }
+        if !BipartiteMatching._readInvariant1(_value) {
+            _all = false
+        }
+        if !BipartiteMatching._readInvariant2(_value) {
+            _all = false
+        }
+        if !BipartiteMatching._readInvariant3(_value) {
+            _all = false
+        }
+        if !BipartiteMatching._readInvariant4(_value) {
+            _all = false
+        }
+        if !BipartiteMatching._readInvariant5(_value) {
+            _all = false
+        }
+        if !BipartiteMatching._readInvariant6(_value) {
+            _all = false
+        }
+        return _all
+    }
+
+    private static func _binding(_value: Self, _value_pc_12: _ControlLocation) -> Self {
+        var _subject = _value
+
+        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_12)
+        return _subject
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.partner == rhs.partner else {
+            return false
+        }
+        guard lhs.owner == rhs.owner else {
+            return false
+        }
+        guard lhs.seen == rhs.seen else {
+            return false
+        }
+        guard lhs.from == rhs.from else {
+            return false
+        }
+        guard lhs.via == rhs.via else {
+            return false
+        }
+        guard lhs.cursor == rhs.cursor else {
+            return false
+        }
+        guard lhs.root == rhs.root else {
+            return false
+        }
+        guard lhs.current == rhs.current else {
+            return false
+        }
+        guard lhs.candidate == rhs.candidate else {
+            return false
+        }
+        guard lhs.walker == rhs.walker else {
+            return false
+        }
+        guard lhs.gift == rhs.gift else {
+            return false
+        }
+        guard lhs.failed == rhs.failed else {
+            return false
+        }
+        guard (lhs.`_value_pc_12` == rhs.`_value_pc_12`) else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.partner)
+        hasher.combine(self.owner)
+        hasher.combine(self.seen)
+        hasher.combine(self.from)
+        hasher.combine(self.via)
+        hasher.combine(self.cursor)
+        hasher.combine(self.root)
+        hasher.combine(self.current)
+        hasher.combine(self.candidate)
+        hasher.combine(self.walker)
+        hasher.combine(self.gift)
+        hasher.combine(self.failed)
+        hasher.combine(self.`_value_pc_12`)
+    }
+
+    static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
+        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+        switch label {
+        case "nextLeft":
+            return .location0
+        case "scan":
+            return .location1
+        case "foundPath":
+            return .location2
+        case "augment":
+            return .location3
+        case "Done":
+            return .location4
+        default:
+            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+        }
+        }
+        return Self._binding(_value: state, _value_pc_12: try location(carried.stored_pc))
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try configuration.formalParameters()
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        configuration == other.configuration
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.partner: "partner",
+            \Self.owner: "owner",
+            \Self.seen: "seen",
+            \Self.from: "from",
+            \Self.via: "via",
+            \Self.cursor: "cursor",
+            \Self.root: "root",
+            \Self.current: "current",
+            \Self.candidate: "candidate",
+            \Self.walker: "walker",
+            \Self.gift: "gift",
+            \Self.failed: "failed"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.partner: .init(swiftName: "partner", formalName: "partner"),
+            \Self.owner: .init(swiftName: "owner", formalName: "owner"),
+            \Self.seen: .init(swiftName: "seen", formalName: "seen"),
+            \Self.from: .init(swiftName: "from", formalName: "from"),
+            \Self.via: .init(swiftName: "via", formalName: "via"),
+            \Self.cursor: .init(swiftName: "cursor", formalName: "cursor"),
+            \Self.root: .init(swiftName: "root", formalName: "root"),
+            \Self.current: .init(swiftName: "current", formalName: "current"),
+            \Self.candidate: .init(swiftName: "candidate", formalName: "candidate"),
+            \Self.walker: .init(swiftName: "walker", formalName: "walker"),
+            \Self.gift: .init(swiftName: "gift", formalName: "gift"),
+            \Self.failed: .init(swiftName: "failed", formalName: "failed")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.partner == rhs.partner else {
+            return false
+        }
+        guard lhs.owner == rhs.owner else {
+            return false
+        }
+        guard lhs.seen == rhs.seen else {
+            return false
+        }
+        guard lhs.from == rhs.from else {
+            return false
+        }
+        guard lhs.via == rhs.via else {
+            return false
+        }
+        guard lhs.cursor == rhs.cursor else {
+            return false
+        }
+        guard lhs.root == rhs.root else {
+            return false
+        }
+        guard lhs.current == rhs.current else {
+            return false
+        }
+        guard lhs.candidate == rhs.candidate else {
+            return false
+        }
+        guard lhs.walker == rhs.walker else {
+            return false
+        }
+        guard lhs.gift == rhs.gift else {
+            return false
+        }
+        guard lhs.failed == rhs.failed else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.candidate, BipartiteMatching._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.current, BipartiteMatching._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.cursor, BipartiteMatching._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.failed, BipartiteMatching._nativeFormalVisit3)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.from, BipartiteMatching._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.gift, BipartiteMatching._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.owner, BipartiteMatching._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.partner, BipartiteMatching._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, BipartiteMatching._nativeFormalVisit9)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.root, BipartiteMatching._nativeFormalVisit1)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.seen, BipartiteMatching._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.via, BipartiteMatching._nativeFormalVisit2)
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.walker, BipartiteMatching._nativeFormalVisit1)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ left: BipartiteMatching, _ right: BipartiteMatching, into visitor: inout Visitor
+    ) throws {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.candidate, right.candidate, BipartiteMatching._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.current, right.current, BipartiteMatching._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.cursor, right.cursor, BipartiteMatching._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.failed, right.failed, BipartiteMatching._nativeFormalVisit3)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.from, right.from, BipartiteMatching._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.gift, right.gift, BipartiteMatching._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.owner, right.owner, BipartiteMatching._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.partner, right.partner, BipartiteMatching._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), BipartiteMatching._nativeFormalVisit9)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.root, right.root, BipartiteMatching._nativeFormalVisit1)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.seen, right.seen, BipartiteMatching._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.via, right.via, BipartiteMatching._nativeFormalVisit2)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.walker, right.walker, BipartiteMatching._nativeFormalVisit1)
+        try visitor.setting(left.`leftCount`, right.`leftCount`)
+        try visitor.setting(left.`rightCount`, right.`rightCount`)
+        try visitor.setting(left.`offsets`, right.`offsets`)
+        try visitor.setting(left.`targets`, right.`targets`)
+    }
+
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["augment": .init(file: "BipartiteMatching.swift", line: 173, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            "foundPath": .init(file: "BipartiteMatching.swift", line: 164, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            "nextLeft": .init(file: "BipartiteMatching.swift", line: 121, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+            "scan": .init(file: "BipartiteMatching.swift", line: 132, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
+    }
+
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = BipartiteMatching(leftCount: configuration.`leftCount`, rightCount: configuration.`rightCount`, offsets: configuration.`offsets`, targets: configuration.`targets`)
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            let _value_pc_12: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
+                    try SwiftTLA._nativeFormalProjection([])
+                }) {
+                _ControlLocation.location0
+            }
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_12: _value_pc_12))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines(configuration: Configuration) throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
+    }
+
+    public static func makeMachine(configuration: Configuration) throws -> Self {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        return try Self.makeMachine(configuration: configuration, using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public static func makeMachine(configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+        return try SwiftTLA._randomNativeOutcome(
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
+        missing: .noInitialState, using: &generator)
+    }
+
+    public static func makeMachine(_ initial: Self, configuration: Configuration) throws -> Self {
+        return try SwiftTLA._singleNativeOutcome(
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self],
+            missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`nextLeft`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location4
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location1
+        } else {
+            _to = _ControlLocation.location2
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`foundPath`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location3
+        } else {
+            _to = _ControlLocation.location4
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors3(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
+        SwiftTLA._noteRefusal("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                _turn = .some(try SwiftTLA._authoredResult($0.`augment`()))
+            }) { _next in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location3
+        } else {
+            _to = _ControlLocation.location0
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _visitSuccessors4(from state: Self, configuration: Configuration,
+                                                  _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+
+        let _model = state
+
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+            }) { _next in
+
+            let candidate = Self._binding(_value: _next, _value_pc_12: state._value_pc_12)
+            try visit(candidate, nil)
+        }
+
+    }
+
+    private static func _authoredPosition(_ location: _ControlLocation) -> BipartiteMatching.Position {
+        switch location {
+        case .location0:
+            return .`nextLeft`
+        case .location1:
+            return .`scan`
+        case .location2:
+            return .`foundPath`
+        case .location3:
+            return .`augment`
+        case .location4:
+            return .finished
+        }
+    }
+
+    private static func _authoredLocation(_ position: BipartiteMatching.Position)
+        -> _ControlLocation {
+        switch position {
+        case .`nextLeft`:
+            return .location0
+        case .`scan`:
+            return .location1
+        case .`foundPath`:
+            return .location2
+        case .`augment`:
+            return .location3
+        case .finished:
+            return .location4
+
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "nextLeft" where call.arguments.count == 0:
+            return .nextLeft
+        case "scan" where call.arguments.count == 0:
+            return .scan
+        case "foundPath" where call.arguments.count == 0:
+            return .foundPath
+        case "augment" where call.arguments.count == 0:
+            return .augment
+        case "Terminating" where call.arguments.count == 0:
+            return .Terminating
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
             try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
-            try Self.makeMachine(state, configuration: configuration)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
-            }
-        }
-        private var _value: BipartiteMatching
-        var _value_pc_12: _ControlLocation {
-            Self._authoredLocation(_value._swiftTLAPosition)
-        }
+    }
 
-        typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-        var _swiftTLACarried: _Carried {
-            func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-            switch value {
-            case .location0:
-                return "nextLeft"
-            case .location1:
-                return "scan"
-            case .location2:
-                return "foundPath"
-            case .location3:
-                return "augment"
-            case .location4:
-                return "Done"
-            }
-            }
-            return (identity: (), stored_pc: label(_value_pc_12))
-        }
-        public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, _value_pc_12: self._value_pc_12, configuration: configuration)._value
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = Self(state: state, _value_pc_12: self._value_pc_12, configuration: configuration)._value
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            return _all
-        }
-        private init(_value: BipartiteMatching, _value_pc_12: _ControlLocation, configuration: Configuration) {
-            self._value = _value
-            self.configuration = configuration
-
-            self._value._swiftTLAPosition = Self._authoredPosition(_value_pc_12)
-        }
-        private init(state: State, _value_pc_12: _ControlLocation, configuration: Configuration) {
-            self.init(_value: BipartiteMatching(_swiftTLALoading: state, configuration: configuration), _value_pc_12: _value_pc_12, configuration: configuration)
-        }
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            guard lhs.state == rhs.state else {
-                return false
-            }
-            guard (lhs.`_value_pc_12` == rhs.`_value_pc_12`) else {
-                return false
-            }
-            return true
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
-            hasher.combine(self.state)
-            hasher.combine(self.`_value_pc_12`)
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: _Carried, configuration: Configuration) throws -> Self {
-            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-            switch label {
-            case "nextLeft":
-                return .location0
-            case "scan":
-                return .location1
-            case "foundPath":
-                return .location2
-            case "augment":
-                return .location3
-            case "Done":
-                return .location4
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
-            }
-            }
-            return Self(state: state, _value_pc_12: try location(carried.stored_pc), configuration: configuration)
-        }
-        public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
-        }
-        public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try configuration.formalParameters()
-        }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            configuration == other.configuration
-        }
-        public var state: State {
-            State(partner: _value.partner, owner: _value.owner, seen: _value.seen, from: _value.from, via: _value.via, cursor: _value.cursor, root: _value.root, current: _value.current, candidate: _value.candidate, walker: _value.walker, gift: _value.gift, failed: _value.failed)
-        }
-        public var snapshot: Self {
-            self
-        }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
-        public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
-        }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.candidate, BipartiteMatching.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.current, BipartiteMatching.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.cursor, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.failed, BipartiteMatching.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.from, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.gift, BipartiteMatching.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.owner, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.partner, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, BipartiteMatching.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.root, BipartiteMatching.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.seen, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.via, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.walker, BipartiteMatching.Machine._nativeFormalVisit1)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: BipartiteMatching, _ right: BipartiteMatching, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.candidate, right.candidate, BipartiteMatching.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.current, right.current, BipartiteMatching.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.cursor, right.cursor, BipartiteMatching.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.failed, right.failed, BipartiteMatching.Machine._nativeFormalVisit3)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.from, right.from, BipartiteMatching.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.gift, right.gift, BipartiteMatching.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.owner, right.owner, BipartiteMatching.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.partner, right.partner, BipartiteMatching.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), BipartiteMatching.Machine._nativeFormalVisit9)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.root, right.root, BipartiteMatching.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.seen, right.seen, BipartiteMatching.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.via, right.via, BipartiteMatching.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.walker, right.walker, BipartiteMatching.Machine._nativeFormalVisit1)
-            try visitor.setting(left.`leftCount`, right.`leftCount`)
-            try visitor.setting(left.`rightCount`, right.`rightCount`)
-            try visitor.setting(left.`offsets`, right.`offsets`)
-            try visitor.setting(left.`targets`, right.`targets`)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["augment": .init(file: "BipartiteMatching.swift", line: 173, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                "foundPath": .init(file: "BipartiteMatching.swift", line: 164, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                "nextLeft": .init(file: "BipartiteMatching.swift", line: 121, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                "scan": .init(file: "BipartiteMatching.swift", line: 132, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
-            var result: [Self] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = BipartiteMatching(leftCount: configuration.`leftCount`, rightCount: configuration.`rightCount`, offsets: configuration.`offsets`, targets: configuration.`targets`)
-                let _start = State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                let _value_pc_12: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }) {
-                    _ControlLocation.location0
-                }
-                SwiftTLA._appendNativeOutcome(&result, Self(_value: _model, _value_pc_12: _value_pc_12, configuration: configuration))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration)
-        }
-        public static func makeMachine(configuration: Configuration) throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(configuration: configuration, using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(configuration: Configuration, using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            return try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Self],
-            missing: .noInitialState, using: &generator)
-        }
-        public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
-            return try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Self],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`nextLeft`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
-                _to = _ControlLocation.location4
-            }
-                let candidate = Self(_value: _next, _value_pc_12: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors1(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
-                _to = _ControlLocation.location2
-            }
-                let candidate = Self(_value: _next, _value_pc_12: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors2(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`foundPath`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location3
-            } else {
-                _to = _ControlLocation.location4
-            }
-                let candidate = Self(_value: _next, _value_pc_12: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors3(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`augment`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location3
-            } else {
-                _to = _ControlLocation.location0
-            }
-                let candidate = Self(_value: _next, _value_pc_12: _to, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors4(from state: Self, configuration: Configuration,
-                                                      _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = state._value
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-                }) { _next in
-
-                let candidate = Self(_value: _next, _value_pc_12: state._value_pc_12, configuration: configuration)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _authoredPosition(_ location: _ControlLocation) -> BipartiteMatching.Position {
-            switch location {
-            case .location0:
-                return .`nextLeft`
-            case .location1:
-                return .`scan`
-            case .location2:
-                return .`foundPath`
-            case .location3:
-                return .`augment`
-            case .location4:
-                return .finished
-            }
-        }
-        private static func _authoredLocation(_ position: BipartiteMatching.Position)
-            -> _ControlLocation {
-            switch position {
-            case .`nextLeft`:
-                return .location0
-            case .`scan`:
-                return .location1
-            case .`foundPath`:
-                return .location2
-            case .`augment`:
-                return .location3
-            case .finished:
-                return .location4
-
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "nextLeft" where call.arguments.count == 0:
-                return .nextLeft
-            case "scan" where call.arguments.count == 0:
-                return .scan
-            case "foundPath" where call.arguments.count == 0:
-                return .foundPath
-            case "augment" where call.arguments.count == 0:
-                return .augment
-            case "Terminating" where call.arguments.count == 0:
-                return .Terminating
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .nextLeft:
-                return FormalActionCall(name: "nextLeft", arguments: [])
-            case .scan:
-                return FormalActionCall(name: "scan", arguments: [])
-            case .foundPath:
-                return FormalActionCall(name: "foundPath", arguments: [])
-            case .augment:
-                return FormalActionCall(name: "augment", arguments: [])
-            case .Terminating:
-                return FormalActionCall(name: "Terminating", arguments: [])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
             case .nextLeft:
-                []
-            case .scan:
-                []
-            case .foundPath:
-                []
-            case .augment:
-                []
-            case .Terminating:
-                []
-            }
+            return FormalActionCall(name: "nextLeft", arguments: [])
+        case .scan:
+            return FormalActionCall(name: "scan", arguments: [])
+        case .foundPath:
+            return FormalActionCall(name: "foundPath", arguments: [])
+        case .augment:
+            return FormalActionCall(name: "augment", arguments: [])
+        case .Terminating:
+            return FormalActionCall(name: "Terminating", arguments: [])
         }
+    }
 
-
-        private func _visitOutcomes(for action: Action,
-                                    _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .nextLeft:
-            return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
-            case .scan:
-                return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
-            case .foundPath:
-                return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
-            case .augment:
-                return try Self._visitSuccessors3(from: self, configuration: configuration, visit)
-            case .Terminating:
-                return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _value) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, { next, reply in
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _value, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, visit)
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            self = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
-        /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
-        /// takes one at random.
-        ///
-        /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
-        /// `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
-        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
-        /// the first.
-        /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
-        ///
-        /// After an error the machine holds the state after its last completed step. No step is half applied.
-        @discardableResult
-        public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-            var _model = _value
-            var _at = self._value_pc_12
-            _value.partner = []
-            _value.owner = []
-            _value.seen = []
-            _value.from = []
-            _value.via = []
-            _value.cursor = []
-            defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-            var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
-            while true {
-                switch _at {
-                case .location0:
-            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextLeft")
-            var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "nextLeft") {
-                _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location1:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-                _turn = try SwiftTLA._authoredResult(_model.`scan`())
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location2:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "foundPath")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "foundPath") {
-                _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
-            }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location3:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "augment")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "augment") {
-                _turn = try SwiftTLA._authoredResult(_model.`augment`())
-            }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location4:
-                    return steps
-                }
-                steps += 1
-            }
-        }
-        public typealias Output = Never
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            throw SwiftTLA.TransitionEffectError.invalidRequest
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard Self._isInput(action) else {
-                return false
-            }
-            return try actionCandidates().contains(action)
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            4
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: [])]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .nextLeft = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            case 2:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .scan = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            case 3:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .foundPath = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            case 4:
-                return try _liveTurnOutcomes(actionCandidates().filter {
-                        if case .augment = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    })
-            default:
-                return []
-            }
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        @_documentation(visibility: internal)
-        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            self._value_pc_12 != _ControlLocation.location4
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
-        }
-        private static func _invariant0(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`matchingIsAPartialInjectionOfCandidates`
-        }
-        private static func _invariant1(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`leftVerticesBeforeTheRootAreMatched`
-        }
-        private static func _invariant2(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`searchFollowsAlternatingPaths`
-        }
-        private static func _invariant3(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`augmentationWalksBackToTheRoot`
-        }
-        private static func _invariant4(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
-        }
-        fileprivate static func _readInvariant5(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`failureIsAHallViolation`
-        }
-        private static func _invariant5(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant5(_model)
-        }
-        fileprivate static func _readInvariant6(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunMatchesEveryLeftVertex`
-        }
-        private static func _invariant6(in state: Self, model _model: BipartiteMatching,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant6(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .matchingIsAPartialInjectionOfCandidates, .leftVerticesBeforeTheRootAreMatched, .searchFollowsAlternatingPaths, .augmentationWalksBackToTheRoot, .failureIsAHallViolation, .finishedRunMatchesEveryLeftVertex]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
-            }
-            if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), try !Self._invariant1(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .matchingIsAPartialInjectionOfCandidates)
-            }
-            if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), try !Self._invariant2(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .leftVerticesBeforeTheRootAreMatched)
-            }
-            if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), try !Self._invariant3(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .searchFollowsAlternatingPaths)
-            }
-            if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), try !Self._invariant4(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .augmentationWalksBackToTheRoot)
-            }
-            if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), try !Self._invariant5(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .failureIsAHallViolation)
-            }
-            if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), try !Self._invariant6(in: self, model: _value, atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .finishedRunMatchesEveryLeftVertex)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .nextLeft:
+            []
+        case .scan:
+            []
+        case .foundPath:
+            []
+        case .augment:
+            []
+        case .Terminating:
             []
         }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+    }
+
+    private func _visitOutcomes(for action: Action,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
+        switch action {
+            case .nextLeft:
+        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        case .scan:
+            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+        case .foundPath:
+            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+        case .augment:
+            return try Self._visitSuccessors3(from: self, configuration: configuration, visit)
+        case .Terminating:
+            return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+                    try _visitOutcomes(for: action, { next, reply in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                reply: reply, branch: branch))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        try SwiftTLA._nativeFilter(actionCandidates()) {
+            try isEnabled($0)
+        }
+    }
+
+    private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Self> {
+        try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, visit)
+        }
+    }
+
+    private mutating func _applySelected(_ action: Action) throws {
+        let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
+        self = next
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        try SwiftTLA._pickingChoices {
+            try _step(action)
+        }
+    }
+
+    /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        try SwiftTLA._pickingChoices(using: &generator) {
+            try _step(action)
+        }
+    }
+
+    /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+    /// is part of, and throws `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        try _applySelected(action)
+    }
+
+    /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
+    /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
+    /// takes one at random.
+    ///
+    /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
+    /// `maximumSteps` steps did not reach the end. Throws
+    /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+    /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+    /// the first.
+    /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
+    ///
+    /// After an error the machine holds the state after its last completed step. No step is half applied.
+    @discardableResult
+    public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+        var _model = self
+        var _at = self._value_pc_12
+        self.partner = []
+        self.owner = []
+        self.seen = []
+        self.from = []
+        self.via = []
+        self.cursor = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
+        }
+        var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
+        while true {
+            switch _at {
+            case .location0:
+        try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextLeft")
+        var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "nextLeft") {
+            _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location1:
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
+                var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
+            _turn = try SwiftTLA._authoredResult(_model.`scan`())
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location2:
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "foundPath")
+                var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "foundPath") {
+            _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
+        }
+        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location3:
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "augment")
+                var _turn = false
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "augment") {
+            _turn = try SwiftTLA._authoredResult(_model.`augment`())
+        }
+        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            case .location4:
+                return steps
+            }
+            steps += 1
+        }
+    }
+
+    public typealias Output = Never
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        throw SwiftTLA.TransitionEffectError.invalidRequest
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard Self._isInput(action) else {
+            return false
+        }
+        return try actionCandidates().contains(action)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        4
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInputOutcomes(_ action: Action) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        var next = self
+        try next._step(action)
+        return [(machine: next, requests: [])]
+    }
+
+    @_documentation(visibility: internal)
+    public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        switch number {
+        case 1:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .nextLeft = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        case 2:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .scan = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        case 3:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .foundPath = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        case 4:
+            return try _liveTurnOutcomes(actionCandidates().filter {
+                    if case .augment = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })
+        default:
             return []
         }
-        private static func _temporal7(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            let _model = state._value
-            return _model.`terminates`
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
-            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
-            if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
-                    try Self._temporal7(in: state, nextState: nextState, configuration: configuration)
-                }
-            }
-            return result
-        }
+    }
 
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
-            let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextLeft or scan or foundPath or augment", isStrong: false, matches: { action in
-                        if case .nextLeft = action {
-                            return true
-                        };
-                        if case .scan = action {
-                            return true
-                        };
-                        if case .foundPath = action {
-                            return true
-                        };
-                        if case .augment = action {
-                            return true
-                        };
-                        return false
-                    }, changes: nil)]
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
 
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            "validConfiguration"
-        }
-        private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = state._value
-            return _model.`validConfiguration`
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try Self._assumptionsHold(in: self, configuration: configuration)
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        }
-        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-            case location3 = 3
-            case location4 = 4
-        }
-        public typealias SystemModel = BipartiteMatching
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            [:]
-        }
-        @_documentation(visibility: internal)
-        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
-            ("position", nil)
-        }
+    public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed)
-        }
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        self._value_pc_12 != _ControlLocation.location4
+    }
 
+    public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
 
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            return try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
+    public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
+    public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
 
-        }
+    fileprivate static func _readInvariant0(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`cursorsStayInRange`
+    }
 
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
+    private static func _invariant0(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant0(_model)
+    }
+
+    fileprivate static func _readInvariant1(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`matchingIsAPartialInjectionOfCandidates`
+    }
+
+    private static func _invariant1(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant1(_model)
+    }
+
+    fileprivate static func _readInvariant2(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`leftVerticesBeforeTheRootAreMatched`
+    }
+
+    private static func _invariant2(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant2(_model)
+    }
+
+    fileprivate static func _readInvariant3(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`searchFollowsAlternatingPaths`
+    }
+
+    private static func _invariant3(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant3(_model)
+    }
+
+    fileprivate static func _readInvariant4(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`augmentationWalksBackToTheRoot`
+    }
+
+    private static func _invariant4(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant4(_model)
+    }
+
+    fileprivate static func _readInvariant5(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`failureIsAHallViolation`
+    }
+
+    private static func _invariant5(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant5(_model)
+    }
+
+    fileprivate static func _readInvariant6(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`finishedRunMatchesEveryLeftVertex`
+    }
+
+    private static func _invariant6(in state: Self, model _model: BipartiteMatching,
+        atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return Self._readInvariant6(_model)
+    }
+
+    public static var invariantProperties: [Property] {
+        [.cursorsStayInRange, .matchingIsAPartialInjectionOfCandidates, .leftVerticesBeforeTheRootAreMatched, .searchFollowsAlternatingPaths, .augmentationWalksBackToTheRoot, .failureIsAHallViolation, .finishedRunMatchesEveryLeftVertex]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
+        var result: [Property] = []
+        if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        @_documentation(visibility: internal)
-        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            4
+        if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), try !Self._invariant1(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .matchingIsAPartialInjectionOfCandidates)
         }
-        @_documentation(visibility: internal)
-        public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            switch number {
-            case 1:
-                return try _visitSystemTurn(of: .nextLeft, for: selected, visit)
-            case 2:
-                return try _visitSystemTurn(of: .scan, for: selected, visit)
-            case 3:
-                return try _visitSystemTurn(of: .foundPath, for: selected, visit)
-            case 4:
-                return try _visitSystemTurn(of: .augment, for: selected, visit)
-            default:
-                return
-            }
+        if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), try !Self._invariant2(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .leftVerticesBeforeTheRootAreMatched)
         }
-        @_documentation(visibility: internal)
-        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = self._value_pc_12
-            switch number {
-            case 1:
-            guard case .location0 = _at else {
-                return false
-            }
-            var _model = _value
-            _value.partner = []
-            _value.owner = []
-            _value.seen = []
-            _value.from = []
-            _value.via = []
-            _value.cursor = []
-            defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = _value
-                _value.partner = []
-            _value.owner = []
-            _value.seen = []
-            _value.from = []
-            _value.via = []
-            _value.cursor = []
-                defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = _value
-                _value.partner = []
-            _value.owner = []
-            _value.seen = []
-            _value.from = []
-            _value.via = []
-            _value.cursor = []
-                defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 4:
-                guard case .location3 = _at else {
-                return false
-            }
-                var _model = _value
-                _value.partner = []
-            _value.owner = []
-            _value.seen = []
-            _value.from = []
-            _value.via = []
-            _value.cursor = []
-                defer {
-                self = Self(_value: _model, _value_pc_12: _at, configuration: configuration)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`augment`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
+        if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), try !Self._invariant3(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .searchFollowsAlternatingPaths)
+        }
+        if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), try !Self._invariant4(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .augmentationWalksBackToTheRoot)
+        }
+        if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), try !Self._invariant5(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .failureIsAHallViolation)
+        }
+        if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), try !Self._invariant6(in: self, model: self, atLevel: level, configuration: configuration) {
+            SwiftTLA._appendNativeOutcome(&result, .finishedRunMatchesEveryLeftVertex)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        return []
+    }
+
+    private static func _temporal7(in state: Self, nextState: Self, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        let _model = state
+        return _model.`terminates`
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] {
+        var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = [:]
+        if SwiftTLA._nativeSetContains(checking, .terminates) {
+            result[.terminates] = SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState in
+                try Self._temporal7(in: state, nextState: nextState, configuration: configuration)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching,
-                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+        return result
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "nextLeft or scan or foundPath or augment", isStrong: false, matches: { action in
+                    if case .nextLeft = action {
+                        return true
+                    };
+                    if case .scan = action {
+                        return true
+                    };
+                    if case .foundPath = action {
+                        return true
+                    };
+                    if case .augment = action {
+                        return true
+                    };
                     return false
-                }
-                var _at = _ControlLocation.location1
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 4:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                    return false
-                }
-                var _at = _ControlLocation.location3
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`augment`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
-            }
+                }, changes: nil)]
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        "validConfiguration"
+    }
+
+    private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _model = state
+        return _model.`validConfiguration`
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._assumptionsHold(in: self, configuration: configuration)
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+        }
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+        case location3 = 3
+        case location4 = 4
+    }
+
+    public typealias SystemModel = BipartiteMatching
+
+    public typealias SystemEffects = SwiftTLA.NoWiredEffects
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        [:]
+    }
+
+    @_documentation(visibility: internal)
+    public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+        ("position", nil)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        return try _formalCall(for: action)
+    }
+
+    /// The model's actions, as a model holding it names them.
+    @dynamicMemberLookup
+    public struct SystemActions: Sendable {
+        public init() {
         }
 
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> BipartiteMatching {
-            _value
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: BipartiteMatching) throws -> Self {
-            Self(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            var _released = _loaded
-            _released.partner = []
-            _released.owner = []
-            _released.seen = []
-            _released.from = []
-            _released.via = []
-            _released.cursor = []
-            self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                         deliver: _deliver)
+        public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+            SwiftTLA.SystemNoAction()
         }
 
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            .init(1 ... 4)
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (self, [])
+    }
+
+    @_documentation(visibility: internal)
+    public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        4
+    }
+
+    @_documentation(visibility: internal)
+    public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        switch number {
+        case 1:
+            return try _visitSystemTurn(of: .nextLeft, for: selected, visit)
+        case 2:
+            return try _visitSystemTurn(of: .scan, for: selected, visit)
+        case 3:
+            return try _visitSystemTurn(of: .foundPath, for: selected, visit)
+        case 4:
+            return try _visitSystemTurn(of: .augment, for: selected, visit)
+        default:
+            return
         }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
-            } catch is SwiftTLA.Refusal {
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        var _at = self._value_pc_12
+        switch number {
+        case 1:
+        guard case .location0 = _at else {
             return false
-            }
         }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: BipartiteMatching) -> Self {
-            Self(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition), configuration: Configuration(leftCount: _model.`leftCount`, rightCount: _model.`rightCount`, offsets: _model.`offsets`, targets: _model.`targets`))
+        var _model = self
+        self.partner = []
+        self.owner = []
+        self.seen = []
+        self.from = []
+        self.via = []
+        self.cursor = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
         }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
+            }) else {
+            return false
         }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        return true
+        case 2:
+            guard case .location1 = _at else {
+            return false
         }
-        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
+            var _model = self
+            self.partner = []
+        self.owner = []
+        self.seen = []
+        self.from = []
+        self.via = []
+        self.cursor = []
+            defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
         }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, BipartiteMatching.Machine._nativeFormalVisit1)
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+            }) else {
+            return false
         }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        case 3:
+            guard case .location2 = _at else {
+            return false
         }
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextLeft"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("foundPath"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("augment"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .location0:
-                try out.literal(BipartiteMatching.Machine._nativeFormalLiteral4)
-            case .location1:
-                try out.literal(BipartiteMatching.Machine._nativeFormalLiteral5)
-            case .location2:
-                try out.literal(BipartiteMatching.Machine._nativeFormalLiteral6)
-            case .location3:
-                try out.literal(BipartiteMatching.Machine._nativeFormalLiteral7)
-            case .location4:
-                try out.literal(BipartiteMatching.Machine._nativeFormalLiteral8)
-            }
+            var _model = self
+            self.partner = []
+        self.owner = []
+        self.seen = []
+        self.from = []
+        self.via = []
+        self.cursor = []
+            defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
         }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> BipartiteMatching) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
+            }) else {
+            return false
         }
-        fileprivate static func _visitActionCandidates(model _model: BipartiteMatching, _ visit: (Action) throws -> Void) throws {
-            do {
-                try visit(.nextLeft)
-            }
+        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        case 4:
+            guard case .location3 = _at else {
+            return false
+        }
+            var _model = self
+            self.partner = []
+        self.owner = []
+        self.seen = []
+        self.from = []
+        self.via = []
+        self.cursor = []
+            defer {
+            self = Self._binding(_value: _model, _value_pc_12: _at)
+        }
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`augment`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        default:
+            return nil
+        }
+    }
 
-            do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.foundPath)
-            }
-
-            do {
-                try visit(.augment)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
+    @_documentation(visibility: internal)
+    public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching,
+                                 includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        switch number {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+            return false
         }
+        var _at = _ControlLocation.location0
+        var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                return false
+            }
+            var _at = _ControlLocation.location1
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        case 3:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                return false
+            }
+            var _at = _ControlLocation.location2
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        case 4:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                return false
+            }
+            var _at = _ControlLocation.location3
+            var _turn = false
+        guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`augment`())
+            }) else {
+            return false
+        }
+        _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+        default:
+            return nil
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemModel() throws -> BipartiteMatching {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStored(_ _model: BipartiteMatching) throws -> Self {
+        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _loaded = try _systemModel()
+        var _released = _loaded
+        _released.partner = []
+        _released.owner = []
+        _released.seen = []
+        _released.from = []
+        _released.via = []
+        _released.cursor = []
+        self = Self._heldMachine(_released)
+        return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
+                Self._heldMachine($0)
+            },
+                                     deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 4)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+        } catch is SwiftTLA.Refusal {
+        return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldMachine(_ _model: BipartiteMatching) -> Self {
+        Self._binding(_value: _model, _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, BipartiteMatching._nativeFormalVisit1)
+    }
+
+    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.boolean(value)
+    }
+
+    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextLeft"))
+
+    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
+
+    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("foundPath"))
+
+    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("augment"))
+
+    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+
+    private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .location0:
+            try out.literal(BipartiteMatching._nativeFormalLiteral4)
+        case .location1:
+            try out.literal(BipartiteMatching._nativeFormalLiteral5)
+        case .location2:
+            try out.literal(BipartiteMatching._nativeFormalLiteral6)
+        case .location3:
+            try out.literal(BipartiteMatching._nativeFormalLiteral7)
+        case .location4:
+            try out.literal(BipartiteMatching._nativeFormalLiteral8)
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> BipartiteMatching) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: BipartiteMatching, _ visit: (Action) throws -> Void) throws {
+        do {
+            try visit(.nextLeft)
+        }
+
+        do {
+            try visit(.scan)
+        }
+
+        do {
+            try visit(.foundPath)
+        }
+
+        do {
+            try visit(.augment)
+        }
+
+        do {
+            try visit(.Terminating)
+        }
+
     }
 
     public enum StepInput: Sendable {
@@ -1772,40 +1958,40 @@ struct BipartiteMatching {
         false
     }
 
-    public static var _checkerSubject: Machine.Type {
-        Machine.self
+    public static var _checkerSubject: Self.Type {
+        Self.self
     }
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: BipartiteMatching.Subject.Property
         fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: BipartiteMatching.Subject.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cursorsStayInRange`: Self {
             Self(.cursorsStayInRange, read: {
-                    Machine._readInvariant0($0)
+                    BipartiteMatching._readInvariant0($0)
                 })
         }
         static var `matchingIsAPartialInjectionOfCandidates`: Self {
             Self(.matchingIsAPartialInjectionOfCandidates, read: {
-                    Machine._readInvariant1($0)
+                    BipartiteMatching._readInvariant1($0)
                 })
         }
         static var `leftVerticesBeforeTheRootAreMatched`: Self {
             Self(.leftVerticesBeforeTheRootAreMatched, read: {
-                    Machine._readInvariant2($0)
+                    BipartiteMatching._readInvariant2($0)
                 })
         }
         static var `searchFollowsAlternatingPaths`: Self {
             Self(.searchFollowsAlternatingPaths, read: {
-                    Machine._readInvariant3($0)
+                    BipartiteMatching._readInvariant3($0)
                 })
         }
         static var `augmentationWalksBackToTheRoot`: Self {
             Self(.augmentationWalksBackToTheRoot, read: {
-                    Machine._readInvariant4($0)
+                    BipartiteMatching._readInvariant4($0)
                 })
         }
     }
@@ -1816,50 +2002,69 @@ struct BipartiteMatching {
     }
 
     public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: BipartiteMatching.Subject.Property
         fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: BipartiteMatching.Subject.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cursorsStayInRange`: Self {
             Self(.cursorsStayInRange, read: {
-                    Machine._readInvariant0($0)
+                    BipartiteMatching._readInvariant0($0)
                 })
         }
         static var `matchingIsAPartialInjectionOfCandidates`: Self {
             Self(.matchingIsAPartialInjectionOfCandidates, read: {
-                    Machine._readInvariant1($0)
+                    BipartiteMatching._readInvariant1($0)
                 })
         }
         static var `leftVerticesBeforeTheRootAreMatched`: Self {
             Self(.leftVerticesBeforeTheRootAreMatched, read: {
-                    Machine._readInvariant2($0)
+                    BipartiteMatching._readInvariant2($0)
                 })
         }
         static var `searchFollowsAlternatingPaths`: Self {
             Self(.searchFollowsAlternatingPaths, read: {
-                    Machine._readInvariant3($0)
+                    BipartiteMatching._readInvariant3($0)
                 })
         }
         static var `augmentationWalksBackToTheRoot`: Self {
             Self(.augmentationWalksBackToTheRoot, read: {
-                    Machine._readInvariant4($0)
+                    BipartiteMatching._readInvariant4($0)
                 })
         }
         static var `failureIsAHallViolation`: Self {
             Self(.failureIsAHallViolation, read: {
-                    Machine._readInvariant5($0)
+                    BipartiteMatching._readInvariant5($0)
                 })
         }
         static var `finishedRunMatchesEveryLeftVertex`: Self {
             Self(.finishedRunMatchesEveryLeftVertex, read: {
-                    Machine._readInvariant6($0)
+                    BipartiteMatching._readInvariant6($0)
                 })
         }
     }
 
-    public typealias _Input = Machine.Action
+    public struct CheckedInvariant: Sendable {
+        fileprivate let _property: BipartiteMatching.Subject.Property
+        fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: BipartiteMatching.Subject.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `failureIsAHallViolation`: Self {
+            Self(.failureIsAHallViolation, read: {
+                    BipartiteMatching._readInvariant5($0)
+                })
+        }
+        static var `finishedRunMatchesEveryLeftVertex`: Self {
+            Self(.finishedRunMatchesEveryLeftVertex, read: {
+                    BipartiteMatching._readInvariant6($0)
+                })
+        }
+    }
+
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
@@ -1879,11 +2084,11 @@ struct BipartiteMatching {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
@@ -1907,7 +2112,7 @@ struct BipartiteMatching {
     }
 
     public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1915,13 +2120,7 @@ struct BipartiteMatching {
     }
 
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
+        Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
@@ -1929,7 +2128,7 @@ struct BipartiteMatching {
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
@@ -1937,14 +2136,14 @@ struct BipartiteMatching {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Self._systemFormalCall(for: _input), labels: Self._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+        (try? Self._systemFormalCall(for: _input).name) ?? "\(_input)"
     }
 
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
             .nextLeft
@@ -1974,9 +2173,6 @@ struct BipartiteMatching {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
     public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
 
     }
@@ -1996,7 +2192,7 @@ struct BipartiteMatching {
                 })]
     }
 
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+    public static func _linkedInput(_ _action: Action) -> _Input {
         _action
     }
 
@@ -2061,14 +2257,33 @@ struct BipartiteMatching {
         false
     }
 
+    private init(_swiftTLAFields _: (), partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool, configuration: Configuration) {
+        self.partner = partner
+        self.owner = owner
+        self.seen = seen
+        self.from = from
+        self.via = via
+        self.cursor = cursor
+        self._swiftTLAState_root = root
+        self._swiftTLAState_current = current
+        self._swiftTLAState_candidate = candidate
+        self._swiftTLAState_walker = walker
+        self._swiftTLAState_gift = gift
+        self._swiftTLAState_failed = failed
+        self.leftCount = configuration.leftCount
+        self.rightCount = configuration.rightCount
+        self.offsets = configuration.offsets
+        self.targets = configuration.targets
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine._Carried, leftCount _field0: (()) throws -> Int, rightCount _field1: (()) throws -> Int, offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], partner _field4: @escaping (_Source) throws -> [Int], owner _field5: @escaping (_Source) throws -> [Int], seen _field6: @escaping (_Source) throws -> [Int], from _field7: @escaping (_Source) throws -> [Int], via _field8: @escaping (_Source) throws -> [Int], cursor _field9: @escaping (_Source) throws -> [Int], root _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, candidate _field12: @escaping (_Source) throws -> Int, walker _field13: @escaping (_Source) throws -> Int, gift _field14: @escaping (_Source) throws -> Int, failed _field15: @escaping (_Source) throws -> Bool,
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ _carry: @escaping (_Source) -> Self._Carried, leftCount _field0: (()) throws -> Int, rightCount _field1: (()) throws -> Int, offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], partner _field4: @escaping (_Source) throws -> [Int], owner _field5: @escaping (_Source) throws -> [Int], seen _field6: @escaping (_Source) throws -> [Int], from _field7: @escaping (_Source) throws -> [Int], via _field8: @escaping (_Source) throws -> [Int], cursor _field9: @escaping (_Source) throws -> [Int], root _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, candidate _field12: @escaping (_Source) throws -> Int, walker _field13: @escaping (_Source) throws -> Int, gift _field14: @escaping (_Source) throws -> Int, failed _field15: @escaping (_Source) throws -> Bool,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(leftCount: _field0(()), rightCount: _field1(()), offsets: _field2(()), targets: _field3(()))
-        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(partner: _field4(_snapshot), owner: _field5(_snapshot), seen: _field6(_snapshot), from: _field7(_snapshot), via: _field8(_snapshot), cursor: _field9(_snapshot), root: _field10(_snapshot), current: _field11(_snapshot), candidate: _field12(_snapshot), walker: _field13(_snapshot), gift: _field14(_snapshot), failed: _field15(_snapshot))
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), partner: _field4(_snapshot), owner: _field5(_snapshot), seen: _field6(_snapshot), from: _field7(_snapshot), via: _field8(_snapshot), cursor: _field9(_snapshot), root: _field10(_snapshot), current: _field11(_snapshot), candidate: _field12(_snapshot), walker: _field13(_snapshot), gift: _field14(_snapshot), failed: _field15(_snapshot), configuration: _configuration)
+            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -2080,7 +2295,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("8f7accfb06c6cfad7b86c9db1dc8cb5dbf8d583ad6a3bbe4e686673b33233ac8", _build, [])
+        return ("b7b79de336905bf9fc08db0fd6e8815fe462f8d842886ceba0bf5775cc40550b", _build, [])
     }
 
     @_documentation(visibility: internal)
@@ -2108,37 +2323,13 @@ extension BipartiteMatching.Configuration {
 extension BipartiteMatching.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension BipartiteMatching: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension BipartiteMatching {
-    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`partner` = _swiftTLAState.`partner`
-        self.`owner` = _swiftTLAState.`owner`
-        self.`seen` = _swiftTLAState.`seen`
-        self.`from` = _swiftTLAState.`from`
-        self.`via` = _swiftTLAState.`via`
-        self.`cursor` = _swiftTLAState.`cursor`
-        self.`_swiftTLAState_root` = _swiftTLAState.`root`
-        self.`_swiftTLAState_current` = _swiftTLAState.`current`
-        self.`_swiftTLAState_candidate` = _swiftTLAState.`candidate`
-        self.`_swiftTLAState_walker` = _swiftTLAState.`walker`
-        self.`_swiftTLAState_gift` = _swiftTLAState.`gift`
-        self.`_swiftTLAState_failed` = _swiftTLAState.`failed`
-        self.`leftCount` = _swiftTLAConfiguration.`leftCount`
-        self.`rightCount` = _swiftTLAConfiguration.`rightCount`
-        self.`offsets` = _swiftTLAConfiguration.`offsets`
-        self.`targets` = _swiftTLAConfiguration.`targets`
-        if let _swiftTLALoadedPosition {
-            self._swiftTLAPosition = _swiftTLALoadedPosition
-        }
-    }
+extension BipartiteMatching: SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberModel, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
 }
 
 extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension BipartiteMatching: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension BipartiteMatching: SwiftTLA.Model {
 }
 
 extension BipartiteMatching: SwiftTLA._AuthoredStepAssertions {
