@@ -55,6 +55,16 @@ struct SystemInvariantQueryTests {
         #expect(machine.snapshot == snapshot)
     }
 
+    @Test("The linked till projects the original TotalMap before and after ordering")
+    func ownedMap() throws {
+        var till = try CallingTill.Subject.makeMachine()
+        let saved: TotalMap<Int, CallingTill.Slot> = try till.ownedState.buzzers
+        try till.step(.order(buzzer: 2))
+        let current: TotalMap<Int, CallingTill.Slot> = try till.ownedState.buzzers
+        #expect(saved[1] == .onRack && saved[2] == .onRack)
+        #expect(current[1] == .onRack && current[2] == .out)
+    }
+
     @Test("The parent learns about a reply only on delivery")
     func inFlight() throws {
         var machine = try ReplyOwner.Subject.makeMachine()
