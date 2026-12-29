@@ -229,6 +229,38 @@ extension LibraryTargetTests {
 }
 
 extension LibraryTargetTests {
+    @Test("A nested member's own calls and the holder's generated observations stay lexical")
+    func holderLocalNames() throws {
+        let process = """
+            @Process private static func run() async throws { try await clear() }
+            @Step private mutating func clear() { on = false }
+            """
+        for (role, steps, body, claim) in [
+            ("@Owned private(set)", process, "lamp.press()", "@Invariant var changed: Bool { previous.lamp.on != lamp.on }"),
+            ("@Linked", "", "try $lamp.send(.press)", "@Invariant var empty: Bool { pendingDeliveries.isEmpty }"),
+            ("@Owned private(set)", "", "lamp.press()", "@Constraint var admitted: Bool { isEnabled(.action(.push)) }")
+        ] {
+            let source = """
+                @TLAModel struct Panel {
+                    @TLAModel struct Lamp {
+                        private(set) var on = false
+                        @Action mutating func press() { on = true }
+                        \(steps)
+                    }
+                    \(role) var lamp = Lamp()
+                    @Action mutating func push() throws { \(body) }
+                    \(claim)
+                }
+                """
+            let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+            let checked = Gate.check(sources: [("Panel.swift", source)])
+            try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+            #expect(checked.models.contains { $0.name.swift == "Panel" })
+            #expect(checked.importedModels.isEmpty)
+            #expect(!Gate.check(declaration: model).needsTargetNames)
+        }
+    }
+
     @Test("Missing owned members cannot hide target-bound handler calls or member arguments")
     func holderBindingAgreement() throws {
         let child = """
