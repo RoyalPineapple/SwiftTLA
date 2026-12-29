@@ -727,6 +727,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     var claims: [Machine.Property] = []
     var conditions: [Machine.Property: FiniteSafety<Machine.Identity>] = [:]
     var omittedBindings: [Int: Set<Machine.Action>] = [:]
+    var readiness: [RowIdle] = []
     private(set) var confirmedStarts: Set<Machine.Property> = []
 
     func excludedStart(for property: Machine.Property) -> Machine.Identity? {
@@ -1273,8 +1274,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var rows = ClaimRows<Machine>(topology: topology, snapshots: snapshots, actions: actions,
             redirects: redirects, fairness: fairnessFailure == nil ? fairness : [],
             firstFairVisit: fairnessFailure == nil ? firstFairVisit : nil, visits: visits)
-        if LeafSource<Machine>.required {
-            rows.bindCompletedRows(omitting: capture.facts.omittedBindings)
+        if PendingSource<Machine>.readsBindings {
+            rows.bindCompletedRows(omitting: capture.facts.omittedBindings, readiness: capture.facts.readiness)
         }
         let traversalDependent = dependsOnLevel
         var pending = capture.facts.continuation?.checker
@@ -1618,13 +1619,15 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     var sampledMoves: [[Sampling.FairnessFacts.Progress]] = []
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
-    var observation: (@Sendable (Int) -> _AuthoredEnabledness.Binding?)?
+    var observation: (@Sendable (Int, Int) -> _AuthoredEnabledness.Binding?)?
 
-    mutating func bindCompletedRows(omitting omitted: [Int: Set<Machine.Action>]) {
+    mutating func bindCompletedRows(omitting omitted: [Int: Set<Machine.Action>], readiness: [RowIdle] = []) {
         let offsets = topology.offsets
-        observation = { [actions, snapshots] source in
-            .owned(LeafRow<Machine>(snapshot: snapshots[source],
-                actions: actions[offsets[source]..<offsets[source + 1]], omitted: omitted[source] ?? []))
+        observation = { [actions, snapshots] source, target in
+            .owned(CompletedRow<Machine>(snapshot: snapshots[source],
+                actions: actions[offsets[source]..<offsets[source + 1]], omitted: omitted[source] ?? [],
+                readiness: readiness.isEmpty ? nil : readiness[source],
+                destination: source == target || readiness.isEmpty ? nil : (snapshots[target], readiness[target])))
         }
     }
 

@@ -292,19 +292,29 @@ extension SystemMachine {
     static func model(at snapshot: SystemSnapshot, observing: _SystemObservation = .idle, exhaustive: Bool = true,
                       reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
         guard observing != .fields else { return try modelForStep(at: snapshot) }
+        let row = (_AuthoredEnabledness.owner as? CompletedRow<Self>)?.observation(at: snapshot)
         if let root = snapshot.owned {
             var value = root
             let machine = Self(snapshot: snapshot)
-            let readiness = try machine.observeOwned(value, exhaustive: exhaustive,
-                                                     reuse: exhaustive ? machine.collectedTurns : nil)
-            value._observeOwned(readiness)
+            if case .owned(let observed) = row {
+                value._observeOwned(observed)
+            } else {
+                value._observeOwned(try machine.observeOwned(value, exhaustive: exhaustive,
+                                                             reuse: exhaustive ? machine.collectedTurns : nil))
+            }
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
         }
         let source = Self(snapshot: snapshot)
         let models = snapshot.models
         let shape = source.shape(for: models.members)
-        let idle = try observing == .idle ? source.idle(models, on: shape, exhaustive: exhaustive, reception: reception) : nil
+        let idle: Bool?
+        switch (observing, row) {
+        case (.idle, .linked(let observed)): idle = observed
+        case (.idle, .incomplete(let complete)): idle = try complete(snapshot)
+        case (.idle, _): idle = try source.idle(models, on: shape, exhaustive: exhaustive, reception: reception)
+        default: idle = nil
+        }
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
                 (wire.linkedMember, wire.carried == nil, wire.copyValue, models.queues[index].count)
@@ -409,7 +419,7 @@ extension SystemMachine {
         _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty,
         selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil, observing: _SystemObservation
     ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
-        _TemporalPredicate.bind(shape) { state, nextState in
+        _TemporalPredicate.bind(shape, observesIdle: observing == .idle) { state, nextState in
             let model = try Self.model(at: state, observing: observing)
             guard let selections, nextState != state else { return try formula(model) }
             let next = try Self.model(at: nextState, observing: observing)

@@ -5,10 +5,12 @@ struct PendingSource<Machine: StateMachine>: Sendable {
     let machine: Machine
     private let binding: _AuthoredEnabledness.Binding?
 
-    init(_ machine: Machine, order: PendingOrder = .declared) {
+    static var readsBindings: Bool { LeafSource<Machine>.required || Machine.self is any CollectingOwner.Type }
+
+    init(_ machine: Machine, order: PendingOrder = .declared, observingIdle: Bool = false) {
         self.machine = machine
         if let owner = machine as? any CollectingOwner {
-            binding = owner.enablednessBinding(order: order)
+            binding = owner.enablednessBinding(order: order, observingIdle: observingIdle)
         } else if LeafSource<Machine>.required {
             binding = .owned(LeafSource(machine: machine, order: order))
         } else {
@@ -21,6 +23,11 @@ struct PendingSource<Machine: StateMachine>: Sendable {
     var leaf: LeafSource<Machine>? {
         guard case .owned(let owner) = binding else { return nil }
         return owner as? LeafSource<Machine>
+    }
+
+    var completedIdle: RowIdle? {
+        guard case .owned(let owner) = binding else { return nil }
+        return (owner as? any ObservingIdle)?.completedIdle
     }
 
     var linkedIdle: (any LinkedIdleSource)? {
@@ -41,19 +48,34 @@ struct PendingSource<Machine: StateMachine>: Sendable {
 enum PendingOrder: Sendable { case declared, sampled }
 
 private protocol CollectingOwner {
-    func enablednessBinding(order: PendingOrder) -> _AuthoredEnabledness.Binding?
+    func enablednessBinding(order: PendingOrder, observingIdle: Bool) -> _AuthoredEnabledness.Binding?
 }
 
 protocol CollectedEnabledness: Sendable {
     var order: PendingOrder { get }
 }
 
+enum RowIdle: Sendable {
+    case owned(_OwnedReadiness)
+    case linked(Bool)
+    // Room may hide a receiver's local turn. Preserve the completed sites
+    // and ask only about the missing member if the judge needs this state.
+    case incomplete(@Sendable (SystemSnapshot) throws -> Bool)
+}
+
+private protocol ObservingIdle: CollectedEnabledness {
+    var completedIdle: RowIdle? { get }
+}
+
 /// A concrete source, never its VIEW representative. The same synchronous
 /// binding answers getter demands and resumes the turn producer at expansion.
-struct OwnedSource<Spec: SystemSpecification>: CollectedEnabledness {
+struct OwnedSource<Spec: SystemSpecification>: ObservingIdle {
     let machine: SystemMachine<Spec>
     let order: PendingOrder
+    let observingIdle: Bool
     let turns = OwnedReadinessReuse<Spec>()
+
+    var completedIdle: RowIdle? { observingIdle ? .owned(turns.completed()) : nil }
 
     static var current: Self? {
         _AuthoredEnabledness.owner as? Self
@@ -68,14 +90,18 @@ protocol LinkedIdleSource: CollectedEnabledness {
 
 /// An exhaustive idle query has demanded the inside sites, but not the outside
 /// inputs. Keep each demanded occurrence with its script until the source expands.
-struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
+struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource, ObservingIdle {
     typealias Machine = SystemMachine<Spec>
     let machine: Machine
     let order: PendingOrder
-    let demand = Locked((prior: Demand?.none, requested: false, idle: Bool?.none))
+    let demand = Locked((prior: Demand?.none, requested: false, idle: RowIdle?.none))
 
     func requestIdle() { demand.withLock { $0.requested = true } }
-    var observedIdle: Bool? { demand.withLock { $0.idle } }
+    var completedIdle: RowIdle? { demand.withLock { $0.idle } }
+    var observedIdle: Bool? {
+        if case .linked(let result) = completedIdle { return result }
+        return nil
+    }
 
     struct Demand: Sendable {
         let recording = _TakenOutputs.recording
@@ -137,9 +163,13 @@ struct LinkedSource<Spec: SystemSpecification>: LinkedIdleSource {
 }
 
 extension SystemMachine: CollectingOwner {
-    fileprivate func enablednessBinding(order: PendingOrder) -> _AuthoredEnabledness.Binding? {
-        guard snapshot.owned != nil else { return .owned(LinkedSource(machine: self, order: order)) }
-        return .owned(OwnedSource(machine: self, order: order))
+    fileprivate func enablednessBinding(order: PendingOrder, observingIdle: Bool) -> _AuthoredEnabledness.Binding? {
+        guard snapshot.owned != nil else {
+            let source = LinkedSource(machine: self, order: order)
+            if observingIdle { source.requestIdle() }
+            return .owned(source)
+        }
+        return .owned(OwnedSource(machine: self, order: order, observingIdle: observingIdle))
     }
 
     /// An authored guard uses its actual entry value. A standalone call
@@ -148,6 +178,10 @@ extension SystemMachine: CollectingOwner {
     public static func _ownedEnabled(_ action: Action, on model: Spec.Model) throws -> Bool {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
+        if let row = _AuthoredEnabledness.owner as? CompletedRow<Self>,
+           Self(snapshot: row.snapshot).configuration == configuration, row.snapshot.owner.matches(model) {
+            return row.enabled(action)
+        }
         if let source = OwnedSource<Spec>.current, source.machine.configuration == configuration,
            source.machine.snapshot.owner.matches(model) {
             return try source.machine._ownedEnabled(action)

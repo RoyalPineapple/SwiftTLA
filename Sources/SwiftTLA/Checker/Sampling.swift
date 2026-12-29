@@ -431,7 +431,7 @@ package enum Sampling {
                 snapshots: states, actions: actions, redirects: [], fairness: fairness,
                 firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered)
             if !leaves.isEmpty {
-                rows.observation = { [leaves] source in leaves[source].map { .owned($0) } }
+                rows.observation = { [leaves] source, _ in leaves[source].map { .owned($0) } }
             }
             return (rows, receipts)
         }

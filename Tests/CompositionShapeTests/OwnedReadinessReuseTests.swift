@@ -516,6 +516,27 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers.isEmpty)
     }
 
+    @Test("Delayed owned and linked temporal predicates borrow the same exhaustive poll row")
+    func delayedReadiness() throws {
+        let machine = try start()
+        let root = try machine._systemModelForStep()
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [.nestedReadiness], checkDeadlock: false))
+        #expect(graph.temporalResults[.nestedReadiness]?.status == .satisfied)
+        #expect(root.answers == [true, true, false])
+        #expect(root.attempts == [1, 1, 2])
+
+        let child = try start()
+        let nested = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = SystemMachine<LinkedPolling>(members: parts, configuration: child.snapshot.configuration,
+            owner: NetworkOwner(SerialSites(parts)))
+        let linked = try ReachabilityGraph(initialMachines: [owner], maximumStates: 2,
+            checking: .init(properties: [.networkReadiness], checkDeadlock: false))
+        #expect(linked.temporalResults[.networkReadiness]?.status == .satisfied)
+        #expect(nested.attempts == [1, 1, 2])
+    }
+
     @Test func liveAndExhaustiveObservationsHaveSeparateLifetimes() throws {
         let machine = try start(failAt: 1)
         let live = try machine._liveState
@@ -606,7 +627,7 @@ private enum Polling: SystemSpecification {
     typealias Action = Int
     typealias Output = Never
     typealias SystemEffects = NoWiredEffects
-    enum Property: CaseIterable { case field, guarded, twice, disabled, observed }
+    enum Property: CaseIterable { case field, guarded, twice, disabled, observed, nestedReadiness, networkReadiness }
     static var claims: [SystemClaim<Self>] {
         [
             .invariant(.field, name: "field", observesSystem: .fields) { $0.tree.left.witness.armed },
@@ -618,6 +639,10 @@ private enum Polling: SystemSpecification {
             },
             .invariant(.disabled, name: "disabled", observesSystem: .fields) { tree in
                 try !tree.enabled(2) && !tree.enabled(2)
+            },
+            .temporal(.nestedReadiness, name: "nestedReadiness", shape: .eventually(.state)) { root in
+                let busy = root.answer(!root.tree.isIdle && !root.tree.left.isIdle && root.tree.right.isIdle)
+                return .eventually(try busy && root.enabled(1) && !root.enabled(2))
             },
             .invariant(.observed, name: "observed") { root in
                 root.answer(!root.tree.isIdle)
@@ -663,6 +688,14 @@ private enum Polling: SystemSpecification {
 
 /// Reuse the same counted receiver through the actual linked member route.
 private enum LinkedPolling: PollingNetwork {
+    static func load(_ models: SystemModels) throws -> SerialSites {
+        SerialSites(models.members, observedIdle: models._isIdle)
+    }
+    static var claims: [SystemClaim<Self>] {
+        [.temporal(.networkReadiness, name: "networkReadiness", shape: .eventually(.state)) { root in
+            .eventually(root.observedIdle == false)
+        }]
+    }
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]

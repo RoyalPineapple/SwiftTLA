@@ -29,11 +29,19 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
 
 /// A delayed claim borrows the sealed row. A successful binding remains
 /// enabled even when its only arrival was rejected by a constraint.
-struct LeafRow<Machine: StateMachine>: CollectedEnabledness {
+struct CompletedRow<Machine: StateMachine>: CollectedEnabledness {
     let order = PendingOrder.declared
     let snapshot: Machine.Identity
     let actions: ArraySlice<Machine.Action>
     let omitted: Set<Machine.Action>
+    let readiness: RowIdle?
+    let destination: (Machine.Identity, RowIdle)?
+
+    func observation(at value: Machine.Identity) -> RowIdle? {
+        if snapshot == value { return readiness }
+        guard let destination, destination.0 == value else { return nil }
+        return destination.1
+    }
 
     func enabled(_ action: Machine.Action) -> Bool {
         actions.contains(action) || omitted.contains(action)
@@ -51,7 +59,7 @@ public struct _AuthoredCursor {
         on machine: Machine, for action: Machine.Action,
         _ produce: ((Machine, TransitionEffectObservation?) throws -> Void) throws -> Void
     ) throws -> Bool {
-        if let row = _AuthoredEnabledness.owner as? LeafRow<Machine> {
+        if let row = _AuthoredEnabledness.owner as? CompletedRow<Machine> {
             guard machine.snapshot == row.snapshot else { throw ExplorationError.configurationMismatch }
             return row.enabled(action)
         }

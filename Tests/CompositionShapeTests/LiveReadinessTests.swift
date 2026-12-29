@@ -242,7 +242,11 @@ struct LiveReadinessTests {
 /// ordered members so a change at one site cannot be mistaken for another.
 struct SerialSites: _HeldFields, Sendable {
     let members: [SystemMemberState]
-    init(_ members: [SystemMemberState]) { self.members = members }
+    let observedIdle: Bool?
+    init(_ members: [SystemMemberState], observedIdle: Bool? = nil) {
+        self.members = members
+        self.observedIdle = observedIdle
+    }
 
     static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(into visitor: inout Visitor) throws {
         func record<M: SystemMemberMachine>(_ machine: M) throws -> TLAValue {

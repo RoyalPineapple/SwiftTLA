@@ -31,6 +31,17 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
         sites.withLock { $0[site] = .pending(prefix) }
     }
 
+    func completed() -> _OwnedReadiness {
+        let turns = sites.withLock { entries -> [_OwnedTurn] in
+            defer { entries.removeAll() }
+            return entries.compactMap { site, value in
+                guard case .turn(let turn) = site, case .consumed(true) = value else { return nil }
+                return turn
+            }
+        }
+        return .init(turns: turns.sorted { $0.number < $1.number })
+    }
+
     func discard() {
         sites.withLock { $0.removeAll() }
     }
@@ -111,7 +122,8 @@ extension SystemMachine {
             return pending
         }
         defer {
-            if consuming && selected == nil && inside == nil && inputs && !inputsOnly && !candidatesOnly {
+            if consuming && selected == nil && inside == nil && inputs && !inputsOnly && !candidatesOnly,
+               OwnedSource<Spec>.current?.observingIdle != true {
                 shared?.discard()
             }
         }
@@ -383,7 +395,7 @@ extension SystemMachine {
                 if var prior = demand?.prior {
                     if try prior.consume(visit), demand?.requested == true {
                         let idle = prior.idle
-                        source?.demand.withLock { $0.idle = idle }
+                        source?.demand.withLock { $0.idle = .linked(idle) }
                     }
                     return
                 }
@@ -403,7 +415,17 @@ extension SystemMachine {
                         try take(site)
                     }
                     if let readiness {
-                        let idle = readiness.observed(models, on: shape)
+                        let idle = readiness.observed(models, on: shape).map(RowIdle.linked)
+                            ?? .incomplete { snapshot in
+                                let machine = Self(snapshot: snapshot)
+                                let models = snapshot.models
+                                let shape = machine.shape(for: models.members)
+                                guard let result = try readiness.resolve(models, on: shape, lengths: models.queues.map(\.count),
+                                    missing: { box, state, _ in try Spec.members[box].idle(state) }) else {
+                                    throw SystemMachineError.memberMismatch
+                                }
+                                return result
+                            }
                         source?.demand.withLock { $0.idle = idle }
                     }
                 }
@@ -424,7 +446,7 @@ enum EndOfRow: Error {
 /// One observation of the root. Give each child only the enabled turns below
 /// its role and copy ID. A silent enabled turn counts for idle.
 @_documentation(visibility: internal)
-public struct _OwnedReadiness {
+public struct _OwnedReadiness: Sendable {
     let turns: [_OwnedTurn]
 
     public var isIdle: Bool {

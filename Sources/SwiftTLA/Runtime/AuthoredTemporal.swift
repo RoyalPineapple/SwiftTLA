@@ -12,6 +12,7 @@ public enum _TemporalScope: Sendable {
 @_documentation(visibility: internal)
 public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
     let scope: _TemporalScope
+    let observesIdle: Bool
     let column: Int
     fileprivate let binding: TemporalDeclaration?
     let read: @Sendable (Snapshot, Snapshot) throws -> [Bool]
@@ -20,30 +21,31 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
         self.init(scope: .predicate, column: 0, binding: nil) { [try predicate($0, $1)] }
     }
 
-    private init(scope: _TemporalScope, column: Int, binding: TemporalDeclaration?,
+    private init(scope: _TemporalScope, column: Int, binding: TemporalDeclaration?, observesIdle: Bool = false,
                  read: @escaping @Sendable (Snapshot, Snapshot) throws -> [Bool]) {
         self.scope = scope
+        self.observesIdle = observesIdle
         self.column = column
         self.binding = binding
         self.read = read
     }
 
     public static func bind(
-        _ shape: TemporalCondition<_TemporalScope>,
+        _ shape: TemporalCondition<_TemporalScope>, observesIdle: Bool = false,
         _ getter: @escaping @Sendable (Snapshot, Snapshot) throws -> TemporalProperty
     ) -> TemporalCondition<Self> {
         let declaration = shape.predicates.count > 1 ? TemporalDeclaration() : nil
         var index = 0
         return shape.map { scope in
             defer { index += 1 }
-            return Self(scope: scope, column: index, binding: declaration) { start, end in
+            return Self(scope: scope, column: index, binding: declaration, observesIdle: observesIdle) { start, end in
                 try getter(start, end).predicates
             }
         }
     }
 
     func project<Root: Sendable>(
-        collecting owner: (@Sendable (Root) -> _AuthoredEnabledness.Binding?)? = nil,
+        collecting owner: (@Sendable (Root, Root) -> _AuthoredEnabledness.Binding?)? = nil,
         _ values: @escaping @Sendable (Root, Root) throws -> (Snapshot, Snapshot)
     ) -> _TemporalPredicate<Root> {
         _TemporalPredicate<Root>(scope: scope, column: column, binding: binding) { start, end in
@@ -51,7 +53,7 @@ public struct _TemporalPredicate<Snapshot: Sendable>: Sendable {
                 let pair = try values(start, end)
                 return try read(pair.0, pair.1)
             }
-            guard let binding = owner?(start) else { return try answer() }
+            guard let binding = owner?(start, end) else { return try answer() }
             return try _AuthoredEnabledness.$current.withValue(binding, operation: answer)
         }
     }

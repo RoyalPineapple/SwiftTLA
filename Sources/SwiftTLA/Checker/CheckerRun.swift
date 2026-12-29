@@ -1023,7 +1023,8 @@ extension CheckerRun {
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
         }
         let claims: [Machine.Property] = retaining ? declarationOrder : []
-        let retainEnabledness = retaining && LeafSource<Machine>.required && bindings.values.contains { !$0.entirelyFinite }
+        let retainEnabledness = retaining && PendingSource<Machine>.readsBindings && bindings.values.contains { !$0.entirelyFinite }
+        let observeIdle = retainEnabledness && bindings.values.contains { $0.remaining?.predicates.contains(where: \.observesIdle) == true }
         evidence?.claims = claims
         evidence?.conditions = bindings
         let ordered = declarationOrder.filter { bindings[$0]?.predicates.isEmpty == false }
@@ -1193,7 +1194,7 @@ extension CheckerRun {
         // than admit, retain or skip hands control back to the source loop immediately.
         func review(_ candidate: Machine, from parent: Machine? = nil, predecessor: Int? = nil,
                     action: Machine.Action? = nil, level: Int, permitted: Bool = true, receipt: TurnReceipt? = nil) throws -> Bool {
-            let pending = PendingSource(candidate)
+            let pending = PendingSource(candidate, observingIdle: observeIdle)
             return try pending.collect {
                 try reviewPending(pending, from: parent, predecessor: predecessor, action: action, level: level,
                                   permitted: permitted, receipt: receipt)
@@ -1485,6 +1486,10 @@ extension CheckerRun {
             }
             guard next == nil else { return }
             capture?.end(pending)
+            if observeIdle {
+                guard let idle = pending.completedIdle else { throw ExplorationError.configurationMismatch }
+                evidence?.readiness.append(idle)
+            }
             try releaseHeldFailures()
             let moved = freeze == nil ? hasSuccessor : engine.unfrozenMove
             let stopped = try machine._isStopped(hasSuccessor: moved)
