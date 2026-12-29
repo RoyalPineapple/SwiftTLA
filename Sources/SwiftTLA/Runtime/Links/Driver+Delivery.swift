@@ -46,6 +46,11 @@ extension Driver {
         var receiver: M
         if case .acceptance = demand, let network = machine.snapshot as? SystemSnapshot {
             receiver = try network._model(as: M.self)
+        } else if case .delivery = demand {
+            guard let admitted = try machine._systemModelForDelivery(binding.selected) else {
+                return try visit(.capacityRejected)
+            }
+            receiver = admitted
         } else {
             receiver = try machine._systemModelForStep()
         }

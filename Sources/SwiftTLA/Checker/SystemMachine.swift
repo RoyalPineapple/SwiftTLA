@@ -607,6 +607,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Reserve against the pre-state. All branches of an operation share the same
     /// bound, including a handler that happens to say nothing on this occurrence.
+    @_documentation(visibility: internal)
+    public func _systemModelForDelivery(_ action: Action) throws -> Spec.Model? {
+        guard snapshot.owned == nil else { return try _systemModelForStep() }
+        let wires = shape(for: snapshot.members).wires
+        guard try admits(action, on: wires) else { return nil }
+        return try _systemModelForStep()
+    }
+
     private func admits(_ action: Action, on wires: [SystemWire<Spec>]) throws -> Bool {
         try admits(demand: Spec._sends(action), on: wires)
     }

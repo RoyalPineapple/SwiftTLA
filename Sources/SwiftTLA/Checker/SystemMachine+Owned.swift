@@ -53,6 +53,7 @@ extension SystemMachine {
 
 extension SystemMemberMachine where SystemModel == Self {
     public func _systemModel() throws -> Self { self }
+    public func _systemModelForDelivery(_: Action) throws -> Self? { self }
     public func _systemStored(_ model: Self) throws -> Self { model }
 
     // Leaf values already carry their process controls. The emitter supplies the
