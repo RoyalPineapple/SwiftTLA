@@ -816,10 +816,10 @@ extension SwiftBackend {
                         role: \(String(reflecting: handle)), port: \(port + 1), capacity: \(member.capacity),
                         \(many ? "copy: _id, " : "")delivery: .\(name(receive))\(many ? "(_id)" : ""),
                         receiver: \(member.typeName).self,
-                        input: { try \(member.typeName)._deliveryInput($0) },
-                        action: { try \(member.typeName)._deliveryAction($0) },
-                        admits: { \(member.typeName)._deliveryAdmits($0, on: $1) },
-                        reply: { try \(member.typeName)._stepResponse($0) })
+                        input: \(member.typeName)._deliveryInput,
+                        action: \(member.typeName)._deliveryAction,
+                        admits: \(member.typeName)._deliveryAdmits,
+                        reply: \(member.typeName)._stepResponse)
                     """
                 }
             case .reply:
