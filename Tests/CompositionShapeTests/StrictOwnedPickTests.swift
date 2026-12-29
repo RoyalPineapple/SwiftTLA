@@ -17,7 +17,7 @@ struct StrictOwnedPickTests {
 
     // StrictPick.mixed: the authored choice occurs before the handler.
     // The checker sees two alternatives, even though only one moves.
-    @Test func strictRunStopsBeforeTheHandlerOrTheWaitingInputCanWrite() throws {
+    @Test func strictRunKeepsTheAcceptedInputButStopsBeforeTheHandler() throws {
         var ready = StrictPickRoom()
         ready.start()
         var machine = try StrictPickRoom.Interleaving.makeMachine()._systemStored(ready)
@@ -26,13 +26,19 @@ struct StrictOwnedPickTests {
         try #require(row.count == 2)
         #expect(row.filter { $0.member.snapshot == before }.count == 1)
         #expect(row.filter { $0.member.snapshot != before }.count == 1)
-        #expect(try !machine.isEnabled(.accept))
+        #expect(try machine.isEnabled(.accept))
+        var committed = 0
+        #expect(throws: GeneratedMachineError.ambiguousAction) {
+            try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
+        }
+        #expect(committed == 0 && machine.snapshot == before)
+        let accepted = try #require(try machine.successors().first { $0.action == .accept })
         #expect(throws: GeneratedMachineError.ambiguousAction) {
             try machine.sendTakingOnlyOutcome(.accept)
         }
-        #expect(machine.snapshot == before)
+        #expect(machine.snapshot == accepted.machine.snapshot)
         let result = try machine._liveState
-        #expect(result.bell.armed && !result.heard && !result.accepted)
+        #expect(result.bell.armed && !result.heard && result.accepted)
     }
 
     // Seed 3 tries false first. After true is handled, both alternatives

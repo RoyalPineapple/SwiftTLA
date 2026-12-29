@@ -46,35 +46,42 @@ struct OwnedFamilySiteTests {
         // The raw checker row precedes distinct-transition projection. Each
         // typed action must refer to the binding whose actual state it produced.
         let row = try start.steps()
-        let actions = [record(false), record(true), finish]
-        #expect(row.map(\.inside) == [1, 1, 2])
+        let actions = [input, record(false), record(true), finish]
+        #expect(row.map(\.inside) == [nil, 1, 1, 2])
         #expect(row.map(\.action) == actions)
         let states = try row.map { read(try $0.machine._liveState) }
-        #expect(states == [State([false], false), State([true], false), State([], true)])
+        #expect(states == [State([], false, true), State([false], false), State([true], false), State([], true)])
         let successors = try start.successors()
         #expect(successors.map(\.action) == actions)
         let first = try start._liveInsideOutcomes(1)
         #expect(first.count == 2)
-        #expect(first.map { $0.machine.snapshot } == row.prefix(2).map { $0.machine.snapshot })
+        #expect(first.map { $0.machine.snapshot } == row.dropFirst().prefix(2).map { $0.machine.snapshot })
         let sibling = try start._liveInsideOutcomes(2)
         #expect(sibling.map { $0.machine.snapshot } == row.suffix(1).map { $0.machine.snapshot })
 
-        // Neither the sibling nor the waiting request may jump a blocked pick.
+        // A strict run cannot skip the family pick to take its sibling.
         var blocked = start
+        var committed = 0
+        #expect(throws: GeneratedMachineError.ambiguousAction) {
+            try MachineRun.run(&blocked, input: nil, committed: &committed) { _, _ in }
+        }
+        #expect(committed == 0 && blocked.snapshot == start.snapshot)
+        // When an input was offered, just that first commit survives the same ambiguity.
         #expect(throws: GeneratedMachineError.ambiguousAction) { try blocked.sendTakingOnlyOutcome(input) }
-        #expect(blocked.snapshot == start.snapshot)
+        let accepted = try #require(row.first)
+        #expect(blocked.snapshot == accepted.machine.snapshot)
 
         for first in [false, true] {
             var remaining = start
             try remaining.step(record(first))
             let rest = try remaining.successors()
-            #expect(rest.map(\.action) == [record(!first), finish])
+            #expect(rest.map(\.action) == [input, record(!first), finish])
             try remaining.sendTakingOnlyOutcome(input)
             #expect(try read(remaining._liveState) == State([first, !first], true, true))
         }
 
-        // Rank is drawn once at the family site. The three commits must rotate
-        // through sites 1,2,1. A waiting input comes after all three.
+        // After the input the three internal commits must rotate through
+        // sites 1,2,1. Rank is drawn once at the family site.
         var observed: Set<Bool> = []
         for seed in [UInt64(0), 3] {
             var source = Seed(value: seed)
@@ -89,8 +96,8 @@ struct OwnedFamilySiteTests {
                 trace.append(read(try step._liveState))
             }
             #expect(committed == 4)
-            #expect(trace == [State([first], false), State([first], true),
-                              State([first, !first], true), State([first, !first], true, true)])
+            #expect(trace == [State([], false, true), State([first], false, true),
+                              State([first], true, true), State([first, !first], true, true)])
             var app = start
             _ = try app.send(input, using: &source)
             #expect(app.snapshot == machine.snapshot)
