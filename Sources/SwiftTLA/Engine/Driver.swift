@@ -27,6 +27,19 @@ public struct Driver<M: Model> {
         }
     }
 
+    /// The owning declaration supplies a retained batch only when its handler
+    /// drops cases. The batch includes the addressed reply, if any.
+    enum PublicationPlan: Hashable, Sendable {
+        case all
+        case retained(dropping: Set<String>, count: Int)
+        case discard
+
+        @_disfavoredOverload
+        static func `retained`(`dropping` _payload0: some SwiftTLA.TypedExpression<Set<String>>, `count` _payload1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
+            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("retained"))), .init(name: "dropping", value: _payload0.stateExpr), .init(name: "count", value: _payload1.stateExpr)])))
+        }
+    }
+
     public private(set) var receiver: M {
         @storageRestrictions(initializes: _receiver) init(initialValue) {
             _receiver = initialValue
@@ -110,6 +123,17 @@ public struct Driver<M: Model> {
             yield &_swiftTLAState_closed
         }
     }
+    private(set) var publicationPlan: PublicationPlan {
+        @_transparent get {
+            _swiftTLAState_publicationPlan
+        }
+        set {
+            _swiftTLAState_publicationPlan = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_publicationPlan
+        }
+    }
 
     /// A closed service admits no new work but continues servicing its
     /// accepted FIFO. The slot is free only after the final publication.
@@ -140,17 +164,35 @@ public struct Driver<M: Model> {
         let request = try inbox.current()
         // Receiver events and the reply share the same physical destination.
         // Reserve their combined bound before the first write, even on a quiet branch.
-        let events = M.plan(of: request.input).toHolder
-        let replySlots = request.ticket == nil ? 0 : 1
-        guard outbox.admits(events, reserving: replySlots) else { throw .outboxFull(events) }
+        switch publicationPlan {
+        case .all:
+            let events = M.plan(of: request.input).toHolder
+            let replySlots = request.ticket == nil ? 0 : 1
+            guard outbox.admits(events, reserving: replySlots) else { throw .outboxFull(events) }
+        case .retained(_, let count):
+            guard outbox.hasRoom(for: count) else { throw .outboxFull(count) }
+        case .discard:
+            break
+        }
         let reply = try receiver.step(request.input)
         inbox.removeFirst()
         if let ticket = request.ticket {
-            outbox.append(.reply(ticket: ticket, value: reply))
+            if publicationPlan != .discard {
+                outbox.append(.reply(ticket: ticket, value: reply))
+            }
         }
     }
     private mutating func publish(_ event: M.Output) {
-        outbox.append(.event(event))
+        switch publicationPlan {
+        case .all:
+            outbox.append(.event(event))
+        case .retained(let dropped, _):
+            if !dropped.contains(M._swiftTLAOutputName(event)) {
+                outbox.append(.event(event))
+            }
+        case .discard:
+            break
+        }
     }
 
     public mutating func drain() throws(Refusal) -> Publication {
@@ -165,6 +207,7 @@ public struct Driver<M: Model> {
 
     public init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?]) {
         self._swiftTLAState_closed = Self._swiftTLAStart_closed
+        self._swiftTLAState_publicationPlan = Self._swiftTLAStart_publicationPlan
         self._receiver = receiver
         self._inbox = inbox
         self._outbox = outbox
@@ -172,19 +215,26 @@ public struct Driver<M: Model> {
         self.tickets = tickets
     }
 
-    init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?], closed: SwiftTLA.TLAValue.BooleanLiteralType) {
+    init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?], closed: SwiftTLA.TLAValue.BooleanLiteralType, publicationPlan: PublicationPlan) {
         self._receiver = receiver
         self._inbox = inbox
         self._outbox = outbox
         self.offers = offers
         self.tickets = tickets
         self._swiftTLAState_closed = closed
+        self._swiftTLAState_publicationPlan = publicationPlan
     }
 
     private var _swiftTLAState_closed: SwiftTLA.TLAValue.BooleanLiteralType
 
     private static var _swiftTLAStart_closed: SwiftTLA.TLAValue.BooleanLiteralType {
         false
+    }
+
+    private var _swiftTLAState_publicationPlan: PublicationPlan
+
+    private static var _swiftTLAStart_publicationPlan: PublicationPlan {
+        .all
     }
 
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
@@ -197,7 +247,7 @@ public struct Driver<M: Model> {
         if _receiver._swiftTLAOutputs._said.count == 1 {
             let _output = _receiver._swiftTLAOutputs._said.removeLast()
             SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
-        handler: "publish", location: .init(file: "Driver.swift", line: 63, column: 5, endLine: 66, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
+        handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
@@ -209,7 +259,7 @@ public struct Driver<M: Model> {
         _receiver._swiftTLAOutputs._said = []
         for _output in _said {
             SwiftTLA._observeTakenOutput(_output, of: _receiver._swiftTLAOutputs, from: "receiver",
-        handler: "publish", location: .init(file: "Driver.swift", line: 63, column: 5, endLine: 66, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
+        handler: "publish", location: .init(file: "Driver.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Driver.swift"))
             do {
                 try SwiftTLA._authoredStep(`publish`(_output))
             } catch {
@@ -302,7 +352,7 @@ public struct Driver<M: Model> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Driver", "26159c64c4ec8d66")
+        ("Driver", "7731a90e5ff64b47")
     }
 }
 
@@ -437,6 +487,80 @@ extension Driver.Publication: SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertibl
         hasher.combine(1)
         hasher.combine(p0)
         hasher.combine(p1)
+        }
+    }
+}
+
+extension Driver.PublicationPlan: SwiftTLA.TLAValueType {
+    static var defaultValue: Self {
+    .all
+    }
+    var tlaValue: SwiftTLA.TLAValue {
+        switch self {
+        case .all:
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("all"))]))
+    case .retained(let _payload0, let _payload1):
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("retained")), .init("dropping", _payload0.tlaValue), .init("count", _payload1.tlaValue)]))
+    case .discard:
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("discard"))]))
+        }
+    }
+    init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue, let rawTag = record.value(named: "tag"),
+              case .string(let tag) = rawTag else {
+        return nil
+    }
+        switch tag {
+        case "all":
+        guard record.fields.count == 1 else {
+            return nil
+        }
+        self = .all
+    case "retained":
+        guard record.fields.count == 3 else {
+        return nil
+    }
+        func decode<P0: SwiftTLA.TLAValueType, P1: SwiftTLA.TLAValueType>(_ make: (P0, P1) -> Self) -> Self? {
+            guard let raw0 = record.value(named: "dropping"), let payload0 = P0(formalValue: raw0), let raw1 = record.value(named: "count"), let payload1 = P1(formalValue: raw1) else {
+            return nil
+        }
+            return make(payload0, payload1)
+        }
+        guard let value = decode(Self.retained(dropping:count:)) else {
+        return nil
+    }
+        self = value
+    case "discard":
+        guard record.fields.count == 1 else {
+            return nil
+        }
+        self = .discard
+        default:
+        return nil
+        }
+    }
+    static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+    switch (lhs, rhs) {
+    case (.all, .all):
+        true
+    case (.retained(let l0, let l1), .retained(let r0, let r1)):
+        l0 == r0 && l1 == r1
+    case (.discard, .discard):
+        true
+    default:
+        false
+    }
+    }
+    func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        switch self {
+        case .all:
+        hasher.combine(0)
+    case .retained(let p0, let p1):
+        hasher.combine(1)
+        hasher.combine(p0)
+        hasher.combine(p1)
+    case .discard:
+        hasher.combine(2)
         }
     }
 }
