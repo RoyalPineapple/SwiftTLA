@@ -1804,7 +1804,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// might have been removed while the request was waiting to be served.
     func answer(_ models: SystemModels, front: TransitionEffectObservation) throws -> SystemBoxStep {
         guard carried == nil, let address = front.address, let call = front.lease,
-              call.address.endpoint == endpoint, front.baseName == "_return_" + address.operation
+              try call.address.endpoint == endpoint, front.baseName == "_return_" + address.operation
         else { throw SystemMachineError.memberMismatch }
         var step: SystemBoxStep
         var leases = models.leases
