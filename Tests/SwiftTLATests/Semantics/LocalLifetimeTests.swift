@@ -7,6 +7,40 @@ struct LocalLifetimeTests {
         LeasePool.caller(path: [7, 1], key: key, lifetime: lifetime, process: process, site: site)
     }
 
+    @Test func oneOutstandingCallPerLiveProcessAcrossAliases() throws {
+        func route(_ role: String = "buyer", copy: Int = 1, process: String = "run",
+                   family: Int = 0, service: String = "inventory") -> LinkedReturnAddress {
+            .init(hops: [.init(role: role, requirement: "stock", copy: copy)],
+                  family: .int(family), process: process, site: 1, service: service, operation: "reserve", retired: false)
+        }
+        let current = route()
+        let otherFamily = route(family: 1)
+        let otherProcess = route(process: "refill")
+        let independent = [route(copy: 2), route("seller")]
+        var leases = LinkedLeases()
+        let calls = try ([current, otherFamily, otherProcess] + independent).map {
+            try leases.reserve($0, on: 2, through: [1], capacity: 6)
+        }
+        for endpoint in [2, 3] {
+            #expect(throws: SystemMachineError.memberMismatch) {
+                try leases.reserve(route(service: "alias"), on: endpoint, through: [1], capacity: 6)
+            }
+        }
+        leases.retire(current.hops)
+        #expect(calls.map(leases.disposition) == [.retire, .retire, .retire, .resume, .resume])
+        let replacement = try leases.reserve(current, on: 2, through: [1], capacity: 6)
+        #expect(!calls.contains(replacement))
+        var stale = try _linkedResult(false, operation: current.operation)
+        stale.address = current
+        stale.lease = calls[0]
+        try leases.complete(stale, on: 2)
+        try leases.consume(calls[0], at: current)
+        #expect(leases.disposition(replacement) == .resume)
+        #expect(throws: SystemMachineError.memberMismatch) {
+            try leases.reserve(current, on: 2, through: [1], capacity: 6)
+        }
+    }
+
     @Test func aliasesShareOnePoolButDistinctEndpointsCanUseTheSameTicket() throws {
         let first = caller(7)
         let second = caller(7, site: 2)

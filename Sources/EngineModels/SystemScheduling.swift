@@ -89,12 +89,6 @@ struct SystemScheduling {
             ? (retired ? .retire : .resume) : .invalid
     }
 
-    /// A sequential call slot may issue another request only after its old live address is gone.
-    /// The caller supplies one collision comparison for each queued or waiting address.
-    static func admitsCaller(collisions: [Bool]) -> Bool {
-        !collisions.contains(true)
-    }
-
     /// What the last pick did.
     enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, processTurn }
 
