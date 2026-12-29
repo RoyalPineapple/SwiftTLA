@@ -402,7 +402,7 @@ struct ExploredGraph {
 }
 
 /// A system of linked models: a step runs only when every link it can use has room for the most it can send, counted
-/// as a plain sum (an empty queue always takes a step's messages, which the check reports as an overfill).
+/// against the state before delivery.
 struct ExploredSystem {
     let members: [ExploredMember]
     /// For each mailbox: its capacity and the member that takes from it.
@@ -436,8 +436,8 @@ struct ExploredSystem {
                       _ take: () -> (AnyHashable, ExploredMember.Sent)?) -> ExploredState? {
         let links = members[member].links
         for (link, box) in links.enumerated() where most[link] > 0 {
-            let queued = state.queues[box].count - (box == popping ? 1 : 0)
-            guard queued == 0 || queued + most[link] <= mailboxes[box].capacity else { return nil }
+            let queued = state.queues[box].count
+            guard queued + most[link] <= mailboxes[box].capacity else { return nil }
         }
         guard let (value, sent) = take() else { return nil }
         var next = state

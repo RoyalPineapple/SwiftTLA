@@ -1,6 +1,6 @@
 // The checker's view of a system of linked models: one state is every model's value and every mailbox's messages. It
 // runs the same in-place steps as the actors (`_LinkedModel._take` and `_apply`), on copies (only the checker copies
-// a state), and asks the same rule for room (`linkAdmits`, which is `AdmissionRules.admitsBatch`). It decides
+// a state), and asks the same rule for room (`AdmissionRules.hasRoom`). It decides
 // nothing of its own: which steps exist and where their messages go is the holder's wiring, which the macro writes.
 
 /// One mailbox of a composition: a linked member's inbox (what others send it) or outbox (its outputs and its answers
@@ -340,8 +340,8 @@ struct LinkedComposition {
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
             for turn in member(number).turns(state.values[number]) {
-                guard roomy(state, member: number, sends: turn.sends, popping: nil) else {
-                    if asksUncountableRoom(state, member: number, sends: turn.sends) {
+                guard roomy(state, member: number, sends: turn.sends) else {
+                    if asksUncountableRoom(member: number, sends: turn.sends) {
                         uncountable.append(label(path(of: number), turn.name))
                     }
                     continue
@@ -363,8 +363,8 @@ struct LinkedComposition {
         }
         let top = members[0]
         for input in inputs where !busy.contains(0) {
-            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil) else {
-                if asksUncountableRoom(state, member: 0, sends: top.sendsOfInput(input)) {
+            guard roomy(state, member: 0, sends: top.sendsOfInput(input)) else {
+                if asksUncountableRoom(member: 0, sends: top.sendsOfInput(input)) {
                     uncountable.append(top.inputName(input))
                 }
                 continue
@@ -391,8 +391,8 @@ struct LinkedComposition {
                 continue
             }
             let receiver = member(front.receiver)
-            guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box) else {
-                if asksUncountableRoom(state, member: front.receiver, sends: receiver.sendsOfInput(front.input)) {
+            guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input)) else {
+                if asksUncountableRoom(member: front.receiver, sends: receiver.sendsOfInput(front.input)) {
                     uncountable.append(label(path(of: front.receiver), "receive"))
                 }
                 continue
@@ -418,10 +418,8 @@ struct LinkedComposition {
         }
     }
 
-    /// Whether the step, which found no room, could put on a mailbox more than SwiftTLA can count
-    /// (`LinkSlots.uncountable`): it would wait forever. An empty mailbox takes any batch, and a port that leaves the
-    /// system (the top's outputs) is never asked for room.
-    private func asksUncountableRoom(_ state: LinkedState, member: Int, sends: LinkSlots) -> Bool {
+    /// Unknown demand is not admissible even for an empty mailbox.
+    private func asksUncountableRoom(member: Int, sends: LinkSlots) -> Bool {
         if sends.counted { return false }
         for (port, lead) in self.member(member).ports.enumerated() where sends[port] >= LinkSlots.uncountable {
             if case .box = lead { return true }
@@ -429,16 +427,16 @@ struct LinkedComposition {
         return false
     }
 
-    /// Room first: each link the step can use takes the most it can send, by the runtime's rule, link by link, with
-    /// what earlier links of the same step reserved in a mailbox counted as queued (as `Mailbox.reserve` counts it).
-    private func roomy(_ state: LinkedState, member: Int, sends: LinkSlots, popping: Int?) -> Bool {
+    /// Each alias reserves its share of the same pre-state space.
+    private func roomy(_ state: LinkedState, member: Int, sends: LinkSlots) -> Bool {
         if sends.sendsNothing { return true }
         var reserved: [Int: Int] = [:]
         for (port, lead) in self.member(member).ports.enumerated() where sends[port] > 0 {
             // A send to a copy waits for room in the inbox of the copy it names, once the step has named it (`after`).
             guard case .box(let box) = lead else { continue }
-            let before = state.queues[box].count - (box == popping ? 1 : 0) + reserved[box, default: 0]
-            guard linkAdmits(before: before, after: before + sends[port], capacity: capacity(of: box)) else { return false }
+            guard sends[port] < LinkSlots.uncountable,
+                  AdmissionRules.hasRoom(queued: state.queues[box].count, adding: sends[port],
+                                         reserved: reserved[box, default: 0], capacity: capacity(of: box)) else { return false }
             reserved[box, default: 0] += sends[port]
         }
         return true
@@ -495,7 +493,7 @@ struct LinkedComposition {
         }
         for (inbox, sent) in toCopies {
             let before = next.queues[inbox].count - sent
-            guard linkAdmits(before: before, after: before + sent, capacity: capacity(of: inbox)) else { return nil }
+            guard AdmissionRules.hasRoom(queued: before, adding: sent, reserved: 0, capacity: capacity(of: inbox)) else { return nil }
         }
         return next
     }

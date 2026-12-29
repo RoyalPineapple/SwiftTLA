@@ -433,7 +433,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let count = demand[port]
             let occupied = snapshot.queues[index].count
             guard count < LinkSlots.uncountable,
-                  AdmissionRules.admitsBatch(before: occupied, after: occupied + count, capacity: wire.capacity) else {
+                  AdmissionRules.hasRoom(queued: occupied, adding: count, reserved: 0, capacity: wire.capacity) else {
                 RefusalReasons.note("A wire this step can send on is full")
                 return false
             }
@@ -506,12 +506,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let wires = Self.wires(for: members)
         let before = aligned(queues, to: wires)
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
-        // While room is `ignored` the question is only whether the receiver takes the message: the gate refuses a step
-        // that needs more than a link holds, so what it would send there is no refusal.
-        guard SystemRoom.ignored || SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
-                                                            capacities: wires.map(\.capacity)) else {
-            RefusalReasons.note("A wire this step sends on is full")
-            return nil
+        guard SystemRoom.ignored || SystemScheduling.withinCapacity(routed.queues.map(\.count),
+                                                                     capacities: wires.map(\.capacity)) else {
+            throw SystemMachineError.exceededQueueBound
         }
         let owner = try Spec.updatedOwner(settled.owner ?? snapshot.owner, members, snapshot.configuration)
         return (Self(members: members, queues: routed.queues, configuration: snapshot.configuration, owner: owner), routed.outputs)

@@ -6,7 +6,7 @@ import Synchronization
 
 // The two primitives the link runtime is built on: a lock around a mailbox's state, and a counter an actor is woken
 // by. `Mutex` and `Atomic` need macOS 15, and the library supports macOS 14, so on Apple platforms both are an
-// unfair lock (as `Locked` is). Neither decides anything: the decisions are `AdmissionRules.admitsBatch` and
+// unfair lock (as `Locked` is). Neither decides anything: the decisions are `AdmissionRules.hasRoom` and
 // `SystemScheduling`'s order and budget rules.
 
 /// A value one thread at a time reads and writes. Unlike `Locked`, the body need not be `@Sendable`: a mailbox step

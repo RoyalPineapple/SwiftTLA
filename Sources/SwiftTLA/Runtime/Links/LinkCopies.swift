@@ -125,7 +125,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
                     let before = live.puts[id]?.before ?? waiting
                     let sent = (live.puts[id]?.sent ?? 0) + 1
                     live.puts[id] = (before, sent)
-                    return linkAdmits(before: before, after: before + sent, capacity: capacity)
+                    return AdmissionRules.hasRoom(queued: before, adding: sent, reserved: 0, capacity: capacity)
                 }
                 guard admits else { return .noRoom }
                 copy.inbox.commit(input, into: &woken)

@@ -150,15 +150,15 @@ struct SystemSchedulingModelTests {
         }
     }
 
-    @Test("A step that sends more than the capacity on an empty queue overfills it, and the claim reports it")
-    func overfillingAnEmptyQueueIsReported() throws {
-        let report = try Machine.makeMachine(configuration: Self.twoWires(capacities: [1, 1]))
-            .checkReport(properties: [.queueWithinCapacity], checkDeadlock: false, maximumStates: 200_000)
-        guard case .counterexample = report.outcome else {
-            Issue.record("no queue held more than its capacity:\n\(report)")
-            return
-        }
-        #expect(report.description.contains("queueWithinCapacity"))
+    @Test("An empty capacity-one wire refuses a pair before either send")
+    func oversizedBatchWaits() throws {
+        var machine = try Machine.makeMachine(configuration: Self.twoWires(capacities: [1, 1]))
+        let initial = machine.snapshot
+        #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
+        #expect(machine.snapshot == initial)
+        try machine.send(.input(box: 1, first: 1, second: 2))
+        #expect(machine.state.queueIDs == [[0], [0]])
+        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1).isEmpty)
     }
 
     @Test("A step that would overfill a queue holding a message is not a step")
@@ -177,14 +177,14 @@ struct SystemSchedulingModelTests {
         #expect(machine.state.sent == [2, 0])
     }
 
-    @Test("FIFO preserves both IDs even on an overfilled capacity-one wire, then rejects reordered or wrong removal evidence")
+    @Test("FIFO preserves both IDs on an exactly full wire, then rejects reordered or wrong removal evidence")
     func fifoSequenceWitness() throws {
-        let configuration = Self.twoWires(capacities: [1, 1], processes: 1)
+        let configuration = Self.twoWires(capacities: [2, 1], processes: 1)
         var machine = try Machine.makeMachine(configuration: configuration)
         try machine.send(.input(box: 1, first: 1, second: 1))
         #expect(machine.state.queueIDs == [[0, 1], []])
         #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
-        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1) == [.queueWithinCapacity])
+        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1).isEmpty)
 
         // The counters and length alone are unchanged by this mutation. The queue-order claim must detect it.
         var reordered = machine.state
@@ -306,7 +306,7 @@ struct SystemSchedulingModelTests {
         }
     }
 
-    @Test("A step is refused exactly when a queue that held a message gets more than its own wire's capacity")
+    @Test("Each wire reserves its complete batch against its own capacity")
     func admissionIsTheRule() {
         // Wire 1 holds one message, wire 2 three: each queue is held to its own wire's capacity.
         let capacities = [1, 3]
@@ -314,11 +314,13 @@ struct SystemSchedulingModelTests {
             for before in 0...4 {
                 for added in 0...4 {
                     let after = before + added
-                    let refused = before > 0 && added > 0 && after > capacities[wire]
+                    let refused = after > capacities[wire]
                     var lengthBefore = [0, 0], lengthAfter = [0, 0]
                     lengthBefore[wire] = before
                     lengthAfter[wire] = after
-                    #expect(SystemScheduling.admits(before: lengthBefore, after: lengthAfter, capacities: capacities)
+                    var batch = [0, 0]
+                    batch[wire] = added
+                    #expect(SystemScheduling.admits(length: lengthBefore, adding: batch, capacities: capacities)
                         == !refused)
                     #expect(SystemScheduling.withinCapacity(lengthAfter, capacities: capacities)
                         == (after <= capacities[wire]))

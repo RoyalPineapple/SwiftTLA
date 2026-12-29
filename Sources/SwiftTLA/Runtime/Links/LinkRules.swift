@@ -2,11 +2,6 @@
 // specialized for each model, so it may only call what the library exports for inlining; these are the doors it
 // calls through. Each is a plain call of the engine model's generated rule, and decides nothing itself.
 
-/// Whether a link takes a step's messages: `AdmissionRules.admitsBatch`, the rule the check and the export use.
-@usableFromInline func linkAdmits(before: Int, after: Int, capacity: Int) -> Bool {
-    AdmissionRules.admitsBatch(before: before, after: after, capacity: capacity)
-}
-
 /// Every step of an actor in the order it tries them: round robin from the one after the step that ran last, or, for
 /// `@Fair(.strong)`, the one that ran longest ago first (`SystemScheduling.tryingOrder`).
 @usableFromInline func linkTryingOrder(_ order: [Int], oldestFirst: Bool) -> [Int] {

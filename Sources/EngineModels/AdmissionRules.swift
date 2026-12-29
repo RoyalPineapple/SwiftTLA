@@ -20,8 +20,9 @@ package enum AdmissionRules {
         sameRole && sameCopy
     }
 
-    /// An overfill starting from empty is observable by NoQueueOverfill.
-    package static func admitsBatch(before: Int, after: Int, capacity: Int) -> Bool {
-        after <= before || before == 0 || after <= capacity
+    /// Reserve the whole publication against the source, without counting a future removal.
+    package static func hasRoom(queued: Int, adding: Int, reserved: Int, capacity: Int) -> Bool {
+        queued >= 0 && queued <= capacity && reserved >= 0 && reserved <= capacity - queued
+            && adding >= 0 && adding <= capacity - queued - reserved
     }
 }

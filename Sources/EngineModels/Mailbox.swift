@@ -15,13 +15,13 @@ public struct Mailbox<Element: Sendable> {
     /// Count all writes to this destination, including any addressed reply.
     /// A removal planned for later in the turn supplies no space here.
     public func hasRoom(for count: Int) -> Bool {
-        count >= 0 && pending.count <= capacity && count <= capacity - pending.count
+        admits(count, reserving: 0)
     }
 
     /// Replies or other in-flight publications already holding slots compete
     /// with this turn even when the queue is empty.
     public func admits(_ count: Int, reserving slots: Int) -> Bool {
-        slots >= 0 && hasRoom(for: slots) && count >= 0 && count <= capacity - pending.count - slots
+        AdmissionRules.hasRoom(queued: pending.count, adding: count, reserved: slots, capacity: capacity)
     }
 
     @Action public mutating func current() throws(Refusal) -> Element {

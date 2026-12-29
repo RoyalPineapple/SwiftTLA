@@ -28,7 +28,7 @@ import SwiftTLAMacros
 ///
 /// `delivery(queued:accepted:)` waits if the queue is empty. If a message waits and the receiver accepts it, the step delivers the first message. A receiver that refuses the message at the front is a defect of the model: the message would wait for good and hold back every message behind it. The system's built-in claim `NoUnacceptedMessage` fails there, through the generated `isUnaccepted(queued:accepted:)`. A step held back by the capacity rule is not a refusal: it waits until the queue it sends on has room.
 ///
-/// `admits(before:after:capacities:)` checks the queue lengths before and after a proposed step. Every wire has a capacity, which defaults to 1. A step is refused if it increases the length of a nonempty queue and the resulting length exceeds capacity. An update to an empty queue is admitted even when it fills the queue past capacity. The built-in claim `NoQueueOverfill` then reports this condition through `withinCapacity(_:capacities:)`. For example, an empty capacity-one wire can receive two messages from the same input. A later step that increases the length of that nonempty, overfilled wire is refused. A step that leaves the length unchanged or reduces it is admitted by this rule. This rule applies equally to outside inputs, replies made by receivers, and process turns.
+/// Reserve all sends against the pre-state. An input or delivery cannot borrow space from its own pop.
 ///
 /// ## Queue order
 ///
@@ -36,7 +36,7 @@ import SwiftTLAMacros
 ///
 /// The finite model records a row of message IDs in `queueIDs` for every wire, ordered oldest to newest. Each wire has its own sequence numbers which wrap modulo its capacity plus one. `sent` is the next sequence ID to assign. `removed` is the ID of the oldest queued message. A send appends the next ID, and a delivery removes the front ID, advancing the corresponding counter. `lastRemoved` records the ID selected by the last removing pick and uses -1 when that pick removed nothing.
 ///
-/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. Even a capacity-one wire can hold two distinguishable IDs, 0 and 1, when a single input overfills it. `queueWithinCapacity` reports that overfill separately. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptance` checks when a removal may occur.
+/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptance` checks when a removal may occur.
 ///
 /// ## Stopping and idleness
 ///
@@ -202,11 +202,10 @@ struct SystemScheduling {
         queued > 0 && accepted ? Delivery.deliver : Delivery.wait
     }
 
-    /// Whether a step that leaves the queue lengths `after`, from `before`, is a step. A queue that held a message
-    /// before the step may not hold more than its wire's capacity after it.
-    static func admits(before: [Int], after: [Int], capacities: [Int]) -> Bool {
-        (0..<before.count).allSatisfy { wire in
-            AdmissionRules.admitsBatch(before: before[wire], after: after[wire], capacity: capacities[wire])
+    /// Every physical destination must have room before any part of the batch is published.
+    static func admits(length: [Int], adding: [Int], capacities: [Int]) -> Bool {
+        (0..<length.count).allSatisfy { wire in
+            AdmissionRules.hasRoom(queued: length[wire], adding: adding[wire], reserved: 0, capacity: capacities[wire])
         }
     }
 
@@ -319,16 +318,15 @@ struct SystemScheduling {
     }
 
     /// Whether the delivery on `wire` is a step: the receiver takes the front message and the reply on wire `reply`
-    /// (zero: none) is admitted after the front message left.
+    /// (zero: none) fits before removing the head.
     static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, capacities: [Int]) -> Bool {
-        let rest = minus(length, one(on: wire, wires: length.count))
-        return delivery(queued: length[wire - 1], accepted: accepted) == Delivery.deliver
-            && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacities: capacities)
+        delivery(queued: length[wire - 1], accepted: accepted) == Delivery.deliver
+            && processRuns(length: length, reply: reply, capacities: capacities)
     }
 
     /// Whether a process step that can run is a step: the message it sends on wire `reply` (zero: none) is admitted.
     static func processRuns(length: [Int], reply: Int, capacities: [Int]) -> Bool {
-        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacities: capacities)
+        admits(length: length, adding: one(on: reply, wires: length.count), capacities: capacities)
     }
 
     /// The inside steps that are enabled, in order of number. `replies` holds the wire each inside step sends on.
@@ -367,7 +365,7 @@ struct SystemScheduling {
         try #when(first == 0 || senders[first - 1] == box)
         try #when(second == 0 || senders[second - 1] == box)
         let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try #when(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
+        try #when(Self.admits(length: length, adding: added, capacities: capacities))
         queueIDs = (0..<senders.count).map { wire in queueAfter(wire: wire, taking: 0, adding: added[wire]) }
         length = Self.plus(length, added)
         sent = Self.counted(sent, added, capacities: capacities)
@@ -439,7 +437,7 @@ struct SystemScheduling {
         queueIDs = (0..<wires).map { wire in queueAfter(wire: wire, taking: taken[wire], adding: added[wire]) }
         let remaining = Self.minus(length, taken)
         let after = Self.plus(remaining, added)
-        ranAdmitted = Self.admits(before: remaining, after: after, capacities: capacities)
+        ranAdmitted = Self.admits(length: length, adding: added, capacities: capacities)
         length = after
         sent = Self.counted(sent, added, capacities: capacities)
         removed = Self.counted(removed, taken, capacities: capacities)
@@ -534,14 +532,12 @@ struct SystemScheduling {
         !Self.isIdle(length: length, enabled: enabledNow, membersIdle: true) || nextStep == 0
     }
 
-    // Holds while no single step sends more than a wire's capacity on it; an outside input here sends two.
     @Invariant var queueWithinCapacity: Bool {
         Self.withinCapacity(length, capacities: capacities)
     }
 
     // The queued messages are precisely the sequence IDs between the removed and sent counters, in order. A
-    // delivery removes the preceding ID, not any other element of that queue. Modulo capacity plus one
-    // distinguishes all queued IDs even when a capacity-one wire receives two messages in the same input.
+    // delivery removes the preceding ID. Modulo capacity plus one distinguishes all queued IDs.
     @Invariant var firstInFirstOut: Bool {
         let queuesInOrder = queueIDs.count == senders.count && (0..<senders.count).allSatisfy { wire in
             let modulus = capacities[wire] + 1

@@ -14,13 +14,13 @@ struct CallRouting {
     private(set) var replaced = false
 
     @Action mutating func askFirst() throws {
-        try #when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try #when(AdmissionRules.hasRoom(queued: inbox.count, adding: 1, reserved: 0, capacity: 2))
         try first.begin(at: 1)
         inbox.append(1)
     }
 
     @Action mutating func askSecond() throws {
-        try #when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try #when(AdmissionRules.hasRoom(queued: inbox.count, adding: 1, reserved: 0, capacity: 2))
         try second.begin(at: 2)
         inbox.append(2)
     }
@@ -28,7 +28,7 @@ struct CallRouting {
     @Action mutating func serve() throws {
         try #when(!inbox.isEmpty)
         let depth = reply == 0 ? 0 : 1
-        try #when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1))
+        try #when(AdmissionRules.hasRoom(queued: depth, adding: 1, reserved: 0, capacity: 1))
         let caller = inbox[0]
         if winner == 0 { winner = caller }
         reply = caller

@@ -684,6 +684,8 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
 }
 
 public enum SystemMachineError: Error, Equatable, Sendable {
+    /// A step published more messages than its checked reservation permits.
+    case exceededQueueBound
     /// A member's state is not of the member's model. A system always stores each member's own machine.
     case memberMismatch
     /// No complete value exists on which to ask this authored fixed getter.

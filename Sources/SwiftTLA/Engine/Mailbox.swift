@@ -24,13 +24,13 @@ public struct Mailbox<Element: Sendable> {
     /// Count all writes to this destination, including any addressed reply.
     /// A removal planned for later in the turn supplies no space here.
     public func hasRoom(for count: Int) -> Bool {
-        count >= 0 && pending.count <= capacity && count <= capacity - pending.count
+        admits(count, reserving: 0)
     }
 
     /// Replies or other in-flight publications already holding slots compete
     /// with this turn even when the queue is empty.
     public func admits(_ count: Int, reserving slots: Int) -> Bool {
-        slots >= 0 && hasRoom(for: slots) && count >= 0 && count <= capacity - pending.count - slots
+        AdmissionRules.hasRoom(queued: pending.count, adding: count, reserved: slots, capacity: capacity)
     }
 
     public mutating func current() throws(Refusal) -> Element {
@@ -135,18 +135,18 @@ public struct Mailbox<Element: Sendable> {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Mailbox.swift:Mailbox:69c56c9866942f7a")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Mailbox.swift:Mailbox:3ae5bd59612543ae")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Mailbox.swift:Mailbox:69c56c9866942f7a"]
+        return records["Mailbox.swift:Mailbox:3ae5bd59612543ae"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Mailbox", "69c56c9866942f7a")
+        ("Mailbox", "3ae5bd59612543ae")
     }
 }
 

@@ -4158,7 +4158,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("9c5d8013447b87cd20378f84301318d45cf8f8569b5411e0e6217324bbd0712b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("f694c16ab019e6acddc6612ab113c0fef35bf6d130818906c380f6c2748dead3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     @_documentation(visibility: internal)

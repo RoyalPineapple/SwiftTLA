@@ -63,7 +63,7 @@ struct RoomFirstGateTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "Door" })
         let tla = try model.exported().tla
-        #expect(tla.contains("Len(chime_inbox) = 0 \\/ Len(chime_inbox) + 2 <= 2"), "\(tla)")
+        #expect(tla.contains("Len(chime_inbox) <= 0"), "\(tla)")
         #expect(result.warnings.isEmpty, "\(result.warnings)")
     }
 
@@ -80,7 +80,7 @@ struct RoomFirstGateTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "Door" })
         let tla = try model.exported().tla
-        #expect(tla.contains("Len(chime_inbox) = 0 \\/ Len(chime_inbox) + 2 <= 2"), "\(tla)")
+        #expect(tla.contains("Len(chime_inbox) <= 0"), "\(tla)")
     }
 
     /// A loop in a step is outside the subset, with or without a send in it, so no send in a loop goes uncounted. A
@@ -128,12 +128,12 @@ struct RoomFirstGateTests {
         let result = Gate.check(source: source, file: "Ringer.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let tla = try #require(result.models.first { $0.name.swift == "Ringer" }).exported().tla
-        #expect(tla.contains("Len(chime_inbox) = 0 \\/ Len(chime_inbox) + 1 <= 1"), "\(tla)")
+        #expect(tla.contains("Len(chime_inbox) <= 0"), "\(tla)")
         #expect(!tla.contains("+ 2 <="), "\(tla)")
         #expect(result.warnings.isEmpty, "\(result.warnings)")
     }
 
-    /// More sends than the link holds: the step runs only when the queue is empty, and then overfills it.
+    /// An impossible reservation is visible at its source, before running a check.
     @Test func moreSendsThanTheLinkHoldsIsAWarning() throws {
         let source = Self.door(capacity: 1, press: """
                     try $chime.send(.hear)
@@ -146,7 +146,7 @@ struct RoomFirstGateTests {
         #expect(result.warnings.count == 1)
         #expect(warning.severity == .warning)
         #expect(warning.message == "`press` can add 2 messages to `$chime.inbox`, which holds 1: "
-            + "it runs only when `$chime.inbox` is empty, and then overfills it.")
+            + "the batch never fits, even when empty.")
         #expect(Self.line(of: warning, in: source).contains("func press()"))
         #expect(warning.description.contains(": warning: "))
     }

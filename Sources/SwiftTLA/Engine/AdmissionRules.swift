@@ -18,12 +18,13 @@ package enum AdmissionRules {
         sameRole && sameCopy
     }
 
-    /// An overfill starting from empty is observable by NoQueueOverfill.
-    package static func admitsBatch(before: Int, after: Int, capacity: Int) -> Bool {
-        after <= before || before == 0 || after <= capacity
+    /// Reserve the whole publication against the source, without counting a future removal.
+    package static func hasRoom(queued: Int, adding: Int, reserved: Int, capacity: Int) -> Bool {
+        queued >= 0 && queued <= capacity && reserved >= 0 && reserved <= capacity - queued
+            && adding >= 0 && adding <= capacity - queued - reserved
     }
 
-    private static let _tlaSource: Swift.String = "enum AdmissionRules {\n    package static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool {\n        excluded || collision\n    }\n    package static func violation(failed: Bool, stopping: Bool) -> Bool {\n        failed && stopping\n    }\n    package static func goal(reached: Bool, stopping: Bool) -> Bool {\n        reached && stopping\n    }\n    package static func acceptsReply(operationMatches: Bool, recipientMatches: Bool) -> Bool {\n        operationMatches && recipientMatches\n    }\n    package static func collides(retired: Bool, sameCaller: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {\n        !retired && sameCaller && sameProcess && sameFamily\n    }\n    package static func retiresCaller(sameRole: Bool, sameCopy: Bool) -> Bool {\n        sameRole && sameCopy\n    }\n    package static func admitsBatch(before: Int, after: Int, capacity: Int) -> Bool {\n        after <= before || before == 0 || after <= capacity\n    }\n}"
+    private static let _tlaSource: Swift.String = "enum AdmissionRules {\n    package static func temporalProbeRequired(excluded: Bool, collision: Bool) -> Bool {\n        excluded || collision\n    }\n    package static func violation(failed: Bool, stopping: Bool) -> Bool {\n        failed && stopping\n    }\n    package static func goal(reached: Bool, stopping: Bool) -> Bool {\n        reached && stopping\n    }\n    package static func acceptsReply(operationMatches: Bool, recipientMatches: Bool) -> Bool {\n        operationMatches && recipientMatches\n    }\n    package static func collides(retired: Bool, sameCaller: Bool, sameProcess: Bool, sameFamily: Bool) -> Bool {\n        !retired && sameCaller && sameProcess && sameFamily\n    }\n    package static func retiresCaller(sameRole: Bool, sameCopy: Bool) -> Bool {\n        sameRole && sameCopy\n    }\n    package static func hasRoom(queued: Int, adding: Int, reserved: Int, capacity: Int) -> Bool {\n        queued >= 0 && queued <= capacity && reserved >= 0 && reserved <= capacity - queued && adding >= 0 && adding <= capacity - queued - reserved\n    }\n}"
 
     @_disfavoredOverload
     package static func temporalProbeRequired(excluded: some SwiftTLA.TypedExpression<Bool>, collision: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
@@ -56,8 +57,8 @@ package enum AdmissionRules {
     }
 
     @_disfavoredOverload
-    package static func admitsBatch(before: some SwiftTLA.TypedExpression<Int>, after: some SwiftTLA.TypedExpression<Int>, capacity: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("AdmissionRules!admitsBatch", arity: 3), [.value(before.stateExpr), .value(after.stateExpr), .value(capacity.stateExpr)]))
+    package static func hasRoom(queued: some SwiftTLA.TypedExpression<Int>, adding: some SwiftTLA.TypedExpression<Int>, reserved: some SwiftTLA.TypedExpression<Int>, capacity: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Bool> {
+        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("AdmissionRules!hasRoom", arity: 4), [.value(queued.stateExpr), .value(adding.stateExpr), .value(reserved.stateExpr), .value(capacity.stateExpr)]))
     }
 }
 

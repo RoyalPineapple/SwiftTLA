@@ -115,7 +115,7 @@ struct OperationEffectsTests {
         let door = try #require(result.models.first { $0.name.swift == "Door" })
         let tla = try door.exported().tla
         for (port, cost) in [("first", 2), ("second", 1)] {
-            let rule = "Len(\(port)_inbox) = 0 \\/ Len(\(port)_inbox) + \(cost) <= 3"
+            let rule = "Len(\(port)_inbox) <= \(3 - cost)"
             #expect(tla.components(separatedBy: rule).count == 3)
         }
         for name in ["ring", "warn"] {
@@ -162,6 +162,6 @@ struct OperationEffectsTests {
         #expect(effects.operations["ring"]?.links == ["sink": 2])
         let hall = try #require(result.models.first { $0.name.swift == "Hall" })
         let tla = try hall.exported().tla
-        #expect(tla.contains("Len(sink_inbox) = 0 \\/ Len(sink_inbox) + 2 <= 3"))
+        #expect(tla.contains("Len(sink_inbox) <= 1"))
     }
 }

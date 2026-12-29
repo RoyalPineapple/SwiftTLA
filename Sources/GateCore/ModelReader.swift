@@ -1908,9 +1908,6 @@ struct ModelReader {
         func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
             do { return try make() } catch { throw Refusal(message: "The reader built a malformed queue step: \(error.description).", span: at) }
         }
-        // A step that adds to a queue that already holds messages may not leave more than its
-        // room: SystemScheduling's admission rule. A step that fills an empty queue past its room
-        // is a step, and `NoQueueOverfill` reports it.
         // Every queue in this model's state, its own and its members', at any depth: the field it
         // is in, the path through records to it, and its room.
         // `link` names the model a queue is a mailbox of, as the holder's code names it; an outbox, which only its
@@ -1980,52 +1977,29 @@ struct ModelReader {
                     }
                     return value
                 }
-                // Only ids still present can have waiting messages. A newly inserted id had no messages.
-                func checkRoom(_ list: Expr, previous: Expr?, capacity: Int) throws(Refusal) -> Expr {
-                    func check(_ list: Expr, _ old: Expr?) throws(Expr.Malformed) -> Expr {
-                        let now = try Expr.apply(.arrayCount, [list], at: at)
-                        let fits = try Expr.apply(.intLessOrEqual, [now, .int(capacity, at: at)], at: at)
-                        guard let old else { return fits }
-                        let was = try Expr.apply(.arrayCount, [old], at: at)
-                        return try .apply(.or, [try .apply(.equal, [was, .int(0, at: at)], at: at),
-                            try .apply(.or, [try .apply(.intLessOrEqual, [now, was], at: at), fits], at: at)], at: at)
+                // Admission subtracts the complete bound from capacity. The invariant
+                // uses the same predicate on the settled queue with no outstanding sends.
+                func fits(_ list: Expr, capacity: Int) throws(Refusal) -> Expr {
+                    func bound(_ queue: Expr) throws(Expr.Malformed) -> Expr {
+                        let count = try Expr.apply(.arrayCount, [queue], at: at)
+                        return try .apply(.intLessOrEqual, [count, .int(capacity, at: at)], at: at)
                     }
-                    guard case .dictionary(let key, .array(let message)) = list.type else {
-                        return try built(at) { () throws(Expr.Malformed) in try check(list, previous) }
+                    guard case .dictionary(let key, _) = list.type else {
+                        return try built(at) { () throws(Expr.Malformed) in try bound(list) }
                     }
                     let id = scope.block { $0.bind("recipient", key, at: at) }
                     return try built(at) { () throws(Expr.Malformed) -> Expr in
                         let address = Expr.local(id, key, at: at)
                         let keys = try Expr.apply(.dictKeys, [list], at: at)
-                        let old: Expr?
-                        if let previous {
-                            old = try .apply(.dictValueOrDefault, [previous, address, .arrayLiteral([], of: message, at: at)], at: at)
-                        } else { old = nil }
-                        let condition = try check(.apply(.dictValue, [list, address], at: at), old)
-                        return try .quantified(.allSatisfy, id, over: keys, body: condition, at: at)
-                    }
-                }
-                // A step waits until every queue it may add to has room for the most it can add (Alex, 23 Dec
-                // 2026): the running actors reserve that room before the step runs, so the check counts the same.
-                // The front a step takes from a queue leaves first. A queue of copies, keyed by id, still checks what
-                // the step actually added, until copies get the same rule.
-                func roomFirst(_ list: Expr, most: Int, taken: Int, capacity: Int) throws(Refusal) -> Expr {
-                    try built(at) { () throws(Expr.Malformed) -> Expr in
-                        let count = try Expr.apply(.arrayCount, [list], at: at)
-                        let queued = taken == 0 ? count : try Expr.apply(.intSubtract, [count, .int(taken, at: at)], at: at)
-                        let empty = try Expr.apply(.equal, [queued, .int(0, at: at)], at: at)
-                        let fits = try Expr.apply(.intLessOrEqual,
-                            [try .apply(.intAdd, [queued, .int(most, at: at)], at: at), .int(capacity, at: at)], at: at)
-                        return try .apply(.or, [empty, fits], at: at)
+                        let queue = try Expr.apply(.dictValue, [list, address], at: at)
+                        return try .quantified(.allSatisfy, id, over: keys, body: bound(queue), at: at)
                     }
                 }
                 admitted = try actions.indices.map { (index: Int) throws(Refusal) -> Model.Action in
                     let action = actions[index]
                     let changed = Stmt.assigned(in: action.body)
                     let most = messages[index]
-                    let taken = Stmt.takes(in: action.body)
                     var waits: [Stmt] = []
-                    var before: [Stmt] = []
                     var checks: [Stmt] = []
                     for (field, path, room, _) in rooms {
                         let destination = MessageDestination.queue(field, path: path)
@@ -2033,32 +2007,27 @@ struct ModelReader {
                         let list = try queue(field, path)
                         if case .array = list.type {
                             if let adding = most[destination], adding > 0 {
-                                let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
-                                waits.append(.when(check, at))
-                                // Only an empty queue takes more than its room, and `NoQueueOverfill` then fails.
+                                waits.append(.when(try fits(list, capacity: room - adding), at))
                                 if adding > room, path.isEmpty {
                                     let link = fields[field.index].name.swift
                                     warnings.append(Refusal(message: "`\(action.name.swift)` can add \(adding) messages to `\(link)`, "
-                                        + "which holds \(room): it runs only when `\(link)` is empty, and then overfills it.",
+                                        + "which holds \(room): the batch never fits, even when empty.",
                                         span: action.span))
                                 }
                             }
                             continue
                         }
-                        let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", list.type, at: at)
-                        before.append(.local(id, list, at))
-                        let previous = Expr.local(id, list.type, at: at)
-                        checks.append(.when(try checkRoom(list, previous: previous, capacity: room), at))
+                        checks.append(.when(try fits(list, capacity: room), at))
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: waits + before + action.body + checks, span: action.span,
+                        body: waits + action.body + checks, span: action.span,
                         fairnessProjection: action.fairnessProjection, result: action.result, isServiceReply: action.isServiceReply)
                 }
                 // The members' queues are held by their own carried claims.
                 var within: [Expr] = []
                 for (field, path, room, _) in rooms where path.isEmpty {
                     let list = try queue(field, path)
-                    within.append(try checkRoom(list, previous: nil, capacity: room))
+                    within.append(try fits(list, capacity: room))
                 }
                 if var all = within.first {
                     for next in within.dropFirst() {

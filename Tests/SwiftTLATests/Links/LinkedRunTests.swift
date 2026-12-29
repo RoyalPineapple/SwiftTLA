@@ -120,16 +120,16 @@ import Testing
         #expect(firstBox.messages.count == 1 && secondBox.messages.count == 1)
     }
 
-    /// A delivery that sends into its own mailbox has the room its own message leaves.
-    @Test func aDeliveryMaySendIntoItsOwnMailbox() async throws {
+    @Test(arguments: [1, 2])
+    func selfSendReservesBeforeTheDelivery(capacity: Int) async throws {
         let system = LinkSystem()
         let actor = LinkedActor(SelfLoop(), name: "self", system: system)
-        let box = LinkChannel<SelfLoop.Input>(capacity: 1, in: system)
+        let box = LinkChannel<SelfLoop.Input>(capacity: capacity, in: system)
         await actor.connect(inboxes: [LinkInbox(box)], ports: [LinkPort(box) { _ in .m }])
         actor.start()
         try await system.settle()
-        #expect(await actor.model.got == 3)
-        #expect(box.messages.isEmpty)
+        #expect(await actor.model.got == (capacity == 1 ? 0 : 3))
+        #expect(box.messages.count == (capacity == 1 ? 1 : 0))
     }
 
     /// Two actors that bounce a ball forever are stopped by the system-wide budget.

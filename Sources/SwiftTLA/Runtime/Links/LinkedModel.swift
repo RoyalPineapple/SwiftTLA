@@ -4,7 +4,7 @@
 /// before a step.
 ///
 /// The macro writes the conformance. Everything in it is static data from the gate, or a call of the author's own
-/// method in place: no decision lives here. The decisions are `AdmissionRules.admitsBatch` (is there room for a step)
+/// method in place: no decision lives here. The decisions are `AdmissionRules.hasRoom` (is there room for a step)
 /// and `SystemScheduling`'s order and budget rules (which step next, and when a run stops).
 ///
 /// What a step emits leaves it through one slot, `_said`, in the order the step emitted it: the model's outputs (to

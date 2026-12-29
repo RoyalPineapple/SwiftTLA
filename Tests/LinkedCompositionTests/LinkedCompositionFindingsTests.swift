@@ -1,7 +1,7 @@
 @testable import SwiftTLA
 import Testing
 
-/// The composer's two room rules and its findings, on small systems whose graphs are worked out by hand.
+/// Pre-state admission and its findings, on small systems whose graphs are worked out by hand.
 @Suite("The composer waits for room first and reports refused, overfilled and stuck mailboxes")
 struct LinkedCompositionFindingsTests {
     /// A top model that sends one message, then (or first) two, each once, to a sink of the given capacity.
@@ -42,21 +42,19 @@ struct LinkedCompositionFindingsTests {
         let afterOne = try #require(graph.edges.first { $0.step == "one" }?.to)
         #expect(graph.uncountable.contains { $0.state == afterOne && $0.step == "unknown" })
         #expect(graph.edges.contains { $0.from == afterOne && $0.step == "sink_receive" })
-        #expect(graph.edges.contains { $0.step == "unknown" && graph.starts.contains($0.from) })
+        #expect(!graph.edges.contains { $0.step == "unknown" })
+        #expect(graph.uncountable.contains { graph.starts.contains($0.state) })
         #expect(!graph.edges.contains { $0.from == afterOne && $0.step == "unknown" })
     }
 
-    @Test func anEmptyMailboxTakesAStepThatOverfillsItAndTheOverfillIsAFinding() throws {
+    @Test func aBatchCannotOverfillAnEmptyMailbox() throws {
         let composition = Self.feeding(capacity: 1)
         let graph = try composition.explore()
-        #expect(graph.edges.contains { $0.step == "two" })
-        #expect(!graph.overfilled.isEmpty)
-        #expect(graph.overfilled.allSatisfy { Self.queued(composition, graph.states[$0]) == 2 })
-        let edge = try #require(graph.edges.first { $0.step == "two" && graph.starts.contains($0.from) })
-        #expect(graph.overfilled.contains(edge.to))
-        #expect(Self.queued(composition, graph.states[edge.to]) == 2)
-        #expect(graph.unaccepted.isEmpty)
-        #expect(graph.edges.contains { $0.from == edge.to && $0.step == "sink_receive" })
+        #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty)
+        #expect(!graph.edges.contains { $0.step == "two" })
+        let first = try #require(graph.edges.first { $0.step == "one" && graph.starts.contains($0.from) })
+        #expect(Self.queued(composition, graph.states[first.to]) == 1)
+        #expect(graph.edges.contains { $0.from == first.to && $0.step == "sink_receive" })
     }
 
     @Test func aRefusedFrontMessageIsAFindingAndLeavesTheSystemStuck() throws {
@@ -134,16 +132,18 @@ struct LinkedCompositionFindingsTests {
         #expect(!graph.states.contains { ($0.values[1].base as? Sink)?.got == 3 })
     }
 
-    @Test func aDeliveryDoesNotCountTheMessageItTakes() throws {
-        // The echo's inbox holds one; each delivery takes it and sends one back to the same inbox.
+    @Test(arguments: [1, 2])
+    func aDeliveryCannotBorrowSpaceFromItsOwnPop(capacity: Int) throws {
         var composition = LinkedComposition(Starter(), inputs: [], ports: [.to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }])
-        composition.link(Echo(), role: "echo", heldBy: 0, outputsHandler: "echoSaid", ports: [
+        composition.link(Echo(), role: "echo", heldBy: 0, capacity: capacity, outputsHandler: "echoSaid", ports: [
             .to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }
         ])
         let graph = try composition.explore()
         let echoes = graph.edges.filter { $0.step == "echo_receive" }
+        #expect(graph.states.contains { Self.queued(composition, $0) == 1 })
+        #expect(echoes.count == (capacity == 1 ? 0 : 3))
         #expect(echoes.allSatisfy { Self.queued(composition, graph.states[$0.from]) == 1 })
-        #expect(graph.states.contains { ($0.values[1].base as? Echo)?.got == 3 })
+        #expect(graph.states.contains { ($0.values[1].base as? Echo)?.got == 3 } == (capacity == 2))
         #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty)
     }
 

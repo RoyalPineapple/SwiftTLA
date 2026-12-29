@@ -21,7 +21,7 @@ extension CheckedOutputTLCTests {
             let tla = try model.exported().tla
             let delivery = try #require(tla.components(separatedBy: "deskSaid ==\n").dropFirst().first)
                 .components(separatedBy: "\n\n")[0]
-            #expect(delivery.contains("Len(desk_inbox) + 1 <= 2") == sends)
+            #expect(delivery.contains("Len(desk_inbox) <= 1") == sends)
         }
     }
 

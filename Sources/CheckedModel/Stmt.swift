@@ -277,31 +277,7 @@ extension Stmt {
     }
 }
 
-extension Stmt {
-    /// The messages `body` removes from the front of each queue before anything else can happen: removals in its
-    /// top-level statements, as a queue's take makes. A step that takes from a queue it also sends to has that much
-    /// more room.
-    package static func takes(in body: [Stmt]) -> [MessageDestination: Int] {
-        var taken: [MessageDestination: Int] = [:]
-        for case .assign(let field, let value, _) in body {
-            taken.merge(value.removals(from: field, at: []), uniquingKeysWith: +)
-        }
-        return taken
-    }
-}
-
 extension Expr {
-    fileprivate func removals(from field: FieldID, at path: [Int]) -> [MessageDestination: Int] {
-        switch kind {
-        case .apply(.arrayRemovingFirst, let operands) where operands.count == 1:
-            return operands[0].removals(from: field, at: path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
-        case .recordWith(let base, let index, let value):
-            return base.removals(from: field, at: path).merging(value.removals(from: field, at: path + [index]), uniquingKeysWith: +)
-        default:
-            return [:]
-        }
-    }
-
     /// The most messages this value, written to `field`, appends to each queue inside it at `path` and below.
     fileprivate func appends<Destination: Hashable, Failure: Error>(
         to field: FieldID, at path: [Int], throughCopies: Bool,
