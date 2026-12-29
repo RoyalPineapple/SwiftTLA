@@ -281,21 +281,22 @@ extension CheckableModel {
     public static var _swiftTLASentByHolder: String? { nil }
 }
 
-/// A complete isolated declaration can run without an installed plugin. In that case the
-/// absence of its whole-module facts precludes both checking and any symmetry reduction.
-/// A partial declaration requires the concrete, nonoptional property and cannot compile alone.
+/// The checked declaration and its value-reduction proof travel together.
+/// A macro that resolved a standalone model can execute without the plugin.
+/// It gets no reduction in that case, and cannot supply one to `#check`.
 @_documentation(visibility: internal)
-@dynamicMemberLookup
-public struct SwiftTLAGateRecord: Sendable {
-    public typealias Facts = (declaration: (name: String, digest: String), symmetry: ValueSymmetryRecord?)
-    public init() {}
-    public subscript(dynamicMember member: String) -> Facts? { nil }
+public struct _ModelReduction<Owner>: Sendable {
+    public let declaration: (name: String, digest: String)
+    public let symmetry: ValueSymmetryRecord?
 
-    @available(*, unavailable, message: """
-        The macro cannot judge this model alone: it holds members or uses a type from another file.
-        Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
-        """)
-    public subscript(dynamicMember member: String) -> Facts { fatalError("Missing complete model declaration") }
+    public init(name: String, digest: String, symmetry: ValueSymmetryRecord?) {
+        self.declaration = (name, digest)
+        self.symmetry = symmetry
+    }
+
+    /// The target supplies a more specific overload for the exact source
+    /// signature. An unbound model never gets a default reduction.
+    public static func resolving(_ signature: Any) -> Self? { nil }
 }
 
 /// The public types chosen by an executable model declaration.

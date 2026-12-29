@@ -361,37 +361,32 @@ extension ModelExpansion {
         // A generator round already owns every engine declaration. Its runtime module
         // does not run the build plugin. Keep the identity used to compare formal output.
         if module == "SwiftTLA", Gate.targetLinks != nil { return [witness] }
-        let symbol = identity.factName(module: module)
+        let bindingCall = "SwiftTLA._ModelReduction<Self>.resolving(\(identity.signature(module: module)))"
         if header.parameters.isTemplate {
-            // An open template has no standalone reduction. The bound client checks
-            // this declaring module's identity against the definition it specialized.
             return ["""
                 @_documentation(visibility: internal)
                 public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-                    SwiftTLA.SwiftTLAGateRecord().\(raw: symbol).declaration
+                    let template: SwiftTLA._ModelReduction<Self> = \(raw: bindingCall)
+                    return template.declaration
                 }
                 """]
         }
-        let facts: String
-        if judged {
-            // The declaration alone suffices to execute. The module may still have
-            // no proof of its symmetry, for example in an app without the plugin.
-            facts = """
-                let facts: SwiftTLA.SwiftTLAGateRecord.Facts? = SwiftTLA.SwiftTLAGateRecord().\(symbol)
-                return facts?.symmetry
-                """
-        } else {
-            // This member needs the whole target to bind. Optional lookup cannot
-            // supply a nonoptional tuple, so a missing or stale input fails to build.
-            facts = "SwiftTLA.SwiftTLAGateRecord().\(symbol).symmetry"
-        }
+        // Only a complete standalone declaration can execute without its target.
+        // Leave the inferred result optional in that case. An unresolved
+        // declaration requires the checked specialization even to compile.
+        let annotation = judged ? "" : ": SwiftTLA._ModelReduction<Self>"
+        let reduction: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static let _swiftTLAReduction\(raw: annotation) = \(raw: bindingCall)
+            """
         let symmetry: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-                \(raw: facts)
+                let reduction: SwiftTLA._ModelReduction<Self>? = Self._swiftTLAReduction
+                return reduction?.symmetry
             }
             """
-        return [symmetry, witness]
+        return [reduction, symmetry, witness]
     }
 
     private static func emitMembers(

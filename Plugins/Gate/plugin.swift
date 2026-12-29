@@ -18,6 +18,10 @@ import PackagePlugin
         var libraries: [URL] = []
         var arguments: [String] = []
         for dependency in module.dependencies {
+            if case .target(let input) = dependency, input.name == "SwiftTLACheckedModel" {
+                arguments.append("--comparison-inputs")
+                continue
+            }
             guard case .target(let target) = dependency, let source = target as? SourceModuleTarget,
                   !["SwiftTLA", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLATesting"].contains(source.name) else { continue }
             for file in source.sourceFiles(withSuffix: "swift") {
@@ -26,22 +30,21 @@ import PackagePlugin
             }
         }
         let output = context.pluginWorkDirectoryURL.appending(path: "Exported")
-        // The tool writes this file last and only when nothing was refused. It is compiled into the
-        // target, so the target itself carries the fact that its whole module went through the gate.
+        // Publish the typed operations and reductions only after every input passes.
         // Swift requires distinct source basenames within a module, even across directories.
         let names = Set(sources.map { $0.lastPathComponent.lowercased() })
-        var filename = "SwiftTLAGateRecord.swift"
+        var filename = "SwiftTLABindings.swift"
         var next = 2
         while names.contains(filename.lowercased()) {
-            filename = "SwiftTLAGateRecord\(next).swift"
+            filename = "SwiftTLABindings\(next).swift"
             next += 1
         }
-        let record = context.pluginWorkDirectoryURL.appending(path: filename)
+        let bindings = context.pluginWorkDirectoryURL.appending(path: filename)
         return [.buildCommand(
             displayName: "Checking the models of \(target.name) and writing their TLA+",
             executable: try context.tool(named: "swifttla-export").url,
-            arguments: ["--output", output.path, "--record", record.path, "--module", module.moduleName] + arguments + sources.map(\.path),
+            arguments: ["--output", output.path, "--emit-swift", bindings.path, "--module", module.moduleName] + arguments + sources.map(\.path),
             inputFiles: sources + libraries,
-            outputFiles: [record])]
+            outputFiles: [bindings])]
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 @_exported import ParityModels
 import SwiftTLA
-import SwiftTLAGateCore
+import SwiftTLACheckedModel
 
 private let fixtureModelRegistrations: [PortModel] = [
     .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
@@ -43,11 +43,6 @@ private let fixtureModelRegistrations: [PortModel] = [
     .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
 ]
 
-private let fixtureRefinementSources = [
-    "ParameterizedAbstractCounter": "ValidationModels/ParameterizedRefinementCounter.swift",
-    "RefinementUnitCounter": "ValidationModels/RefinementScenarioCounter.swift"
-]
-
 private let comparisonFixtures: [PortModel] = [
     .init(id: "string-literals", file: "ValidationModels/StringLiteralModel.swift", scenarios: {
         typealias Machine = StringLiteralModel
@@ -71,65 +66,52 @@ package struct CorpusRenderBatch {
         registrations = fixtureModelRegistrations + comparisonFixtures + catalog.models
     }
 
-    private func registeredURL(_ declaration: String) -> URL? {
-        let file = registrations.first { $0.declaration == declaration }?.file
-            ?? fixtureRefinementSources[declaration]
-            ?? catalog.refinements[declaration]
-        guard let file else { return nil }
-        let directory: URL
-        if file.hasPrefix("ValidationModels/") {
-            let local = root.appendingPathComponent("Sources/UpstreamParity")
-            directory = FileManager.default.fileExists(atPath: local.appendingPathComponent(file).path)
-                ? local : URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        } else {
-            directory = root.appendingPathComponent(catalog.modelDirectory)
+    /// The concrete owner selects its own artifact. Scenario selection
+    /// specializes that checked model without opening Swift files again.
+    private func model(_ owner: Any.Type, declaration: String, file: String) throws -> CheckedModel {
+        guard let input = owner as? any ComparisonInput.Type else {
+            throw EvidenceFormatError.invalidField(record: declaration, field: "compiled comparison input")
         }
-        return directory.appendingPathComponent(file)
+        let artifact = try ComparisonArtifact.read(input._comparisonInput, declaration: declaration, file: file)
+        if let native = owner as? any CheckableModel.Type,
+           native._swiftTLADeclaration?.digest != artifact.digest {
+            throw EvidenceFormatError.invalidField(record: declaration, field: "compiled owner identity")
+        }
+        return artifact.model
     }
 
     mutating func renderAssumptions(model id: String, validation: String) throws -> any GraphSpecification {
         guard let entry = catalog.assumptions.first(where: { $0.id == id }) else {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption model source")
         }
-        let file = root.appendingPathComponent(catalog.modelDirectory).appendingPathComponent(entry.file)
         let matches = try entry.scenarios().filter { $0.name == validation }
         guard matches.count == 1, let scenario = matches.first else {
             throw EvidenceFormatError.invalidField(record: id, field: "assumption validation selection")
         }
-        guard let sources = catalog.sources, scenario.modelDeclarationName == entry.declaration,
+        guard scenario.modelDeclarationName == entry.declaration,
               !entry.compilationIdentity.isEmpty, scenario.compilationIdentity == entry.compilationIdentity else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding, path: scenario.name,
                 expected: entry.declaration, actual: scenario.modelDeclarationName, nextSafeAction: "Supply an assumption run from this declaration.")
         }
-        let result = try sources.check(declaration: entry.declaration, file: file,
-            directory: root.appendingPathComponent(catalog.modelDirectory), resolve: registeredURL)
-        return try CheckedGraphSpecification(result: result, identity: .init(value: entry.compilationIdentity), assumptions: scenario)
+        let checked = try model(entry.owner, declaration: entry.declaration, file: entry.file)
+        return try CheckedGraphSpecification(checked: checked, identity: .init(value: entry.compilationIdentity), assumptions: scenario)
     }
 
     package mutating func render<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws -> any GraphSpecification {
         let owner = Scenario.modelDeclarationName
         guard let entry = registrations.first(where: { $0.declaration == owner }),
-              let file = registeredURL(owner), entry.machine == ObjectIdentifier(Scenario.Machine.self),
+              entry.machine == ObjectIdentifier(Scenario.Machine.self),
               !scenario.compilationIdentity.isEmpty, scenario.compilationIdentity == Scenario.Machine._compilationIdentity else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding, path: scenario.name,
                 expected: owner, actual: String(reflecting: Scenario.Machine.self), nextSafeAction: "Supply a scenario from this model declaration.")
         }
-        let sources: PortCatalog.Sources
-        let directory: URL
-        if entry.file.hasPrefix("ValidationModels/") {
-            sources = .init(module: "ParityModels", digests: SwiftTLAGateRecord()._inputs_ParityModels)
-            directory = file.deletingLastPathComponent()
-        } else {
-            guard let inputs = catalog.sources else { throw EvidenceFormatError.invalidField(record: owner, field: "port sources") }
-            sources = inputs
-            directory = root.appendingPathComponent(catalog.modelDirectory)
-        }
-        let result = try sources.check(declaration: owner, file: file, directory: directory, resolve: registeredURL)
-        return try CheckedGraphSpecification(result: result, identity: .init(value: scenario.compilationIdentity), scenario: scenario)
+        let checked = try model(Scenario.Machine.SystemModel.self, declaration: owner, file: entry.file)
+        return try CheckedGraphSpecification(checked: checked, declaration: owner, identity: .init(value: scenario.compilationIdentity),
+                                             scenario: scenario)
     }
 }
 
-/// The native registration and the source file select the same declaration independently.
+/// Native registration and the compiled comparison input must select the same declaration.
 package func renderCorpusValidation<Scenario: ModelValidationScenario>(
     _ scenario: Scenario, rendered: (any GraphSpecification)? = nil,
     root: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)

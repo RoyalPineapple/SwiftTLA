@@ -78,10 +78,14 @@ public struct PortAssumptions: Sendable {
     package let declaration: String
     package let scenarios: @Sendable () throws -> [any AssumptionValidationScenario]
     package let compilationIdentity: String
-    public init(id: String, file: String, declaration: String, compilationIdentity: String,
-                checks: @escaping @Sendable () throws -> [PortAssumptionCheck]) {
+    package let owner: Any.Type
+
+    public init<Owner: AssumptionModel>(id: String, file: String, owner: Owner.Type,
+                                        declaration: String, compilationIdentity: String,
+                                        checks: @escaping @Sendable () throws -> [PortAssumptionCheck]) {
         self.id = id
         self.file = file
+        self.owner = owner
         self.declaration = declaration
         self.compilationIdentity = compilationIdentity
         scenarios = { try checks().map(\.request) }
@@ -92,10 +96,8 @@ public struct PortAssumptions: Sendable {
 public struct PortCatalog: Sendable {
     @TaskLocal public static var current = PortCatalog()
 
-    package let modelDirectory: String
     package let models: [PortModel]
     package let assumptions: [PortAssumptions]
-    package let refinements: [String: String]
     /// On upstream graph input only, wrap each indexed value in a one-field process record.
     public struct IndexedRecord: Sendable {
         package let field: String
@@ -167,34 +169,14 @@ public struct PortCatalog: Sendable {
     /// For an unnamed case whose next-state relation is not called `Next`, the name TLC reports for every step
     /// (HDiskSynod's `HNext`). Every reference step must carry exactly this name.
     package let referenceNextNames: [String: String]
-    /// Inputs checked with the installed port target. Paths are relative to its model directory.
-    public struct Sources: Sendable {
-        package let module: String
-        package let digests: [String: String]
-        package let shared: [String]
-        package let libraries: [String: [String]]
-
-        public init(module: String, digests: [String: String], shared: [String] = [], libraries: [String: [String]] = [:]) {
-            self.module = module
-            self.digests = digests
-            self.shared = shared
-            self.libraries = libraries
-        }
-    }
-    package let sources: Sources?
-
-    public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:], sources: Sources? = nil,
+    public init(models: [PortModel] = [], assumptions: [PortAssumptions] = [],
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
                 referenceCounters: [String: ProcessCounter] = [:], unnamedReferenceActions: Set<String> = [],
                 mergedReferenceActions: [String: Set<String>] = [:], referenceNextNames: [String: String] = [:]) {
-        self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
-        self.refinements = refinements
-        self.sources = sources
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
         self.referenceConstants = referenceConstants

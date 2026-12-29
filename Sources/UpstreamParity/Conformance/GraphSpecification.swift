@@ -112,6 +112,23 @@ struct CheckedGraphSpecification: GraphSpecification {
 
     init<Scenario: ModelValidationScenario>(result: Gate.Result, identity: CompilationIdentity, scenario: Scenario,
                                             captureFailures: Bool = true) throws {
+        var name = Scenario.modelDeclarationName
+        if result.diagnostics.isEmpty, let machine = Scenario.Machine.self as? any SystemMemberMachine.Type,
+            let expected = machine.declaration {
+            // A standalone declaration slice has no owner. In a file with owners the full path must agree.
+            let records = result.declarations.map(\.record)
+            let slice = records.count == 1 && records.first?.name == name && expected.name.split(separator: ".").last.map(String.init) == name
+            if !slice { name = expected.name }
+            guard records.contains(where: { $0.name == name && $0.digest == expected.digest }) else {
+                throw EvidenceFormatError.invalidField(record: scenario.name, field: "model declaration " + expected.name)
+            }
+        }
+        try self.init(checked: Self.select(result, name), declaration: name,
+                      identity: identity, scenario: scenario, captureFailures: captureFailures)
+    }
+
+    init<Scenario: ModelValidationScenario>(checked: CheckedModel, declaration name: String, identity: CompilationIdentity,
+                                            scenario: Scenario, captureFailures: Bool = true) throws {
         let names = Scenario.Machine.formalPropertyNames
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
@@ -125,18 +142,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         guard identity.value == scenario.compilationIdentity else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
         }
-        var name = Scenario.modelDeclarationName
-        if result.diagnostics.isEmpty, let machine = Scenario.Machine.self as? any SystemMemberMachine.Type,
-            let expected = machine.declaration {
-            // A standalone declaration slice has no owner. In a file with owners the full path must agree.
-            let records = result.declarations.map(\.record)
-            let slice = records.count == 1 && records.first?.name == name && expected.name.split(separator: ".").last.map(String.init) == name
-            if !slice { name = expected.name }
-            guard records.contains(where: { $0.name == name && $0.digest == expected.digest }) else {
-                throw EvidenceFormatError.invalidField(record: scenario.name, field: "model declaration " + expected.name)
-            }
-        }
-        try self.init(result: result, declaration: name,
+        try self.init(checked: checked, declaration: name,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
             validation: (scenario.name, identity), settings: settings, nativeStart: {
                 guard let first = try scenario.initialMachines().first else { return nil }
@@ -150,13 +156,28 @@ struct CheckedGraphSpecification: GraphSpecification {
     }
 
     init(result: Gate.Result, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
-        try self.init(result: result, declaration: assumptions.modelDeclarationName,
+        try self.init(checked: Self.select(result, assumptions.modelDeclarationName), identity: identity, assumptions: assumptions)
+    }
+
+    init(checked: CheckedModel, identity: CompilationIdentity, assumptions: any AssumptionValidationScenario) throws {
+        try self.init(checked: checked, declaration: assumptions.modelDeclarationName,
             selection: [], deadlock: false, validation: (assumptions.name, identity), settings: assumptions.formalParameters())
         guard isAssumptionsOnly else { throw AssumptionValidationError.invalidScenario(assumptions.name) }
     }
 
     init(source: String, file: String, declaration: String, symmetry: String? = nil, view: String? = nil, profile: String? = nil) throws {
         try self.init(result: Gate.check(source: source, file: file), declaration: declaration, symmetry: symmetry, view: view, profile: profile)
+    }
+
+    private static func select(_ result: Gate.Result, _ declaration: String) throws -> CheckedModel {
+        guard result.diagnostics.isEmpty else {
+            throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
+        }
+        let matches = result.declarations.filter { $0.record.name == declaration }.map(\.model)
+        guard matches.count == 1, let checked = matches.first else {
+            throw EvidenceFormatError.invalidField(record: declaration, field: "expected one checked model")
+        }
+        return checked
     }
 
     init(
@@ -166,13 +187,18 @@ struct CheckedGraphSpecification: GraphSpecification {
          interactions: [FormalPublicActionContract] = [],
          symmetry: String? = nil, view: String? = nil, profile: String? = nil, freeze: GlobalFreeze? = nil,
          captureFailures: Bool = true) throws {
-        guard result.diagnostics.isEmpty else {
-            throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
-        }
-        let matches = result.declarations.filter { $0.record.name == declaration }.map(\.model)
-        guard matches.count == 1, let checked = matches.first else {
-            throw EvidenceFormatError.invalidField(record: declaration, field: "expected one checked model")
-        }
+        try self.init(checked: Self.select(result, declaration), declaration: declaration, selection: selection, deadlock: deadlock,
+                      behavior: behavior, validation: validation, settings: settings, nativeStart: nativeStart, interactions: interactions,
+                      symmetry: symmetry, view: view, profile: profile, freeze: freeze, captureFailures: captureFailures)
+    }
+
+    private init(
+         checked: CheckedModel, declaration: String, selection: Set<String>? = nil, deadlock: Bool = true,
+         behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
+         settings: TLAStateProjection? = nil, nativeStart: (() throws -> TLAStateProjection?)? = nil,
+         interactions: [FormalPublicActionContract] = [],
+         symmetry: String? = nil, view: String? = nil, profile: String? = nil, freeze: GlobalFreeze? = nil,
+         captureFailures: Bool = true) throws {
         let model = try settings.map { try checked.configured(with: $0) } ?? checked
         guard !model.hasUnboundedInitialDomain else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "TLC cannot enumerate an unbounded initial domain")

@@ -53,7 +53,7 @@ public enum MessageDestination: Hashable, Sendable, Codable {
 
 /// Outstanding events plus the already routed sends of the owner below them.
 /// Save the price at the same choice that selected their delivery.
-package struct MessageDemand: Hashable, Sendable {
+package struct MessageDemand: Hashable, Sendable, Codable {
     package var copies: Int
     package var queues: [MessageDestination: Int]
 

@@ -103,19 +103,6 @@ public macro check<Model: AssumptionModel>(_ model: Model.Type, configuration: M
 @discardableResult
 public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 
-/// What `#check` says when the target that declares `model` has no current SwiftTLAGate record.
-func missingGateRecord(_ model: String) -> String {
-    """
-    #check needs the SwiftTLAGate record of the target that declares \(model), and that target has no current one. \
-    The gate reads the whole module and refuses code the @TLAModel macro cannot see; without its record, a check could \
-    pass on code the gate refuses. In Package.swift, add the plugin to that target:
-
-        plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
-
-    and rebuild. The build then names any line the gate refuses, and writes the record when it refuses none.
-    """
-}
-
 #if os(macOS) || os(Linux)
 /// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
 /// writes the call.
@@ -123,24 +110,22 @@ func missingGateRecord(_ model: String) -> String {
 /// Swift Testing expands the exit tests at a non-generic call site. Only a stop in linked discovery
 /// can request a concrete search. A signal in the check itself is final.
 @_documentation(visibility: internal)
-public func _checkModel(
+public func _checkModel<Owner>(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    valueSymmetry: ValueSymmetryRecord?, sentByHolder: String?, checking: @Sendable () async -> ExitTest.Result?,
+    owner _: Owner.Type, reduction: _ModelReduction<Owner>, sentByHolder: String?,
+    checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?,
     replaying: @Sendable (String) async -> ExitTest.Result? = { _ in nil }
 ) async throws(CheckReportUnavailable) -> CheckReport {
     disableErrorBacktraces()
-    // The macro reads one declaration. Code elsewhere in the module, such as an extension's method, a helper that
-    // takes the model, or a hand-written type that names another model's machine, can change what the model means
-    // where the macro cannot see it; only the gate, which reads the whole module, refuses that. So a model is checked
-    // only with the current gate record of the target that declares it.
-    guard valueSymmetry != nil else {
-        Issue.record(Comment(rawValue: missingGateRecord(model)), sourceLocation: location)
-        throw CheckReportUnavailable(model: model)
-    }
     // A value only the holder sends has nothing to try here: checking the model alone would pass on no input.
     if let sentByHolder {
         Issue.record(Comment(rawValue: sentByHolder), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    }
+    // A concrete binding can outlive a separately built receiver or template.
+    guard reduction.symmetry != nil else {
+        Issue.record("Rebuild the complete target for \\(model) with SwiftTLAGate before checking it.", sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.

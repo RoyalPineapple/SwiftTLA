@@ -199,7 +199,7 @@ let package = Package(
         ], path: "Sources/Generate", swiftSettings: settings),
         // The comparison tools use Foundation and their own graph equality. Keep them outside
         // the model target so the plugin checks every declaration with the same Swift rules.
-        .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+        .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACheckedModel"],
             path: "Sources/UpstreamParity/ValidationModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(
             name: "UpstreamParity",
@@ -233,7 +233,7 @@ if hasPorts {
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Examples/Plugins/UpstreamModelPlugin", swiftSettings: settings),
-        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "GermanProtocolTypes", "UpstreamModelPlugin"],
+        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACheckedModel", "GermanProtocolTypes", "UpstreamModelPlugin"],
             path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings,
             plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],

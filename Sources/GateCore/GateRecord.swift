@@ -17,7 +17,7 @@ extension Gate {
 
         /// The target record lives in a separate source file and has no
         /// specialization parameters for an open generic declaration.
-        let canNameMachine: Bool
+        package let canNameMachine: Bool
         /// A separate-file conformance has the visibility of the concrete
         /// receiver, even when a nested step enum is declared public.
         package let witnessAccess: String
@@ -34,10 +34,11 @@ extension Gate {
             } != true
         }
 
-        /// The source, lexical owner and the exact declaration bind the model's reduction facts.
-        /// Private declarations need no reference to their Swift type outside their own file.
-        package func factName(module: String) -> String {
-            "_swiftTLAFacts_" + fieldKey([module, key])
+        /// Tuple labels participate in overload selection, without runtime
+        /// metadata. A private model binds in its own file just like a public one.
+        package func signature(module: String, parameter: Bool = false) -> String {
+            let item = parameter ? "Swift.Void" : "()"
+            return "(_source_\(fieldKey([module, key])): \(item), owner: \(item))"
         }
 
         /// A missing operation selects a process turn. A missing link selects ordinary outputs.
@@ -178,7 +179,7 @@ extension Gate.Result.Binding {
             @_documentation(visibility: internal)
             public protocol \(role): \(receiver) {
                 associatedtype \(role)Plan: \(role)Operations where \(role)Plan.Model == \(holder)<Self>
-                nonisolated static var \(role)Symmetry: SwiftTLA.ValueSymmetryRecord? { get }
+                nonisolated static var \(role)Reduction: SwiftTLA._ModelReduction<\(holder)<Self>> { get }
             }
             extension \(holder): SwiftTLA.CheckableModel, SwiftTLA.SystemMemberModel,
                 SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
@@ -188,7 +189,8 @@ extension Gate.Result.Binding {
                 public typealias Configuration = _SwiftTLASystem.Configuration
                 public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
                 public static var _checkerSubject: Interleaving.Type { Interleaving.self }
-                public nonisolated static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(parameter).\(role)Symmetry }
+                public nonisolated static var _swiftTLAReduction: SwiftTLA._ModelReduction<Self> { \(parameter).\(role)Reduction }
+                public nonisolated static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? { _swiftTLAReduction.symmetry }
             }
             """
     }
@@ -208,9 +210,12 @@ extension Gate.Result.Binding {
             }
             extension \(argument): \(role) {
                 \(access)typealias \(role)Plan = \(machineScope)._SwiftTLASystem
-                \(access)nonisolated static var \(role)Symmetry: SwiftTLA.ValueSymmetryRecord? {
-                    guard \(checks.joined(separator: ",\n            ")) else { return nil }
-                    return SwiftTLA.SwiftTLAGateRecord().\(alias.factName(module: clientModule)).symmetry
+                \(access)nonisolated static var \(role)Reduction: SwiftTLA._ModelReduction<\(holder)> {
+                    let checked: SwiftTLA._ModelReduction<\(holder)> = .resolving(\(alias.signature(module: clientModule)))
+                    guard \(checks.joined(separator: ",\n            ")) else {
+                        return .init(name: checked.declaration.name, digest: checked.declaration.digest, symmetry: nil)
+                    }
+                    return checked
                 }
             }
             """
