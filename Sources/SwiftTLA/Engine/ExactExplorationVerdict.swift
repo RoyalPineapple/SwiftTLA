@@ -376,20 +376,6 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), limit: self.limit, applies: self.applies, finished: self.finished, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), limit: self.limit, applies: self.applies, finished: self.finished, configuration: configuration))
-        var _all = true
-        if !ExactExplorationVerdict._readInvariant0(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1180,14 +1166,12 @@ package struct ExactExplorationVerdict {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !ExactExplorationVerdict._readInvariant0(_value) {
+        if !ExactExplorationVerdict._readInvariant0(self) {
             _all = false
         }
         return _all
@@ -1381,7 +1365,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d7aa97cb45e0c20fe1b7f0ba117a0875d90c31a63e81e90420e34630ed3bbcca", _build, [])
+        return ("e6fad3ef7ce82a936ec6d479f68f0ac247034ff52d94f0e699e29be3c3ab904b", _build, [])
     }
 
     @_documentation(visibility: internal)

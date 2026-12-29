@@ -1224,14 +1224,12 @@ struct Replay {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !Replay._readInvariant0(_value) {
+        if !Replay._readInvariant0(self) {
             _all = false
         }
         return _all
@@ -1405,7 +1403,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("d096ad250c88a4bb7218989faa5564f5e4fd84d1931680e6bdf09ad5214cc8e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("03572423c6dfdbc63bea45068162ab9b4d43e0f8e4a9e405afdd9867bdce094a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -415,32 +415,6 @@ package struct OutcomeDispatch {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), observations: self.observations, successes: self.successes, outcome: self.outcome, phase: self.phase, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), observations: self.observations, successes: self.successes, outcome: self.outcome, phase: self.phase, configuration: configuration))
-        var _all = true
-        if !OutcomeDispatch._readInvariant0(_value) {
-            _all = false
-        }
-        if !OutcomeDispatch._readInvariant1(_value) {
-            _all = false
-        }
-        if !OutcomeDispatch._readInvariant2(_value) {
-            _all = false
-        }
-        if !OutcomeDispatch._readInvariant3(_value) {
-            _all = false
-        }
-        if !OutcomeDispatch._readInvariant4(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1342,26 +1316,24 @@ package struct OutcomeDispatch {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !OutcomeDispatch._readInvariant0(_value) {
+        if !OutcomeDispatch._readInvariant0(self) {
             _all = false
         }
-        if !OutcomeDispatch._readInvariant1(_value) {
+        if !OutcomeDispatch._readInvariant1(self) {
             _all = false
         }
-        if !OutcomeDispatch._readInvariant2(_value) {
+        if !OutcomeDispatch._readInvariant2(self) {
             _all = false
         }
-        if !OutcomeDispatch._readInvariant3(_value) {
+        if !OutcomeDispatch._readInvariant3(self) {
             _all = false
         }
-        if !OutcomeDispatch._readInvariant4(_value) {
+        if !OutcomeDispatch._readInvariant4(self) {
             _all = false
         }
         return _all
@@ -1525,7 +1497,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("243bc9c2eaed4f48e87f1906380ad9654af8cf2ef72669ec619300cd8fd31e50", _build, [])
+        return ("b8fe11e703cd9291b4690ab2dbc2e1714b5aa676cf839bbcccea38bc78fea74f", _build, [])
     }
 
     @_documentation(visibility: internal)

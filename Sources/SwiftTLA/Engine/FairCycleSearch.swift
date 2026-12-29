@@ -2068,13 +2068,9 @@ struct FairCycleSearch {
         return Self._readInvariant0(_model)
     }
 
-    fileprivate static func _readInvariant1(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`startsWithTheRootConfiguration`
-    }
-
     private static func _invariant1(in state: Self, model _model: FairCycleSearch,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant1(_model)
+        return _model.`startsWithTheRootConfiguration`
     }
 
     fileprivate static func _readInvariant2(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2122,13 +2118,9 @@ struct FairCycleSearch {
         return Self._readInvariant6(_model)
     }
 
-    fileprivate static func _readInvariant7(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`expandedEdgesAreAccountedFor`
-    }
-
     private static func _invariant7(in state: Self, model _model: FairCycleSearch,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
+        return _model.`expandedEdgesAreAccountedFor`
     }
 
     fileprivate static func _readInvariant8(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2149,13 +2141,9 @@ struct FairCycleSearch {
         return Self._readInvariant9(_model)
     }
 
-    fileprivate static func _readInvariant10(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`foundExpandedTheWinningLevel`
-    }
-
     private static func _invariant10(in state: Self, model _model: FairCycleSearch,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant10(_model)
+        return _model.`foundExpandedTheWinningLevel`
     }
 
     fileprivate static func _readInvariant11(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2313,16 +2301,6 @@ struct FairCycleSearch {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -3063,31 +3041,34 @@ struct FairCycleSearch {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: FairCycleSearch.Subject.Property
-        fileprivate let _read: @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: FairCycleSearch.Subject.Property, read: @escaping @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: FairCycleSearch.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `startsWithTheRootConfiguration`: Self {
-            Self(.startsWithTheRootConfiguration, read: {
-                    FairCycleSearch._readInvariant1($0)
-                })
+            Self(.startsWithTheRootConfiguration)
         }
         static var `expandedEdgesAreAccountedFor`: Self {
-            Self(.expandedEdgesAreAccountedFor, read: {
-                    FairCycleSearch._readInvariant7($0)
-                })
+            Self(.expandedEdgesAreAccountedFor)
         }
         static var `foundExpandedTheWinningLevel`: Self {
-            Self(.foundExpandedTheWinningLevel, read: {
-                    FairCycleSearch._readInvariant10($0)
-                })
+            Self(.foundExpandedTheWinningLevel)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -3441,7 +3422,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("727cf16313474a1cf4257b378dd4d23734070446a3f52819436b80ace87f2ce4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("42e131ccaa94a771f74e1a6ae612106df3c862bda1636c39b55c22e340d0fafa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -853,71 +853,6 @@ package struct ProjectionReview {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, verdict: self.verdict, initial: self.initial, source: self.source, edge: self.edge, condition: self.condition, approvedEdges: self.approvedEdges, approvedConditions: self.approvedConditions, approvedProbes: self.approvedProbes, rejectedEdge: self.rejectedEdge, rejectedCondition: self.rejectedCondition, behaviorAnswer: self.behaviorAnswer, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, verdict: self.verdict, initial: self.initial, source: self.source, edge: self.edge, condition: self.condition, approvedEdges: self.approvedEdges, approvedConditions: self.approvedConditions, approvedProbes: self.approvedProbes, rejectedEdge: self.rejectedEdge, rejectedCondition: self.rejectedCondition, behaviorAnswer: self.behaviorAnswer, configuration: configuration))
-        var _all = true
-        if !ProjectionReview._readInvariant0(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant1(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant2(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant3(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant4(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant5(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant6(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant7(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant8(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant9(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant10(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant11(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant12(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant13(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant14(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant15(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant16(_value) {
-            _all = false
-        }
-        if !ProjectionReview._readInvariant17(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -2430,65 +2365,63 @@ package struct ProjectionReview {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !ProjectionReview._readInvariant0(_value) {
+        if !ProjectionReview._readInvariant0(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant1(_value) {
+        if !ProjectionReview._readInvariant1(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant2(_value) {
+        if !ProjectionReview._readInvariant2(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant3(_value) {
+        if !ProjectionReview._readInvariant3(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant4(_value) {
+        if !ProjectionReview._readInvariant4(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant5(_value) {
+        if !ProjectionReview._readInvariant5(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant6(_value) {
+        if !ProjectionReview._readInvariant6(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant7(_value) {
+        if !ProjectionReview._readInvariant7(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant8(_value) {
+        if !ProjectionReview._readInvariant8(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant9(_value) {
+        if !ProjectionReview._readInvariant9(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant10(_value) {
+        if !ProjectionReview._readInvariant10(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant11(_value) {
+        if !ProjectionReview._readInvariant11(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant12(_value) {
+        if !ProjectionReview._readInvariant12(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant13(_value) {
+        if !ProjectionReview._readInvariant13(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant14(_value) {
+        if !ProjectionReview._readInvariant14(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant15(_value) {
+        if !ProjectionReview._readInvariant15(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant16(_value) {
+        if !ProjectionReview._readInvariant16(self) {
             _all = false
         }
-        if !ProjectionReview._readInvariant17(_value) {
+        if !ProjectionReview._readInvariant17(self) {
             _all = false
         }
         return _all
@@ -2745,7 +2678,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("ebef77a77406971f37980728819a3d555a56e056e2bb8aeca76de7193b4cb67c", _build, [])
+        return ("23478c5b23a7b1af9458b9020ad804205b28a9ca4e73108a5734cb5c4406dbc8", _build, [])
     }
 
     @_documentation(visibility: internal)

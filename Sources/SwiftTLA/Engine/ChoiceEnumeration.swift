@@ -458,29 +458,6 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), script: self.script, taken: self.taken, sizes: self.sizes, orderCount: self.orderCount, orderNodes: self.orderNodes, node: self.node, ended: self.ended, phase: self.phase, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), script: self.script, taken: self.taken, sizes: self.sizes, orderCount: self.orderCount, orderNodes: self.orderNodes, node: self.node, ended: self.ended, phase: self.phase, configuration: configuration))
-        var _all = true
-        if !ChoiceEnumeration._readInvariant0(_value) {
-            _all = false
-        }
-        if !ChoiceEnumeration._readInvariant1(_value) {
-            _all = false
-        }
-        if !ChoiceEnumeration._readInvariant2(_value) {
-            _all = false
-        }
-        if !ChoiceEnumeration._readInvariant3(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1363,23 +1340,21 @@ package struct ChoiceEnumeration {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !ChoiceEnumeration._readInvariant0(_value) {
+        if !ChoiceEnumeration._readInvariant0(self) {
             _all = false
         }
-        if !ChoiceEnumeration._readInvariant1(_value) {
+        if !ChoiceEnumeration._readInvariant1(self) {
             _all = false
         }
-        if !ChoiceEnumeration._readInvariant2(_value) {
+        if !ChoiceEnumeration._readInvariant2(self) {
             _all = false
         }
-        if !ChoiceEnumeration._readInvariant3(_value) {
+        if !ChoiceEnumeration._readInvariant3(self) {
             _all = false
         }
         return _all
@@ -1563,7 +1538,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("45363b4bda01347515b5637d98aad77bcd51cf8c035a3c807f865b2c8a316e92", _build, [])
+        return ("7a25c294eae002deed141cf513bbac42f0e1c69d61e4c5abccdfb7de2a384026", _build, [])
     }
 
     @_documentation(visibility: internal)

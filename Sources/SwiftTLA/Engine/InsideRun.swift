@@ -473,26 +473,6 @@ package struct InsideRun {
         return (identity: (), stored_pc: label(_value_pc_9))
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), decision: self.decision, steps: self.steps, origin: self.origin, root: self.root, current: self.current, cursor: self.cursor, parent: self.parent, finished: self.finished, length: self.length, configuration: configuration), _value_pc_9: self._value_pc_9)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), decision: self.decision, steps: self.steps, origin: self.origin, root: self.root, current: self.current, cursor: self.cursor, parent: self.parent, finished: self.finished, length: self.length, configuration: configuration), _value_pc_9: self._value_pc_9)
-        var _all = true
-        if !InsideRun._readInvariant0(_value) {
-            _all = false
-        }
-        if !InsideRun._readInvariant1(_value) {
-            _all = false
-        }
-        if !InsideRun._readInvariant2(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_9: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1486,20 +1466,18 @@ package struct InsideRun {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !InsideRun._readInvariant0(_value) {
+        if !InsideRun._readInvariant0(self) {
             _all = false
         }
-        if !InsideRun._readInvariant1(_value) {
+        if !InsideRun._readInvariant1(self) {
             _all = false
         }
-        if !InsideRun._readInvariant2(_value) {
+        if !InsideRun._readInvariant2(self) {
             _all = false
         }
         return _all
@@ -1679,7 +1657,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("86e3912d21d32676500a332bf5641982f5d8797d0d437c16b596e1f15a36f434", _build, [])
+        return ("327c97a5b5f7da57c92715646e5ef7e5601e957e205722804b6bf014e91a9c33", _build, [])
     }
 
     @_documentation(visibility: internal)

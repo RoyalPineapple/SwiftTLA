@@ -586,41 +586,6 @@ package struct DependencyOrder {
         return (identity: (), stored_pc: label(_value_pc_9))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), rank: self.rank, onPath: self.onPath, order: self.order, lowest: self.lowest, candidate: self.candidate, edge: self.edge, path: self.path, cursor: self.cursor, cycle: self.cycle, configuration: configuration), _value_pc_9: self._value_pc_9)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), rank: self.rank, onPath: self.onPath, order: self.order, lowest: self.lowest, candidate: self.candidate, edge: self.edge, path: self.path, cursor: self.cursor, cycle: self.cycle, configuration: configuration), _value_pc_9: self._value_pc_9)
-        var _all = true
-        if !DependencyOrder._readInvariant0(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant1(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant2(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant3(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant4(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant5(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant6(_value) {
-            _all = false
-        }
-        if !DependencyOrder._readInvariant7(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_9: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1402,22 +1367,14 @@ package struct DependencyOrder {
         return Self._readInvariant5(_model)
     }
 
-    fileprivate static func _readInvariant6(_ _model: DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunHasAnOrderOrACycle`
-    }
-
     private static func _invariant6(in state: Self, model _model: DependencyOrder,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
-    }
-
-    fileprivate static func _readInvariant7(_ _model: DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`cycleIsFirstRepeatedPathSuffix`
+        return _model.`finishedRunHasAnOrderOrACycle`
     }
 
     private static func _invariant7(in state: Self, model _model: DependencyOrder,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
+        return _model.`cycleIsFirstRepeatedPathSuffix`
     }
 
     public static var invariantProperties: [Property] {
@@ -1524,16 +1481,6 @@ package struct DependencyOrder {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -1959,75 +1906,31 @@ package struct DependencyOrder {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: DependencyOrder.Subject.Property
-        fileprivate let _read: @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: DependencyOrder.Subject.Property, read: @escaping @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    DependencyOrder._readInvariant0($0)
-                })
-        }
-        static var `orderHoldsEachPlacedDeclarationOnce`: Self {
-            Self(.orderHoldsEachPlacedDeclarationOnce, read: {
-                    DependencyOrder._readInvariant1($0)
-                })
-        }
-        static var `everyDependencyComesFirst`: Self {
-            Self(.everyDependencyComesFirst, read: {
-                    DependencyOrder._readInvariant2($0)
-                })
-        }
-        static var `eachPlacedDeclarationIsTheFirstReadyOne`: Self {
-            Self(.eachPlacedDeclarationIsTheFirstReadyOne, read: {
-                    DependencyOrder._readInvariant3($0)
-                })
-        }
-        static var `lowestIsTheFirstUnplacedDeclaration`: Self {
-            Self(.lowestIsTheFirstUnplacedDeclaration, read: {
-                    DependencyOrder._readInvariant4($0)
-                })
-        }
-        static var `pathFollowsTheFirstUnplacedDependency`: Self {
-            Self(.pathFollowsTheFirstUnplacedDependency, read: {
-                    DependencyOrder._readInvariant5($0)
-                })
-        }
-        static var `finishedRunHasAnOrderOrACycle`: Self {
-            Self(.finishedRunHasAnOrderOrACycle, read: {
-                    DependencyOrder._readInvariant6($0)
-                })
-        }
-        static var `cycleIsFirstRepeatedPathSuffix`: Self {
-            Self(.cycleIsFirstRepeatedPathSuffix, read: {
-                    DependencyOrder._readInvariant7($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: DependencyOrder.Subject.Property
-        fileprivate let _read: @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: DependencyOrder.Subject.Property, read: @escaping @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: DependencyOrder.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `finishedRunHasAnOrderOrACycle`: Self {
-            Self(.finishedRunHasAnOrderOrACycle, read: {
-                    DependencyOrder._readInvariant6($0)
-                })
+            Self(.finishedRunHasAnOrderOrACycle)
         }
         static var `cycleIsFirstRepeatedPathSuffix`: Self {
-            Self(.cycleIsFirstRepeatedPathSuffix, read: {
-                    DependencyOrder._readInvariant7($0)
-                })
+            Self(.cycleIsFirstRepeatedPathSuffix)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -2225,7 +2128,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("b865e18032f53b5074a3b5651d61c87c595486701cf3145e8bf1b21275177f5c", _build, [])
+        return ("812723cb8ad8435329637761d6470670e71a05e8bdc9d8ed5bd97802f3b1de9b", _build, [])
     }
 
     @_documentation(visibility: internal)

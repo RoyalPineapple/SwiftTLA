@@ -626,44 +626,6 @@ package struct ReplayControl {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, verdict: self.verdict, step: self.step, dispatched: self.dispatched, matched: self.matched, shapesAccepted: self.shapesAccepted, branchesAccepted: self.branchesAccepted, configurationsAccepted: self.configurationsAccepted, observedAction: self.observedAction, observedBranchEvidence: self.observedBranchEvidence, observedBranchMatch: self.observedBranchMatch, observedDispatch: self.observedDispatch, observedConfiguration: self.observedConfiguration, observedSnapshot: self.observedSnapshot, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, verdict: self.verdict, step: self.step, dispatched: self.dispatched, matched: self.matched, shapesAccepted: self.shapesAccepted, branchesAccepted: self.branchesAccepted, configurationsAccepted: self.configurationsAccepted, observedAction: self.observedAction, observedBranchEvidence: self.observedBranchEvidence, observedBranchMatch: self.observedBranchMatch, observedDispatch: self.observedDispatch, observedConfiguration: self.observedConfiguration, observedSnapshot: self.observedSnapshot, configuration: configuration))
-        var _all = true
-        if !ReplayControl._readInvariant0(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant1(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant2(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant3(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant4(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant5(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant6(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant7(_value) {
-            _all = false
-        }
-        if !ReplayControl._readInvariant8(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -2035,38 +1997,36 @@ package struct ReplayControl {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !ReplayControl._readInvariant0(_value) {
+        if !ReplayControl._readInvariant0(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant1(_value) {
+        if !ReplayControl._readInvariant1(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant2(_value) {
+        if !ReplayControl._readInvariant2(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant3(_value) {
+        if !ReplayControl._readInvariant3(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant4(_value) {
+        if !ReplayControl._readInvariant4(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant5(_value) {
+        if !ReplayControl._readInvariant5(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant6(_value) {
+        if !ReplayControl._readInvariant6(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant7(_value) {
+        if !ReplayControl._readInvariant7(self) {
             _all = false
         }
-        if !ReplayControl._readInvariant8(_value) {
+        if !ReplayControl._readInvariant8(self) {
             _all = false
         }
         return _all
@@ -2320,7 +2280,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("db014b4e0ae5616ccc7147b2b320306fd1f3a8c99ffd7b08466e95627a1aaca1", _build, [])
+        return ("7c6a315db3f696eaba3fd3b7c4cb030abc39249ae73ecd8fc020e8e76c0a4a24", _build, [])
     }
 
     @_documentation(visibility: internal)

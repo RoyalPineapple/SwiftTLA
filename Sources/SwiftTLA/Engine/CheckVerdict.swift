@@ -777,41 +777,6 @@ package struct CheckVerdict {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), recorded: self.recorded, selectedRequirements: self.selectedRequirements, lastObservation: self.lastObservation, lastExplicit: self.lastExplicit, lastWasGoal: self.lastWasGoal, lastExpectation: self.lastExpectation, lastClaim: self.lastClaim, firstViolation: self.firstViolation, firstUndetermined: self.firstUndetermined, mismatches: self.mismatches, unknown: self.unknown, summary: self.summary, report: self.report, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), recorded: self.recorded, selectedRequirements: self.selectedRequirements, lastObservation: self.lastObservation, lastExplicit: self.lastExplicit, lastWasGoal: self.lastWasGoal, lastExpectation: self.lastExpectation, lastClaim: self.lastClaim, firstViolation: self.firstViolation, firstUndetermined: self.firstUndetermined, mismatches: self.mismatches, unknown: self.unknown, summary: self.summary, report: self.report, configuration: configuration))
-        var _all = true
-        if !CheckVerdict._readInvariant0(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant1(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant2(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant3(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant4(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant5(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant6(_value) {
-            _all = false
-        }
-        if !CheckVerdict._readInvariant7(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -2037,35 +2002,33 @@ package struct CheckVerdict {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !CheckVerdict._readInvariant0(_value) {
+        if !CheckVerdict._readInvariant0(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant1(_value) {
+        if !CheckVerdict._readInvariant1(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant2(_value) {
+        if !CheckVerdict._readInvariant2(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant3(_value) {
+        if !CheckVerdict._readInvariant3(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant4(_value) {
+        if !CheckVerdict._readInvariant4(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant5(_value) {
+        if !CheckVerdict._readInvariant5(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant6(_value) {
+        if !CheckVerdict._readInvariant6(self) {
             _all = false
         }
-        if !CheckVerdict._readInvariant7(_value) {
+        if !CheckVerdict._readInvariant7(self) {
             _all = false
         }
         return _all
@@ -2319,7 +2282,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("52d33ae6c2c97a891d0ee54417b9344d0cd46aeb3aca1bdf31174723a74e52a9", _build, [])
+        return ("4c536623ab07e8a383f9ad413572008adfb757c0d494c49cdd5842995a2aab96", _build, [])
     }
 
     @_documentation(visibility: internal)

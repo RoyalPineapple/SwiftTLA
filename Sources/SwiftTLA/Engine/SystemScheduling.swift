@@ -1055,11 +1055,6 @@ struct SystemScheduling {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), length: self.length, sent: self.sent, removed: self.removed, queueIDs: self.queueIDs, lastRemoved: self.lastRemoved, accepting: self.accepting, replies: self.replies, ready: self.ready, order: self.order, ran: self.ran, outcome: self.outcome, ranAccepted: self.ranAccepted, ranSent: self.ranSent, ranAdmitted: self.ranAdmitted, progress: self.progress, overtaken: self.overtaken, configuration: configuration))
-        return invariant._read(_value)
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -3191,8 +3186,7 @@ struct SystemScheduling {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     public typealias _Input = Action
@@ -3483,7 +3477,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("5bbaee573c6fc3aa655bf4e69facc4d89eacdd9e9d1ed370e99c40f1575f52fa", _build, [])
+        return ("99813ee984d74860b8f4d8213416f5ce673b249ddbd440467f2b2c0a0562b725", _build, [])
     }
 
     @_documentation(visibility: internal)

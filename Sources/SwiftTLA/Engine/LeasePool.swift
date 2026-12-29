@@ -344,20 +344,6 @@ public struct LeasePool {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), closed: self.closed, pending: self.pending, retired: self.retired, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), closed: self.closed, pending: self.pending, retired: self.retired, configuration: configuration))
-        var _all = true
-        if !LeasePool._readInvariant0(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1287,14 +1273,12 @@ public struct LeasePool {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !LeasePool._readInvariant0(_value) {
+        if !LeasePool._readInvariant0(self) {
             _all = false
         }
         return _all
@@ -1521,7 +1505,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("fd14b8a68eea2d5078e02e8668e245fb18c08dd666b598ad61dab65e9c283dca", _build, [])
+        return ("030c2976afed293f178e6e5ccb648ad0e6dacbcbe7af2072479a8311e8673331", _build, [])
     }
 
     @_documentation(visibility: internal)

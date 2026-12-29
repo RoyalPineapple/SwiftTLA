@@ -270,23 +270,6 @@ package struct OrderedSelection {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), position: self.position, selected: self.selected, finished: self.finished, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), position: self.position, selected: self.selected, finished: self.finished, configuration: configuration))
-        var _all = true
-        if !OrderedSelection._readInvariant0(_value) {
-            _all = false
-        }
-        if !OrderedSelection._readInvariant1(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -977,17 +960,15 @@ package struct OrderedSelection {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !OrderedSelection._readInvariant0(_value) {
+        if !OrderedSelection._readInvariant0(self) {
             _all = false
         }
-        if !OrderedSelection._readInvariant1(_value) {
+        if !OrderedSelection._readInvariant1(self) {
             _all = false
         }
         return _all
@@ -1135,7 +1116,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("f5ad699e444e4043473ef8a5319f0f417c86bd1734fd19bce162d6d35910ee52", _build, [])
+        return ("eb1ce8dc394a6295e25fdab0c278fb24150bd2b141e10259714a059acabdc581", _build, [])
     }
 
     @_documentation(visibility: internal)

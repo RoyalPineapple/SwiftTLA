@@ -1229,20 +1229,18 @@ package struct PublicActionVerdict {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !PublicActionVerdict._readInvariant0(_value) {
+        if !PublicActionVerdict._readInvariant0(self) {
             _all = false
         }
-        if !PublicActionVerdict._readInvariant1(_value) {
+        if !PublicActionVerdict._readInvariant1(self) {
             _all = false
         }
-        if !PublicActionVerdict._readInvariant2(_value) {
+        if !PublicActionVerdict._readInvariant2(self) {
             _all = false
         }
         return _all
@@ -1421,7 +1419,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("bb7d0c7e5b9c5c129d00e1afc9b5e6cac93bdd29c60cc96b377f153c12da0edd", _build, [])
+        return ("d9e88bfc016ea60cf98da8bd49e89363224c8bd89e2d69f7c1fc1b18c00e2825", _build, [])
     }
 
     @_documentation(visibility: internal)

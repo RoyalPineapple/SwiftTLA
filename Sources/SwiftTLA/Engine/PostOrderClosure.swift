@@ -650,41 +650,6 @@ package struct PostOrderClosure {
         return (identity: (), stored_pc: label(_value_pc_13))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), discovered: self.discovered, onStack: self.onStack, cursor: self.cursor, foundBy: self.foundBy, stack: self.stack, depth: self.depth, preorder: self.preorder, order: self.order, edges: self.edges, rootsRead: self.rootsRead, candidate: self.candidate, copied: self.copied, cycle: self.cycle, configuration: configuration), _value_pc_13: self._value_pc_13)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), discovered: self.discovered, onStack: self.onStack, cursor: self.cursor, foundBy: self.foundBy, stack: self.stack, depth: self.depth, preorder: self.preorder, order: self.order, edges: self.edges, rootsRead: self.rootsRead, candidate: self.candidate, copied: self.copied, cycle: self.cycle, configuration: configuration), _value_pc_13: self._value_pc_13)
-        var _all = true
-        if !PostOrderClosure._readInvariant0(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant1(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant2(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant3(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant4(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant5(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant6(_value) {
-            _all = false
-        }
-        if !PostOrderClosure._readInvariant7(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_13: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1451,13 +1416,9 @@ package struct PostOrderClosure {
         return Self._readInvariant4(_model)
     }
 
-    fileprivate static func _readInvariant5(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunHasAnOrderOrACycle`
-    }
-
     private static func _invariant5(in state: Self, model _model: PostOrderClosure,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
+        return _model.`finishedRunHasAnOrderOrACycle`
     }
 
     fileprivate static func _readInvariant6(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1469,13 +1430,9 @@ package struct PostOrderClosure {
         return Self._readInvariant6(_model)
     }
 
-    fileprivate static func _readInvariant7(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`cycleIsClosingEdgeAndStackSuffix`
-    }
-
     private static func _invariant7(in state: Self, model _model: PostOrderClosure,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant7(_model)
+        return _model.`cycleIsClosingEdgeAndStackSuffix`
     }
 
     public static var invariantProperties: [Property] {
@@ -1579,16 +1536,6 @@ package struct PostOrderClosure {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -1985,75 +1932,31 @@ package struct PostOrderClosure {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: PostOrderClosure.Subject.Property
-        fileprivate let _read: @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: PostOrderClosure.Subject.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    PostOrderClosure._readInvariant0($0)
-                })
-        }
-        static var `stackIsAPathFromTheRoot`: Self {
-            Self(.stackIsAPathFromTheRoot, read: {
-                    PostOrderClosure._readInvariant1($0)
-                })
-        }
-        static var `everyEnteredNodeIsARootOrFoundByAnEdge`: Self {
-            Self(.everyEnteredNodeIsARootOrFoundByAnEdge, read: {
-                    PostOrderClosure._readInvariant2($0)
-                })
-        }
-        static var `edgesHoldEachReadEdgeOnce`: Self {
-            Self(.edgesHoldEachReadEdgeOnce, read: {
-                    PostOrderClosure._readInvariant3($0)
-                })
-        }
-        static var `finishedEdgesLeadToEarlierNodes`: Self {
-            Self(.everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, read: {
-                    PostOrderClosure._readInvariant4($0)
-                })
-        }
-        static var `finishedRunHasAnOrderOrACycle`: Self {
-            Self(.finishedRunHasAnOrderOrACycle, read: {
-                    PostOrderClosure._readInvariant5($0)
-                })
-        }
-        static var `edgesFromEachNodeAreReadInOrder`: Self {
-            Self(.edgesFromEachNodeAreReadInOrder, read: {
-                    PostOrderClosure._readInvariant6($0)
-                })
-        }
-        static var `cycleIsClosingEdgeAndStackSuffix`: Self {
-            Self(.cycleIsClosingEdgeAndStackSuffix, read: {
-                    PostOrderClosure._readInvariant7($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: PostOrderClosure.Subject.Property
-        fileprivate let _read: @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: PostOrderClosure.Subject.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: PostOrderClosure.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `finishedRunHasAnOrderOrACycle`: Self {
-            Self(.finishedRunHasAnOrderOrACycle, read: {
-                    PostOrderClosure._readInvariant5($0)
-                })
+            Self(.finishedRunHasAnOrderOrACycle)
         }
         static var `cycleIsClosingEdgeAndStackSuffix`: Self {
-            Self(.cycleIsClosingEdgeAndStackSuffix, read: {
-                    PostOrderClosure._readInvariant7($0)
-                })
+            Self(.cycleIsClosingEdgeAndStackSuffix)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -2263,7 +2166,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("99c896982e7f46d177edd75c4849aa8b0fb30e5e3b678259d0160fcebda986b1", _build, [])
+        return ("9f8220f9694da8830ce63dc346a561d6df63cc44e4d34c94495013e0d74628e1", _build, [])
     }
 
     @_documentation(visibility: internal)

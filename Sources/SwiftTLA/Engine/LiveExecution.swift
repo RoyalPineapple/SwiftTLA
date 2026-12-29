@@ -517,38 +517,6 @@ package struct LiveExecution {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, committed: self.committed, failed: self.failed, everStopped: self.everStopped, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, committed: self.committed, failed: self.failed, everStopped: self.everStopped, configuration: configuration))
-        var _all = true
-        if !LiveExecution._readInvariant0(_value) {
-            _all = false
-        }
-        if !LiveExecution._readInvariant1(_value) {
-            _all = false
-        }
-        if !LiveExecution._readInvariant2(_value) {
-            _all = false
-        }
-        if !LiveExecution._readInvariant3(_value) {
-            _all = false
-        }
-        if !LiveExecution._readInvariant4(_value) {
-            _all = false
-        }
-        if !LiveExecution._readInvariant5(_value) {
-            _all = false
-        }
-        if !LiveExecution._readInvariant6(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1477,32 +1445,30 @@ package struct LiveExecution {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !LiveExecution._readInvariant0(_value) {
+        if !LiveExecution._readInvariant0(self) {
             _all = false
         }
-        if !LiveExecution._readInvariant1(_value) {
+        if !LiveExecution._readInvariant1(self) {
             _all = false
         }
-        if !LiveExecution._readInvariant2(_value) {
+        if !LiveExecution._readInvariant2(self) {
             _all = false
         }
-        if !LiveExecution._readInvariant3(_value) {
+        if !LiveExecution._readInvariant3(self) {
             _all = false
         }
-        if !LiveExecution._readInvariant4(_value) {
+        if !LiveExecution._readInvariant4(self) {
             _all = false
         }
-        if !LiveExecution._readInvariant5(_value) {
+        if !LiveExecution._readInvariant5(self) {
             _all = false
         }
-        if !LiveExecution._readInvariant6(_value) {
+        if !LiveExecution._readInvariant6(self) {
             _all = false
         }
         return _all
@@ -1666,7 +1632,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("a91adcd64fc9b2a7b8fe86757ab7f54ff1da0a6e0d6a809bd5629032bf2f4b2d", _build, [])
+        return ("3f3947d2b9893a1dea99c9b4c653194278a341e2c450f07c06085ba5fb39579e", _build, [])
     }
 
     @_documentation(visibility: internal)

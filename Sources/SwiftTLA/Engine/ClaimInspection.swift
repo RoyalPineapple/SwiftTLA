@@ -1437,20 +1437,18 @@ struct ClaimInspection {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !ClaimInspection._readInvariant0(_value) {
+        if !ClaimInspection._readInvariant0(self) {
             _all = false
         }
-        if !ClaimInspection._readInvariant1(_value) {
+        if !ClaimInspection._readInvariant1(self) {
             _all = false
         }
-        if !ClaimInspection._readInvariant2(_value) {
+        if !ClaimInspection._readInvariant2(self) {
             _all = false
         }
         return _all
@@ -1661,7 +1659,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("0bc208b78ae945505d79860084100cdc239a8ffc76dc6f43fdf6a82d466bb26b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("aaaffdc7feb04d607009908512d5f4b0f05129417ee88745f12f8cd2dcfda77d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

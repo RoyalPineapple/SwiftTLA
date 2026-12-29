@@ -330,23 +330,6 @@ package struct LinkedPartition {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), blocks: self.blocks, next: self.next, representatives: self.representatives, pc: self.pc, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), blocks: self.blocks, next: self.next, representatives: self.representatives, pc: self.pc, configuration: configuration))
-        var _all = true
-        if !LinkedPartition._readInvariant0(_value) {
-            _all = false
-        }
-        if !LinkedPartition._readInvariant1(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1236,17 +1219,15 @@ package struct LinkedPartition {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !LinkedPartition._readInvariant0(_value) {
+        if !LinkedPartition._readInvariant0(self) {
             _all = false
         }
-        if !LinkedPartition._readInvariant1(_value) {
+        if !LinkedPartition._readInvariant1(self) {
             _all = false
         }
         return _all
@@ -1402,7 +1383,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("86048765cd5a9218cf1ad17c060031d4eb43965d2f5a19b12aae3dd935f6ae2f", _build, [])
+        return ("2c197cbe2ab4cb0d7ad9287c850b2c2a9cfcc8bba80572cdc6b8565b5de5c0ba", _build, [])
     }
 
     @_documentation(visibility: internal)

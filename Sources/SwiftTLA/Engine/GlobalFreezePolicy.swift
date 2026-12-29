@@ -271,32 +271,6 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), admitted: self.admitted, result: self.result, finished: self.finished, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), admitted: self.admitted, result: self.result, finished: self.finished, configuration: configuration))
-        var _all = true
-        if !GlobalFreezePolicy._readInvariant0(_value) {
-            _all = false
-        }
-        if !GlobalFreezePolicy._readInvariant1(_value) {
-            _all = false
-        }
-        if !GlobalFreezePolicy._readInvariant2(_value) {
-            _all = false
-        }
-        if !GlobalFreezePolicy._readInvariant3(_value) {
-            _all = false
-        }
-        if !GlobalFreezePolicy._readInvariant4(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1023,26 +997,24 @@ package struct GlobalFreezePolicy {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !GlobalFreezePolicy._readInvariant0(_value) {
+        if !GlobalFreezePolicy._readInvariant0(self) {
             _all = false
         }
-        if !GlobalFreezePolicy._readInvariant1(_value) {
+        if !GlobalFreezePolicy._readInvariant1(self) {
             _all = false
         }
-        if !GlobalFreezePolicy._readInvariant2(_value) {
+        if !GlobalFreezePolicy._readInvariant2(self) {
             _all = false
         }
-        if !GlobalFreezePolicy._readInvariant3(_value) {
+        if !GlobalFreezePolicy._readInvariant3(self) {
             _all = false
         }
-        if !GlobalFreezePolicy._readInvariant4(_value) {
+        if !GlobalFreezePolicy._readInvariant4(self) {
             _all = false
         }
         return _all
@@ -1206,7 +1178,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("e9e54855cfe19a6b4c2e4627de90b5ac3fca8cd3fcf37153ca5228ad0789ccd3", _build, [])
+        return ("1216d61c2910c18805898d318fbf6a5f63d28b2414606f77b64fc6cda0bc0e00", _build, [])
     }
 
     @_documentation(visibility: internal)

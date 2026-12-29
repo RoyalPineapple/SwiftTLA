@@ -2867,8 +2867,7 @@ struct PathSearch {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
@@ -3183,7 +3182,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("aad272b16a58f54de6265a2205085cce750f0cbe6e5d669402658fda00deb9ba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("80aacc50a229993907082a194303e4cf8fd715d0cd92555d0dbf40fb75bc381b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

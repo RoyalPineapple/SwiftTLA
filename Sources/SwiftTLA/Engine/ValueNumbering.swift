@@ -784,47 +784,6 @@ package struct ValueNumbering {
         return (identity: (), stored_pc: label(_value_pc_12))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), visited: self.visited, value: self.value, frames: self.frames, cursors: self.cursors, admitted: self.admitted, classes: self.classes, counts: self.counts, costs: self.costs, order: self.order, node: self.node, number: self.number, edge: self.edge, configuration: configuration), _value_pc_12: self._value_pc_12)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), visited: self.visited, value: self.value, frames: self.frames, cursors: self.cursors, admitted: self.admitted, classes: self.classes, counts: self.counts, costs: self.costs, order: self.order, node: self.node, number: self.number, edge: self.edge, configuration: configuration), _value_pc_12: self._value_pc_12)
-        var _all = true
-        if !ValueNumbering._readInvariant0(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant1(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant2(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant3(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant4(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant5(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant6(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant7(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant8(_value) {
-            _all = false
-        }
-        if !ValueNumbering._readInvariant9(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_12: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1727,13 +1686,9 @@ package struct ValueNumbering {
         return Self._readInvariant2(_model)
     }
 
-    fileprivate static func _readInvariant3(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`classesHaveDistinctKeys`
-    }
-
     private static func _invariant3(in state: Self, model _model: ValueNumbering,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
+        return _model.`classesHaveDistinctKeys`
     }
 
     fileprivate static func _readInvariant4(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1754,13 +1709,9 @@ package struct ValueNumbering {
         return Self._readInvariant5(_model)
     }
 
-    fileprivate static func _readInvariant6(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunNumbersEveryEligibleNode`
-    }
-
     private static func _invariant6(in state: Self, model _model: ValueNumbering,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
+        return _model.`finishedRunNumbersEveryEligibleNode`
     }
 
     fileprivate static func _readInvariant7(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1772,22 +1723,14 @@ package struct ValueNumbering {
         return Self._readInvariant7(_model)
     }
 
-    fileprivate static func _readInvariant8(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunCountsEveryUse`
-    }
-
     private static func _invariant8(in state: Self, model _model: ValueNumbering,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant8(_model)
-    }
-
-    fileprivate static func _readInvariant9(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedVisitsExactlyTheRootClosure`
+        return _model.`finishedRunCountsEveryUse`
     }
 
     private static func _invariant9(in state: Self, model _model: ValueNumbering,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant9(_model)
+        return _model.`finishedVisitsExactlyTheRootClosure`
     }
 
     public static var invariantProperties: [Property] {
@@ -1906,16 +1849,6 @@ package struct ValueNumbering {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -2480,95 +2413,37 @@ package struct ValueNumbering {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: ValueNumbering.Subject.Property
-        fileprivate let _read: @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ValueNumbering.Subject.Property, read: @escaping @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    ValueNumbering._readInvariant0($0)
-                })
-        }
-        static var `walkIsAPathOfOpenNodes`: Self {
-            Self(.walkIsAPathOfOpenNodes, read: {
-                    ValueNumbering._readInvariant1($0)
-                })
-        }
-        static var `classesAreTheKeysOfNumberedNodes`: Self {
-            Self(.classesAreTheKeysOfNumberedNodes, read: {
-                    ValueNumbering._readInvariant2($0)
-                })
-        }
-        static var `classesHaveDistinctKeys`: Self {
-            Self(.classesHaveDistinctKeys, read: {
-                    ValueNumbering._readInvariant3($0)
-                })
-        }
-        static var `childrenAreNumberedFirst`: Self {
-            Self(.childrenAreNumberedFirst, read: {
-                    ValueNumbering._readInvariant4($0)
-                })
-        }
-        static var `costsAreCapped`: Self {
-            Self(.costsAreCapped, read: {
-                    ValueNumbering._readInvariant5($0)
-                })
-        }
-        static var `finishedRunNumbersEveryEligibleNode`: Self {
-            Self(.finishedRunNumbersEveryEligibleNode, read: {
-                    ValueNumbering._readInvariant6($0)
-                })
-        }
-        static var `costsAreTheCostsOfTheKeys`: Self {
-            Self(.costsAreTheCostsOfTheKeys, read: {
-                    ValueNumbering._readInvariant7($0)
-                })
-        }
-        static var `finishedRunCountsEveryUse`: Self {
-            Self(.finishedRunCountsEveryUse, read: {
-                    ValueNumbering._readInvariant8($0)
-                })
-        }
-        static var `finishedVisitsExactlyTheRootClosure`: Self {
-            Self(.finishedVisitsExactlyTheRootClosure, read: {
-                    ValueNumbering._readInvariant9($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: ValueNumbering.Subject.Property
-        fileprivate let _read: @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ValueNumbering.Subject.Property, read: @escaping @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: ValueNumbering.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `classesHaveDistinctKeys`: Self {
-            Self(.classesHaveDistinctKeys, read: {
-                    ValueNumbering._readInvariant3($0)
-                })
+            Self(.classesHaveDistinctKeys)
         }
         static var `finishedRunNumbersEveryEligibleNode`: Self {
-            Self(.finishedRunNumbersEveryEligibleNode, read: {
-                    ValueNumbering._readInvariant6($0)
-                })
+            Self(.finishedRunNumbersEveryEligibleNode)
         }
         static var `finishedRunCountsEveryUse`: Self {
-            Self(.finishedRunCountsEveryUse, read: {
-                    ValueNumbering._readInvariant8($0)
-                })
+            Self(.finishedRunCountsEveryUse)
         }
         static var `finishedVisitsExactlyTheRootClosure`: Self {
-            Self(.finishedVisitsExactlyTheRootClosure, read: {
-                    ValueNumbering._readInvariant9($0)
-                })
+            Self(.finishedVisitsExactlyTheRootClosure)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -2802,7 +2677,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("535e31cd8e886d1d5374413cc4d846f10d45b63c8d5f0758e66eaf6f2e0517cb", _build, [])
+        return ("ef2267aba7a95314df1dd08f69135d27e5675526632ae12d2f2d5d471a33da03", _build, [])
     }
 
     @_documentation(visibility: internal)

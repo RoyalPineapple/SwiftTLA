@@ -2064,23 +2064,21 @@ struct TarjanSplitter {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !TarjanSplitter._readInvariant0(_value) {
+        if !TarjanSplitter._readInvariant0(self) {
             _all = false
         }
-        if !TarjanSplitter._readInvariant1(_value) {
+        if !TarjanSplitter._readInvariant1(self) {
             _all = false
         }
-        if !TarjanSplitter._readInvariant2(_value) {
+        if !TarjanSplitter._readInvariant2(self) {
             _all = false
         }
-        if !TarjanSplitter._readInvariant3(_value) {
+        if !TarjanSplitter._readInvariant3(self) {
             _all = false
         }
         return _all
@@ -2366,7 +2364,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("11160d8233a9546c0d034e60a4810aed5d0a1208f94bfd8f2812fd5a9fd47d21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("992554cb1219a7c8c474d39478c22e17eb1f3abf6f9f10a4e249486393c475b1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

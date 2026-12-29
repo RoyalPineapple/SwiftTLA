@@ -312,26 +312,6 @@ struct Scheduler {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), order: self.order, present: self.present, ready: self.ready, ran: self.ran, overtaken: self.overtaken, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), order: self.order, present: self.present, ready: self.ready, ran: self.ran, overtaken: self.overtaken, configuration: configuration))
-        var _all = true
-        if !Scheduler._readInvariant0(_value) {
-            _all = false
-        }
-        if !Scheduler._readInvariant1(_value) {
-            _all = false
-        }
-        if !Scheduler._readInvariant2(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1314,20 +1294,18 @@ struct Scheduler {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !Scheduler._readInvariant0(_value) {
+        if !Scheduler._readInvariant0(self) {
             _all = false
         }
-        if !Scheduler._readInvariant1(_value) {
+        if !Scheduler._readInvariant1(self) {
             _all = false
         }
-        if !Scheduler._readInvariant2(_value) {
+        if !Scheduler._readInvariant2(self) {
             _all = false
         }
         return _all
@@ -1517,7 +1495,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("0a26c0b55551bbc1b92d7198d3f6bda0c8245e1dd831d9f385c9e65fa745497b", _build, [])
+        return ("9729c078e0b65adc7d4f92134ea32ebddab75f1c04017e890e124335437f980b", _build, [])
     }
 
     @_documentation(visibility: internal)

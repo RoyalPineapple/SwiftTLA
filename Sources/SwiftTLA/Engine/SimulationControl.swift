@@ -989,86 +989,6 @@ struct SimulationControl {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, outcome: self.outcome, result: self.result, eligible: self.eligible, tracesDone: self.tracesDone, depth: self.depth, inspection: self.inspection, rawSuccessorSeen: self.rawSuccessorSeen, observedRawSinceLastStep: self.observedRawSinceLastStep, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, outcome: self.outcome, result: self.result, eligible: self.eligible, tracesDone: self.tracesDone, depth: self.depth, inspection: self.inspection, rawSuccessorSeen: self.rawSuccessorSeen, observedRawSinceLastStep: self.observedRawSinceLastStep, configuration: configuration))
-        var _all = true
-        if !SimulationControl._readInvariant0(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant1(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant2(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant3(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant4(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant5(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant6(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant7(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant8(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant9(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant10(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant11(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant12(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant13(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant14(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant15(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant16(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant17(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant18(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant19(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant20(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant21(_value) {
-            _all = false
-        }
-        if !SimulationControl._readInvariant22(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -3042,80 +2962,78 @@ struct SimulationControl {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !SimulationControl._readInvariant0(_value) {
+        if !SimulationControl._readInvariant0(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant1(_value) {
+        if !SimulationControl._readInvariant1(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant2(_value) {
+        if !SimulationControl._readInvariant2(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant3(_value) {
+        if !SimulationControl._readInvariant3(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant4(_value) {
+        if !SimulationControl._readInvariant4(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant5(_value) {
+        if !SimulationControl._readInvariant5(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant6(_value) {
+        if !SimulationControl._readInvariant6(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant7(_value) {
+        if !SimulationControl._readInvariant7(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant8(_value) {
+        if !SimulationControl._readInvariant8(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant9(_value) {
+        if !SimulationControl._readInvariant9(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant10(_value) {
+        if !SimulationControl._readInvariant10(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant11(_value) {
+        if !SimulationControl._readInvariant11(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant12(_value) {
+        if !SimulationControl._readInvariant12(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant13(_value) {
+        if !SimulationControl._readInvariant13(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant14(_value) {
+        if !SimulationControl._readInvariant14(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant15(_value) {
+        if !SimulationControl._readInvariant15(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant16(_value) {
+        if !SimulationControl._readInvariant16(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant17(_value) {
+        if !SimulationControl._readInvariant17(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant18(_value) {
+        if !SimulationControl._readInvariant18(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant19(_value) {
+        if !SimulationControl._readInvariant19(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant20(_value) {
+        if !SimulationControl._readInvariant20(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant21(_value) {
+        if !SimulationControl._readInvariant21(self) {
             _all = false
         }
-        if !SimulationControl._readInvariant22(_value) {
+        if !SimulationControl._readInvariant22(self) {
             _all = false
         }
         return _all
@@ -3313,7 +3231,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("2cf318501f479197b8db50a1982a268dd30eb4764ac3ae87cd15e248743045af", _build, [])
+        return ("ff6cf225cd04ee398dcaedc9730baf94c5848c22fc127829283f4d5054110f93", _build, [])
     }
 
     @_documentation(visibility: internal)

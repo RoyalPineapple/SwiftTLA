@@ -515,38 +515,6 @@ package struct CandidateIndex {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, consumed: self.consumed, kept: self.kept, slots: self.slots, position: self.position, rebuilding: self.rebuilding, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, consumed: self.consumed, kept: self.kept, slots: self.slots, position: self.position, rebuilding: self.rebuilding, configuration: configuration))
-        var _all = true
-        if !CandidateIndex._readInvariant0(_value) {
-            _all = false
-        }
-        if !CandidateIndex._readInvariant1(_value) {
-            _all = false
-        }
-        if !CandidateIndex._readInvariant2(_value) {
-            _all = false
-        }
-        if !CandidateIndex._readInvariant3(_value) {
-            _all = false
-        }
-        if !CandidateIndex._readInvariant4(_value) {
-            _all = false
-        }
-        if !CandidateIndex._readInvariant5(_value) {
-            _all = false
-        }
-        if !CandidateIndex._readInvariant6(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1618,32 +1586,30 @@ package struct CandidateIndex {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !CandidateIndex._readInvariant0(_value) {
+        if !CandidateIndex._readInvariant0(self) {
             _all = false
         }
-        if !CandidateIndex._readInvariant1(_value) {
+        if !CandidateIndex._readInvariant1(self) {
             _all = false
         }
-        if !CandidateIndex._readInvariant2(_value) {
+        if !CandidateIndex._readInvariant2(self) {
             _all = false
         }
-        if !CandidateIndex._readInvariant3(_value) {
+        if !CandidateIndex._readInvariant3(self) {
             _all = false
         }
-        if !CandidateIndex._readInvariant4(_value) {
+        if !CandidateIndex._readInvariant4(self) {
             _all = false
         }
-        if !CandidateIndex._readInvariant5(_value) {
+        if !CandidateIndex._readInvariant5(self) {
             _all = false
         }
-        if !CandidateIndex._readInvariant6(_value) {
+        if !CandidateIndex._readInvariant6(self) {
             _all = false
         }
         return _all
@@ -1819,7 +1785,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("267c7c502b23ec3d4a3a01ef1c8f5bff8c9543bb78fec6eb411ab953e6b9614f", _build, [])
+        return ("8bf9d8289dc0da18d0da1d95b054d139771d816c41d5d9e38e2e5c835ed0a783", _build, [])
     }
 
     @_documentation(visibility: internal)

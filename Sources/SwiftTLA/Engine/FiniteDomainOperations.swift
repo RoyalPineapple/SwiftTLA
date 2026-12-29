@@ -536,35 +536,6 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, rank: self.rank, points: self.points, picked: self.picked, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, rank: self.rank, points: self.points, picked: self.picked, configuration: configuration))
-        var _all = true
-        if !FiniteDomainOperations._readInvariant0(_value) {
-            _all = false
-        }
-        if !FiniteDomainOperations._readInvariant1(_value) {
-            _all = false
-        }
-        if !FiniteDomainOperations._readInvariant2(_value) {
-            _all = false
-        }
-        if !FiniteDomainOperations._readInvariant3(_value) {
-            _all = false
-        }
-        if !FiniteDomainOperations._readInvariant4(_value) {
-            _all = false
-        }
-        if !FiniteDomainOperations._readInvariant5(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1588,29 +1559,27 @@ package struct FiniteDomainOperations {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !FiniteDomainOperations._readInvariant0(_value) {
+        if !FiniteDomainOperations._readInvariant0(self) {
             _all = false
         }
-        if !FiniteDomainOperations._readInvariant1(_value) {
+        if !FiniteDomainOperations._readInvariant1(self) {
             _all = false
         }
-        if !FiniteDomainOperations._readInvariant2(_value) {
+        if !FiniteDomainOperations._readInvariant2(self) {
             _all = false
         }
-        if !FiniteDomainOperations._readInvariant3(_value) {
+        if !FiniteDomainOperations._readInvariant3(self) {
             _all = false
         }
-        if !FiniteDomainOperations._readInvariant4(_value) {
+        if !FiniteDomainOperations._readInvariant4(self) {
             _all = false
         }
-        if !FiniteDomainOperations._readInvariant5(_value) {
+        if !FiniteDomainOperations._readInvariant5(self) {
             _all = false
         }
         return _all
@@ -1782,7 +1751,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("54902d638ae42ff8a33bcab2d9d0dbc97b22912e38b3ce0cc922e27872435053", _build, [])
+        return ("86d07119de3ac80727ca2aa0c313825587a0e141048f95259460d41e92ec0386", _build, [])
     }
 
     @_documentation(visibility: internal)

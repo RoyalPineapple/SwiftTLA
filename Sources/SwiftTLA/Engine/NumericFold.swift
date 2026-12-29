@@ -416,35 +416,6 @@ package struct NumericFold {
         return (identity: (), stored_pc: label(_value_pc_5))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), negative: self.negative, nonnegative: self.nonnegative, total: self.total, accumulated: self.accumulated, overflow: self.overflow, configuration: configuration), _value_pc_5: self._value_pc_5)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), negative: self.negative, nonnegative: self.nonnegative, total: self.total, accumulated: self.accumulated, overflow: self.overflow, configuration: configuration), _value_pc_5: self._value_pc_5)
-        var _all = true
-        if !NumericFold._readInvariant0(_value) {
-            _all = false
-        }
-        if !NumericFold._readInvariant1(_value) {
-            _all = false
-        }
-        if !NumericFold._readInvariant2(_value) {
-            _all = false
-        }
-        if !NumericFold._readInvariant3(_value) {
-            _all = false
-        }
-        if !NumericFold._readInvariant4(_value) {
-            _all = false
-        }
-        if !NumericFold._readInvariant5(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_5: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1015,13 +986,9 @@ package struct NumericFold {
         true
     }
 
-    fileprivate static func _readInvariant0(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`cancelledOperandsKeepTheirSign`
-    }
-
     private static func _invariant0(in state: Self, model _model: NumericFold,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant0(_model)
+        return _model.`cancelledOperandsKeepTheirSign`
     }
 
     fileprivate static func _readInvariant1(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1033,13 +1000,9 @@ package struct NumericFold {
         return Self._readInvariant1(_model)
     }
 
-    fileprivate static func _readInvariant2(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`successAccumulatesEveryRemainingValue`
-    }
-
     private static func _invariant2(in state: Self, model _model: NumericFold,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant2(_model)
+        return _model.`successAccumulatesEveryRemainingValue`
     }
 
     fileprivate static func _readInvariant3(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1060,13 +1023,9 @@ package struct NumericFold {
         return Self._readInvariant4(_model)
     }
 
-    fileprivate static func _readInvariant5(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`resultMatchesMathematicalSum`
-    }
-
     private static func _invariant5(in state: Self, model _model: NumericFold,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
+        return _model.`resultMatchesMathematicalSum`
     }
 
     public static var invariantProperties: [Property] {
@@ -1161,16 +1120,6 @@ package struct NumericFold {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -1498,70 +1447,34 @@ package struct NumericFold {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: NumericFold.Subject.Property
-        fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: NumericFold.Subject.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cancelledOperandsKeepTheirSign`: Self {
-            Self(.cancelledOperandsKeepTheirSign, read: {
-                    NumericFold._readInvariant0($0)
-                })
-        }
-        static var `accumulationStaysRepresentable`: Self {
-            Self(.accumulationStaysRepresentable, read: {
-                    NumericFold._readInvariant1($0)
-                })
-        }
-        static var `successAccumulatesEveryRemainingValue`: Self {
-            Self(.successAccumulatesEveryRemainingValue, read: {
-                    NumericFold._readInvariant2($0)
-                })
-        }
-        static var `cancellationConservesExactSum`: Self {
-            Self(.cancellationConservesExactSum, read: {
-                    NumericFold._readInvariant3($0)
-                })
-        }
-        static var `accumulationMatchesExactPrefix`: Self {
-            Self(.accumulationMatchesExactPrefix, read: {
-                    NumericFold._readInvariant4($0)
-                })
-        }
-        static var `resultMatchesMathematicalSum`: Self {
-            Self(.resultMatchesMathematicalSum, read: {
-                    NumericFold._readInvariant5($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: NumericFold.Subject.Property
-        fileprivate let _read: @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: NumericFold.Subject.Property, read: @escaping @Sendable (NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: NumericFold.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `cancelledOperandsKeepTheirSign`: Self {
-            Self(.cancelledOperandsKeepTheirSign, read: {
-                    NumericFold._readInvariant0($0)
-                })
+            Self(.cancelledOperandsKeepTheirSign)
         }
         static var `successAccumulatesEveryRemainingValue`: Self {
-            Self(.successAccumulatesEveryRemainingValue, read: {
-                    NumericFold._readInvariant2($0)
-                })
+            Self(.successAccumulatesEveryRemainingValue)
         }
         static var `resultMatchesMathematicalSum`: Self {
-            Self(.resultMatchesMathematicalSum, read: {
-                    NumericFold._readInvariant5($0)
-                })
+            Self(.resultMatchesMathematicalSum)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -1719,7 +1632,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5537f3b11299bc4051e74c1731a1bbe2bdf34ed144a6e89f83c03abca617f575", _build, [])
+        return ("60329fb74c79af4ce81c0cfabdc033ca840a409d7c3184184ee0c62291b5ea0a", _build, [])
     }
 
     @_documentation(visibility: internal)

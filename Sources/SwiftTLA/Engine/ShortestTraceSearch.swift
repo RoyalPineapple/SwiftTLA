@@ -803,62 +803,6 @@ package struct ShortestTraceSearch {
         return (identity: (), stored_pc: label(_value_pc_13))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), level: self.level, parent: self.parent, parentEdge: self.parentEdge, queue: self.queue, admitted: self.admitted, head: self.head, current: self.current, edge: self.edge, candidate: self.candidate, found: self.found, walker: self.walker, trace: self.trace, traceEdges: self.traceEdges, configuration: configuration), _value_pc_13: self._value_pc_13)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), level: self.level, parent: self.parent, parentEdge: self.parentEdge, queue: self.queue, admitted: self.admitted, head: self.head, current: self.current, edge: self.edge, candidate: self.candidate, found: self.found, walker: self.walker, trace: self.trace, traceEdges: self.traceEdges, configuration: configuration), _value_pc_13: self._value_pc_13)
-        var _all = true
-        if !ShortestTraceSearch._readInvariant0(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant1(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant2(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant3(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant4(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant5(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant6(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant7(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant8(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant9(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant10(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant11(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant12(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant13(_value) {
-            _all = false
-        }
-        if !ShortestTraceSearch._readInvariant14(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_13: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1715,13 +1659,9 @@ package struct ShortestTraceSearch {
         return Self._readInvariant2(_model)
     }
 
-    fileprivate static func _readInvariant3(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`initialRootsKeepFirstOccurrence`
-    }
-
     private static func _invariant3(in state: Self, model _model: ShortestTraceSearch,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
+        return _model.`initialRootsKeepFirstOccurrence`
     }
 
     fileprivate static func _readInvariant4(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1787,13 +1727,9 @@ package struct ShortestTraceSearch {
         return Self._readInvariant10(_model)
     }
 
-    fileprivate static func _readInvariant11(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedSearchVisitedReachableStates`
-    }
-
     private static func _invariant11(in state: Self, model _model: ShortestTraceSearch,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant11(_model)
+        return _model.`finishedSearchVisitedReachableStates`
     }
 
     fileprivate static func _readInvariant12(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1814,13 +1750,9 @@ package struct ShortestTraceSearch {
         return Self._readInvariant13(_model)
     }
 
-    fileprivate static func _readInvariant14(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedTraceReachesAnInitialState`
-    }
-
     private static func _invariant14(in state: Self, model _model: ShortestTraceSearch,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant14(_model)
+        return _model.`finishedTraceReachesAnInitialState`
     }
 
     public static var invariantProperties: [Property] {
@@ -1951,16 +1883,6 @@ package struct ShortestTraceSearch {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -2471,115 +2393,34 @@ package struct ShortestTraceSearch {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: ShortestTraceSearch.Subject.Property
-        fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ShortestTraceSearch.Subject.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    ShortestTraceSearch._readInvariant0($0)
-                })
-        }
-        static var `queueHoldsEachVisitedStateOnce`: Self {
-            Self(.queueHoldsEachVisitedStateOnce, read: {
-                    ShortestTraceSearch._readInvariant1($0)
-                })
-        }
-        static var `queueIsInLevelOrder`: Self {
-            Self(.queueIsInLevelOrder, read: {
-                    ShortestTraceSearch._readInvariant2($0)
-                })
-        }
-        static var `initialRootsKeepFirstOccurrence`: Self {
-            Self(.initialRootsKeepFirstOccurrence, read: {
-                    ShortestTraceSearch._readInvariant3($0)
-                })
-        }
-        static var `parentsUseTheFirstOrderedEdge`: Self {
-            Self(.parentsUseTheFirstOrderedEdge, read: {
-                    ShortestTraceSearch._readInvariant4($0)
-                })
-        }
-        static var `queueKeepsFirstDiscoveryOrder`: Self {
-            Self(.queueKeepsFirstDiscoveryOrder, read: {
-                    ShortestTraceSearch._readInvariant5($0)
-                })
-        }
-        static var `foundGoalHasExpandedEarlierLevels`: Self {
-            Self(.foundGoalHasExpandedEarlierLevels, read: {
-                    ShortestTraceSearch._readInvariant6($0)
-                })
-        }
-        static var `levelIsOneMoreThanParentsLevel`: Self {
-            Self(.levelIsOneMoreThanTheLevelOfTheStateFoundFrom, read: {
-                    ShortestTraceSearch._readInvariant7($0)
-                })
-        }
-        static var `expandedStatesHaveEverySuccessorVisited`: Self {
-            Self(.expandedStatesHaveEverySuccessorVisited, read: {
-                    ShortestTraceSearch._readInvariant8($0)
-                })
-        }
-        static var `scannedEdgesLeadToVisitedStates`: Self {
-            Self(.readEdgesOfTheCurrentStateLeadToVisitedStates, read: {
-                    ShortestTraceSearch._readInvariant9($0)
-                })
-        }
-        static var `foundMeansTheGoalIsVisited`: Self {
-            Self(.foundMeansTheGoalIsVisited, read: {
-                    ShortestTraceSearch._readInvariant10($0)
-                })
-        }
-        static var `finishedSearchVisitedReachableStates`: Self {
-            Self(.finishedSearchWithoutTheGoalVisitedEveryReachableState, read: {
-                    ShortestTraceSearch._readInvariant11($0)
-                })
-        }
-        static var `traceFollowsTheStatesFoundFrom`: Self {
-            Self(.traceFollowsTheStatesFoundFrom, read: {
-                    ShortestTraceSearch._readInvariant12($0)
-                })
-        }
-        static var `traceIsWrittenFromTheGoalBack`: Self {
-            Self(.traceIsWrittenFromTheGoalBack, read: {
-                    ShortestTraceSearch._readInvariant13($0)
-                })
-        }
-        static var `finishedTraceReachesAnInitialState`: Self {
-            Self(.finishedTraceReachesAnInitialState, read: {
-                    ShortestTraceSearch._readInvariant14($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: ShortestTraceSearch.Subject.Property
-        fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: ShortestTraceSearch.Subject.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: ShortestTraceSearch.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `initialRootsKeepFirstOccurrence`: Self {
-            Self(.initialRootsKeepFirstOccurrence, read: {
-                    ShortestTraceSearch._readInvariant3($0)
-                })
+            Self(.initialRootsKeepFirstOccurrence)
         }
         static var `finishedSearchVisitedReachableStates`: Self {
-            Self(.finishedSearchWithoutTheGoalVisitedEveryReachableState, read: {
-                    ShortestTraceSearch._readInvariant11($0)
-                })
+            Self(.finishedSearchWithoutTheGoalVisitedEveryReachableState)
         }
         static var `finishedTraceReachesAnInitialState`: Self {
-            Self(.finishedTraceReachesAnInitialState, read: {
-                    ShortestTraceSearch._readInvariant14($0)
-                })
+            Self(.finishedTraceReachesAnInitialState)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -2811,7 +2652,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("e680b40830b77d6f64c4cf6126566fccc340078ece648b88db5c770489321cb6", _build, [])
+        return ("6482a440d49edfd7659d440c5dda4ca4f514a206d4b86ead16e95eeedf3dc4c6", _build, [])
     }
 
     @_documentation(visibility: internal)

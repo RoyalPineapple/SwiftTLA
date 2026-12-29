@@ -736,41 +736,6 @@ package struct AdmissionPolicy {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), viewFirst: self.viewFirst, checkInitial: self.checkInitial, beforeIdentity: self.beforeIdentity, afterIdentity: self.afterIdentity, claims: self.claims, finding: self.finding, sampled: self.sampled, fingerprint: self.fingerprint, finished: self.finished, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), viewFirst: self.viewFirst, checkInitial: self.checkInitial, beforeIdentity: self.beforeIdentity, afterIdentity: self.afterIdentity, claims: self.claims, finding: self.finding, sampled: self.sampled, fingerprint: self.fingerprint, finished: self.finished, configuration: configuration))
-        var _all = true
-        if !AdmissionPolicy._readInvariant0(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant1(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant2(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant3(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant4(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant5(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant6(_value) {
-            _all = false
-        }
-        if !AdmissionPolicy._readInvariant7(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -1785,35 +1750,33 @@ package struct AdmissionPolicy {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !AdmissionPolicy._readInvariant0(_value) {
+        if !AdmissionPolicy._readInvariant0(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant1(_value) {
+        if !AdmissionPolicy._readInvariant1(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant2(_value) {
+        if !AdmissionPolicy._readInvariant2(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant3(_value) {
+        if !AdmissionPolicy._readInvariant3(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant4(_value) {
+        if !AdmissionPolicy._readInvariant4(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant5(_value) {
+        if !AdmissionPolicy._readInvariant5(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant6(_value) {
+        if !AdmissionPolicy._readInvariant6(self) {
             _all = false
         }
-        if !AdmissionPolicy._readInvariant7(_value) {
+        if !AdmissionPolicy._readInvariant7(self) {
             _all = false
         }
         return _all
@@ -2055,7 +2018,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("aa96c258740b39d631211fda63eddd492b9d2e5f23c12fb48efd9b205efaf14b", _build, [])
+        return ("ebeb778be2f74d6521015352114ce37f8c31b501c89873624b7b7a760d2c1cf9", _build, [])
     }
 
     @_documentation(visibility: internal)

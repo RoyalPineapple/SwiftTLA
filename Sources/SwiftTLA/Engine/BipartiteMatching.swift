@@ -613,38 +613,6 @@ struct BipartiteMatching {
         return (identity: (), stored_pc: label(_value_pc_12))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), partner: self.partner, owner: self.owner, seen: self.seen, from: self.from, via: self.via, cursor: self.cursor, root: self.root, current: self.current, candidate: self.candidate, walker: self.walker, gift: self.gift, failed: self.failed, configuration: configuration), _value_pc_12: self._value_pc_12)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), partner: self.partner, owner: self.owner, seen: self.seen, from: self.from, via: self.via, cursor: self.cursor, root: self.root, current: self.current, candidate: self.candidate, walker: self.walker, gift: self.gift, failed: self.failed, configuration: configuration), _value_pc_12: self._value_pc_12)
-        var _all = true
-        if !BipartiteMatching._readInvariant0(_value) {
-            _all = false
-        }
-        if !BipartiteMatching._readInvariant1(_value) {
-            _all = false
-        }
-        if !BipartiteMatching._readInvariant2(_value) {
-            _all = false
-        }
-        if !BipartiteMatching._readInvariant3(_value) {
-            _all = false
-        }
-        if !BipartiteMatching._readInvariant4(_value) {
-            _all = false
-        }
-        if !BipartiteMatching._readInvariant5(_value) {
-            _all = false
-        }
-        if !BipartiteMatching._readInvariant6(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_12: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1452,22 +1420,14 @@ struct BipartiteMatching {
         return Self._readInvariant4(_model)
     }
 
-    fileprivate static func _readInvariant5(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`failureIsAHallViolation`
-    }
-
     private static func _invariant5(in state: Self, model _model: BipartiteMatching,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
-    }
-
-    fileprivate static func _readInvariant6(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunMatchesEveryLeftVertex`
+        return _model.`failureIsAHallViolation`
     }
 
     private static func _invariant6(in state: Self, model _model: BipartiteMatching,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant6(_model)
+        return _model.`finishedRunMatchesEveryLeftVertex`
     }
 
     public static var invariantProperties: [Property] {
@@ -1571,16 +1531,6 @@ struct BipartiteMatching {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -2010,70 +1960,31 @@ struct BipartiteMatching {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: BipartiteMatching.Subject.Property
-        fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: BipartiteMatching.Subject.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    BipartiteMatching._readInvariant0($0)
-                })
-        }
-        static var `matchingIsAPartialInjectionOfCandidates`: Self {
-            Self(.matchingIsAPartialInjectionOfCandidates, read: {
-                    BipartiteMatching._readInvariant1($0)
-                })
-        }
-        static var `leftVerticesBeforeTheRootAreMatched`: Self {
-            Self(.leftVerticesBeforeTheRootAreMatched, read: {
-                    BipartiteMatching._readInvariant2($0)
-                })
-        }
-        static var `searchFollowsAlternatingPaths`: Self {
-            Self(.searchFollowsAlternatingPaths, read: {
-                    BipartiteMatching._readInvariant3($0)
-                })
-        }
-        static var `augmentationWalksBackToTheRoot`: Self {
-            Self(.augmentationWalksBackToTheRoot, read: {
-                    BipartiteMatching._readInvariant4($0)
-                })
-        }
-        static var `failureIsAHallViolation`: Self {
-            Self(.failureIsAHallViolation, read: {
-                    BipartiteMatching._readInvariant5($0)
-                })
-        }
-        static var `finishedRunMatchesEveryLeftVertex`: Self {
-            Self(.finishedRunMatchesEveryLeftVertex, read: {
-                    BipartiteMatching._readInvariant6($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: BipartiteMatching.Subject.Property
-        fileprivate let _read: @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: BipartiteMatching.Subject.Property, read: @escaping @Sendable (BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: BipartiteMatching.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `failureIsAHallViolation`: Self {
-            Self(.failureIsAHallViolation, read: {
-                    BipartiteMatching._readInvariant5($0)
-                })
+            Self(.failureIsAHallViolation)
         }
         static var `finishedRunMatchesEveryLeftVertex`: Self {
-            Self(.finishedRunMatchesEveryLeftVertex, read: {
-                    BipartiteMatching._readInvariant6($0)
-                })
+            Self(.finishedRunMatchesEveryLeftVertex)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -2273,7 +2184,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("ca9e9a279afc52147565aa2f6927230236f3936eff9372f33ba730c5b5a7ef53", _build, [])
+        return ("721ac039f4355569605b613bb53129f18f7213f4709e237757c4ce6e22b6361d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -592,53 +592,6 @@ struct ExplorationControl {
         }
     }
 
-    public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, outcome: self.outcome, discovered: self.discovered, head: self.head, layerStart: self.layerStart, layerEnd: self.layerEnd, level: self.level, visiting: self.visiting, violationHeld: self.violationHeld, configuration: configuration))
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), phase: self.phase, outcome: self.outcome, discovered: self.discovered, head: self.head, layerStart: self.layerStart, layerEnd: self.layerEnd, level: self.level, visiting: self.visiting, violationHeld: self.violationHeld, configuration: configuration))
-        var _all = true
-        if !ExplorationControl._readInvariant0(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant1(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant2(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant3(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant4(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant5(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant6(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant7(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant8(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant9(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant10(_value) {
-            _all = false
-        }
-        if !ExplorationControl._readInvariant11(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self) -> Self {
         _value
     }
@@ -2259,47 +2212,45 @@ struct ExplorationControl {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !ExplorationControl._readInvariant0(_value) {
+        if !ExplorationControl._readInvariant0(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant1(_value) {
+        if !ExplorationControl._readInvariant1(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant2(_value) {
+        if !ExplorationControl._readInvariant2(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant3(_value) {
+        if !ExplorationControl._readInvariant3(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant4(_value) {
+        if !ExplorationControl._readInvariant4(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant5(_value) {
+        if !ExplorationControl._readInvariant5(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant6(_value) {
+        if !ExplorationControl._readInvariant6(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant7(_value) {
+        if !ExplorationControl._readInvariant7(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant8(_value) {
+        if !ExplorationControl._readInvariant8(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant9(_value) {
+        if !ExplorationControl._readInvariant9(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant10(_value) {
+        if !ExplorationControl._readInvariant10(self) {
             _all = false
         }
-        if !ExplorationControl._readInvariant11(_value) {
+        if !ExplorationControl._readInvariant11(self) {
             _all = false
         }
         return _all
@@ -2503,7 +2454,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("b682b1646af185a56e2cb4b77e5e84c46294127ba30c45ef10aa753b0e98c47f", _build, [])
+        return ("7385ef56cc94a42e0b09b0c7f25c516de1af4fae64ae16e3005807911974bcf0", _build, [])
     }
 
     @_documentation(visibility: internal)

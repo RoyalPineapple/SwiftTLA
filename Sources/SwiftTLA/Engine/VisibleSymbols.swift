@@ -739,35 +739,6 @@ package struct VisibleSymbols {
         return (identity: (), stored_pc: label(_value_pc_13))
     }
 
-    public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), start: self.start, members: self.members, pairAtoms: self.pairAtoms, pairSymbols: self.pairSymbols, module: self.module, local: self.local, edge: self.edge, member: self.member, fromEdge: self.fromEdge, value: self.value, high: self.high, low: self.low, clash: self.clash, configuration: configuration), _value_pc_13: self._value_pc_13)
-        return invariant._read(_value)
-    }
-
-    func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = Self._binding(_value: Self(_swiftTLAFields: (), start: self.start, members: self.members, pairAtoms: self.pairAtoms, pairSymbols: self.pairSymbols, module: self.module, local: self.local, edge: self.edge, member: self.member, fromEdge: self.fromEdge, value: self.value, high: self.high, low: self.low, clash: self.clash, configuration: configuration), _value_pc_13: self._value_pc_13)
-        var _all = true
-        if !VisibleSymbols._readInvariant0(_value) {
-            _all = false
-        }
-        if !VisibleSymbols._readInvariant1(_value) {
-            _all = false
-        }
-        if !VisibleSymbols._readInvariant2(_value) {
-            _all = false
-        }
-        if !VisibleSymbols._readInvariant3(_value) {
-            _all = false
-        }
-        if !VisibleSymbols._readInvariant4(_value) {
-            _all = false
-        }
-        if !VisibleSymbols._readInvariant5(_value) {
-            _all = false
-        }
-        return _all
-    }
-
     private static func _binding(_value: Self, _value_pc_13: _ControlLocation) -> Self {
         var _subject = _value
 
@@ -1571,13 +1542,9 @@ package struct VisibleSymbols {
         return Self._readInvariant2(_model)
     }
 
-    fileprivate static func _readInvariant3(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`foldedModuleShowsExactly`
-    }
-
     private static func _invariant3(in state: Self, model _model: VisibleSymbols,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant3(_model)
+        return _model.`foldedModuleShowsExactly`
     }
 
     fileprivate static func _readInvariant4(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1589,13 +1556,9 @@ package struct VisibleSymbols {
         return Self._readInvariant4(_model)
     }
 
-    fileprivate static func _readInvariant5(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
-    }
-
     private static func _invariant5(in state: Self, model _model: VisibleSymbols,
         atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        return Self._readInvariant5(_model)
+        return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
     }
 
     public static var invariantProperties: [Property] {
@@ -1696,16 +1659,6 @@ package struct VisibleSymbols {
 
     public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
-    }
-
-    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        get throws {
-            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-        }
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
@@ -2120,65 +2073,31 @@ package struct VisibleSymbols {
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: VisibleSymbols.Subject.Property
-        fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: VisibleSymbols.Subject.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
-            self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    VisibleSymbols._readInvariant0($0)
-                })
-        }
-        static var `internTableHoldsEachPairOnce`: Self {
-            Self(.internTableHoldsEachPairOnce, read: {
-                    VisibleSymbols._readInvariant1($0)
-                })
-        }
-        static var `eachModuleShowsEachSymbolOnce`: Self {
-            Self(.eachModuleShowsEachSymbolOnce, read: {
-                    VisibleSymbols._readInvariant2($0)
-                })
-        }
-        static var `foldedModuleShowsExactly`: Self {
-            Self(.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, read: {
-                    VisibleSymbols._readInvariant3($0)
-                })
-        }
-        static var `clashIsFirstDuplicate`: Self {
-            Self(.clashIsFirstDuplicate, read: {
-                    VisibleSymbols._readInvariant4($0)
-                })
-        }
-        static var `finishedRunHasTheSymbolsOrTheFirstClash`: Self {
-            Self(.finishedRunHasTheSymbolsOrTheFirstClash, read: {
-                    VisibleSymbols._readInvariant5($0)
-                })
-        }
+        invariant._read(self)
     }
 
     public struct CheckedInvariant: Sendable {
         fileprivate let _property: VisibleSymbols.Subject.Property
-        fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: VisibleSymbols.Subject.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: VisibleSymbols.Subject.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `foldedModuleShowsExactly`: Self {
-            Self(.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, read: {
-                    VisibleSymbols._readInvariant3($0)
-                })
+            Self(.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols)
         }
         static var `finishedRunHasTheSymbolsOrTheFirstClash`: Self {
-            Self(.finishedRunHasTheSymbolsOrTheFirstClash, read: {
-                    VisibleSymbols._readInvariant5($0)
-                })
+            Self(.finishedRunHasTheSymbolsOrTheFirstClash)
+        }
+    }
+
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
         }
     }
 
@@ -2426,7 +2345,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("876186c71442fc847a725416998efd3615c4726b79560cd30d4cb62fe9efbf85", _build, [])
+        return ("d6a51f8d089aef7251441b1f0ad9e757f93e9801869a342b7bfda3d3ef9ec94c", _build, [])
     }
 
     @_documentation(visibility: internal)
