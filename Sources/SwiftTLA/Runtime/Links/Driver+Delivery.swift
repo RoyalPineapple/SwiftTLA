@@ -10,12 +10,8 @@ extension Driver {
     ) throws where Receiver.SystemModel == M {
         // The driver may see only the available suffix of the physical outbox.
         // Already committed publications remain in their original FIFO.
-        let bound = M.plan(of: request.input).toHolder
-        guard bound < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
-        let outbox = Mailbox<Publication>(capacity: room)
-        guard outbox.admits(bound, reserving: request.ticket == nil ? 0 : 1) else {
-            return try visit(.capacityRejected)
-        }
+        let outbox = Mailbox<Publication>(capacity: min(room, LinkSlots.uncountable - 1))
+        var capacityRejected = false
         let selected = try action(request.input)
         guard try machine.actionCandidates().contains(selected) else { return }
         let receiver = try machine._systemModelForStep()
@@ -25,12 +21,21 @@ extension Driver {
         let capture = _TakenOutputs.recording ? Locked(_TakenOutputs.Capture()) : nil
         try _forEachAuthoredSuccessor(of: start, { driver in
             capture?.withLock { $0 = _TakenOutputs.Capture() }
-            try _TakenOutputs.capture(in: capture) {
-                if let assertions {
-                    try _checkingAssertions(assertions) { try driver._swiftTLAStep_deliver() }
-                } else {
-                    try driver._swiftTLAStep_deliver()
+            do {
+                try _TakenOutputs.capture(in: capture) {
+                    if let assertions {
+                        try _checkingAssertions(assertions) { try driver._swiftTLAStep_deliver() }
+                    } else {
+                        try driver._swiftTLAStep_deliver()
+                    }
                 }
+            } catch let refusal as Refusal {
+                // Classify a refusal without consulting its human-readable
+                // message. Only Driver admits or executes the operation.
+                let demand = M.plan(of: request.input).toHolder
+                guard demand < LinkSlots.uncountable else { throw SystemMachineError.exceededQueueBound }
+                capacityRejected = !outbox.admits(demand, reserving: request.ticket == nil ? 0 : 1)
+                throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in
             var committed = after
@@ -66,5 +71,6 @@ extension Driver {
             if outgoing.isEmpty { return try complete(next, routed: []) }
             try next._systemAbsorbing(outgoing, complete)
         })
+        if capacityRejected { try visit(.capacityRejected) }
     }
 }

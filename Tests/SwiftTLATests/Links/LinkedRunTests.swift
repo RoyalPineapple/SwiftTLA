@@ -25,6 +25,16 @@ struct LinkedRunTests {
         let blocked = hub.snapshot
         #expect(blocked.queues.map(\.pending.count) == [1, 1])
         #expect(try !hub.isEnabled(receive))
+        var rejected = 0
+        try hub.visitOutcomes(for: receive) { outcome in
+            if case .capacityRejected(let action) = outcome {
+                #expect(action == receive)
+                rejected += 1
+            }
+            return true
+        }
+        #expect(rejected == 1)
+        #expect(try !hub.refusesAFront())
         #expect(hub.snapshot == blocked)
         try hub.step(publish)
         #expect(try hub._liveState.lit == [id])
