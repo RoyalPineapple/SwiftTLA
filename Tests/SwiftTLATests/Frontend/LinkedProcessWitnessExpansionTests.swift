@@ -111,6 +111,37 @@ struct LinkedProcessWitnessExpansionTests {
         }
     }
 
+    @Test("A Boolean member step preserves the source location of the following action")
+    func locationAfterOwnedTurn() throws {
+        let source = Parser.parse(source: """
+            @TLAModel struct Clock {
+                @TLAModel struct Lamp {
+                    private(set) var on = false
+                    @Action mutating func toggle() { on = !on }
+                }
+                @Owned private(set) var lamp = Lamp()
+                private(set) var ticks = 0
+                @Process private static func run() async throws {
+                    while try await tick() {}
+                }
+                @Step private mutating func tick() -> Bool {
+                    if ticks == 2 { return false }
+                    ticks += 1
+                    lamp.toggle()
+                    return true
+                }
+                @Action mutating func reset(@In(0...1) to value: Int) { ticks = value }
+            }
+            """)
+        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let reset = try #require(holder.memberBlock.members.last?.decl.as(FunctionDeclSyntax.self))
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: Gate.check(declaration: holder)))
+        let own = try #require(system.own)
+        let native = try ModelSourceCompiler.parseForExpansion(holder,
+            armLocation: { first, _ in String(first.positionAfterSkippingLeadingTrivia.utf8Offset) }, own: own).model
+        #expect(native.surface.actionLocations["reset"] == String(reset.positionAfterSkippingLeadingTrivia.utf8Offset))
+    }
+
     @Test("An awaited link supplied by the holder keeps its stored continuation without certifying the action")
     func requiredEndpoint() throws {
         let source = Parser.parse(source: """

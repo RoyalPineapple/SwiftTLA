@@ -217,39 +217,28 @@ extension Gate {
         /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
         package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 
-        /// Rebind the native field layout to the checked owner. Removed members shift property
-        /// ordinals and a generated return in a placeholder step can shift subsequent method keys.
-        /// The original action domains, process plans and facts about writes stay on the owner.
+        /// Removed members shift property ordinals. Method offsets and the
+        /// input domains keyed by them still belong to the checked owner.
         package func nativeSurface(
             of declaration: StructDeclSyntax, keeping ordinals: [Int], in view: StructDeclSyntax, memberSteps: [String]
         ) throws(HeaderError) -> Self {
             guard let header else {
                 throw HeaderError(message: "Resolve the holder with its members before generating its storage.", source: declaration.name)
             }
-            let original = Array(declaration.memberBlock.members)
-            guard ordinals.count == view.memberBlock.members.count else {
+            guard ordinals.count == view.memberBlock.members.count, declaration.position == view.position,
+                  declaration.endPosition == view.endPosition else {
                 throw HeaderError(message: "The holder's storage layout lost its declaration map.", source: declaration.name)
             }
-            var inputs = header.inputs
-            inputs.actions = [:]
-            inputs.otherParameters = [:]
             var checks: [Int: CheckingDeclaration] = [:]
             var indices: [Int: Int] = [:]
             var refinements: [Int: RefinementDeclaration] = [:]
-            for (index, pair) in zip(ordinals, view.memberBlock.members).enumerated() {
-                let (ordinal, item) = pair
+            for (index, ordinal) in ordinals.enumerated() {
                 checks[index] = header.checks[ordinal]
                 indices[index] = claimIndices[ordinal]
                 refinements[index] = header.refinements[ordinal]
-                guard let projected = item.decl.as(FunctionDeclSyntax.self),
-                      let method = original[ordinal].decl.as(FunctionDeclSyntax.self) else { continue }
-                let source = Inputs.key(method, in: declaration)
-                let target = Inputs.key(projected, in: view)
-                inputs.actions[target] = header.inputs.actions[source]
-                inputs.otherParameters[target] = header.inputs.otherParameters[source]
             }
             let signature = ModelHeader(name: header.name, output: header.output, processes: header.processes,
-                initializer: nil, checks: checks, refinements: refinements, members: .init(), inputs: inputs,
+                initializer: nil, checks: checks, refinements: refinements, members: .init(), inputs: header.inputs,
                 nextFairness: header.nextFairness, parameters: header.parameters)
             var result = Self(header: signature, model: nil, claimIndices: indices, processes: processes, receivers: receivers,
                 procedureNames: procedureNames, stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,

@@ -701,9 +701,8 @@ package enum WiredSystemSyntax {
             }
             return nil
         }
-        // The own part runs on a struct whose members are at their starts, so own code reaches a member only by name,
-        // where the checks above see it. Code that passes `self` on, or calls or reads a name the struct does not
-        // declare (an extension's method), could reach a member unseen.
+        // Passing `self` on or using an undeclared extension method could reach a member
+        // without exposing the dependency to the holder's operation plan.
         try refuseHiddenSelf(in: kept, model: system)
         // `pendingDeliveries` and `isIdle` are for the claims. Own code that reads them is checked by Swift, like code
         // that reads a member, and an action reads neither: a step does not depend on what waits or on what can run.
@@ -761,11 +760,11 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "'\(both)' names both an action and an effect of '\(system.name.text)'. "
                 + "Rename one.", source: system.name)
         }
-        let stepIDs = Set(memberSteps.map(\.id))
-        // The process stays whole: it only awaits those steps.
-        let whole = stepIDs.union(processes.map(\.id))
+        // Process turns are references to the original methods. Keep the methods
+        // intact so assertion sites and later input offsets remain in the author’s code.
+        let whole = Set(memberSteps.map(\.id)).union(processes.map(\.id))
         let omitted = removed.subtracting(settings).union(users.helpers.subtracting(whole))
-        let view = try blanked(system, removing: omitted, emptying: users.actions.union(stepIDs))
+        let view = try blanked(system, removing: omitted, emptying: users.actions)
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
         if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
         let reaching = Set(kept.filter { users.actions.contains($0.decl.id) }.compactMap {
@@ -1007,8 +1006,7 @@ package enum WiredSystemSyntax {
                 if emptied.contains(item.position), var function = item.decl.as(FunctionDeclSyntax.self),
                    var body = function.body {
                     body.rightBrace.leadingTrivia = Self.blank(body.statements.description) + body.rightBrace.leadingTrivia
-                    // A step that answers the process keeps an answer: the machine's own copy of it is never taken.
-                    body.statements = function.signature.returnClause?.type.trimmedDescription == "Bool" ? ["return false"] : []
+                    body.statements = []
                     function.body = body
                     kept.decl = DeclSyntax(function)
                 }
