@@ -42,29 +42,10 @@ package struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
     }
 }
 
-/// A concrete finite probe is discharged before any identity projection.
-/// Store rejections, plus sibling columns a mixed declaration already produced.
-/// The judge asks for one leaf at a time, in declaration order through conjunctions only.
+/// The winning retained prefix, if any, plus sibling observations already obtained
+/// from the same Swift property. All physical slots are one-based in Explore's order.
 package struct FiniteSafetyReceipt: Sendable {
-    fileprivate struct Column: Sendable {
-        var states: Set<Int> = []
-        var moves: Set<Int> = []
-    }
     var readings = TemporalReadings()
-    fileprivate var columns: [Int: Column] = [:]
+    var failure: (leaf: Int, prefix: Trace)?
     package init() {}
-
-    /// Both numbers come from Explore, starting at one. A move slot is absent for a state failure.
-    mutating func record(leaf: Int, state: Int, move: Int?) {
-        if let move {
-            columns[leaf, default: .init()].moves.insert(move)
-        } else {
-            columns[leaf, default: .init()].states.insert(state)
-        }
-    }
-
-    func values(for leaf: Int) -> (states: Set<Int>, moves: Set<Int>) {
-        guard let column = columns[leaf] else { return ([], []) }
-        return (column.states, column.moves)
-    }
 }

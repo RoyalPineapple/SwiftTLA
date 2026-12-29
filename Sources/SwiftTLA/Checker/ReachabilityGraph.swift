@@ -633,27 +633,62 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     // Admission binds an occurrence to its physical row only after the Checker answers.
     // Exclusions and redirections remain candidate evidence, never accepted moves.
     var finiteBindings: [Machine.Property: FiniteSafety<Machine.Snapshot>] = [:]
-    fileprivate var finiteReceipts: [Machine.Property: FiniteSafetyReceipt] = [:]
-    private var rejected: [(property: Machine.Property, leaf: Int, move: Bool)] = []
-
+    private struct Rejection {
+        let leaf: Int
+        let level: Int
+        let source: Int
+        let target: Int
+        let slot: Int?
+    }
+    private var failures: [Machine.Property: Rejection] = [:]
+    private var readings: [Machine.Property: TemporalReadings] = [:]
+    private var rejected: [(property: Machine.Property, leaf: Int, move: Bool, level: Int)] = []
     private var siblings: [(Machine.Property, TemporalReadings)] = []
 
     mutating func retainSiblings(_ readings: TemporalReadings, of property: Machine.Property) {
         siblings.append((property, readings))
     }
 
-    mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
-        rejected.append((property, leaf, move))
+    mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool, level: Int) {
+        rejected.append((property, leaf, move, level))
     }
 
-    private mutating func bindFinite(state: Int, slot: Int?) {
-        for (claim, readings) in siblings {
-            finiteReceipts[claim, default: .init()].readings.admit(readings, state: state, move: slot)
+    /// The arrival now has a committed slot. Fold by declaration and breadth-first rank.
+    /// The judge sorts equal-source moves by action and target, stably on parallel ties.
+    private mutating func bindFinite(state: Int, from source: Int? = nil, slot: Int?) {
+        for (claim, observation) in siblings {
+            readings[claim, default: .init()].admit(observation, state: state, move: slot)
         }
         for failure in rejected {
-            finiteReceipts[failure.property, default: .init()].record(
-                leaf: failure.leaf, state: state, move: failure.move ? slot : nil)
+            let from = failure.move ? (source ?? state) : state
+            if let old = failures[failure.property] {
+                var earlier = false
+                if let previous = old.slot, let slot, failure.move, from == old.source {
+                    let lhs = String(describing: columns.moves[slot - 1])
+                    let rhs = String(describing: columns.moves[previous - 1])
+                    earlier = lhs == rhs ? state < old.target : lhs < rhs
+                }
+                guard TemporalOrder.prefersArrival(leaf: failure.leaf, level: failure.level, source: from,
+                    overLeaf: old.leaf, overLevel: old.level, overSource: old.source, earlierMove: earlier) else { continue }
+            }
+            failures[failure.property] = Rejection(leaf: failure.leaf, level: failure.level, source: from,
+                target: state, slot: failure.move ? slot : nil)
         }
+    }
+
+    fileprivate func finiteReceipt(for property: Machine.Property) throws -> FiniteSafetyReceipt {
+        var receipt = FiniteSafetyReceipt()
+        if let values = readings[property] { receipt.readings = values }
+        guard let chosen = failures[property] else { return receipt }
+        var trace = try prefix(endingAt: chosen.source - 1)
+        if let slot = chosen.slot {
+            guard columns.redirects[slot - 1] == nil,
+                  EngineGraphs.connects(slot, from: chosen.source, to: chosen.target, in: topology)
+            else { throw ExplorationError.configurationMismatch }
+            trace = Trace(path: trace.path + [chosen.target], loop: [], edges: trace.edges + [slot])
+        }
+        receipt.failure = (chosen.leaf, trace)
+        return receipt
     }
 
     private var pendingMove = 0
@@ -722,7 +757,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             choices[slot] = ChoiceReceipt(slot: slot, visit: pendingMove, ordinal: ordinal, script: choice)
         }
         if ordinal > 1 { repeats[slot] = ordinal }
-        if !redirected { bindFinite(state: target + 1, slot: columns.moves.count) }
+        if !redirected { bindFinite(state: target + 1, from: source + 1, slot: columns.moves.count) }
     }
 
     /// A finding that can end a decisive run: a checked arrival, or a deadlocked state.
@@ -1218,7 +1253,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             guard let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
             let answer = try rows.evaluateClaim(condition, prior: temporalResults[property],
-                safety: capture.facts.finiteBindings[property], receipt: capture.facts.finiteReceipts[property] ?? .init(),
+                safety: capture.facts.finiteBindings[property], receipt: capture.facts.finiteReceipt(for: property),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
             var trace = answer.trace

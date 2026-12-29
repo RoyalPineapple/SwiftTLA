@@ -363,6 +363,43 @@ struct FiniteSafetyObservationTests {
         #expect(actual == first + [100, 110, 200, 210, 111, 111, 211, 211])
     }
 
+    @Test("Known prefixes use their exact arrival and never start another reachability search")
+    func completedPrefix() throws {
+        let graph = SwiftTLA.StateGraph(count: 2, offsets: [0, 3, 3], targets: [2, 2, 2], initial: [1])
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+            stateRanks: [1, 2], actionRanks: [3, 1, 1, 2])
+        var run = _ModelRun(model: TemporalJudge())
+        var committed = 0
+        var replies: [TemporalJudge.Output] = []
+        func settle() throws {
+            let accepted = try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
+                publish: { model in
+                    replies += model._said
+                    model._said.removeAll()
+                }, settle: { _, _ in })
+            #expect(accepted)
+            #expect(run.model.paths.queue.isEmpty)
+        }
+        let failure = SwiftTLA.Trace(path: [1, 2], loop: [], edges: [2])
+        #expect(throws: Refusal.self) { try run.model.collected(prefix: failure) }
+        run.model.judge(input: input, formula: [.init(kind: .all, children: 2),
+            .init(kind: .collected, children: 0), .init(kind: .collected, children: 0)],
+            safetyPrefixes: true, fairnessAvailable: false)
+        try settle()
+        #expect(replies == [.evaluate(index: 2, on: .init(members: []), safety: true)])
+        replies.removeAll()
+        try run.model.collected(prefix: .init(path: [], loop: [], edges: []))
+        try settle()
+        #expect(replies == [.evaluate(index: 3, on: .init(members: []), safety: true)])
+        replies.removeAll()
+        #expect(throws: Refusal.self) { try run.model.collected(prefix: .init(path: [2], loop: [], edges: [])) }
+        try run.model.collected(prefix: failure)
+        try settle()
+        #expect(replies == [.answer(result: .init(status: .violated, trace: failure, conjunct: 2,
+            fair: [], rejected: [], reportsFairness: false))])
+        #expect(throws: Refusal.self) { try run.model.collected(prefix: failure) }
+    }
+
     @Test("A conditional never consumes a root receipt. Equal labels preserve original one-based failure slots")
     func permutedReceipt() throws {
         let checker = TemporalGraphAdapter<Int, Int, Int>(
@@ -373,7 +410,7 @@ struct FiniteSafetyObservationTests {
                 return false
             }, actionOrder: { $0 < $1 })
         var receipt = FiniteSafetyReceipt()
-        receipt.record(leaf: 0, state: 2, move: 3)
+        receipt.failure = (0, SwiftTLA.Trace(path: [1, 2], loop: [], edges: [3]))
         let condition = Claim.all([
             .conditional({ _, _ in true }, then: .always { _, _ in true },
                          else: .always { _, _ in throw ProbeFault.unselected }),
@@ -383,5 +420,7 @@ struct FiniteSafetyObservationTests {
                                           finiteSafety: receipt, renderScope: { "scope \($0)" })
         #expect(result.report.status == .violated)
         #expect(result.trace == SwiftTLA.Trace(path: [1, 2], loop: [], edges: [3]))
+        #expect(result.report.safetyPrefix?.actions == [3])
+        #expect(result.report.conjunct == 1)
     }
 }

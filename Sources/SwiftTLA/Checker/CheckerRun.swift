@@ -1188,7 +1188,7 @@ extension CheckerRun {
         var reported: Set<Machine.Property> = []
         @discardableResult
         func observeSafety(from source: Machine?, to target: Machine,
-                           predecessor: Int?, action: Machine.Action?, boundary: Bool,
+                           predecessor: Int?, action: Machine.Action?, level: Int, boundary: Bool,
                            deciding: Bool = false) throws -> Bool {
             guard !ordered.isEmpty else { return false }
             for property in ordered {
@@ -1199,7 +1199,7 @@ extension CheckerRun {
                     evidence?.retainSiblings($0, of: property)
                 }
                 guard let failure else { continue }
-                evidence?.reject(property, leaf: failure.leaf, move: failure.move)
+                evidence?.reject(property, leaf: failure.leaf, move: failure.move, level: level)
                 let broken = deciding && decisive.contains(property)
                 guard broken || (boundary && reported.insert(property).inserted) else { continue }
                 let finding = MachineValidationEvent<Machine>.temporalSafetyProbeFailure(
@@ -1317,7 +1317,7 @@ extension CheckerRun {
                 return (probe.id, redirected)
             }, safetyProbe: { visit in
                 observedSafety = true
-                try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, boundary: true)
+                try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, level: level, boundary: true)
                 return claims.map { evidence?.boundaryVisit(for: $0) == visit }
             }, goals: {
                 try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
@@ -1336,7 +1336,7 @@ extension CheckerRun {
                     if boundary == nil && !redirected && !broken.contains(true) {
                         observedSafety = true
                         failed = try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
-                                                   boundary: false, deciding: true)
+                                                   level: level, boundary: false, deciding: true)
                     }
                     broken.append(failed)
                 }
@@ -1347,7 +1347,7 @@ extension CheckerRun {
             if retaining && !observedSafety && !redirected {
                 switch question {
                 case .admitted, .retained:
-                    try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, boundary: false)
+                    try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, level: level, boundary: false)
                 default: break
                 }
             }
