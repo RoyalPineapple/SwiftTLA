@@ -43,6 +43,7 @@ private struct FairVisit: StateMachine {
             return
         }
         for (action, target) in Self.attempts where selected == nil || selected == action {
+            produced?.withLock { $0.append(action) }
             guard try visit(.attempt(action)),
                   try visit(.step(.init(action: action, successor: .init(snapshot: target)))) else { return }
         }
@@ -131,9 +132,24 @@ struct FairnessVisitTests {
             throw VisitFault.first
         })
         let later: Scope = ("later", true, { _ in true }, { _, _ in throw VisitFault.later })
-        var rows = try graph([first, later], selected: false)
-        #expect(throws: VisitFault.first) { _ = try rows.temporalChecker() }
-        #expect(seen.withLock { $0 } == [2])
+        for retaining in [true, false] {
+            for stopping in [true, false] {
+                let attempts = Locked<[Int]>([])
+                let start = FairVisit(snapshot: 0, produced: attempts)
+                var arrived: [Int] = []
+                #expect(throws: VisitFault.first) {
+                    _ = try CheckerRun.validate(initialMachines: [start], maximumStates: 2,
+                        checking: .init(properties: [], checkDeadlock: false), stopOnViolation: stopping,
+                        stopOnReachability: false, fairness: [first, later], retaining: retaining) { observation in
+                        if case .state(_, let state, _, _, _) = observation.event { arrived.append(state) }
+                    }
+                }
+                #expect(arrived == [0])
+                #expect(attempts.withLock { $0 } == [4])
+                #expect(seen.withLock { $0 } == [2])
+                seen.withLock { $0.removeAll() }
+            }
+        }
     }
 
     @Test("Only retained suffixes are demanded, in declaration and original visit order")

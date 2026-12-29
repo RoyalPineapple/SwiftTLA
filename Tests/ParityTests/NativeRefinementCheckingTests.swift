@@ -90,11 +90,21 @@ struct NativeRefinementCheckingTests {
         let machine = try #require(initial.first)
         let failures = try machine.refinementFailures(in: &deferred, checking: [.Refines])
         #expect(failures.isEmpty)
-        var failedQuery = try ReachabilityGraph(initialMachines: initial, maximumStates: 3,
-            checking: .init(properties: [], checkDeadlock: false), behavior: .specification,
-            fairness: [(name: "Next", isStrong: false, matches: { _ in true },
-                        changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })])
-        // Fairness that cannot be evaluated leaves the refinement undecided, never satisfied.
+        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
+            _ = try ReachabilityGraph(initialMachines: initial, maximumStates: 3,
+                checking: .init(properties: [], checkDeadlock: false), behavior: .specification,
+                fairness: [(name: "Next", isStrong: false, matches: { _ in true },
+                            changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })])
+        }
+        // A missing declaration leaves the refinement undecided. No predicate ran and failed.
+        enum Missing: Error { case declaration }
+        let checks = ModelChecks<FairConcreteRefinement.Machine.Property>(properties: [], checkDeadlock: false)
+        let run = try CheckerRun.validate(initialMachines: initial, maximumStates: 3, checking: checks,
+            stopOnViolation: false, stopOnReachability: false, fairness: [], fairnessFailure: Missing.declaration,
+            retaining: true) { _ in }
+        let retained = try #require(run.graph)
+        var failedQuery = try retained.project(machine: machine, starts: initial, checking: checks,
+            behavior: .specification, fairness: [], summary: run.summary)
         let undecided = try machine.refinementFailures(in: &failedQuery, checking: [.Refines])
         #expect(undecided.isEmpty)
         guard case .unavailable(.fairnessUnavailable) = failedQuery.refinementVerdict(for: .Refines) else {

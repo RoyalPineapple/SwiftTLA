@@ -909,7 +909,7 @@ extension CheckerRun {
     ) throws -> Validation<Machine> {
         let (checking, maximumStates, capture) = request
         let (stopOnViolation, stopOnReachability) = stopping
-        let (fairness, unresolved) = scope
+        let (fairness, fairnessFailure) = scope
         let (usesView, generatedView, identityKind, linkedReduction) = projection
         let retaining = evidence != nil
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
@@ -979,8 +979,6 @@ extension CheckerRun {
         var eventTime = SampledDuration()
         var successorCalls = 0
         var firstFairVisit = fairness.map { _ in [Int]() }
-        // Completed fairness queries must not preempt a decisive safety result.
-        var fairnessFailure: (any Error)? = unresolved
         let reachability = Set(Machine.reachabilityProperties).intersection(checking.properties)
 
         func traversalCoverage() -> NativeTraversalCoverage? {
@@ -1286,13 +1284,17 @@ extension CheckerRun {
                 exclusions?.frozenCandidates += 1
             }, account: {
                 if let parent, let predecessor, let action, fairnessFailure == nil {
-                    do {
-                        for scope in fairness.indices where firstFairVisit[scope][predecessor] == 0 {
-                            if try Machine.takesFairMove(fairness[scope], action: action, from: parent.snapshot, to: snapshot) {
-                                firstFairVisit[scope][predecessor] = visit
-                            }
+                    // Unavailable declarations are a coverage fact. A fault at a required
+                    // predicate is terminal here, before admission or a later binding.
+                    for scope in fairness.indices where firstFairVisit[scope][predecessor] == 0 {
+                        if let breadcrumbs {
+                            breadcrumbs.site("checking fairness of " + fairness[scope].name)
+                            breadcrumbs.source(predecessor)
                         }
-                    } catch { fairnessFailure = error }
+                        if try Machine.takesFairMove(fairness[scope], action: action, from: parent.snapshot, to: snapshot) {
+                            firstFairVisit[scope][predecessor] = visit
+                        }
+                    }
                 }
                 if !permitted {
                     exclusions?.actionCandidates += 1
