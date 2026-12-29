@@ -19,7 +19,7 @@ struct ExplorationControlModelTests {
         #expect(graph.temporalResults[.control(.terminates)]?.status == .satisfied)
         // Every way a run ends is reachable: the model is not vacuous.
         let states = try graph.transitions.keys.map { snapshot in
-            try #require(snapshot.owned?.value as? ExplorationControlSelfCheck).control
+            try #require(snapshot.owned as? ExplorationControlSelfCheck).control
         }
         #expect(Set(states.map(\.outcome)) == Set(SwiftTLAEngineModels.ExplorationOutcome.allCases))
         #expect(states.contains { $0.violationHeld && $0.visiting } == (budget > 1))

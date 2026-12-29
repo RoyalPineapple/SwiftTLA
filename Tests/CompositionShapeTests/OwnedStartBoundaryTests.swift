@@ -79,6 +79,9 @@ struct OwnedStartBoundaryTests {
     @Test func declaredNetworkSkipsTypedStart() throws {
         let start = try #require(try SystemMachine<DeclaredNetwork>.initialMachines().first)
         #expect(start.snapshot.owned == nil)
+        let direct = try #require(try LampRoom.Interleaving.initialMachines().first)
+        #expect(start.snapshot.owner == direct.snapshot.owner)
+        #expect(start.snapshot != direct.snapshot)
     }
 
     @Test func generatedLayouts() throws {

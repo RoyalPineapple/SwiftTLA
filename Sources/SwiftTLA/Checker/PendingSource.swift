@@ -51,7 +51,7 @@ extension SystemMachine: CollectingOwner {
         guard let root = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
         let configuration = Spec._refinementConfiguration(of: model)
         if let source = OwnedSource<Spec>.current, source.machine.configuration == configuration,
-           source.machine.snapshot.owned?.matches(model) == true {
+           source.machine.snapshot.owner.matches(model) {
             return try source.machine._ownedEnabled(action)
         }
         let machine = Self(owned: root, configuration: SystemConfiguration(value: configuration))
@@ -64,7 +64,7 @@ extension SystemMachine: CollectingOwner {
         do {
             return try ChoiceScript.$selected.withValue(nil) {
                 try _TakenOutputs.isolating {
-                    try hasOwnedBinding(root.value, selected: action, reuse: collectedTurns)
+                    try hasOwnedBinding(root, selected: action, reuse: collectedTurns)
                 }
             }
         } catch let failure as MachineActionEvaluationFailure<Action> {

@@ -148,7 +148,7 @@ extension SystemMachine {
 
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root.value, selected: selected, reuse: selected == nil ? collectedTurns : nil,
+            try visitOwned(root, selected: selected, reuse: selected == nil ? collectedTurns : nil,
                            consuming: selected == nil, visit)
         } else {
             try visitNetwork(for: selected, visit)
@@ -157,7 +157,7 @@ extension SystemMachine {
 
     func inputCandidates() throws -> [Action] {
         if let root = snapshot.owned {
-            return try ownedCandidates(root.value, inputsOnly: true)
+            return try ownedCandidates(root, inputsOnly: true)
         }
         return try withIDPools {
             var result: [Action] = []
@@ -175,7 +175,7 @@ extension SystemMachine {
 
     /// The owner's inputs, then the members' passed-through inputs, deliveries, owner turns and member turns.
     public func actionCandidates() throws -> [Action] {
-        if let root = snapshot.owned { return try ownedCandidates(root.value, inputsOnly: false) }
+        if let root = snapshot.owned { return try ownedCandidates(root, inputsOnly: false) }
         return try inputCandidates() + insideCandidates()
     }
 
@@ -295,7 +295,7 @@ extension SystemMachine {
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
         get throws {
-            if let root = snapshot.owned { return !root.value._finished }
+            if let root = snapshot.owned { return !root._finished }
             if Spec._ownerTurnCount > 0, try !Spec._ownerFinished(snapshot._model(as: Spec.Model.self)) { return true }
             return try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } }
         }
@@ -322,7 +322,7 @@ extension SystemMachine {
     static func model(at snapshot: SystemSnapshot, observing: Bool = true, exhaustive: Bool = true) throws -> Spec.Model {
         guard observing else { return try modelForStep(at: snapshot) }
         if let root = snapshot.owned {
-            var value = root.value
+            var value = root
             let machine = Self(snapshot: snapshot)
             let readiness = try machine.observeOwned(value, exhaustive: exhaustive,
                                                      reuse: exhaustive ? machine.collectedTurns : nil)
@@ -749,7 +749,7 @@ extension SystemMachine: SystemMemberMachine {
     /// quiet, as a plain member takes a message between two of its process steps. Only the app's own input waits.
     public func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root.value, selected: action, inputs: true, quiet: false, supplied: true,
+            try visitOwned(root, selected: action, inputs: true, quiet: false, supplied: true,
                            qualified: true, inputsOnly: true, visit)
         } else {
             try visitNetwork(for: action, quiet: false, supplied: true, inputsOnly: true, qualified: true, visit)
@@ -764,7 +764,7 @@ extension SystemMachine: SystemMemberMachine {
 
     public func _visitSystemInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root.value, selected: selected, inside: number, inputs: false, qualified: true, visit)
+            try visitOwned(root, selected: selected, inside: number, inputs: false, qualified: true, visit)
         } else {
             let models = snapshot.models
             try visitInside(number, from: models, on: shape(for: models.members), for: selected, visit)

@@ -351,7 +351,7 @@ extension SystemMachine: ActorMachine {
         }
         do {
             if let root = snapshot.owned {
-                try visitOwned(root.value, selected: nil, inputsOnly: true, collect)
+                try visitOwned(root, selected: nil, inputsOnly: true, collect)
             } else {
                 try visitNetwork(for: nil, inputsOnly: true, collect)
             }

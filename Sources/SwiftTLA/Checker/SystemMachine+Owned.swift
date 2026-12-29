@@ -1,27 +1,8 @@
-/// The value is the whole owned tree. Member machines are projected only for
-/// consumers of the older reporting and linked-member interfaces.
-struct OwnedRoot: Hashable, Sendable {
-    let value: any _LinkedComposable
-    let report: @Sendable (any _LinkedComposable, SystemConfiguration) throws -> [SystemMemberState]
-
-    func matches<Model: _HeldFields>(_ model: Model) -> Bool {
-        guard let stored = value as? Model else { return false }
-        return _HeldKey(stored) == _HeldKey(model)
-    }
-
-    static func == (left: Self, right: Self) -> Bool { left.matches(right.value) }
-
-    func hash(into hasher: inout Hasher) {
-        func combine<Model: _HeldFields>(_ model: Model) { hasher.combine(_HeldKey(model)) }
-        combine(value)
-    }
-}
-
 extension SystemSnapshot {
     /// A projected fairness condition reads the two actual roots of a system edge.
     @_documentation(visibility: internal)
     public func _model<Model>(as _: Model.Type) throws -> Model {
-        guard let model = (owned?.value as? Model) ?? (owner?.value as? Model) else { throw SystemMachineError.memberMismatch }
+        guard let model = owner.value as? Model else { throw SystemMachineError.memberMismatch }
         return model
     }
 }
@@ -32,11 +13,8 @@ extension SystemMachine {
         // never carries an earlier publication into its next action.
         var stored = value
         stored._drainOwnedOutputs()
-        let root = OwnedRoot(value: stored) { value, configuration in
-            guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
-            return try Spec.store(model, into: SystemModels(members: [], configuration: configuration))
-        }
-        snapshot = SystemSnapshot(owned: root, configuration: configuration)
+        let storage = WireStorage(queues: [], leases: LinkedLeases(), configuration: configuration)
+        snapshot = SystemSnapshot(Spec.self, owner: NetworkOwner(stored), transport: storage)
     }
 
     /// The absence of an owned root is a property of the declaration. An error

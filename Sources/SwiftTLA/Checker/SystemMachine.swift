@@ -16,26 +16,23 @@
 // SystemMembers.swift holds the plumbing that lets one machine hold boxes of different types;
 // SystemMachine+Checking.swift gives the checker its view (claims, fairness, reports).
 
-/// Type erasure at the network boundary keeps the authored value and its typed
-/// identity together. Routing never registers the holder as a member of itself.
-private protocol NetworkKey: Hashable {
-    var root: Any { get }
-    func matches(_ other: any NetworkKey) -> Bool
-}
-
-extension _HeldKey: NetworkKey {
-    fileprivate var root: Any { model }
-    fileprivate func matches(_ other: any NetworkKey) -> Bool { (other as? Self) == self }
-}
-
+/// Keep the concrete root once. Identity visits its fields directly, even
+/// when the client supplies a different Equatable or Hashable conformance.
 struct NetworkOwner: Hashable, Sendable {
-    private let key: any NetworkKey & Sendable
-    init<Model: _HeldFields>(_ model: Model) {
-        key = _HeldKey<Model>(model)
+    let value: any _HeldFields
+    init(_ model: any _HeldFields) { value = model }
+
+    func matches<Model: _HeldFields>(_ model: Model) -> Bool {
+        guard type(of: value) == Model.self, let stored = value as? Model else { return false }
+        return _HeldKey(stored) == _HeldKey(model)
     }
-    var value: Any { key.root }
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.key.matches(rhs.key) }
-    func hash(into hasher: inout Hasher) { key.hash(into: &hasher) }
+
+    static func == (left: Self, right: Self) -> Bool { left.matches(right.value) }
+
+    func hash(into hasher: inout Hasher) {
+        func combine<Model: _HeldFields>(_ model: Model) { hasher.combine(_HeldKey(model)) }
+        combine(value)
+    }
 }
 
 extension Mailbox: Equatable where Element: Equatable {
@@ -92,18 +89,25 @@ extension SystemSpecification {
 /// One root value per system. Member lists are projections used by the
 /// selected input, process, claim or report. No snapshot owns a second tree.
 public struct SystemSnapshot: Hashable, Sendable {
-    private(set) var owner: NetworkOwner?
-    private let specification: (any SystemSpecification.Type)?
-    let owned: OwnedRoot?
+    private(set) var owner: NetworkOwner
+    private let specification: any SystemSpecification.Type
     private(set) var transport: WireStorage
+
+    /// A declared network can have no wires in a particular state, e.g.
+    /// an empty family. Only entirely owned trees use the direct turn path.
+    var owned: (any _LinkedComposable)? {
+        guard !specification._hasLinkedMembers else { return nil }
+        guard let model = owner.value as? any _LinkedComposable else {
+            preconditionFailure("An owned start must supply a model with turns")
+        }
+        return model
+    }
 
     var models: SystemModels { SystemModels(members: members, configuration: configuration, owner: owner, leases: leases) }
 
     var members: [SystemMemberState] {
         get {
             do {
-                if let owned { return try owned.report(owned.value, configuration) }
-                guard let owner, let specification else { throw SystemMachineError.memberMismatch }
                 return try specification.installed(owner, transport)
             } catch {
                 preconditionFailure("An installed root must project its declared members: \(error)")
@@ -117,7 +121,7 @@ public struct SystemSnapshot: Hashable, Sendable {
     }
 
     mutating func install(_ parts: [SystemMemberState]) throws {
-        guard let specification else { throw SystemMachineError.memberMismatch }
+        guard specification._hasLinkedMembers else { throw SystemMachineError.memberMismatch }
         owner = try specification.updatedOwner(owner, parts, configuration)
         transport.child = specification.mount(parts)
     }
@@ -125,16 +129,9 @@ public struct SystemSnapshot: Hashable, Sendable {
     init(_ spec: any SystemSpecification.Type, owner: NetworkOwner, transport: WireStorage) {
         self.owner = owner
         self.specification = spec
-        self.owned = nil
         self.transport = transport
     }
 
-    init(owned root: OwnedRoot, configuration: SystemConfiguration) {
-        owner = nil
-        specification = nil
-        owned = root
-        transport = WireStorage(queues: [], leases: LinkedLeases(), configuration: configuration)
-    }
     var physicalQueues: [Mailbox<TransitionEffectObservation>] { transport.queues }
     var leases: LinkedLeases { transport.leases }
     var configuration: SystemConfiguration { transport.configuration }
@@ -143,13 +140,14 @@ public struct SystemSnapshot: Hashable, Sendable {
     var queues: [Mailbox<TransitionEffectObservation>] { leases.project(physicalQueues) }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        guard lhs.owned == rhs.owned, lhs.owner == rhs.owner else { return false }
-        return lhs.owned != nil || (lhs.members == rhs.members && lhs.queues == rhs.queues)
+        let linked = lhs.specification._hasLinkedMembers
+        guard linked == rhs.specification._hasLinkedMembers, lhs.owner == rhs.owner else { return false }
+        return !linked || (lhs.members == rhs.members && lhs.queues == rhs.queues)
     }
 
     public func hash(into hasher: inout Hasher) {
-        if let owned { hasher.combine(owned) } else {
-            hasher.combine(owner)
+        hasher.combine(owner)
+        if specification._hasLinkedMembers {
             hasher.combine(members)
             hasher.combine(queues)
         }
@@ -179,7 +177,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public internal(set) var snapshot: SystemSnapshot
     var wires: [SystemWire<Spec>] { snapshot.owned == nil ? shape(for: snapshot.members).wires : [] }
     var layout: SystemStepLayout {
-        if let root = snapshot.owned { return SystemStepLayout.owned(root.value) }
+        if let root = snapshot.owned { return SystemStepLayout.owned(root) }
         return shape(for: snapshot.members).layout
     }
 
@@ -645,7 +643,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public var isIdle: Bool {
         get throws {
             if let root = snapshot.owned {
-                return try observeOwned(root.value, exhaustive: true, reuse: collectedTurns).isIdle
+                return try observeOwned(root, exhaustive: true, reuse: collectedTurns).isIdle
             }
             let models = snapshot.models
             let shape = shape(for: models.members)
@@ -735,7 +733,7 @@ extension SystemMachine: LiveMachine {
         do {
             if let root = snapshot.owned {
                 guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-                try visitOwned(root.value, selected: action, quiet: quiet, supplied: true, visit)
+                try visitOwned(root, selected: action, quiet: quiet, supplied: true, visit)
             } else {
                 let external = Self._isInput(action)
                 guard !inputOnly || external else { throw Self._notAnInput(action) }
@@ -868,7 +866,7 @@ extension SystemMachine {
         guard site > 0 else { throw SystemMachineError.memberMismatch }
         if let root = snapshot.owned {
             var selected: _OwnedTurn?
-            _ = root.value._turnSites { turn in
+            _ = root._turnSites { turn in
                 if let owned = turn as? _OwnedTurn, owned.number == site { selected = owned }
             }
             return selected
