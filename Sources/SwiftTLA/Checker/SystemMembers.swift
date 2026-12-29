@@ -822,6 +822,7 @@ public struct SystemModels: Sendable {
     /// The model's own Configuration, which the author's struct holds in its `let` fields.
     let configuration: SystemConfiguration
     let owner: NetworkOwner?
+    let child: [WireStorage.Role: WireStorage]
     let leases: LinkedLeases
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
@@ -829,7 +830,8 @@ public struct SystemModels: Sendable {
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration, owner: NetworkOwner? = nil,
-         leases: LinkedLeases = LinkedLeases()) {
+         leases: LinkedLeases = LinkedLeases(), child: [WireStorage.Role: WireStorage] = [:]) {
+        self.child = child
         self.members = members
         self.configuration = configuration
         self.owner = owner
@@ -845,6 +847,7 @@ public struct SystemModels: Sendable {
         self.configuration = configuration
         self.owner = owner
         leases = LinkedLeases()
+        child = [:]
         observed = (queues: queues, wires: wires, isIdle: isIdle)
     }
 
@@ -921,10 +924,22 @@ public struct SystemModels: Sendable {
         }
     }
 
+    private func project<Machine: SystemMemberMachine>(
+        _ index: Int, copy: Int?, as _: Machine.Type, _ model: Machine.SystemModel
+    ) throws -> Machine {
+        let role = WireStorage.Role(index: index, copy: copy)
+        guard let storage = child[role] else { return try Machine._ownedProjection(model) }
+        guard let provider = Machine.self as? any LinkedProvider.Type,
+              let restored = try provider.mounting(model, on: storage) as? Machine else {
+            throw SystemMachineError.memberMismatch
+        }
+        return restored
+    }
+
     /// The box at `index`, whose machine is `Machine`, at the state that `model` holds.
     public func stored<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type, _ model: Machine.SystemModel) throws
         -> SystemMemberState {
-        if members.isEmpty { return SystemMemberState(try Machine._ownedProjection(model)) }
+        if members.isEmpty { return SystemMemberState(try project(index, copy: nil, as: Machine.self, model)) }
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         return SystemMemberState(try members[index].machine(as: Machine.self)._systemStored(model))
     }
@@ -995,7 +1010,7 @@ extension SystemModels {
     ) throws -> SystemMemberState {
         if members.isEmpty {
             return SystemMemberState(copies: try models.map { id, model in
-                SystemMemberCopy(number: id.number, machine: try Machine._ownedProjection(model))
+                SystemMemberCopy(number: id.number, machine: try project(index, copy: id.number, as: Machine.self, model))
             })
         }
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }

@@ -51,73 +51,109 @@ extension Mailbox: Hashable where Element: Hashable {
     }
 }
 
-/// One state of a system: each box's state and the messages waiting on each wire, oldest first.
-public struct SystemSnapshot: Hashable, Sendable {
-    private enum Storage: Hashable, Sendable {
-        case network([SystemMemberState], NetworkOwner)
-        case owned(OwnedRoot)
+/// Transport belonging to an owned subtree. The subtree's value lives in
+/// the authoring struct. Keep only the queues, pending calls and id pools
+/// that the struct cannot represent. Linked doors retain their own bound
+/// subjects and therefore need no entry here.
+struct WireStorage: Sendable {
+    struct Role: Hashable, Sendable {
+        let index: Int
+        let copy: Int?
     }
-    private var storage: Storage
+    let queues: [Mailbox<TransitionEffectObservation>]
+    let leases: LinkedLeases
+    let configuration: SystemConfiguration
+    var child: [Role: WireStorage] = [:]
+}
 
-    var owner: NetworkOwner? {
-        guard case .network(_, let owner) = storage else { return nil }
-        return owner
+extension SystemSpecification {
+    fileprivate static func installed(_ owner: NetworkOwner, _ storage: WireStorage) throws -> [SystemMemberState] {
+        let models = SystemModels(members: [], configuration: storage.configuration, owner: owner, child: storage.child)
+        return try store(models._root(as: Model.self), into: models)
     }
 
-    var models: SystemModels { SystemModels(members: members, configuration: configuration, owner: owner, leases: leases) }
-
-    var owned: OwnedRoot? {
-        guard case .owned(let root) = storage else { return nil }
-        return root
-    }
-
-    var members: [SystemMemberState] {
-        get {
-            switch storage {
-            case .network(let members, _): return members
-            case .owned(let root):
-                do { return try root.report(root.value, configuration) } catch {
-                    preconditionFailure("An owned report must project the declared member types: \(error)")
+    fileprivate static func mount(_ parts: [SystemMemberState]) -> [WireStorage.Role: WireStorage] {
+        var result: [WireStorage.Role: WireStorage] = [:]
+        let roles = members
+        for (index, part) in parts.enumerated() where !roles[index].isLinked && roles[index].provider != nil {
+            if let nested = part.base as? any LinkedProvider, let storage = nested.transport {
+                result[.init(index: index, copy: nil)] = storage
+            }
+            for copy in part.copies {
+                if let nested = copy.machine as? any LinkedProvider, let storage = nested.transport {
+                    result[.init(index: index, copy: copy.number)] = storage
                 }
             }
         }
+        return result
+    }
+}
+
+/// One root value per system. Member lists are projections used by the
+/// selected input, process, claim or report. No snapshot owns a second tree.
+public struct SystemSnapshot: Hashable, Sendable {
+    private(set) var owner: NetworkOwner?
+    private let specification: (any SystemSpecification.Type)?
+    let owned: OwnedRoot?
+    private(set) var transport: WireStorage
+
+    var models: SystemModels { SystemModels(members: members, configuration: configuration, owner: owner, leases: leases) }
+
+    var members: [SystemMemberState] {
+        get {
+            do {
+                if let owned { return try owned.report(owned.value, configuration) }
+                guard let owner, let specification else { throw SystemMachineError.memberMismatch }
+                return try specification.installed(owner, transport)
+            } catch {
+                preconditionFailure("An installed root must project its declared members: \(error)")
+            }
+        }
         set {
-            guard case .network(_, let owner) = storage else { preconditionFailure("A report cannot mutate an owned value.") }
-            storage = .network(newValue, owner)
+            do { try install(newValue) } catch {
+                preconditionFailure("A member replacement must keep its declared type: \(error)")
+            }
         }
     }
 
-    init(members: [SystemMemberState], queues: [Mailbox<TransitionEffectObservation>], configuration: SystemConfiguration,
-         owner: NetworkOwner, leases: LinkedLeases = LinkedLeases()) {
-        storage = .network(members, owner)
-        self.physicalQueues = queues
-        self.leases = leases
-        self.configuration = configuration
+    mutating func install(_ parts: [SystemMemberState]) throws {
+        guard let specification else { throw SystemMachineError.memberMismatch }
+        owner = try specification.updatedOwner(owner, parts, configuration)
+        transport.child = specification.mount(parts)
+    }
+
+    init(_ spec: any SystemSpecification.Type, owner: NetworkOwner, transport: WireStorage) {
+        self.owner = owner
+        self.specification = spec
+        self.owned = nil
+        self.transport = transport
     }
 
     init(owned root: OwnedRoot, configuration: SystemConfiguration) {
-        storage = .owned(root)
-        physicalQueues = []
-        leases = LinkedLeases()
-        self.configuration = configuration
+        owner = nil
+        specification = nil
+        owned = root
+        transport = WireStorage(queues: [], leases: LinkedLeases(), configuration: configuration)
     }
-    let physicalQueues: [Mailbox<TransitionEffectObservation>]
-    let leases: LinkedLeases
+    var physicalQueues: [Mailbox<TransitionEffectObservation>] { transport.queues }
+    var leases: LinkedLeases { transport.leases }
+    var configuration: SystemConfiguration { transport.configuration }
 
-    // A public queue retains its declared route and observable retirement.
     // Local ticket allocation order must not create new graph states.
     var queues: [Mailbox<TransitionEffectObservation>] { leases.project(physicalQueues) }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.storage == rhs.storage && lhs.queues == rhs.queues
+        guard lhs.owned == rhs.owned, lhs.owner == rhs.owner else { return false }
+        return lhs.owned != nil || (lhs.members == rhs.members && lhs.queues == rhs.queues)
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(storage)
-        hasher.combine(queues)
+        if let owned { hasher.combine(owned) } else {
+            hasher.combine(owner)
+            hasher.combine(members)
+            hasher.combine(queues)
+        }
     }
-    /// The model's own Configuration, which its claims read. It never changes, so it is no part of the state.
-    let configuration: SystemConfiguration
 }
 
 /// A system's own Configuration as its snapshot keeps it: equal to any other, because one machine never changes it.
@@ -175,7 +211,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     init(members: [SystemMemberState], queues: [Mailbox<TransitionEffectObservation>], configuration: SystemConfiguration,
          owner: NetworkOwner, leases: LinkedLeases = LinkedLeases()) {
-        snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration, owner: owner, leases: leases)
+        let storage = WireStorage(queues: queues, leases: leases, configuration: configuration, child: Spec.mount(members))
+        snapshot = SystemSnapshot(Spec.self, owner: owner, transport: storage)
     }
 
     /// The model's own Configuration.
@@ -430,8 +467,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             guard rest > counts[box] else {
-                guard !member.isCopies, !(snapshot.members[box].base is any ScheduledSystem) else { return nil }
-                return try member.takeInPlace(&snapshot.members[box], rest)
+                var parts = snapshot.members
+                guard !member.isCopies, !(parts[box].base is any ScheduledSystem) else { return nil }
+                let moved = try member.takeInPlace(&parts[box], rest)
+                if moved == true { try snapshot.install(parts) }
+                return moved
             }
             rest -= counts[box]
         }

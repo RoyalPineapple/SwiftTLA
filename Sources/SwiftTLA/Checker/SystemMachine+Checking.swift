@@ -89,7 +89,8 @@ extension SystemMachine {
             let parts = SystemModels(members: members, configuration: carried)
             for (index, model) in try Spec._networkRoots(parts).enumerated() {
                 if index == byOwnerChoice.count { byOwnerChoice.append([]) }
-                byOwnerChoice[index].append(Self(members: members, queues: queues, configuration: carried, owner: NetworkOwner(model)))
+                let owner = try Spec.updatedOwner(NetworkOwner(model), members, carried)
+                byOwnerChoice[index].append(Self(members: members, queues: queues, configuration: carried, owner: owner))
             }
         }
         let result = byOwnerChoice.flatMap { $0 }
@@ -760,7 +761,7 @@ extension SystemMachine: SystemMemberMachine {
             guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
         }
-        return try Spec.load(snapshot.models)
+        return try snapshot._model(as: Spec.Model.self)
     }
 
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
@@ -771,8 +772,9 @@ extension SystemMachine: SystemMemberMachine {
             return Self(owned: value, configuration: snapshot.configuration)
         }
         let members = try Spec.store(model, into: snapshot.models)
+        let owner = try Spec.updatedOwner(NetworkOwner(model), members, snapshot.configuration)
         return Self(members: members, queues: aligned(snapshot.physicalQueues, to: Self.wires(for: members)),
-                    configuration: snapshot.configuration, owner: NetworkOwner(model), leases: snapshot.leases)
+                    configuration: snapshot.configuration, owner: owner, leases: snapshot.leases)
     }
 
     public static func _bindCaller<Caller>(_ model: inout Spec.Model, id: MemberID<Caller>) {

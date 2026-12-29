@@ -89,8 +89,9 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
             }) else { throw SystemMachineError.memberMismatch }
             return Mailbox(capacity: wire.capacity, pending: source.physicalQueues[slot].pending)
         }
+        let installed = try Target.updatedOwner(owner, stored, start.snapshot.configuration)
         return SystemMachine<Target>(members: stored, queues: queues,
-            configuration: start.snapshot.configuration, owner: owner, leases: source.leases)
+            configuration: start.snapshot.configuration, owner: installed, leases: source.leases)
     }
 
     private func checkConfiguration<Member: SystemMemberMachine>(_ member: Member, against target: any SystemMemberMachine) throws {
