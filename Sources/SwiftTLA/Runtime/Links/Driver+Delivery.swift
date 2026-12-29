@@ -44,7 +44,7 @@ extension Driver: PhysicalDriver {
     /// including any saved program counters. Only deliver executes the operation.
     func visitDelivery<Receiver: SystemMemberMachine>(
         _ machine: Receiver, box: Int, demand: ReceiverDemand, services: ServiceCalls?,
-        binding: (action: (M.StepInput) throws -> Receiver.Action, admits: (Receiver.Action, M) -> Bool),
+        action: (M.StepInput) throws -> Receiver.Action,
         returnPath: (endpoint: () throws -> Int, leases: LinkedLeases),
         reply: (M.StepReply, String?, Bool) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
@@ -52,7 +52,7 @@ extension Driver: PhysicalDriver {
     ) throws where Receiver.SystemModel == M {
         var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
-        let selected = try binding.action(request.input)
+        let selected = try action(request.input)
         let route = try request.ticket.map { try returnPath.leases.request(at: returnPath.endpoint(), ticket: $0) }
         let outbox: Mailbox<Publication>
         let retainedCapacity: Int?
@@ -76,10 +76,6 @@ extension Driver: PhysicalDriver {
             }
             receiver = admitted
         }
-        // Check the declaration for the bound head only. Holder-supplied values
-        // need not occur in the receiver's external input enumeration.
-        guard Receiver.withSuppliedIDs(selected, bounded: !MemberIDPools.current.sizes.isEmpty,
-                                       { binding.admits(selected, receiver) }) else { return }
         let bind = try services?.binding(for: M.self)
         try bind?(&receiver, services)
         let start = Self(receiver: receiver, inbox: inbox,
