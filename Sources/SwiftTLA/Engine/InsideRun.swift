@@ -1514,10 +1514,6 @@ package struct InsideRun {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -1636,7 +1632,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("2163b84447c83282ee0c2652e18373debe71a18d95ebf318a73234a1c423f25e", _build, [])
+        return ("02141ae95cbfb9e92426d9dff39a1d5e55ad9fbb77a21f9954cf8f81edbc3a07", _build, [])
     }
 
     @_documentation(visibility: internal)

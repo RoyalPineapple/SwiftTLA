@@ -1014,10 +1014,6 @@ package struct OrderedSelection {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1104,7 +1100,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("9ac2670edeefd8f3c785c46a40ce96689db1898bea91a77b5d6b95615f2be2b8", _build, [])
+        return ("bab68d9cfce7f07e1d4ae41887c157e0a2d9e811c7c42c7919cd685857f47666", _build, [])
     }
 
     @_documentation(visibility: internal)

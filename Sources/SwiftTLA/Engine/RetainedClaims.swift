@@ -1435,11 +1435,6 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
             switch _turn.turn {
@@ -1504,7 +1499,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("843d9b6ca98f49bd3b7e61c0eca035d550361b481a71457cf3af47cb57285e66", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("6b1b1f13f054dffca8a2b4c2de5aa3452c5413f7df845f2a40037a1a9e938576", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

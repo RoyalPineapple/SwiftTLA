@@ -3076,11 +3076,6 @@ struct TemporalJudge {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
             switch _turn.turn {
@@ -3381,7 +3376,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("26633bf84b77297c5edf653cc285e431ff28840f13ced2f4b36c6baff6116140", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("a3829987665b6160574e4558cc59af396301acff7f71a893ecbb659b7aedfe9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

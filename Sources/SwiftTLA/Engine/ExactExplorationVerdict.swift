@@ -1217,10 +1217,6 @@ package struct ExactExplorationVerdict {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1353,7 +1349,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d5adb254d67802d9c4736386c57d8db20269c01ec283da1e5044cc304f62b5e7", _build, [])
+        return ("47a3e05f7b660a74c398263d1bfb451e46256a0a63c2f5b069693d38d67fd5b7", _build, [])
     }
 
     @_documentation(visibility: internal)

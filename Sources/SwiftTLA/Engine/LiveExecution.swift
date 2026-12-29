@@ -1513,10 +1513,6 @@ package struct LiveExecution {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1619,7 +1615,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("d61b4be4081649413bc8b76a86a07d1c726d58fef4c7a1cb4a24da26e460c658", _build, [])
+        return ("a9d3af71486993676b63c315c9f03f02b6b42d6817fe2e1c14243036282ed979", _build, [])
     }
 
     @_documentation(visibility: internal)

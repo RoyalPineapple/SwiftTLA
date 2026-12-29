@@ -2136,10 +2136,6 @@ struct TarjanSplitter {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2341,7 +2337,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("070499a5ee9756afd4be22b20359ceb461e409bf5ead66d01674ed414a16ebc3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fba0a845dc5555e75066859cad2d66ef462947d1512d4dabc12f8f98967407e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

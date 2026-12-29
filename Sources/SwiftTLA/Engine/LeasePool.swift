@@ -1322,10 +1322,6 @@ public struct LeasePool {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1491,7 +1487,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("a8999f35deffa69fcf2a14fec9d82162aa5fe1070526b0bef888790ec9a59215", _build, [])
+        return ("75c09696134bc701d4d102eabfc5ba8a9676b8d0a7b80114e28093bb0321ee67", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2061,10 +2061,6 @@ package struct ReplayControl {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -2257,7 +2253,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("cfcf524ff9418ba9304aac4e56c5e203681406be3312bfbf3ddd6e86cd651492", _build, [])
+        return ("c4adef208d6afcc1f29d2f79ef64f697f487ec66e50792d6fd59b3cdd3827a8d", _build, [])
     }
 
     @_documentation(visibility: internal)

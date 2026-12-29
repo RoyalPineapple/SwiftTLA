@@ -2016,10 +2016,6 @@ struct BipartiteMatching {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2160,7 +2156,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("76b811f448e6b0b55323a4dbe5f570548df6debc337e0fea6b5c159ef9d224b1", _build, [])
+        return ("92800a7e0a5a33eec9011b29d9d11a4268db3d66ba0ba8423007858aa07e2c38", _build, [])
     }
 
     @_documentation(visibility: internal)

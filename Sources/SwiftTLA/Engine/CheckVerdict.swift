@@ -2064,10 +2064,6 @@ package struct CheckVerdict {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -2260,7 +2256,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9bb59c90bc7071ff2bf7fb5faa983b27a82b02d6b99427a7a5beaf1a8e56353a", _build, [])
+        return ("b54a1f900b4866956270e9e8383398a4b15010cbe8fd328819a089716ddcda68", _build, [])
     }
 
     @_documentation(visibility: internal)

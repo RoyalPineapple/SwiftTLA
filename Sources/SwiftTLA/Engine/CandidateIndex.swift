@@ -1650,10 +1650,6 @@ package struct CandidateIndex {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1768,7 +1764,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("181536ee9ef3fbc4ab31fb67714ca09036161a92ff72cc3ed311b76c76cb55bf", _build, [])
+        return ("1e257cf81a9885cc0afa398d2e773175240addfd3f0125dbcfe67119c009b734", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1393,10 +1393,6 @@ package struct ChoiceEnumeration {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1519,7 +1515,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("b45112d6ea29ee42f3d86198fa84418b48990188197fa060afc7606ad897988f", _build, [])
+        return ("65e6547cbdaff5aa210c3cdf6a18e527224834ca6ffcff7c26e30ec8230d383b", _build, [])
     }
 
     @_documentation(visibility: internal)

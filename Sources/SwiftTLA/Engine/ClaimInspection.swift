@@ -1513,10 +1513,6 @@ struct ClaimInspection {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1649,7 +1645,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("eb71a7eeb8c81c7a451c3be45f27289eed5356c2f82f22e059dac31f24a1c95f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4029f1bfbf4532f76041c3846db171397d07e6bb8361855cc4ff6a556bd6390d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

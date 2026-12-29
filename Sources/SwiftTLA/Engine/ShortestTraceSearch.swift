@@ -2451,10 +2451,6 @@ package struct ShortestTraceSearch {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2627,7 +2623,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("1f59dbacbee4c80ac22fc6362cb40e1c86cd77a79c025829406634d781b9ad05", _build, [])
+        return ("0e48010df28a135d5edddcd2b63c09a491723b31fb2511e6167a7f5d71509ebe", _build, [])
     }
 
     @_documentation(visibility: internal)

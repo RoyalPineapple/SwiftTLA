@@ -1860,10 +1860,6 @@ package struct InitializationCertificate {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -1992,7 +1988,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("1b4b536ab805d2c236785e2899ad34fac6dc11a79246df227620ee11adda18d4", _build, [])
+        return ("c6d46fa291fe3cc5b5bd2400e84d88d3d29ceed27e901448d59450d926793c39", _build, [])
     }
 
     @_documentation(visibility: internal)

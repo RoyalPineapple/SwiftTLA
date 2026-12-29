@@ -2458,10 +2458,6 @@ package struct ProjectionReview {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -2657,7 +2653,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("081445b98a1d4cdcb588e7fc81a9e1ee9573b966ccbba2cb1ee2bf1fe5d03efa", _build, [])
+        return ("1157b6569e65d47224fb3b3b20f9fa0f228fe642e8405807fd0bc0c8657f3f34", _build, [])
     }
 
     @_documentation(visibility: internal)

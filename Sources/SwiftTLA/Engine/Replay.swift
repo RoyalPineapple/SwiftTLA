@@ -1294,10 +1294,6 @@ struct Replay {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1395,7 +1391,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("1abe58af37154557d88baf9cb3530f6a8efa5f484d58cdd5973317de5a83f6d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2f1aba709f69f0ac9179ce9781a0bb89af14d2c580685b9e73119f139edf437b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

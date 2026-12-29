@@ -2475,10 +2475,6 @@ package struct ValueNumbering {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2653,7 +2649,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("cc4f1ffde5fb086bb7fb3540eea1bb9a3fe417a23838e6fb43797f50a192c138", _build, [])
+        return ("64c583fcd34f8a57f588d73ca665d649aa5a5f696ab97284af5c2c06ef190079", _build, [])
     }
 
     @_documentation(visibility: internal)

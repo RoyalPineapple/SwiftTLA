@@ -2128,10 +2128,6 @@ package struct VisibleSymbols {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2320,7 +2316,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("c5e0984fc3b955775270cde57b38bc9878e4f7c3fa55839c987d11d1020be04e", _build, [])
+        return ("97580200c9f4c3a79491b95e0c2de8de615a1a1efacf785bf9c5bdafbff68025", _build, [])
     }
 
     @_documentation(visibility: internal)

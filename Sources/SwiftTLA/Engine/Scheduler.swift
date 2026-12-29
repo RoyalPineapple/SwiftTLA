@@ -1347,10 +1347,6 @@ struct Scheduler {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1479,7 +1475,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("160444568f80687f790da4ac55ed2c74b5fe2258929fc372a5c3705838e2cbad", _build, [])
+        return ("101828ada1c6a10071f078fb60a5548c8108e6547bc44a2e730752d4b5535e2f", _build, [])
     }
 
     @_documentation(visibility: internal)

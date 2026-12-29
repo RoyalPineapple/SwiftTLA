@@ -1270,10 +1270,6 @@ package struct LinkedPartition {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1368,7 +1364,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("7e5ead5daaa5bd8f8ba999182bb9a860fa6d61186bdf9a6b7006645f59f504d8", _build, [])
+        return ("a5357b9b8b2edbaa4e4989d5bb68348372abfd27408ec80b02df3084717fa5d2", _build, [])
     }
 
     @_documentation(visibility: internal)

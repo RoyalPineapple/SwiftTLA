@@ -1543,11 +1543,6 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
             switch _turn.turn {
@@ -1668,7 +1663,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("3b0d0b87e6a5bd84117441b88c14fc9383f12ac41f36b339bed44c683cab5e20", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("5fbdbaa38b57f7a669911383e8c79326a8b7cc35550271b14a50b71176464bf8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1987,10 +1987,6 @@ package struct PostOrderClosure {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2141,7 +2137,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("f9d0d55cfbeeb4ce6819de67917acc072ba8324740f373d8b7166c3072bfaf95", _build, [])
+        return ("7fd4da2b505cb76844f7304c7e926fcfe35bf89adc0243ffe9352e4d99f15000", _build, [])
     }
 
     @_documentation(visibility: internal)

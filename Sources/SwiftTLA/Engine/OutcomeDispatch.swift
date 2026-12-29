@@ -1376,10 +1376,6 @@ package struct OutcomeDispatch {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1482,7 +1478,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("a2210682375aad5a925516ff34b260b7ccc6f0db30ddd4cb81c6a05bf9fb4505", _build, [])
+        return ("d3d19146f2067de80e4e090e1ff632992be73def15fd4dbf6c5299e0e7057509", _build, [])
     }
 
     @_documentation(visibility: internal)

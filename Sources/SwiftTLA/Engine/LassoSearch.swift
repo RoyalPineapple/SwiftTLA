@@ -2220,11 +2220,6 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         if _turn.box == 0 {
             switch _turn.turn {
@@ -2492,7 +2487,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("5c209672ddb6fee117726146cd1a30d08378f7c48b9ceadd843da78ca6f86a8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("de11769e9a5720afb62eaccfd820eac8d7200aa65d7061dc7d6636761ca84f5d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

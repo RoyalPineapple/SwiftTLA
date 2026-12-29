@@ -2927,10 +2927,6 @@ struct PathSearch {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -3156,7 +3152,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("16116ae5d9a41dd036518a5ba6cfdafa4da01b2cc3c35568b40a1e0269672781", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("06434e080175afade8d64a465048b3fb88a9779cb8afff6e18f55521b64237d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

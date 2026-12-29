@@ -3123,10 +3123,6 @@ struct FairCycleSearch {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -3392,7 +3388,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("6f5370f98feb9f106666eb9f5ed29d0ab5c2aaa0e62f1df2e9ec95fc13bd3562", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a88abbe01f89205d38ba823150e1e150e2a4960b7627be537aa09281310d47a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

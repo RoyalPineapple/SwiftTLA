@@ -2000,10 +2000,6 @@ package struct StronglyConnectedComponents {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2134,7 +2130,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("5210e13286ff8fd77ced66dc1ed7034cdf07eda61d60b0f6de166725fad8831a", _build, [])
+        return ("e8ad0dc8dac57a5978eeb27a10183f49370306e668cb7eaf8834bfffe9df9cd3", _build, [])
     }
 
     @_documentation(visibility: internal)

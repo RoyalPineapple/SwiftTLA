@@ -1150,10 +1150,6 @@ struct GroupJudge {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1235,7 +1231,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("33a6d063b612578cdaa11654b0a848efa330c6d52fff769752e0f05e27a45a02", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4dabb58abe177383ab7af91a6666b2787c953a77f9ac3d19edd198fba4e40356", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

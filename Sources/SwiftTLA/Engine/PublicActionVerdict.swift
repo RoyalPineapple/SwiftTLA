@@ -1283,10 +1283,6 @@ package struct PublicActionVerdict {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1404,7 +1400,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("a919163fcfd202d4c17f2d92c8464348825c24ba42928864fac6b10c2dc7a9e4", _build, [])
+        return ("c2e2e9baa04fa1a5864854f85f4fb665e0f7f67e41a596e152ab3bda40c28fb3", _build, [])
     }
 
     @_documentation(visibility: internal)

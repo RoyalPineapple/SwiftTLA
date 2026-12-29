@@ -1814,10 +1814,6 @@ package struct AdmissionPolicy {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1998,7 +1994,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("7cda4978e1c091b02409b60e2a8e35d4daa753d23b04372a1e963b3896055deb", _build, [])
+        return ("b8f57e6d3b9794a7d17348fae42966a0bce9c9709fd763b075bd058b0be2d347", _build, [])
     }
 
     @_documentation(visibility: internal)

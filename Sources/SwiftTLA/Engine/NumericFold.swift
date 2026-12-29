@@ -1513,10 +1513,6 @@ package struct NumericFold {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -1615,7 +1611,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("6031f21f351f5cd8e36d6055bbcdb91b6fa35b881cd458d81725d1c56979773d", _build, [])
+        return ("85792328148d0a9bab51cea5d85a051b73a8bc09e48d954530ca1c7d50ec8647", _build, [])
     }
 
     @_documentation(visibility: internal)

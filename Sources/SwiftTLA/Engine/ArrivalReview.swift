@@ -2200,11 +2200,6 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
         case 1:
@@ -2370,7 +2365,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("e506b69cc3fdc09b2384a0ce33036f3788cf079e8de6fd9f00c42e53a6a77c1b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("88d85e9a6d221e6384d3e3d1c4ebea8bbb887690e3830ae5b1bd8a18b0c3531e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -1058,10 +1058,6 @@ package struct GlobalFreezePolicy {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1164,7 +1160,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("2bf21f6b55ee08eeb065844a00b9d899e6bc6c5687e6b9f4b43ae7f4209af4b0", _build, [])
+        return ("c7289e1b7d2cdd0860d5c140ddd55faf08b22902dedfc5effec97d52989a8723", _build, [])
     }
 
     @_documentation(visibility: internal)

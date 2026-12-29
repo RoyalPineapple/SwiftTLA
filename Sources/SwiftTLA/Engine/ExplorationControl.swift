@@ -2290,10 +2290,6 @@ struct ExplorationControl {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -2436,7 +2432,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("134fe865ec521d2f29c55ab7c61735b101fe6ec6a75632f5913811f5d83d11f1", _build, [])
+        return ("4cec75c1afc518a6983b6349cd4853779c84da33eaab64c8d6f515b913da05a2", _build, [])
     }
 
     @_documentation(visibility: internal)

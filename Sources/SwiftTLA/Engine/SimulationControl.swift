@@ -3073,10 +3073,6 @@ struct SimulationControl {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -3213,7 +3209,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("8a7bc310640eb68f92644987d35c0448ab1b4ca2887082f36c9f50dffd98bbea", _build, [])
+        return ("fe6232bc1334ca3928e50efb3279af6ba8814a0111e335071fb986d447b2bcf3", _build, [])
     }
 
     @_documentation(visibility: internal)

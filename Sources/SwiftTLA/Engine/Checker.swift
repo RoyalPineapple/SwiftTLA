@@ -4506,11 +4506,6 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
         case 1:
@@ -4930,7 +4925,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("45ceb53bbee83b70ae1fe68a685f559b450a75a3ab8679ae0efaf0b919a25b73", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("7e9640a03f8a5215645172ee2a7c3ef2f2e32d5b303699a5eaeafff994551548", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1328,11 +1328,6 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(structuralIdentity)
-    }
-
-    @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
         case 1:
@@ -1445,7 +1440,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("6a03505f9bec7876e39a41f06a952982e2299873f75267755691de420ddbea94", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("208f782f54f7b6841ae4579844d93a2c50346803e54c41e1ab87c6253a7e1d89", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

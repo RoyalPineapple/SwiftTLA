@@ -1622,10 +1622,6 @@ package struct FiniteDomainOperations {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self))
     }
@@ -1736,7 +1732,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("4a10373795f5b892666550b295490a516cabaca62a0051c066b1f1ccd4d6cf57", _build, [])
+        return ("20528e65aa9cbcc4f51009a37e74e9b2533ce28232d3495da475ea36c478f981", _build, [])
     }
 
     @_documentation(visibility: internal)

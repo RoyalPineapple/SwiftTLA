@@ -1965,10 +1965,6 @@ package struct DependencyOrder {
         Self._heldApply(_input, on: &self, admitted: _admitted)
     }
 
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
@@ -2107,7 +2103,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("d94fd76400c532537cca5336624eca031266b221b34e07a54a56b33e7541f9b3", _build, [])
+        return ("457a4a5f2f944d45bf4ad25b2fe21fd405caf8ae6cc904a4aebdfa3ad1e0a091", _build, [])
     }
 
     @_documentation(visibility: internal)
