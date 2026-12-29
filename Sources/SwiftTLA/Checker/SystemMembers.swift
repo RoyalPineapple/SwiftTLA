@@ -1184,8 +1184,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
     let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
-    /// What the compiler proved about swapping the member's values, with its claims as the system names them.
-    let valueSymmetry: @Sendable (SystemMemberState) throws -> ValueSymmetryModelFacts<Spec.Property>
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
     let describe: @Sendable (SystemMemberState, String) throws -> [String]
     /// The member's fields for a report, each under the member's role: `phone.state`.
@@ -1371,8 +1369,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
-        // A swap would have to move whole copies with their ids: not proved, so nothing is swapped.
-        valueSymmetry = { _ in .unknown }
         projection = { state, layout in
             let copies = try state.copies(as: Machine.self)
             if layout != .flat {
@@ -1622,9 +1618,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
                     matches: { memberStep($0).map(matches) ?? false }, changes: changes)
             }
-        }
-        valueSymmetry = { state in
-            try state.machine(as: Machine.self)._valueSymmetryFacts().mapProperties(property)
         }
         projection = { state, layout in
             let machine = try state.machine(as: Machine.self)

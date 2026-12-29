@@ -213,7 +213,7 @@ extension ModelExpansion {
             }
             steps += holderInputs(in: model, header: header)
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
-            return storage + accessors + steps + checkingMembers(of: model, header: header, judged: false, in: context)
+            return storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil, in: context)
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
             separateSurface: separateSurface, in: context)
@@ -224,7 +224,7 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + checkingMembers(of: model, header: header, judged: checked?.model != nil,
+        return members + checkingMembers(of: model, header: header, checked: checked?.model,
                                      in: context)
     }
 
@@ -347,7 +347,7 @@ extension ModelExpansion {
     }
 
     private static func checkingMembers(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, judged: Bool, in context: some MacroExpansionContext
+        of model: StructDeclSyntax, header: Gate.ModelHeader, checked: Model?, in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
         let binding = operationDemand(of: model, in: context)
         let module = binding?.module ?? ""
@@ -358,9 +358,17 @@ extension ModelExpansion {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        // A generator round already owns every engine declaration. Its runtime module
-        // does not run the build plugin. Keep the identity used to compare formal output.
-        if module == "SwiftTLA", Gate.targetLinks != nil { return [witness] }
+        // A generator round receives the complete target proof directly.
+        if module == "SwiftTLA", Gate.targetLinks != nil {
+            guard let checked else { return [witness] }
+            return [witness, """
+                public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+                    .init(name: \(literal: identity.name), digest: \(literal: identity.digest),
+                          symmetry: \(raw: Gate.symmetrySource(checked)))
+                }
+                """]
+        }
+        let judged = checked != nil
         // A template has neither a domain nor a reduction. Its concrete alias
         // supplies both, checking the source identity of the imported body.
         if header.parameters.isTemplate { return [witness] }

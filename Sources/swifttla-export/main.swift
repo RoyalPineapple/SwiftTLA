@@ -202,7 +202,7 @@ if let bindings, let module {
         }
     }
     let reductions = owners.sorted { $0.key < $1.key }.map { owner in
-        let symmetry = models[owner.key].map(symmetryRecord) ?? "nil"
+        let symmetry = models[owner.key].map(Gate.symmetrySource) ?? "nil"
         let comparison = comparisons[owner.key] ?? ""
         return """
             nonisolated static func resolving(_ signature: \(owner.signature(module: module, parameter: true))) -> Self {
@@ -270,25 +270,4 @@ if checkOnly {
     print("\(seen.count) model(s): exported files are up to date")
 } else {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
-}
-
-/// A model's `Model.valueSymmetries` as Swift source: claims by Swift name, settings by formal name.
-func symmetryRecord(_ model: Model) -> String {
-    func list<T>(_ values: some Sequence<T>, _ text: (T) -> String) -> String { values.map(text).joined(separator: ", ") }
-    let enums = model.valueSymmetries.map { symmetry in
-        let cases = list(symmetry.type.cases) { ".\($0.isModelValue ? "constant" : "string")(\(String(reflecting: $0.text)))" }
-        let claims = symmetry.claims.map { key, cases -> (String, [Int]) in
-            let name = switch key {
-            case .claim(let index): model.claims[index].name
-            case .temporal(let index): model.temporals[index].name
-            }
-            return (name.unescapedSwift, cases.sorted())
-        }.sorted { $0.0 < $1.0 }
-        let claimText = claims.isEmpty ? ":" : list(claims) { "\(String(reflecting: $0.0)): [\(list($0.1, String.init))]" }
-        let settings = list(symmetry.settings) { String(reflecting: model.settings[$0].name.tla ?? model.settings[$0].name.unescapedSwift) }
-        return ".init(cases: [\(cases)], fixed: [\(list(symmetry.fixed.sorted(), String.init))], claims: [\(claimText)], "
-            + "choosesAmong: \(symmetry.choosesAmong), isSymmetric: \(symmetry.isSymmetric), settings: [\(settings)])"
-    }
-    let texts = model.valueTexts.map { "[\(list($0.sorted()) { String(reflecting: $0) })]" } ?? "nil"
-    return ".init(enums: [\(enums.joined(separator: ", "))], texts: \(texts))"
 }

@@ -28,13 +28,6 @@ public struct ValueSymmetryFacts<Property: Hashable & Sendable>: Sendable {
         self.isSymmetric = isSymmetric
         self.settings = settings
     }
-
-    /// The same facts with each claim as the model holding this one names it.
-    package func mapProperties<Other>(_ name: (Property) -> Other) -> ValueSymmetryFacts<Other> {
-        ValueSymmetryFacts<Other>(cases: cases, fixed: fixed,
-            claims: Dictionary(claims.map { (name($0.key), $0.value) }) { first, _ in first },
-            choosesAmong: choosesAmong, isSymmetric: isSymmetric, settings: settings)
-    }
 }
 
 /// Everything one model's compiler output says about swapping values: its plain enums, and every text a value of the
@@ -55,38 +48,9 @@ public struct ValueSymmetryModelFacts<Property: Hashable & Sendable>: Sendable {
 
     /// A model with nothing to swap and nothing a swap could meet.
     public static var none: Self { .init(enums: [], texts: []) }
-
-    package func mapProperties<Other>(_ name: (Property) -> Other) -> ValueSymmetryModelFacts<Other> {
-        .init(enums: enums.map { $0.mapProperties(name) }, texts: texts)
-    }
-
-    /// The facts of a model made of parts, such as a model and its members. One enum is the same enum in every part
-    /// that holds it: swapping it is allowed only where every part allows it.
-    package static func combining(_ parts: [Self], texts extra: Set<String> = []) -> Self {
-        var texts: Set<String>? = extra
-        var byCases: [[TLAValue]: [ValueSymmetryFacts<Property>]] = [:]
-        var order: [[TLAValue]] = []
-        for part in parts {
-            if let own = part.texts { texts?.formUnion(own) } else { texts = nil }
-            for facts in part.enums {
-                if byCases[facts.cases] == nil { order.append(facts.cases) }
-                byCases[facts.cases, default: []].append(facts)
-            }
-        }
-        let enums = order.map { cases -> ValueSymmetryFacts<Property> in
-            let all = byCases[cases]!
-            var claims: [Property: Set<Int>] = [:]
-            for facts in all { claims.merge(facts.claims) { $0.union($1) } }
-            return .init(cases: cases, fixed: all.reduce(into: Set<Int>()) { $0.formUnion($1.fixed) }, claims: claims,
-                         choosesAmong: all.contains(where: \.choosesAmong), isSymmetric: all.allSatisfy(\.isSymmetric),
-                         settings: all.flatMap(\.settings))
-        }
-        return .init(enums: enums, texts: texts)
-    }
 }
 
-/// The facts of one model as the SwiftTLAGate plugin writes them in its record of the module: claims and settings by
-/// their formal names. A machine reads them with its own claims and configuration.
+/// The checked owner's facts, with claim and setting names resolved against the concrete configuration.
 @_documentation(visibility: internal)
 public struct ValueSymmetryRecord: Sendable {
     public struct Enumeration: Sendable {

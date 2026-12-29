@@ -549,28 +549,13 @@ extension SystemMachine {
 
     // MARK: Swaps
 
-    /// The plugin's facts for the whole model when it recorded them: it read the model with its members, wires and
-    /// claims together. Otherwise every member's facts together: a claim of the system's own then has no facts, so a
-    /// check never swaps values for it, except the queue claims, which count messages and so are unchanged by any swap.
+    /// Only the complete owner's proof covers its handlers, wires and claims together.
     public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> {
-        let members = Spec.members
+        guard let proof = Spec._valueSymmetry else { return .unknown }
+        let facts = proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames,
+                                settings: try configuration.formalParameters())
         // A caller's address on a queue names a member's role as text.
-        let roles = Set(members.map(\.role))
-        if let record = Spec._valueSymmetry {
-            let facts = record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames,
-                                     settings: try configuration.formalParameters())
-            return .init(enums: facts.enums, texts: facts.texts?.union(roles))
-        }
-        let boxes = snapshot.members
-        let parts = try members.indices.map { try members[$0].valueSymmetry(boxes[$0]) }
-        let combined = ValueSymmetryModelFacts.combining(parts, texts: roles)
-        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
-        return .init(enums: combined.enums.map { facts in
-            var claims = facts.claims
-            for claim in queueClaims { claims[claim] = [] }
-            return .init(cases: facts.cases, fixed: facts.fixed, claims: claims, choosesAmong: facts.choosesAmong,
-                         isSymmetric: facts.isSymmetric, settings: facts.settings)
-        }, texts: combined.texts)
+        return .init(enums: facts.enums, texts: facts.texts?.union(Spec.members.map(\.role)))
     }
 
     // MARK: Reports
