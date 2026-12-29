@@ -2,34 +2,32 @@
 import Testing
 
 struct LiveExecutionModelTests {
-    @Test("An offer waits only for real progress and can never be offered after a commit")
+    @Test("An offer is decided before any turn and never repeated")
     func inputLifecycle() throws {
-        func check(input: Bool = true, _ replies: [LiveExecution.Response],
+        func check(input: Bool = true, _ replies: [Bool],
                    _ expected: [LiveExecution.Demand], accepted: Bool) throws {
             var requests: [LiveExecution.Demand] = []
             var committed = 0
             var publications: [Int] = []
-            func answer(_ demand: LiveExecution.Demand) throws -> LiveExecution.Response {
+            func answer(_ demand: LiveExecution.Demand) throws -> Bool {
                 let index = requests.count
                 requests.append(demand)
                 try #require(index < replies.count)
                 return replies[index]
             }
-            let result = try LiveExecution.drive(input: input, committed: &committed, offer: answer, turn: answer) {
+            let result = try LiveExecution.drive(input: input, committed: &committed, offer: { try answer(.offer) }, turn: { try answer(.settle) }) {
                 publications.append(requests.count - 1)
             }
-            let moved = replies.indices.filter { replies[$0] == .moved }
+            let moved = replies.indices.filter { replies[$0] }
             #expect(publications == moved)
             #expect(committed == moved.count)
             #expect(requests == expected)
             #expect(result == accepted)
         }
-        try check(input: false, [.moved, .quiet], [.settle, .settle], accepted: true)
-        try check([.quiet], [.offer], accepted: false)
-        try check([.waiting, .quiet], [.offer, .firstTurn], accepted: false)
-        try check([.waiting, .moved, .quiet, .quiet], [.offer, .firstTurn, .drain, .retry], accepted: false)
-        try check([.waiting, .moved, .moved, .quiet, .moved, .moved, .quiet],
-                  [.offer, .firstTurn, .drain, .drain, .retry, .settle, .settle], accepted: true)
+        try check(input: false, [true, false], [.settle, .settle], accepted: true)
+        try check([false], [.offer], accepted: false)
+        try check([true, false], [.offer, .settle], accepted: true)
+        try check([true, true, true, false], [.offer, .settle, .settle, .settle], accepted: true)
     }
 
     @Test func failedPublicationKeepsTheCommitAndStopsBeforeAnotherTurn() {
@@ -37,12 +35,12 @@ struct LiveExecutionModelTests {
         var committed = 0
         var attempted = 0
         #expect(throws: Fault.delivery) {
-            try LiveExecution.drive(input: false, committed: &committed, offer: { _ in
+            try LiveExecution.drive(input: false, committed: &committed, offer: {
                 Issue.record("Startup cannot offer an input")
-                return .quiet
-            }, turn: { _ in
+                return false
+            }, turn: {
                 attempted += 1
-                return .moved
+                return true
             }, publish: { throw Fault.delivery })
         }
         #expect(attempted == 1)

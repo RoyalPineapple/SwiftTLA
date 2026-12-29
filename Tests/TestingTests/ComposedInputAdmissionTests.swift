@@ -14,7 +14,6 @@ struct ComposedInputAdmissionTests {
             let checkedSteps = try machine.steps()
             let checked = try #require(checkedSteps.first { $0.action == action })
             #expect(throws: error) { try machine._liveInputOutcomes(action) }
-            #expect(throws: error) { try machine._liveInputWaitsForQuiet(action) }
             #expect(throws: error) { try machine.send(action) }
             #expect(machine.snapshot == before)
             #expect(throws: error) { try Machine._systemFormalCall(for: action) }

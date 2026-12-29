@@ -951,18 +951,6 @@ extension SystemMachine: LiveMachine {
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }
 
-    /// Whether this input would be possible if the model were quiet.
-    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool {
-        var possible = false
-        try withoutPicking {
-            try visitLive(action, inputOnly: true, quiet: false) { _ in
-                possible = true
-                return false
-            }
-        }
-        return possible
-    }
-
     /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
     public func _liveInsideOutcomes(_ number: Int, services: ServiceCalls? = nil) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try withoutPicking {
@@ -1015,7 +1003,6 @@ struct SystemStepLayout: Sendable {
 
 protocol ScheduledSystem: LiveMachine {
     func _liveInputOutcomes(_ action: Action, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
-    func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool
     func _liveInsideOutcomes(_ number: Int, services: ServiceCalls?) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
     init(snapshot: SystemSnapshot)
     func routingSite(_ site: Int) throws -> _OwnedTurn?

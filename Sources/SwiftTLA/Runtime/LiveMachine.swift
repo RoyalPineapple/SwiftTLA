@@ -13,8 +13,8 @@ import Observation
 //     }
 //     try session.send(.press)
 //
-// A send commits one input and its internal turns. LiveExecution decides when to wait,
-// retry or settle. SystemScheduling orders the concrete sites in each turn.
+// A send commits one input and its internal turns. LiveExecution decides when to settle
+// and when to finish. SystemScheduling orders the concrete sites in each turn.
 //
 // A step whose `try #oneOf(values)` has several values takes one at random, as `values.randomElement()` would, and
 // skips a value that a later `#when` refuses. The check tried every value, so the pick is always a step the check
@@ -226,20 +226,19 @@ struct MachineRun<Machine: LiveMachine> {
             machine = taken.machine
             requests = taken.requests
         }
-        let accepted = try LiveExecution.drive(input: input != nil, committed: &committed) { demand in
+        let accepted = try LiveExecution.drive(input: input != nil, committed: &committed) {
             guard let input else { throw ExplorationError.configurationMismatch }
             do {
                 try install(run.input(input, to: machine))
-                return .moved
+                return true
             } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
                 refusal = reason
-                if !admitted, demand == .offer, try machine._liveInputWaitsForQuiet(input) { return .waiting }
-                return .quiet
+                return false
             }
-        } turn: { _ in
-            guard let step = try run.take(machine, deferringLinked: admitted) else { return .quiet }
+        } turn: {
+            guard let step = try run.take(machine, deferringLinked: admitted) else { return false }
             install(step.taken)
-            return .moved
+            return true
         } publish: {
             let outputs = try requests.map(Machine._liveOutput)
             if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
@@ -260,22 +259,22 @@ struct MachineRun<Machine: LiveMachine> {
 
 extension LiveExecution {
     /// Synchronously commit and publish a single response before the next request.
-    static func drive(input: Bool, committed: inout Int, offer: (Demand) throws -> Response,
-                      turn: (Demand) throws -> Response, publish: () throws -> Void) rethrows -> Bool {
+    static func drive(input: Bool, committed: inout Int, offer: () throws -> Bool,
+                      turn: () throws -> Bool, publish: () throws -> Void) rethrows -> Bool {
         var demand: Demand = input ? .offer : .settle
         while true {
-            let response: Response
+            let moved: Bool
             switch demand {
             case .finished: return true
             case .refused: return false
-            case .offer, .retry: response = try offer(demand)
-            case .firstTurn, .drain, .settle: response = try turn(demand)
+            case .offer: moved = try offer()
+            case .settle: moved = try turn()
             }
-            if response == .moved {
+            if moved {
                 committed += 1
                 try publish()
             }
-            demand = following(demand, response)
+            demand = following(demand, moved: moved)
         }
     }
 

@@ -50,26 +50,15 @@ package struct LiveExecution {
         case idle, running, stopped
     }
 
-    /// One external input can wait for prior work. Once accepted it can never
-    /// be offered again, even if a later internal step refuses.
+    /// One offered input is taken or refused before any internal turn.
     enum Demand: String, CaseIterable, Sendable {
-        case offer, firstTurn, drain, retry, settle, finished, refused
-    }
-    enum Response: String, CaseIterable, Sendable {
-        case moved, quiet, waiting
+        case offer, settle, finished, refused
     }
 
-    static func following(_ demand: Demand, _ response: Response) -> Demand {
-        let moved = response == Response.moved
+    static func following(_ demand: Demand, moved: Bool) -> Demand {
         let sent = moved ? Demand.settle : Demand.refused
-        let offer = response == Response.waiting ? Demand.firstTurn : sent
-        let first = moved ? Demand.drain : Demand.refused
-        let drain = moved ? Demand.drain : Demand.retry
-        let settle = moved ? Demand.settle : Demand.finished
-        let afterInput = demand == Demand.settle ? settle : demand
-        let beforeInput = demand == Demand.firstTurn ? first : (demand == Demand.drain ? drain : sent)
-        return demand == Demand.offer ? offer
-            : (demand == Demand.firstTurn || demand == Demand.drain || demand == Demand.retry ? beforeInput : afterInput)
+        let settled = moved ? Demand.settle : Demand.finished
+        return demand == Demand.offer ? sent : (demand == Demand.settle ? settled : demand)
     }
 
     let stepLimit: Int
@@ -121,18 +110,13 @@ package struct LiveExecution {
         phase = Self.stopsAfterFailure(committed: committed) ? Phase.stopped : Phase.idle
     }
 
-    @Invariant var inputWaitsOnlyForProgress: Bool {
-        Self.following(.offer, .waiting) == Demand.firstTurn
-            && Self.following(.firstTurn, .quiet) == Demand.refused
-            && Self.following(.firstTurn, .moved) == Demand.drain
-            && Self.following(.drain, .moved) == Demand.drain
-            && Self.following(.drain, .quiet) == Demand.retry
-            && Self.following(.retry, .waiting) == Demand.refused
-            && Self.following(.retry, .moved) == Demand.settle
-            && Self.following(.offer, .moved) == Demand.settle
-            && Self.following(.offer, .quiet) == Demand.refused
-            && Self.following(.settle, .moved) == Demand.settle
-            && Self.following(.settle, .quiet) == Demand.finished
+    @Invariant var inputIsOfferedOnce: Bool {
+        Self.following(.offer, moved: true) == Demand.settle
+            && Self.following(.offer, moved: false) == Demand.refused
+            && Self.following(.settle, moved: true) == Demand.settle
+            && Self.following(.settle, moved: false) == Demand.finished
+            && Self.following(.refused, moved: true) == Demand.refused
+            && Self.following(.finished, moved: true) == Demand.finished
     }
     @Invariant var commitWithinBudget: Bool { committed >= 0 && committed <= stepLimit }
     @Invariant var failureBeforeCommitIsRecoverable: Bool { !failed || committed > 0 || phase == .idle }

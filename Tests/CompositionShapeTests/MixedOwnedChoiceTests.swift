@@ -15,11 +15,12 @@ struct MixedOwnedChoiceTests {
         try #require(silent.count == 1 && moving.count == 1)
         #expect(try silent[0].member._systemModelForStep().child.phase == 1)
         #expect(try moving[0].member._systemModelForStep().child.phase == 2)
-        #expect(try !machine.isEnabled(.cancel))
+        #expect(try machine.isEnabled(.cancel))
         let visible = try machine.successors()
         let live = try machine._liveInsideOutcomes(1)
-        #expect(visible.map(\.action) == [moving[0].action])
-        #expect(visible.map { $0.machine.snapshot } == [moving[0].member.snapshot])
+        let inputs = try machine.inputCandidates()
+        #expect(visible.map(\.action) == inputs + [moving[0].action])
+        #expect(visible.last?.machine.snapshot == moving[0].member.snapshot)
         #expect(live.map { $0.machine.snapshot } == [moving[0].member.snapshot])
     }
 
@@ -34,16 +35,15 @@ struct MixedOwnedChoiceTests {
         pending.start(moving: moving)
         let machine = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
         let allowed = try machine.isEnabled(.cancel)
-        #expect(allowed == !moving)
+        #expect(allowed)
         let candidates = try machine.inputCandidates()
         let enabled = try machine.enabledActions()
         #expect(candidates.contains(.cancel))
         #expect(enabled.contains(.cancel) == allowed)
         #expect(try machine._liveInputOutcomes(.cancel).isEmpty == !allowed)
-        #expect(try machine._liveInputWaitsForQuiet(.cancel))
         #expect(enabled.allSatisfy { candidates.contains($0) })
         let run = _ModelRun(model: pending)
-        let turns = pending._turnList.filter(MixedHolder._holdsActions)
+        let turns = pending._turnList
         try #require(turns.count == 1)
         for seed in UInt64(0)..<8 {
             var random = Seed(seed: seed)
@@ -56,20 +56,23 @@ struct MixedOwnedChoiceTests {
     }
 
     @Test(arguments: [false, true])
-    func runDoesNotAdmitCancelBySamplingASilentSibling(_ moving: Bool) throws {
+    func cancelPrecedesBothSilentAndMovingSiblings(_ moving: Bool) throws {
         var pending = MixedHolder()
         pending.start(moving: moving)
         let start = try MixedHolder.Interleaving.makeMachine()._systemStored(pending)
         for seed in UInt64(0)..<8 {
             var random = Seed(seed: seed)
             var machine = start
+            try machine.send(.cancel, using: &random)
+            #expect(try machine._liveState.child.phase == 0)
+            let after = machine.snapshot
             do {
-                _ = try machine.send(.cancel, using: &random)
-                #expect(!moving)
-            } catch GeneratedMachineError.noMatchingSuccessor {
-                #expect(moving)
+                try machine.send(.cancel, using: &random)
+                Issue.record("A second cancellation must fail its phase guard")
+            } catch let error as GeneratedMachineError {
+                guard case .noMatchingSuccessor = error else { throw error }
             }
-            #expect(try machine._liveState.child.phase == (moving ? 2 : 0))
+            #expect(machine.snapshot == after)
         }
     }
 }

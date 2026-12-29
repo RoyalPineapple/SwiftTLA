@@ -67,14 +67,10 @@ struct _ModelRun<Model: _LinkedModel> {
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        // The root actor already checked the fixed external domain. Keep legacy
-        // retry admission until the busy and internal-domain comparison.
-        var alreadyAdmitted = admitted
         var refusal = RefusalReasons.unexplained
         let apply: ((inout Model) throws -> Bool)? = input.map { input in
             { model in
-                let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: alreadyAdmitted) }
-                alreadyAdmitted = false
+                let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: admitted) }
                 if !ran { refusal = reason }
                 return ran
             }
@@ -154,20 +150,12 @@ struct _ModelRun<Model: _LinkedModel> {
             services.taken(consumed)
             return true
         }
-        let accepted = try LiveExecution.drive(input: apply != nil, committed: &committed) { demand in
+        let accepted = try LiveExecution.drive(input: apply != nil, committed: &committed) {
             guard let apply else { throw ExplorationError.configurationMismatch }
-            if demand == .offer, roster.count != 0,
-               try !isQuiet(roster.turns.filter(Model._holdsActions), services: services, taking: take) {
-                let possible = try firstBinding {
-                    var trial = model
-                    return try apply(&trial)
-                }
-                return possible ? .waiting : .quiet
-            }
-            return try taking(apply) ? .moved : .quiet
-        } turn: { _ in
+            return try taking(apply)
+        } turn: {
             if execution.committed == execution.stepLimit {
-                if try isQuiet(roster.turns, services: services, taking: take) { return .quiet }
+                if try isQuiet(roster.turns, services: services, taking: take) { return false }
                 try settled()
                 throw MachineRunError.stillRunning(steps: execution.committed)
             }
@@ -176,7 +164,7 @@ struct _ModelRun<Model: _LinkedModel> {
                                               oldestFirst: oldest) { position, _ -> Void? in
                 try turn(position) ? () : nil
             }
-            return selected == nil ? .quiet : .moved
+            return selected != nil
         } publish: {
             try publish()
         }
