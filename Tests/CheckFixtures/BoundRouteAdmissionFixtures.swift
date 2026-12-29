@@ -121,3 +121,28 @@ struct RoomAtCopy {
         posted = true
     }
 }
+
+@TLAModel
+struct RoomRelay {
+    @Linked var sink = RoomSink()
+    private(set) var posted = false
+
+    @Action mutating func post() throws {
+        if !posted {
+            try $sink.send(.accept)
+            posted = true
+        }
+    }
+}
+
+@TLAModel
+struct RoomAtDelivery {
+    @Linked var relay = RoomRelay()
+    @Action mutating func submit() throws { try $relay.send(.post) }
+}
+
+@TLAModel
+struct AssertAtDelivery {
+    @Linked var relay = RoomBeforeCall()
+    @Action mutating func submit() throws { try $relay.send(.post) }
+}

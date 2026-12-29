@@ -71,6 +71,47 @@ struct BoundRouteAdmissionTests {
         #expect(owner.left.number == 1 && owner.right.number == 2)
     }
 
+    @Test("A queued quiet call waits for room in the receiver's own linked inbox")
+    func roomInsideReceiver() throws {
+        var machine = try RoomAtDelivery.Interleaving.makeMachine()
+        try machine.step(.submit)
+        try machine.step(.deliver_self__send_relay)
+        try machine.step(.submit)
+        let full = machine.snapshot
+        #expect(full.queues.map(\.pending.count) == [1])
+        #expect(try !machine.isEnabled(.deliver_self__send_relay))
+        #expect(try machine.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 3).isEmpty)
+        #expect(machine.snapshot == full)
+        try machine.step(._inside_relay(.deliver_self__send_sink))
+        try machine.step(.deliver_self__send_relay)
+        #expect(machine.snapshot.queues.flatMap(\.pending).isEmpty)
+        #expect(try !machine.isEnabled(._inside_relay(.deliver_self__send_sink)))
+        let owner = try machine._systemModel()
+        #expect(owner.$relay.member.$sink.member.received == 1)
+    }
+
+    @Test("Full nested links stop a queued delivery before its receiver assertion")
+    func roomBeforeDelivery() throws {
+        var machine = try AssertAtDelivery.Interleaving.makeMachine()
+        try machine.step(.submit)
+        try machine.step(.deliver_self__send_relay)
+        try machine.step(.submit)
+        let full = machine.snapshot
+        let assertions = _AuthoredAssertions(sites: [])
+        try _checkingAssertions(assertions) {
+            let enabled = try machine.isEnabled(.deliver_self__send_relay)
+            #expect(!enabled)
+        }
+        #expect(machine.snapshot == full)
+        try machine.step(._inside_relay(.deliver_self__send_sink))
+        do {
+            try _checkingAssertions(assertions) { _ = try machine.isEnabled(.deliver_self__send_relay) }
+            Issue.record("Draining the nested link must expose the receiver's second-call assertion")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
+        }
+    }
+
     @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
     func wholeHandler() throws {
         typealias Machine = RoomDoor.Interleaving

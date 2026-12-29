@@ -341,6 +341,35 @@ struct LoweringTests {
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
+    func nestedRoomAtDelivery() throws {
+        let source = try checkedFixture("../CheckFixtures/BoundRouteAdmissionFixtures.swift")
+        let name = "RoomAtDelivery"
+        let declaration = try #require(source.models.first { $0.name.swift == name }, "\(source.diagnostics)")
+        let module = try declaration.exported()
+        let bundle = TLAModuleBundle.external(root: .init(name: name, tla: module.tla, cfg: module.configuration))
+        let labels = module.identifiers.orderedActions.map {
+            RenderedAction(sourceName: $0.text, arguments: [], renderedName: $0.text)
+        }
+        let run = try observePinnedGraph(bundle, labels: labels)
+        try #require(run.isComplete && run.outcome == .noViolation)
+        let graph = run.graph
+        try #require(graph.initialStateKeys.count == 1 && graph.states.count == 6 && graph.edges.count == 7)
+        func next(_ source: CanonicalStateKey, _ action: String) throws -> CanonicalStateKey {
+            let edges = graph.edges.filter { $0.source == source && $0.action == action }
+            try #require(edges.count == 1)
+            return try #require(edges.first?.target)
+        }
+        let start = try #require(graph.initialStateKeys.first)
+        let posted = try next(next(start, "submit"), "relay_receive")
+        let full = try next(posted, "submit")
+        #expect(graph.edges.filter { $0.source == full }.map(\.action) == ["relay_sink_receive"])
+        let drained = try next(posted, "relay_sink_receive")
+        let ready = try next(full, "relay_sink_receive")
+        #expect(try next(drained, "submit") == ready)
+        #expect(try next(ready, "relay_receive") == drained)
+    }
+
+    @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
         try match(SelectOne.Interleaving.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
         try match(SelectBoth.Interleaving.self, name: "SelectBoth", states: 11, moves: 12, file: "PublicationRoomFixtures")

@@ -13,4 +13,14 @@ struct NestedLinkedProcessTests {
         let report = try await #check(NestedAcceptingTill.self)
         #expect(!report.description.contains("violated"), "\(report)")
     }
+
+    @Test("The second quiet request cannot bypass the full nested link")
+    func roomAtDelivery() async throws {
+        let report = try await #check(RoomAtDelivery.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 6)
+        #expect(report.transitions == 7)
+        #expect(report.claims["NoUnacceptedMessage"] == .held)
+        #expect(report.claims["relay.NoUnacceptedMessage"] == .held)
+    }
 }
