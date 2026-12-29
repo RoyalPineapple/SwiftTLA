@@ -2800,7 +2800,7 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: _SwiftTLASystem._ownerPosition?.field, locals: _SwiftTLASystem._ownerLocals, members: [
                 .init("paths", self.`paths`._linkedFormal),
                 .init("loops", self.`loops`._linkedFormal),
                 .init("lassos", self.`lassos`._linkedFormal)
@@ -3357,7 +3357,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("01df42ba3fc84043a10e6047d80b57de2a334a446e23b512378ea687d0d43afa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("db6a0f7ae28c2fd201b02391ff5939e3fbe9fa1404a3980c7cbd232f6a907ff5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

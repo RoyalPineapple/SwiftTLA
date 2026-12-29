@@ -1994,7 +1994,7 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: _SwiftTLASystem._ownerPosition?.field, locals: _SwiftTLASystem._ownerLocals, members: [
                 .init("cycles", self.`cycles`._linkedFormal),
                 .init("paths", self.`paths`._linkedFormal)
             ])
@@ -2471,7 +2471,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("e0255b14657f9f1c7988dbd8a21a58b28c7cd8fc8c5ac75691d459b8abe07364", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("da3908a08272a6d2255b43a45da0e5f681d0061000f8b68525109c60ade8c344", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

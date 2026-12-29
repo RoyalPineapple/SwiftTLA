@@ -1340,7 +1340,7 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: _SwiftTLASystem._ownerPosition?.field, locals: _SwiftTLASystem._ownerLocals, members: [
                 .init("splitter", self.`splitter`._linkedFormal),
                 .init("judge", self.`judge`._linkedFormal)
             ])
@@ -1647,7 +1647,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("a0a369be104127e85c726c5324687e4779bd49cc60519cb36a94388dc3cf633c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("e455d9a4ad7a3a374531cf21e789bc992a4726c8850c65c0f2c6b2e19edf7882", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

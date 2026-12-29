@@ -1252,7 +1252,7 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position", members: [
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: _SwiftTLASystem._ownerPosition?.field, locals: _SwiftTLASystem._ownerLocals, members: [
                 .init("review", self.`review`._linkedFormal)
             ])
     }
@@ -1489,7 +1489,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("49215d04af11bcb725620c2fb211d497023932cbc7debe1b8358d87b011b345c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("d94978a002e53d0a0ff7310ac5aa05651ba79ab0c242acace252aeacfa339979", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)
