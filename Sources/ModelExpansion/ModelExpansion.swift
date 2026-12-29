@@ -963,7 +963,6 @@ extension ModelExpansion {
                 set {}
             }
             """
-        let inputPatterns = Dictionary(uniqueKeysWithValues: inputs.map { ($0.name.unescapedSwift, ".`\($0.name.unescapedSwift)`") })
         let flag = nativeBoolTypeTokens.joined()
         var members: [String] = []
         if says, !model.memberBlock.members.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == "Output" }) {
@@ -1057,7 +1056,6 @@ extension ModelExpansion {
             }
             """)
         members.append(SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? []))
-        members += SwiftBackend.linkedFairness(of: formal, processes: checked.processes, inputs: inputPatterns)
         members += [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Action) -> _Input { _action }"

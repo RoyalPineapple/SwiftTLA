@@ -6,19 +6,6 @@ extension SwiftBackend {
     /// Each specialization supplies its typed system. The imported generic
     /// value has one Swift conformance per receiver role in this module.
     static func boundValue(_ binding: Gate.Result.Binding, identity: String) throws -> String {
-        guard let formal = binding.owner.resolvedOwner ?? binding.owner.model,
-              let inputs = binding.owner.authoredInputs, inputs.allSatisfy({ $0.fairness == .none }),
-              let marks = fairnessConditions(of: formal, processes: binding.owner.processes.filter { $0.path.isEmpty },
-                                             turns: binding.owner.turnActions, inputs: [:],
-                                             turnIs: { "_turn.box == 0 && [\($0)].contains(_turn.turn)" }) else {
-            throw SourceParseDiagnostic(message: "Resolve this holder's fairness on its bound sites.", source: binding.declaration)
-        }
-        var conditions = ["[\(marks.joined(separator: ", "))]"]
-        if !binding.receivers.isEmpty {
-            let role = try binding.boundReceiver.handle
-            let child = String(reflecting: role)
-            conditions.append("SwiftTLA._ownedMemberFairness(\\Self.\(role), box: 1, named: \(child))")
-        }
         try validateBoundInputs(binding)
         return """
             \(identity)
@@ -58,9 +45,6 @@ extension SwiftBackend {
             public mutating func _apply(_ input: _Input) -> Swift.Bool { _apply(input, admitted: false) }
             public mutating func _apply(_ input: _Input, admitted: Swift.Bool) -> Swift.Bool {
                 _SwiftTLASystem._apply(input, on: &self, admitted: admitted)
-            }
-            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-                SwiftTLA._LinkedFairness.all([\(conditions.joined(separator: ", "))])
             }
             """
     }

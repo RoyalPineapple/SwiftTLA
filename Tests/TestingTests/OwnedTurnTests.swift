@@ -55,12 +55,6 @@ struct OwnedTurnTests {
         let turns = source._turnList
         #expect(source._said.isEmpty)
         #expect(turns.map { Outer._linkedName($0) } == ["middle_leaf_finish"])
-        let marks = try #require(Outer._linkedFairness)
-        try #require(marks.count == 1)
-        #expect(!marks[0].strong)
-        #expect(marks[0].name == "middle.leaf.run")
-        for turn in turns { #expect(marks[0].covers?(.turn(turn)) == true) }
-        for input in inputs { #expect(marks[0].covers?(.input(input)) == false) }
         typealias Dispatch = (name: String, run: (inout Outer) -> Bool)
         let requests: [Dispatch] = inputs.map { input in
             (Outer._linkedName(input), { (model: inout Outer) in model._apply(input) })
@@ -154,6 +148,11 @@ struct OwnedTurnTests {
             try #require(edges.count == 1)
             try #require(observations.count == 1)
             let step = observations[0]
+            let marks = try source.fairnessConditions()
+            try #require(marks.count == 1)
+            #expect(!marks[0].isStrong)
+            #expect(marks[0].name == "middle.leaf.finish")
+            #expect(marks[0].matches(step.action) == (row.operation == "middle.leaf.finish"))
             #expect(edges[0].action == step.action)
             #expect(edges[0].target == step.machine.snapshot)
             let name = try source.formalCall(for: step.action).name

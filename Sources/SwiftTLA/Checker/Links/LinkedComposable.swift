@@ -42,8 +42,6 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedOutput(_ said: _Said) -> _Output?
     /// An output in its holder's mailbox, as the export writes it.
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
-    /// The fairness conditions the author marks on the model, in a fixed order. Nil: the macro can't write them yet.
-    static var _linkedFairness: [_LinkedFairness<Self>]? { get }
     /// The input that gives the model's process, waiting at `address`, the answer `reply`. Nil for a model that
     /// awaits nothing.
     static func _linkedAnswered(_ reply: TransitionEffectObservation, to address: LinkedReturnAddress) -> _Input?

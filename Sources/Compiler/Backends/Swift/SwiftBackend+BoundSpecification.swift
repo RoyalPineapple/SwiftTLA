@@ -85,6 +85,11 @@ extension SwiftBackend {
             throw SourceParseDiagnostic(message: "Resolve this holder's owner first.", source: binding.declaration)
         }
         let processes = binding.owner.processes.filter { $0.path.isEmpty }
+        guard let inputs = binding.owner.authoredInputs, inputs.allSatisfy({ $0.fairness == .none }),
+              model.fairnessGroups.isEmpty, !model.actions.contains(where: { $0.fairnessProjection != nil }),
+              processes.allSatisfy({ $0.family == nil && Set($0.steps).isSubset(of: binding.owner.turnActions) }) else {
+            throw SourceParseDiagnostic(message: "Resolve this holder's fairness on its bound sites.", source: binding.declaration)
+        }
         let marks = try processes.compactMap { process -> String? in
             let flags = Set(process.steps.map { model.actions[$0].fairness })
             guard flags.count == 1, let flag = flags.first, let plan = process.plan else {

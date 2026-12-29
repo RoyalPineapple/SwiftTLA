@@ -1749,48 +1749,6 @@ extension SwiftBackend {
             """
     }
 
-    /// The holder's marks come from its own declaration. Child operations in a
-    /// resolved system are lifted separately, with the path of their actual role.
-    private static func holderConditions(
-        _ own: WiredSystemSyntax.System.Own, turns count: Int, inputs: [String: String], turnIs: (String) -> String
-    ) -> [String]? {
-        let checked = own.checked
-        if let header = checked.header, !own.hasProcess, let actions = header.inputFairness {
-            var marks: [String] = []
-            if header.nextFairness != .none { marks.append(".next(strong: \(header.nextFairness == .strong))") }
-            return marks + inputFairness(actions, inputs: inputs)
-        }
-        let turns = checked.turnActions
-        guard let formal = checked.model, turns.count == count, own.hasProcess == !turns.isEmpty else { return nil }
-        return fairnessConditions(of: formal, processes: checked.processes, turns: turns, inputs: inputs, turnIs: turnIs)
-    }
-
-    /// The fairness conditions of a holder of owned members: its own marks, read from its struct without its members,
-    /// then each owned member's process marks on that member's box of the holder's turns (`_ownedMemberFairness`). The
-    /// holder's action marks cover its inputs, the system's actions. Its own part, when present, occupies box zero.
-    /// A holder without an own part inherits its children's marks starting at box zero.
-    static func ownedHolderFairness(_ system: WiredSystemSyntax.System, own compiled: MacroCompilation?) -> String {
-        func ownMarks() -> [String]? {
-            guard let own = system.own else { return [] }
-            let inputs = Dictionary(uniqueKeysWithValues: own.actions.map { ($0, ".`\(WiredSystemSyntax.inputCaseName($0))`") })
-            return holderConditions(own, turns: compiled?.insideTurnActions.count ?? 0, inputs: inputs) {
-                "_turn.box == 0 && [\($0)].contains(_turn.turn)"
-            }
-        }
-        guard let marks = ownMarks() else { return "" }
-        // Only a holder with its own part reserves box zero for it.
-        let first = system.own == nil ? 0 : 1
-        let members = system.members.enumerated().map { offset, member in
-            "SwiftTLA._ownedMemberFairness(\\Self.`\(member.handle)`, box: \(first + offset), named: \(String(reflecting: member.handle)))"
-        }
-        return """
-            @_documentation(visibility: internal)
-            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-                SwiftTLA._LinkedFairness.all([[\(marks.joined(separator: ",\n"))], \(members.joined(separator: ",\n"))])
-            }
-            """
-    }
-
     /// A holder's outside inputs are its own actions, wrapped as the system's public cases.
     private static func holderInputs(_ system: WiredSystemSyntax.System) -> String {
         let actions = system.own?.actions ?? []
@@ -1818,7 +1776,6 @@ extension SwiftBackend {
     static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
                                   hasTurnBindings: Bool, capacity: Capacity) throws -> String {
         guard system.holdsOnlyOwned else { return "" }
-        let fairness = ownedHolderFairness(system, own: compiled)
         let cases = inPlaceStepSource(system, hasTurnBindings: hasTurnBindings)
         // Member declarations may live in other modules. Their generated facts
         // compose across that boundary without rerunning the gate or an action.
@@ -1876,7 +1833,6 @@ extension SwiftBackend {
             }
             """
         return """
-            \(fairness)
             \(finishedHolder(system))
             @_documentation(visibility: internal)
             public typealias _Input = Interleaving.Action
@@ -2159,33 +2115,8 @@ extension SwiftBackend {
             public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? { nil }
             public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}
             """
-        func holderMarks() -> [String] {
-            guard !owned.contains(where: \.isCopies) else { return [] }
-            let inputs = Dictionary(uniqueKeysWithValues: own.actions.map { action in
-                (action, "._action(.\(name(WiredSystemSyntax.inputCaseName(action))))")
-            })
-            guard let marks = holderConditions(own, turns: turnMethods.count, inputs: inputs, turnIs: {
-                guard !owned.isEmpty else { return "[\($0)].contains(_turn)" }
-                return "if case ._own(let _number) = _turn { [\($0)].contains(_number) } else { false }"
-            }) else { return [] }
-            guard !owned.isEmpty else { return linkedFairness(marks) }
-            let members = owned.map { member in
-                """
-                SwiftTLA._LinkedFairness<Self>.mixed(\(member.typeName).self, named: \(String(reflecting: member.handle))) {
-                    if case .\(name(member.handle))(let _inner) = $0 { _inner } else { nil }
-                }
-                """
-            }
-            return ["""
-                public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-                    SwiftTLA._LinkedFairness.all([[\(marks.joined(separator: ",\n"))], \(members.joined(separator: ",\n"))])
-                }
-                """]
-        }
-        let fairness = holderMarks()
         return """
             \(finishedProcesses(positions: []))
-            \(fairness.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public enum _Input: Sendable {
                 case _action(Interleaving.Action)

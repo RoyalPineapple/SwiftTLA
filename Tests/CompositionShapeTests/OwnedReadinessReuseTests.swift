@@ -213,7 +213,6 @@ private struct CountedTree: _LinkedComposable, _HeldFields {
     static var _strong: Bool { false }
     var _linkedKey: AnyHashable { tree._linkedKey }
     var _linkedFormal: TLAValue { tree._linkedFormal }
-    static var _linkedFairness: [_LinkedFairness<Self>]? { [] }
     static func _holdsActions(_ turn: _Turn) -> Bool { ReadinessTree._holdsActions(turn) }
     static func _ownedAction(_ turn: _Turn) -> Int? { turn.number }
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try tree._turns(visit) }

@@ -65,11 +65,11 @@ struct TemporalTraceEdgeTests {
         let states = run.states
         let labels = run.edges.map(\.step)
         let promised = RankedTemporalMoves._linkedName(RankedTemporalMoves._linkedInput(.promised))
-        let condition = try #require(RankedTemporalMoves._linkedFairness?.first)
+        let condition = try #require(Machine.makeMachine().fairnessConditions().first)
         let scope = condition.name
-        #expect(condition.strong)
-        #expect(condition.covers?(.input(.promised)) == true)
-        #expect(condition.covers?(.input(.ordinary)) == false)
+        #expect(condition.isStrong)
+        #expect(condition.matches(.promised))
+        #expect(!condition.matches(.ordinary))
         var offsets = [0]
         for source in run.states.indices {
             offsets.append(offsets[source] + run.edges.filter { $0.from == source }.count)
@@ -78,7 +78,7 @@ struct TemporalTraceEdgeTests {
                                initial: [1])
         let checker = TemporalGraphAdapter<Int, Int, Int>(
             graph: graph, actions: labels.indices.map { $0 + 1 }, redirects: [],
-            fairness: [(1, condition.strong)],
+            fairness: [(1, condition.isStrong)],
             takes: { slot, source, _ in labels[slot] == promised && source != graph.targets[slot] - 1 },
             actionOrder: { labels[$0 - 1] < labels[$1 - 1] })
         let starts = graph.initial.map { $0 - 1 }

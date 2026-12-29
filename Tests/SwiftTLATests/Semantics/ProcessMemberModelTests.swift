@@ -277,7 +277,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains("generated `\(name).Machine`"), "\(error)")
+            #expect(String(describing: error).contains("through its authored model value"), "\(error)")
         }
     }
 
