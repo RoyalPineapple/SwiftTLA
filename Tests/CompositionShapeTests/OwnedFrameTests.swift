@@ -29,6 +29,22 @@ struct FamilyCounterProjectionTests {
 }
 
 struct OwnedFrameTests {
+    @Test func aPassiveMemberAddsNoSitesBeforeTheSavedProcedure() throws {
+        var model = try StampedReader.Interleaving.makeMachine()._systemModel()
+        let turns = model._turnList
+        #expect(model.stamp._turnList.isEmpty)
+        #expect(turns.map(\.number) == [1, 2, 3])
+        #expect(turns.map { StampedReader._linkedName($0) } == ["reader_sample", "reader_write", "reader_record"])
+        for turn in turns {
+            let ran = try model._take(turn, includeStutters: true)
+            try #require(ran)
+            #expect(model.stamp.version == 7)
+        }
+        #expect(model.reader.value == 9)
+        #expect(model.reader.observed == 2)
+        #expect(model._finished)
+    }
+
     @Test func procedureActionsUseTheCompiledCaseAndKeepTheExportedLabel() {
         let turns = OwnedFrameReader()._turnList
         #expect(turns.compactMap { OwnedFrameReader._ownedAction($0) } == [.sample, .procedure_replace_write, .record])

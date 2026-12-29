@@ -425,7 +425,7 @@ extension SwiftEmitter {
             """ : ""
         let store = project ? "try Self._ownedProjection($0)" : "$0"
         let unmoved = project ? "unmoved: { $0 }, " : ""
-        let running = model.surface.emitsValueStep ? """
+        let running = model.surface.emitsValueStep && !model.api.actions.isEmpty ? """
             @_documentation(visibility: internal)
             public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
                                                  everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,

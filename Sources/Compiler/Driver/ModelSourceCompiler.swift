@@ -28,8 +28,10 @@ package enum ModelSourceCompiler {
     /// One eligibility decision for the member emitter, the extension macro and CompiledModel.
     /// A refinement target has no held operations. Composed models supply their own dispatch.
     package static func supportsValueStep(_ model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> Bool {
-        checked.loadsFromStruct && checked.model?.actions.isEmpty == false
-            && !Gate.hasMembers(model) && !isParameterlessRefinementTarget(model)
+        guard checked.loadsFromStruct, let formal = checked.model,
+              !Gate.hasMembers(model), !isParameterlessRefinementTarget(model) else { return false }
+        // A stored child with no actions contributes a real, empty process roster.
+        return !formal.actions.isEmpty || !formal.fields.isEmpty
     }
 
     /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.

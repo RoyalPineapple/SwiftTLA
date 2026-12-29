@@ -89,16 +89,16 @@ extension SwiftEmitter {
 
     /// A process-only receiver has a roster but no deliverable action.
     /// Keep the conversion total in the uninhabited directions.
-    static func noInputReceiver(action: String) -> String {
+    static func noInputReceiver(action: String, hasCases: Bool = true) -> String {
         noInputStep + "\n" + """
         @_documentation(visibility: internal)
         public static func _deliveryInput(_ action: \(action)) throws -> StepInput {
-            throw SwiftTLA.SystemMachineError.memberMismatch
+            \(hasCases ? "throw SwiftTLA.SystemMachineError.memberMismatch" : "")
         }
         @_documentation(visibility: internal)
         public static func _deliveryAction(_ input: StepInput) throws -> \(action) {}
         @_documentation(visibility: internal)
-        public static func _deliveryAdmits(_ action: \(action), on receiver: Self) -> Bool { false }
+        public static func _deliveryAdmits(_ action: \(action), on receiver: Self) -> Bool { \(hasCases ? "false" : "") }
         @_documentation(visibility: internal)
         public static func _stepResponse(_ reply: StepReply) throws -> SwiftTLA.TransitionEffectObservation? {}
         """
@@ -116,7 +116,9 @@ extension SwiftEmitter {
     func valueStepMembers(holder: WiredSystemSyntax.System? = nil) throws -> [DeclSyntax] {
         let inputs = model.inputActions
         guard !inputs.isEmpty else {
-            return try nativeDeclarations(Self.noInputReceiver(action: holder == nil ? model.inputActionType : "Interleaving.Action"))
+            let hasCases = holder != nil || !model.api.actions.isEmpty || !model.surface.actionCases.isEmpty
+            return try nativeDeclarations(Self.noInputReceiver(
+                action: holder == nil ? model.inputActionType : "Interleaving.Action", hasCases: hasCases))
         }
         let allInputs = usesActionAsStepInput
         var steps = ValueStep()

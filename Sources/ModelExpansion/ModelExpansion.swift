@@ -948,6 +948,7 @@ extension ModelExpansion {
         let site = families ? "_turn.site" : "_turn"
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        let hasActions = !formal.actions.isEmpty || !compiled.surface.actionCases.isEmpty
         let inputSends = says && !inputs.isEmpty ? """
             if let _request = Self._stepInput(_input) {
                 return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
@@ -998,7 +999,7 @@ extension ModelExpansion {
             """
             public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
                 \(inputSends)
-                return SwiftTLA.LinkSlots([0])
+                \(hasActions ? "return SwiftTLA.LinkSlots([0])" : "")
             }
             """,
             """
@@ -1012,11 +1013,11 @@ extension ModelExpansion {
             }
             """,
             projection,
-            """
+            hasActions ? """
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
                 (try? Self._systemFormalCall(for: _input).name) ?? "\\(_input)"
             }
-            """,
+            """ : "public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {}",
             families ? "public static func _ownedAction(_ _turn: _Turn) -> Action? { _turn.action }" : """
             public static func _ownedAction(_ _turn: _Turn) -> Action? {
                 switch _turn {
