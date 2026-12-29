@@ -369,9 +369,14 @@ extension ModelExpansion {
             // Swift cannot infer the type of a stored static on a generic.
             // Resolve its operation here. Only the complete target can add
             // the concrete entry used by #check to the generic declaration.
-            let body = judged ? bindingCall : "let plan: SwiftTLA._ModelReduction<Self> = \(bindingCall); return plan"
+            // Infer the call before the optional return context. Otherwise
+            // Swift prefers the unbound overload for a fully checked key model.
+            let type = judged ? "" : ": SwiftTLA._ModelReduction<Self>"
             return [witness, """
-                public static var _boundReduction: SwiftTLA._ModelReduction<Self>? { \(raw: body) }
+                public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+                    let plan\(raw: type) = \(raw: bindingCall)
+                    return plan
+                }
                 """]
         }
         // Only a complete standalone declaration can execute without its target.
