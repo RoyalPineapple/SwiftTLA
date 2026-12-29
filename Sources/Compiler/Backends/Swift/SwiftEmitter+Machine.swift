@@ -59,7 +59,7 @@ extension SwiftEmitter {
                 assignments += "self.\(name) = \(name)\n"
             }
         }
-        let control = try initialControl(receiver: "self._value", source: "", assigning: true)
+        let control = try initialControl(receiver: "self._value")
         let updates = (control.positions + control.setting).joined(separator: "\n")
         let config = program.layout.parameters.isEmpty ? "" : "self.configuration = configuration"
         let load = authoredLoad(owner, arguments: ["_swiftTLALoading: state"] + (config.isEmpty ? [] : [machineArguments]))
@@ -1275,16 +1275,18 @@ extension SwiftEmitter {
         } else {
             let build = supply.isEmpty && !model.surface.isOwnPart
                 ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
-            code += "let _model = \(build)\n"
-            // A stored default retains its authored spelling. Normalize the resulting string
-            // while copying it into the initial state, before selection and control reads.
-            let fields = names.map { field in
+            // The initial value, including any string supplied by an authored
+            // default, is the value subsequent actions and reports will see.
+            let strings = names.filter {
+                program.variableTypes[$0.id] == .string
+                    && program.layout.variables[$0.id.ordinal].authoredSwiftType == .swiftString
+            }
+            code += "\(strings.isEmpty ? "let" : "var") _model = \(build)\n"
+            for field in strings {
                 let value = "_model.\(field.swiftIdentifier)"
-                let string = program.variableTypes[field.id] == .string
-                    && program.layout.variables[field.id.ordinal].authoredSwiftType == .swiftString
-                let stored = string ? "SwiftTLA._nativeSwiftString(\(value))" : value
-                return "\(field.argumentLabel): \(stored)"
-            }.joined(separator: ", ")
+                code += "\(value) = SwiftTLA._nativeSwiftString(\(value))\n"
+            }
+            let fields = names.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
             code += "let _start = State(\(fields))\n"
             code += "guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else { continue }\n"
         }
@@ -1310,7 +1312,7 @@ extension SwiftEmitter {
             prefix.append(entry)
         }
         if holding {
-            let controls = try initialControl(receiver: "_root", source: "")
+            let controls = try initialControl(receiver: "_root")
             if controls.positions.isEmpty && controls.setting.isEmpty {
                 code += "result.append(_model)\n"
             } else {
@@ -1734,15 +1736,13 @@ extension SwiftEmitter {
 
     /// Control belongs to the same struct whether its values are the checked
     /// start bindings or cells being restored from a leaf's saved state.
-    private mutating func initialControl(
-        receiver: String, source: String, assigning: Bool = false
-    ) throws -> (arguments: [String], positions: [String], setting: [String]) {
-        guard let authored = model.surface.authoredStruct else { return ([], [], []) }
-        var positions: [String] = [], arguments: [String] = []
+    private mutating func initialControl(receiver: String) throws -> (positions: [String], setting: [String]) {
+        guard let authored = model.surface.authoredStruct else { return ([], []) }
+        var positions: [String] = []
         // `position` in the author's struct reads where each process stands in this state.
         for (ordinal, process) in authored.processes.enumerated() {
             guard let counter = counter(of: ordinal) else { continue }
-            let slot = source + variable(counter.id)
+            let slot = variable(counter.id)
             // The loader and the turn use the same conversion from a member to the stored position key.
             var key = ""
             if process.family != nil, let turn = process.turns.first,
@@ -1755,19 +1755,15 @@ extension SwiftEmitter {
             let value = process.family != nil
                 ? "SwiftTLA._authoredPositions(\(slot), \(positionOwner)._authoredPosition\(suffix)\(key))"
                 : "\(positionOwner)._authoredPosition\(suffix)(\(slot))"
-            if model.surface.isOwnPart || assigning {
-                positions.append("\(receiver)._swiftTLAPosition\(suffix) = \(value)")
-            } else {
-                arguments.append("position\(suffix): " + value)
-            }
+            positions.append("\(receiver)._swiftTLAPosition\(suffix) = \(value)")
         }
         // The struct keeps the process's kept values beside its position (`keptFields`).
-        var setting = (keptFields() ?? []).map { "\(receiver).\($0.property) = \(source)\(variable($0.variable))" }
+        var setting = (keptFields() ?? []).map { "\(receiver).\($0.property) = \(variable($0.variable))" }
         if startsOwnedFamilies { setting.append("\(receiver)._swiftTLAFamiliesStarted = true") }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
-            setting.append("\(receiver)._swiftTLAArriving = \(source)\(variable(slot.id))")
+            setting.append("\(receiver)._swiftTLAArriving = \(variable(slot.id))")
         }
-        return (arguments, positions, setting)
+        return (positions, setting)
     }
 
     func authoredLoad(_ type: String, arguments: [String]) -> String {

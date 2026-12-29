@@ -108,7 +108,6 @@ struct InvariantQueryHostTests {
             #expect(generated.components(separatedBy: "return _model.`\(getter)`").count == 2)
             #expect(generated.contains("return Self._readInvariant\(index)(_model)"))
             #expect(generated.contains("Machine._readInvariant\(index)(_value)"))
-            #expect(generated.contains("_invariant\(index)(in: _execution, model: _loaded.get()"))
         }
         #expect(generated.contains("func satisfies(_ invariant: Invariant, configuration: Configuration)"))
         let turn = try CheckedTurn(source: source, declaration: "Reading")

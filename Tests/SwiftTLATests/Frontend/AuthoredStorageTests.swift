@@ -19,11 +19,10 @@ struct AuthoredStorageTests {
         }
         let members = generatedMemberSources(declarations)
         #expect(!members.isEmpty)
-        // `mark` writes the note. Its successor is built from the model value the author's method returned (`_next`),
-        // so it carries the stored dictionaries themselves.
+        #expect(members["Snapshot"] == nil)
         let mark = try #require(members["_visitSuccessors2"])
-        let successor = try #require(mark.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
-        #expect(successor.contains("State(note: _next.note, counts: _next.counts, links: _next.links)"), "\(successor)")
+        #expect(mark.contains("SwiftTLA._authoredStep($0.`mark`("))
+        #expect(!mark.contains("State("))
         let generated = members.values.joined(separator: "\n")
         #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
     }
