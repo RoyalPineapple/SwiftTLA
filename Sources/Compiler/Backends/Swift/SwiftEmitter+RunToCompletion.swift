@@ -1,6 +1,5 @@
 import SwiftSyntax
 import SwiftTLA
-import enum SwiftTLACheckedModel.Stmt
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -350,7 +349,7 @@ extension SwiftEmitter {
             }
             var saved: [VariableID: String] = [:]
             let turn = try checkedTurn(checked.turns[place.index], process: place.process, binding: nil,
-                here: location(ofTurn: place), on: "_model", storage: [:], kept: &saved)
+                here: self.location(ofTurn: place), on: "_model", storage: [:], kept: &saved)
             guard saved.isEmpty else { throw unsupported("a standalone in-place turn with suspended locals") }
             let call = step.picks ? "try SwiftTLA._pickInPlace { \(turn.call) }" : turn.call
             cases.append("""
