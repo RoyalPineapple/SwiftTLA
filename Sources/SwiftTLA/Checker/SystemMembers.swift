@@ -521,10 +521,11 @@ extension SystemSpecification {
                                   $0.copyNumber == wire.copyNumber && $0.carried == nil }) else {
                             throw SystemMachineError.memberMismatch
                         }
-                        request.lease = try leases.reserve(address, on: wire.linkedMember, through: boxes,
-                                                           capacity: wire.capacity + outbox.capacity)
+                        let (slots, overflow) = wire.capacity.addingReportingOverflow(outbox.capacity)
+                        guard !overflow else { throw SystemMachineError.exceededQueueBound }
+                        request.lease = try leases.reserve(address, on: wire.endpoint, through: boxes, capacity: slots)
                     } else {
-                        try leases.check(request, on: wire.linkedMember)
+                        try leases.check(request, on: wire.endpoint)
                     }
                 }
                 request.copyNumber = nil
@@ -1664,6 +1665,18 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? !dropped.contains(name) }
     /// Each wire connects a linked member with its parent. The parent may have no stored box.
     let linkedMember: Int
+
+    /// A declaration and concrete copy determine the physical endpoint.
+    /// The order of live copies and aliases has no bearing on the identity.
+    var endpoint: Int {
+        get throws {
+            guard let copyNumber else { return linkedMember }
+            let (base, overflow) = copyNumber.multipliedReportingOverflow(by: Spec.members.count)
+            guard !overflow, copyNumber > 0, base <= Int.max - linkedMember else { throw SystemMachineError.memberMismatch }
+            return base + linkedMember
+        }
+    }
+
     func senderRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? path(in: members) : "self" }
     func receiverRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? "self" : path(in: members) }
 
@@ -1678,7 +1691,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     func visitReceiver(_ models: SystemModels, front: TransitionEffectObservation?,
                        _ visit: SystemBoxVisitor) throws {
         guard let front else { return }
-        if front.address != nil { try models.leases.check(front, on: linkedMember) }
+        if front.address != nil { try models.leases.check(front, on: endpoint) }
         if carried == nil, let address = front.address {
             let role = Spec.members[sender].role
             let boxes = SystemMachine<Spec>.recipient(address.hops[...], service: address.service, from: role)
