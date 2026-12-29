@@ -119,19 +119,13 @@ public protocol SystemMemberMachine: StateMachine {
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
 extension SystemMemberMachine {
-    /// A pure owned dictionary has no supplied services. Check its declared element type even before the first insertion.
+    /// One copy has a fixed roster of turn sites. Its owned children share that
+    /// roster and its linked children are scheduled by the copy's own layout.
+    /// A further dictionary would require another level of copy identity.
     @_documentation(visibility: internal)
     public static func _requireOwnedCopyStart(role: String) throws {
-        try requireCopyStart(role: role, boundClient: false, awaitsOwned: false)
-    }
-
-    fileprivate static func requireCopyStart(role: String, boundClient: @autoclosure () -> Bool, awaitsOwned: Bool) throws {
-        // An owned copy awaiting a supplied link lets its holder take an input before the call
-        // (WL_OC_PNA reaches 59 states, TLC 58). Refuse that case even for a bound client.
-        guard !(Self.self is any ScheduledSystem.Type) || (boundClient() && !awaitsOwned) else {
-            throw SystemMachineError.copiesNotBuilt(role, awaitsOwned
-                ? "owned copies whose process awaits an answer on a link their holder gives them"
-                : "copies that hold members of their own")
+        guard _systemCopyRoles.isEmpty else {
+            throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
         }
     }
 
@@ -1190,16 +1184,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         // Defer the lookup until after Spec.members has finished initialization.
         // Each use site supplies exactly this role's required links, independent of
         // any enclosing initialization or TaskLocal active during a query.
-        // A bound client uses links the holder supplies and has no linked runners or copies of its own.
-        @Sendable func boundClient(_ supplied: Set<String>) -> Bool {
-            !supplied.isEmpty && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
-        }
         @Sendable func starts() throws -> [Machine] {
             guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            try Machine.requireCopyStart(role: role, boundClient: boundClient(supplied), awaitsOwned: !linked && awaitsSuppliedLink)
             let context = SystemLinkReference.Start(supplied: supplied, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
             return try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
         }
@@ -1235,11 +1224,17 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         initial = { _, _ in
             // The empty dictionary still declares the type the holder can insert.
-            if boundClient(SystemLinkReference.supplied) {
-                _ = try starts()
-            } else if !linked {
-                try Machine._requireOwnedCopyStart(role: role)
+            try Machine._requireOwnedCopyStart(role: role)
+            if !linked {
+                if awaitsSuppliedLink {
+                    throw SystemMachineError.copiesNotBuilt(role,
+                        "owned copies whose process awaits an answer on a link their holder gives them")
+                }
+                if !Machine._systemLinkedRunners.isEmpty {
+                    throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
+                }
             }
+            if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
