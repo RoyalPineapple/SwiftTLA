@@ -9,13 +9,13 @@ struct LinkedLeases: Sendable {
     /// A wait moves from the original request to the saved completion. Its
     /// identity belongs to the calling process, even across service aliases.
     private static func collides(_ address: LinkedReturnAddress, requests: [Int: LinkedReturnAddress],
-                                 ready: [Completion], retired: Set<Int>) -> Bool {
+                                 ready: [Completion], calls: LeasePool) -> Bool {
         func matches(_ ticket: Int, _ other: LinkedReturnAddress) -> Bool {
             let sameCaller = address.hops.elementsEqual(other.hops) {
                 $0.role == $1.role && $0.copy == $1.copy
             }
-            return AdmissionRules.collides(retired: retired.contains(ticket), sameCaller: sameCaller,
-                                           sameProcess: address.process == other.process, sameFamily: address.family == other.family)
+            return calls.collides(ticket, sameCaller: sameCaller, sameProcess: address.process == other.process,
+                                  sameFamily: address.family == other.family)
         }
         return requests.contains { matches($0.key, $0.value) }
             || ready.contains { matches($0.request.address.ticket, $0.value) }
@@ -23,7 +23,7 @@ struct LinkedLeases: Sendable {
 
     private func collides(_ address: LinkedReturnAddress) -> Bool {
         endpoints.values.contains {
-            Self.collides(address, requests: $0.requests, ready: $0.replies.ready, retired: $0.calls.retired)
+            Self.collides(address, requests: $0.requests, ready: $0.replies.ready, calls: $0.calls)
         }
     }
 
@@ -37,7 +37,7 @@ struct LinkedLeases: Sendable {
                 calls: LeasePool(endpoint: endpoint, tickets: Array(1...capacity), callers: []),
                 replies: Continuations(capacity: capacity))
         }
-        guard let ticket = endpoints[endpoint]?.calls.tickets.first(where: { endpoints[endpoint]?.calls.available($0) == true }) else {
+        guard let ticket = endpoints[endpoint]?.calls.firstAvailable() else {
             throw SystemMachineError.exceededQueueBound
         }
         // A ticket interns this concrete process/family binding for the
@@ -63,8 +63,8 @@ struct LinkedLeases: Sendable {
             let (next, boxes) = try rebind(address)
             let caller = LeasePool.caller(path: boxes, key: prior.key, lifetime: prior.lifetime, process: prior.process, site: prior.site)
             pending[ticket] = caller
-            if !slot.calls.retired.contains(ticket),
-               collides(next) || Self.collides(next, requests: requests, ready: ready, retired: slot.calls.retired) {
+            if slot.calls.liveCaller(ticket) != nil,
+               collides(next) || Self.collides(next, requests: requests, ready: ready, calls: slot.calls) {
                 throw SystemMachineError.memberMismatch
             }
             return next
@@ -95,10 +95,10 @@ struct LinkedLeases: Sendable {
         guard path.last?.copy != nil else { return }
         for (id, slot) in endpoints {
             func retire(_ ticket: Int, _ route: LinkedReturnAddress) {
-                guard !slot.calls.retired.contains(ticket), route.hops.starts(with: path, by: { actual, removed in
+                guard let caller = slot.calls.liveCaller(ticket), route.hops.starts(with: path, by: { actual, removed in
                     AdmissionRules.retiresCaller(sameRole: actual.role == removed.role && actual.requirement == removed.requirement,
                                                  sameCopy: actual.copy == removed.copy)
-                }), let caller = slot.calls.pending[ticket] else { return }
+                }) else { return }
                 endpoints[id]?.retire(caller)
             }
             for (ticket, route) in slot.requests { retire(ticket, route) }
