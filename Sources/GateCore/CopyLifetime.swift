@@ -1,4 +1,5 @@
 import SwiftSyntax
+import SwiftTLACheckedModel
 
 /// Removing or replacing a copy, at any depth, retires its outstanding calls and starts the next copy fresh, natively
 /// and in the export. The gate refuses the copy writes for which it cannot show this from the source.
@@ -72,6 +73,62 @@ enum CopyLifetime {
             current = parent
         }
         return free ? .free : .unknown
+    }
+
+    /// The native and formal constraint both intersect the endpoints' keys. Check the
+    /// composed action too: two separately safe child calls can retire and reinsert
+    /// the same key. No receiver is constructed to establish this proof.
+    static func checkedPairs(_ roles: [Held], in member: Member) throws(Refusal) -> Set<[Int]> {
+        var paired: Set<[Int]> = []
+        for slot in roles {
+            let field = slot.field.index
+            if slot.copies != nil, slot.member.comparesEndpoints { paired.insert([field]) }
+            for path in slot.member.pairedCopies { paired.insert([field] + path) }
+        }
+        guard !paired.isEmpty else { return [] }
+        for action in member.model.actions {
+            var removed: Set<[Int]> = []
+            try validate(action.body, paired: paired, removed: &removed)
+        }
+        // A carried field becomes a record position when the enclosing model takes it.
+        return Set(paired.compactMap { path in
+            member.positions[path[0]].map { [$0] + path.dropFirst() }
+        })
+    }
+
+    private static func validate(_ body: [Stmt], paired: Set<[Int]>, removed: inout Set<[Int]>) throws(Refusal) {
+        for statement in body {
+            switch statement {
+            case .assign(let field, let value, let at):
+                var path = [field.index]
+                var write = value
+                // Carrying a write wraps it with a record update for each owner
+                // and a dictionary update when that owner is itself a copy.
+                contents: while true {
+                    switch write.kind {
+                    case .recordWith(_, let position, let nested):
+                        path.append(position)
+                        write = nested
+                    case .apply(.dictRemoving, _):
+                        if paired.contains(path) { removed.insert(path) }
+                        break contents
+                    case .apply(.dictSetting, let parts):
+                        write = parts[2]
+                        if case .record = write.kind, removed.contains(path) {
+                            throw Refusal(message: "A transition constraint cannot compare a retired copy with its replacement. "
+                                + "Make the new copy in a later step.", span: at)
+                        }
+                    default: break contents
+                    }
+                }
+            case .branch(_, let yes, let no, _):
+                var alternative = removed
+                try validate(yes, paired: paired, removed: &removed)
+                try validate(no, paired: paired, removed: &alternative)
+                removed.formUnion(alternative)
+            default: break
+            }
+        }
     }
 
     /// The condition of `try #when(condition)`.

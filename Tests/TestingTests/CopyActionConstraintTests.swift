@@ -50,6 +50,16 @@ struct CopyActionConstraintTests {
         #expect(live.snapshot == empty.snapshot)
         #expect(try sole.satisfiesActionConstraint(to: live))
 
+        live = sole
+        try live.step(.flip(id: first))
+        let raised = live
+        try live.step(.remove(id: first))
+        #expect(try raised.satisfiesActionConstraint(to: live))
+        let retired = live
+        try live.step(.add(id: first))
+        #expect(try retired.satisfiesActionConstraint(to: live))
+        #expect(live.snapshot == sole.snapshot)
+
         // Keep driving the raw executable even when admission rejects a step.
         live = sole
         try live.step(.add(id: second))

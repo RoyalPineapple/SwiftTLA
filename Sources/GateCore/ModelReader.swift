@@ -2206,6 +2206,7 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            member.pairedCopies = try CopyLifetime.checkedPairs(roles, in: member)
             member.roomWaits = carriedWaits.union(scope.roomWaits)
             member.queries = queries
             member.enabledSites = expressions.selectedTurns
