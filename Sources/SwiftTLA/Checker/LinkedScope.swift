@@ -111,7 +111,7 @@ struct LinkedScope: Sendable {
         if let captured {
             let evidence = try archive.validated().evidence
             let order = try evidence.checkedOrder(graph: captured.graph, keys: captured.keys.map(children.archiveKey))
-            return try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping, evidence: evidence)
+            return try archive.table(keys: order.map { captured.keys[$0] }, evidence: evidence)
         }
         return try archive.rebind(first, node: node, children: children)
     }

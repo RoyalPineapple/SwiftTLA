@@ -102,6 +102,15 @@ extension LinkedArchive.Validated {
 }
 
 extension LinkedArchive {
+    func table(keys: [SystemMemberState], evidence: Validated) throws -> LinkedSearch.Table {
+        try LinkedSearch.bind(keys: keys, mapping: mapping, evidence: evidence) { index in
+            let row = rows[index]
+            return Set(row.refused.map(\.restored)).union(row.edges.compactMap { edge in
+                edge.inside == nil ? edge.call.restored : nil
+            })
+        }
+    }
+
     /// The archive supplies only identities and labels. Install current starts, then
     /// bind each reachable target while validating its predecessor's complete row.
     func rebind<M: SystemMemberMachine>(
@@ -135,6 +144,6 @@ extension LinkedArchive {
         }
         let keys = bound.compactMap { $0 }
         guard keys.count == projections.count else { throw LinkedPlanError.invalid }
-        return try LinkedSearch.bind(keys: keys, mapping: mapping, evidence: evidence)
+        return try table(keys: keys, evidence: evidence)
     }
 }

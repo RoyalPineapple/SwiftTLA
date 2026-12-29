@@ -25,13 +25,33 @@ package struct LinkedSearch: Sendable {
         let mapping: [Int]
         var classes: Int { Set(mapping).count }
         let evidence: LinkedArchive.Validated?
-        let projection: [SystemMemberState: SystemMemberState]
+        struct Witness: Sendable {
+            let state: SystemMemberState
+            let inputs: Set<FormalActionCall>
+        }
+        let projection: [SystemMemberState: Witness]
+
+        /// Internal sends are unrestricted by @In. The open graph only proves
+        /// equivalence for calls it observed, including explicit refusals. Each
+        /// FIFO head must be covered before its source can be merged, even if
+        /// delivery itself would leave the receiver in a previously seen state.
+        func witness(for state: SystemMemberState, driver: (any PhysicalDriver)?, copy: Int?,
+                     readHead: LinkedNode.ReadHead?, leases: LinkedLeases) throws -> SystemMemberState {
+            guard let witness = projection[state] else { throw LinkedPlanError.outsideDomain }
+            if let queue = driver?.queues.inbox, queue.count > 0 {
+                guard let readHead, try witness.inputs.contains(readHead(queue, copy, leases)) else {
+                    throw LinkedPlanError.outsideDomain
+                }
+            }
+            return witness.state
+        }
     }
 
     struct Entry: Sendable {
         let path: String
         let index: Int
         let copies: Bool
+        let readHead: LinkedNode.ReadHead?
         var children: LinkedSearch
         let table: Table?
     }
@@ -85,7 +105,7 @@ package struct LinkedSearch: Sendable {
         guard let entry = entries.first(where: { $0.index == index }) else { return try LinkedSearch().records(key) }
         guard let table = entry.table else { return try entry.children.records(key) }
         var values: [TLARecord] = []
-        for original in table.ordered where table.projection[original] == key {
+        for original in table.ordered where table.projection[original]?.state == key {
             values += try entry.children.records(original)
             guard values.count <= 512 else { throw LinkedPlanError.incomplete }
         }
@@ -104,7 +124,9 @@ package struct LinkedSearch: Sendable {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
             if entry.copies, let table = entry.table {
                 let copies = try members[entry.index].copies.map { copy in
-                    guard let witness = table.projection[SystemMemberState(copy.machine)]?.base else { throw LinkedPlanError.outsideDomain }
+                    let state = try table.witness(for: SystemMemberState(copy.machine), driver: copy.driver, copy: copy.number,
+                                                  readHead: entry.readHead, leases: snapshot.leases)
+                    guard let witness = state.base else { throw LinkedPlanError.outsideDomain }
                     return SystemMemberCopy(number: copy.number, machine: witness)
                 }
                 members[entry.index] = SystemMemberState(copies: copies)
@@ -112,8 +134,8 @@ package struct LinkedSearch: Sendable {
             }
             let child = try entry.children.project(members[entry.index])
             if let table = entry.table {
-                guard let witness = table.projection[child] else { throw LinkedPlanError.outsideDomain }
-                members[entry.index] = witness
+                members[entry.index] = try table.witness(for: child, driver: concrete[entry.index].driver, copy: nil,
+                                                         readHead: entry.readHead, leases: snapshot.leases)
             } else {
                 members[entry.index] = child
             }
@@ -189,7 +211,8 @@ package struct LinkedSearch: Sendable {
                 boundaries[node.index] = .owned(children)
             }
             if table != nil || children.needsProjection {
-                entries.append(Entry(path: node.path, index: node.index, copies: node.copies, children: children, table: table))
+                entries.append(Entry(path: node.path, index: node.index, copies: node.copies, readHead: node.readHead,
+                                     children: children, table: table))
             }
         }
         updateStatus()
@@ -270,7 +293,14 @@ package struct LinkedSearch: Sendable {
         do {
             guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
             let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated().evidence
-            return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
+            let table = try bind(keys: keys, mapping: relation.mapping, evidence: evidence) { index in
+                let row = graph.rows[index]
+                return row.observation.refused.union(row.edges.compactMap { edge in
+                    guard case .input(let call) = edge.label.move else { return nil }
+                    return call
+                })
+            }
+            return (table, relation.examined)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -278,12 +308,14 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?) throws -> Table {
+    static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?,
+                     inputs: (Int) -> Set<FormalActionCall>) throws -> Table {
         guard mapping.count == keys.count else { throw LinkedPlanError.invalid }
-        var witnesses: [Int: SystemMemberState] = [:]
-        var projection: [SystemMemberState: SystemMemberState] = [:]
-        for (state, block) in zip(keys, mapping) {
-            let witness = witnesses[block] ?? state
+        var witnesses: [Int: Table.Witness] = [:]
+        var projection: [SystemMemberState: Table.Witness] = [:]
+        for (index, state) in keys.enumerated() {
+            let block = mapping[index]
+            let witness = witnesses[block] ?? Table.Witness(state: state, inputs: inputs(index))
             witnesses[block] = witness
             projection[state] = witness
         }
@@ -373,8 +405,8 @@ private struct LeafGroups {
 
 /// Interactions and property positions are local. Only the enclosing machine assigns a
 /// role, copy and caller when it actually executes the transition and records the turn.
-/// Saturate the same typed domain the inbox checks on delivery. Use the first concrete
-/// witness of each child-projected key for execution, including the real scheduler.
+/// Saturate declared external calls. Projection checks each actual inbox head against
+/// this evidence. Use the first concrete witness of each key for execution.
 func discoverMember<M: SystemMemberMachine>(
     _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, keys: inout [SystemMemberState]
 ) throws -> LinkedGraph {

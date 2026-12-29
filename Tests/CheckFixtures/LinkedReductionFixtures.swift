@@ -77,3 +77,45 @@ struct RejectSecond {
 
     @Invariant var acceptsOnlyOne: Bool { answer != 2 }
 }
+
+/// The external rows agree on put(0) and refusal of put(1). Only an
+/// internal put(2) can distinguish the two otherwise equivalent states.
+@TLAModel
+struct NarrowLinkedService {
+    @Outputs enum Output: Hashable, Sendable { case hit }
+    private(set) var primed = false
+
+    @Action mutating func put(@In(0...1) value: Int) throws {
+        try #when(value != 1)
+        if value == 0 {
+            primed = true
+        } else if primed {
+            outputs.hit()
+        }
+    }
+}
+
+@TLAModel
+struct NarrowLinkedOwner {
+    let highest: Int
+    @Linked var receiver = NarrowLinkedService()
+    private(set) var hit = false
+
+    init(highest: Int) {
+        self.highest = highest
+    }
+
+    @Action mutating func post(@In(0...2) value: Int) throws {
+        try #when(value <= highest)
+        try $receiver.send(.put(value: value))
+    }
+
+    @Outputs(of: \Self.$receiver)
+    private mutating func receive(_ event: NarrowLinkedService.Output) {
+        switch event {
+        case .hit: hit = true
+        }
+    }
+
+    @Invariant var noHit: Bool { !hit }
+}

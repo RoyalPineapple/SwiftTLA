@@ -92,7 +92,18 @@ extension SystemMachine {
     }
 }
 
+private extension TransitionEffectObservation {
+    func doorCall() throws -> FormalActionCall {
+        guard LinkedDoorSend.isDoorMessage(self), let first = arguments.first,
+              case .string(let action) = try first.formalValue else { throw LinkedPlanError.unsupported }
+        return try FormalActionCall(name: action, arguments: arguments.dropFirst().map { try $0.formalValue })
+    }
+}
+
 struct LinkedNode: Sendable {
+    typealias ReadHead = @Sendable (any WireMailbox, Int?, LinkedLeases) throws -> FormalActionCall
+    var readHead: ReadHead?
+
     let path: String
     let index: Int
     var starts: [SystemMemberState]
@@ -179,6 +190,7 @@ extension SystemMachine: LinkedProvider {
         let selected = Set(selection.map { properties[$0] })
         let routes = Spec._links
         try Self.validateRoutes(routes)
+        let wires = Spec.wires
         var nodes: [LinkedNode] = []
         for (index, member) in Spec.members.enumerated() {
             try Task.checkCancellation()
@@ -207,7 +219,22 @@ extension SystemMachine: LinkedProvider {
             let discarded = route?.dropped ?? []
             let waiting = member.isCopies && discovering && initial.isEmpty
             let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty && !waiting ? "no compatible starts" : nil)
-            nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
+            let readHead: LinkedNode.ReadHead?
+            if let wire = wires.first(where: { $0.linkedMember == index && $0.carried != nil }) {
+                readHead = { queue, copy, leases in
+                    let input: SystemWire<Spec>
+                    if let copy {
+                        guard let bind = wire.bind else { throw LinkedPlanError.invalid }
+                        input = bind(copy)
+                    } else {
+                        input = wire
+                    }
+                    return try input.read(queue, 0, leases).doorCall()
+                }
+            } else {
+                readHead = nil
+            }
+            nodes.append(LinkedNode(readHead: readHead, path: path, index: index, starts: initial, route: route, copies: member.isCopies,
                                     bounds: snapshot.configuration.pools.bounds, selection: selections, discarded: discarded,
                                     children: children, reason: reason) { original, positions in
                 let selected = Set(try positions.map { index in
@@ -275,11 +302,8 @@ extension SystemMachine {
             let name = members[wire.linkedMember].role + (wire.carried == nil ? "_outbox" : "_inbox")
             let values = try messages.pending.map { message -> TLAValue in
                 guard wire.carried != nil else { return try message.formalValue }
-                guard let first = message.arguments.first, case .string(let action) = try first.formalValue else {
-                    throw LinkedPlanError.unsupported
-                }
-                let arguments = try message.arguments.dropFirst().map { try $0.formalValue }
-                var fields = [TLARecord.Field(action, .tuple(arguments))]
+                let call = try message.doorCall()
+                var fields = [TLARecord.Field(call.name, .tuple(call.arguments))]
                 if let address = message.address { fields.append(.init("_caller", address.formalValue)) }
                 return .record(.init(fields))
             }
