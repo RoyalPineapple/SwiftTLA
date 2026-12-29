@@ -86,14 +86,14 @@ public struct CheckMacro: ExpressionMacro {
         let projection = parameter("projection")
         let replayArguments = configuration.map { ", " + $0 } ?? ""
         let selectRoot = copies == nil
-            ? "{ \(projection) in try \(model).Machine._recordedInitial(\(projection)\(replayArguments)) }"
-            : "{ _ in nil as \(model).Machine? }"
+            ? "{ \(projection) in try \(model).Subject._recordedInitial(\(projection)\(replayArguments)) }"
+            : "{ _ in nil as \(model).Subject? }"
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
         let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), "
             + "fairness: \(fairness), maximumStates: \(limit), "
-            + "{ try \(model).Machine.initialMachines(\(setup)) }"
+            + "{ try \(model).Subject.initialMachines(\(setup)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.

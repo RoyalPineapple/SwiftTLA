@@ -74,13 +74,13 @@ struct InvariantQueryHostTests {
             private var canPress: Bool { isEnabled(.action(.press)) }
             @Invariant var ready: Bool { seen || isEnabled(.action(.ring)) }
             """)
-        #expect(source.contains("try Machine._ownedEnabled(_selected, on: _model)"))
-        #expect(source.contains("try Machine._ownedEnabled(_selected, on: self)"))
+        #expect(source.contains("try Interleaving._ownedEnabled(_selected, on: _model)"))
+        #expect(source.contains("try Interleaving._ownedEnabled(_selected, on: self)"))
         #expect(source.contains("_operation.selected"))
-        #expect(!source.contains("Machine._ownedProjection("))
+        #expect(!source.contains("Interleaving._ownedProjection("))
 
         let fields = try expand("@Constraint var admitted: Bool { !rack.clock.rang }")
-        #expect(!fields.contains("Machine._ownedEnabled("))
+        #expect(!fields.contains("Interleaving._ownedEnabled("))
     }
 
     @Test func standaloneHostSharesOneGetter() throws {
@@ -107,7 +107,7 @@ struct InvariantQueryHostTests {
         for (index, getter) in ["below", "zero"].enumerated() {
             #expect(generated.components(separatedBy: "return _model.`\(getter)`").count == 2)
             #expect(generated.contains("return Self._readInvariant\(index)(_model)"))
-            #expect(generated.contains("Machine._readInvariant\(index)(_value)"))
+            #expect(generated.contains("Reading._readInvariant\(index)(_value)"))
         }
         #expect(generated.contains("func satisfies(_ invariant: Invariant, configuration: Configuration)"))
         let turn = try CheckedTurn(source: source, declaration: "Reading")

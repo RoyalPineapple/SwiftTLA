@@ -205,8 +205,8 @@ extension LinkedStorageExpansionTests {
         let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "_networkRoots" })
         let body = try #require(roots.body).trimmedDescription
-        #expect(body.contains("_button: try _parts.model(0, as: Button.self)"))
-        #expect(body.contains("_journal: try _parts.model(1, as: Journal.self)"))
+        #expect(body.contains("_button: try _parts.model(0, as: Button.Subject.self)"))
+        #expect(body.contains("_journal: try _parts.model(1, as: Journal.Subject.self)"))
         #expect(body.contains("try _parts._configuration(as: Configuration.self)"))
         for role in ["button", "journal"] {
             let start = try field("_swiftTLAStart_" + role, in: owner.memberBlock)
@@ -238,7 +238,7 @@ extension LinkedStorageExpansionTests {
         #expect(lamps.typeAnnotation?.type.trimmedDescription.filter { !$0.isWhitespace } == "[MemberID<Lamp>:Lamp]")
         let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "_networkRoots" })
-        #expect(roots.trimmedDescription.contains("_lamps: try _parts.copies(0, as: Lamp.self)"))
+        #expect(roots.trimmedDescription.contains("_lamps: try _parts.copies(0, as: Lamp.Subject.self)"))
     }
 
     @Test("An own input beside a process leaves no own action out of the generated switches")
