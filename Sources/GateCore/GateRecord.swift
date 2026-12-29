@@ -175,7 +175,6 @@ extension Gate.Result.Binding {
         return """
             @_documentation(visibility: internal)
             public protocol \(role)Operations: SwiftTLA._OwnedSystemLoading {
-                static func _inputs(_ model: Model, _ visit: (Action) throws -> Void) throws
                 static func _apply(_ action: Action, on model: inout Model, admitted: Swift.Bool) -> Swift.Bool
                 static func _turns<E: Swift.Error>(_ model: Model, _ visit: (SwiftTLA._OwnedTurn) throws(E) -> Void) throws(E)
                 static func _ownedAction(_ turn: SwiftTLA._OwnedTurn) -> Action?

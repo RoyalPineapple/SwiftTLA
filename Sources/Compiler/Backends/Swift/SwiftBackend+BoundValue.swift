@@ -55,9 +55,6 @@ extension SwiftBackend {
             public func _turns<E: Swift.Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
                 try _SwiftTLASystem._turns(self, visit)
             }
-            public func _visitLinkedInputs(_ visit: (_Input) throws -> Void) throws {
-                try _SwiftTLASystem._inputs(self, visit)
-            }
             public mutating func _take(_ turn: _Turn, includeStutters: Swift.Bool, services _: SwiftTLA.ServiceCalls?) throws -> Swift.Bool {
                 try _SwiftTLASystem._take(turn, on: &self, includeStutters: includeStutters)
             }

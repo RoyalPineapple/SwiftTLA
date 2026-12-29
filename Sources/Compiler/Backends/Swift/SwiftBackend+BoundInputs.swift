@@ -13,6 +13,7 @@ extension SwiftBackend {
             throw SourceParseDiagnostic(message: "Resolve all input domains before binding this holder.", source: binding.declaration)
         }
         var entries: [String] = []
+        var admission: [String] = []
         var apply: [String] = []
         var perform: [String] = []
         var calls: [String] = []
@@ -63,11 +64,11 @@ extension SwiftBackend {
                 admitted.insert("\(domain).contains(\(variable))", at: 0)
             }
             entries.append(visit)
-            let check = admitted.isEmpty ? "" : "if !_admitted { guard \(admitted.joined(separator: ", ")) else { return false } }"
+            let check = admitted.isEmpty ? "true" : admitted.joined(separator: " && ")
+            admission.append("case \(exposed(pattern)): return \(check)")
             let invocation = "_ = try _model._performStep(.\(name)\(arguments))"
             apply.append("""
                 case \(exposed(pattern)):
-                    \(check)
                     \(invocation)
                     return true
                 """)
@@ -82,7 +83,8 @@ extension SwiftBackend {
         let uncaught = exhaustive ? "" : "default: return nil"
         let unmatched = "default: throw SwiftTLA.SystemMachineError.memberMismatch"
         let dispatch = apply.isEmpty ? "return false" : """
-            SwiftTLA._stepInPlace {
+            guard _admitted || _acceptsArguments(_action, on: _model) else { return false }
+            return SwiftTLA._stepInPlace {
                 switch _action {
                 \(apply.joined(separator: "\n"))
                 \(missed)
@@ -91,7 +93,13 @@ extension SwiftBackend {
             """
         if !binding.owner.sites.isEmpty { perform.append(unmatched) }
         return """
-            public static func _inputs(_ _model: Model, _ _visit: (Action) throws -> Void) throws {
+            public static func _acceptsArguments(_ _action: Action, on _model: Model) -> Swift.Bool {
+                switch _action {
+                \(admission.joined(separator: "\n"))
+                \(missed)
+                }
+            }
+            public static func _visitOwnerInputs(_ _model: Model, _ _visit: (Action) throws -> Void) throws {
                 \(entries.joined(separator: "\n"))
             }
             public static func _apply(_ _action: Action, on _model: inout Model, admitted _admitted: Swift.Bool) -> Swift.Bool {

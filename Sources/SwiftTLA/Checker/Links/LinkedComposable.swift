@@ -17,8 +17,6 @@ public protocol _LinkedComposable: _LinkedModel, _HeldFields {
     mutating func _observeOwned(_ enabled: _OwnedReadiness)
     /// The ordered observation that leaves the root on this turn.
     static func _ownedObservation(_ output: _Said) -> TransitionEffectObservation?
-    /// The top model's outside inputs, in generated order, with each argument domain read at this value.
-    func _visitLinkedInputs(_ visit: (_Input) throws -> Void) throws
     /// Whether every process of the model has finished: a state where nothing can run is stuck only if some process
     /// has not.
     var _finished: Bool { get }

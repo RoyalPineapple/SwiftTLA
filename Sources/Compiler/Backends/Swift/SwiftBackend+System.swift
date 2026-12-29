@@ -598,6 +598,11 @@ extension SwiftBackend {
         let condition: String?
     }
 
+    private static let noOwnerInputs = """
+        public static func _visitOwnerInputs(_: Model, _: (Action) throws -> Void) throws {}
+        public static func _acceptsArguments(_: Action, on _: Model) -> Swift.Bool { false }
+        """
+
     /// The root value already stores its state, control and outputs. Bind its typed
     /// cases here without registering another executable member for the same value.
     private static func directOwnerSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation,
@@ -653,9 +658,30 @@ extension SwiftBackend {
                 Model._systemFormalLabels(for: action)
             }
             """
-        let visit = inputs.isEmpty ? "" : """
+        let external = compiled.inputActions.filter { input in
+            compiled.surface.authoredStruct?.actions[input.method.name]?.sentByHolder.isEmpty != false
+        }
+        let accepts: String
+        if external.isEmpty {
+            accepts = "return false"
+        } else {
+            let check = "return Model._admits(input, on: model)"
+            let names = external.map { ".\($0.action.swiftIdentifier)" }.joined(separator: ", ")
+            let all = external.count == compiled.api.actions.count && compiled.surface.actionCases.count <= external.count
+            let match = all ? check : "switch input { case \(names): \(check); default: return false }"
+            accepts = """
+                switch action {
+                case ._input(let input): \(match)
+                \(actionCount > 1 ? "default: return false" : "")
+                }
+                """
+        }
+        let visit = inputs.isEmpty ? noOwnerInputs : """
             public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
                 try Model._visitActionCandidates(model: model) { try _visit(._input($0)) }
+            }
+            public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
+                \(accepts)
             }
             """
         let positions = system.own.map { Gate.NativeStorage($0.view, checked: $0.storage).positions } ?? []
@@ -1066,7 +1092,7 @@ extension SwiftBackend {
         func table(_ name: String, _ type: String, _ value: String) -> String {
             systemGeneric(name, type, value, generic: declaration.genericParameterClause != nil)
         }
-        let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? ""
+        let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? noOwnerInputs
         return observed.declarations + configurationType + ownedTakes + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
@@ -1313,7 +1339,7 @@ extension SwiftBackend {
         guard system.own?.actions.isEmpty == false else { return (take, "return false") }
         let apply = """
             guard case ._input(let _own) = _input,
-                  _admitted || Self._admits(_own, on: self),
+                  _admitted || \(systemSpecificationName)._acceptsArguments(_input, on: self),
                   let _request = Self._stepInput(_own) else { return false }
             return SwiftTLA._stepInPlace {
                 _ = try self._performStep(_request)
@@ -1698,10 +1724,6 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
                 \(ownTurnNames(compiled))\(memberTurnNames(system))
-            }
-            @_documentation(visibility: internal)
-            public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-                try \(systemSpecificationName)._visitOwnerInputs(self, _visit)
             }
             \(outputs)
             """

@@ -1166,15 +1166,6 @@ extension ModelExpansion {
             }
             """
         ]
-        members.append("""
-            public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-                \(inputs.isEmpty ? "" : """
-                try Self._visitActionCandidates(model: self) { _candidate in
-                    if Self._isInput(_candidate) { try _visit(_candidate) }
-                }
-                """)
-            }
-            """)
         members.append(completion)
         return members
     }
