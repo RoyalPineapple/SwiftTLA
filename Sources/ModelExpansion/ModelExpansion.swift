@@ -897,14 +897,17 @@ extension ModelExpansion {
         let refinement = ModelSourceCompiler.isParameterlessRefinementTarget(model)
         let configured = !storage.settings.isEmpty
         let hasActions = storage.hasActions
-        var roles = ["SwiftTLA.ModelDefinition", "SwiftTLA.GeneratedModelFields", "Swift.Hashable", "Swift.Equatable",
-                     hasActions ? "SwiftTLA.PublicDispatchMachine" : "SwiftTLA.GeneratedModelMachine"]
+        // Make the inherited witnesses explicit. In an attached extension Swift
+        // otherwise tries to infer Subject through the conformance being formed.
+        var roles = ["SwiftTLA.StateMachine", "SwiftTLA.GeneratedModelMachine", "SwiftTLA.ModelDefinition",
+                     "SwiftTLA.GeneratedModelFields", "Swift.Hashable", "Swift.Equatable"]
         if refinement {
             roles.append("SwiftTLA.ParameterlessGeneratedModel")
         } else if configured {
             roles.append("SwiftTLA.ConfiguredGeneratedModel")
         }
         if hasActions {
+            roles.append("SwiftTLA.PublicDispatchMachine")
             roles.append(configured ? "SwiftTLA.ConfiguredActorMachine" : "SwiftTLA.UnconfiguredActorMachine")
             roles.append("SwiftTLA._PublicActionChecking")
             if !Gate.ServiceProperty.all(in: model).isEmpty { roles.append("SwiftTLA.ServiceMachine") }
