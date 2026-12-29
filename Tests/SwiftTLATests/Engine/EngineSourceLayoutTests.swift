@@ -168,6 +168,36 @@ struct EngineSourceLayoutTests {
         }
     }
 
+    @Test("A generic engine owner depends on the declared box and receives the model from its client")
+    func genericRoleDependencies() throws {
+        let owner = """
+            @TLAModel public struct Owner<M: Model> {
+                @Owned public private(set) var item: M
+                @Owned public private(set) var request: Box<M.Input>
+                @Action public mutating func accept(_ next: M.Input) { request.replace(next) }
+            }
+            """
+        let box = """
+            @TLAModel public struct Box<Value: Sendable> {
+                public private(set) var value: Value
+                @Action public mutating func replace(_ next: Value) { value = next }
+            }
+            """
+        func compile(_ source: String, includingBox: Bool) throws -> [String] {
+            let peers = includingBox ? ["A.swift", "B.swift"] : ["A.swift"]
+            let target = try MacroExpansionHost.EngineTarget(names: peers) { name in
+                try MacroExpansionHost.parseEngineSource(name == "A.swift" ? source : box)
+            }
+            return try target.expand().map(\.name)
+        }
+        #expect(try compile(owner, includingBox: true) == ["B.swift", "A.swift"])
+        #expect {
+            _ = try compile(owner, includingBox: false)
+        } throws: { error in
+            String(describing: error).contains("Missing held engine model: Box")
+        }
+    }
+
     @Test("Target conflicts fail before expanding any model")
     func duplicateEngineInputs() {
         #expect {

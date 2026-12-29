@@ -350,18 +350,17 @@ extension SystemMachine: ActorMachine {
     public func enabledActions() throws -> [Action] {
         var seen: Set<Action> = []
         var enabled: [Action] = []
-        if let root = snapshot.owned {
-            do {
-                try visitOwned(root.value, selected: nil, inputsOnly: true) { event in
-                    if case .step(let step) = event, seen.insert(step.action).inserted { enabled.append(step.action) }
-                    return true
-                }
-            } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
-            return enabled
+        func collect(_ event: MachineOutcome<Self>) -> Bool {
+            if case .step(let step) = event, seen.insert(step.action).inserted { enabled.append(step.action) }
+            return true
         }
-        try Spec.visitInputs(at: snapshot.models) { action, event in
-            if case .step = event, seen.insert(action).inserted { enabled.append(action) }
-        }
+        do {
+            if let root = snapshot.owned {
+                try visitOwned(root.value, selected: nil, inputsOnly: true, collect)
+            } else {
+                try visitNetwork(for: nil, inputsOnly: true, collect)
+            }
+        } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
         return enabled
     }
 }

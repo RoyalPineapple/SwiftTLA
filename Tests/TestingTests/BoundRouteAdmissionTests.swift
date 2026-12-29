@@ -8,7 +8,7 @@ struct BoundRouteAdmissionTests {
         typealias Machine = RoomDoor.Machine
         var door = try Machine.makeMachine()
         for input in [Machine.Action.ring, .warn] {
-            #expect(RoomDoor._SwiftTLASystem._mostSends(input) == ["first": 2, "second": 1])
+            #expect(RoomDoor._SwiftTLASystem._sends(input) == LinkSlots([0, 2, 1]))
         }
 
         try door.step(.warn)
@@ -47,7 +47,7 @@ struct BoundRouteAdmissionTests {
 
     @Test("Binding both ports to one inbox merges alternatives before reserving room")
     func sameDestination() throws {
-        #expect(RoomHall._SwiftTLASystem._mostSends(.ring) == ["sink": 2])
+        #expect(RoomHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2]))
         var hall = try RoomHall.Machine.makeMachine()
         try hall.step(.ring)
         let waiting = hall.snapshot
@@ -70,7 +70,7 @@ struct BoundRouteAdmissionTests {
     func separateDestinations() throws {
         let input = RoomSwitchboard._linkedInput(.ring)
         #expect(RoomSwitchboard._sends(input) == LinkSlots([0, 2, 1]))
-        #expect(RoomSplitHall._SwiftTLASystem._mostSends(.ring) == ["first": 2, "second": 1])
+        #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 1]))
         var hall = try RoomSplitHall.Machine.makeMachine()
         try hall.step(.ring)
         #expect(hall.snapshot.queues.map(\.count) == [2, 0])
@@ -79,5 +79,30 @@ struct BoundRouteAdmissionTests {
         #expect(try hall.isEnabled(.ring))
         try hall.step(.ring)
         #expect(hall.snapshot.queues.map(\.count) == [3, 0])
+    }
+
+    @Test("Room is checked before invoking the sender, even when the sender would fail")
+    func roomBeforeCall() throws {
+        var machine = try RoomBeforeCall.Machine.makeMachine()
+        try machine.step(.post)
+        let full = machine.snapshot
+        #expect(full.queues.map(\.count) == [1])
+        let assertions = _AuthoredAssertions(sites: [])
+        try _checkingAssertions(assertions) {
+            let enabled = try machine.isEnabled(.post)
+            let inputs = try machine.enabledActions()
+            let outcomes = try machine._liveInputOutcomes(.post)
+            #expect(!enabled)
+            #expect(inputs.isEmpty)
+            #expect(outcomes.isEmpty)
+        }
+        #expect(machine.snapshot == full)
+        try machine.step(.deliver_self__send_sink)
+        do {
+            try _checkingAssertions(assertions) { _ = try machine.isEnabled(.post) }
+            Issue.record("Draining must admit the call and reach its assertion")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("BoundRouteAdmissionFixtures.swift"))
+        }
     }
 }

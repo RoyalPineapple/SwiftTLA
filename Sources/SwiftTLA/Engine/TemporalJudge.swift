@@ -2219,7 +2219,9 @@ struct TemporalJudge {
         public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
             Model._hasLinkedMembers
         }
-
+        public static func _sends(_: Action) -> SwiftTLA.LinkSlots {
+            .none
+        }
         public typealias Gateway = any TemporalJudge.Services
 
 
@@ -3234,7 +3236,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("e086e43f9c238369cc4c689a50a9936a6c9639523b7ecb4a1174b487314a61a9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("df28793ca021eaf9d3b2df114bbf3e181d77d20c17e79582ae0a860134570e0d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
