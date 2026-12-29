@@ -21,10 +21,22 @@ public struct Driver<M: Model> {
 
     public let offers: [M.Input]
     public let tickets: [Int?]
+    public private(set) var closed = false
+
+    /// A closed service admits no new work but continues servicing its
+    /// accepted FIFO. The slot is free only after the final publication.
+    @Action public mutating func close() {
+        closed = true
+    }
+
+    public var reusable: Bool {
+        closed && inbox.pending.isEmpty && outbox.pending.isEmpty
+    }
 
     @Action public mutating func post(
         @In(\Self.offers) _ input: M.Input, @In(\Self.tickets) ticket: Int?
     ) throws(Refusal) {
+        try #when(!closed, "receiver closed")
         try #when(ticket != 0, "ticket zero is reserved for owner events")
         try #when(inbox.hasRoom(for: 1), "full")
         inbox.append(Request(ticket: ticket, input: input))
