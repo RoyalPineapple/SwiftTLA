@@ -14,14 +14,6 @@ import enum SwiftTLACheckedModel.Stmt
 /// The standard formal modules and authored helpers available to every model.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
 
-/// The built-in model plugin also needs the types and operators shared by the engine's source files.
-package var engineLinkedDeclarations: [any TLALinked.Type] {
-    // A generation round owns the entire target, including deletions.
-    // The installed engine supplies declarations only outside such a round.
-    if LinkedDeclarations.sourceDeclarations != nil { return standardLinkedDeclarations }
-    return standardLinkedDeclarations + engineSharedDeclarations
-}
-
 // MARK: - Macros
 
 /// The model expansion shared by the compiler plugin and the engine generator.

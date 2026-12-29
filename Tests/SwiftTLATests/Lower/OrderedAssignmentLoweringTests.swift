@@ -88,8 +88,8 @@ struct OrderedAssignmentLoweringTests {
     func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
-        // Use the same shared declarations as the built-in plugin for engine models.
-        let linked = path.hasPrefix("Sources/EngineModels/") ? engineLinkedDeclarations : standardLinkedDeclarations
+        var linked = standardLinkedDeclarations
+        if name == "ExplorationControl" { linked.append(SwiftTLA.ExplorationOutcome.self) }
         try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, linked: linked)
     }
 
