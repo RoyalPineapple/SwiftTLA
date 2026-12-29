@@ -167,6 +167,33 @@ struct SampledVisitTests {
         #expect(start.visits.withLock { $0 } == [.advance, .advance, .advance, last])
     }
 
+    @Test("Conflicting terminal enabledness for a revisited state cannot certify a fair loop")
+    func inconsistentTerminalWitness() throws {
+        let start = SampledOrder(schedule: .cycle, actions: [.advance])
+        let observations = Locked<[Int]>([])
+        // The second scope deliberately contradicts its own first answer at 0.
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("consistent", false, { _ in true }, nil),
+            ("inconsistent", true, { _ in true }, { before, _ in
+                observations.withLock { sources in
+                    sources.append(before)
+                    return sources.count < 3
+                }
+            })
+        ]
+        var generator = FirstCandidateGenerator()
+        let result = try Sampling.run(initialMachines: [start], maximumDepth: 2,
+            checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+            fairness: promises, using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("The two visits to 0 disagree about the second promise")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1, 0])
+        #expect(observations.withLock { $0 } == [0, 1, 0])
+        #expect(start.visits.withLock { $0 } == [.advance, .advance, .advance])
+    }
+
     @Test("Equal labels still name distinct bindings; a refused slot is not evaluated again")
     func equalBindingsRemainSeparate() throws {
         let start = SampledOrder(schedule: .duplicateSlots, actions: [.advance, .advance])
