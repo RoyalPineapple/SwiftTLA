@@ -44,7 +44,7 @@ import SwiftTLAMacros
 ///
 /// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
-/// `continuesRun(taken:guarded:)` checks the guard on the number of inside steps in a single run of an application. Reaching it stops the run with an error. The library's own runs of its engine models have no guard: each model's check proves that its runs end. A lone process model follows the same running rule as a system with one box.
+/// `LiveExecution` limits the number of inside steps in a single run of an application. Reaching it stops the run with an error. The library's own runs of its engine models have no guard: each model's check proves that its runs end. A lone process model follows the same running rule as a system with one box.
 ///
 /// ## Checking all orders and running one order
 ///
@@ -269,12 +269,6 @@ struct SystemScheduling {
     /// a run from a state the check did not reach stops with an error instead of hanging the application.
     static func maximumInsideSteps() -> Int {
         100_000
-    }
-
-    /// Whether a run that has taken `taken` inside steps may take one more. A run that is not `guarded` (the
-    /// library's own run of an engine model, whose check proves that it ends) always may.
-    static func continuesRun(taken: Int, guarded: Bool) -> Bool {
-        !guarded || taken < maximumInsideSteps()
     }
 
     /// Whether a turn that ran is a step of the run: it changed the state or said something. A turn that waits (a step

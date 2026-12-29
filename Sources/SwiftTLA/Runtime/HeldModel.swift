@@ -123,8 +123,8 @@ struct _ModelRun<Model: _LinkedModel> {
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var roster = TurnRoster(model, fixed: fixedTurns)
-        var order = roster.count == 0 ? [] : SystemScheduling.firstOrder(count: roster.count)
-        var taken = 0
+        var order: [Int] = []
+        var execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
         func settled() throws {
             try settle(model, moved)
             stored = true
@@ -136,7 +136,6 @@ struct _ModelRun<Model: _LinkedModel> {
             // the number of turns. Keep the order, but use the new bindings.
             if !roster.fixed {
                 roster = TurnRoster(model, fixed: nil)
-                if order.count != roster.count { order = SystemScheduling.firstOrder(count: roster.count) }
             }
         }
         // A run without a picker, as the checker runs its engine models, takes only steps with one outcome: a step that
@@ -170,22 +169,18 @@ struct _ModelRun<Model: _LinkedModel> {
             return true
         }
         func runTurns() throws {
-            guard roster.count != 0 else { return }
-            running: while true {
-                // At the budget the run stops before taking another step, so the steps it took stand and no more.
-                if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
+            while true {
+                if execution.committed == execution.stepLimit {
                     if try isQuiet(roster.turns, taking: take) { return }
                     try settled()
-                    throw MachineRunError.stillRunning(steps: taken)
+                    throw MachineRunError.stillRunning(steps: execution.committed)
                 }
-                for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where try turn(position) {
-                    order = SystemScheduling.afterRunning(position, in: order)
-                    taken += 1
-                    committed += 1
-                    try publish()
-                    continue running
+                let selected = try execution.next(count: roster.count, order: &order) { position, _ -> Void? in
+                    try turn(position) ? () : nil
                 }
-                return
+                guard selected != nil else { return }
+                committed += 1
+                try publish()
             }
         }
         if let apply {

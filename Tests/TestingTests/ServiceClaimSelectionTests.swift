@@ -3,6 +3,31 @@ import SwiftTLATesting
 import Testing
 
 struct ServiceClaimSelectionTests {
+    @Test("The first runnable turn consumes one slot, a refused turn consumes none")
+    func selectedOnly() throws {
+        var execution = LiveExecution(stepLimit: 1)
+        var order: [Int] = []
+        var visits: [Int] = []
+        let first = try execution.next(count: 3, order: &order) { position, allowed -> Int? in
+            #expect(allowed)
+            visits.append(position)
+            return position == 2 ? 17 : nil
+        }
+        #expect(first?.number == 2 && first?.taken == 17)
+        #expect(visits == [1, 2])
+        #expect(order == [1, 3, 2])
+        #expect(execution.committed == 1)
+        #expect(throws: MachineRunError.stillRunning(steps: 1)) {
+            _ = try execution.next(count: 3, order: &order) { position, allowed -> Int? in
+                #expect(!allowed)
+                visits.append(position)
+                return 23
+            }
+        }
+        #expect(visits == [1, 2, 3])
+        #expect(order == [1, 3, 2] && execution.committed == 1)
+    }
+
     @Test("Scheduling never probes a held service site to count bindings")
     func heldTurnIsNotEvaluated() throws {
         var machine = ReplyProbe()

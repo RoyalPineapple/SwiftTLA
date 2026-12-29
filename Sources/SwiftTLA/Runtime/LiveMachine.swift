@@ -99,7 +99,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// one inside step for each turn of each member, in binding order.
     fileprivate(set) var order: [Int]
     /// The inside steps the run has taken.
-    fileprivate(set) var taken = 0
+    var taken: Int { execution.committed }
     /// The inside steps this run leaves alone: for an inbox run, the deferred deliveries.
     var held: Set<Int>
     /// Where the run's random picks come from. Nil: a step with several outcomes throws
@@ -111,7 +111,7 @@ struct MachineRun<Machine: LiveMachine> {
     let services: ServiceCalls
     /// Whether the run stops at the step guard (`SystemScheduling.continuesRun`): every run of an application's model
     /// does. The library's own runs of its engine models do not.
-    let guarded: Bool
+    private var execution: LiveExecution
 
     init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
          guarded: Bool = true) {
@@ -121,7 +121,7 @@ struct MachineRun<Machine: LiveMachine> {
         self.held = held
         self.picker = picker
         self.services = services
-        self.guarded = guarded
+        execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
     }
 
     /// How many inside steps `machine` has now: a system with copies numbers its steps in each state.
@@ -164,16 +164,16 @@ struct MachineRun<Machine: LiveMachine> {
     mutating func take(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
         try ServiceCalls.$current.withValue(services) {
             let sites = try machine._liveSites()
-            if order.count != sites.count { order = SystemScheduling.firstOrder(count: sites.count) }
-            let admitted = SystemScheduling.continuesRun(taken: taken, guarded: guarded)
-            for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
+            let held = held, picker = picker, services = services
+            let previous = taken
+            return try execution.next(count: sites.count, order: &order) { position, admitted -> Taken? in
                 let (number, binding) = sites[position - 1]
-                guard !held.contains(number) else { continue }
+                guard !held.contains(number) else { return nil }
                 services.reading(number)
                 let read = services.answersRead
                 let result: Taken
                 if binding == nil, admitted, let ran = try machine._liveTakeInPlace(number) {
-                    guard ran || services.answersRead > read else { continue }
+                    guard ran || services.answersRead > read else { return nil }
                     result = .inPlace
                 } else {
                     let before = machine.snapshot
@@ -185,16 +185,13 @@ struct MachineRun<Machine: LiveMachine> {
                     let moves = outcomes.filter {
                         SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
                     }
-                    guard !moves.isEmpty else { continue }
-                    guard admitted else { throw MachineRunError.stillRunning(steps: taken) }
+                    guard !moves.isEmpty else { return nil }
+                    guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
                     result = .copy(try Self.pick(moves, using: picker))
                 }
                 services.taken(number)
-                order = SystemScheduling.afterRunning(position, in: order)
-                taken += 1
-                return (number: position, taken: result)
+                return result
             }
-            return nil
         }
     }
 
@@ -289,6 +286,26 @@ struct MachineRun<Machine: LiveMachine> {
             return outcomes[picker.index(below: outcomes.count)]
         }
         return try _singleNativeOutcome(outcomes, missing: missing, ambiguous: .ambiguousAction)
+    }
+}
+
+extension LiveExecution {
+    /// Ask for one binding at a time in the model's order. A successful turn
+    /// spends its budget only once, whether it ran on a value or a wire.
+    mutating func next<Result>(count: Int, order: inout [Int],
+                               attempt: (Int, Bool) throws -> Result?) throws -> (number: Int, taken: Result)? {
+        if order.count != count { order = SystemScheduling.firstOrder(count: count) }
+        guard count > 0 else { return nil }
+        if phase == .idle { try begin(inDomain: true) }
+        let admitted = Self.stepAdmission(steps: committed, limit: stepLimit, cancelled: false) == .admit
+        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
+            guard let result = try attempt(position, admitted) else { continue }
+            guard admitted else { throw MachineRunError.stillRunning(steps: committed) }
+            try commit()
+            order = SystemScheduling.afterRunning(position, in: order)
+            return (position, result)
+        }
+        return nil
     }
 }
 
