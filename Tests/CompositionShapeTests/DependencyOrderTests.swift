@@ -245,7 +245,7 @@ extension DependencyOrderTests {
         let count = Locked(0)
         var row: [Int?] = []
         try AlternatingNetwork.$projections.withValue(count) {
-            try source.visitNetwork(for: nil) { event in
+            try source.visitOutcomes(for: nil) { event in
                 if case .step(let step) = event { row.append(step.inside) }
                 return true
             }

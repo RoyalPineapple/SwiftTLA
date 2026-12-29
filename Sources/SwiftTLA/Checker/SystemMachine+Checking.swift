@@ -137,49 +137,22 @@ extension SystemMachine {
     // MARK: Successors
 
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        if let root = snapshot.owned {
-            try visitOwned(root, selected: selected, reuse: selected == nil ? collectedTurns : nil,
-                           consuming: selected == nil, visit)
-        } else {
-            try visitNetwork(for: selected, visit)
-        }
+        try visitBindings(row, selected: selected, reuse: selected == nil ? collectedTurns : nil,
+                          consuming: selected == nil, visit)
     }
 
-    func inputCandidates() throws -> [Action] {
-        if let root = snapshot.owned {
-            return try ownedCandidates(root, inputsOnly: true)
-        }
-        return try withIDPools {
-            var result: [Action] = []
-            if !Spec._ownerInputs.isEmpty {
-                try Spec._visitOwnerInputs(snapshot._model(as: Spec.Model.self)) { result.append($0) }
-            }
-            let parts = snapshot.members
-            for entry in Spec.passthroughs {
-                guard let input = entry.input else { continue }
-                result += try input.candidates(parts[entry.member])
-            }
-            return result
-        }
-    }
+    func inputCandidates() throws -> [Action] { try candidates(inputsOnly: true) }
 
-    /// The owner's inputs, then the members' passed-through inputs, deliveries, owner turns and member turns.
-    public func actionCandidates() throws -> [Action] {
-        if let root = snapshot.owned { return try ownedCandidates(root, inputsOnly: false) }
-        return try inputCandidates() + insideCandidates()
-    }
+    public func actionCandidates() throws -> [Action] { try candidates(inputsOnly: false) }
 
-    private func insideCandidates() throws -> [Action] {
-        var result: [Action] = []
-        for wire in wires {
-            result.append(wire.delivery)
-        }
+    func insideCandidates(from models: SystemModels, on shape: Shape) throws -> [Action] {
+        var result = shape.wires.map(\.delivery)
         if Spec._ownerTurnCount > 0 {
             try withIDPools {
-                try Spec.visitOwnerTurns(snapshot._model(as: Spec.Model.self)) { _, action in result.append(action) }
+                try Spec.visitOwnerTurns(models._root(as: Spec.Model.self)) { _, action in result.append(action) }
             }
         }
-        let parts = snapshot.members
+        let parts = models.members
         for (index, member) in Spec.members.enumerated() {
             result += try member.candidates(parts[index])
         }
@@ -765,12 +738,8 @@ extension SystemMachine: SystemMemberMachine {
 
     /// The caller supplies one concrete binding, independent of the external input roster.
     public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        if let root = snapshot.owned {
-            try visitOwned(root, selected: action, inputs: true, source: .bound,
-                           qualified: true, inputsOnly: true, services: services, visit)
-        } else {
-            try visitNetwork(for: action, supplied: true, scope: .inputs, qualified: true, services: services, visit)
-        }
+        try visitBindings(row, selected: action, source: .bound, qualified: true,
+                          inputsOnly: true, services: services, visit)
     }
 
     /// The dictionary members at every depth, each by its path from this model (`kitchen.cooks`) and the model of its
@@ -785,12 +754,8 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     func visitSite(_ number: Int, for selected: Action?, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        if let root = snapshot.owned {
-            try visitOwned(root, selected: selected, inside: number, inputs: false, qualified: true, services: services, visit)
-        } else {
-            let models = snapshot.models
-            try visitInside(number, from: models, on: shape(for: models.members), for: selected, services: services, visit)
-        }
+        try visitBindings(row, selected: selected, inside: number, inputs: false,
+                          qualified: true, services: services, visit)
     }
 
     public func _systemModel() throws -> Spec.Model {

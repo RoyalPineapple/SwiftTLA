@@ -355,11 +355,7 @@ extension SystemMachine: ActorMachine {
             return true
         }
         do {
-            if let root = snapshot.owned {
-                try visitOwned(root, selected: nil, inputsOnly: true, collect)
-            } else {
-                try visitNetwork(for: nil, scope: .inputs, collect)
-            }
+            try visitBindings(row, selected: nil, inputsOnly: true, collect)
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
         return enabled
     }

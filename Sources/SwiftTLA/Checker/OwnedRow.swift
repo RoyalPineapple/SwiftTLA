@@ -39,9 +39,20 @@ final class OwnedReadinessReuse<Spec: SystemSpecification>: Sendable {
 /// Checking enumerates the same operations that _ModelRun selects. Keep every
 /// occurrence here. The public successor visitor projects distinct transitions.
 extension SystemMachine {
-    func ownedCandidates<Root: _LinkedComposable>(_ root: Root, inputsOnly: Bool) throws -> [Action] {
+    enum Row {
+        case value(any _LinkedComposable)
+        case linked(SystemModels, Shape)
+    }
+
+    var row: Row {
+        if let root = snapshot.owned { return .value(root) }
+        let models = snapshot.models
+        return .linked(models, shape(for: models.members))
+    }
+
+    func candidates(inputsOnly: Bool) throws -> [Action] {
         var result: [Action] = []
-        try visitOwned(root, selected: nil, candidatesOnly: true, inputsOnly: inputsOnly) { event in
+        try visitBindings(row, selected: nil, candidatesOnly: true, inputsOnly: inputsOnly) { event in
             if case .attempt(let action) = event { result.append(action) }
             return true
         }
@@ -54,7 +65,7 @@ extension SystemMachine {
         _ root: Root, exhaustive: Bool, reuse: OwnedReadinessReuse<Spec>? = nil
     ) throws -> _OwnedReadiness {
         var enabled: [_OwnedTurn] = []
-        try visitOwned(root, selected: nil, inputs: false, reuse: reuse,
+        try visitBindings(.value(root), selected: nil, inputs: false, reuse: reuse,
                        exhaustive: exhaustive, enabled: { if let site = $0 { enabled.append(site) } }) { _ in true }
         return _OwnedReadiness(turns: enabled)
     }
@@ -64,7 +75,7 @@ extension SystemMachine {
         _ root: Root, selected action: Action, inside: Int? = nil, reuse: OwnedReadinessReuse<Spec>? = nil
     ) throws -> Bool {
         var found = false
-        try visitOwned(root, selected: action, inside: inside, reuse: reuse,
+        try visitBindings(.value(root), selected: action, inside: inside, reuse: reuse,
                        enabled: { _ in found = true }) { _ in true }
         return found
     }
@@ -74,22 +85,30 @@ extension SystemMachine {
     }
 
     /// Visit outside bindings first, then each declared turn in roster order.
-    func visitOwned<Root: _LinkedComposable>(
-        _ root: Root, selected: Action?, inside: Int? = nil, inputs: Bool = true,
+    func visitBindings(
+        _ row: Row, selected: Action?, inside: Int? = nil, inputs: Bool = true,
         source: InputSource = .roster, qualified: Bool = false,
         candidatesOnly: Bool = false, inputsOnly: Bool = false,
         reuse: OwnedReadinessReuse<Spec>? = nil, consuming: Bool = false,
         exhaustive: Bool = false, enabled: ((_OwnedTurn?) -> Void)? = nil, services: ServiceCalls? = nil,
-        _ visit: (MachineOutcome<Self>) throws -> Bool
+        reception: (Int, Front) -> Void = { _, _ in }, inspected: ((Int, Bool) -> Void)? = nil,
+        _ receive: (MachineOutcome<Self>) throws -> Bool
     ) throws {
         let inputOnly = inputsOnly || (selected.map(Self._isInput) == true)
         let offerInputs = inputs && (selected == nil || inputOnly)
         typealias Reuse = OwnedReadinessReuse<Spec>
-        let replay = enabled == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
-        let shared: Reuse? = reuse.flatMap { source in
+        let replay: ChoiceScript?
+        switch row {
+        case .value:
+            replay = enabled == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
+        case .linked:
+            replay = qualified || ChoiceScript.current != nil ? nil : ChoiceScript.selected
+            replay?.settlingOutputs()
+        }
+        let shared: Reuse? = reuse.flatMap { pending in
             guard ChoiceScript.selected == nil, source == .roster,
                   ChoicePicker.current?.picks != true, _TakenOutputs.observer == nil else { return nil }
-            return source
+            return pending
         }
         defer {
             if consuming && selected == nil && inside == nil && inputs && !inputsOnly && !candidatesOnly {
@@ -97,12 +116,17 @@ extension SystemMachine {
             }
         }
         let reporting = _TakenOutputs.recording
+        // Keep a consumer's failure outside the scope of authored evaluation.
+        func visit(_ event: MachineOutcome<Self>) throws -> Bool {
+            if case .linked = row, case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
+            do { return try receive(event) } catch { throw EndOfRow.observer(error) }
+        }
         func yield(_ event: MachineOutcome<Self>) throws {
             if try !visit(event) { throw EndOfRow.stop }
         }
 
-        func outcomes(_ action: Action?, turn: _OwnedTurn? = nil, ordinal: Int = 0,
-                      operation: (inout Root) throws -> Bool) throws {
+        func outcomes<Root: _LinkedComposable>(_ root: Root, _ action: Action?, turn: _OwnedTurn? = nil, ordinal: Int = 0,
+                                               operation: (inout Root) throws -> Bool) throws {
             let number = turn?.number
             let key = turn.map(Reuse.Site.turn) ?? action.map { Reuse.Site.input($0, ordinal: ordinal) }
             let bind = services?.gateway != nil ? Root._bindServices : nil
@@ -263,40 +287,57 @@ extension SystemMachine {
             }
         }
 
+        func apply<Root: _LinkedComposable>(_ root: Root, _ action: Action, ordinal: Int) throws {
+            guard let input = action as? Root._Input else { throw SystemMachineError.memberMismatch }
+            try outcomes(root, action, ordinal: ordinal) { $0._apply(input, admitted: true) }
+        }
+
         func outside() throws {
-            guard offerInputs else { return }
+            guard offerInputs, replay?.expectedSite == nil else { return }
             var ordinal = 0
-            func input(_ input: Root._Input) throws {
-                // A selected input visits the same declaration-order roster
-                // as expansion. Even equal actions can occupy different slots.
+            func offer(_ action: Action) throws {
+                // Even equal input values can occupy different roster slots.
                 defer { if shared != nil { ordinal += 1 } }
-                guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
-                // Only a direct external step lacks admission on this source.
-                // Returning actions call perform instead of _apply.
-                if source == .external, Self._hasReply(action), try !_acceptsArguments(action) { return }
-                try outcomes(action, ordinal: ordinal) { $0._apply(input, admitted: source != .external) }
+                switch row {
+                case .value(let root):
+                    try apply(root, action, ordinal: ordinal)
+                case .linked(let models, let shape):
+                    try Spec.visitInputs(at: models, selected: action, supplied: true, services: services,
+                                         admits: { try admits(demand: Spec._sends($0), on: shape.wires, from: models) }) { action, event in
+                        try publish(event, from: models, on: shape.routes, as: action, site: nil,
+                                    services: services, visit)
+                    }
+                }
+            }
+            func inputs<Root: _LinkedComposable>(_ root: Root) throws {
+                try root._visitLinkedInputs { input in
+                    guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
+                    try offer(action)
+                }
             }
             try withIDPools {
-                if source == .roster {
-                    try root._visitLinkedInputs(input)
-                } else {
-                    guard let value = selected as? Root._Input else { throw SystemMachineError.memberMismatch }
-                    try input(value)
+                if source != .roster {
+                    guard let selected else { throw SystemMachineError.memberMismatch }
+                    if source == .external, try !_acceptsArguments(selected) { return }
+                    return try offer(selected)
+                }
+                switch row {
+                case .value(let root): try inputs(root)
+                case .linked(let models, _):
+                    if !Spec._ownerInputs.isEmpty { try Spec._visitOwnerInputs(models._root(as: Spec.Model.self), offer) }
                 }
             }
         }
 
-        do {
-            try outside()
-            if inputOnly { return }
-            func inspect(_ turn: Root._Turn) throws {
+        func turns<Root: _LinkedComposable>(_ root: Root) throws {
+            try root._turns { turn in
                 guard let site = turn as? _OwnedTurn else { throw SystemMachineError.memberMismatch }
                 // Idle is a question about the raw operation. Its role may
                 // have no public action and live reads need no step report.
                 if enabled != nil && selected == nil {
-                    try outcomes(nil, turn: site) {
+                    try outcomes(root, nil, turn: site) {
                         try $0._take(turn, includeStutters: true)
                     }
                     return
@@ -308,16 +349,48 @@ extension SystemMachine {
                 guard selected == nil || selected == action else { return }
                 if candidatesOnly { try yield(.attempt(action)); return }
                 if let replay, !qualified && replay.expectedSite != site.number { return }
-                try outcomes(action, turn: site) {
+                try outcomes(root, action, turn: site) {
                     try $0._take(turn, includeStutters: true)
                 }
             }
-            try root._turns(inspect)
-        } catch EndOfRow.stop {}
+        }
+
+        do {
+            try outside()
+            guard !inputOnly else { return }
+            switch row {
+            case .value(let root): try turns(root)
+            case .linked(let models, let shape):
+                if candidatesOnly {
+                    for action in try insideCandidates(from: models, on: shape) { try yield(.attempt(action)) }
+                    return
+                }
+                if consuming, replay == nil, var prior = linkedSource?.take() {
+                    try prior.consume(visit)
+                    return
+                }
+                func take(_ site: Int) throws {
+                    try visitInside(site, from: models, on: shape, for: selected, services: services,
+                                    inspected: inspected, reception: reception, visit)
+                }
+                if let inside { try take(inside) } else {
+                    for site in 1..<(shape.layout.count + 1) where replay == nil || replay?.expectedSite == site {
+                        try take(site)
+                    }
+                }
+            }
+        } catch EndOfRow.stop {
+            return
+        } catch EndOfRow.observer(let error) {
+            throw error
+        }
     }
 }
 
-private enum EndOfRow: Error { case stop }
+enum EndOfRow: Error {
+    case stop
+    case observer(any Error)
+}
 
 /// One observation of the root. Give each child only the enabled turns below
 /// its role and copy ID. A silent enabled turn counts for idle.

@@ -310,76 +310,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var inside: Int?
     }
 
-    /// Stop crosses member and handler boundaries, including enumerators whose
-    /// continuation is throwing and which would otherwise advance a choice.
-    private enum EndOfNetwork: Error {
-        case stop
-        case observer(any Error)
-    }
-
-    enum Visit {
-        case all, inputs
-        case inside(SystemModels, Shape)
-    }
-
     /// Only a capacity rejection leaves receiver acceptance unresolved.
     enum Front: Sendable { case noRoom, refused, accepted }
-
-    /// A replay visits only its recorded site. Otherwise each wire and member turn is visited in order.
-    func visitNetwork(for selected: Action?, supplied: Bool = false,
-                      scope: Visit = .all, qualified: Bool = false, services: ServiceCalls? = nil,
-                      reception: (Int, Front) -> Void = { _, _ in },
-                      inspected: ((Int, Bool) -> Void)? = nil,
-                      _ receive: (MachineOutcome<Self>) throws -> Bool) throws {
-        let replay = (qualified || ChoiceScript.current != nil) ? nil : ChoiceScript.selected
-        replay?.settlingOutputs()
-        // A consumer error must pass through model evaluation untouched.
-        func visit(_ event: MachineOutcome<Self>) throws -> Bool {
-            if qualified { return try receive(event) }
-            if case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
-            do { return try receive(event) } catch { throw EndOfNetwork.observer(error) }
-        }
-        let models: SystemModels, shape: Shape
-        let inputOnly: Bool, offer: Bool
-        switch scope {
-        case .inside(let source, let bound):
-            (models, shape) = (source, bound)
-            (inputOnly, offer) = (false, false)
-        case .inputs, .all:
-            models = snapshot.models
-            shape = self.shape(for: models.members)
-            if case .inputs = scope { inputOnly = true } else { inputOnly = selected.map(Self._isInput) == true }
-            offer = selected == nil || inputOnly
-        }
-        func outside() throws {
-            guard offer else { return }
-            if let replay, replay.expectedSite != nil { return }
-            try withIDPools {
-                try Spec.visitInputs(at: models, selected: selected, supplied: supplied, services: services,
-                                     admits: { try admits(demand: Spec._sends($0), on: shape.wires, from: models) }) { action, event in
-                    try publish(event, from: models, on: shape.routes, as: action, site: nil,
-                                services: services, visit)
-                }
-            }
-        }
-        do {
-            try outside()
-            if inputOnly { return }
-            if selected == nil, replay == nil, case .all = scope, !supplied, services == nil,
-               var prior = linkedSource?.take() {
-                try prior.consume(visit)
-                return
-            }
-            for site in 1..<(shape.layout.count + 1) where replay == nil || replay?.expectedSite == site {
-                try visitInside(site, from: models, on: shape, for: selected, services: services,
-                                inspected: inspected, reception: reception, visit)
-            }
-        } catch EndOfNetwork.stop where !qualified {
-            return
-        } catch EndOfNetwork.observer(let error) where !qualified {
-            throw error
-        }
-    }
 
     /// Runs `body` with the check's id pools: a `MemberID` parameter ranges over its pool. A model held by another takes
     /// the pools of the outermost model, which the check bounded.
@@ -505,7 +437,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             try Spec.visitOwnerTurns(_systemModelForStep(), at: rest) { turn, action in
                 guard selected == nil || selected == action else { return }
                 guard try admits(demand: Spec._sends(action), on: wires, from: models) else {
-                    if try !visit(.capacityRejected(action)) { throw EndOfNetwork.stop }
+                    if try !visit(.capacityRejected(action)) { throw EndOfRow.stop }
                     return
                 }
                 try evaluating(action) {
@@ -596,7 +528,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                           _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
         let wires = routes.wires
         let wire = wires[index]
-        guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
+        guard try visit(.attempt(wire.delivery)) else { throw EndOfRow.stop }
         let queue = models.queues[index]
         guard queue.count > 0 else { return nil }
         let other = wire.counterpart
@@ -606,7 +538,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let filtered = target.flatMap { wires[$0].dropped.isEmpty ? nil : $0 }
         let site = _OwnedTurn(number: index + 1, box: -1, turn: wire.declaration + 1)
         guard try admits(demand: Spec._sends(site), on: wires, from: models, publishing: filtered) else {
-            if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
+            if try !visit(.capacityRejected(wire.delivery)) { throw EndOfRow.stop }
             return .noRoom
         }
         var front = Front.refused
@@ -623,11 +555,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return front
     }
 
-    private func publish(_ event: SystemBoxEvent, from models: SystemModels, on routes: SystemRoutes<Spec>,
-                         as action: Action,
-                         site: Int?, outbox: Int? = nil, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func publish(_ event: SystemBoxEvent, from models: SystemModels, on routes: SystemRoutes<Spec>,
+                 as action: Action,
+                 site: Int?, outbox: Int? = nil, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         func yield(_ event: MachineOutcome<Self>) throws {
-            if try !visit(event) { throw EndOfNetwork.stop }
+            if try !visit(event) { throw EndOfRow.stop }
         }
         switch event {
         case .attempt: try yield(.attempt(action))
@@ -746,24 +678,21 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var seen = Array(repeating: 0, count: models.members.count)
         var ready = Set<Int>()
         var enabled: [Int] = []
-        do {
-            try visitNetwork(for: nil, scope: .inside(models, shape), qualified: true, reception: { index, front in
-                demand?.fronts.append((index, front))
-                reception(index, front)
-            }, inspected: { box, successful in
-                seen[box] += 1
-                if successful { ready.insert(box) }
-            }) { event in
-                demand?.record(event)
-                if case .step(let step) = event, let site = step.inside, enabled.last != site {
-                    enabled.append(site)
-                    return exhaustive
-                }
-                return true
+        try visitBindings(.linked(models, shape), selected: nil, inputs: false, qualified: true, reception: { index, front in
+            demand?.fronts.append((index, front))
+            reception(index, front)
+        }, inspected: { box, successful in
+            seen[box] += 1
+            if successful { ready.insert(box) }
+        }) { event in
+            demand?.record(event)
+            if case .step(let step) = event, let site = step.inside, enabled.last != site {
+                enabled.append(site)
+                return exhaustive
             }
-        } catch EndOfNetwork.stop where !exhaustive && !enabled.isEmpty {
-            return false
+            return true
         }
+        if !exhaustive && !enabled.isEmpty { return false }
         let members = Spec.members
         let membersIdle = try members.indices.allSatisfy { box in
             let state = models.members[box]
@@ -838,17 +767,9 @@ extension SystemMachine: LiveMachine {
             return try accept(step)
         }
         do {
-            if let root = snapshot.owned {
-                guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
-                try visitOwned(root, selected: action, source: admitted ? .bound : .external, services: services, visit)
-            } else {
-                let external = Self._isInput(action)
-                guard !inputOnly || external else { throw Self._notAnInput(action) }
-                // Actors admit before scheduling. A direct send, session or step
-                // enters here without that check. Never apply it to a delivery.
-                if external, !admitted, try !_acceptsArguments(action) { return }
-                try visitNetwork(for: action, supplied: external, scope: inputOnly ? .inputs : .all, services: services, visit)
-            }
+            guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
+            try visitBindings(row, selected: action, source: admitted ? .bound : .external,
+                              inputsOnly: inputOnly, services: services, visit)
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }
 
