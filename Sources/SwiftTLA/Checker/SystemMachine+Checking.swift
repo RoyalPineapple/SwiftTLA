@@ -53,7 +53,7 @@ extension SystemMachine {
     public static func _memberStarts(
         configuration: Spec.Configuration, binding: SystemLinkReference.Start, checking: inout _FixedConfiguration?
     ) throws -> [Self] {
-        let required = Set(Spec._requirements)
+        let required = Self.requiredLinks
         guard required == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
         let pools = binding.pools
         if let values = try ownedStarts(configuration: configuration, pools: pools, checking: &checking) { return values }

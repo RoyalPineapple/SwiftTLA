@@ -31,7 +31,7 @@ extension SystemMachine {
     }
 
     public static func _ownedProjection(_ model: Spec.Model, binding: SystemLinkReference.Start) throws -> Self {
-        guard Set(Spec._requirements) == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        guard requiredLinks == binding.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
         let configuration = SystemConfiguration(value: Spec._refinementConfiguration(of: model), pools: binding.pools)
         if !Spec._hasLinkedMembers {
             guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }

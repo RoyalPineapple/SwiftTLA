@@ -121,6 +121,7 @@ struct LinkedNode: Sendable {
 }
 
 protocol LinkedProvider: Sendable {
+    static var requiredLinks: Set<String> { get }
     static var hasTransport: Bool { get }
     var transport: WireStorage { get }
     static func mounting(_ value: Any, on storage: WireStorage) throws -> any SystemMemberMachine
@@ -138,6 +139,7 @@ protocol LinkedProvider: Sendable {
 }
 
 extension SystemMachine: LinkedProvider {
+    static var requiredLinks: Set<String> { Set(Spec._requirements) }
     static var hasTransport: Bool {
         Spec._hasLinkedMembers && Spec.members.contains(where: \.hasTransport)
     }

@@ -100,16 +100,6 @@ public protocol SystemMemberMachine: StateMachine {
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
 extension SystemMemberMachine {
-    /// One copy has a fixed roster of turn sites. Its owned children share that
-    /// roster and its linked children are scheduled by the copy's own layout.
-    /// A further dictionary would require another level of copy identity.
-    @_documentation(visibility: internal)
-    public static func _requireOwnedCopyStart(role: String) throws {
-        guard _systemCopyRoles.isEmpty else {
-            throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
-        }
-    }
-
     public static var _systemInsideStepCount: Int { 0 }
 
     public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
@@ -1360,11 +1350,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
         initial = { _, binding, _ in
-            // The empty dictionary still declares the type the holder can insert.
-            try Machine._requireOwnedCopyStart(role: role)
-            if !binding.supplied.isEmpty {
-                var checking: _FixedConfiguration?
-                _ = try Machine._memberStarts(binding: binding, checking: &checking)
+            // Validate the type without creating a copy. Its stored defaults,
+            // choices and possible faults belong to the action that inserts it.
+            guard Machine._systemCopyRoles.isEmpty else {
+                throw SystemMachineError.copiesNotBuilt(role, "nested dictionaries of copies")
+            }
+            guard binding.supplied == (Machine.self as? any LinkedProvider.Type)?.requiredLinks ?? [] else {
+                throw SystemMachineError.unresolvedLink(Machine._modelDeclarationName)
             }
             return [SystemMemberState(copies: [])]
         }
