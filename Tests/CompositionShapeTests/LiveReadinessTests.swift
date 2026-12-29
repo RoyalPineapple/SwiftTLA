@@ -243,6 +243,7 @@ struct LiveReadinessTests {
 struct SerialSites: _HeldFields, Sendable {
     let members: [SystemMemberState]
     let observedIdle: Bool?
+    var receive: (@Sendable () throws -> Void)?
     init(_ members: [SystemMemberState], observedIdle: Bool? = nil) {
         self.members = members
         self.observedIdle = observedIdle

@@ -267,6 +267,60 @@ struct OwnedReadinessReuseTests {
         #expect(capture.observedIdle == (stopping ? nil : false))
     }
 
+    enum FrontCase: CaseIterable, Sendable { case both, stopped, lateFault, refused }
+
+    @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
+    func queuedHandler(_ mode: FrontCase) throws {
+        let calls = Locked<[Int]>([])
+        let bell = StartingBell()
+        var output = Mailbox<Driver<StartingBell>.Publication>(capacity: 1)
+        output.append(.event(.rang))
+        let driver = Driver(receiver: bell, inbox: .init(capacity: 0), outbox: output, offers: [], tickets: [])
+        let parts = [SystemMemberState(bell, driver: driver)]
+        var model = SerialSites(parts)
+        model.receive = {
+            let arm = try _oneOf(0...2)
+            calls.withLock { $0.append(arm) }
+            guard arm > 0 && mode != .refused else { throw Refusal(reason: "arm refused") }
+            if arm == 2 && mode != .both { throw NativeMachineEvaluationError.divisionByZero }
+        }
+        let owner = SystemMachine<QueuedPolling>(members: parts, configuration: .init(value: EmptyModelConfiguration()),
+                                                 owner: NetworkOwner(model))
+        let source = PendingSource(owner)
+        try TurnReceipt.recording {
+            for _ in 0..<2 {
+                let failures = try source.collect { try owner.violatedInvariants(checking: [.field], atLevel: 1) }
+                #expect(failures == (mode == .refused ? [.field] : []))
+                #expect(calls.withLock { $0 } == (mode == .refused ? [0, 1, 2] : [0, 1]))
+            }
+            var receipts: [RecordedChoice] = []
+            do {
+                try source.visit { event in
+                    guard case .step(let step) = event else { return true }
+                    #expect(step.action == 1 && step.inside == 1)
+                    #expect(step.successor.snapshot.physicalQueues.map(\.count) == [0])
+                    #expect(step.receipt?.taken.map(\.method) == ["receive"])
+                    receipts.append(try #require(recordedChoice(inside: step.inside)))
+                    return mode != .stopped
+                }
+                #expect(mode != .lateFault)
+            } catch let failure as MachineActionEvaluationFailure<Int> {
+                #expect(mode == .lateFault && failure.action == 1 && failure.reason == .divisionByZero)
+            }
+            let accepted: [Int] = mode == .refused ? [] : mode == .both ? [1, 2] : [1]
+            #expect(receipts == accepted.map { RecordedChoice(taken: [$0], sizes: [3], values: [.int($0)], inside: 1) })
+            #expect(calls.withLock { $0 } == (mode == .stopped ? [0, 1] : [0, 1, 2]))
+            if mode == .both {
+                for receipt in receipts.reversed() {
+                    try withRecordedChoice(receipt) {
+                        try owner.visitOutcomes(for: 1) { _ in true }
+                    }
+                }
+                #expect(calls.withLock { $0 } == [0, 1, 2, 2, 1])
+            }
+        }
+    }
+
     @Test("An exhaustive linked idle query supplies the actual ordered choices to expansion", arguments: [false, true])
     func expandLinkedPolls(record: Bool) throws {
         typealias Owner = SystemMachine<LinkedPolling>
@@ -742,4 +796,21 @@ extension PollingNetwork {
     static func load(_ models: SystemModels) throws -> Model { Model(models.members) }
     static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
+}
+
+/// The counted handler is the actual front of an authored driver's outbox.
+private enum QueuedPolling: PollingNetwork {
+    static var unacceptedMessage: Property? { .field }
+    private static func lift<T>(_: T) -> Property { .field }
+    static var members: [SystemMember<Self>] {
+        [SystemMember(StartingBell.self, role: "bell", linked: true,
+                      action: { _ in 2 }, memberAction: { _ in nil }, property: lift)]
+    }
+    static var wires: [SystemWire<Self>] {
+        [SystemWire(from: 0, receiver: StartingBell.self, reply: StartingBell._stepResponse,
+                    method: "receive", location: nil, handler: { root, _ in
+                        guard let receive = root.receive else { throw SystemMachineError.memberMismatch }
+                        try receive()
+                    }, capacity: 1, delivery: 1, outputPort: 1)]
+    }
 }
