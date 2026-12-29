@@ -82,6 +82,8 @@ private protocol RecordedSystem {
     func record(_ input: any Hashable & Sendable, from: SystemSnapshot, to: SystemSnapshot,
                 receipt: TurnReceipt?) throws -> RecordedTurn?
     var snapshot: SystemSnapshot { get }
+    func nestedEvents(_ input: (any Hashable & Sendable)?, from before: SystemSnapshot?,
+                      receipt: TurnReceipt?) throws -> RecordedTurn.Events
     static func ownedLabel(_ action: any Hashable & Sendable, in parts: [SystemMemberState]) throws -> RecordedTurn.Events
 }
 
@@ -102,15 +104,14 @@ extension SystemMachine: RecordedSystem {
     ) throws -> RecordedTurn.Events {
         let previous = try before?.machine(as: M.self)
         let input = try delivered.map { try LinkedDoorSend.action($0, as: M.Action.self) } ?? (action as? M.Action)
-        if let nested = try machine._recordedTurn(input, from: previous?.snapshot, to: machine.snapshot, receipt: receipt) {
-            var events = nested.events.under(role)
+        if let nested = machine as? any RecordedSystem {
+            var events = try nested.nestedEvents(input, from: previous?.snapshot as? SystemSnapshot, receipt: receipt).under(role)
             if delivered != nil, let first = events.moves.first {
                 events.moves[0] = .init(kind: .delivery, path: first.path, action: first.action, location: first.location)
             }
             return events
         }
         guard let input else { return .init() }
-        if machine is any RecordedSystem { throw SystemMachineError.memberMismatch }
         let name = _reportValue(input)
         let method = String(name.prefix { $0 != "(" })
         let kind: RecordedTurn.Move.Kind = delivered != nil ? .delivery : role == "self" ? .parent : .member

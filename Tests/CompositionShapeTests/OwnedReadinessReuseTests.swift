@@ -92,6 +92,43 @@ struct OwnedReadinessReuseTests {
         #expect(root.answers.isEmpty)
     }
 
+    @Test("A linked report projects each member once and never retries a disabled site")
+    func renderLinkedPolls() throws {
+        typealias Owner = SystemMachine<LinkedPolling>
+        let child = try start()
+        let root = try child._systemModelForStep()
+        let parts = [SystemMemberState(child)]
+        let owner = Owner(members: parts, queues: [], configuration: child.snapshot.configuration,
+                          owner: NetworkOwner(SerialSites(parts)))
+        var steps: [MachineStep<Owner>] = []
+        try TurnReceipt.recording(for: Owner.self) {
+            for site in [1, 2] {
+                try owner._visitSystemInside(site, for: site) { event in
+                    if case .step(let step) = event { steps.append(step) }
+                    return true
+                }
+            }
+        }
+        try #require(steps.map(\.action) == [1, 1])
+        try #require(root.attempts == [1, 1, 2])
+        let source = owner.snapshot
+        #expect(try owner._recordedTurn(2, from: source, to: source) == nil)
+        for index in [1, 0, 1] {
+            let step = steps[index]
+            let receipt = try #require(step.receipt)
+            let projections = Locked(0)
+            let recorded = try Polling.$projections.withValue(projections) {
+                try owner._recordedTurn(step.action, from: source, to: step.successor.snapshot, receipt: receipt)
+            }
+            let turn = try #require(recorded)
+            #expect(turn.call == FormalActionCall(name: "worker_poll", arguments: [.int(1)]))
+            #expect(receipt.nested[0]?.choice == binding(index))
+            #expect(projections.withLock { $0 } == 1)
+        }
+        #expect(root.attempts == [1, 1, 2])
+        #expect(root.answers.isEmpty)
+    }
+
     @Test func fieldsAndShortCircuitAskNothing() throws {
         for property in [Claim.field, .guarded] {
             let machine = try start(failAt: 0)
@@ -292,6 +329,12 @@ private enum Polling: SystemSpecification {
             },
         ]
     }
+    @TaskLocal static var projections: Locked<Int>?
+    static func _ownerProjection(_: Model, exported _: Bool) throws -> TLAStateProjection {
+        projections?.withLock { $0 += 1 }
+        return try _nativeFormalProjection([])
+    }
+    static var _ownerTurnCount: Int { 2 }
     static var name: String { "Polling" }
     static var members: [SystemMember<Self>] { [] }
     static var _outputSites: [SystemOutputSite<Self>] { [] }
@@ -317,4 +360,38 @@ private enum Polling: SystemSpecification {
     static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
     static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { [] }
+}
+
+/// Reuse the same counted receiver through the actual linked member route.
+private enum LinkedPolling: SystemSpecification {
+    typealias Model = SerialSites
+    typealias Action = Int
+    typealias Output = Never
+    typealias Property = Polling.Property
+    typealias SystemEffects = NoWiredEffects
+    typealias SystemActions = Never
+    static var name: String { "LinkedPolling" }
+    static var _hasLinkedMembers: Bool { true }
+    static var members: [SystemMember<Self>] {
+        [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: true,
+                      action: { $0 }, memberAction: { $0 }, property: { $0 })]
+    }
+    static var _links: [SystemLink] { [] }
+    static var _outputSites: [SystemOutputSite<Self>] { [] }
+    static func _insideAction(_ action: Int) -> (Int, any Hashable & Sendable)? { (0, action) }
+    static var wires: [SystemWire<Self>] { [] }
+    static func _sends(_: Int) -> LinkSlots { .none }
+    static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
+    static var handlers: [SystemHandler<Self>] { [] }
+    static var passthroughs: [SystemPassthrough<Self>] { [] }
+    static var claims: [SystemClaim<Self>] { [] }
+    static var _assumptions: [SystemAssumption<Model>] { [] }
+    static var _stateConstraints: [SystemStateConstraint<Model>] { [] }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
+    static var queueOverfill: Property? { nil }
+    static var unacceptedMessage: Property? { nil }
+    static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
+    static func load(_ models: SystemModels) throws -> Model { Model(models.members) }
+    static func perform(_: Never, on _: inout Model) throws -> TransitionEffectObservation? {}
+    static func store(_ model: Model, into _: SystemModels) throws -> [SystemMemberState] { model.members }
 }

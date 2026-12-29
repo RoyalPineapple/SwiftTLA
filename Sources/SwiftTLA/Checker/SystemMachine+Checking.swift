@@ -578,6 +578,19 @@ extension SystemMachine {
     }
 
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
+        try Self.project(snapshot, layout: layout, parts: Self.reportParts(snapshot))
+    }
+
+    typealias ReportParts = (states: [SystemMemberState], wires: [SystemWire<Spec>], queues: [Mailbox<TransitionEffectObservation>])
+
+    static func reportParts(_ snapshot: SystemSnapshot?) -> ReportParts {
+        guard let snapshot else { return ([], [], []) }
+        let states = snapshot.members
+        return (states, snapshot.owned == nil ? Self.wires(for: states) : [], snapshot.queues)
+    }
+
+    static func project(_ snapshot: SystemSnapshot, layout: SystemProjection,
+                        parts: @autoclosure () -> ReportParts) throws -> TLAStateProjection {
         if let record = try Self.ownerRecord(at: snapshot) {
             return try TLAStateProjection(validating: record.fields.map { try layout.entry($0.name, value: $0.value) })
         }
@@ -599,12 +612,10 @@ extension SystemMachine {
         case .exported:
             entries = own.entries
         }
-        let states = snapshot.members
+        let (states, bound, queues) = parts()
         for (index, member) in members.enumerated() {
             entries += try member.projection(states[index], layout)
         }
-        let bound = Self.wires(for: states)
-        let queues = snapshot.queues
         guard queues.count == bound.count else { throw SystemMachineError.memberMismatch }
         // Binding expands each declaration into consecutive physical queues.
         // Consume them once, including zero queues for an empty copy family.
