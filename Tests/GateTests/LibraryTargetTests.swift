@@ -160,6 +160,8 @@ extension LibraryTargetTests {
             "@TLAShared struct Other { let value: Int; func change() -> Int { 42 } }",
             "@TLAShared struct Other { @Wrapped var value: Int }",
             "@TLAShared struct Other { let value: Missing }",
+            "@TLAShared final class Other { let value = 0 }",
+            "@TLAShared struct Other { let value: AnyObject }",
             "@TLAShared struct Other { let next: [Other] }",
             "@TLAShared struct Int { let value: Bool }"
         ] {

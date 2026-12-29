@@ -6,7 +6,7 @@ import Testing
 /// refused at the authored line.
 @Suite("Requests answered in place")
 struct InPlaceRequestGateTests {
-    private func messages(_ members: String, fair: Bool = false) -> [String] {
+    private func messages(_ members: String, requirement: String = "func isOpen() -> Bool") -> [String] {
         let source = """
             import SwiftTLA
             import SwiftTLAMacros
@@ -14,15 +14,10 @@ struct InPlaceRequestGateTests {
             @TLAModel
             struct Visit {
                 protocol Library: Sendable {
-                    func isOpen() -> Bool
-                    func shelf() -> Shelf
-                    func note(visit: Int)
-                    func borrow() throws(LoanError) -> Bool
-                    func reserve() async -> Bool
+                    \(requirement)
                 }
-                enum Shelf: Hashable, Sendable, CaseIterable { case top, missing }
                 enum LoanError: Error, Hashable, Sendable, CaseIterable { case overdue }
-                @Service \(fair ? "@Fair " : "")var library: any Library
+                @Service var library: any Library
                 private(set) var visits = 0
                 private(set) var found = false
                 \(members)
@@ -170,7 +165,8 @@ struct InPlaceRequestGateTests {
 
     @Test("a request answered in place that can fail is refused for now")
     func throwing() {
-        let found = messages("@Action mutating func visit() throws { visits += 1 }")
+        let found = messages("@Action mutating func visit() throws { visits += 1 }",
+                             requirement: "func borrow() throws(LoanError) -> Bool")
         #expect(found.contains("A request answered in place can't fail yet. Make the failure a case of the reply's type, "
             + "or make `borrow` `async` and await it in a process."), "\(found)")
     }
