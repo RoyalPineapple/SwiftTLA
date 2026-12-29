@@ -1,4 +1,5 @@
 @testable import DoorClient
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -43,13 +44,13 @@ private let expectedTurns: [String: [String: String]] = [
 /// Compare every ordinary native machine successor with the public input-free
 /// process turns, including the two different histories that finish both steps.
 @Test func checkingMachinePreservesReceiverStepsAndPositions() throws {
-    let starts = try Door.Subject.initialMachines()
+    let starts = try Door.Interleaving.initialMachines()
     try #require(starts.count == 1)
     let start = try #require(starts.first)
     let initial = try start._systemModelForStep()
     #expect(!initial.recorded && !initial.receiver.rang)
     var pending = starts
-    var reached: [String: Door.Subject.Identity] = [:]
+    var reached: [String: SystemSnapshot] = [:]
     while let here = pending.popLast() {
         let model = try here._systemModelForStep()
         let key = (model.recorded ? "1" : "0") + (model.receiver.rang ? "1" : "0")

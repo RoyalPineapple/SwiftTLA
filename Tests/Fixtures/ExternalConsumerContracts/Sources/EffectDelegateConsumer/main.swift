@@ -42,7 +42,7 @@ func exercise() async throws {
     try stepped.step(.ambiguous)
     var expectedMachine = session.machine
     try expectedMachine.step(.cancel)
-    var callbackSnapshots: [Recorder.Identity] = []
+    var callbackSnapshots: [Recorder] = []
     driver.onCommand = { _ in callbackSnapshots.append(session.machine.snapshot) }
     defer { driver.onCommand = nil }
     try session.send(.cancel)

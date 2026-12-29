@@ -51,10 +51,10 @@ struct SendableInboxTests {
         var queue = start
         try queue.step(.put(payload: true))
         #expect(start.structuralIdentity != queue.structuralIdentity)
-        let machine = try SendableInbox<Bool>.Subject.makeMachine()
-        #expect(machine.pending.isEmpty)
+        let machine = try SendableInbox<Bool>.Interleaving.makeMachine()
+        #expect(try machine._liveState.pending.isEmpty)
         #expect(SendableInbox<Bool>._swiftTLASentByHolder == nil)
-        #expect(!SendableInbox<Bool>.Subject._sentByHolder(.put(payload: false)))
+        #expect(!SendableInbox<Bool>.Interleaving._sentByHolder(.put(payload: false)))
         #expect(SendableInbox<Int>._swiftTLASentByHolder?.contains("payload") == true)
         // For an unrecorded value, the typed Swift input still
         // distinguishes values a holder must supply from ordinary actions.
@@ -76,10 +76,10 @@ struct SendableInboxTests {
 }
 
 @Test func concreteInputGraphIncludesEveryBooleanAndTheOriginalOrder() throws {
-    let starts = try Inbox.Subject.initialMachines()
+    let starts = try Inbox.Interleaving.initialMachines()
     try #require(starts.count == 1)
     var work = starts
-    var reached: [String: Inbox.Subject.Identity] = [:]
+    var reached: [String: SystemSnapshot] = [:]
     // '-' and '+' distinguish the two empty states. Keep the bit even on nonempty
     // queues, so a wrongly cleared acceptance bit cannot hide under the initial row.
     func key(_ accepted: Bool, _ pending: [Bool]) -> String {
@@ -98,22 +98,24 @@ struct SendableInboxTests {
         ("put(true)", .put(payload: true), Refusal(reason: "full")),
         ("pop", .pop, Refusal(reason: "empty"))
     ]
-    let initial = try #require(starts.first)
+    let initial = try #require(starts.first)._liveState
     try #require(key(initial.hasAccepted, initial.pending) == "-")
     var direct: [String: Inbox] = ["-": Inbox()]
     var total = 0
     var declined = 0
-    while let here = work.popLast() {
+    while let current = work.popLast() {
+        let here = try current._liveState
         let source = key(here.hasAccepted, here.pending)
         if let prior = reached[source] {
-            #expect(here.snapshot == prior)
+            #expect(current.snapshot == prior)
             continue
         }
-        reached[source] = here.snapshot
+        reached[source] = current.snapshot
         let expected = try #require(rows[source])
-        let edges = try here.successors()
+        let edges = try current.successors()
         var enabled: [String] = []
-        for (input, next) in edges {
+        for (input, target) in edges {
+            let next = try target._liveState
             let label: String
             switch input {
             case .put(let payload):
@@ -127,7 +129,7 @@ struct SendableInboxTests {
             #expect(next.hasAccepted)
             #expect(expected[label] == key(next.hasAccepted, next.pending))
             enabled.append(label)
-            work.append(next)
+            work.append(target)
         }
         // Keep the labels as a list: a repeated edge is an error even on an identical target.
         #expect(enabled.sorted() == expected.keys.sorted())
