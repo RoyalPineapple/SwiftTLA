@@ -1,36 +1,33 @@
 /// Exactly the leaves with finite-prefix authority, in the order the author wrote them.
 /// An implication or a conditional must wait for the temporal judge to select its scope.
-package struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
-    package typealias Predicate = @Sendable (Snapshot, Snapshot) throws -> Bool
-    package let predicates: [_TemporalPredicate<Snapshot>]
-    let entirelyFinite: Bool
+struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
+    let predicates: [(predicate: _TemporalPredicate<Snapshot>, conjunct: Int?)]
+    let remaining: TemporalCondition<_TemporalPredicate<Snapshot>>?
+    var entirelyFinite: Bool { remaining == nil }
 
-    package init(_ condition: TemporalCondition<Predicate>) {
-        self.init(bound: condition.bound())
-    }
-
-    package init(bound condition: TemporalCondition<_TemporalPredicate<Snapshot>>) {
-        var leaves: [_TemporalPredicate<Snapshot>] = []
+    init(bound condition: TemporalCondition<_TemporalPredicate<Snapshot>>) {
+        var leaves: [(_TemporalPredicate<Snapshot>, Int?)] = []
         var finite = true
-        func collect(_ clause: TemporalCondition<_TemporalPredicate<Snapshot>>) {
+        func collect(_ clause: TemporalCondition<_TemporalPredicate<Snapshot>>, conjunct: Int? = nil) {
             switch clause {
-            case .always(let predicate): leaves.append(predicate)
-            case .all(let children): children.forEach(collect)
+            case .always(let predicate): leaves.append((predicate, conjunct))
+            case .all(let children):
+                for (index, child) in children.enumerated() { collect(child, conjunct: conjunct ?? index) }
             default: finite = false
             }
         }
         collect(condition)
         predicates = leaves
-        entirelyFinite = finite
+        remaining = finite ? nil : condition
     }
 
     /// A root supplies one state observation per leaf. A move supplies the arriving state
     /// and then the explicit transition. Stop at the first false answer, as for a throwing leaf.
     func firstFailure(from predecessor: Snapshot?, to successor: Snapshot,
-                      retaining remaining: (TemporalReadings) -> Void = { _ in }) throws -> (leaf: Int, move: Bool)? {
+                      retaining retain: (TemporalReadings) -> Void = { _ in }) throws -> (leaf: Int, move: Bool)? {
         var readings = TemporalReadings()
-        defer { if !entirelyFinite && !readings.isEmpty { remaining(readings) } }
-        for (leaf, predicate) in predicates.enumerated() {
+        defer { if !entirelyFinite && !readings.isEmpty { retain(readings) } }
+        for (leaf, (predicate, _)) in predicates.enumerated() {
             if predicate.scope != .move, try !readings.answer(predicate, at: 0, successor, successor) {
                 return (leaf, false)
             }

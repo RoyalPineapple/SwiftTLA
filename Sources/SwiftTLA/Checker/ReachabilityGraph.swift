@@ -720,7 +720,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     private var firstBoundary: [Machine.Property: Int] = [:]
     func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
     var claims: [Machine.Property] = []
-    var conditions: [Machine.Property: TemporalCondition<_TemporalPredicate<Machine.Identity>>] = [:]
+    var conditions: [Machine.Property: FiniteSafety<Machine.Identity>] = [:]
     private(set) var confirmedStarts: Set<Machine.Property> = []
 
     func excludedStart(for property: Machine.Property) -> Machine.Identity? {
@@ -1610,10 +1610,9 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
     typealias Report = TemporalAnalysis<Machine.Identity, Machine.Action?>
-    typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Identity>>
 
     mutating func evaluateClaim(
-        _ condition: Condition, using run: inout CheckerRun, prior: Report? = nil, receipt: FiniteSafetyReceipt,
+        _ binding: FiniteSafety<Machine.Identity>, using run: inout CheckerRun, prior: Report? = nil, receipt: FiniteSafetyReceipt,
         traversalDependent: Bool = false,
         viewOmittedSnapshots: Bool = false, fingerprintOmittedSnapshots: Bool = false, fairnessAvailable: Bool = true
     ) throws -> (analysis: Report?, trace: Trace) {
@@ -1622,18 +1621,29 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
         let requested = TemporalObservations.request(traversal: traversalDependent, hasBoundary: boundary != nil)
         let trace: Trace
         let result: Report
-        switch requested {
-        case .preserveBoundary: return (prior, empty)
-        case .unavailable:
+        switch (requested, binding.remaining) {
+        case (.preserveBoundary, _): return (prior, empty)
+        case (.unavailable, _):
             return (.init(status: .unavailable, reason: .traversalContext), empty)
-        case .safetyOnly:
-            // A raw boundary already proved the claim false. Only the collected retained
-            // prefix can improve its length. Neither the fair suffix nor its bindings apply.
-            guard let failure = receipt.failure else { return (prior, empty) }
-            trace = failure.prefix
-            result = .init(status: .violated, reason: .violatingSafetyPrefix,
-                safetyPrefix: .init(states: trace.path.map { snapshots[$0 - 1] }, actions: trace.edges.map { actions[$0 - 1] }))
-        case .evaluate:
+        case (.safetyOnly, _), (.evaluate, nil):
+            // The collected prefix competes only with a raw boundary. A sealed
+            // all-safety declaration needs no ranked graph, fair moves or lasso.
+            if let failure = receipt.failure {
+                guard binding.predicates.indices.contains(failure.leaf) else { throw ExplorationError.configurationMismatch }
+                trace = failure.prefix
+                result = .init(status: .violated, reason: .violatingSafetyPrefix,
+                    safetyPrefix: .init(states: trace.path.map { snapshots[$0 - 1] }, actions: trace.edges.map { actions[$0 - 1] }),
+                    conjunct: boundary == nil ? binding.predicates[failure.leaf].conjunct : nil)
+            } else if let prior {
+                return (prior, empty)
+            } else {
+                guard !topology.initial.isEmpty else {
+                    return (.init(status: .unavailable, reason: .missingInitialStateIdentity), empty)
+                }
+                trace = empty
+                result = .init(status: .satisfied, reason: .satisfied)
+            }
+        case (.evaluate, let condition?):
             if checker == nil { checker = try makeChecker() }
             guard let checker else { throw ExplorationError.configurationMismatch }
             let snapshots = self.snapshots

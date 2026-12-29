@@ -117,14 +117,14 @@ package enum Sampling {
                 < (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
         }
         var safety: TemporalSafety<Machine> = []
-        var analysis: [Machine.Property] = []
+        var analysis: TemporalSafety<Machine> = []
         for property in order {
             guard let condition = temporal[property] else { throw ExplorationError.configurationMismatch }
             let finite = FiniteSafety<Machine.Identity>(bound: condition)
             if !finite.predicates.isEmpty { safety.append((property, finite)) }
             // Every sampled arrival answers these leaves. A completed all-safety
             // sample is inconclusive and cannot demand a fair continuation.
-            if !finite.entirelyFinite { analysis.append(property) }
+            if !finite.entirelyFinite { analysis.append((property, finite)) }
         }
         var eligibleInitial: [Arrival<Machine>] = []
         for (index, machine) in initialMachines.enumerated() {
@@ -155,7 +155,7 @@ package enum Sampling {
         }
         try control.step(.finishAdmission)
 
-        let claims = SampleClaims<Machine>(order: analysis, conditions: temporal, safety: safety,
+        let claims = SampleClaims<Machine>(analysis: analysis, safety: safety,
             fairness: selectedFairness, specification: behavior == .specification)
         while true {
             try control.step(.startTrace)
@@ -173,14 +173,13 @@ package enum Sampling {
     }
 
     private struct SampleClaims<Machine: StateMachine> {
-        let order: [Machine.Property]
-        let conditions: [Machine.Property: ClaimRows<Machine>.Condition]
+        let analysis: TemporalSafety<Machine>
         let safety: TemporalSafety<Machine>
         let fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]
         let specification: Bool
 
         var needsAnalysis: Bool {
-            SimulationControl.analyzeTemporal(hasClaims: !order.isEmpty, specification: specification)
+            SimulationControl.analyzeTemporal(hasClaims: !analysis.isEmpty, specification: specification)
         }
     }
 
@@ -421,8 +420,7 @@ package enum Sampling {
             if SimulationControl.hasFairnessEvidence(needsFairness: !claims.fairness.isEmpty, available: evidence != nil) {
                 var (rows, receipts) = path.rows(fairness: claims.fairness, evidence: evidence)
                 var run = CheckerRun.forGraph()
-                for property in claims.order {
-                    guard let condition = claims.conditions[property] else { throw ExplorationError.configurationMismatch }
+                for (property, condition) in claims.analysis {
                     let receipt = receipts.removeValue(forKey: property) ?? .init()
                     let analysis = try rows.evaluateClaim(condition, using: &run, receipt: receipt).analysis
                     switch SimulationControl.temporalVerdict(available: analysis != nil && analysis?.status != .unavailable,

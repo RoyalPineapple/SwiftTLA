@@ -158,6 +158,39 @@ struct FiniteSafetyObservationTests {
         #expect(!prefix.isOutsideRetainedGraph)
     }
 
+    @Test("Sealed finite evidence keeps its outer conjunct and needs no fair suffix", arguments: [false, true])
+    func finiteWithoutFairRows(failing: Bool) throws {
+        let changes = Locked<[Int]>([])
+        let fairness: [MachineFairnessCondition<Int, SafetyOccurrence.Action>] = [
+            ("stay", false, { _ in true }, { before, after in
+                let visits = changes.withLock { values in values.append(10 * before + after); return values.count }
+                if visits > 2 { throw ProbeFault.repeated }
+                return before != after
+            })
+        ]
+        let leaf = Claim.always { before, after in !failing || before != 1 || after != 0 }
+        let root = SafetyOccurrence(snapshot: 0, claim: .all([
+            .all([]), .all([.always { _, _ in true }, leaf])
+        ]))
+        let graph = try Graph(initialMachines: [root], maximumStates: 2,
+            checking: .init(properties: [.finite], checkDeadlock: false), behavior: .specification, fairness: fairness)
+        let result = try #require(graph.temporalResults[.finite])
+        #expect(result.status == (failing ? .violated : .satisfied))
+        #expect(result.conjunct == (failing ? 1 : nil))
+        #expect(result.safetyPrefix?.states == (failing ? [0, 1, 0] : nil))
+        #expect(changes.withLock { $0 } == [1, 10])
+
+        // A fair leaf before the same nested conjunction really does need the
+        // second parallel action. Its fault is terminal.
+        changes.withLock { $0 = [] }
+        let mixed = SafetyOccurrence(snapshot: 0, claim: .all([.eventually { _, _ in true }, root.claim]))
+        #expect(throws: ProbeFault.repeated) {
+            _ = try Graph(initialMachines: [mixed], maximumStates: 2,
+                checking: .init(properties: [.finite], checkDeadlock: false), behavior: .specification, fairness: fairness)
+        }
+        #expect(changes.withLock { $0 } == [1, 10, 1])
+    }
+
     @Test("An omitted move binds to its concrete arrival and has no retained slot")
     func excluded() throws {
         let observed = Locked(0)

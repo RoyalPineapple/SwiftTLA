@@ -1015,21 +1015,17 @@ extension CheckerRun {
             breadcrumbs.fairness(fairness.map { CheckReport<Machine>.FairnessScope($0).reportDescription })
         }
         let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
-        let temporalProbeConditions = try temporalProbeSelection.isEmpty
-            ? [:] : first._temporalBindings(checking: temporalProbeSelection)
-        let claims: [Machine.Property] = retaining ? temporalProbeConditions.keys.sorted {
-            (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
-                (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
-        } : []
-        evidence?.claims = claims
-        evidence?.conditions = temporalProbeConditions
-        // Bind once. An all-only safety leaf has an arrival question. A conditional
-        // belongs to the judge and cannot create an early finite counterexample.
-        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Identity>(bound: $0) }
-        let ordered = bindings.keys.filter { !(bindings[$0]?.predicates.isEmpty ?? true) }.sorted {
+        // A conditional belongs to the judge and cannot create an early finite counterexample.
+        let bindings: [Machine.Property: FiniteSafety<Machine.Identity>] = try temporalProbeSelection.isEmpty
+            ? [:] : first._temporalBindings(checking: temporalProbeSelection).mapValues { FiniteSafety(bound: $0) }
+        let declarationOrder = bindings.keys.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
         }
+        let claims: [Machine.Property] = retaining ? declarationOrder : []
+        evidence?.claims = claims
+        evidence?.conditions = bindings
+        let ordered = declarationOrder.filter { bindings[$0]?.predicates.isEmpty == false }
         // A mixed formula needs the judge's branch and fairness context. Only an
         // unconditional, wholly finite claim can decide the current safety reply.
         let decisive = stopOnViolation && retaining ? Set(ordered.filter { property in
