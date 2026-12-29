@@ -6,10 +6,6 @@ struct RequestPolicyTests {
 
     @Test(arguments: [false, true])
     func reservation(room: Bool) throws {
-        try observedOrder(room: room, priority: true)
-    }
-
-    func observedOrder(room: Bool, priority: Bool) throws {
         var before = PendingSettlement()
         if room { before.makeRoom() }
         let machine = try Machine.makeMachine()._systemStored(before)
@@ -18,9 +14,9 @@ struct RequestPolicyTests {
         let steps = try machine.successors()
         let actions = steps.map(\.action)
         let posted = actions.filter { $0 == take || $0 == settle }
-        let expected: [Machine.Action] = room ? (priority ? [settle] : [take, settle]) : [take]
+        let expected: [Machine.Action] = room ? [take, settle] : [take]
         #expect(posted == expected)
-        #expect(actions.contains(.record(item: 2)) == !(room && priority))
+        #expect(actions.contains(.record(item: 2)))
         #expect(!actions.contains(.record(item: 3)) && !actions.contains(.record(item: 5)))
         #expect(try machine.successors(for: .record(item: 5)).isEmpty)
         for step in steps where step.action == settle || step.action == take {
@@ -36,12 +32,12 @@ struct RequestPolicyTests {
 
     @Test(arguments: [false, true])
     func receiverAfterEveryPrefix(room: Bool) throws {
-        try prefixes(room: room, rows: room ? [("", "S"), ("S", "")] : [("", "T"), ("T", "")])
-    }
-
-    /// The reference observes the receiver. T and I each commit a post and then
-    /// take the real envelope. S is the receiver's owned settlement turn.
-    func prefixes(room: Bool, rows: [(String, String)]) throws {
+        // T and I post and then deliver real requests. S is the receiver's
+        // settlement turn. Exercise every continuation from each distinct state.
+        let rows = room
+            ? [("", "IST"), ("T", "IS"), ("S", "I"), ("I", "ST"),
+               ("TS", "I"), ("TI", "S"), ("SI", ""), ("TSI", "")]
+            : [("", "IT"), ("T", "I"), ("I", "T"), ("TI", "")]
         typealias Desk = SettlementDesk.Interleaving
         let start = try Desk.makeMachine()
         let wire = try #require(start.wires.first { $0.carried != nil })

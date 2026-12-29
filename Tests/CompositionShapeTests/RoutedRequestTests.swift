@@ -4,11 +4,7 @@ import Testing
 struct RoutedRequestTests {
     typealias Desk = SettlementDesk.Interleaving
 
-    @Test func legacyRequests() throws {
-        try check(priority: true, internalDomain: true)
-    }
-
-    func check(priority: Bool, internalDomain: Bool) throws {
+    @Test func queuedRequestsHonorTheReceiverGuardAndOutsideInputsKeepTheirDomains() throws {
         let start = try Desk.makeMachine()
         let inbox = try #require(start.wires.firstIndex { $0.carried != nil })
         let wire = start.wires[inbox]
@@ -33,10 +29,11 @@ struct RoutedRequestTests {
                 #expect(queued.snapshot.queues[inbox].pending.count == 1)
                 #expect(try queued.successors(for: .reserve).isEmpty)
                 let row = try queued.successors()
-                let admitted = item != 3 && (item != 5 || !internalDomain)
-                let immediate = admitted && !(room && priority)
+                // The receiver rejects 3. Item 5 is outside its external
+                // domain but valid as a posted request from the desk.
+                let admitted = item != 3
                 let delivered = row.filter { $0.action == wire.delivery }
-                #expect(delivered.count == (immediate ? 1 : 0))
+                #expect(delivered.count == (admitted ? 1 : 0))
                 #expect(try queued.successors(for: wire.delivery).map(\.snapshot) == delivered.map(\.machine.snapshot))
                 if let result = delivered.first?.machine {
                     let child = try receiver(result)
