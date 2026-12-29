@@ -1386,18 +1386,6 @@ package struct PublicActionVerdict {
         return ("42e46bba9cf9a7b49696d585c591afdc58307aa99de2b7b2b00fb3a38d3b33bd", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "PublicActionVerdict",
-        outputs: [],
-        actions: ["inspect": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("PublicActionVerdict.swift:PublicActionVerdict:b31a1c1091775a44")

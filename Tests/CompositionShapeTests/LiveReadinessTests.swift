@@ -248,9 +248,6 @@ extension AliasedSites {
     static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
     static var wires: [SystemWire<Self>] { [] }
     static var handlers: [SystemHandler<Self>] { [] }
-    static var ownedOutputGraph: OwnedOutputGraph {
-        .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])
-    }
     static var _valueSymmetry: ValueSymmetryRecord? { nil }
     static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }

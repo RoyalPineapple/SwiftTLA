@@ -2110,18 +2110,6 @@ package struct StronglyConnectedComponents {
         return ("190e30d0c48d8c7e00cf143fb9c66847a0f08ad3544dd12487209faa4495d64c", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "StronglyConnectedComponents",
-        outputs: [],
-        actions: [:],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9")

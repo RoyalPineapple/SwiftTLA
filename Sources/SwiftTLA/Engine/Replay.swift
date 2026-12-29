@@ -1373,18 +1373,6 @@ struct Replay {
         return ("bf4523891d66b7ba0f026b5fe4651ed646cda59d5c8312987fcb9833551432d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "Replay",
-        outputs: ["confirm", "confirmed", "diverged"],
-        actions: ["replay": .init(emits: ["confirm", "confirmed", "diverged"], calls: []), "retire": .init(emits: [], calls: []), "stepped": .init(emits: ["confirm", "confirmed", "diverged"], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:ee63aed994c36d62")

@@ -68,11 +68,11 @@ struct ConcreteBindingTests {
         let source = binding.source(in: "DoorClient")
         #expect(source.contains("@_spi(SwiftTLABinding) import RelayKit"))
         #expect(!source.contains("receiver.step(request)"))
-        #expect(source.contains("static var _swiftTLAOutputGraph:"))
-        #expect(source.contains(#""receiver": { SwiftTLA.OwnedOutputGraph("#))
-        #expect(!source.contains("M._swiftTLAOutputGraph"))
-        #expect(binding.owner.effects != nil)
-        #expect(checked.effects[binding.alias.key] != nil)
+        let effects = try #require(checked.effects[binding.alias.key])
+        let delivery = try #require(effects.turns.first { $0.key.roles.isEmpty && $0.key.number == 1 })
+        #expect(delivery.value.outputs == 0)
+        #expect(delivery.value.links.isEmpty)
+        #expect(binding.owner.effects?.turns == effects.turns)
     }
 
     @Test func twoTemplatesShareOneStoredDispatchFamilyPerReceiver() throws {

@@ -2407,18 +2407,6 @@ struct ExplorationControl {
         return ("015f9fa70fe0011a5e5a7f879dea8d724e4656b737557bb0a3b6e3df2d21c937", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ExplorationControl",
-        outputs: [],
-        actions: ["admitInitial": .init(emits: [], calls: []), "initialOverBudget": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialReachability": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startLayer": .init(emits: [], calls: []), "takeSource": .init(emits: [], calls: []), "discoverSuccessor": .init(emits: [], calls: []), "successorOverBudget": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "arrivalViolation": .init(emits: [], calls: []), "noStop": .init(emits: [], calls: []), "successorReachability": .init(emits: [], calls: []), "evaluationFailed": .init(emits: [], calls: []), "finishSource": .init(emits: [], calls: []), "exhaust": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:70ebe56f0f5876a3")

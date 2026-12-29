@@ -1177,18 +1177,6 @@ package struct GlobalFreezePolicy {
         return ("cbbc3cd0b2434204550750c11a2886a6a3c7677c8d52212c4e5a3807c5fb1ac4", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "GlobalFreezePolicy",
-        outputs: [],
-        actions: ["decide": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("GlobalFreezePolicy.swift:GlobalFreezePolicy:a8983caf63baad3c")

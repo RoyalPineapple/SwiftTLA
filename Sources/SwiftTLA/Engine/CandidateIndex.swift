@@ -1756,18 +1756,6 @@ package struct CandidateIndex {
         return ("7de37aa19a028f921fdc4be692fd478311e4a86248b6df63b891418aaaca1cff", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "CandidateIndex",
-        outputs: [],
-        actions: ["begin": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "probe": .init(emits: [], calls: []), "append": .init(emits: [], calls: []), "rebuild": .init(emits: [], calls: []), "place": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex.swift:CandidateIndex:f0d6967149326fa0")

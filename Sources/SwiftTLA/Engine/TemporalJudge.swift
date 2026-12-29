@@ -2535,9 +2535,6 @@ struct TemporalJudge {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            TemporalJudge._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             TemporalJudge._swiftTLAValueSymmetry
         }
@@ -3236,25 +3233,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("df28793ca021eaf9d3b2df114bbf3e181d77d20c17e79582ae0a860134570e0d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "TemporalJudge",
-        outputs: ["answer", "evaluate", "trigger"],
-        actions: ["judge": .init(emits: [], calls: []), "evaluated": .init(emits: [], calls: [])],
-        handlers: [.init(member: "loops", method: "grouped", arms: [.init(cases: ["found"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "lassos", method: "selected", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "paths", method: "walked", arms: [.init(cases: ["reached"], reach: .init(emits: ["evaluate", "trigger"], calls: []), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["path"], reach: .init(emits: [], calls: []), file: "", line: 0)])],
-        members: ["lassos": {
-                    LassoSearch._swiftTLAOutputGraph
-                }, "loops": {
-                    FairLoopSearch._swiftTLAOutputGraph
-                }, "paths": {
-                    PathSearch._swiftTLAOutputGraph
-                }]
-        )
+        return ("6c9b7383d25dee6faa5059ae8edfa5810f53652afaefd85358600a2ee3536b01", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

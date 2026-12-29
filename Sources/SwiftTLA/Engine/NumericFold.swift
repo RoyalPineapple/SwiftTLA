@@ -1611,18 +1611,6 @@ package struct NumericFold {
         return ("a584d45d725a82cb427fe394a174cda920058ac677e5b555b50e5395ced8b97d", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "NumericFold",
-        outputs: [],
-        actions: [:],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("NumericFold.swift:NumericFold:45e039247990b4f1")

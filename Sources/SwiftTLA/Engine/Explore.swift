@@ -2640,9 +2640,6 @@ struct Explore {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            Explore._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             Explore._swiftTLAValueSymmetry
         }
@@ -3316,23 +3313,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("2f1e93ed4d1b5feaa28372736ee3d463d63119bdc6743841e449a86ca164e56d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "Explore",
-        outputs: ["admitted", "checkConstraint", "expand", "explored", "finished", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeStop", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"],
-        actions: ["start": .init(emits: ["initialStates"], calls: []), "arrive": .init(emits: ["finished", "probeStop", "skipped", "stateLimit"], calls: [.init(member: "arrival", action: "arrive"), .init(member: "arrival", action: "beginInitial"), .init(member: "exploration", action: "arrivalViolation"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability")]), "constraint": .init(emits: ["finished", "probeStop", "skipped", "stateLimit"], calls: [.init(member: "arrival", action: "constraint"), .init(member: "exploration", action: "arrivalViolation"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability")]), "identity": .init(emits: ["finished", "probeStop", "skipped", "stateLimit"], calls: [.init(member: "arrival", action: "identity"), .init(member: "exploration", action: "arrivalViolation"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability")]), "reviewMove": .init(emits: [], calls: [.init(member: "arrival", action: "reviewMove")]), "probed": .init(emits: ["finished", "probeStop", "skipped", "stateLimit"], calls: [.init(member: "arrival", action: "probed"), .init(member: "exploration", action: "arrivalViolation"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability")]), "observedGoals": .init(emits: ["finished", "probeStop", "skipped", "stateLimit"], calls: [.init(member: "arrival", action: "observedGoal"), .init(member: "exploration", action: "arrivalViolation"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability")]), "safety": .init(emits: ["finished", "found", "probeStop", "skipped", "stateLimit"], calls: [.init(member: "arrival", action: "safety"), .init(member: "exploration", action: "arrivalViolation"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability")]), "checkedStop": .init(emits: ["finished", "probeStop"], calls: [.init(member: "exploration", action: "noStop"), .init(member: "exploration", action: "successorViolation")]), "evaluationFailed": .init(emits: ["finished"], calls: [.init(member: "exploration", action: "evaluationFailed")]), "initialsDone": .init(emits: ["expand", "explored", "finished", "noInitialStates", "stateLimit"], calls: [.init(member: "exploration", action: "exhaust"), .init(member: "exploration", action: "finishAdmission"), .init(member: "exploration", action: "noInitialStates"), .init(member: "exploration", action: "startLayer"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "takeSource")]), "expanded": .init(emits: ["expand", "explored", "finished", "stateLimit"], calls: [.init(member: "exploration", action: "exhaust"), .init(member: "exploration", action: "finishSource"), .init(member: "exploration", action: "startLayer"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorViolation"), .init(member: "exploration", action: "takeSource")])],
-        handlers: [.init(member: "arrival", method: "reviewed", arms: [.init(cases: nil, reach: .init(emits: ["admitted", "checkConstraint", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retained", "skipped", "temporal"], calls: [.init(member: "exploration", action: "admitInitial"), .init(member: "exploration", action: "discoverSuccessor"), .init(member: "exploration", action: "initialOverBudget")]), file: "", line: 0)])],
-        members: ["arrival": {
-                    ArrivalReview._swiftTLAOutputGraph
-                }, "exploration": {
-                    ExplorationControl._swiftTLAOutputGraph
-                }]
-        )
+        return ("379af20ae014d4099523f71ccf19e031059da8cccec62c467349785825f542bc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

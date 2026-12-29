@@ -3354,9 +3354,6 @@ struct Checker {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            Checker._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             Checker._swiftTLAValueSymmetry
         }
@@ -4161,25 +4158,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("8f4e23cde86c821ec173f3f1535148ca54ee23ead15373a023467031686909d0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "Checker",
-        outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "fairness", "finding", "findings", "finished", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeStop", "probeTemporal", "reachability", "retained", "skipped", "stopped", "temporal", "temporalClaim", "temporalVerdict", "topology", "verdict"],
-        actions: ["scopes": .init(emits: [], calls: []), "start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity"), .init(member: "explore", action: "reviewMove")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedBoundary": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "evaluationFailed": .init(emits: [], calls: [.init(member: "explore", action: "evaluationFailed")]), "checkedStop": .init(emits: [], calls: [.init(member: "explore", action: "checkedStop")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "checkedPrefix": .init(emits: ["finished", "noInitialStates", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "replay", action: "replay")]), "judged": .init(emits: ["finished", "noInitialStates", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "replay", action: "replay")]), "sealed": .init(emits: ["fairness", "findings", "temporalClaim", "verdict"], calls: [.init(member: "paths", action: "find")])],
-        handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "", line: 0), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "", line: 0), .init(cases: ["probeStop"], reach: .init(emits: ["probeStop"], calls: []), file: "", line: 0), .init(cases: ["finished"], reach: .init(emits: ["finished"], calls: []), file: "", line: 0), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "", line: 0), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "", line: 0), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "", line: 0), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "", line: 0), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "", line: 0), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "", line: 0), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "", line: 0), .init(cases: ["explored", "stateLimit"], reach: .init(emits: ["topology"], calls: []), file: "", line: 0), .init(cases: ["noInitialStates"], reach: .init(emits: ["finished", "noInitialStates", "temporalClaim"], calls: []), file: "", line: 0)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0), .init(cases: ["reached"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["checkerBug", "confirm"], calls: [.init(member: "replay", action: "retire")]), file: "", line: 0), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "", line: 0), .init(cases: ["confirmed"], reach: .init(emits: ["fairness", "finding", "finished", "noInitialStates", "stopped", "temporalClaim", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find")]), file: "", line: 0)])],
-        members: ["explore": {
-                    Explore._swiftTLAOutputGraph
-                }, "paths": {
-                    PathSearch._swiftTLAOutputGraph
-                }, "replay": {
-                    Replay._swiftTLAOutputGraph
-                }]
-        )
+        return ("9c5d8013447b87cd20378f84301318d45cf8f8569b5411e0e6217324bbd0712b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     @_documentation(visibility: internal)

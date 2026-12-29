@@ -1180,18 +1180,6 @@ struct GroupJudge {
         return ("6f1488501c358467ceeacd6bb5d09379906e63d4ae2d8f4816d728d2f920759e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "GroupJudge",
-        outputs: ["fair", "retry", "unfair"],
-        actions: ["load": .init(emits: [], calls: []), "judge": .init(emits: ["fair", "retry", "unfair"], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("GroupJudge.swift:GroupJudge:6e8fc1e8d41dde71")

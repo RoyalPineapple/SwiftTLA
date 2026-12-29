@@ -1867,9 +1867,6 @@ struct LassoSearch {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            LassoSearch._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             LassoSearch._swiftTLAValueSymmetry
         }
@@ -2486,23 +2483,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("663550ea58236e5c9eba46f8d78e50426bcc5bdb827d12e4efb7e4affa73b551", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "LassoSearch",
-        outputs: ["answer"],
-        actions: ["find": .init(emits: [], calls: [.init(member: "paths", action: "nearest")]), "reuse": .init(emits: [], calls: [.init(member: "paths", action: "reuse")])],
-        handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "", line: 0)])],
-        members: ["cycles": {
-                    FairCycleSearch._swiftTLAOutputGraph
-                }, "paths": {
-                    PathSearch._swiftTLAOutputGraph
-                }]
-        )
+        return ("1528c40164e925f3c31b862269f296be05c8e3e1968135a233638254328509aa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

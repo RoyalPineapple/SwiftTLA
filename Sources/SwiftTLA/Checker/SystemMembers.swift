@@ -325,8 +325,6 @@ public protocol SystemSpecification: Sendable {
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }
-    /// What the model's actions and `@Outputs` methods say and call: the model's `_swiftTLAOutputGraph`.
-    static var ownedOutputGraph: OwnedOutputGraph { get }
     /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the values of the model with
     /// its members. Nil when the plugin did not run.
     static var _valueSymmetry: ValueSymmetryRecord? { get }
@@ -694,9 +692,6 @@ public enum SystemMachineError: Error, Equatable, Sendable {
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
     case requestInsideWiredMember
-    /// The `@Owned` members' outputs and the `@Outputs` methods that take them answer each other without end: a step
-    /// would never finish. Found from the author's code before the model is checked or run; the text names the loop.
-    case ownedOutputsWithoutEnd(String)
     /// The dictionary member named first holds copies in a way that is not built yet: the second names it.
     case copiesNotBuilt(String, String)
     /// `#check` bounds a name that is no dictionary member of the model; the second lists those there are.

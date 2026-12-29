@@ -2090,18 +2090,6 @@ package struct DependencyOrder {
         return ("eb8164841d8398ee78bf011b4b8d257f15f11b0ee34d923157067c25ac589e13", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "DependencyOrder",
-        outputs: [],
-        actions: [:],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:b3fbac85248c91eb")

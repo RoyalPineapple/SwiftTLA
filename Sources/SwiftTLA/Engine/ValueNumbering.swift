@@ -2613,18 +2613,6 @@ package struct ValueNumbering {
         return ("ca9330a7266ee9ed941949d195915e4317fc9f61e5c7c7472f4bb5e9dc464cea", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ValueNumbering",
-        outputs: [],
-        actions: [:],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:457eae2104a82082")

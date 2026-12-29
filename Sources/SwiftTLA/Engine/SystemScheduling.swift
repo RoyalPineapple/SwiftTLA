@@ -3282,18 +3282,6 @@ struct SystemScheduling {
         return ("7df7ab62b427da09db47cb2d94487714cb82d79f5e793fdbbc1d90a1a67df731", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "SystemScheduling",
-        outputs: [],
-        actions: ["input": .init(emits: [], calls: []), "accept": .init(emits: [], calls: []), "refuse": .init(emits: [], calls: []), "routeReturn": .init(emits: [], calls: []), "answer": .init(emits: [], calls: []), "enable": .init(emits: [], calls: []), "disable": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("SystemScheduling.swift:SystemScheduling:d27bf828540f55f7")

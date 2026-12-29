@@ -27,9 +27,6 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.3")
     ],
     targets: [
-        // The rule that refuses owned members whose outputs answer each other without end. Imports nothing, so the
-        // checker and the gate hold the same one.
-        .target(name: "SwiftTLAOutputGraph", path: "Sources/OutputGraph", swiftSettings: settings),
         // The native runtime and both exports share the spelling of formal strings.
         .target(name: "SwiftTLAFormalStrings", path: "Sources/FormalStrings", swiftSettings: settings),
         // A 64-bit Swift Int takes four signed/unsigned limbs in TLC.
@@ -39,7 +36,7 @@ let package = Package(
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], path: "Sources/IntegerEncoding", swiftSettings: settings),
         .target(name: "SwiftTLA", dependencies: [
-            "SwiftTLAOutputGraph", "SwiftTLAFormalStrings", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            "SwiftTLAFormalStrings", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], swiftSettings: settings),
@@ -73,7 +70,7 @@ let package = Package(
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLAStandardLibraries",
-            "SwiftTLACheckedModel", "SwiftTLAOutputGraph", "SwiftTLAFormalStrings",
+            "SwiftTLACheckedModel", "SwiftTLAFormalStrings",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -129,7 +126,6 @@ let package = Package(
             "SwiftTLACompilerSupport",
             "SwiftTLACheckedModel",
             "SwiftTLAGateCore",
-            "SwiftTLAOutputGraph",
             "SwiftTLAStandardLibraries",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

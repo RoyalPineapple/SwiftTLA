@@ -1730,18 +1730,6 @@ package struct FiniteDomainOperations {
         return ("2af52e1bcb9c9aee5cb283b301068709f109fd2313babe4a6c18a0b43d7eff64", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "FiniteDomainOperations",
-        outputs: [],
-        actions: ["begin": .init(emits: [], calls: []), "enumerate": .init(emits: [], calls: []), "finishEnumeration": .init(emits: [], calls: []), "draw": .init(emits: [], calls: []), "finishSample": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations.swift:FiniteDomainOperations:f40c18b0bf3c9bca")

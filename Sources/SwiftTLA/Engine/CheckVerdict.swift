@@ -2185,18 +2185,6 @@ package struct CheckVerdict {
         return ("84b37914699a6d0e331fb852f89d797c75005bb55a33caee6fc6b0eb5a975821", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "CheckVerdict",
-        outputs: [],
-        actions: ["record": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CheckVerdict.swift:CheckVerdict:cfa5001b8a352521")

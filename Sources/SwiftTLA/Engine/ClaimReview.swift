@@ -1057,9 +1057,6 @@ struct ClaimReview {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            ClaimReview._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             ClaimReview._swiftTLAValueSymmetry
         }
@@ -1460,21 +1457,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e41be018494da9a1597161b0535215e937d9e3a4f81ba731194c24693ac4f7e1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ClaimReview",
-        outputs: ["goal", "invariants", "keepGoing", "reachability", "temporal", "violation"],
-        actions: ["begin": .init(emits: [], calls: [.init(member: "inspection", action: "begin")]), "observedGoal": .init(emits: [], calls: [.init(member: "inspection", action: "goal")]), "safety": .init(emits: [], calls: [.init(member: "inspection", action: "safety")]), "probed": .init(emits: [], calls: [.init(member: "inspection", action: "probed")])],
-        handlers: [.init(member: "inspection", method: "inspected", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["complete"], reach: .init(emits: ["goal", "keepGoing", "violation"], calls: []), file: "", line: 0)])],
-        members: ["inspection": {
-                    ClaimInspection._swiftTLAOutputGraph
-                }]
-        )
+        return ("b29eb47271b8d59d700bfab3a6cfc579a5253c7ba58f7f57775d0f14e5221322", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

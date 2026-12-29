@@ -1144,9 +1144,6 @@ struct RetainedClaims {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = []
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            RetainedClaims._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             RetainedClaims._swiftTLAValueSymmetry
         }
@@ -1525,21 +1522,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("056cb95a36735c61810b3b70528d49ac4b2213fbe78d734435cd7964fc4429b4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "RetainedClaims",
-        outputs: ["behavior", "condition", "finished", "transition"],
-        actions: ["answerTransition": .init(emits: [], calls: [.init(member: "review", action: "answerTransition")]), "answerCondition": .init(emits: [], calls: [.init(member: "review", action: "answerFairness")]), "answerBehavior": .init(emits: [], calls: [.init(member: "review", action: "answerFairBehavior")])],
-        handlers: [],
-        members: ["review": {
-                    ProjectionReview._swiftTLAOutputGraph
-                }]
-        )
+        return ("4c95b66a3e618a4bec1a23931ed6fb82869c6657881673c96e0dfc8f51e01cb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

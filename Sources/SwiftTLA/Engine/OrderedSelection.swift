@@ -1108,18 +1108,6 @@ package struct OrderedSelection {
         return ("ee7df9470284b768dc8563c8dcd6ffe867b2105e4c21b37f4d751f6d94d3600c", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "OrderedSelection",
-        outputs: [],
-        actions: ["scan": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("OrderedSelection.swift:OrderedSelection:70864e2844912178")

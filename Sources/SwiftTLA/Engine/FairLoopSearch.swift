@@ -1231,9 +1231,6 @@ struct FairLoopSearch {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            FairLoopSearch._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             FairLoopSearch._swiftTLAValueSymmetry
         }
@@ -1682,23 +1679,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("20ec5495e4ebd7c5585401670e6c310598da46ff7971d28c9273150b0631dd8b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "FairLoopSearch",
-        outputs: ["found"],
-        actions: ["search": .init(emits: [], calls: [.init(member: "judge", action: "load"), .init(member: "splitter", action: "split")])],
-        handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "", line: 0)])],
-        members: ["judge": {
-                    GroupJudge._swiftTLAOutputGraph
-                }, "splitter": {
-                    TarjanSplitter._swiftTLAOutputGraph
-                }]
-        )
+        return ("f5b4241a6d3412142193e780a50c57427d0f7b907af8736b88ce28a510e00c12", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

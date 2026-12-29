@@ -1883,9 +1883,6 @@ struct ArrivalReview {
                 },
                 dropping: [])
         ]
-        public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
-            ArrivalReview._swiftTLAOutputGraph
-        }
         public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
             ArrivalReview._swiftTLAValueSymmetry
         }
@@ -2377,21 +2374,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("e1f491565e03d3eea796ba1d0534b07ed5e13315981b3426cd8234ea47a2eb66", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ArrivalReview",
-        outputs: ["admit", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retain", "skip", "temporal", "violation"],
-        actions: ["beginInitial": .init(emits: ["checkConstraint"], calls: []), "arrive": .init(emits: ["admit", "checkConstraint", "goal", "lookUpIdentity", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "constraint": .init(emits: ["lookUpIdentity"], calls: [.init(member: "review", action: "begin")]), "identity": .init(emits: ["admit", "checkConstraint", "goal", "probeTemporal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "reviewMove": .init(emits: ["invariants"], calls: []), "probed": .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "probed")]), "observedGoal": .init(emits: [], calls: [.init(member: "review", action: "observedGoal")]), "safety": .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "safety")])],
-        handlers: [.init(member: "review", method: "reviewed", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "", line: 0), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "", line: 0), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "", line: 0), .init(cases: ["violation"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "", line: 0), .init(cases: ["goal"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "", line: 0), .init(cases: ["keepGoing"], reach: .init(emits: ["admit", "goal", "lookUpIdentity", "retain", "skip", "violation"], calls: []), file: "", line: 0)])],
-        members: ["review": {
-                    ClaimReview._swiftTLAOutputGraph
-                }]
-        )
+        return ("b16925470026f67750334f334e2c655ed1dcf1fab7c192ae63930ac79ec43ace", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

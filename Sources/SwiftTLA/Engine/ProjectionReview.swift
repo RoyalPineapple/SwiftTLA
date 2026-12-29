@@ -2621,18 +2621,6 @@ package struct ProjectionReview {
         return ("ddeb072420fc6e195ab23890bc1be410ff1591caa18095294ee38b593071cc71", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ProjectionReview",
-        outputs: [],
-        actions: ["scanInitial": .init(emits: [], calls: []), "scanEdge": .init(emits: [], calls: []), "answerTransition": .init(emits: [], calls: []), "answerFairness": .init(emits: [], calls: []), "answerFairBehavior": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ProjectionReview.swift:ProjectionReview:a7610e2d082b991e")

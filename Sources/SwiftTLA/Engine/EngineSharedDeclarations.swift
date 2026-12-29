@@ -215,6 +215,17 @@ extension LassoSearch {
     }
 }
 
+extension LeasePool {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`reserve`: return true
+        case .`retire`: return true
+        case .`close`: return true
+        case .`consume`: return true
+        }
+    }
+}
+
 extension LinkedPartition {
     static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
         switch input {

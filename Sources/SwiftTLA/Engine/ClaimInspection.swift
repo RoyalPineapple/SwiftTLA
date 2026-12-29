@@ -1621,18 +1621,6 @@ struct ClaimInspection {
         return ("58d048df2093870198ebcef1891a92e58ead5002da659fb02112b062cd50ffec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ClaimInspection",
-        outputs: ["complete", "invariants", "reachability", "temporal"],
-        actions: ["begin": .init(emits: ["reachability"], calls: []), "goal": .init(emits: ["invariants"], calls: []), "safety": .init(emits: ["complete", "temporal"], calls: []), "probed": .init(emits: ["complete"], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimInspection.swift:ClaimInspection:cf43e93764ba99f0")

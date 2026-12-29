@@ -3,7 +3,6 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
 import SwiftTLACompilerStack
-import SwiftTLAOutputGraph
 
 /// Checks all model declarations in a target before export.
 ///
@@ -38,7 +37,6 @@ public enum Gate {
             package let receivers: [Record]
             /// Canonical Swift names for the type equalities on a payload-only template.
             package let payloads: [String]
-            package let outputGraph: OwnedOutputGraph
             package let stored: [[StoredFamily]]
             package let owner: DeclarationResult
         }
@@ -579,7 +577,7 @@ public enum Gate {
                             settingPaths: result.member.settingPaths, alias: record,
                             template: Record(holder, file: origin, enclosing: []),
                             module: module, parameters: header.modelParameters + header.valueParameters,
-                            receivers: receivers, payloads: payloads, outputGraph: result.member.outputGraph,
+                            receivers: receivers, payloads: payloads,
                             stored: header.modelParameters.map { reader.receiverValues[$0] ?? [] },
                             owner: reader.declarationResult(header: header, result: result,
                                 receivers: template.receivers)))

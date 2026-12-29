@@ -2,41 +2,38 @@
 /// method inside the step that makes it, so owned members whose outputs answer each other without end never finish a
 /// step. The graph finds them output by output: a request and its answer end, and are not refused.
 ///
-/// This is the one owner of that rule. `@TLAModel` writes each model's graph as `_swiftTLAOutputGraph`, and the
-/// checker refuses a loop before a model is checked or run; the gate (`SwiftTLAGateCore`) builds the same graph from
-/// the whole module, so the build plugin refuses the loop at build time, at the line of the `@Outputs` case.
-/// Imports nothing, so the runtime and the gate can both hold it.
-public struct OwnedOutputGraph: Sendable {
+/// The gate builds each child before its owner, so handlers can follow the checked child actions directly.
+struct OwnedOutputGraph: Sendable {
     /// A call to an action of an `@Owned` member.
-    public struct Call: Sendable {
-        public let member: String
-        public let action: String
+    struct Call: Sendable {
+        let member: String
+        let action: String
 
-        public init(member: String, action: String) {
+        init(member: String, action: String) {
             self.member = member
             self.action = action
         }
     }
 
     /// The outputs a method says and the owned members' actions it calls, also through the model's own methods.
-    public struct Reach: Sendable {
-        public let emits: [String]
-        public let calls: [Call]
+    struct Reach: Sendable {
+        let emits: [String]
+        let calls: [Call]
 
-        public init(emits: [String], calls: [Call]) {
+        init(emits: [String], calls: [Call]) {
             self.emits = emits
             self.calls = calls
         }
     }
 
     /// One case of an `@Outputs` method: the outputs it names (nil for `default:`), and where it is written.
-    public struct Arm: Sendable {
-        public let cases: [String]?
-        public let reach: Reach
-        public let file: String
-        public let line: Int
+    struct Arm: Sendable {
+        let cases: [String]?
+        let reach: Reach
+        let file: String
+        let line: Int
 
-        public init(cases: [String]?, reach: Reach, file: String, line: Int) {
+        init(cases: [String]?, reach: Reach, file: String, line: Int) {
             self.cases = cases
             self.reach = reach
             self.file = file
@@ -45,12 +42,12 @@ public struct OwnedOutputGraph: Sendable {
     }
 
     /// The `@Outputs` method of an owned member.
-    public struct Handler: Sendable {
-        public let member: String
-        public let method: String
-        public let arms: [Arm]
+    struct Handler: Sendable {
+        let member: String
+        let method: String
+        let arms: [Arm]
 
-        public init(member: String, method: String, arms: [Arm]) {
+        init(member: String, method: String, arms: [Arm]) {
             self.member = member
             self.method = method
             self.arms = arms
@@ -61,16 +58,16 @@ public struct OwnedOutputGraph: Sendable {
         }
     }
 
-    public let model: String
+    let model: String
     /// Every output the model says anywhere.
-    public let outputs: [String]
-    public let actions: [String: Reach]
-    public let handlers: [Handler]
+    let outputs: [String]
+    let actions: [String: Reach]
+    let handlers: [Handler]
     /// The graphs of the owned members, by property.
-    public let members: [String: @Sendable () -> OwnedOutputGraph]
+    let members: [String: OwnedOutputGraph]
 
-    public init(model: String, outputs: [String], actions: [String: Reach], handlers: [Handler],
-                members: [String: @Sendable () -> OwnedOutputGraph]) {
+    init(model: String, outputs: [String], actions: [String: Reach], handlers: [Handler],
+         members: [String: OwnedOutputGraph]) {
         self.model = model
         self.outputs = outputs
         self.actions = actions
@@ -90,22 +87,21 @@ public struct OwnedOutputGraph: Sendable {
 
     /// Owned members whose outputs answer each other without end: each output, the `@Outputs` case that takes it,
     /// and the call that says the next one, in the author's words.
-    public struct Loop: Error, Sendable, CustomStringConvertible {
+    struct Loop: Error, Sendable, CustomStringConvertible {
         /// The model whose `@Outputs` methods close the loop.
-        public let model: String
+        let model: String
         /// Where the loop is first taken: the `@Outputs` case of `model` that takes its first output.
-        public let file: String
-        public let line: Int
-        public let message: String
+        let file: String
+        let line: Int
+        let message: String
 
-        public var description: String { message }
+        var description: String { message }
     }
 
-    /// Refuses owned members whose outputs answer each other without end, here or inside an owned member.
-    public func refuseLoops() throws(Loop) {
-        for (_, member) in members.sorted(by: { $0.key < $1.key }) { try member().refuseLoops() }
+    /// A member is available here only after its own handlers have been checked.
+    func refuseLoops() throws(Loop) {
         for handler in handlers {
-            guard let graph = members[handler.member]?() else { continue }
+            guard let graph = members[handler.member] else { continue }
             for output in graph.outputs {
                 guard let arm = handler.arm(for: output) else { continue }
                 var path = [Visit(member: handler.member, output: output, arm: arm, call: nil)]
@@ -115,7 +111,7 @@ public struct OwnedOutputGraph: Sendable {
     }
 
     /// The outputs `action` may say, with every owned member's output it causes taken by the model's methods.
-    public func outputs(of action: String) throws(Loop) -> Set<String> {
+    func outputs(of action: String) throws(Loop) -> Set<String> {
         var path: [Visit] = []
         return try outputs(of: actions[action] ?? Reach(emits: [], calls: []), path: &path)
     }
@@ -123,7 +119,7 @@ public struct OwnedOutputGraph: Sendable {
     private func outputs(of reach: Reach, path: inout [Visit]) throws(Loop) -> Set<String> {
         var said = Set(reach.emits)
         for call in reach.calls {
-            guard let graph = members[call.member]?(),
+            guard let graph = members[call.member],
                   let handler = handlers.first(where: { $0.member == call.member }) else { continue }
             for output in try graph.outputs(of: call.action).sorted() {
                 guard let arm = handler.arm(for: output) else { continue }

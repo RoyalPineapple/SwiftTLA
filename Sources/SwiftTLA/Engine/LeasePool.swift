@@ -1493,18 +1493,6 @@ public struct LeasePool {
         return ("ce4782a2935ecf64c392b24e88f9a07d379ba2e692896b2a1fb69f00bef20368", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "LeasePool",
-        outputs: [],
-        actions: ["reserve": .init(emits: [], calls: []), "retire": .init(emits: [], calls: []), "close": .init(emits: [], calls: []), "consume": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LeasePool.swift:LeasePool:194820837696c464")

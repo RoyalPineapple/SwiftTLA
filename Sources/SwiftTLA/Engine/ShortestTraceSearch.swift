@@ -2622,18 +2622,6 @@ package struct ShortestTraceSearch {
         return ("05cfcf4fb9f0ab872867eae5120441ba325edff64bd658f5d62a64fb4b5680b4", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ShortestTraceSearch",
-        outputs: [],
-        actions: [:],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189")

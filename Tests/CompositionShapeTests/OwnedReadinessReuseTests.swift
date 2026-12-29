@@ -278,9 +278,6 @@ private enum Polling: SystemSpecification {
     static var wires: [SystemWire<Self>] { [] }
     static func _sends(_: Int) -> LinkSlots { .none }
     static var handlers: [SystemHandler<Self>] { [] }
-    static var ownedOutputGraph: OwnedOutputGraph {
-        .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])
-    }
     static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var _assumptions: [SystemAssumption<Model>] { [] }
     static var _stateConstraints: [SystemStateConstraint<Model>] {

@@ -212,7 +212,7 @@ extension ModelExpansion {
             }
             steps += holderInputs(in: model, header: header)
             steps += try SwiftBackend.templateValueStep(in: model, header: header)
-            return storage + accessors + steps + outputGraph(of: model, header: header, system: system, judged: false, in: context)
+            return storage + accessors + steps + checkingMembers(of: model, header: header, judged: false, in: context)
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
             separateSurface: separateSurface, in: context)
@@ -223,7 +223,7 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil,
+        return members + checkingMembers(of: model, header: header, judged: checked?.model != nil,
                                      in: context)
     }
 
@@ -328,8 +328,6 @@ extension ModelExpansion {
             """
     }
 
-    /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
-    /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
     /// The very same declaration and lexical context as the gate's target-level record.
     private static func operationDemand(
         of model: StructDeclSyntax, in context: some MacroExpansionContext
@@ -347,31 +345,20 @@ extension ModelExpansion {
         return (module, Gate.Record(model, file: file, enclosing: enclosing))
     }
 
-    private static func outputGraph(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool,
-        in context: some MacroExpansionContext
+    private static func checkingMembers(
+        of model: StructDeclSyntax, header: Gate.ModelHeader, judged: Bool, in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
-        let line = { (site: Syntax) -> (file: String, line: Int)? in
-            guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
-                  let file = location.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                  let line = location.line.as(IntegerLiteralExprSyntax.self).flatMap({ Int($0.literal.text) })
-            else { return nil }
-            return (file, line)
-        }
-        let graph: [DeclSyntax] = header.parameters.isTemplate ? [] : [
-            DeclSyntax(stringLiteral: OwnedOutputGraphSyntax.declaration(of: model, header: header, system: system, line: line))
-        ]
-        // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
-        let file = line(Syntax(model))?.file ?? ""
-        let key = "_record_" + (file.split(separator: "/").first.map(String.init) ?? "")
-        let identity = operationDemand(of: model, in: context)?.record ?? Gate.Record(model, file: file, enclosing: [])
+        let binding = operationDemand(of: model, in: context)
+        let module = binding?.module ?? ""
+        let identity = binding?.record ?? Gate.Record(model, file: "", enclosing: [])
+        let key = "_record_" + module
         let record: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
                 SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
             }
             """
-        let symmetryKey = "_symmetry_" + (file.split(separator: "/").first.map(String.init) ?? "")
+        let symmetryKey = "_symmetry_" + module
         let symmetry: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
@@ -389,8 +376,7 @@ extension ModelExpansion {
         // among them) are the plugin's to apply: the plugin's record declares `_judged_<module>_<model>` for each model
         // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
         // generated from the engine models' target, which does.
-        let module = file.split(separator: "/").first.map(String.init) ?? ""
-        guard !judged, module != "SwiftTLA" else { return graph + [record, symmetry, witness] }
+        guard !judged, module != "SwiftTLA" else { return [record, symmetry, witness] }
         let required = header.parameters.isTemplate
             ? Gate.Record.templateName(module: module, model: identity.name)
             : Gate.Record.judgedName(module: module, model: identity.name)
@@ -400,7 +386,7 @@ extension ModelExpansion {
                 SwiftTLAGateRecord.\(raw: required)
             }
             """
-        return graph + [record, symmetry, witness, judgement]
+        return [record, symmetry, witness, judgement]
     }
 
     private static func emitMembers(

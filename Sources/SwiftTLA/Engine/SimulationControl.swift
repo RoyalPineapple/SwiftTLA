@@ -3210,18 +3210,6 @@ struct SimulationControl {
         return ("2161ac3fd7603bc7cf14ae14bac068016e84ad42b332a99df8e14c5502ab6bb3", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "SimulationControl",
-        outputs: [],
-        actions: ["admitInitial": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialFailure": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startTrace": .init(emits: [], calls: []), "inspectAction": .init(emits: [], calls: []), "step": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "deadlock": .init(emits: [], calls: []), "deadEnd": .init(emits: [], calls: []), "reachMaximumDepth": .init(emits: [], calls: []), "walkFailure": .init(emits: [], calls: []), "finishInconclusive": .init(emits: [], calls: []), "temporalViolation": .init(emits: [], calls: []), "finishFailure": .init(emits: [], calls: []), "reportFailure": .init(emits: [], calls: []), "continueRun": .init(emits: [], calls: []), "returnResult": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("SimulationControl.swift:SimulationControl:1c7286d3534a6d04")

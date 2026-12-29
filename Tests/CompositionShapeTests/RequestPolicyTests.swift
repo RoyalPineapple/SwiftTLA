@@ -141,15 +141,11 @@ struct RequestPolicyTests {
             var offered: [Character] = []
             try machine.visitOwned(receiver, selected: nil, quiet: mode.waits) { event in
                 guard case .step(let step) = event else { return true }
+                #expect(step.action != .record(item: 5), "An external offer escaped the domain")
                 let move: Character
-                switch step.action {
-                case .take: move = "T"
-                case ._inside_search(.finish): move = "S"
-                case .record(item: 5):
-                    Issue.record("An external offer escaped the domain")
-                    return true
-                default: return true
-                }
+                if step.action == .take { move = "T" }
+                else if step.action == ._inside_search(.finish) { move = "S" }
+                else { return true }
                 offered.append(move)
                 let post = try step.successor._systemModelForStep()
                 let path = prefix + String(move)

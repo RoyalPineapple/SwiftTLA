@@ -2958,18 +2958,6 @@ struct PathSearch {
         return ("25de6283e53115778e3ca4bf4e6a56e0f008afd2dcdeed92fed5e9ce8c430122", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "PathSearch",
-        outputs: ["path", "reached", "unreachable"],
-        actions: ["find": .init(emits: [], calls: []), "reach": .init(emits: [], calls: []), "nearest": .init(emits: [], calls: []), "reuse": .init(emits: [], calls: []), "prefix": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:74925255f4dff3e0")

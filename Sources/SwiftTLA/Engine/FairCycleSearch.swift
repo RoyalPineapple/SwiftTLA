@@ -3293,18 +3293,6 @@ struct FairCycleSearch {
         return ("90248f6e8e2fce3d9f6952e676b6c18f980763632c2ed0fd81b9beec34c73f30", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "FairCycleSearch",
-        outputs: ["answer"],
-        actions: ["find": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:b10020434d19ab82")

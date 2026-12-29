@@ -1472,18 +1472,6 @@ struct Scheduler {
         return ("734e703468f37265707f55eb6fea0ceccd89b92050cc5e6806b07ea7f5a56ad0", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "Scheduler",
-        outputs: [],
-        actions: ["join": .init(emits: [], calls: []), "leave": .init(emits: [], calls: []), "offer": .init(emits: [], calls: []), "withdraw": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("Scheduler.swift:Scheduler:241641d1a67fa1de")

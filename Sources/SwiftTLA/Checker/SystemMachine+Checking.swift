@@ -31,7 +31,6 @@ extension SystemMachine {
     /// copies `cooks` held by the member `kitchen`. Every dictionary member at any depth needs one. Copies of one model
     /// share one pool of ids, so their bounds must be equal.
     public static func initialMachines(configuration: Spec.Configuration, copies bounds: [String: Int]) throws -> [Self] {
-        try refuseOwnedOutputLoops()
         var pools = MemberIDPools()
         let roles = _systemCopyRoles
         for (path, count) in bounds.sorted(by: { $0.key < $1.key }) {
@@ -59,12 +58,7 @@ extension SystemMachine {
         configuration: Spec.Configuration, checking: inout _FixedConfiguration?
     ) throws -> [Self] {
         guard let parent = SystemLinkReference.enclosing else { throw SystemMachineError.memberMismatch }
-        try refuseOwnedOutputLoops()
         return try starts(configuration: configuration, pools: parent.pools, checking: &checking)
-    }
-
-    private static func refuseOwnedOutputLoops() throws {
-        do { try Spec.ownedOutputGraph.refuseLoops() } catch { throw SystemMachineError.ownedOutputsWithoutEnd(error.message) }
     }
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
@@ -112,7 +106,6 @@ extension SystemMachine {
     /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
     public static func makeMachine(configuration: Spec.Configuration,
                                    using generator: inout some RandomNumberGenerator) throws -> Self {
-        try refuseOwnedOutputLoops()
         var checking: _FixedConfiguration?
         return try _randomNativeOutcome(starts(configuration: configuration, pools: MemberIDPools(), checking: &checking),
                                         missing: .noInitialState, using: &generator)

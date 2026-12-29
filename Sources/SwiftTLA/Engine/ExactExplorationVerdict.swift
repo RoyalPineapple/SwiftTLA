@@ -1326,18 +1326,6 @@ package struct ExactExplorationVerdict {
         return ("3084ad9dafc40042e4f08448c4b83a93ee42e1e9c29fdd5082b42ca8c9a33f2d", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ExactExplorationVerdict",
-        outputs: [],
-        actions: ["assess": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ExactExplorationVerdict.swift:ExactExplorationVerdict:f203f25be8a8bdee")

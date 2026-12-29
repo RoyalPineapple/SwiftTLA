@@ -1992,18 +1992,6 @@ package struct InitializationCertificate {
         return ("b08b8fb8e80f46b833759aed754e4a37cc99fd79c46b376f2ed574d4ffd559ec", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "InitializationCertificate",
-        outputs: [],
-        actions: [:],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate.swift:InitializationCertificate:9a752d5614aa76db")

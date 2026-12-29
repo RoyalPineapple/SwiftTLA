@@ -1491,18 +1491,6 @@ package struct ChoiceEnumeration {
         return ("db3c70ab3576eeb1c0da38644cf163cf328883a9363d5512e429857d6450456a", _build, [])
     }
 
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-        model: "ChoiceEnumeration",
-        outputs: [],
-        actions: ["ask": .init(emits: [], calls: []), "endRun": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
-        )
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ChoiceEnumeration.swift:ChoiceEnumeration:13179eeb8d17a58a")

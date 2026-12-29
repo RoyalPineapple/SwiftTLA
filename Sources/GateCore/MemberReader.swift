@@ -1,6 +1,5 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
-import SwiftTLAOutputGraph
 
 extension Gate.Result {
     /// Concrete receiver and source spelling of each fixed field, in checked

@@ -7,10 +7,14 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
-    @Test("A model with an owned member under a plugin's own model macro starts, with its output graph")
+    @Test("The plugin's own model macro binds the action to the owned counter")
     func pluginMacroModelWithMembers() throws {
-        #expect(LibraryHoldingModel._swiftTLAOutputGraph.members.keys.sorted() == ["counter"])
-        #expect(try LibraryHoldingModel.Machine.initialMachines().count == 1)
+        let starts = try LibraryHoldingModel.Machine.initialMachines()
+        try #require(starts.count == 1)
+        var machine = starts[0]
+        #expect(try machine._systemModel().counter.count == 0)
+        _ = try machine.send(.advance)
+        #expect(try machine._systemModel().counter.count == 1)
     }
 
     @Test("a linked authored function runs in the native step")

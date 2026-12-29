@@ -1,67 +1,4 @@
 import SwiftSyntax
-import SwiftTLAOutputGraph
-
-extension OutputGraphReader {
-    /// The client gate already resolved these roles. An open receiver has no
-    /// output graph until Swift binds the specialization that owns it.
-    static func declaration(_ graph: OwnedOutputGraph) -> String {
-        declaration(body: expression(graph))
-    }
-
-    private static func expression(_ graph: OwnedOutputGraph) -> String {
-        expression(model: graph.model, outputs: graph.outputs,
-            actions: graph.actions.sorted { $0.key < $1.key }.map { ($0.key, $0.value) },
-            handlers: graph.handlers, members: graph.members.mapValues { expression($0()) })
-    }
-
-    package static func declaration(
-        model: String, outputs: [String], actions: [(name: String, reach: OwnedOutputGraph.Reach)],
-        handlers: [OwnedOutputGraph.Handler], members: [String: String]
-    ) -> String {
-        declaration(body: expression(model: model, outputs: outputs, actions: actions, handlers: handlers, members: members))
-    }
-
-    private static func expression(
-        model: String, outputs: [String], actions operations: [(name: String, reach: OwnedOutputGraph.Reach)],
-        handlers consumers: [OwnedOutputGraph.Handler], members roles: [String: String]
-    ) -> String {
-        func text(_ names: [String]) -> String { names.map { String(reflecting: $0) }.joined(separator: ", ") }
-        func source(_ reach: OwnedOutputGraph.Reach) -> String {
-            let calls = reach.calls.map { ".init(member: \(String(reflecting: $0.member)), action: \(String(reflecting: $0.action)))" }
-            return ".init(emits: [\(text(reach.emits))], calls: [\(calls.joined(separator: ", "))])"
-        }
-        let actions = operations.map { "\(String(reflecting: $0.name)): \(source($0.reach))" }
-        let handlers = consumers.map { handler in
-            let arms = handler.arms.map { arm in
-                ".init(cases: \(arm.cases.map { "[\(text($0))]" } ?? "nil"), reach: \(source(arm.reach)), "
-                    + "file: \(String(reflecting: arm.file)), line: \(arm.line))"
-            }
-            return ".init(member: \(String(reflecting: handler.member)), method: \(String(reflecting: handler.method)), "
-                + "arms: [\(arms.joined(separator: ", "))])"
-        }
-        let members = roles.sorted { $0.key < $1.key }
-            .map { "\(String(reflecting: $0.key)): { \($0.value) }" }
-        return """
-            SwiftTLA.OwnedOutputGraph(
-                model: \(String(reflecting: model)),
-                outputs: [\(text(outputs))],
-                actions: [\(actions.isEmpty ? ":" : actions.joined(separator: ", "))],
-                handlers: [\(handlers.joined(separator: ", "))],
-                members: [\(members.isEmpty ? ":" : members.joined(separator: ", "))]
-            )
-            """
-    }
-
-    private static func declaration(body: String) -> String {
-        """
-        /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-        /// outputs answer each other without end.
-        static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-            \(body)
-        }
-        """
-    }
-}
 
 extension Gate.Result.Binding {
     /// Constrain the original nominal type. Extending an alias would move the
@@ -85,7 +22,6 @@ extension Gate.Result.Binding {
         return """
             \(needsAccess ? "@_spi(SwiftTLABinding) " : "")import \(module)
             extension \(module).\(template.name) where \(constraints) {
-                \(OutputGraphReader.declaration(outputGraph))
                 nonisolated static var _swiftTLAGateRecorded: Swift.Bool { _swiftTLABindingReceipt }
                 nonisolated static var _swiftTLABindingReceipt: Swift.Bool {
                     \(predicate)

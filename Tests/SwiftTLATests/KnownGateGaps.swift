@@ -13,7 +13,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_CompleteExplorationSafetyModel: Bool { true }
     static var _judged_SwiftTLATests_ConfiguredLibraryModel: Bool { true }
     static var _judged_SwiftTLATests_DescribedIntegerState: Bool { true }
-    static var _judged_SwiftTLATests_EchoingPair: Bool { true }
     static var _judged_SwiftTLATests_EnablednessAssertionModel: Bool { true }
     static var _judged_SwiftTLATests_GeneratedSwiftRecord: Bool { true }
     static var _judged_SwiftTLATests_Hub: Bool { true }

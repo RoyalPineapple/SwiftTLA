@@ -3,7 +3,6 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
 import SwiftTLAFormalStrings
-import SwiftTLAOutputGraph
 
 /// One `@TLAModel` struct to a checked model. A member that is refused is reported and left out;
 /// the model is returned only when nothing was refused.
@@ -1545,24 +1544,16 @@ struct ModelReader {
             do { try readTemporal(function, check) } catch { refusals.append(error) }
         }
 
-        // Owned members whose outputs answer each other without end, refused by the checker's own rule before any
-        // body is carried, at the `@Outputs` case where the loop starts.
+        // Resolve synchronous cycles at the responsible handler before carrying its body.
         let locations = SourceLocationConverter(fileName: file, tree: declaration.root)
         var sites: [Int: Syntax] = [:]
         let ownedHeld = holding.owned.values.filter { $0.queues == nil }
-        let reading = OutputGraphReader.read(
-            declaration, header: header, owned: Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.model.name.swift) })
-        ) { site in
+        let synchronousMembers = Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.outputGraph) })
+        let outputGraph = OutputGraphReader.read(declaration, header: header, members: synchronousMembers) { site in
             let line = locations.location(for: site.positionAfterSkippingLeadingTrivia).line
             sites[line] = site
             return (file, line)
         }
-        var memberGraphs: [String: @Sendable () -> OwnedOutputGraph] = [:]
-        for held in ownedHeld {
-            let graph = held.member.outputGraph
-            memberGraphs[held.name] = { graph }
-        }
-        let outputGraph = reading.graph(members: memberGraphs)
         do {
             try outputGraph.refuseLoops()
         } catch {
