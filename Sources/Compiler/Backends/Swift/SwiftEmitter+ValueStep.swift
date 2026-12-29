@@ -163,9 +163,9 @@ extension SwiftEmitter {
             if returnsValue(method.name) {
                 answers.append("""
                     case .\(name)(let _value):
-                        let operation = Self._LinkedOperation_\(method.name)
-                        guard requested == nil || requested == operation else { throw SwiftTLA.SystemMachineError.memberMismatch }
-                        return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
+                    let operation = Self._LinkedOperation_\(method.name)
+                    guard requested == nil || requested == operation else { throw SwiftTLA.SystemMachineError.memberMismatch }
+                    return recording ? try SwiftTLA._linkedResult(_value, operation: operation) : nil
                     """)
             }
         }
