@@ -1373,6 +1373,9 @@ extension ExactExplorationVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedCompos
 extension ExactExplorationVerdict: SwiftTLA.Model {
 }
 
+extension ExactExplorationVerdict: SwiftTLA.CheckableModel {
+}
+
 extension ExactExplorationVerdict: SwiftTLA._AuthoredStepAssertions {
 }
 

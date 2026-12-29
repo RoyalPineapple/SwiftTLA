@@ -1124,6 +1124,9 @@ extension OrderedSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension OrderedSelection: SwiftTLA.Model {
 }
 
+extension OrderedSelection: SwiftTLA.CheckableModel {
+}
+
 extension OrderedSelection: SwiftTLA._AuthoredStepAssertions {
 }
 

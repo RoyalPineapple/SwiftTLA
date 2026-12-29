@@ -2508,6 +2508,9 @@ extension LassoSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension LassoSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension LassoSearch: SwiftTLA.CheckableModel {
+}
+
 extension LassoSearch: SwiftTLA._AuthoredStepAssertions {
 }
 

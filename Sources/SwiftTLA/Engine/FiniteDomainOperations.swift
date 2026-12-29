@@ -1762,6 +1762,9 @@ extension FiniteDomainOperations: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposa
 extension FiniteDomainOperations: SwiftTLA.Model {
 }
 
+extension FiniteDomainOperations: SwiftTLA.CheckableModel {
+}
+
 extension FiniteDomainOperations: SwiftTLA._AuthoredStepAssertions {
 }
 

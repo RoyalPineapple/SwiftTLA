@@ -1661,6 +1661,9 @@ extension InsideRun: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension InsideRun: SwiftTLA.Model {
 }
 
+extension InsideRun: SwiftTLA.CheckableModel {
+}
+
 extension InsideRun: SwiftTLA._AuthoredStepAssertions {
 }
 

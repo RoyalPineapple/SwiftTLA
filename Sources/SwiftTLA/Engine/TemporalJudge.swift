@@ -3397,6 +3397,9 @@ extension TemporalJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension TemporalJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension TemporalJudge: SwiftTLA.CheckableModel {
+}
+
 extension TemporalJudge: SwiftTLA._AuthoredStepAssertions {
 }
 

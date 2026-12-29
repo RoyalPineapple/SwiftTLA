@@ -1648,6 +1648,9 @@ extension LiveExecution: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension LiveExecution: SwiftTLA.Model {
 }
 
+extension LiveExecution: SwiftTLA.CheckableModel {
+}
+
 extension LiveExecution: SwiftTLA._AuthoredStepAssertions {
 }
 

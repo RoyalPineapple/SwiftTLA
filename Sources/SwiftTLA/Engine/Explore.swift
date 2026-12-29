@@ -3331,6 +3331,9 @@ extension Explore: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension Explore: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension Explore: SwiftTLA.CheckableModel {
+}
+
 extension Explore: SwiftTLA._AuthoredStepAssertions {
 }
 

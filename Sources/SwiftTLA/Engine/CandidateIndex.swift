@@ -1788,6 +1788,9 @@ extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension CandidateIndex: SwiftTLA.Model {
 }
 
+extension CandidateIndex: SwiftTLA.CheckableModel {
+}
+
 extension CandidateIndex: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -2651,6 +2651,9 @@ extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
 extension ShortestTraceSearch: SwiftTLA.Model {
 }
 
+extension ShortestTraceSearch: SwiftTLA.CheckableModel {
+}
+
 extension ShortestTraceSearch: SwiftTLA._AuthoredStepAssertions {
 }
 

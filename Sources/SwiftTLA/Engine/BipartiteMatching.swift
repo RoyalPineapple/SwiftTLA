@@ -2193,6 +2193,9 @@ extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension BipartiteMatching: SwiftTLA.Model {
 }
 
+extension BipartiteMatching: SwiftTLA.CheckableModel {
+}
+
 extension BipartiteMatching: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -2355,6 +2355,9 @@ extension TarjanSplitter: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension TarjanSplitter: SwiftTLA.Model {
 }
 
+extension TarjanSplitter: SwiftTLA.CheckableModel {
+}
+
 extension TarjanSplitter: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -3470,6 +3470,9 @@ extension SystemScheduling: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension SystemScheduling: SwiftTLA.Model {
 }
 
+extension SystemScheduling: SwiftTLA.CheckableModel {
+}
+
 extension SystemScheduling: SwiftTLA._AuthoredStepAssertions {
 }
 

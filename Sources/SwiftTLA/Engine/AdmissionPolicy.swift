@@ -2030,6 +2030,9 @@ extension AdmissionPolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension AdmissionPolicy: SwiftTLA.Model {
 }
 
+extension AdmissionPolicy: SwiftTLA.CheckableModel {
+}
+
 extension AdmissionPolicy: SwiftTLA._AuthoredStepAssertions {
 }
 

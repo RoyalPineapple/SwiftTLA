@@ -1666,6 +1666,9 @@ extension ClaimInspection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ClaimInspection: SwiftTLA.Model {
 }
 
+extension ClaimInspection: SwiftTLA.CheckableModel {
+}
+
 extension ClaimInspection: SwiftTLA._AuthoredStepAssertions {
 }
 

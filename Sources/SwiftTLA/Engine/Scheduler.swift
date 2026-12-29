@@ -1496,6 +1496,9 @@ extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension Scheduler: SwiftTLA.Model {
 }
 
+extension Scheduler: SwiftTLA.CheckableModel {
+}
+
 extension Scheduler: SwiftTLA._AuthoredStepAssertions {
 }
 

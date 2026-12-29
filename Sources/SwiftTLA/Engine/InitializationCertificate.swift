@@ -2025,6 +2025,9 @@ extension InitializationCertificate: SwiftTLA._LinkedModel, SwiftTLA._LinkedComp
 extension InitializationCertificate: SwiftTLA.Model {
 }
 
+extension InitializationCertificate: SwiftTLA.CheckableModel {
+}
+
 extension InitializationCertificate: SwiftTLA._AuthoredStepAssertions {
 }
 

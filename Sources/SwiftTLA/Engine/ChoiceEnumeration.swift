@@ -1539,6 +1539,9 @@ extension ChoiceEnumeration: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ChoiceEnumeration: SwiftTLA.Model {
 }
 
+extension ChoiceEnumeration: SwiftTLA.CheckableModel {
+}
+
 extension ChoiceEnumeration: SwiftTLA._AuthoredStepAssertions {
 }
 

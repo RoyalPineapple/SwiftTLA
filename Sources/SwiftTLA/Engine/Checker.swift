@@ -4943,6 +4943,9 @@ extension Checker: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension Checker: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension Checker: SwiftTLA.CheckableModel {
+}
+
 extension Checker: SwiftTLA._AuthoredStepAssertions {
 }
 

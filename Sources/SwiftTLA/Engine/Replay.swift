@@ -1409,6 +1409,9 @@ extension Replay: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension Replay: SwiftTLA.Model {
 }
 
+extension Replay: SwiftTLA.CheckableModel {
+}
+
 extension Replay: SwiftTLA._AuthoredStepAssertions {
 }
 

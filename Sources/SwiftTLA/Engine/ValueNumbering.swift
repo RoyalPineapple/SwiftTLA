@@ -2686,6 +2686,9 @@ extension ValueNumbering: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ValueNumbering: SwiftTLA.Model {
 }
 
+extension ValueNumbering: SwiftTLA.CheckableModel {
+}
+
 extension ValueNumbering: SwiftTLA._AuthoredStepAssertions {
 }
 

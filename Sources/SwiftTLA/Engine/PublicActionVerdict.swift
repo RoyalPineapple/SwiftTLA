@@ -1424,6 +1424,9 @@ extension PublicActionVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
 extension PublicActionVerdict: SwiftTLA.Model {
 }
 
+extension PublicActionVerdict: SwiftTLA.CheckableModel {
+}
+
 extension PublicActionVerdict: SwiftTLA._AuthoredStepAssertions {
 }
 

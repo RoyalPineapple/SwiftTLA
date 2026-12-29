@@ -2683,6 +2683,9 @@ extension ProjectionReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ProjectionReview: SwiftTLA.Model {
 }
 
+extension ProjectionReview: SwiftTLA.CheckableModel {
+}
+
 extension ProjectionReview: SwiftTLA._AuthoredStepAssertions {
 }
 

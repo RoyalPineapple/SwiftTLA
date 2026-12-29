@@ -1632,6 +1632,9 @@ extension NumericFold: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension NumericFold: SwiftTLA.Model {
 }
 
+extension NumericFold: SwiftTLA.CheckableModel {
+}
+
 extension NumericFold: SwiftTLA._AuthoredStepAssertions {
 }
 

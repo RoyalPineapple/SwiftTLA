@@ -1458,6 +1458,9 @@ extension ClaimReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ClaimReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension ClaimReview: SwiftTLA.CheckableModel {
+}
+
 extension ClaimReview: SwiftTLA._AuthoredStepAssertions {
 }
 

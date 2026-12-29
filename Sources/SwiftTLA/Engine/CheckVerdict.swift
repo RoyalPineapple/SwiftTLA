@@ -2292,6 +2292,9 @@ extension CheckVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension CheckVerdict: SwiftTLA.Model {
 }
 
+extension CheckVerdict: SwiftTLA.CheckableModel {
+}
+
 extension CheckVerdict: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -2456,6 +2456,9 @@ extension ExplorationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable 
 extension ExplorationControl: SwiftTLA.Model {
 }
 
+extension ExplorationControl: SwiftTLA.CheckableModel {
+}
+
 extension ExplorationControl: SwiftTLA._AuthoredStepAssertions {
 }
 

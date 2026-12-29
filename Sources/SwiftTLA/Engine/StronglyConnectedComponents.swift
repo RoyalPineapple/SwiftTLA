@@ -2166,6 +2166,9 @@ extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedCo
 extension StronglyConnectedComponents: SwiftTLA.Model {
 }
 
+extension StronglyConnectedComponents: SwiftTLA.CheckableModel {
+}
+
 extension StronglyConnectedComponents: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -2174,6 +2174,9 @@ extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension PostOrderClosure: SwiftTLA.Model {
 }
 
+extension PostOrderClosure: SwiftTLA.CheckableModel {
+}
+
 extension PostOrderClosure: SwiftTLA._AuthoredStepAssertions {
 }
 

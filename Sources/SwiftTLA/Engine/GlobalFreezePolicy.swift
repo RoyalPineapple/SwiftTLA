@@ -1181,6 +1181,9 @@ extension GlobalFreezePolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable 
 extension GlobalFreezePolicy: SwiftTLA.Model {
 }
 
+extension GlobalFreezePolicy: SwiftTLA.CheckableModel {
+}
+
 extension GlobalFreezePolicy: SwiftTLA._AuthoredStepAssertions {
 }
 

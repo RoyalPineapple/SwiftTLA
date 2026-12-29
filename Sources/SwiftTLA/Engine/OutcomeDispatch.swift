@@ -1508,6 +1508,9 @@ extension OutcomeDispatch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension OutcomeDispatch: SwiftTLA.Model {
 }
 
+extension OutcomeDispatch: SwiftTLA.CheckableModel {
+}
+
 extension OutcomeDispatch: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -3245,6 +3245,9 @@ extension SimulationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension SimulationControl: SwiftTLA.Model {
 }
 
+extension SimulationControl: SwiftTLA.CheckableModel {
+}
+
 extension SimulationControl: SwiftTLA._AuthoredStepAssertions {
 }
 

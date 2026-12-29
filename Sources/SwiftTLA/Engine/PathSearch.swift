@@ -3173,6 +3173,9 @@ extension PathSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension PathSearch: SwiftTLA.Model {
 }
 
+extension PathSearch: SwiftTLA.CheckableModel {
+}
+
 extension PathSearch: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -2280,6 +2280,9 @@ extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ReplayControl: SwiftTLA.Model {
 }
 
+extension ReplayControl: SwiftTLA.CheckableModel {
+}
+
 extension ReplayControl: SwiftTLA._AuthoredStepAssertions {
 }
 

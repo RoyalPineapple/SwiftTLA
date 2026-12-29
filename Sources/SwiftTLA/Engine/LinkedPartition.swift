@@ -1509,6 +1509,9 @@ extension LinkedPartition: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension LinkedPartition: SwiftTLA.Model {
 }
 
+extension LinkedPartition: SwiftTLA.CheckableModel {
+}
+
 extension LinkedPartition: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -1681,6 +1681,9 @@ extension FairLoopSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension FairLoopSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension FairLoopSearch: SwiftTLA.CheckableModel {
+}
+
 extension FairLoopSearch: SwiftTLA._AuthoredStepAssertions {
 }
 

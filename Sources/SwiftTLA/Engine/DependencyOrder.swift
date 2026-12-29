@@ -2139,6 +2139,9 @@ extension DependencyOrder: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension DependencyOrder: SwiftTLA.Model {
 }
 
+extension DependencyOrder: SwiftTLA.CheckableModel {
+}
+
 extension DependencyOrder: SwiftTLA._AuthoredStepAssertions {
 }
 

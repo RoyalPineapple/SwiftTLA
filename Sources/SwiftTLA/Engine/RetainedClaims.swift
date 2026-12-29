@@ -1517,6 +1517,9 @@ extension RetainedClaims: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension RetainedClaims: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension RetainedClaims: SwiftTLA.CheckableModel {
+}
+
 extension RetainedClaims: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -1700,6 +1700,9 @@ extension LeasePool: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension LeasePool: SwiftTLA.Model {
 }
 
+extension LeasePool: SwiftTLA.CheckableModel {
+}
+
 extension LeasePool: SwiftTLA._AuthoredStepAssertions {
 }
 

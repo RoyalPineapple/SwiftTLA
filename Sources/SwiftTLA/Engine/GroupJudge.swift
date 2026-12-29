@@ -1249,6 +1249,9 @@ extension GroupJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension GroupJudge: SwiftTLA.Model {
 }
 
+extension GroupJudge: SwiftTLA.CheckableModel {
+}
+
 extension GroupJudge: SwiftTLA._AuthoredStepAssertions {
 }
 

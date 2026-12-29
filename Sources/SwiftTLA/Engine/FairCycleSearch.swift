@@ -3476,6 +3476,9 @@ extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension FairCycleSearch: SwiftTLA.Model {
 }
 
+extension FairCycleSearch: SwiftTLA.CheckableModel {
+}
+
 extension FairCycleSearch: SwiftTLA._AuthoredStepAssertions {
 }
 

@@ -2379,6 +2379,9 @@ extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension VisibleSymbols: SwiftTLA.Model {
 }
 
+extension VisibleSymbols: SwiftTLA.CheckableModel {
+}
+
 extension VisibleSymbols: SwiftTLA._AuthoredStepAssertions {
 }
 

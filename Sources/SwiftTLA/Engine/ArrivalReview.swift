@@ -2389,6 +2389,9 @@ extension ArrivalReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 extension ArrivalReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
+extension ArrivalReview: SwiftTLA.CheckableModel {
+}
+
 extension ArrivalReview: SwiftTLA._AuthoredStepAssertions {
 }
 
