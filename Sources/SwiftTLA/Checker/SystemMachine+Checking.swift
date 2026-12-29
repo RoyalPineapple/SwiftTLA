@@ -334,7 +334,7 @@ extension SystemMachine {
         let source = Self(snapshot: snapshot)
         let models = snapshot.models
         let shape = source.shape(for: models.members)
-        let idle = try observing == .idle ? source.idle(models, on: shape, reception: reception) : nil
+        let idle = try observing == .idle ? source.idle(models, on: shape, exhaustive: exhaustive, reception: reception) : nil
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
                 (wire.linkedMember, wire.carried == nil, wire.copyValue, snapshot.physicalQueues[index].count)

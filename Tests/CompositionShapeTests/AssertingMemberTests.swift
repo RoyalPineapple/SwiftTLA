@@ -3,6 +3,36 @@ import Testing
 
 @Suite("A member's turn that asserts runs in place, and a false assertion stops the program")
 struct AssertingMemberTests {
+    @Test("Reading a busy live value leaves its failing request at the head for the actual delivery")
+    func observationDoesNotDeliver() throws {
+        typealias Machine = QueuedAsserter.Interleaving
+        var live = try Machine.makeMachine()
+        for _ in 0..<2 {
+            _ = try live.send(.submit)
+            #expect(try live._liveState.isIdle)
+        }
+        try live.step(.submit)
+        let before = live.snapshot
+        #expect(try !live._liveState.isIdle)
+        #expect(try !live._liveState.isIdle)
+        #expect(live.snapshot == before)
+        let delivery = try #require(try live.actionCandidates().first { !Machine._isInput($0) })
+        for check in [true, false] {
+            do {
+                if check {
+                    _ = try live.isIdle
+                } else {
+                    try live.visitOutcomes(for: nil) { _ in true }
+                }
+                Issue.record("The third delivery must reach the receiver assertion")
+            } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
+                #expect(failure.action == delivery)
+                guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
+            }
+        }
+        #expect(live.snapshot == before)
+    }
+
     /// The turn is taken on the struct, not through the system machine: the member's machine has an in-place case for it.
     @Test func turnRunsInPlace() throws {
         var model = CountingAsserter()

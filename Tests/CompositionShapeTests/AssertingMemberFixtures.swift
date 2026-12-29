@@ -82,3 +82,10 @@ struct HoldsFailingTurn {
 
     @Action mutating func inspect() { checked = true }
 }
+
+@TLAModel
+struct QueuedAsserter {
+    @Linked var receiver = AssertInAction()
+
+    @Action mutating func submit() throws { try $receiver.send(.up) }
+}

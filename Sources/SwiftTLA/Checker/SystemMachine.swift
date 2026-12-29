@@ -729,18 +729,27 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    func idle(_ models: SystemModels, on shape: Shape, reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
+    func idle(_ models: SystemModels, on shape: Shape, exhaustive: Bool = true,
+              reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
+        let lengths = snapshot.physicalQueues.map(\.count)
+        // A live read needs only one witness. In particular it must never deliver
+        // a queued request to determine whether that same queue is empty.
+        if !exhaustive, !SystemScheduling.isIdle(length: lengths, enabled: [], membersIdle: true) { return false }
         var enabled: [Int] = []
-        try visitNetwork(for: nil, scope: .inside(models, shape), qualified: true, reception: reception) { event in
-            if case .step(let step) = event, let site = step.inside, enabled.last != site {
-                enabled.append(site)
+        do {
+            try visitNetwork(for: nil, scope: .inside(models, shape), qualified: true, reception: reception) { event in
+                if case .step(let step) = event, let site = step.inside, enabled.last != site {
+                    enabled.append(site)
+                    return exhaustive
+                }
+                return true
             }
-            return true
+        } catch EndOfNetwork.stop where !exhaustive && !enabled.isEmpty {
+            return false
         }
         let members = Spec.members
         let membersIdle = try members.indices.allSatisfy { try members[$0].idle(models.members[$0]) }
-        return SystemScheduling.isIdle(length: snapshot.physicalQueues.map(\.count), enabled: enabled,
-                                       membersIdle: membersIdle)
+        return SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
     }
 
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
