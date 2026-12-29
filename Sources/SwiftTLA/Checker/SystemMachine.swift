@@ -74,6 +74,8 @@ struct WireStorage: Sendable {
 private typealias WireLabels = (capacity: Int, pending: LazyMapSequence<Range<Int>, TransitionEffectObservation>)
 
 extension SystemSpecification {
+    fileprivate static var settlesMembers: Bool { !handlers.isEmpty }
+
     static func queues(_ parts: [SystemMemberState]) -> [any WireMailbox] {
         var projected: [any WireMailbox] = []
         for wire in wires {
@@ -182,17 +184,18 @@ public struct SystemSnapshot: Hashable, Sendable {
 
     var physicalQueues: [any WireMailbox] { specification.queues(members) }
 
-    /// An enclosing roster accounts for own turns. A deeper process
-    /// may have been blocked at an intermediate owner.
+    /// The enclosing roster reached each concrete site. Remaining local
+    /// evidence consists of nested queues. A synchronous handler can hide
+    /// its child's success, so that scope still needs its own observation.
     fileprivate var afterObservedTurns: Bool? {
         guard specification._hasLinkedMembers else { return true }
+        guard !specification.settlesMembers else { return nil }
         let parts = members
         if !SystemScheduling.isIdle(length: specification.queues(parts).map(\.count), enabled: [], membersIdle: true) {
             return false
         }
         for state in parts {
             for member in state.machines {
-                guard !type(of: member).hasProcess else { return nil }
                 guard let child = member.snapshot as? SystemSnapshot else { continue }
                 let idle = child.afterObservedTurns
                 if idle != true { return idle }
@@ -486,13 +489,23 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 guard let site = try position.address(number, box: box),
                       try admits(demand: Spec._sends(site), on: wires, from: models, publishing: publishing) else { return }
             }
+            var attempted = false
+            var blocked = false
             var successful = false
             try member.inside(models.members[box], box, rest, selected, services) { action, event in
-                if case .step = event { successful = true }
+                switch event {
+                case .attempt: attempted = true
+                case .capacityRejected: blocked = true
+                case .step: successful = true
+                }
                 try publish(event, from: models, on: shape.routes, as: action, site: number,
                             services: services, visit)
             }
-            inspected?(box, successful)
+            // An intermediate network may decline room before entering
+            // the member. Never count that as a completed receiver guard.
+            if let inspected, (attempted && !blocked) || models.members[box].turnsDecideIdleness {
+                inspected(box, successful)
+            }
             return
         }
     }
@@ -702,19 +715,25 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
         }
 
+        private func observedMember(_ box: Int, state: SystemMemberState, on shape: Shape) -> Bool? {
+            guard seen[box] == shape.layout.memberCounts[box] || !Spec.members[box].hasProcess else { return nil }
+            if !state.turnsDecideIdleness {
+                for member in state.machines {
+                    guard let nested = member.snapshot as? SystemSnapshot else { return nil }
+                    let idle = nested.afterObservedTurns
+                    if idle != true { return idle }
+                }
+            }
+            return !ready.contains(box)
+        }
+
         func resolve(_ models: SystemModels, on shape: Shape, lengths: [Int],
-                     missing: (Int, SystemMemberState, Bool) throws -> Bool?) rethrows -> Bool? {
+                     missing: (Int, SystemMemberState) throws -> Bool?) rethrows -> Bool? {
             var membersIdle = true
             for box in models.members.indices {
                 let state = models.members[box]
-                let complete = seen[box] == shape.layout.memberCounts[box]
-                if complete && state.turnsDecideIdleness {
-                    membersIdle = !ready.contains(box)
-                } else {
-                    guard let idle = try missing(box, state, complete) else { return nil }
-                    membersIdle = idle
-                }
-                if !membersIdle { break }
+                guard let idle = try observedMember(box, state: state, on: shape) ?? missing(box, state) else { return nil }
+                if !idle { membersIdle = false; break }
             }
             return SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: membersIdle)
         }
@@ -722,17 +741,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         func observed(_ models: SystemModels, on shape: Shape) -> Bool? {
             let lengths = models.queues.map(\.count)
             if !SystemScheduling.isIdle(length: lengths, enabled: enabled, membersIdle: ready.isEmpty) { return false }
-            return resolve(models, on: shape, lengths: lengths) { box, state, complete in
-                // Capacity can suppress a local turn. Never run it solely
-                // to fill in a parent reduction.
-                guard complete || !Spec.members[box].hasProcess else { return nil }
-                for member in state.machines {
-                    guard let nested = member.snapshot as? SystemSnapshot else { continue }
-                    let idle = nested.afterObservedTurns
-                    if idle != true { return idle }
-                }
-                return true
-            }
+            // Optional reduction must never demand an unobserved operation.
+            return resolve(models, on: shape, lengths: lengths) { _, _ in nil }
         }
     }
 
@@ -759,7 +769,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         if !exhaustive && !readiness.enabled.isEmpty { return false }
         let members = Spec.members
-        guard let idle = try readiness.resolve(models, on: shape, lengths: lengths, missing: { box, state, _ in
+        guard let idle = try readiness.resolve(models, on: shape, lengths: lengths, missing: { box, state in
             try members[box].idle(state)
         }) else { throw SystemMachineError.memberMismatch }
         demand?.idle = idle

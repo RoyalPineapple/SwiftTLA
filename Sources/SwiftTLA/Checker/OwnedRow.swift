@@ -420,7 +420,7 @@ extension SystemMachine {
                                 let models = snapshot.models
                                 let shape = machine.shape(for: models.members)
                                 guard let result = try readiness.resolve(models, on: shape, lengths: models.queues.map(\.count),
-                                    missing: { box, state, _ in try Spec.members[box].idle(state) }) else {
+                                    missing: { box, state in try Spec.members[box].idle(state) }) else {
                                     throw SystemMachineError.memberMismatch
                                 }
                                 return result

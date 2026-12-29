@@ -267,6 +267,37 @@ struct OwnedReadinessReuseTests {
         #expect(capture.observedIdle == (stopping ? nil : false))
     }
 
+    @Test("An outer network borrows every refused turn of its nested worker", arguments: [false, true])
+    func refusedNestedPolls(readBeforeExpansion: Bool) throws {
+        let root = CountedTree(tree: ReadinessTree(), excluded: false)
+        let child = try Machine._ownedProjection(root, binding: .root)
+        let worker = [SystemMemberState(child)]
+        let network = SystemMachine<LinkedPolling>(members: worker, configuration: child.snapshot.configuration,
+                                                   owner: NetworkOwner(SerialSites(worker)))
+        let sites = [SystemMemberState(network)]
+        let owner = SystemMachine<NestedPolling>(members: sites, configuration: child.snapshot.configuration,
+                                                 owner: NetworkOwner(SerialSites(sites)))
+        let source = PendingSource(owner, observingIdle: true)
+        #expect(root.attempts.isEmpty)
+        if readBeforeExpansion {
+            let idle = try source.collect { try owner.isIdle }
+            #expect(idle)
+            #expect(root.attempts == [1, 2])
+        }
+        var attempts: [Int] = []
+        try source.visit { event in
+            guard case .attempt(let site) = event else {
+                Issue.record("Both disarmed poll sites must refuse")
+                return false
+            }
+            attempts.append(site)
+            return true
+        }
+        #expect(attempts == [1, 2])
+        #expect(source.linkedIdle?.observedIdle == true)
+        #expect(root.attempts == [1, 2])
+    }
+
     enum FrontCase: CaseIterable, Sendable { case both, stopped, lateFault, refused }
 
     @Test("A queued handler keeps its first successful arm for expansion", arguments: FrontCase.allCases)
@@ -758,6 +789,13 @@ private enum LinkedPolling: PollingNetwork {
     }
     static var members: [SystemMember<Self>] {
         [SystemMember(SystemMachine<Polling>.self, role: "worker", linked: true,
+                      action: { $0 }, memberAction: { $0 }, property: { $0 })]
+    }
+}
+
+private enum NestedPolling: PollingNetwork {
+    static var members: [SystemMember<Self>] {
+        [SystemMember(SystemMachine<LinkedPolling>.self, role: "network", linked: true,
                       action: { $0 }, memberAction: { $0 }, property: { $0 })]
     }
 }
