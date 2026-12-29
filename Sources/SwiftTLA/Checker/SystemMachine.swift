@@ -600,8 +600,12 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     guard let site, wires.indices.contains(site - 1) else { throw SystemMachineError.memberMismatch }
                     return (wires[site - 1], driver)
                 }
-                try sending(step, from: models, on: routes, delivered: delivered, leases: leases, services: services) { routed, consumed in
-                    guard let routed else { return try yield(.capacityRejected(action)) }
+                try Spec.settle(step, from: models, services: services, handlers: routes.handlers, taken: []) { event in
+                    guard case .step(let settled, _, let consumed, _) = event else {
+                        if case .capacityRejected = event { try yield(.capacityRejected(action)) }
+                        return
+                    }
+                    let routed = try routing(settled, from: models, on: routes, delivered: delivered, leases: leases)
                     // Network projections include explicit silent turns.
                     var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
                                                    outputs: routed.outputs, reply: step.reply, branch: branch)
@@ -621,21 +625,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     typealias Routed = (member: Self, outputs: [TransitionEffectObservation], posts: [_WirePost])
-
-    /// Settle each handler binding and admit its complete batch before asking for the next binding.
-    func sending(_ step: SystemBoxStep, from models: SystemModels, on routes: SystemRoutes<Spec>,
-                 delivered: (SystemWire<Spec>, any PhysicalDriver)? = nil, leases: LinkedLeases,
-                 services: ServiceCalls? = nil,
-                 _ visit: (Routed?, [HandlerInvocation]) throws -> Void) throws {
-        try Spec.settle(step, from: models, services: services) { event in
-            switch event {
-            case .attempt: break
-            case .capacityRejected: try visit(nil, [])
-            case .step(let settled, _, let taken, _):
-                try visit(routing(settled, from: models, on: routes, delivered: delivered, leases: leases), taken)
-            }
-        }
-    }
 
     /// The child operation and its handlers have already finished. Only
     /// apply the recorded sends at the enclosing recipient.

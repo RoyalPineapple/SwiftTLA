@@ -598,41 +598,34 @@ extension SystemSpecification {
     /// oldest first, also those the methods make in turn, or dropped when the method's case only breaks. One step for
     /// each way the methods run; none when a method refuses. What is left is the step's requests to route.
     static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?,
-                       _ visit: SystemBoxVisitor) throws {
-        let handlers = Self.handlers
-        guard !handlers.isEmpty else { return try visit(.step(step)) }
-        try settle(step, from: models, services: services, handlers, [], visit)
-    }
-
-    private static func settle(_ step: SystemBoxStep, from models: SystemModels, services: ServiceCalls?,
-                               _ handlers: [SystemHandler<Self>],
-                               _ taken: [HandlerInvocation], _ visit: SystemBoxVisitor) throws {
-        var requests = step.requests
-        guard let index = requests.firstIndex(where: { request in
-            !LinkedDoorSend.isDoorMessage(request.request) && handlers.contains { $0.sender == request.box }
-        }),
-              let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return try visit(.step(step, taken: taken)) }
-        let request = requests.remove(at: index).request
-        guard !handler.dropped.contains(String(request.baseName)) else {
-            var remaining = step
-            remaining.requests = requests
-            return try settle(remaining, from: models, services: services, handlers, taken, visit)
-        }
-        var current = models.members
-        for box in step.members { current[box.box] = box.member }
-        let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
-        try handler.run(parts, request, services) { event in
-            guard case .step(let handled, _, let consumed, _) = event else {
-                if case .capacityRejected = event { try visit(event) }
-                return
+                       handlers: [Int: SystemHandler<Self>], taken: [HandlerInvocation], _ visit: SystemBoxVisitor) throws {
+        guard !handlers.isEmpty else { return try visit(.step(step, taken: taken)) }
+        var remaining = step
+        var index = 0
+        while index < remaining.requests.count {
+            let made = remaining.requests[index]
+            guard let handler = handlers[made.box], !LinkedDoorSend.isDoorMessage(made.request) else {
+                index += 1
+                continue
             }
-            // A handler executes on the whole holder. Its store already includes
-            // every preceding change, including member insertions and removals.
-            var next = handled
-            next.requests = requests + handled.requests
-            let observed = consumed.isEmpty ? taken : taken + consumed
-            try settle(next, from: models, services: services, handlers, observed, visit)
+            remaining.requests.remove(at: index)
+            if handler.dropped.contains(made.request.baseName) { continue }
+            var current = models.members
+            for box in step.members { current[box.box] = box.member }
+            let parts = SystemModels(members: current, configuration: models.configuration, owner: step.owner ?? models.owner)
+            return try handler.run(parts, made.request, services) { event in
+                guard case .step(var next, _, let consumed, _) = event else {
+                    if case .capacityRejected = event { try visit(event) }
+                    return
+                }
+                // The handler's store includes every preceding member change.
+                // Its newly emitted requests follow all earlier pending requests.
+                next.requests = remaining.requests + next.requests
+                let observed = consumed.isEmpty ? taken : taken + consumed
+                try settle(next, from: models, services: services, handlers: handlers, taken: observed, visit)
+            }
         }
+        try visit(.step(remaining, taken: taken))
     }
 }
 
@@ -1660,6 +1653,7 @@ struct SystemRoutes<Spec: SystemSpecification>: Sendable {
         case receiver(Int, Int?)
     }
 
+    let handlers = Dictionary(Spec.handlers.map { ($0.sender, $0) }, uniquingKeysWith: { first, _ in first })
     private var slots: [Port: Int] = [:]
     private var references: [Int: [String: SystemLinkReference]] = [:]
     private let forwarded = Set(Spec._requirements.map(LinkedDoorSend.effectName))
