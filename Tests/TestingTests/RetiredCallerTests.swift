@@ -160,12 +160,12 @@ struct RetiredCallerTests {
         let staleTurn = try #require(turns.firstIndex { turn in
             turn.events.delivered.contains { $0.address?.retired == true && $0.effect == "_return_reserve" }
         })
-        let original = turns[staleTurn]
-        var changed = original.events
+        let recorded = turns[staleTurn]
+        var changed = recorded.events
         let staleMessage = try #require(changed.delivered.firstIndex { $0.address?.retired == true })
         changed.delivered[staleMessage].address?.retired = false
-        turns[staleTurn] = RecordedTurn(events: changed, call: original.call, state: original.state,
-                                        configuration: original.configuration)
+        turns[staleTurn] = RecordedTurn(events: changed, call: recorded.call, state: recorded.state,
+                                        configuration: recorded.configuration)
         let corrupt = try SystemReplay<RetiredCallerStore._SwiftTLASystem>(configuration: start.configuration, copies: ["buyers": 1],
                                        turns: turns, cycleStart: nil, property: Machine.Property.reinserted)
         var wrong = corrupt.start
