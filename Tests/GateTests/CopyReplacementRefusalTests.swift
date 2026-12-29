@@ -308,7 +308,11 @@ extension CheckedOutputTLCTests {
         let hall = try #require(result.models.first { $0.name.swift == "OwnedCallerHall" })
         let found = try graph(hall, count: 117)
         let expected = try composed("OwnedCallerHall", found)
-        try #require(expected.count == 303)
-        #expect(found == expected)
+        // TLC assigns field order by first encounter. Compare every labelled
+        // edge with record keys sorted, keeping caller IDs and FIFO order.
+        let actualRows = Set(found.map(CompositionShapeTLCTests.sortingRecordFields))
+        let expectedRows = Set(expected.map(CompositionShapeTLCTests.sortingRecordFields))
+        try #require(expectedRows.count == 303)
+        #expect(actualRows == expectedRows)
     }
 }
