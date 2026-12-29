@@ -202,6 +202,27 @@ struct FiniteArrivalTests {
         return run
     }
 
+    @Test("The declared finite claim consumes one completed prefix before its independent confirmation")
+    func foldedPrefix() throws {
+        var run = try settleStarts(failed: false)
+        let input = TemporalGraph(graph: run.exploredGraph, fairness: .init(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [1])
+        let query = Checker.StepInput.analyze(input: input, formula: [.init(kind: .collected, children: 0)],
+                                             safetyPrefixes: true, fairnessAvailable: false)
+        let request = try run.send(query)
+        try #require(request == [.evaluate(index: 1, on: .init(members: []), safety: true)])
+        let prefix = Trace(path: [1], loop: [], edges: [])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: prefix, boundary: 0)) }
+        let observation = Checker.StepInput.observedPrefix(prefix: prefix)
+        let result = try run.send(observation)
+        #expect(result == [.analysis(result: .init(status: .violated, trace: prefix, conjunct: 0,
+                                                   fair: [], rejected: [], reportsFairness: false))])
+        #expect(run.waitingClaim == 1 && run.checker.judge.paths.queue.isEmpty)
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(observation) }
+        let verdict = try run.send(.checkedPrefix(trace: prefix, boundary: 0))
+        #expect(verdict.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: prefix))
+    }
+
     @Test("An excluded start is observed without a fabricated graph state")
     func excludedRoot() throws {
         var run = try settleStarts(failed: true)
