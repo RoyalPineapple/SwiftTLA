@@ -139,8 +139,8 @@ struct SystemSchedulingModelTests {
         let capacity = 2
         for queued in 0...3 {
             #expect(SystemScheduling.processRuns(length: [queued], reply: 1, capacities: [capacity])
-                == (queued == 0 || queued + 1 <= capacity))
-            #expect(SystemScheduling.processRuns(length: [queued], reply: 0, capacities: [capacity]))
+                == (queued + 1 <= capacity))
+            #expect(SystemScheduling.processRuns(length: [queued], reply: 0, capacities: [capacity]) == (queued <= capacity))
         }
         // The enabled steps of one wire and one ready process step that sends on it, as the wire's queue fills.
         for queued in 0...2 {
@@ -512,7 +512,7 @@ extension SystemSchedulingModelTests {
         let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 1,
                                    capacities: [2], oldestFirst: false)
         var machine = try Machine.makeMachine(configuration: config)
-        try machine.send(.input(box: 1, first: 1, second: 1))
+        try machine.send(.input(box: 1, first: 1, second: 0))
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
         #expect(machine.removed == [0])
@@ -522,7 +522,7 @@ extension SystemSchedulingModelTests {
         for (removed, phase) in [(1, true), (2, true), (0, false)] {
             try machine.send(.pick)
             #expect(machine.ran == 1)
-            #expect(machine.length == [2])
+            #expect(machine.length == [1] && machine.queueIDs == [[removed]])
             #expect(machine.removed == [removed])
             #expect(machine.progress == [false])
             #expect(machine.phases == [phase, false])
@@ -536,15 +536,33 @@ extension SystemSchedulingModelTests {
         #expect(machine.phases == [false, true])
     }
 
-    @Test("A delivery that replaces a full queue’s front is admitted at its actual edge")
+    @Test("A delivery reserves its reply before taking the front, even on the same queue")
     func admissionBelongsToThePick() throws {
-        let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
-                                   capacities: [1], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: config)
-        try machine.send(.input(box: 1, first: 1, second: 0))
-        try machine.send(.accept(wire: 1))
-        try machine.send(.answer(step: 1, sending: 1))
+        func waiting(capacity: Int) throws -> Machine {
+            let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
+                                       capacities: [capacity], oldestFirst: false)
+            var machine = try Machine.makeMachine(configuration: config)
+            try machine.send(.input(box: 1, first: 1, second: 0))
+            try machine.send(.accept(wire: 1))
+            try machine.send(.answer(step: 1, sending: 1))
+            return machine
+        }
+
+        var full = try waiting(capacity: 1)
+        let before = full.snapshot
+        #expect(try !full.isEnabled(.pick))
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "chosen != 0 does not hold")) {
+            try full.send(.pick)
+        }
+        #expect(full.snapshot == before)
+        try full.send(.answer(step: 1, sending: 0))
+        try full.send(.pick)
+        #expect(full.lastRemoved == 0 && full.length == [0] && full.ranSent == 0)
+
+        var machine = try waiting(capacity: 2)
+        #expect(try machine.isEnabled(.pick))
         try machine.send(.pick)
+        #expect(machine.lastRemoved == 0 && machine.queueIDs == [[1]])
         #expect(machine.ranAdmitted)
         #expect(machine.ranSent == 1)
         #expect(machine.length == [1])
