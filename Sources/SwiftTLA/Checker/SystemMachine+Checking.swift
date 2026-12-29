@@ -729,8 +729,6 @@ extension SystemMachine: SystemMemberMachine {
         return Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
     }
 
-    public static var _takesMemberTurns: Bool { Spec._takesMemberTurns }
-
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
 

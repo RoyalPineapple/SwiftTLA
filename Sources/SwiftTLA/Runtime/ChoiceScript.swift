@@ -365,14 +365,14 @@ public func _pickingChoices<Result>(using generator: inout some RandomNumberGene
     try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
 }
 
-/// A picker for an application's run that was given no generator: a linked actor's.
+/// The default picker for a standalone authored step.
 @usableFromInline
 func _applicationPicker() -> ChoicePicker {
     var generator = SystemRandomNumberGenerator()
     return ChoicePicker(using: &generator)
 }
 
-/// Runs `body`, a linked actor's pass, so that its steps pick with `picker`, as an application's run does.
+/// Scope a candidate’s choices to its uncommitted picker.
 @usableFromInline
 func _picking<Result>(with picker: ChoicePicker, _ body: () throws -> Result) rethrows -> Result {
     try ChoicePicker.$current.withValue(picker, operation: body)

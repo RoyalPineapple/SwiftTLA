@@ -66,15 +66,6 @@ public protocol SystemMemberMachine: StateMachine {
     /// so; a check takes the step on a copy.
     @_documentation(visibility: internal)
     mutating func _systemTakeInPlace(_ number: Int) throws -> Bool?
-    /// Takes the turn `number` of the model's process on `model`, the author's struct that a running model holds, when
-    /// the turn runs in place; its requests go to the holder's `@Outputs` method. True when it ran, false when the
-    /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`_runOnModel`).
-    @_documentation(visibility: internal)
-    static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
-    /// Whether the model is a holder of links that lists its own turns through the one model protocol
-    /// (`_LinkedModel._turns`), so its holder takes them as `_MemberTurn`s rather than by the system machine's numbers.
-    @_documentation(visibility: internal)
-    static var _takesMemberTurns: Bool { get }
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -174,10 +165,6 @@ extension SystemMemberMachine {
     public func _visitSystemInside(_: Int, for _: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
 
     public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
-
-    public static func _authoredTurn(_: Int, on _: inout SystemModel) throws -> Bool? { nil }
-
-    public static var _takesMemberTurns: Bool { false }
 
     /// Parameterized turns keep domain order. Stop the domain walk as soon as the visitor stops.
     @_documentation(visibility: internal)
@@ -349,8 +336,6 @@ public protocol SystemSpecification: Sendable {
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model.
     static func _said(_ model: inout Model) -> [TransitionEffectObservation]
-    /// Whether the model's holder takes its turns through the one model protocol (`SystemMemberMachine._takesMemberTurns`).
-    static var _takesMemberTurns: Bool { get }
 }
 
 extension SystemSpecification {
@@ -404,7 +389,6 @@ extension SystemSpecification {
         if !moved { throw Refusal(reason: "The process cannot take this turn") }
     }
 
-    public static var _takesMemberTurns: Bool { false }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
