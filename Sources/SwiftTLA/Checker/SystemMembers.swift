@@ -7,7 +7,7 @@
 
 /// A model that a system can hold as a member: a model of `@Action` steps, a model with a `@Process`, or a wired model.
 /// `@TLAModel` gives the conformance to every such model. A wiring line names a member's actions and effects through it.
-public protocol SystemMemberModel: CheckableModel where Subject: SystemMemberMachine {}
+public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject: SystemMemberMachine {}
 
 /// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires
 /// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes
@@ -892,21 +892,21 @@ public struct SystemModels: Sendable {
     public func _door<Member: SystemMemberModel & Sendable>(
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedDoor<Member> {
-        try _project(index, as: Member.Subject.self) { LinkedDoor(bound: $0, role: role) }
+        try _project(index, as: _CheckedSubject<Member>.self) { LinkedDoor(bound: $0, role: role) }
     }
 
     @_documentation(visibility: internal)
     public func _doors<Member: SystemMemberModel & Sendable>(
         _ index: Int, of _: Member.Type, role: String
     ) throws -> LinkedCopies<Member> {
-        let bound = try mapCopies(index, as: Member.Subject.self) { _, subject in subject }
+        let bound = try mapCopies(index, as: _CheckedSubject<Member>.self) { _, subject in subject }
         return LinkedCopies(bound: bound, role: role)
     }
 
     /// Reading a door never reconstructs an installed receiver.
     @_documentation(visibility: internal)
     public func stored<Member: SystemMemberModel & Sendable>(
-        _ index: Int, as machine: Member.Subject.Type, _ door: LinkedDoor<Member>
+        _ index: Int, as machine: _CheckedSubject<Member>.Type, _ door: LinkedDoor<Member>
     ) throws -> SystemMemberState {
         switch door.binding {
         case .bound(let subject): return SystemMemberState(subject)
@@ -988,11 +988,11 @@ extension SystemModels {
     /// A surviving door keeps the same subject. Only insertions require
     /// installing a receiver, including a replacement under a reused id.
     public func storedCopies<Member: SystemMemberModel & Sendable>(
-        _ index: Int, as type: Member.Subject.Type, _ doors: LinkedCopies<Member>, bindings: [SystemLinkReference] = []
-    ) throws -> SystemMemberState where Member.Subject: UnconfiguredSystemMemberMachine {
+        _ index: Int, as type: _CheckedSubject<Member>.Type, _ doors: LinkedCopies<Member>, bindings: [SystemLinkReference] = []
+    ) throws -> SystemMemberState where _CheckedSubject<Member>: UnconfiguredSystemMemberMachine {
         guard members.isEmpty || members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         return try SystemMemberState(copies: doors.doors.map { id, door in
-            let machine: Member.Subject
+            let machine: _CheckedSubject<Member>
             switch door.binding {
             case .bound(let subject): machine = subject
             case .fresh(let member):

@@ -20,7 +20,7 @@ public func _ownedMemberAction<M: _LinkedComposable>(_: M.Type, _ turn: _OwnedTu
 
 @_documentation(visibility: internal)
 @_disfavoredOverload
-public func _ownedMemberAction<M: SystemMemberModel>(_: M.Type, _: _OwnedTurn) -> M.Subject.Action? { nil }
+public func _ownedMemberAction<M: SystemMemberModel>(_: M.Type, _: _OwnedTurn) -> _CheckedSubject<M>.Action? { nil }
 
 extension _OwnedTurn {
     @_documentation(visibility: internal)

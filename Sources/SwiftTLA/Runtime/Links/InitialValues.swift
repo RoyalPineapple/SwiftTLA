@@ -1,12 +1,12 @@
 /// A leaf has a compiled initializer and no children. Read the chosen value
 /// with its control fields, after removing any arriving effects.
-public extension SystemMemberModel where Subject: GeneratedModelMachine {
+public extension SystemMemberModel where _SwiftTLACheckerSubject: GeneratedModelMachine {
     @_documentation(visibility: internal)
     static var _hasLinkedMembers: Bool { false }
 
     @_documentation(visibility: internal)
-    static func _initialValues(configuration: Subject.Configuration, checking: inout _FixedConfiguration?) throws -> [Self] {
-        let alternatives = try Subject._starts(configuration: configuration, sampled: false)
+    static func _initialValues(configuration: _SwiftTLACheckerSubject.Configuration, checking: inout _FixedConfiguration?) throws -> [Self] {
+        let alternatives = try _SwiftTLACheckerSubject._starts(configuration: configuration, sampled: false)
         try checking?.checkLeaf(alternatives)
         return try alternatives.map { try $0._systemStep().member._systemModel() }
     }
@@ -14,10 +14,10 @@ public extension SystemMemberModel where Subject: GeneratedModelMachine {
 
 /// A linked subtree cannot be started separately by the value that owns it.
 /// Its enclosing root supplies its links and starts the whole network.
-public extension SystemMemberModel where Subject: _ConfiguredStarts {
+public extension SystemMemberModel where _SwiftTLACheckerSubject: _ConfiguredStarts {
     @_documentation(visibility: internal)
     @_disfavoredOverload
-    static func _initialValues(configuration _: Subject.Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
+    static func _initialValues(configuration _: _SwiftTLACheckerSubject.Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
         throw SystemMachineError.unresolvedLink(String(describing: Self.self))
     }
 }

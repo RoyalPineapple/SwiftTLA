@@ -35,7 +35,7 @@ package struct IndependentAtomicSteps {
 }
 
 extension IndependentAtomicSteps {
-    package static func scenarios() -> [CheckRequest<Subject>] {
-        [.init("Complete", checking: Set(Subject.Property.allCases))]
+    package static func scenarios() -> [CheckRequest<Self>] {
+        [.init("Complete", checking: Set(Self.Property.allCases))]
     }
 }

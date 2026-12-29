@@ -32,8 +32,8 @@ package struct RefinementScenarioCounter {
 }
 
 extension RefinementScenarioCounter {
-    package static func scenarios() throws -> [CheckRequest<Subject>] {
-        let properties = Set(Subject.Property.allCases)
+    package static func scenarios() throws -> [CheckRequest<Self>] {
+        let properties = Set(Self.Property.allCases)
         return [
             .init("unitSteps", label: "Unit steps", configuration: .init(stride: 1),
                  checking: properties, deadlock: .violated),

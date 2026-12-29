@@ -8,11 +8,11 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     enum Binding: Sendable {
         case required
         case fresh(Member)
-        case bound(Member.Subject)
+        case bound(_CheckedSubject<Member>)
     }
     let binding: Binding
 
-    init(bound subject: Member.Subject, role: String) {
+    init(bound subject: _CheckedSubject<Member>, role: String) {
         binding = .bound(subject)
         self.role = role
     }
@@ -52,10 +52,10 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
     /// step that sends it does not wait for it.
-    public func send(_ action: Member.Subject.Action) throws {
+    public func send(_ action: _CheckedSubject<Member>.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
-        guard !Member.Subject._hasReply(action) else { throw LinkedDoorError.requiresCaller }
-        let call = try Member.Subject._systemFormalCall(for: action)
+        guard !_CheckedSubject<Member>._hasReply(action) else { throw LinkedDoorError.requiresCaller }
+        let call = try _CheckedSubject<Member>._systemFormalCall(for: action)
         let fields = [OutputField("action", TLAValue.string(call.name))]
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
         var message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)
@@ -117,7 +117,7 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         self.role = role
     }
 
-    init(bound: [MemberID<Member>: Member.Subject], role: String) {
+    init(bound: [MemberID<Member>: _CheckedSubject<Member>], role: String) {
         doors = bound.mapValues { LinkedDoor(bound: $0, role: role) }
         self.role = role
     }

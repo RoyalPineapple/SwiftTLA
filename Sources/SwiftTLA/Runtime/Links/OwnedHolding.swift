@@ -156,7 +156,7 @@ public func _boundAction<Action: Hashable & Sendable>(_ turn: _OwnedTurn, as _: 
 public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>(
     _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
-) throws(E) where Member._Turn == _BoundTurn<Member.Subject.Action>, Member: _HeldMachine {
+) throws(E) where Member._Turn == _BoundTurn<_CheckedSubject<Member>.Action>, Member: _HeldMachine {
     let base = number
     try model._turns { (turn: Member._Turn) throws(E) in
         try visit(turn.owned(number: base, box: box, copy: copy?.number))
@@ -175,7 +175,7 @@ public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>
         try visit(_OwnedTurn(number: number + offset, box: box, turn: offset + 1, copy: copy?.number, member: _MemberTurn(turn)))
         offset += 1
     }
-    number += Member.Subject._systemInsideStepCount
+    number += _CheckedSubject<Member>._systemInsideStepCount
 }
 
 /// A child outside the generated model protocol, such as a leaf with a procedure.
@@ -185,7 +185,7 @@ public func _visitOwnedTurns<Member: SystemMemberModel, E: Error>(
     _: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
 ) throws(E) {
-    let count = Member.Subject._systemInsideStepCount
+    let count = _CheckedSubject<Member>._systemInsideStepCount
     for index in 0..<count {
         try visit(_OwnedTurn(number: number + index, box: box, turn: index + 1, copy: copy?.number))
     }

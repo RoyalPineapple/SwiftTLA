@@ -69,7 +69,7 @@ public extension Model where Output == Never {
 }
 
 // With no process or delivery cases the request is already the complete action.
-extension Model where Self: SystemMemberModel, Subject.Action == StepInput {
+extension Model where Self: SystemMemberModel, _SwiftTLACheckerSubject.Action == StepInput {
     @_documentation(visibility: internal)
     public static func _deliveryInput(_ action: StepInput) throws -> StepInput { action }
     @_documentation(visibility: internal)

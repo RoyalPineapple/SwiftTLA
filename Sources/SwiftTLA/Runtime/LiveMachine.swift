@@ -5,7 +5,7 @@ import Observation
 // and its members' inside steps) and outputs (what leaves the top: its own effects and its members' passed-through
 // effects). A single model is a system of one box.
 //
-//     var machine = try Home.Subject.makeMachine()
+//     var machine = try Home.Interleaving.makeMachine()
 //     let outputs = try machine.send(.press)
 //
 //     let session = machine.connect { output, state in

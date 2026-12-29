@@ -35,11 +35,11 @@ extension _LinkedComposable {
     public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
 }
 
-extension _LinkedComposable where Self: SystemMemberModel, _Input == Subject.Action {
+extension _LinkedComposable where Self: SystemMemberModel, _Input == _SwiftTLACheckerSubject.Action {
     /// A model that takes only its own actions: each is named as the export names the call.
     @_documentation(visibility: internal)
     public static func _linkedName(_ input: _Input) -> String {
-        (try? Subject._systemFormalCall(for: input).name) ?? "\(input)"
+        (try? _SwiftTLACheckerSubject._systemFormalCall(for: input).name) ?? "\(input)"
     }
 }
 

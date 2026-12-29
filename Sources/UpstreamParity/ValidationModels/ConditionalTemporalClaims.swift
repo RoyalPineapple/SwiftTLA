@@ -37,7 +37,7 @@ package struct ConditionalTemporalClaims {
 }
 
 extension ConditionalTemporalClaims {
-    package static func scenarios() -> [CheckRequest<Subject>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("mergedPaths", label: "Merged paths", checking: [.startsHere, .settlesAfterZero, .convergesFromZero],
                expectingViolations: [.missesOtherInitial])]
     }

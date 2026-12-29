@@ -245,9 +245,9 @@ extension StateMachine {
 /// A model `#check` can check: a model of its own (`ModelDefinition`) or a model with members (`SystemMemberModel`).
 /// Its machine is the one the checker explores.
 public protocol CheckableModel: _AuthoredStepAssertions {
-    associatedtype Subject: StateMachine where Subject.SystemModel == Self
+    associatedtype _SwiftTLACheckerSubject: StateMachine where _SwiftTLACheckerSubject.SystemModel == Self
     @_documentation(visibility: internal)
-    static var _checkerSubject: Subject.Type { get }
+    static var _checkerSubject: _SwiftTLACheckerSubject.Type { get }
     @_documentation(visibility: internal)
     static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { get }
     @_documentation(visibility: internal)
@@ -264,7 +264,7 @@ public protocol CheckableModel: _AuthoredStepAssertions {
 /// Resolve an associated type through its protocol witness. Applications can
 /// declare their own nested Subject, and an inferred witness can be internal.
 @_documentation(visibility: internal)
-public typealias _CheckedSubject<Owner: CheckableModel> = Owner.Subject
+public typealias _CheckedSubject<Owner: CheckableModel> = Owner._SwiftTLACheckerSubject
 
 extension CheckableModel {
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
@@ -291,7 +291,7 @@ public struct SwiftTLAGateRecord: Sendable {
 }
 
 /// The public types chosen by an executable model declaration.
-public protocol ModelDefinition: CheckableModel, GeneratedModelMachine, Hashable, GeneratedModelFields where Subject == Self {}
+public protocol ModelDefinition: CheckableModel, GeneratedModelMachine, Hashable, GeneratedModelFields where _SwiftTLACheckerSubject == Self {}
 
 public protocol GeneratedModelMachine: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration

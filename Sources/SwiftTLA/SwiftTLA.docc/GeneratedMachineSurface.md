@@ -7,7 +7,7 @@ methods. The machine runs your own compiled methods.
 
 ## Generated types
 
-Generic code can use the model’s `Subject` type.
+Generic code can use `ModelDefinition` for standalone models and `CheckableModel` for generic checking.
 
 - A standalone model is its own subject. A model with members runs as its `Interleaving`.
 - `Identity` includes control state and is the type of the subject’s `snapshot`.

@@ -27,7 +27,7 @@ package struct CheckedAdditionPrefixInitialModel {
 }
 
 extension CheckedAdditionPrefixInitialModel {
-    package static func scenarios() -> [CheckRequest<Subject>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("validation", label: "Initial overflow", checking: [])]
     }
 }

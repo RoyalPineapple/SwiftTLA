@@ -1,6 +1,6 @@
 // The actor an application runs a model in. The developer writes the model; this file is the same for every model.
 //
-//     let camera = try await Camera.Subject.Actor(configuration: .init(attemptLimit: 8)) { output, state, inbox in
+//     let camera = try await Camera.Actor(configuration: .init(attemptLimit: 8)) { output, state, inbox in
 //         switch output {
 //         case .startWriter(let attempt):
 //             Task { await writer.start(attempt); try await inbox.send(.writerStarted(attempt: attempt)) }

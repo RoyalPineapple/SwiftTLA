@@ -897,7 +897,7 @@ extension ModelExpansion {
         let configured = !storage.settings.isEmpty
         let hasActions = storage.hasActions
         // Make the inherited witnesses explicit. In an attached extension Swift
-        // otherwise tries to infer Subject through the conformance being formed.
+        // otherwise tries to infer _SwiftTLACheckerSubject through the conformance being formed.
         var roles = ["SwiftTLA.StateMachine", "SwiftTLA.GeneratedModelMachine", "SwiftTLA.ModelDefinition",
                      "SwiftTLA.GeneratedModelFields", "Swift.Hashable", "Swift.Equatable"]
         if configured || refinement { roles.append("SwiftTLA.ConfiguredGeneratedModel") }
