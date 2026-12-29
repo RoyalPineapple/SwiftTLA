@@ -1421,32 +1421,37 @@ extension ReachabilityGraph {
             try _FixedConfiguration.checkStart(machine, first: index == 0)
         }
         let abstractInitial = Set(initialMachines.map(\.snapshot))
-        let mapped = try snapshots.map { state in
+        var projectionIDs: [Abstract.Identity: Int] = [:]
+        var representatives: [Abstract] = []
+        let numbers = try snapshots.map { state in
             let value = try mapping(state)
             guard value.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
-            return value
-        }
-        var successors: [Abstract.Identity: [Abstract.Identity: Set<Abstract.Action>]] = [:]
-        func abstractSuccessors(_ machine: Abstract) throws -> [Abstract.Identity: Set<Abstract.Action>] {
-            if let known = successors[machine.snapshot] { return known }
-            let result = try machine.successors().reduce(into: [Abstract.Identity: Set<Abstract.Action>]()) {
-                $0[$1.machine.snapshot, default: []].insert($1.action)
-            }
-            successors[machine.snapshot] = result
-            return result
-        }
-        let projections = mapped.map(\.snapshot)
-        var projectionIDs: [Abstract.Identity: Int] = [:]
-        let numbers = projections.map { snapshot in
-            if let id = projectionIDs[snapshot] { return id }
-            let id = projectionIDs.count
-            projectionIDs[snapshot] = id
+            if let id = projectionIDs[value.snapshot] { return id }
+            let id = representatives.count
+            projectionIDs[value.snapshot] = id
+            representatives.append(value)
             return id
+        }
+        let mapped = representatives
+        typealias Row = [Abstract.Identity: Set<Abstract.Action>]
+        var successors = [Row?](repeating: nil, count: mapped.count)
+        func abstractSuccessors(_ id: Int) throws -> Row {
+            if let known = successors[id] { return known }
+            let entry = PendingSource(mapped[id])
+            var row: Row = [:]
+            _ = try entry.collect {
+                try entry.machine.visitVisible(for: nil) { step in
+                    row[step.successor.snapshot, default: []].insert(step.action)
+                    return true
+                }
+            }
+            successors[id] = row
+            return row
         }
         // A late query borrows Explore's physical rows. Abstract successors are lazy
         // and include enabled moves whose targets have no concrete representative.
         var run = _ModelRun(model: RetainedClaims(
-            initialAllowed: initialIDs.map { abstractInitial.contains(projections[$0]) },
+            initialAllowed: initialIDs.map { abstractInitial.contains(mapped[numbers[$0]].snapshot) },
             offsets: topology.offsets, targets: topology.targets, redirects: redirects, projections: numbers,
             fairnessCount: fairness.count, scope: refinementScope, fairnessUnavailable: fairnessFailure != nil))
         guard run.model.review.validGraph else { throw ExplorationError.configurationMismatch }
@@ -1471,29 +1476,28 @@ extension ReachabilityGraph {
             switch output {
             case .transition(let source, let slot):
                 let target = topology.targets[slot - 1] - 1
-                let allowed = try abstractSuccessors(mapped[source])[projections[target]] != nil
+                let allowed = try abstractSuccessors(numbers[source])[mapped[numbers[target]].snapshot] != nil
                 try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.answerTransition(allowed: allowed) }
             case .condition(let number):
                 if checker == nil {
                     // Enabledness includes all abstract successors, even targets absent from the concrete graph.
-                    for abstract in mapped { _ = try abstractSuccessors(abstract) }
+                    for id in mapped.indices { _ = try abstractSuccessors(id) }
                     checker = try temporalChecker()
                 }
                 guard let checker else { throw ExplorationError.configurationMismatch }
                 let condition = fairness[number]
-                let taken = try Dictionary(uniqueKeysWithValues: successors.map { source, edges in
-                    (source, Set(try edges.compactMap { target, actions in
+                let taken = try mapped.indices.map { id in
+                    let source = mapped[id].snapshot
+                    return Set(try abstractSuccessors(id).compactMap { target, actions in
                         try actions.contains(where: condition.matches)
                             && (condition.changes?(source, target) ?? (source != target)) ? target : nil
-                    }))
-                })
-                let enabled = Set(projections.indices.compactMap { id in
-                    taken[projections[id]]?.isEmpty == false ? id : nil
-                })
+                    })
+                }
+                let enabled = Set(numbers.indices.filter { !taken[numbers[$0]].isEmpty })
                 fairnessWitness = try checker.fairnessViolation(initialStates: initialIDs,
                     isStrong: condition.isStrong, enabledStates: enabled,
                     takesAction: { source, target in
-                        taken[projections[source]]?.contains(projections[target]) == true
+                        taken[numbers[source]].contains(mapped[numbers[target]].snapshot)
                     })
                 try _checkingAssertions(_AuthoredAssertions(sites: [])) {
                     try run.model.answerCondition(holds: fairnessWitness == nil)

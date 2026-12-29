@@ -7,6 +7,7 @@ private struct FairVisit: StateMachine {
     enum Property: String, CaseIterable, Sendable { case reachesOne }
     let snapshot: Int
     var produced: Locked<[Int]>?
+    var promisesOutside = false
     private static let attempts = [(4, 2), (9, 3), (2, 1), (2, 1), (1, 1)]
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
@@ -21,7 +22,9 @@ private struct FairVisit: StateMachine {
     func assumptionsHold() throws -> Bool { true }
     func satisfiesStateConstraint() throws -> Bool { snapshot != 2 }
 
-    func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
+    func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
+        promisesOutside ? [("outside", false, { $0 == 4 }, nil)] : []
+    }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         checking.contains(.reachesOne) ? [.reachesOne: .eventually { _, after in after == 1 }] : [:]
     }
@@ -70,6 +73,30 @@ struct FairnessVisitTests {
                 stopOnViolation: safety, stopOnReachability: reachability, fairness: fairness,
                 retaining: retain, identity: { row, _ in row.snapshot == 3 ? 0 : row.snapshot }, observe: observe)
         }
+    }
+
+    @Test("Refinement consumes one producer row per demanded projection, including off-graph enabledness")
+    func abstractRows() throws {
+        var graph = try Graph(initialMachines: [FairVisit(snapshot: 0)], maximumStates: 3,
+                              checking: .init(properties: [], checkDeadlock: false))
+        let raw = Locked<[Int]>([])
+        let initial = FairVisit(snapshot: 0, produced: raw, promisesOutside: true)
+        let stuttering = try graph.refinementFailure(initialMachines: [initial], abstractBehavior: .initialAndNext) { _ in initial }
+        #expect(stuttering == nil)
+        #expect(raw.withLock { $0 }.isEmpty)
+        let fair = try graph.refinementFailure(initialMachines: [initial]) { _ in initial }
+        guard case .fairness(let name, _) = fair else {
+            Issue.record("The enabled abstract exit was lost")
+            return
+        }
+        #expect(name == "outside")
+        #expect(raw.withLock { $0 } == [4, 9, 2, 2, 1])
+        raw.withLock { $0.removeAll() }
+        let ordered = try graph.refinementFailure(initialMachines: [initial], abstractBehavior: .initialAndNext) { state in
+            state == 0 ? initial : FairVisit(snapshot: 1, produced: raw)
+        }
+        #expect(ordered == nil)
+        #expect(raw.withLock { $0 } == [4, 9, 2, 2, 1])
     }
 
     @Test("An enabled raw prefix survives a refusal gap, a redirect and two equal concrete slots")
