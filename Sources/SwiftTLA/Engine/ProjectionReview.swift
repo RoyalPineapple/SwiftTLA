@@ -1163,12 +1163,12 @@ package struct ProjectionReview {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`scanInitial`())
             }) { _next in
 
@@ -1178,12 +1178,12 @@ package struct ProjectionReview {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`scanEdge`())
             }) { _next in
 
@@ -1193,12 +1193,12 @@ package struct ProjectionReview {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, _allowed_23: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, _allowed_23: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerTransition`(allowed: _allowed_23))
             }) { _next in
 
@@ -1208,12 +1208,12 @@ package struct ProjectionReview {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, _holds_31: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, _holds_31: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerFairness`(holds: _holds_31))
             }) { _next in
 
@@ -1223,12 +1223,12 @@ package struct ProjectionReview {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, _exists_40: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, _exists_40: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answerFairBehavior`(exists: _exists_40))
             }) { _next in
 
@@ -1238,12 +1238,12 @@ package struct ProjectionReview {
 
     }
 
-    private static func _visitSuccessors5(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors5(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
@@ -1314,21 +1314,21 @@ package struct ProjectionReview {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .scanInitial:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .scanEdge:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .answerTransition(allowed: let _allowed_23):
-            return try Self._visitSuccessors2(from: self, _allowed_23: _allowed_23, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, _allowed_23: _allowed_23, configuration: configuration, resuming: _cursor, visit)
         case .answerFairness(holds: let _holds_31):
-            return try Self._visitSuccessors3(from: self, _holds_31: _holds_31, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, _holds_31: _holds_31, configuration: configuration, resuming: _cursor, visit)
         case .answerFairBehavior(exists: let _exists_40):
-            return try Self._visitSuccessors4(from: self, _exists_40: _exists_40, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, _exists_40: _exists_40, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors5(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors5(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1339,14 +1339,14 @@ package struct ProjectionReview {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1369,7 +1369,9 @@ package struct ProjectionReview {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -2515,7 +2517,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("d29c928803589b62c8cba9be894b2fe5d1a33871112ce96acf188f8dc6e138f3", _build, [])
+        return ("d1fe35320778228e7fd055acf973ead772aa65f15926e611680375087b2c23bd", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -931,12 +931,12 @@ struct TarjanSplitter {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>,
+    private static func _visitSuccessors0(from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -948,7 +948,7 @@ struct TarjanSplitter {
 
     }
 
-    private static func _visitSuccessors1(from state: Self,
+    private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -957,7 +957,7 @@ struct TarjanSplitter {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`takeRequest`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -970,7 +970,7 @@ struct TarjanSplitter {
 
     }
 
-    private static func _visitSuccessors2(from state: Self,
+    private static func _visitSuccessors2(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -979,7 +979,7 @@ struct TarjanSplitter {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -996,7 +996,7 @@ struct TarjanSplitter {
 
     }
 
-    private static func _visitSuccessors3(from state: Self,
+    private static func _visitSuccessors3(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1005,7 +1005,7 @@ struct TarjanSplitter {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1022,7 +1022,7 @@ struct TarjanSplitter {
 
     }
 
-    private static func _visitSuccessors4(from state: Self,
+    private static func _visitSuccessors4(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1031,7 +1031,7 @@ struct TarjanSplitter {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answer`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1044,12 +1044,12 @@ struct TarjanSplitter {
 
     }
 
-    private static func _visitSuccessors5(from state: Self,
+    private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1167,21 +1167,21 @@ struct TarjanSplitter {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, visit)
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, resuming: _cursor, visit)
         case .takeRequest:
-            return try Self._visitSuccessors1(from: self, visit)
+            return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
         case .startWalk:
-            return try Self._visitSuccessors2(from: self, visit)
+            return try Self._visitSuccessors2(from: self, resuming: _cursor, visit)
         case .walk:
-            return try Self._visitSuccessors3(from: self, visit)
+            return try Self._visitSuccessors3(from: self, resuming: _cursor, visit)
         case .answer:
-            return try Self._visitSuccessors4(from: self, visit)
+            return try Self._visitSuccessors4(from: self, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors5(from: self, visit)
+            return try Self._visitSuccessors5(from: self, resuming: _cursor, visit)
         }
     }
 
@@ -1190,14 +1190,14 @@ struct TarjanSplitter {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1218,7 +1218,9 @@ struct TarjanSplitter {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
@@ -2182,7 +2184,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("710fed62b692d1b803583fffacbe1a8d7a9bc4d05ccf8cc596ed4939e25a6bb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d1b364a696c5d1fe12286d786fd5f52ab98322b0f960a5d8d1a6c84511fd727e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

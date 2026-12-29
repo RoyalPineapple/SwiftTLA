@@ -727,12 +727,12 @@ package struct FiniteDomainOperations {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`begin`())
             }) { _next in
 
@@ -742,12 +742,12 @@ package struct FiniteDomainOperations {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`enumerate`())
             }) { _next in
 
@@ -757,12 +757,12 @@ package struct FiniteDomainOperations {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finishEnumeration`())
             }) { _next in
 
@@ -772,12 +772,12 @@ package struct FiniteDomainOperations {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, _choice_13: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, _choice_13: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`draw`(choice: _choice_13))
             }) { _next in
 
@@ -787,12 +787,12 @@ package struct FiniteDomainOperations {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finishSample`())
             }) { _next in
 
@@ -802,12 +802,12 @@ package struct FiniteDomainOperations {
 
     }
 
-    private static func _visitSuccessors5(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors5(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
@@ -878,21 +878,21 @@ package struct FiniteDomainOperations {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .begin:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .enumerate:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .finishEnumeration:
-            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
         case .draw(choice: let _choice_13):
-            return try Self._visitSuccessors3(from: self, _choice_13: _choice_13, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, _choice_13: _choice_13, configuration: configuration, resuming: _cursor, visit)
         case .finishSample:
-            return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors5(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors5(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -903,14 +903,14 @@ package struct FiniteDomainOperations {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -933,7 +933,9 @@ package struct FiniteDomainOperations {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -1648,7 +1650,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("2e9d302b6131bdad607e6277395305113c3cd6a03921e5edb9bbb842a5c9f656", _build, [])
+        return ("8fd7799fa035a189cfd34b154cb89105df1dd7fd813412261b43def27b637298", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -407,12 +407,12 @@ struct GroupJudge {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness,
+    private static func _visitSuccessors0(from state: Self, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -424,12 +424,12 @@ struct GroupJudge {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>,
+    private static func _visitSuccessors1(from state: Self, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`judge`(_group_5))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -489,13 +489,13 @@ struct GroupJudge {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, visit)
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, resuming: _cursor, visit)
         case .judge(group: let _group_5):
-            return try Self._visitSuccessors1(from: self, _group_5: _group_5, visit)
+            return try Self._visitSuccessors1(from: self, _group_5: _group_5, resuming: _cursor, visit)
         }
     }
 
@@ -504,14 +504,14 @@ struct GroupJudge {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -532,7 +532,9 @@ struct GroupJudge {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
@@ -1112,7 +1114,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("1978910cb2ec6757e48bec079c5c6dadff566dade4ffdd9e84b8fa9da8a3d191", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("71be0a61f39bcfa62c6b61b9fcbf7a28bd01e8af2c609e297754f72ed311c5fa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

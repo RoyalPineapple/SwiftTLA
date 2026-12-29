@@ -629,7 +629,7 @@ package struct NumericFold {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -638,7 +638,7 @@ package struct NumericFold {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`cancel`()))
             }) { _next in
             let _to: _ControlLocation
@@ -653,7 +653,7 @@ package struct NumericFold {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -662,7 +662,7 @@ package struct NumericFold {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`accumulate`()))
             }) { _next in
             let _to: _ControlLocation
@@ -677,12 +677,12 @@ package struct NumericFold {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }) { _next in
 
@@ -759,15 +759,15 @@ package struct NumericFold {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .cancel:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .accumulate:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -776,14 +776,14 @@ package struct NumericFold {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -804,7 +804,9 @@ package struct NumericFold {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -1543,7 +1545,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("940a25818d56acd0a84206bb2c183c82256689c953dc480f2f8e01e3f2491159", _build, [])
+        return ("4da209e83b8e8ae4cb7cb1a5c9b1656b4d8440f67491ee7ca72b9d61f3b6d9b0", _build, [])
     }
 
     @_documentation(visibility: internal)

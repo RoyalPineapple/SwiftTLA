@@ -455,12 +455,12 @@ struct Replay {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_4_0_4_0_1_0_s0_0: Trace,
+    private static func _visitSuccessors0(from state: Self, ___binder_4_1_4_0_4_0_1_0_s0_0: Trace, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`replay`(trace: ___binder_4_1_4_0_4_0_1_0_s0_0))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -472,12 +472,12 @@ struct Replay {
 
     }
 
-    private static func _visitSuccessors1(from state: Self,
+    private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`retire`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -489,12 +489,12 @@ struct Replay {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, _taken_27: SwiftTLA.TLAValue.BooleanLiteralType,
+    private static func _visitSuccessors2(from state: Self, _taken_27: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_27))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -560,15 +560,15 @@ struct Replay {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .replay(trace: let ___binder_4_1_4_0_4_0_1_0_s0_0):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_4_0_4_0_1_0_s0_0: ___binder_4_1_4_0_4_0_1_0_s0_0, visit)
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_4_0_4_0_1_0_s0_0: ___binder_4_1_4_0_4_0_1_0_s0_0, resuming: _cursor, visit)
         case .retire:
-            return try Self._visitSuccessors1(from: self, visit)
+            return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
         case .stepped(taken: let _taken_27):
-            return try Self._visitSuccessors2(from: self, _taken_27: _taken_27, visit)
+            return try Self._visitSuccessors2(from: self, _taken_27: _taken_27, resuming: _cursor, visit)
         }
     }
 
@@ -579,14 +579,14 @@ struct Replay {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -609,7 +609,9 @@ struct Replay {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
@@ -1271,7 +1273,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("b9736b42126bf8b71e727ec98ff1e0e53254d0a9f45b6a835fc27354b766ad85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2c6c177faee890d00704cc317a8dce68bd2906474f653d7ce671444d0a7b56cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

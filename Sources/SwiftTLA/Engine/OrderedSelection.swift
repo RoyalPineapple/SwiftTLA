@@ -435,12 +435,12 @@ package struct OrderedSelection {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`scan`())
             }) { _next in
 
@@ -450,12 +450,12 @@ package struct OrderedSelection {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
@@ -502,13 +502,13 @@ package struct OrderedSelection {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .scan:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -517,14 +517,14 @@ package struct OrderedSelection {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -545,7 +545,9 @@ package struct OrderedSelection {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -1043,7 +1045,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("0c46db27bc96a7e2d5451f1f363402d9a8146899e6b2dae7e322129580b02862", _build, [])
+        return ("aed3e00dfc7e9973c27157265d518461cae180aee4943bcf131746d152e23221", _build, [])
     }
 
     @_documentation(visibility: internal)

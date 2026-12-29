@@ -580,12 +580,12 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, _reason_14: Limit, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, _reason_14: Limit, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`assess`(reason: _reason_14))
             }) { _next in
 
@@ -595,12 +595,12 @@ package struct ExactExplorationVerdict {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`Terminating`())
             }) { _next in
 
@@ -647,13 +647,13 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .assess(reason: let _reason_14):
-        return try Self._visitSuccessors0(from: self, _reason_14: _reason_14, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, _reason_14: _reason_14, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -664,14 +664,14 @@ package struct ExactExplorationVerdict {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -694,7 +694,9 @@ package struct ExactExplorationVerdict {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -1301,7 +1303,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ddbd46bf49336eaee3cfcb37346ecb75e5bed5d5e3a0d66f899ffc0fbc95abc7", _build, [])
+        return ("80768b9bfd2ed9ca055a84c4818480e3061c07d8be5ec0cdb131d0454e9fea36", _build, [])
     }
 
     @_documentation(visibility: internal)

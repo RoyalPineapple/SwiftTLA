@@ -853,7 +853,7 @@ package struct DependencyOrder {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -862,7 +862,7 @@ package struct DependencyOrder {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`placeFirstReady`()))
             }) { _next in
             let _to: _ControlLocation
@@ -877,7 +877,7 @@ package struct DependencyOrder {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -886,7 +886,7 @@ package struct DependencyOrder {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
             }) { _next in
             let _to: _ControlLocation
@@ -901,7 +901,7 @@ package struct DependencyOrder {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -910,7 +910,7 @@ package struct DependencyOrder {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`extendPath`()))
             }) { _next in
             let _to: _ControlLocation
@@ -925,7 +925,7 @@ package struct DependencyOrder {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -934,7 +934,7 @@ package struct DependencyOrder {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
             }) { _next in
             let _to: _ControlLocation
@@ -949,12 +949,12 @@ package struct DependencyOrder {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }) { _next in
 
@@ -1051,19 +1051,19 @@ package struct DependencyOrder {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .placeFirstReady:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .startCycle:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .extendPath:
-            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
         case .copy:
-            return try Self._visitSuccessors3(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1072,14 +1072,14 @@ package struct DependencyOrder {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1100,7 +1100,9 @@ package struct DependencyOrder {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -2010,7 +2012,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("a7ecd1abac1a10f7cdb21cbbe986d2b9bc33fd5250b97899aaf61b02764fcaf5", _build, [])
+        return ("2539087335c4d36873cc7507e14e2a30494b839ad582b2af1aba395a7b5be154", _build, [])
     }
 
     @_documentation(visibility: internal)

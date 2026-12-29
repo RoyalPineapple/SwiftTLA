@@ -799,7 +799,7 @@ package struct InitializationCertificate {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_6, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -808,7 +808,7 @@ package struct InitializationCertificate {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`nextToAdmit`()))
             }) { _next in
             let _to: _ControlLocation
@@ -823,7 +823,7 @@ package struct InitializationCertificate {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_6, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -832,7 +832,7 @@ package struct InitializationCertificate {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`admit`()))
             }) { _next in
             let _to: _ControlLocation
@@ -847,7 +847,7 @@ package struct InitializationCertificate {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_6, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -856,7 +856,7 @@ package struct InitializationCertificate {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`cover`()))
             }) { _next in
             let _to: _ControlLocation
@@ -871,7 +871,7 @@ package struct InitializationCertificate {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_6, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -880,7 +880,7 @@ package struct InitializationCertificate {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`certify`()))
             }) { _next in
             let _to: _ControlLocation
@@ -895,12 +895,12 @@ package struct InitializationCertificate {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }) { _next in
 
@@ -997,19 +997,19 @@ package struct InitializationCertificate {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .nextToAdmit:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .admit:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .cover:
-            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
         case .certify:
-            return try Self._visitSuccessors3(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1018,14 +1018,14 @@ package struct InitializationCertificate {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1046,7 +1046,9 @@ package struct InitializationCertificate {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -1896,7 +1898,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("d8447a34bc7cc5a81979959f4e23fdf0f6ddc07abf53d5b24c4813eb2f6380dc", _build, [])
+        return ("abd34ad2e511540187e99c983312a905f76dbc86559b4398765eb71598fb1db2", _build, [])
     }
 
     @_documentation(visibility: internal)

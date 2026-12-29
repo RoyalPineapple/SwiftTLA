@@ -919,7 +919,7 @@ struct BipartiteMatching {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -928,7 +928,7 @@ struct BipartiteMatching {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`nextLeft`()))
             }) { _next in
             let _to: _ControlLocation
@@ -943,7 +943,7 @@ struct BipartiteMatching {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -952,7 +952,7 @@ struct BipartiteMatching {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
             }) { _next in
             let _to: _ControlLocation
@@ -967,7 +967,7 @@ struct BipartiteMatching {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -976,7 +976,7 @@ struct BipartiteMatching {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`foundPath`()))
             }) { _next in
             let _to: _ControlLocation
@@ -991,7 +991,7 @@ struct BipartiteMatching {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1000,7 +1000,7 @@ struct BipartiteMatching {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`augment`()))
             }) { _next in
             let _to: _ControlLocation
@@ -1015,12 +1015,12 @@ struct BipartiteMatching {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }) { _next in
 
@@ -1117,19 +1117,19 @@ struct BipartiteMatching {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .nextLeft:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .scan:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .foundPath:
-            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
         case .augment:
-            return try Self._visitSuccessors3(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1138,14 +1138,14 @@ struct BipartiteMatching {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1166,7 +1166,9 @@ struct BipartiteMatching {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -2064,7 +2066,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("9a9d711f76dc474263956a09ca529e8ba4194061daad159533e8fb062da88ec6", _build, [])
+        return ("a3fecb5b8745f605b3d4fac761ca0f44633b8a8bb7f59e063bb571a0b5f49af1", _build, [])
     }
 
     @_documentation(visibility: internal)

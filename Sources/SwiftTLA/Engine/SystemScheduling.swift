@@ -1374,12 +1374,12 @@ struct SystemScheduling {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, _box_24: SwiftTLA.TLAValue.IntegerLiteralType, _first_25: SwiftTLA.TLAValue.IntegerLiteralType, _second_26: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, _box_24: SwiftTLA.TLAValue.IntegerLiteralType, _first_25: SwiftTLA.TLAValue.IntegerLiteralType, _second_26: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`input`(box: _box_24, first: _first_25, second: _second_26))
             }) { _next in
 
@@ -1389,12 +1389,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, _wire_36: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, _wire_36: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`accept`(wire: _wire_36))
             }) { _next in
 
@@ -1404,12 +1404,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, _wire_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, _wire_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_39))
             }) { _next in
 
@@ -1419,12 +1419,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, _wire_42: SwiftTLA.TLAValue.IntegerLiteralType, _retired_43: SwiftTLA.TLAValue.BooleanLiteralType, _operationMatches_44: SwiftTLA.TLAValue.BooleanLiteralType, _recipientMatches_45: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, _wire_42: SwiftTLA.TLAValue.IntegerLiteralType, _retired_43: SwiftTLA.TLAValue.BooleanLiteralType, _operationMatches_44: SwiftTLA.TLAValue.BooleanLiteralType, _recipientMatches_45: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`routeReturn`(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
             }) { _next in
 
@@ -1434,12 +1434,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, _step_49: SwiftTLA.TLAValue.IntegerLiteralType, _sending_50: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, _step_49: SwiftTLA.TLAValue.IntegerLiteralType, _sending_50: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answer`(step: _step_49, sending: _sending_50))
             }) { _next in
 
@@ -1449,12 +1449,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors5(from state: Self, _step_52: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors5(from state: Self, _step_52: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`enable`(step: _step_52))
             }) { _next in
 
@@ -1464,12 +1464,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors6(from state: Self, _step_54: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration,
+    private static func _visitSuccessors6(from state: Self, _step_54: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`disable`(step: _step_54))
             }) { _next in
 
@@ -1479,12 +1479,12 @@ struct SystemScheduling {
 
     }
 
-    private static func _visitSuccessors7(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors7(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`pick`())
             }) { _next in
 
@@ -1567,25 +1567,25 @@ struct SystemScheduling {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .input(box: let _box_24, first: let _first_25, second: let _second_26):
-        return try Self._visitSuccessors0(from: self, _box_24: _box_24, _first_25: _first_25, _second_26: _second_26, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, _box_24: _box_24, _first_25: _first_25, _second_26: _second_26, configuration: configuration, resuming: _cursor, visit)
         case .accept(wire: let _wire_36):
-            return try Self._visitSuccessors1(from: self, _wire_36: _wire_36, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, _wire_36: _wire_36, configuration: configuration, resuming: _cursor, visit)
         case .refuse(wire: let _wire_39):
-            return try Self._visitSuccessors2(from: self, _wire_39: _wire_39, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, _wire_39: _wire_39, configuration: configuration, resuming: _cursor, visit)
         case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
-            return try Self._visitSuccessors3(from: self, _wire_42: _wire_42, _retired_43: _retired_43, _operationMatches_44: _operationMatches_44, _recipientMatches_45: _recipientMatches_45, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, _wire_42: _wire_42, _retired_43: _retired_43, _operationMatches_44: _operationMatches_44, _recipientMatches_45: _recipientMatches_45, configuration: configuration, resuming: _cursor, visit)
         case .answer(step: let _step_49, sending: let _sending_50):
-            return try Self._visitSuccessors4(from: self, _step_49: _step_49, _sending_50: _sending_50, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, _step_49: _step_49, _sending_50: _sending_50, configuration: configuration, resuming: _cursor, visit)
         case .enable(step: let _step_52):
-            return try Self._visitSuccessors5(from: self, _step_52: _step_52, configuration: configuration, visit)
+            return try Self._visitSuccessors5(from: self, _step_52: _step_52, configuration: configuration, resuming: _cursor, visit)
         case .disable(step: let _step_54):
-            return try Self._visitSuccessors6(from: self, _step_54: _step_54, configuration: configuration, visit)
+            return try Self._visitSuccessors6(from: self, _step_54: _step_54, configuration: configuration, resuming: _cursor, visit)
         case .pick:
-            return try Self._visitSuccessors7(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors7(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1596,14 +1596,14 @@ struct SystemScheduling {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1626,7 +1626,9 @@ struct SystemScheduling {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -3146,7 +3148,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("12f897e7f2359fd37f04fcf9e854fabc7b2f1a3397a19d9746e24a651c436c59", _build, [])
+        return ("aa4ba8ced003e76016d24a88644513b7f92ca92de7d5e034e1b0ad61641ede1f", _build, [])
     }
 
     @_documentation(visibility: internal)

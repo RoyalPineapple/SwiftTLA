@@ -1506,12 +1506,12 @@ struct FairCycleSearch {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType,
+    private static func _visitSuccessors0(from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1523,7 +1523,7 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors1(from state: Self,
+    private static func _visitSuccessors1(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1532,7 +1532,7 @@ struct FairCycleSearch {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`start`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1545,7 +1545,7 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors2(from state: Self,
+    private static func _visitSuccessors2(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1554,7 +1554,7 @@ struct FairCycleSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1571,7 +1571,7 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors3(from state: Self,
+    private static func _visitSuccessors3(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1580,7 +1580,7 @@ struct FairCycleSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1597,7 +1597,7 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors4(from state: Self,
+    private static func _visitSuccessors4(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1606,7 +1606,7 @@ struct FairCycleSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1623,7 +1623,7 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors5(from state: Self,
+    private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location4) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1632,7 +1632,7 @@ struct FairCycleSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`extendCycle`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1649,7 +1649,7 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors6(from state: Self,
+    private static func _visitSuccessors6(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_23, _ControlLocation.location5) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1658,7 +1658,7 @@ struct FairCycleSearch {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`answer`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1671,12 +1671,12 @@ struct FairCycleSearch {
 
     }
 
-    private static func _visitSuccessors7(from state: Self,
+    private static func _visitSuccessors7(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1814,25 +1814,25 @@ struct FairCycleSearch {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .find(graph: let ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: let ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: let ___binder_4_1_29_0_4_0_1_2_s0_2, required: let ___binder_4_1_29_0_4_0_1_3_s0_3, root: let ___binder_4_1_29_0_4_0_1_4_s0_4):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_29_0_4_0_1_0_s0_0: ___binder_4_1_29_0_4_0_1_0_s0_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, ___binder_4_1_29_0_4_0_1_3_s0_3: ___binder_4_1_29_0_4_0_1_3_s0_3, ___binder_4_1_29_0_4_0_1_4_s0_4: ___binder_4_1_29_0_4_0_1_4_s0_4, visit)
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_29_0_4_0_1_0_s0_0: ___binder_4_1_29_0_4_0_1_0_s0_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, ___binder_4_1_29_0_4_0_1_3_s0_3: ___binder_4_1_29_0_4_0_1_3_s0_3, ___binder_4_1_29_0_4_0_1_4_s0_4: ___binder_4_1_29_0_4_0_1_4_s0_4, resuming: _cursor, visit)
         case .start:
-            return try Self._visitSuccessors1(from: self, visit)
+            return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
         case .take:
-            return try Self._visitSuccessors2(from: self, visit)
+            return try Self._visitSuccessors2(from: self, resuming: _cursor, visit)
         case .scan:
-            return try Self._visitSuccessors3(from: self, visit)
+            return try Self._visitSuccessors3(from: self, resuming: _cursor, visit)
         case .startCycle:
-            return try Self._visitSuccessors4(from: self, visit)
+            return try Self._visitSuccessors4(from: self, resuming: _cursor, visit)
         case .extendCycle:
-            return try Self._visitSuccessors5(from: self, visit)
+            return try Self._visitSuccessors5(from: self, resuming: _cursor, visit)
         case .answer:
-            return try Self._visitSuccessors6(from: self, visit)
+            return try Self._visitSuccessors6(from: self, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors7(from: self, visit)
+            return try Self._visitSuccessors7(from: self, resuming: _cursor, visit)
         }
     }
 
@@ -1841,14 +1841,14 @@ struct FairCycleSearch {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1869,7 +1869,9 @@ struct FairCycleSearch {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
@@ -3181,7 +3183,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("23f0ef6d46d9e7bdd5ec6d0a3a55017b309e6113695591e4147ca335f792781e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8f87a235ce28cc680beaa6ef0cd99d2a45c7cf849e1da7e35e3285f1c73ff78e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1249,12 +1249,12 @@ struct SimulationControl {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors0(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`admitInitial`())
             }) { _next in
 
@@ -1264,12 +1264,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors1(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`initialViolation`())
             }) { _next in
 
@@ -1279,12 +1279,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors2(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`initialFailure`())
             }) { _next in
 
@@ -1294,12 +1294,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors3(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finishAdmission`())
             }) { _next in
 
@@ -1309,12 +1309,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors4(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`noInitialStates`())
             }) { _next in
 
@@ -1324,12 +1324,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors5(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors5(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`startTrace`())
             }) { _next in
 
@@ -1339,12 +1339,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors6(from state: Self, _raw_16: SwiftTLA.TLAValue.BooleanLiteralType, _violation_17: SwiftTLA.TLAValue.BooleanLiteralType, _hasEligible_18: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration,
+    private static func _visitSuccessors6(from state: Self, _raw_16: SwiftTLA.TLAValue.BooleanLiteralType, _violation_17: SwiftTLA.TLAValue.BooleanLiteralType, _hasEligible_18: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`inspectAction`(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
             }) { _next in
 
@@ -1354,12 +1354,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors7(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors7(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`step`())
             }) { _next in
 
@@ -1369,12 +1369,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors8(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors8(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`successorViolation`())
             }) { _next in
 
@@ -1384,12 +1384,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors9(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors9(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`deadlock`())
             }) { _next in
 
@@ -1399,12 +1399,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors10(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors10(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`deadEnd`())
             }) { _next in
 
@@ -1414,12 +1414,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors11(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors11(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reachMaximumDepth`())
             }) { _next in
 
@@ -1429,12 +1429,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors12(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors12(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`walkFailure`())
             }) { _next in
 
@@ -1444,12 +1444,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors13(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors13(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finishInconclusive`())
             }) { _next in
 
@@ -1459,12 +1459,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors14(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors14(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`temporalViolation`())
             }) { _next in
 
@@ -1474,12 +1474,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors15(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors15(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`finishFailure`())
             }) { _next in
 
@@ -1489,12 +1489,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors16(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors16(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reportFailure`())
             }) { _next in
 
@@ -1504,12 +1504,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors17(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors17(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`continueRun`())
             }) { _next in
 
@@ -1519,12 +1519,12 @@ struct SimulationControl {
 
     }
 
-    private static func _visitSuccessors18(from state: Self, configuration: Configuration,
+    private static func _visitSuccessors18(from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`returnResult`())
             }) { _next in
 
@@ -1673,47 +1673,47 @@ struct SimulationControl {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .admitInitial:
-        return try Self._visitSuccessors0(from: self, configuration: configuration, visit)
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .initialViolation:
-            return try Self._visitSuccessors1(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .initialFailure:
-            return try Self._visitSuccessors2(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
         case .finishAdmission:
-            return try Self._visitSuccessors3(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors3(from: self, configuration: configuration, resuming: _cursor, visit)
         case .noInitialStates:
-            return try Self._visitSuccessors4(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         case .startTrace:
-            return try Self._visitSuccessors5(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors5(from: self, configuration: configuration, resuming: _cursor, visit)
         case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-            return try Self._visitSuccessors6(from: self, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, visit)
+            return try Self._visitSuccessors6(from: self, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, resuming: _cursor, visit)
         case .step:
-            return try Self._visitSuccessors7(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors7(from: self, configuration: configuration, resuming: _cursor, visit)
         case .successorViolation:
-            return try Self._visitSuccessors8(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors8(from: self, configuration: configuration, resuming: _cursor, visit)
         case .deadlock:
-            return try Self._visitSuccessors9(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors9(from: self, configuration: configuration, resuming: _cursor, visit)
         case .deadEnd:
-            return try Self._visitSuccessors10(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors10(from: self, configuration: configuration, resuming: _cursor, visit)
         case .reachMaximumDepth:
-            return try Self._visitSuccessors11(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors11(from: self, configuration: configuration, resuming: _cursor, visit)
         case .walkFailure:
-            return try Self._visitSuccessors12(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors12(from: self, configuration: configuration, resuming: _cursor, visit)
         case .finishInconclusive:
-            return try Self._visitSuccessors13(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors13(from: self, configuration: configuration, resuming: _cursor, visit)
         case .temporalViolation:
-            return try Self._visitSuccessors14(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors14(from: self, configuration: configuration, resuming: _cursor, visit)
         case .finishFailure:
-            return try Self._visitSuccessors15(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors15(from: self, configuration: configuration, resuming: _cursor, visit)
         case .reportFailure:
-            return try Self._visitSuccessors16(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors16(from: self, configuration: configuration, resuming: _cursor, visit)
         case .continueRun:
-            return try Self._visitSuccessors17(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors17(from: self, configuration: configuration, resuming: _cursor, visit)
         case .returnResult:
-            return try Self._visitSuccessors18(from: self, configuration: configuration, visit)
+            return try Self._visitSuccessors18(from: self, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1724,14 +1724,14 @@ struct SimulationControl {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1754,7 +1754,9 @@ struct SimulationControl {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -3065,7 +3067,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("8e693ddf09bffbb1da46fd5439cc2d1c9c4816adb86c6c4fb3cda54d571325e2", _build, [])
+        return ("144569f32885c9079a6012fc0f71f6ba96f620054514fa0fdb1290953bb6db93", _build, [])
     }
 
     @_documentation(visibility: internal)

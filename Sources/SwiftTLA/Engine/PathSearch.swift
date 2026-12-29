@@ -1127,12 +1127,12 @@ struct PathSearch {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, ___binder_4_1_20_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_20_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_20_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_20_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_20_0_4_0_1_4_s0_4: [SwiftTLA.TLAValue.BooleanLiteralType],
+    private static func _visitSuccessors0(from state: Self, ___binder_4_1_20_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_20_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_20_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_20_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_20_0_4_0_1_4_s0_4: [SwiftTLA.TLAValue.BooleanLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_20_0_4_0_1_0_s0_0, from: ___binder_4_1_20_0_4_0_1_1_s0_1, to: ___binder_4_1_20_0_4_0_1_2_s0_2, within: ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: ___binder_4_1_20_0_4_0_1_4_s0_4))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1144,12 +1144,12 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, ___binder_4_1_21_0_4_0_1_0_s0_38: StateGraph, ___binder_4_1_21_0_4_0_1_1_s0_39: StateSet, ___binder_4_1_21_0_4_0_1_2_s0_40: StateSet,
+    private static func _visitSuccessors1(from state: Self, ___binder_4_1_21_0_4_0_1_0_s0_38: StateGraph, ___binder_4_1_21_0_4_0_1_1_s0_39: StateSet, ___binder_4_1_21_0_4_0_1_2_s0_40: StateSet, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reach`(graph: ___binder_4_1_21_0_4_0_1_0_s0_38, from: ___binder_4_1_21_0_4_0_1_1_s0_39, within: ___binder_4_1_21_0_4_0_1_2_s0_40))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1161,12 +1161,12 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors2(from state: Self, ___binder_4_1_22_0_4_0_1_0_s0_78: StateGraph, _source_79: SwiftTLA.TLAValue.IntegerLiteralType, _eligible_80: Set<SwiftTLA.TLAValue.IntegerLiteralType>,
+    private static func _visitSuccessors2(from state: Self, ___binder_4_1_22_0_4_0_1_0_s0_78: StateGraph, _source_79: SwiftTLA.TLAValue.IntegerLiteralType, _eligible_80: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`nearest`(graph: ___binder_4_1_22_0_4_0_1_0_s0_78, source: _source_79, eligible: _eligible_80))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1178,12 +1178,12 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors3(from state: Self, ___binder_4_1_23_0_4_0_1_0_s0_126: StateGraph, _source_127: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_23_0_4_0_1_2_s0_128: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_3_s0_129: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_4_s0_130: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_5_s0_131: [SwiftTLA.TLAValue.IntegerLiteralType],
+    private static func _visitSuccessors3(from state: Self, ___binder_4_1_23_0_4_0_1_0_s0_126: StateGraph, _source_127: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_23_0_4_0_1_2_s0_128: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_3_s0_129: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_4_s0_130: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_23_0_4_0_1_5_s0_131: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reuse`(graph: ___binder_4_1_23_0_4_0_1_0_s0_126, source: _source_127, queue: ___binder_4_1_23_0_4_0_1_2_s0_128, ends: ___binder_4_1_23_0_4_0_1_3_s0_129, parent: ___binder_4_1_23_0_4_0_1_4_s0_130, via: ___binder_4_1_23_0_4_0_1_5_s0_131))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1195,12 +1195,12 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors4(from state: Self, _destination_150: SwiftTLA.TLAValue.IntegerLiteralType,
+    private static func _visitSuccessors4(from state: Self, _destination_150: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`prefix`(destination: _destination_150))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1212,7 +1212,7 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors5(from state: Self,
+    private static func _visitSuccessors5(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location0) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1221,7 +1221,7 @@ struct PathSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`start`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1238,7 +1238,7 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors6(from state: Self,
+    private static func _visitSuccessors6(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location1) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1247,7 +1247,7 @@ struct PathSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1264,7 +1264,7 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors7(from state: Self,
+    private static func _visitSuccessors7(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location2) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1273,7 +1273,7 @@ struct PathSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1290,7 +1290,7 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors8(from state: Self,
+    private static func _visitSuccessors8(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         guard SwiftTLA._nativeEqual(state._value_pc_19, _ControlLocation.location3) else {
         SwiftTLA._noteRefusal("The process is not at this step")
@@ -1299,7 +1299,7 @@ struct PathSearch {
         var _turn: (Bool)?
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 _turn = .some(try SwiftTLA._authoredResult($0.`write`()))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1316,12 +1316,12 @@ struct PathSearch {
 
     }
 
-    private static func _visitSuccessors9(from state: Self,
+    private static func _visitSuccessors9(from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
             }, said: {
                 SwiftTLA._takeSaid(&$0)
@@ -1471,29 +1471,29 @@ struct PathSearch {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .find(graph: let ___binder_4_1_20_0_4_0_1_0_s0_0, from: let ___binder_4_1_20_0_4_0_1_1_s0_1, to: let ___binder_4_1_20_0_4_0_1_2_s0_2, within: let ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_20_0_4_0_1_4_s0_4):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_20_0_4_0_1_0_s0_0: ___binder_4_1_20_0_4_0_1_0_s0_0, ___binder_4_1_20_0_4_0_1_1_s0_1: ___binder_4_1_20_0_4_0_1_1_s0_1, ___binder_4_1_20_0_4_0_1_2_s0_2: ___binder_4_1_20_0_4_0_1_2_s0_2, ___binder_4_1_20_0_4_0_1_3_s0_3: ___binder_4_1_20_0_4_0_1_3_s0_3, ___binder_4_1_20_0_4_0_1_4_s0_4: ___binder_4_1_20_0_4_0_1_4_s0_4, visit)
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_20_0_4_0_1_0_s0_0: ___binder_4_1_20_0_4_0_1_0_s0_0, ___binder_4_1_20_0_4_0_1_1_s0_1: ___binder_4_1_20_0_4_0_1_1_s0_1, ___binder_4_1_20_0_4_0_1_2_s0_2: ___binder_4_1_20_0_4_0_1_2_s0_2, ___binder_4_1_20_0_4_0_1_3_s0_3: ___binder_4_1_20_0_4_0_1_3_s0_3, ___binder_4_1_20_0_4_0_1_4_s0_4: ___binder_4_1_20_0_4_0_1_4_s0_4, resuming: _cursor, visit)
         case .reach(graph: let ___binder_4_1_21_0_4_0_1_0_s0_38, from: let ___binder_4_1_21_0_4_0_1_1_s0_39, within: let ___binder_4_1_21_0_4_0_1_2_s0_40):
-            return try Self._visitSuccessors1(from: self, ___binder_4_1_21_0_4_0_1_0_s0_38: ___binder_4_1_21_0_4_0_1_0_s0_38, ___binder_4_1_21_0_4_0_1_1_s0_39: ___binder_4_1_21_0_4_0_1_1_s0_39, ___binder_4_1_21_0_4_0_1_2_s0_40: ___binder_4_1_21_0_4_0_1_2_s0_40, visit)
+            return try Self._visitSuccessors1(from: self, ___binder_4_1_21_0_4_0_1_0_s0_38: ___binder_4_1_21_0_4_0_1_0_s0_38, ___binder_4_1_21_0_4_0_1_1_s0_39: ___binder_4_1_21_0_4_0_1_1_s0_39, ___binder_4_1_21_0_4_0_1_2_s0_40: ___binder_4_1_21_0_4_0_1_2_s0_40, resuming: _cursor, visit)
         case .nearest(graph: let ___binder_4_1_22_0_4_0_1_0_s0_78, source: let _source_79, eligible: let _eligible_80):
-            return try Self._visitSuccessors2(from: self, ___binder_4_1_22_0_4_0_1_0_s0_78: ___binder_4_1_22_0_4_0_1_0_s0_78, _source_79: _source_79, _eligible_80: _eligible_80, visit)
+            return try Self._visitSuccessors2(from: self, ___binder_4_1_22_0_4_0_1_0_s0_78: ___binder_4_1_22_0_4_0_1_0_s0_78, _source_79: _source_79, _eligible_80: _eligible_80, resuming: _cursor, visit)
         case .reuse(graph: let ___binder_4_1_23_0_4_0_1_0_s0_126, source: let _source_127, queue: let ___binder_4_1_23_0_4_0_1_2_s0_128, ends: let ___binder_4_1_23_0_4_0_1_3_s0_129, parent: let ___binder_4_1_23_0_4_0_1_4_s0_130, via: let ___binder_4_1_23_0_4_0_1_5_s0_131):
-            return try Self._visitSuccessors3(from: self, ___binder_4_1_23_0_4_0_1_0_s0_126: ___binder_4_1_23_0_4_0_1_0_s0_126, _source_127: _source_127, ___binder_4_1_23_0_4_0_1_2_s0_128: ___binder_4_1_23_0_4_0_1_2_s0_128, ___binder_4_1_23_0_4_0_1_3_s0_129: ___binder_4_1_23_0_4_0_1_3_s0_129, ___binder_4_1_23_0_4_0_1_4_s0_130: ___binder_4_1_23_0_4_0_1_4_s0_130, ___binder_4_1_23_0_4_0_1_5_s0_131: ___binder_4_1_23_0_4_0_1_5_s0_131, visit)
+            return try Self._visitSuccessors3(from: self, ___binder_4_1_23_0_4_0_1_0_s0_126: ___binder_4_1_23_0_4_0_1_0_s0_126, _source_127: _source_127, ___binder_4_1_23_0_4_0_1_2_s0_128: ___binder_4_1_23_0_4_0_1_2_s0_128, ___binder_4_1_23_0_4_0_1_3_s0_129: ___binder_4_1_23_0_4_0_1_3_s0_129, ___binder_4_1_23_0_4_0_1_4_s0_130: ___binder_4_1_23_0_4_0_1_4_s0_130, ___binder_4_1_23_0_4_0_1_5_s0_131: ___binder_4_1_23_0_4_0_1_5_s0_131, resuming: _cursor, visit)
         case .prefix(destination: let _destination_150):
-            return try Self._visitSuccessors4(from: self, _destination_150: _destination_150, visit)
+            return try Self._visitSuccessors4(from: self, _destination_150: _destination_150, resuming: _cursor, visit)
         case .start:
-            return try Self._visitSuccessors5(from: self, visit)
+            return try Self._visitSuccessors5(from: self, resuming: _cursor, visit)
         case .take:
-            return try Self._visitSuccessors6(from: self, visit)
+            return try Self._visitSuccessors6(from: self, resuming: _cursor, visit)
         case .scan:
-            return try Self._visitSuccessors7(from: self, visit)
+            return try Self._visitSuccessors7(from: self, resuming: _cursor, visit)
         case .write:
-            return try Self._visitSuccessors8(from: self, visit)
+            return try Self._visitSuccessors8(from: self, resuming: _cursor, visit)
         case .Terminating:
-            return try Self._visitSuccessors9(from: self, visit)
+            return try Self._visitSuccessors9(from: self, resuming: _cursor, visit)
         }
     }
 
@@ -1502,14 +1502,14 @@ struct PathSearch {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -1530,7 +1530,9 @@ struct PathSearch {
                 var callbackFailed = false
                 do {
 
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
@@ -2905,7 +2907,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("3cc3a3d12b9a7b4624c1f1d058fde590acdb78bd566c07b58067c4f588a5044f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("09f0c987175009be3794e414a537ed09d8f01b92d747770911fde83469206457", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

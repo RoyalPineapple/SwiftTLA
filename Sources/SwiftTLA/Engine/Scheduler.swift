@@ -234,12 +234,12 @@ package struct Scheduler {
         }
     }
 
-    private static func _visitSuccessors0(from state: Self, _present_1: [SwiftTLA.TLAValue.IntegerLiteralType], _previous_3: [SwiftTLA.TLAValue.IntegerLiteralType],
+    private static func _visitSuccessors0(from state: Self, _present_1: [SwiftTLA.TLAValue.IntegerLiteralType], _previous_3: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`reconcile`(_present_1, in: _previous_3))
             }) { _next in
 
@@ -249,12 +249,12 @@ package struct Scheduler {
 
     }
 
-    private static func _visitSuccessors1(from state: Self, _turn_6: SwiftTLA.TLAValue.IntegerLiteralType,
+    private static func _visitSuccessors1(from state: Self, _turn_6: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                                   _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
         let _model = state
 
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, {
                 try SwiftTLA._authoredStep($0.`record`(_turn_6))
             }) { _next in
 
@@ -301,13 +301,13 @@ package struct Scheduler {
         }
     }
 
-    private func _visitOutcomes(for action: Action,
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor? = nil,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
         switch action {
             case .reconcile(present: let _present_1, in: let _previous_3):
-        return try Self._visitSuccessors0(from: self, _present_1: _present_1, _previous_3: _previous_3, visit)
+        return try Self._visitSuccessors0(from: self, _present_1: _present_1, _previous_3: _previous_3, resuming: _cursor, visit)
         case .record(turn: let _turn_6):
-            return try Self._visitSuccessors1(from: self, _turn_6: _turn_6, visit)
+            return try Self._visitSuccessors1(from: self, _turn_6: _turn_6, resuming: _cursor, visit)
         }
     }
 
@@ -318,14 +318,14 @@ package struct Scheduler {
         return try _hasOutcome(for: action)
     }
 
+    @_documentation(visibility: internal)
+    public static var _readsEnabledness: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     private func _hasOutcome(for action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        do {
-            try _visitOutcomes(for: action) { _, _ in
-                throw _StopSuccessorTraversal()
-            }
-            return false
-        } catch is _StopSuccessorTraversal {
-            return true
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action) { accept in
+            try _visitOutcomes(for: action, accept)
         }
     }
 
@@ -348,7 +348,9 @@ package struct Scheduler {
                     guard selected == nil || Self._admits(action, on: self) else {
                         return
                     }
-                    try _visitOutcomes(for: action, { next, reply in
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply in
                         let branch = SwiftTLA.NativeBranchYield(arm: nil)
                         do {
                             guard try visit(.step(.init(action: action, successor: next, outputs: [],
@@ -812,7 +814,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("d522b3300b8167b044632a31767dbb172c7f8f5a676ef2d1f1e02889f128f696", _build, [])
+        return ("c588102e3b48405a80a178481b9722ae93034a9359ba9a3c9239eb2cb9dc3fde", _build, [])
     }
 
     @_documentation(visibility: internal)
