@@ -168,7 +168,7 @@ struct RequestPolicyTests {
 
     @Test func reservedReturnHasItsOwnSlot() throws {
         typealias Holder = WaitingWithRoom
-        let machine = try Holder.makeMachine()
+        let machine = try Holder.Interleaving.makeMachine()
         var caller = try machine._liveState
         let site = try #require(caller._turnList.first { !Holder._holdsActions($0) })
         let started = caller._take(site)
