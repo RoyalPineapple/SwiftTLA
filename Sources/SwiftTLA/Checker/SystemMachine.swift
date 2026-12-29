@@ -288,11 +288,20 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case observer(any Error)
     }
 
+    enum Visit {
+        case all, inputs
+        case inside(SystemModels, Shape)
+    }
+
+    /// Only a capacity rejection leaves receiver acceptance unresolved.
+    enum Front { case waiting, noRoom, refused, accepted }
+
     /// The actor can accept outside actions between its own turns. A linked
     /// runner and a return handler also leave input admission alone. Evaluate
     /// each holding site once, before the point at which it can admit inputs.
     func visitNetwork(for selected: Action?, quiet: Bool = true, supplied: Bool = false,
-                      inputsOnly: Bool = false, qualified: Bool = false,
+                      scope: Visit = .all, qualified: Bool = false,
+                      reception: (Int, Front) -> Void = { _, _ in },
                       _ receive: (MachineOutcome<Self>) throws -> Bool) throws {
         let replay = (qualified || ChoiceScript.current != nil) ? nil : ChoiceScript.selected
         replay?.settlingOutputs()
@@ -302,14 +311,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
             do { return try receive(event) } catch { throw EndOfNetwork.observer(error) }
         }
-        let inputOnly = inputsOnly || selected.map { action in
-            Self._isInput(action)
-        } == true
-        let offer = selected == nil || inputOnly
-        // Bind the live roster once. Selected sites and settled handlers all
-        // read these same members, including dynamic copies and child queues.
-        let models = snapshot.models
-        let shape = shape(for: models.members)
+        let models: SystemModels, shape: Shape
+        let inputOnly: Bool, offer: Bool
+        switch scope {
+        case .inside(let source, let bound):
+            (models, shape) = (source, bound)
+            (inputOnly, offer) = (false, false)
+        case .inputs, .all:
+            models = snapshot.models
+            shape = self.shape(for: models.members)
+            if case .inputs = scope { inputOnly = true } else { inputOnly = selected.map(Self._isInput) == true }
+            offer = selected == nil || inputOnly
+        }
         let layout = shape.layout
         let sites = 1..<(layout.count + 1)
         var holdingSites = quiet && offer ? layout.holding[...] : []
@@ -336,14 +349,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
             for site in sites {
                 if visited[site] != nil { continue }
-                if full, let turns = layout.dependencies[site], snapshot.physicalQueues[site - 1].count > 0 {
-                    let blocked = try turns.contains { turn in
+                if full, site <= shape.wires.count, snapshot.physicalQueues[site - 1].count > 0 {
+                    let blocked = try layout.dependencies[site]?.contains { turn in
                         if let moved = visited[turn] { return moved }
                         let moved = try visitHoldingTurn(turn, from: models, on: shape, stopOnMove: false, visit)
                         visited[turn] = moved
                         return moved
                     }
-                    if !blocked { try delivery(on: site - 1, from: models, wires: shape.wires, visit) }
+                    if blocked == true {
+                        reception(site - 1, .waiting)
+                    } else if let result = try delivery(on: site - 1, from: models, wires: shape.wires, visit) {
+                        reception(site - 1, result)
+                    }
                     continue
                 }
                 let holding = holdingSites.first == site
@@ -465,7 +482,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
             if snapshot.physicalQueues[number - 1].count > 0, try waiting(number - 1, from: models, on: shape) { return }
-            return try delivery(on: number - 1, from: models, wires: wires, visit)
+            _ = try delivery(on: number - 1, from: models, wires: wires, visit)
+            return
         }
         var rest = number - snapshot.physicalQueues.count
         if rest <= Spec._ownerTurnCount {
@@ -570,15 +588,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     private func delivery(on index: Int, from models: SystemModels, wires: [SystemWire<Spec>],
-                          _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+                          _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Front? {
         let wire = wires[index]
         guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
         let queue = snapshot.physicalQueues[index]
-        guard queue.count > 0 else { return }
+        guard queue.count > 0 else { return nil }
         guard try admits(wire.delivery, on: wires) else {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
-            return
+            return .noRoom
         }
+        var front = Front.refused
         let other = wire.counterpart(in: wires)
         let target = wire.carried == nil ? nil : other
         try evaluating(wire.delivery) {
@@ -586,8 +605,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                                                  dropping: target.map { wires[$0].dropped } ?? [])
             try wire.visitReceiver(models, from: queue, demand: demand) { event in
                 if case .attempt = event { return }
+                if case .capacityRejected = event, front != .accepted { front = .noRoom }
                 var rest = snapshot.physicalQueues
                 if case .step(let step, _, _, _) = event {
+                    front = .accepted
                     if wire.carried == nil {
                         rest[index] = try wire.transfer(models.members[wire.linkedMember], wire.copyNumber, queue,
                                                         other.map { snapshot.physicalQueues[$0] }, .drain)
@@ -603,6 +624,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1, outbox: target, visit)
             }
         }
+        return front
     }
 
     private func publish(_ event: SystemBoxEvent, from models: SystemModels, on wires: [SystemWire<Spec>],
@@ -695,15 +717,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    func idle(_ models: SystemModels, on shape: Shape) throws -> Bool {
+    func idle(_ models: SystemModels, on shape: Shape, reception: (Int, Front) -> Void = { _, _ in }) throws -> Bool {
         var enabled: [Int] = []
-        for number in 1..<(shape.layout.count + 1) {
-            var ready = false
-            try visitInside(number, from: models, on: shape, for: nil) { event in
-                if case .step = event { ready = true }
-                return true
+        try visitNetwork(for: nil, scope: .inside(models, shape), qualified: true, reception: reception) { event in
+            if case .step(let step) = event, let site = step.inside, enabled.last != site {
+                enabled.append(site)
             }
-            if ready { enabled.append(number) }
+            return true
         }
         let members = Spec.members
         let membersIdle = try members.indices.allSatisfy { try members[$0].idle(models.members[$0]) }
@@ -713,10 +733,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
     /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
-    func refusesAFront(from models: SystemModels, on shape: Shape) throws -> Bool {
+    func refusesAFront(from models: SystemModels, on shape: Shape, checked: [Int: Front] = [:]) throws -> Bool {
         try shape.wires.indices.contains { index in
             let queue = snapshot.physicalQueues[index]
-            guard queue.count > 0, try !waiting(index, from: models, on: shape) else { return false }
+            guard queue.count > 0 else { return false }
+            switch checked[index] {
+            case .waiting, .accepted: return false
+            case .refused: return true
+            case .noRoom: break
+            case nil: if try waiting(index, from: models, on: shape) { return false }
+            }
             let accepted: Bool
             do {
                 try shape.wires[index].visitReceiver(models, from: queue, demand: .acceptance) { _ in }
@@ -781,7 +807,7 @@ extension SystemMachine: LiveMachine {
             } else {
                 let external = Self._isInput(action)
                 guard !inputOnly || external else { throw Self._notAnInput(action) }
-                try visitNetwork(for: action, quiet: quiet, supplied: external, inputsOnly: inputOnly, visit)
+                try visitNetwork(for: action, quiet: quiet, supplied: external, scope: inputOnly ? .inputs : .all, visit)
             }
         } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
     }

@@ -87,7 +87,10 @@ struct PendingDeliveriesAndIdleTests {
     @Test("The second mute waits at a muted speaker independently of the four-message limit")
     func refusedMuteAtTheSpeaker() throws {
         let start = try QuietRoom.Interleaving.makeMachine()
-        let report = try start.checkReport(properties: [.NoUnacceptedMessage], checkDeadlock: false, maximumStates: 10_000)
+        // The idle check already sees this delivery fail. The receiver check
+        // must reuse that refusal while preserving the original three moves.
+        let report = try start.checkReport(properties: [.idleExactlyWhenNothingWaits, .NoUnacceptedMessage],
+                                           checkDeadlock: false, maximumStates: 10_000)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("the muted speaker accepted a second mute:\n\(report)")
             return

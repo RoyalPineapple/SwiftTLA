@@ -319,7 +319,8 @@ extension SystemMachine {
 
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
-    static func model(at snapshot: SystemSnapshot, observing: _SystemObservation = .idle, exhaustive: Bool = true) throws -> Spec.Model {
+    static func model(at snapshot: SystemSnapshot, observing: _SystemObservation = .idle, exhaustive: Bool = true,
+                      reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
         guard observing != .fields else { return try modelForStep(at: snapshot) }
         if let root = snapshot.owned {
             var value = root
@@ -333,7 +334,7 @@ extension SystemMachine {
         let source = Self(snapshot: snapshot)
         let models = snapshot.models
         let shape = source.shape(for: models.members)
-        let idle = try observing == .idle ? source.idle(models, on: shape) : nil
+        let idle = try observing == .idle ? source.idle(models, on: shape, reception: reception) : nil
         return try Spec.load(SystemModels(members: models.members, configuration: snapshot.configuration, owner: snapshot.owner,
             wires: shape.wires.enumerated().map { index, wire in
                 (wire.linkedMember, wire.carried == nil, wire.copyValue, snapshot.physicalQueues[index].count)
@@ -343,9 +344,10 @@ extension SystemMachine {
     private typealias ClaimModel = (value: Spec.Model, observed: _SystemObservation)
 
     /// An earlier field-only claim can end this evaluation before an idle query is needed.
-    private func model(observing system: _SystemObservation, loaded: inout ClaimModel?) throws -> Spec.Model {
+    private func model(observing system: _SystemObservation, loaded: inout ClaimModel?,
+                       reception: (Int, Front) -> Void = { _, _ in }) throws -> Spec.Model {
         if let loaded, loaded.observed.rawValue >= system.rawValue { return loaded.value }
-        let value = try Self.model(at: snapshot, observing: system)
+        let value = try Self.model(at: snapshot, observing: system, reception: reception)
         loaded = (value, system)
         return value
     }
@@ -357,10 +359,14 @@ extension SystemMachine {
     private func evaluateInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         var violated: [Property] = []
         var loaded: ClaimModel?
+        let unaccepted = Spec.unacceptedMessage.flatMap { checking.contains($0) ? $0 : nil }
+        var fronts: [Int: Front] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
-            if case .invariant(_, let holds) = claim.kind, try !holds(model(observing: claim.observesSystem, loaded: &loaded)) {
-                violated.append(claim.property)
+            guard case .invariant(_, let holds) = claim.kind else { continue }
+            let value = try model(observing: claim.observesSystem, loaded: &loaded) { index, status in
+                if unaccepted != nil { fronts[index] = status }
             }
+            if try !holds(value) { violated.append(claim.property) }
         }
         let parts = snapshot.members
         for (index, member) in Spec.members.enumerated() {
@@ -372,9 +378,9 @@ extension SystemMachine {
                !SystemScheduling.withinCapacity(snapshot.physicalQueues.map(\.count), capacities: plan.wires.map(\.capacity)) {
                 violated.append(overfill)
             }
-            if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted) {
+            if let unaccepted {
                 let models = SystemModels(members: parts, configuration: snapshot.configuration, owner: snapshot.owner, leases: snapshot.leases)
-                if try refusesAFront(from: models, on: plan) { violated.append(unaccepted) }
+                if try refusesAFront(from: models, on: plan, checked: fronts) { violated.append(unaccepted) }
             }
         }
         return violated
@@ -769,7 +775,7 @@ extension SystemMachine: SystemMemberMachine {
             try visitOwned(root, selected: action, inputs: true, quiet: false, supplied: true,
                            qualified: true, inputsOnly: true, visit)
         } else {
-            try visitNetwork(for: action, quiet: false, supplied: true, inputsOnly: true, qualified: true, visit)
+            try visitNetwork(for: action, quiet: false, supplied: true, scope: .inputs, qualified: true, visit)
         }
     }
 
