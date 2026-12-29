@@ -145,10 +145,10 @@ struct UnionAnalysisTests {
         let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "first" || $0.sender == "second" }
         #expect(Set(replies.map(\.receiver)) == ["checkout", "warehouse"])
         #expect(replies.count == 2 && replies.allSatisfy { $0.arguments == [.bool(true)] })
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == "bothGranted"
         })
-        try start.verify(turns, property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
     @Test("A shared observable inventory retains the reply distinction in its union and reaches a double grant")
@@ -174,8 +174,8 @@ struct UnionAnalysisTests {
         let replies = delivered.filter { $0.sender == "inventory" }
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
-        let property = try #require(Machine.Property.allCases.firstIndex { Machine.formalPropertyNames[$0] == "bothWin" })
-        try start.verify(turns, property: property)
+        let property = try #require(Machine.Property.allCases.first { Machine.formalPropertyNames[$0] == "bothWin" })
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
 }

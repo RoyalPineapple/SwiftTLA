@@ -137,17 +137,17 @@ extension DirectedCallsTests {
             let answers = messages.filter { $0.sender == "inventory" }
             #expect(answers.map(\.receiver) == [winner, loser])
             #expect(answers.map(\.arguments) == [[.bool(true)], [.bool(false)]])
-            let property = try #require(TwoCounters.Interleaving.Property.allCases.firstIndex {
+            let property = try #require(TwoCounters.Interleaving.Property.allCases.first {
                 TwoCounters.Interleaving.formalPropertyNames[$0] == claim
             })
-            try machine.verify(turns, property: property)
+            try type(of: machine).verify(initial: [machine], property: property, turns: turns)
             let index = try #require(turns.firstIndex { $0.events.delivered.first?.sender == "inventory" })
             let original = turns[index]
             var changed = original.events
             let hop = try #require(changed.delivered[0].address?.hops.first)
             changed.delivered[0].address?.hops[0] = .init(role: loser, requirement: hop.requirement, copy: hop.copy)
             turns[index] = RecordedTurn(events: changed, call: original.call, state: original.state, configuration: original.configuration)
-            #expect(throws: CounterexampleReplayError.self) { try machine.verify(turns, property: property) }
+            #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: turns) }
         }
     }
 }

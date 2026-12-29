@@ -49,10 +49,10 @@ struct ReducedInventoryTests {
             #expect(replies.map(\.receiver) == [winner, loser])
             #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(false)]])
             #expect(replies.compactMap { $0.address?.caller } == [winner, loser])
-            let property = try #require(Machine.Property.allCases.firstIndex {
+            let property = try #require(Machine.Property.allCases.first {
                 Machine.formalPropertyNames[$0] == claim
             })
-            try start.verify(turns, property: property)
+            try type(of: start).verify(initial: [start], property: property, turns: turns)
         }
     }
 
@@ -157,10 +157,10 @@ struct ReducedInventoryTests {
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
         let start = try ObservableInventoryStore.Interleaving.makeMachine()
-        let property = try #require(ObservableInventoryStore.Interleaving.Property.allCases.firstIndex {
+        let property = try #require(ObservableInventoryStore.Interleaving.Property.allCases.first {
             ObservableInventoryStore.Interleaving.formalPropertyNames[$0] == "bothWin"
         })
-        try start.verify(witness.steps.compactMap(\.turn), property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: witness.steps.compactMap(\.turn))
     }
 }
 

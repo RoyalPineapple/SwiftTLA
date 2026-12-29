@@ -11,10 +11,10 @@ struct DirectedReplayTests {
         for winner in ["checkoutWins", "warehouseWins"] {
             let witness = try #require(report.witnesses[winner])
             let turns = witness.steps.compactMap(\.turn)
-            let property = try #require(Store.Interleaving.Property.allCases.firstIndex {
+            let property = try #require(Store.Interleaving.Property.allCases.first {
                 Store.Interleaving.formalPropertyNames[$0] == winner
             })
-            try machine.verify(turns, property: property)
+            try type(of: machine).verify(initial: [machine], property: property, turns: turns)
 
             let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "inventory" }
             try #require(replies.count == 2)
@@ -63,7 +63,7 @@ struct DirectedReplayTests {
                 #expect(Set(changedReplies.map(\.receiver)) == Set(replies.map(\.receiver)))
                 #expect(Set(changedReplies.map(\.arguments)) == Set(replies.map(\.arguments)))
                 #expect(changedReplies != replies)
-                #expect(throws: CounterexampleReplayError.self) { try machine.verify(changedDelivery, property: property) }
+                #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: changedDelivery) }
 
                 // Isolate each earlier boundary. Keep delivered messages and
                 // all projected states unchanged so only recorded queue evidence differs.
@@ -71,7 +71,7 @@ struct DirectedReplayTests {
                     let tampered = try changed(queued: queued, pending: pending, delivered: false)
                     let firstChange = try #require(tampered.indices.first { tampered[$0] != turns[$0] })
                     #expect(tampered[firstChange].events.delivered == turns[firstChange].events.delivered)
-                    #expect(throws: CounterexampleReplayError.self) { try machine.verify(tampered, property: property) }
+                    #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: tampered) }
                 }
             }
         }

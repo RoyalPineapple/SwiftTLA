@@ -202,8 +202,8 @@ struct LinkedBudgetTests {
         #expect(replies.map(\.arguments) == [[.int(0)]])
         typealias Machine = DenseBudgetOwner.Interleaving
         let start = try Machine.makeMachine()
-        let property = try #require(Machine.Property.allCases.firstIndex { Machine.formalPropertyNames[$0] == "completed" })
-        try start.verify(turns, property: property)
+        let property = try #require(Machine.Property.allCases.first { Machine.formalPropertyNames[$0] == "completed" })
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
     private static func plantedReplyReport() async throws -> SwiftTLATesting.CheckReport {
@@ -228,10 +228,10 @@ struct LinkedBudgetTests {
         #expect(replies.map(\.arguments) == [[.bool(false)]])
         typealias Machine = WideBudgetOwner.Interleaving
         let machine = try Machine.makeMachine(configuration: .init(alternatives: 80, wrongReplyAt: 80))
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == "successfulIfFinished"
         })
-        try machine.verify(turns, property: property)
+        try type(of: machine).verify(initial: [machine], property: property, turns: turns)
     }
 
     @Test("An explicitly limited check remains concrete and a capped leaf does not publish an exhausted reduction")

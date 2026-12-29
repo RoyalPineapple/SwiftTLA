@@ -54,10 +54,10 @@ struct LinkedAliasTests {
         #expect(addresses.map { $0.hops.map(\.requirement) } == [["secondary"], ["primary"]])
 
         let machine = try DirectAliasOwner.Interleaving.makeMachine()
-        let property = try #require(DirectAliasOwner.Interleaving.Property.allCases.firstIndex {
+        let property = try #require(DirectAliasOwner.Interleaving.Property.allCases.first {
             DirectAliasOwner.Interleaving.formalPropertyNames[$0] == "completed"
         })
-        try machine.verify(turns, property: property)
+        try type(of: machine).verify(initial: [machine], property: property, turns: turns)
         var tampered = turns
         let index = try #require(tampered.firstIndex { $0.events.delivered.first?.sender == "inventory" })
         let original = tampered[index]
@@ -65,7 +65,7 @@ struct LinkedAliasTests {
         let hop = try #require(events.delivered[0].address?.hops.first)
         events.delivered[0].address?.hops[0] = .init(role: hop.role, requirement: "primary", copy: hop.copy)
         tampered[index] = RecordedTurn(events: events, call: original.call, state: original.state, configuration: original.configuration)
-        #expect(throws: CounterexampleReplayError.self) { try machine.verify(tampered, property: property) }
+        #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: tampered) }
     }
 
     @Test("Forwarding preserves each alias hop and returns to the original caller")
@@ -85,10 +85,10 @@ struct LinkedAliasTests {
         #expect(addresses.map { $0.hops.map(\.role) } == [["shop", "buyer"], ["shop", "buyer"]])
         #expect(addresses.map { $0.hops.map(\.requirement) } == [["secondary", "secondary"], ["primary", "primary"]])
         let machine = try ForwardedAliasOwner.Interleaving.makeMachine()
-        let property = try #require(ForwardedAliasOwner.Interleaving.Property.allCases.firstIndex {
+        let property = try #require(ForwardedAliasOwner.Interleaving.Property.allCases.first {
             ForwardedAliasOwner.Interleaving.formalPropertyNames[$0] == "completed"
         })
-        try machine.verify(turns, property: property)
+        try type(of: machine).verify(initial: [machine], property: property, turns: turns)
         let index = try #require(turns.firstIndex { $0.events.delivered.first?.sender == "inventory" })
         for hopIndex in 0..<2 {
             var tampered = turns
@@ -97,7 +97,7 @@ struct LinkedAliasTests {
             let hop = try #require(events.delivered[0].address?.hops[hopIndex])
             events.delivered[0].address?.hops[hopIndex] = .init(role: hop.role, requirement: "primary", copy: hop.copy)
             tampered[index] = RecordedTurn(events: events, call: original.call, state: original.state, configuration: original.configuration)
-            #expect(throws: CounterexampleReplayError.self) { try machine.verify(tampered, property: property) }
+            #expect(throws: CounterexampleReplayError.self) { try type(of: machine).verify(initial: [machine], property: property, turns: tampered) }
         }
     }
 }

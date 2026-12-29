@@ -121,10 +121,10 @@ struct DistinctInventoryAnalysisTests {
             #expect(Set(addressed.compactMap(\.address).map(\.site)).count == 2)
         }
         let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == claim
         })
-        try start.verify(turns, property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 }
 

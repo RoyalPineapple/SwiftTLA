@@ -156,10 +156,10 @@ struct InventoryCacheTests {
             #expect(Set(replies.compactMap(\.address).map(\.site)).count == 2)
         }
         let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: observable))
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == claim
         })
-        try start.verify(turns, property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
     private func verifyShared(_ report: SwiftTLATesting.CheckReport) throws {
@@ -174,10 +174,10 @@ struct InventoryCacheTests {
             #expect(replies.map(\.receiver) == [winner, loser])
             #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(false)]])
             #expect(replies.compactMap(\.address).map(\.caller) == [winner, loser])
-            let property = try #require(Machine.Property.allCases.firstIndex {
+            let property = try #require(Machine.Property.allCases.first {
                 Machine.formalPropertyNames[$0] == claim
             })
-            try start.verify(turns, property: property)
+            try type(of: start).verify(initial: [start], property: property, turns: turns)
         }
     }
 
@@ -192,17 +192,17 @@ struct InventoryCacheTests {
         if let observable {
             typealias Machine = RemoveOnlyCacheParent.Interleaving
             let machine = try Machine.makeMachine(configuration: .init(debugChangesReserve: observable))
-            let property = try #require(Machine.Property.allCases.firstIndex {
+            let property = try #require(Machine.Property.allCases.first {
                 Machine.formalPropertyNames[$0] == "completed"
             })
-            try machine.verify(turns, property: property)
+            try type(of: machine).verify(initial: [machine], property: property, turns: turns)
         } else {
             typealias Machine = ReserveOnlyCacheParent.Interleaving
             let machine = try Machine.makeMachine()
-            let property = try #require(Machine.Property.allCases.firstIndex {
+            let property = try #require(Machine.Property.allCases.first {
                 Machine.formalPropertyNames[$0] == "completed"
             })
-            try machine.verify(turns, property: property)
+            try type(of: machine).verify(initial: [machine], property: property, turns: turns)
         }
     }
 
@@ -216,10 +216,10 @@ struct InventoryCacheTests {
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
         #expect(replies.compactMap(\.address).map(\.operation) == ["remove", "reserve"])
         let machine = try Machine.makeMachine()
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == "bothWin"
         })
-        try machine.verify(turns, property: property)
+        try type(of: machine).verify(initial: [machine], property: property, turns: turns)
     }
 
     @Test("Child processes reuse equal inventory analyses across checks and parents, but split different settings")
