@@ -55,14 +55,18 @@ extension SwiftBackend {
         }
         for action in formal.actions where action.fairness != .none {
             guard let input = inputs[action.name.unescapedSwift] else { continue }
-            let strong = action.fairness == .strong || action.fairness == .strongEach
-            let covers = "if case .input(\(input)) = $0 { true } else { false }"
-            // `@Fair(.each)`: one condition for each value of the action's arguments, which the input carries.
-            let each = action.fairness == .weakEach || action.fairness == .strongEach
-            let arguments = each ? ", each: { if case .input(let _input) = $0 { \"\\(_input)\" } else { \"\" } }" : ""
-            conditions.append(".init(\(label(action.name.tla, action.name.unescapedSwift)), strong: \(strong), "
-                + "covers: { \(covers) }\(arguments))")
+            conditions.append(inputFairness(action.name.tla ?? action.name.unescapedSwift, action.fairness, input))
         }
         return conditions
+    }
+
+    static func inputFairness(_ name: String, _ mark: Model.Fairness, _ input: String) -> String {
+        let strong = mark == .strong || mark == .strongEach
+        let covers = "if case .input(\(input)) = $0 { true } else { false }"
+        // `@Fair(.each)`: one condition for each value of the action's arguments, which the input carries.
+        let each = mark == .weakEach || mark == .strongEach
+        let arguments = each ? ", each: { if case .input(let _input) = $0 { \"\\(_input)\" } else { \"\" } }" : ""
+        return ".init(\(String(reflecting: name)), strong: \(strong), "
+            + "covers: { \(covers) }\(arguments))"
     }
 }

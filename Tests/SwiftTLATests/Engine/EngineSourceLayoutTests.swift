@@ -269,13 +269,19 @@ struct EngineSourceLayoutTests {
         for declaration in ["struct State", "struct Machine", "struct Configuration", "case advance(delta: Int)"] {
             #expect(expanded.contains(declaration))
         }
-        let extensions = Parser.parse(source: expanded).statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
+        let file = Parser.parse(source: expanded)
+        let extensions = file.statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
         func targets(conformingTo name: String) -> [String] {
             extensions.filter { declaration in
                 declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == name } == true
             }.map { $0.extendedType.trimmedDescription }
         }
-        #expect(targets(conformingTo: "SwiftTLA._AuthoredModelState") == ["EngineCounter.State"])
+        let counter = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "EngineCounter" })
+        let state = try #require(counter.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "State" })
+        let conformances = try #require(state.inheritanceClause).inheritedTypes.map { $0.type.trimmedDescription }
+        #expect(conformances.contains("SwiftTLA._AuthoredModelState"))
         #expect(targets(conformingTo: "SwiftTLA.GeneratedModelConfiguration") == ["EngineCounter.Configuration"])
         #expect(targets(conformingTo: "SwiftTLA.FiniteTLAValueDomain") == ["EngineCounter.Phase"])
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
@@ -345,8 +351,8 @@ struct EngineSourceLayoutTests {
             #expect(!expanded.contains(marker))
         }
         #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
-        #expect(expanded.contains("var pinger: Pinger = Pinger()"))
-        #expect(expanded.contains("var ponger: Ponger = Ponger()"))
+        try Self.checkDefault("pinger", type: "Pinger", in: expanded)
+        try Self.checkDefault("ponger", type: "Ponger", in: expanded)
     }
 
     @Test("An inferred linked property retains its authored type and constructor when expanded")
@@ -358,13 +364,24 @@ struct EngineSourceLayoutTests {
                 @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory)
             }
             """)
+        try Self.checkDefault("inventory", type: "Inventory", in: expanded)
+    }
+
+    /// The start may construct the child. Loading a saved member must bypass its default.
+    private static func checkDefault(_ name: String, type: String, in expanded: String) throws {
         let file = Parser.parse(source: expanded)
+        #expect(!file.hasError)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self)?.bindings.first }
-        let inventory = try #require(fields.first { $0.pattern.trimmedDescription == "inventory" })
-        #expect(inventory.typeAnnotation?.type.trimmedDescription == "Inventory")
-        #expect(inventory.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription == "Inventory")
-        #expect(!file.hasError)
+        let field = try #require(fields.first { $0.pattern.trimmedDescription == name })
+        #expect(field.typeAnnotation?.type.trimmedDescription == type)
+        #expect(field.initializer == nil)
+        let start = try #require(fields.first { $0.pattern.trimmedDescription == "_swiftTLAStart_" + name })
+        let body = try #require(start.accessorBlock)
+        let operators = body.tokens(viewMode: .sourceAccurate).map(\.text)
+        let fallback = try #require(operators.firstIndex(of: "??"))
+        #expect(operators.prefix(fallback).contains("_" + name))
+        #expect(operators.dropFirst(fallback + 1).prefix(3).elementsEqual([type, "(", ")"]))
     }
 
     @Test("a shared type and a library in one file become plain Swift that a plugin can link")

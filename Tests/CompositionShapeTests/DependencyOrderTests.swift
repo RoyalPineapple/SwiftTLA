@@ -205,7 +205,8 @@ extension DependencyOrderTests {
             try member.step(.arm(failAt: 2))
             return SystemMemberState(member)
         }
-        return .init(members: members, queues: [], configuration: .init(value: EmptyModelConfiguration()))
+        return .init(members: members, queues: [], configuration: .init(value: EmptyModelConfiguration()),
+                     owner: NetworkOwner(ReadinessTree()))
     }
 
     @Test("The outside offer follows exactly the last holding site, before the final runner")
@@ -244,7 +245,7 @@ extension DependencyOrderTests {
                 return SystemMemberState(stored)
             }
             let source = Network(members: [SystemMemberState(witness)] + others, queues: [],
-                                 configuration: .init(value: EmptyModelConfiguration()))
+                                 configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(ReadinessTree()))
             var seen: [Int?] = []
             do {
                 try source.visitOutcomes(for: nil) { event in
