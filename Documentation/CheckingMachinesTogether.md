@@ -83,11 +83,12 @@ An own action may call an owned member's actions in the same step. If the
 member refuses, the whole step is refused. A choice inside the member's action
 is a choice of the step. An own action may not call another own action.
 
-The model takes an input only when it is quiet: when none of its own inside
-steps can run. Its actor runs each input to quiet before it takes the next, so
-the check does the same. Two kinds of inside step do not count: the steps a
-linked member takes, and the delivery of a linked member's output to
-the `@Outputs` method, because a linked member can send one at any time.
+The checker explores inputs alongside enabled process turns and message
+deliveries. A member can have work to do when the parent accepts an input.
+If an action must wait for a member to finish, express that condition with
+`#when` in the action. Its guard applies to every caller. An `@In` domain
+limits external inputs. A member call uses the actual argument supplied by
+its caller.
 
 ## Outputs: one @Outputs method for each member
 
@@ -250,9 +251,9 @@ struct AlarmHome {
 A model with a `@Process` is a member like any other. The steps of its process
 are inside steps: the outer model takes them, and the outer model cannot call
 them. Its outputs go to its `@Outputs` method in the step that made them. The
-member's fairness marks keep their meaning inside the outer model. While a step
-of its process can run, the outer model takes no input: the process runs to a
-wait or to its end first.
+member's fairness marks keep their meaning inside the outer model.
+For example, the checker considers cancellation both before and after a
+worker's next step when the guard permits both orders.
 
 ## What waits, and idle
 
@@ -433,10 +434,10 @@ identify the copy whose queue holds the message.
 ### Copies with a process
 
 Each live copy starts its own `@Process` when you add it. Each turn belongs
-to that id. For an owned copy, the parent takes enabled turns before its
-next input and handles outputs in the turn that produced them. For a linked
-copy, the composition’s actor schedules separate turns. The parent can take
-another input before the reply arrives. Removing the copy ends its process.
+to that id. For an owned copy, the parent handles outputs in the turn
+that produced them. For a linked copy, delivery takes a separate turn.
+In either case the parent can take another enabled input while the copy
+has work to do. Removing the copy ends its process.
 
 ## Checking the outer model
 
@@ -480,10 +481,10 @@ let steps = try #require(report.trace).steps
 Live machines and steps store no trace data. Normal sends and deliveries use
 their existing effect log and skip the checker’s observer.
 
-To explain an owned call, the checker runs the authored method again from
-the preceding state. It keeps the handler order for the first outcome that
-reaches the recorded state and queues. A refused attempt contributes no
-handlers. This work runs only when building a counterexample.
+The recorded turn identifies the selected occurrence and its handlers
+in delivery order. Even choices that reach the same state can run different
+handlers. A refused attempt contributes no handlers. Rendering the report
+reads this evidence without calling the action again.
 
 For a temporal violation, the trace shows the prefix and one closed loop. The
 original check supplies the fairness finding. A schedule in a trace does not
@@ -534,9 +535,9 @@ messages. Adding it again starts it with empty queues.
 
 A copy with a `@Process` keeps its position in its record. For example,
 `swifttla-export --copies workers=2` lets either worker take a turn, with
-a separate fairness condition for each id on a fair step. An enabled turn
-of an owned worker holds back the parent's next input. A linked worker can
-take its turn between inputs. Removing a worker also removes its position.
+a separate fairness condition for each id on a fair step. An enabled worker
+and the parent can take their steps in either order. Removing a worker also
+removes its position.
 If all the live workers have finished, the parent can still accept an input
 or take a queued reply. TLC reports a deadlock when a worker is unfinished
 and no step is possible.

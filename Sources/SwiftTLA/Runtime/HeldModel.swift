@@ -91,7 +91,6 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
-    /// Only the quietness probe compares states, and only after a silent turn could have moved.
     mutating func drive(guarded: Bool, committed: inout Int, services: ServiceCalls? = nil,
                         apply: ((inout Model) throws -> Bool)? = nil,
                         take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
