@@ -13,6 +13,7 @@ struct ServicePickerCommitTests {
         enum Turn: Sendable { case read }
         var _said: [Never] = []
 
+        func _sameTurnState(as other: Self) -> Bool { _said == other._said }
         func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) { try visit(.read) }
         static func _sends(_ turn: Turn) -> LinkSlots { .none }
         static func _sends(_ input: Input) -> LinkSlots { .none }

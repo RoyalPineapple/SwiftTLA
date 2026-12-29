@@ -912,7 +912,6 @@ extension ModelExpansion {
             if !configured { roles.append("SwiftTLA.UnconfiguredSystemMemberMachine") }
             roles.append("SwiftTLA.SystemMemberModel")
             roles.append("SwiftTLA._HeldFields")
-            if checked.loadsFromStruct { roles.append("SwiftTLA._HeldMachine") }
         }
         return [try ExtensionDeclSyntax("extension \(type): \(raw: roles.joined(separator: ", ")) {}")] + extensions
     }

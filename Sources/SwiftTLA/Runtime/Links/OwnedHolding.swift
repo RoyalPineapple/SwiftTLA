@@ -97,9 +97,9 @@ public func _appendOwnedTurns<Member: _LinkedComposable & SystemMemberModel>(
     return true
 }
 
-/// A child with links or without the generated value protocol lists its turns at the value.
+/// A child with bound turns lists its sites on the concrete value.
 @_documentation(visibility: internal)
-public func _appendOwnedTurns<Member: SystemMemberModel>(_: Member.Type, box _: Int, to _: inout [_OwnedTurn]) -> Bool { false }
+public func _appendOwnedTurns<Member: _LinkedComposable & SystemMemberModel>(_: Member.Type, box _: Int, to _: inout [_OwnedTurn]) -> Bool { false }
 
 /// A leaf in a changing holder, including a dictionary of copies.
 @_documentation(visibility: internal)
@@ -156,12 +156,12 @@ public func _boundAction<Action: Hashable & Sendable>(_ turn: _OwnedTurn, as _: 
 public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>(
     _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
-) throws(E) where Member._Turn == _BoundTurn<_CheckedSubject<Member>.Action>, Member: _HeldMachine {
+) throws(E) where Member._Turn == _BoundTurn<_CheckedSubject<Member>.Action> {
     let base = number
     try model._turns { (turn: Member._Turn) throws(E) in
         try visit(turn.owned(number: base, box: box, copy: copy?.number))
     }
-    number += Member._heldTurns.count
+    number += _CheckedSubject<Member>._systemInsideStepCount
 }
 
 /// Carry the member’s typed binding when its turn is neither a site nor a nested holder.
@@ -176,20 +176,6 @@ public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>
         offset += 1
     }
     number += _CheckedSubject<Member>._systemInsideStepCount
-}
-
-/// A child outside the generated model protocol, such as a leaf with a procedure.
-/// Its plain machine declares its process count as a literal.
-@_documentation(visibility: internal)
-public func _visitOwnedTurns<Member: SystemMemberModel, E: Error>(
-    _: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
-    _ visit: (_OwnedTurn) throws(E) -> Void
-) throws(E) {
-    let count = _CheckedSubject<Member>._systemInsideStepCount
-    for index in 0..<count {
-        try visit(_OwnedTurn(number: number + index, box: box, turn: index + 1, copy: copy?.number))
-    }
-    number += count
 }
 
 /// Only the outer value can tell whether a child output survived its handlers.
@@ -239,36 +225,6 @@ public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: i
     return try model._take(member, includeStutters: includeStutters)
 }
 
-/// A holder can run on its value only when every child keeps its control state.
-/// A plain leaf can supply a held body even when its async helper declaration
-/// prevents it from conforming to the generated protocol.
-@_documentation(visibility: internal)
-public func _holdsOwnedTurnState<Member: _LinkedModel>(_: Member.Type) -> Bool { Member._holdsTurnState }
-
-@_documentation(visibility: internal)
-@_disfavoredOverload
-public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> Bool
-where Member: _HeldMachine { true }
-
-@_documentation(visibility: internal)
-@_disfavoredOverload
-public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> Bool { false }
-
-/// A held leaf can take a numbered turn even when its authored fast path has no case.
-@_documentation(visibility: internal)
-@_disfavoredOverload
-public func _takeOwnedTurn<Member: SystemMemberModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
-where Member: _HeldMachine, Member.HeldTurn == Int {
-    try Member._heldTake(turn.turn, on: &model, includeStutters: includeStutters)
-}
-
-/// The run declines the entire value path before entering a holder with hidden frames.
-@_documentation(visibility: internal)
-@_disfavoredOverload
-public func _takeOwnedTurn<Member: SystemMemberModel>(_: _OwnedTurn, on _: inout Member, includeStutters _: Bool = false) throws -> Bool {
-    throw SystemMachineError.memberMismatch
-}
-
 /// Resolve the copy once. A retired copy cannot take another turn.
 @_documentation(visibility: internal)
 @inlinable
@@ -278,17 +234,6 @@ public func _takeOwnedCopyTurn<Member>(_ turn: _OwnedTurn, on copies: inout [Mem
     let id = MemberID<Member>(number: number)
     guard copies[id] != nil else { return false }
     return try take(&copies[id]!)
-}
-
-/// A member whose turns can be taken directly on the authored value.
-@_documentation(visibility: internal)
-public protocol _HeldMachine {
-    /// A site can be bound to several members of a process family.
-    static var _heldTurns: [Int] { get }
-    /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a
-    /// `#when` refuses.
-    associatedtype HeldTurn = Int
-    static func _heldTake(_ turn: HeldTurn, on model: inout Self, includeStutters: Bool) throws -> Bool
 }
 
 /// The name the export gives an owned member's turn, without the member's role: the member's own name for it. A
@@ -315,12 +260,4 @@ where Member._Turn == _OwnedTurn {
 public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String {
     guard let member = turn.member?.turn as? Member._Turn else { return String(turn.turn) }
     return Member._linkedName(member)
-}
-
-/// A member whose turns the holder lists by number alone.
-@_documentation(visibility: internal)
-@_disfavoredOverload
-@inlinable
-public func _ownedTurnName<Member>(_: Member.Type, _ turn: _OwnedTurn) -> String {
-    turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn)
 }

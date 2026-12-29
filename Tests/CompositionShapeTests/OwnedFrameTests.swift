@@ -74,7 +74,6 @@ struct OwnedFrameTests {
     }
 
     @Test func aProcedureKeepsItsArgumentAcrossAnOwnedTurn() throws {
-        #expect(OwnedFrameHolder._holdsTurnState)
         var machine = try OwnedFrameHolder.Interleaving.makeMachine()
         let start = try machine._systemModel()
         try machine.send(.acknowledge)

@@ -20,9 +20,6 @@ public protocol _LinkedModel: Sendable {
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E)
     /// The width includes an empty family site. All its bindings share its position.
     func _turnSites<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) -> Int
-    /// False when a descendant needs an extra program counter or a procedure
-    /// frame that only its machine carries. Decide this before accepting an input.
-    static var _holdsTurnState: Bool { get }
     /// Admission checks each destination against its bound demand before running the operation.
     static func _sends(_ turn: _Turn) -> LinkSlots
     static func _sends(_ input: _Input) -> LinkSlots
@@ -46,8 +43,6 @@ extension _LinkedModel {
     /// A model whose turns are not one fixed list.
     @_documentation(visibility: internal)
     public static var _fixedTurns: [_Turn]? { nil }
-
-    @inlinable public static var _holdsTurnState: Bool { true }
 
     /// Linked-only and hand-written conformances have no separate outcome filter.
     public mutating func _take(_ turn: _Turn, includeStutters _: Bool) -> Bool { _take(turn) }
@@ -74,11 +69,6 @@ extension _LinkedModel {
         _turns { turns.append($0) }
         return turns
     }
-}
-
-extension _LinkedModel {
-    /// A model without a field walk cannot establish that an enabled turn stutters.
-    public func _sameTurnState(as _: Self) -> Bool { false }
 }
 
 extension _LinkedModel where Self: _HeldFields {

@@ -1802,7 +1802,6 @@ extension SwiftBackend {
                 _Outputs._observation(_output)
             }
             """ : ""
-        let storage = system.members.map { "SwiftTLA._holdsOwnedTurnState(\($0.typeName).self)" }
         let take = cases.take.isEmpty ? "return false" : """
             do {
                 switch _turn.box {
@@ -1817,8 +1816,6 @@ extension SwiftBackend {
             public typealias _Input = Interleaving.Action
             @_documentation(visibility: internal)
             public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(mayChoose) }
-            @_documentation(visibility: internal)
-            \(systemGeneric("_holdsTurnState", nativeBoolType, storage.joined(separator: " && "), generic: host.genericParameterClause != nil))
             @_documentation(visibility: internal)
             public typealias _Turn = SwiftTLA._OwnedTurn
             \(ownedActionSource(system, compiled: compiled, hasTurnBindings: hasTurnBindings))
