@@ -168,3 +168,13 @@ struct UnorderedArgumentDomains {
     @Action mutating func lit(@In([Light.green, Light.red]) light chosen: Light) { light = chosen }
     @Action mutating func pick(light chosen: Light) { light = chosen }
 }
+
+@TLAModel
+struct MovingInputRange {
+    private(set) var first = 1
+
+    var remaining: ClosedRange<Int> { first...4 }
+
+    @Action mutating func take(@In(\Self.remaining) value: Int) { first = value }
+    @Action mutating func reset() { first = 1 }
+}

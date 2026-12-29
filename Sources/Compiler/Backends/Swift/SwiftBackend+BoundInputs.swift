@@ -19,7 +19,6 @@ extension SwiftBackend {
         for (index, input) in inputs.enumerated() {
             let header = binding.actionMethods[index].action
             let name = input.name.unescapedSwift
-            let entry = WiredSystemSyntax.inputCaseName(name)
             let names = input.parameters.indices.map { "_v\($0)" }
             let values = zip(header.parameters, names).map { "\($0.label): \($1)" }
             let arguments = names.isEmpty ? "" : "(" + values.joined(separator: ", ") + ")"
@@ -27,7 +26,7 @@ extension SwiftBackend {
             // Owner actions need an envelope only alongside a member's turns.
             func exposed(_ values: String) -> String {
                 let item = ".\(name)\(values)"
-                return binding.receivers.isEmpty ? item : ".\(entry)(\(item))"
+                return binding.receivers.isEmpty ? item : "._input(\(item))"
             }
             var visit = "try _visit(\(exposed(arguments)))"
             var admitted: [String] = []

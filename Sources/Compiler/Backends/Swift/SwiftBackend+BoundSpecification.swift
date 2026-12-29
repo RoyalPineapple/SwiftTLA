@@ -69,7 +69,6 @@ extension SwiftBackend {
                     }
                     public static var wires: [SwiftTLA.SystemWire<Self>] { [] }
                     public static var handlers: [SwiftTLA.SystemHandler<Self>] { [] }
-                    public static var passthroughs: [SwiftTLA.SystemPassthrough<Self>] { [] }
                     public static var queueOverfill: Property? { nil }
                     public static var unacceptedMessage: Property? { nil }
                     public static var _assumptions: [SwiftTLA.SystemAssumption<Model>] { [] }

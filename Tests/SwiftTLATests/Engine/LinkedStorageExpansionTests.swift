@@ -305,7 +305,7 @@ extension LinkedStorageExpansionTests {
         #expect(tokens.contains("try_model._performStep(_request)"))
         let inputs = try #require(functions.first { $0.name.text == "_visitOwnerInputs" })
         let offered = inputs.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(offered.contains("ifcase.poke=_own{try_visit(.`_input_poke`(_own))}"))
+        #expect(offered.contains("tryModel._visitActionCandidates(model:model){try_visit(._input($0))}"))
         let take = try #require(owner.memberBlock.members.compactMap {
             $0.decl.as(FunctionDeclSyntax.self)
         }.first { $0.name.text == "_take" })

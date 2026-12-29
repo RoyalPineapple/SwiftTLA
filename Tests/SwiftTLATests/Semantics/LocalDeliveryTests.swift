@@ -16,9 +16,9 @@ struct LocalDeliveryTests {
     func actorReleasesRoom() async throws {
         let start = try start(stock: 4, room: 3)
         let actor = try await _CheckedSubject<InventoryDriver>.Actor(machine: start, handler: nil)
-        let first = _CheckedSubject<InventoryDriver>.Action._input_post(.post(input: .take(amount: 2), ticket: nil))
-        let second = _CheckedSubject<InventoryDriver>.Action._input_post(.post(input: .take(amount: 1), ticket: 7))
-        let drain = _CheckedSubject<InventoryDriver>.Action._input_drain(.drain)
+        let first = _CheckedSubject<InventoryDriver>.Action.post(input: .take(amount: 2), ticket: nil)
+        let second = _CheckedSubject<InventoryDriver>.Action.post(input: .take(amount: 1), ticket: 7)
+        let drain = _CheckedSubject<InventoryDriver>.Action.drain
 
         // Compare with the ordinary machine after each input, including both failed admissions.
         var value = start
@@ -87,7 +87,7 @@ struct LocalDeliveryTests {
     @Test(arguments: [0, 1, 2, 3])
     func reservationIncludesEveryEventAndTheReply(_ room: Int) throws {
         var machine = try start(stock: 4, room: room)
-        try machine.step(._input_post(.post(input: .take(amount: 1), ticket: 9)))
+        try machine.step(.post(input: .take(amount: 1), ticket: 9))
         let posted = try machine._systemModelForStep()
         #expect(posted.receiver.stock == 4)
         #expect(posted.inbox.pending.map(\.ticket) == [9])

@@ -5,7 +5,6 @@ import SwiftParser
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
-import struct SwiftTLACheckedModel.Name
 
 extension SwiftEmitter {
     var hasRandomSubsetInitializer: Bool {
@@ -308,7 +307,6 @@ extension SwiftEmitter {
         \(embeddedLocalDeclaration())
         \(reductionStateBindings(configuration: configured, canRestore: hidden.allSatisfy { $0.id == slot?.id }, emptyEffects: noRequests))
         \(formalCall)
-        \(try systemActionsSource())
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             \(step)
@@ -360,17 +358,13 @@ extension SwiftEmitter {
         """
     }
 
-    /// The model's actions, as a model holding it names them (`SystemMemberMachine.SystemActions`): a `SystemAction`
-    /// for each action without arguments, and for each action with arguments a call type with the action's own labels
-    /// and types, which a model holding the model lifts into its own `Action`.
-    private func systemActionsSource() throws -> String {
-        let actions = try model.inputActions.map { operation, _ in
+    func publicInputs() throws -> [PublicInput] {
+        try model.inputActions.map { operation, _ in
             let fields = try operation.bindings.filter(\.isPublic).map { binding in
-                (binding.swiftIdentifier, try swiftType(program.bindingTypes[binding.binder]!))
+                (binding.swiftIdentifier, try swiftType(bindingType(binding.binder)))
             }
             return PublicInput(name: operation.swiftIdentifier, fields: fields)
         }
-        return Self.systemActionsSource(actions)
     }
 
     struct PublicInput {
@@ -381,55 +375,6 @@ extension SwiftEmitter {
             let payload = fields.map { "\($0.label): \($0.type)" }.joined(separator: ", ")
             return "case " + name + (fields.isEmpty ? "" : "(\(payload))")
         }
-    }
-
-    static func systemActionsSource(_ actions: [PublicInput]) -> String {
-        var entries: [String] = [], names: [String] = [], calls: [String] = []
-        for action in actions {
-            let name = action.name
-            let fields = action.fields
-            guard !fields.isEmpty else {
-                entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
-                continue
-            }
-            let call = "_SystemCall_" + name.replacingOccurrences(of: "`", with: "")
-            var parameters: [String] = [], arguments: [String] = []
-            for (position, field) in fields.enumerated() {
-                parameters.append("\(field.label) _a\(position): \(field.type)")
-                let prefix = field.label == "_" ? "" : Name.unescaped(field.label) + ": "
-                arguments.append("\(prefix)_a\(position)")
-            }
-            entries.append("""
-            public var \(name): \(call)<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: { if case .\(name) = $0 { true } else { false } }))
-            }
-            """)
-            names.append("public static var \(name): Self { Self() }")
-            calls.append("""
-            /// `\(name)` with its arguments, as the action of a model that holds this one.
-            public struct \(call)<Result>: SwiftTLA.SystemActionCall {
-                public let _lift: SwiftTLA.SystemLift<Action, Result>
-                public func callAsFunction(\(parameters.joined(separator: ", "))) -> Result {
-                    _lift.wrap(Action.\(name)(\(arguments.joined(separator: ", "))))
-                }
-                public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                           _ unwrap: @escaping @Sendable (Outer) -> Result?) -> \(call)<Outer> {
-                    .init(_lift: _lift.lifted(wrap, unwrap))
-                }
-            }
-            """)
-        }
-        return """
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {}
-            \(entries.joined(separator: "\n"))
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction { SwiftTLA.SystemNoAction() }
-            \(names.joined(separator: "\n"))
-        }
-        \(calls.joined(separator: "\n"))
-        """
     }
 
     /// Address a returning action through the same input case the receiver admits.
@@ -444,7 +389,7 @@ extension SwiftEmitter {
             }
             let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
             let action = ".\(api.swiftIdentifier)" + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
-            let request = holder ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(action))" : action
+            let request = holder ? "._input(\(action))" : action
             let receiverAction = holder ? "Interleaving.Action" : "Action"
             return """
                 public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> \(receiverAction) {
@@ -462,18 +407,19 @@ extension SwiftEmitter {
 
     /// The checker can step every action. Only an authored input can cross an application or linked boundary.
     private var inputAdmission: String {
-        guard !inputGuard.isEmpty else { return "" }
         let cases = model.inputActions.map { "case .\($0.action.swiftIdentifier): return true" }
         let match = cases.isEmpty ? "false" : "switch action {\n" + cases.joined(separator: "\n") + "\ndefault: return false\n}"
-        return """
+        let selector = inputGuard.isEmpty ? "" : """
         @_documentation(visibility: internal)
         public static func _isInput(_ action: Action) -> \(nativeBoolType) {
             \(match)
         }
+        """
+        return """
+        \(selector)
         @_documentation(visibility: internal)
         public func _acceptsArguments(_ action: Action) throws -> \(nativeBoolType) {
-            guard Self._isInput(action) else { return false }
-            return try actionCandidates().contains(action)
+            Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
         }
         """ + "\n"
     }
@@ -500,7 +446,6 @@ extension SwiftEmitter {
         }
         declarations += try nativeDeclarations("""
         public typealias SystemEffects = \(model.effectsType ?? "SwiftTLA.NoWiredEffects")
-        \(try systemActionsSource())
         """)
         declarations += try actionLocations()
         _ = try formalProjectionDeclarations(domains: &declarations)
@@ -2068,6 +2013,9 @@ extension SwiftEmitter {
         var formalCases: [String] = []
         var recordedCases: [(name: String, body: String)] = []
         var labelCases: [String] = []
+        // A composed owner's internal steps already have a process roster.
+        // Its public input producer must never enumerate those bindings.
+        let inputs = Set(model.inputActions.map { $0.action.compiledAction })
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
         var candidatesLoadModel = false
@@ -2150,6 +2098,7 @@ extension SwiftEmitter {
             case \(label):
                 return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart)\(request), visit)
             """)
+            if model.directOwner && !inputs.contains(api.compiledAction) { continue }
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
@@ -2188,8 +2137,9 @@ extension SwiftEmitter {
         }
         """ : ""
         let input = model.surface.isOwnPart ? model.inputActionType : "Action"
-        let admission = admitCases.isEmpty ? "" :
-            "guard \(admissionOwner)._admits(action, on: self) else { return }\n            "
+        let admits = "\(admissionOwner)._admits(action, on: self)"
+        let selectedAdmission = admitCases.isEmpty ? "" : "guard selected == nil || \(admits) else { return }"
+        let sendAdmission = admitCases.isEmpty ? "" : "guard \(admits) else { return .none }"
         if !admitCases.isEmpty, hasUnmodeledCases || admitCases.count < model.api.actions.count {
             admitCases.append("default: return true")
         }
@@ -2256,7 +2206,7 @@ extension SwiftEmitter {
         \(replyTransport)
         private func _visitOutcomes(for action: Action\(request),
                                     _ visit: (Self, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            \(admission)switch action {
+            switch action {
                 \(visitorCases.joined(separator: "\n"))
             }
         }
@@ -2274,6 +2224,7 @@ extension SwiftEmitter {
                     guard try visit(.attempt(action)) else { throw _StopSuccessorTraversal() }
                     var callbackFailed = false
                     do {
+                        \(selectedAdmission)
                         try _visitOutcomes(for: action\(checking), { next, reply in
                             let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
@@ -2295,10 +2246,17 @@ extension SwiftEmitter {
             } catch is _StopSuccessorTraversal {}
         }
         public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) { try isEnabled($0) }
+            var result: [Action] = []
+            try \(admissionOwner)._visitActionCandidates(\(routedModel.isEmpty ? "" : "model: self")) { action in
+                var accepted = false
+                try _visitOutcomes(for: action\(checking)) { _, _ in accepted = true }
+                if accepted { SwiftTLA._appendNativeOutcome(&result, action) }
+            }
+            return result
         }
         private func _sendOutcome(for action: Action\(request)) throws -> SwiftTLA._NativeSendOutcome<Self> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
+            \(sendAdmission)
+            return try SwiftTLA._nativeCollectSendOutcome { visit in
                 try _visitOutcomes(for: action\(forward), visit)
             }
         }

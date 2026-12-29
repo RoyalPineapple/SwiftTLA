@@ -115,11 +115,6 @@ package enum WiredSystemSyntax {
             package let hasProcess: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
             package let actions: [String]
-            /// The argument label of each parameter of each action in `actions`, `nil` for `_`.
-            package let actionLabels: [[String?]]
-            /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
-            /// model under its own name.
-            package let outputs: [String]
             /// Process steps of the holder that call or read an owned member.
             package var memberSteps: [String] = []
             /// Complete owner facts for dispatch and formal names, and the same facts
@@ -141,8 +136,6 @@ package enum WiredSystemSyntax {
         package let sendSites: [String: [String]]
         /// Authored operation names sent directly through each door. An unknown send has a present key and nil value.
         package let sentOperations: [String: Set<String>?]
-        /// One passthrough of the box `self` for each own action and output: the model's inputs and outputs.
-        package let passthroughs: [Passthrough]
         /// The holder's bound declarations precede its members. Own storage has those claims removed.
         package let header: Gate.ModelHeader
         package let claims: [Claim]
@@ -189,18 +182,6 @@ package enum WiredSystemSyntax {
         /// The outputs whose case of the method's `switch` only breaks: they wait in no queue and make no step, as
         /// the member had not made them.
         package let dropped: [String]
-    }
-
-    /// An own action or output of the model: an input or an output of the model under its own name. Its `memberHandle`
-    /// is `ownRole`.
-    package struct Passthrough {
-        package let memberHandle: String
-        /// The own action or effect.
-        package let name: String
-        /// The name of the system's action or effect: `name`.
-        package let publicName: String
-        /// The own action or effect it stands for.
-        package let source: Syntax
     }
 
     /// A peer goes through the front door: the model does not own it, so its own actions, steps and helpers reach it
@@ -477,7 +458,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "Supply single @Owned members to a generic holder.", source: system.name)
             }
             return System(members: members, requirements: [], handlers: handlers, sendSites: [:],
-                sentOperations: [:], passthroughs: [], header: header, claims: claims, actionConstraints: actionConstraints,
+                sentOperations: [:], header: header, claims: claims, actionConstraints: actionConstraints,
                 own: nil, configuration: configuration.map(\.field))
         }
         let requirements = members.filter(\.requiresLink)
@@ -547,18 +528,13 @@ package enum WiredSystemSyntax {
         guard !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
-        // The own actions and outputs are the model's inputs and outputs, under their own names.
-        let ownLines = ownPassthroughs(own, in: system)
         return System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites.sites,
             sentOperations: sendSites.operations,
-            passthroughs: ownLines, header: header, claims: claims, actionConstraints: actionConstraints,
+            header: header, claims: claims, actionConstraints: actionConstraints,
             queriesOwnTurn: queried.contains { $0.site.path.isEmpty },
             enabledMembers: queried.filter { !$0.site.path.isEmpty }, needsEnabledReceipt: !pending.isEmpty, own: own,
             configuration: configuration.map(\.field))
     }
-
-    /// The case of a system's `Action` that holds the member's action that the passthrough `publicName` passes through.
-    package static func inputCaseName(_ publicName: String) -> String { "_input_" + publicName }
 
     /// The case of a system's `Action` that holds an inside step of the member `handle`, as the member's own action.
     package static func insideCaseName(_ handle: String) -> String { Gate.EnabledSite.insideCaseName(handle) }
@@ -784,9 +760,6 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "'\(both)' names both an action and an effect of '\(system.name.text)'. "
                 + "Rename one.", source: system.name)
         }
-        let labels = actions.map { action in
-            action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
-        }
         let stepIDs = Set(memberSteps.map(\.id))
         // The process stays whole: it only awaits those steps.
         let whole = stepIDs.union(processes.map(\.id))
@@ -815,7 +788,7 @@ package enum WiredSystemSyntax {
             }
         }
         return System.Own(view: view, hasProcess: hasProcess,
-                          actions: names, actionLabels: labels, outputs: requests.found,
+                          actions: names,
                           memberSteps: stepNames,
                           checked: checked, storage: layout, memberActions: reaching, chooses: requests.chooses)
     }
@@ -988,14 +961,6 @@ package enum WiredSystemSyntax {
         guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
               let binding = variable.bindings.first, binding.accessorBlock != nil else { return nil }
         return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
-    }
-
-    /// The own actions and outputs, as passthroughs of the box `self` under their own names.
-    private static func ownPassthroughs(_ own: System.Own?, in system: StructDeclSyntax) -> [Passthrough] {
-        guard let own else { return [] }
-        return (own.actions + own.outputs).map {
-            Passthrough(memberHandle: ownRole, name: $0, publicName: $0, source: Syntax(system.name))
-        }
     }
 
     private static func isStoredInstance(_ variable: VariableDeclSyntax) -> Bool {

@@ -81,32 +81,12 @@ extension EffectsExpansion {
         // reports the wire that names it as ambiguous.
         var wireNames: [String] = []
         for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
-        // The types an effect carries, as a function that a system's generated wire passes beside the receiving action,
-        // so that Swift checks that the two take the same values. An ambiguous base name has none, and its wire fails.
-        // Any other name, such as an action that a wired model passes through, has `SystemNoPayload`.
-        let payloads = operations.filter { entry in operations.filter { $0.name == entry.name }.count == 1 }.map { entry in
-            "\(access)func `\(entry.name)`(\(entry.parameters.map { "_: " + $0.type }.joined(separator: ", "))) {}"
-        }
         let generated = DeclSyntax(stringLiteral: """
-        nonisolated \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
+        nonisolated \(access)struct \(name)Requests {
             \(access)init() {}
-            /// The family's effects, as a wire of a system names one: `.name`.
-            \(access)struct Effect: Sendable {
-                private init() {}
-                \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
-            }
-            /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-            /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-            /// Swift names an effect the wiring leaves out.
+            /// A holder without an @Outputs handler has to conform without naming a case.
             \(access)protocol _EveryEffect {
                 \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
-            }
-            /// The values each effect carries, in order, for the wires of a system.
-            @dynamicMemberLookup
-            \(access)struct _Payload {
-                \(access)init() {}
-                \(payloads.joined(separator: "\n"))
-                \(access)subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
             }
             \(access)typealias Declaration = \(name)
             /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this

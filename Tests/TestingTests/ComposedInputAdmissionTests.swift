@@ -27,12 +27,12 @@ struct ComposedInputAdmissionTests {
         #expect(try input.machine._systemModel().doorbell.lamp.lit)
     }
 
-    @Test("A passthrough wrapper accepts only its own authored input and queue deliveries remain replayable")
+    @Test("An input cannot masquerade as an internal step and queue deliveries remain replayable")
     func mismatchedWrapperAndDelivery() throws {
         typealias Machine = InjectedOneWayOwner.Interleaving
         var machine = try Machine.makeMachine()
         let error = LinkedDoorError.cannotSend("InjectedOneWayOwner")
-        let forged = Machine.Action._input_refreshDirect(.refreshForwarded)
+        let forged = Machine.Action._inside_self(.refreshForwarded)
         let before = machine.snapshot
         #expect(throws: error) { try Machine._systemFormalCall(for: forged) }
         #expect(throws: error) { try machine._liveInputOutcomes(forged) }
