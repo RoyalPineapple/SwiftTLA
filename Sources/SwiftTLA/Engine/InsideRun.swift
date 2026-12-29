@@ -1618,5 +1618,8 @@ extension InsideRun: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension InsideRun: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension InsideRun: Swift.Sendable {
+}
+
 extension InsideRun: SwiftTLA._SaysOutputs {
 }

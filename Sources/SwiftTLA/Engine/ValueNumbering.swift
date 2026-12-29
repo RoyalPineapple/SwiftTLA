@@ -2698,5 +2698,8 @@ extension ValueNumbering: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ValueNumbering: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ValueNumbering: Swift.Sendable {
+}
+
 extension ValueNumbering: SwiftTLA._SaysOutputs {
 }

@@ -2193,5 +2193,8 @@ extension BipartiteMatching: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension BipartiteMatching: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension BipartiteMatching: Swift.Sendable {
+}
+
 extension BipartiteMatching: SwiftTLA._SaysOutputs {
 }

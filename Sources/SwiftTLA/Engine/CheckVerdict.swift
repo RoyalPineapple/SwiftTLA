@@ -2266,5 +2266,8 @@ extension CheckVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension CheckVerdict: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension CheckVerdict: Swift.Sendable {
+}
+
 extension CheckVerdict: SwiftTLA._SaysOutputs {
 }

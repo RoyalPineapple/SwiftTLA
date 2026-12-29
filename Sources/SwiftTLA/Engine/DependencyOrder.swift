@@ -2169,5 +2169,8 @@ extension DependencyOrder: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension DependencyOrder: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension DependencyOrder: Swift.Sendable {
+}
+
 extension DependencyOrder: SwiftTLA._SaysOutputs {
 }

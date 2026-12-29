@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-@_spi(Checking) import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -86,16 +86,25 @@ struct ConfiguredMemberTests {
         #expect(message.contains(expected), "\(message)", sourceLocation: sourceLocation)
     }
 
+    @Test(arguments: [0, 2])
+    func computedMemberConfiguration(_ limit: Int) throws {
+        typealias M = ProjectedTicks.Machine
+        let report = try CheckRequest<M>("projected", configuration: .init(limit: limit),
+            checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("unexpected exploration result: \(report)")
+            return
+        }
+        let counts = try graph.states.map { snapshot in
+            let model = try M(snapshot: snapshot)._systemModelForStep()
+            #expect(model.ticker.limit == limit + 1)
+            return model.ticker.count
+        }
+        #expect(counts.sorted() == Array(0...(limit + 1)))
+    }
+
     @Test("The init of a model with members only sets its configuration and builds its members")
     func initDoesNothingElse() {
-        expectDiagnostic("""
-            let limit: Int
-            @Owned private(set) var ticker: TickSource
-            init(limit: Int) {
-                self.limit = limit
-                ticker = TickSource(limit: limit + 1)
-            }
-            """, "neither")
         expectDiagnostic("""
             let limit: Int
             @Owned private(set) var ticker: TickSource

@@ -44,7 +44,7 @@ struct LinkedShapeRunTests {
             let end = await running.state()
             // The observer hears steps from several actors at once; their numbers give the order.
             let steps = log.steps.withLock { $0 }.sorted { $0.sequence < $1.sequence }
-            guard let path = replay(steps, ending: end, of: shape, boxes: running.boxes, names: names, name) else {
+            guard let path = replay(steps, ending: end, of: shape, graph: graph, boxes: running.boxes, names: names, name) else {
                 return visited
             }
             visited.formUnion(path)
@@ -120,7 +120,7 @@ struct LinkedShapeRunTests {
     /// reached, taken by the same member, taking the message the observer names from the mailbox it names, and
     /// putting the messages it names. The run's end state must be among the states reached. Returns the states the
     /// path may have passed, or nil (with an issue recorded).
-    private func replay(_ steps: [LinkObservedStep], ending end: LinkedState, of shape: ShapeSystem,
+    private func replay(_ steps: [LinkObservedStep], ending end: LinkedState, of shape: ShapeSystem, graph: LinkedCompositionGraph,
                         boxes: [Mailbox<Routed>], names: [String], _ name: String) -> Set<LinkedState>? {
         let boxNumber = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.id, $0.offset) })
         let memberNumber = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element, $0.offset) })
@@ -158,20 +158,16 @@ struct LinkedShapeRunTests {
                 }
             }
             var next: Set<LinkedState> = []
-            for state in reached {
+            for edge in graph.edges where edge.member == member && reached.contains(graph.states[edge.from]) {
+                let state = graph.states[edge.from]
+                let to = graph.states[edge.to]
                 if let popped, state.queues[popped].first != taken { continue }
                 var queues = state.queues
                 if let popped { queues[popped].removeFirst() }
                 for (box, message) in put { queues[box].append(message) }
-                var refused: [Int] = []
-                var uncountable: [String] = []
-                var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
-                for (_, to) in shape.composition.successors(of: state, refused: &refused, uncountable: &uncountable,
-                                                            failed: &failed)
-                where to.queues == queues
-                    && to.values.indices.allSatisfy({ $0 == member || to.values[$0] == state.values[$0] }) {
-                    next.insert(to)
-                }
+                guard to.queues == queues,
+                      to.values.indices.allSatisfy({ $0 == member || to.values[$0] == state.values[$0] }) else { continue }
+                next.insert(to)
             }
             guard !next.isEmpty else {
                 let from = reached.map { "\(TLAValue.record(shape.composition.formal($0)))" }.joined(separator: "; ")

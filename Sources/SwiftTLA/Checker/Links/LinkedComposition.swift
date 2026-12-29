@@ -215,14 +215,6 @@ enum LinkedStep {
     case whole
 }
 
-/// A step of a composition: its name as the export writes it, where it leads, and the fairness conditions it falls
-/// under.
-package struct LinkedMove: Hashable {
-    package let step: String
-    package let to: LinkedState
-    package let fairness: [LinkedFairnessCondition]
-}
-
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
 package struct LinkedState: Hashable {
     var values: [AnyHashable]
@@ -233,8 +225,11 @@ package struct LinkedState: Hashable {
 struct LinkedCompositionGraph {
     struct Edge: Hashable {
         let from: Int
+        /// A retired answer is discarded without running a receiver.
+        let member: Int?
         let step: String
         let to: Int
+        let fairness: [LinkedFairnessCondition]
     }
 
     var states: [LinkedState] = []
@@ -329,43 +324,12 @@ struct LinkedComposition {
 
     private func label(_ path: [String], _ name: String) -> String { (path + [name]).joined(separator: "_") }
 
-    /// Every step that can run in `state`: each turn of each member's value there, each top input, and each mailbox's
-    /// front message, taken by the member it is routed to. A step runs only if each mailbox it can send to has room for
-    /// the most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
-    /// its receiver refused.
-    func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
-        var uncountable: [String] = []
-        var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
-        return successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
-    }
-
-    /// As `successors(of:refused:)`; `uncountable` gets each step that could run but whose messages SwiftTLA can't
-    /// count (`LinkSlots.uncountable`): the check can't say what follows it, so it is undecided there. `failed` gets
-    /// each step stopped at a false `assert`.
-    func successors(
-        of state: LinkedState, refused: inout [Int], uncountable: inout [String],
-        failed: inout [(step: String, reason: NativeMachineEvaluationError)]
-    ) -> [(step: String, to: LinkedState)] {
-        moves(of: state, refused: &refused, uncountable: &uncountable, failed: &failed).map { ($0.step, $0.to) }
-    }
-
-    /// `successors(of:refused:)`, each step with the member that takes it and the fairness conditions it falls under,
-    /// as the TLA+ export promises them: the top model's whole next step covers every step; a turn falls under its
-    /// member's marks, an input from outside under the top model's; a delivery under its mailbox's own condition only,
-    /// since the export promises each mailbox's delivery and not the receiver's mark on the action it takes. A
-    /// member's own whole next step promises nothing in its holder's composition.
-    func moves(
-        of state: LinkedState, refused: inout [Int], uncountable: inout [String],
-        failed: inout [(step: String, reason: NativeMachineEvaluationError)]
-    ) -> [LinkedMove] {
-        var result: [LinkedMove] = []
-        visitMoves(of: state, refused: &refused, uncountable: &uncountable, failed: &failed) { result.append($0) }
-        return result
-    }
-
+    /// Deliveries carry their mailbox's fairness promise. A receiver's action mark covers
+    /// its own input, and only the root's whole-step promise spans the entire composition.
     private func visitMoves(
         of state: LinkedState, refused: inout [Int], uncountable: inout [String],
-        failed: inout [(step: String, reason: NativeMachineEvaluationError)], visit: (LinkedMove) throws -> Void
+        failed: inout [(step: String, reason: NativeMachineEvaluationError)],
+        visit: (Int?, String, LinkedState, [LinkedFairnessCondition]) throws -> Void
     ) rethrows {
         let whole = member(0).fairnessOf?(.whole, 0) ?? []
         func fairness(_ step: LinkedStep, of number: Int) -> [LinkedFairnessCondition] {
@@ -391,7 +355,7 @@ struct LinkedComposition {
                     case .failed(let reason): failed.append((step, reason))
                     case .took(let taken):
                         guard let next = after(state, member: number, taken, popping: nil) else { continue }
-                        try visit(LinkedMove(step: step, to: next, fairness: fairness(turn.fairness, of: number)))
+                        try visit(number, step, next, fairness(turn.fairness, of: number))
                     }
                 }
                 if turn.holdsActions { busy.insert(number) }
@@ -411,7 +375,7 @@ struct LinkedComposition {
                 case .failed(let reason): failed.append((top.inputName(input), reason))
                 case .took(let taken):
                     guard let next = after(state, member: 0, taken, popping: nil) else { continue }
-                    try visit(LinkedMove(step: top.inputName(input), to: next, fairness: fairness(.input(input), of: 0)))
+                    try visit(0, top.inputName(input), next, fairness(.input(input), of: 0))
                 }
             }
         }
@@ -423,7 +387,7 @@ struct LinkedComposition {
                 var next = state
                 next.queues[box].removeFirst()
                 let step = label(path(of: box / 2 + 1), "drop")
-                try visit(LinkedMove(step: step, to: next, fairness: [.delivery(box: box, name: step)] + whole))
+                try visit(nil, step, next, [.delivery(box: box, name: step)] + whole)
                 continue
             }
             let receiver = member(front.receiver)
@@ -448,7 +412,7 @@ struct LinkedComposition {
                 case .failed(let reason): failed.append((step, reason))
                 case .took(let taken):
                     guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
-                    try visit(LinkedMove(step: step, to: next, fairness: [.delivery(box: box, name: step)] + whole))
+                    try visit(front.receiver, step, next, [.delivery(box: box, name: step)] + whole)
                 }
             }
         }
@@ -570,9 +534,9 @@ struct LinkedComposition {
             var uncountable: [String] = []
             var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
             let first = graph.edges.count
-            try visitMoves(of: state, refused: &refused, uncountable: &uncountable, failed: &failed) { move in
-                let target = try collector.admit(move.to, key: move.to, states: &graph.states, index: &graph.index)
-                graph.edges.append(.init(from: source, step: move.step, to: target))
+            try visitMoves(of: state, refused: &refused, uncountable: &uncountable, failed: &failed) { actor, step, next, marks in
+                let target = try collector.admit(next, key: next, states: &graph.states, index: &graph.index)
+                graph.edges.append(.init(from: source, member: actor, step: step, to: target, fairness: marks))
             }
             for box in refused { graph.unaccepted.append((source, box)) }
             for step in uncountable { graph.uncountable.append((source, step)) }

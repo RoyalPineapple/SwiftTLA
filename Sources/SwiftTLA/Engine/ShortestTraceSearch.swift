@@ -2699,5 +2699,8 @@ extension ShortestTraceSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension ShortestTraceSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension ShortestTraceSearch: Swift.Sendable {
+}
+
 extension ShortestTraceSearch: SwiftTLA._SaysOutputs {
 }

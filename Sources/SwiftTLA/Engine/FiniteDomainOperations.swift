@@ -1797,5 +1797,8 @@ extension FiniteDomainOperations: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension FiniteDomainOperations: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension FiniteDomainOperations: Swift.Sendable {
+}
+
 extension FiniteDomainOperations: SwiftTLA._SaysOutputs {
 }

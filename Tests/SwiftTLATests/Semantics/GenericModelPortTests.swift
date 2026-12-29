@@ -57,12 +57,9 @@ struct GenericModelPortTests {
             workingDirectory: work, finiteGraphCase: launch, runID: UUID(), invocation: .finiteGraph,
             referenceArtifacts: tools.artifacts)
         do {
-            var occurrences: [TLCGraphTransition] = []
-            let outcome = try TLCProcessAdapter().run(request, retainingIn: retained)
-            try #require(outcome == .completed)
-            let capture = try TLCProcessCapture(reading: request, outcome: outcome, retainedIn: retained) {
-                occurrences.append($0)
-            }
+            let capture = try TLCProcessAdapter().capture(request, retainingIn: retained)
+            try #require(capture.outcome == .completed)
+            let occurrences = capture.transitionCallbacks
             let expected = try CanonicalGraph(initialStates: [states[0]], states: states,
                 edges: edges.map { CanonicalEdge(source: states[$0.0].key, action: $0.1, target: states[$0.2].key) })
             let reference = try GraphRun(isComplete: true, graph: expected, observableActions: expected.observedActions,
@@ -91,12 +88,12 @@ struct GenericModelPortTests {
                 let surviving = expected.edges.filter { $0.source != usedEmpty && $0.target != usedEmpty }
                 #expect(actual.edges == surviving)
             } else {
-                try #require(occurrences.count == edges.count, "\(occurrences)")
+                try #require(occurrences == edges.count, "\(occurrences)")
             }
-            try #require(occurrences.count == actual.edgeCount, "\(occurrences)")
+            try #require(occurrences == actual.edgeCount, "\(occurrences)")
             let label = control.map { "\(name) \($0.rawValue)" } ?? name
             let size = "\(actual.states.count) states, \(actual.edgeCount) labelled edges"
-            print("\(label) · \(size), \(occurrences.count) observations")
+            print("\(label) · \(size), \(occurrences) observations")
             try FileManager.default.removeItem(at: root)
         } catch {
             print("\(name) failed port evidence at \(retained.path)")

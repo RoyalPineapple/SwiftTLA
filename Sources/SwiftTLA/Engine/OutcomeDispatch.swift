@@ -1541,5 +1541,8 @@ extension OutcomeDispatch: SwiftTLA.Model, SwiftTLA._HeldFields {
 extension OutcomeDispatch: SwiftTLA._AuthoredStepAssertions {
 }
 
+extension OutcomeDispatch: Swift.Sendable {
+}
+
 extension OutcomeDispatch: SwiftTLA._SaysOutputs {
 }

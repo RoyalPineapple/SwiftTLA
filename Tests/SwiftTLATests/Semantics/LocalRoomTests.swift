@@ -44,7 +44,7 @@ struct LocalRoomTests {
                     var before = root
                     for slot in [1] + Array(repeating: 2, count: used) + Array(repeating: 3, count: other)
                         + Array(repeating: 4, count: out) {
-                        try before.step(._input_prepare(.prepare(slot)))
+                        try before.step(._input_prepare(.prepare(slot: slot)))
                     }
                     let model = try before._systemModelForStep()
                     let original = model.structuralIdentity

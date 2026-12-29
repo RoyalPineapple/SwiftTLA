@@ -271,6 +271,11 @@ to find the broken result and refused message in the mutated services.
     `RecursiveHelperTLCTests`, `SequenceFoldExportTests`,
     `TLCIntegerRepresentationTests`, `DivisionAdmissionTLCTests`, `SwiftHelperLocalTests`,
     `ConfigurationValueExportTests`, `WideDivisionTests` and `SwiftHelperArgumentTests`.
+  - Generic delivery uses `GenericModelPortTests` for renamed clients and
+    forwarding, `SpecializedDeliveryPortTests` for unaddressed calls, and
+    `TicketTrialExportTests` for both clients and the edited holder. These
+    run in the TLC supplement. The additional `isolatedOffers` comparison
+    requires a staged downstream fixture and an explicit `R3_MATRIX` value.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
     `TemporalFairLassoGraphTLCTests` and the `formalSelections` comparison
     in `FairProgressMatrixTests`.

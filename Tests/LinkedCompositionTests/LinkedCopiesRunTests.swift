@@ -40,7 +40,7 @@ struct LinkedCopiesRunTests {
     @Test(arguments: ["T_LC_NNN", "WO_LC_NNN", "T_LC_Reopen"])
     func observedRunIsAPathOfTheComposersGraph(_ name: String) async throws {
         let composition = LinkedShapes.copiesComposition(name)
-        _ = try composition.explore()
+        let graph = try composition.explore()
         for _ in 0..<100 {
             let log = StepLog()
             let run = await LinkedShapes.copiesRun(name, observer: log.observer)
@@ -53,12 +53,12 @@ struct LinkedCopiesRunTests {
             }
             let end = TLAValue.record(composition.formal(await run.state(composition)))
             let steps = log.steps.withLock { $0 }.sorted { $0.sequence < $1.sequence }
-            guard Self.replay(steps, ending: end, run: run, composition, name) else { return }
+            guard Self.replay(steps, ending: end, run: run, graph, composition, name) else { return }
         }
     }
 
     private static func replay(_ steps: [LinkObservedStep], ending end: TLAValue, run: CopiesRun,
-                               _ composition: LinkedComposition, _ name: String) -> Bool {
+                               _ graph: LinkedCompositionGraph, _ composition: LinkedComposition, _ name: String) -> Bool {
         // Each copy's mailboxes, by the composer's number of the copy: box 2(n-1) is copy n's inbox, 2(n-1)+1 its outbox.
         var boxes: [ObjectIdentifier: Int] = [:]
         var copyOf: [String: Int] = [:]
@@ -98,28 +98,25 @@ struct LinkedCopiesRunTests {
                 }
             }
             var next: Set<LinkedState> = []
-            for state in reached {
+            for edge in graph.edges where edge.member == member && reached.contains(graph.states[edge.from]) {
+                let state = graph.states[edge.from]
+                let to = graph.states[edge.to]
                 if let popped, popped >= state.queues.count || state.queues[popped].first?.input != taken { continue }
-                var refused: [Int] = []
-                var uncountable: [String] = []
-                var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
-                for (_, to) in composition.successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed) {
-                    // The member's own step: every other member's value stays (a holder's step starts and removes copies).
-                    let others = to.values.indices.filter { $0 != member && $0 < state.values.count }
-                    guard member == 0 || others.allSatisfy({ to.values[$0] == state.values[$0] }) else { continue }
-                    var queues = state.queues
-                    queues += Array(repeating: [], count: max(0, to.queues.count - queues.count))
-                    if let popped { queues[popped].removeFirst() }
-                    guard put.allSatisfy({ $0.box < queues.count }), to.queues.count == queues.count else { continue }
-                    for (box, input) in put { queues[box].append(LinkedMessage(to: box % 2 == 0 ? box / 2 + 1 : 0, input)) }
-                    // A holder's step can remove a copy, which empties its mailboxes before what the step puts after:
-                    // each of its copies' mailboxes ends as the end of what it held and was put.
-                    let fits = queues.indices.allSatisfy { box in
-                        let expected = queues[box].map(\.input), found = to.queues[box].map(\.input)
-                        return member == 0 ? expected.suffix(found.count).elementsEqual(found) : expected == found
-                    }
-                    if fits { next.insert(to) }
+                // The member's own step: every other member's value stays (a holder's step starts and removes copies).
+                let others = to.values.indices.filter { $0 != member && $0 < state.values.count }
+                guard member == 0 || others.allSatisfy({ to.values[$0] == state.values[$0] }) else { continue }
+                var queues = state.queues
+                queues += Array(repeating: [], count: max(0, to.queues.count - queues.count))
+                if let popped { queues[popped].removeFirst() }
+                guard put.allSatisfy({ $0.box < queues.count }), to.queues.count == queues.count else { continue }
+                for (box, input) in put { queues[box].append(LinkedMessage(to: box % 2 == 0 ? box / 2 + 1 : 0, input)) }
+                // A holder's step can remove a copy, which empties its mailboxes before what the step puts after:
+                // each of its copies' mailboxes ends as the end of what it held and was put.
+                let fits = queues.indices.allSatisfy { box in
+                    let expected = queues[box].map(\.input), found = to.queues[box].map(\.input)
+                    return member == 0 ? expected.suffix(found.count).elementsEqual(found) : expected == found
                 }
+                if fits { next.insert(to) }
             }
             guard !next.isEmpty else {
                 let from = reached.map { "\(TLAValue.record(composition.formal($0)))" }.joined(separator: "; ")

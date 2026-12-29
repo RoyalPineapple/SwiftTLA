@@ -21,7 +21,8 @@ import SwiftTLA
 package enum MacroExpansionHost {
     fileprivate static let modelConformances: [TypeSyntax] = [
         "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "AssumptionModel",
-        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions"
+        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions",
+        "Swift.Sendable"
     ]
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
