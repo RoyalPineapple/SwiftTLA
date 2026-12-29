@@ -153,9 +153,10 @@ public func _checkModel<Owner>(
     case .signal(let signal):
         let text = ChildOutput(checked.standardErrorContent).text
         let location = site?.read()
-        let trace = await recoveryTrace(location: location, replaying: replaying)
+        let recovered = await recoveryTrace(location: location, replaying: replaying)
         report = TraceLog(text).report(model: model, maximumStates: maximumStates, signal: signalName(signal),
-                                       failure: RuntimeFailure(text), location: location, trace: trace)
+                                       failure: RuntimeFailure(text), location: location, trace: recovered.trace,
+                                       complete: recovered.complete)
     case .exitCode(CheckChildExit.failed.rawValue):
         Issue.record(Comment(rawValue: ChildOutput(checked.standardErrorContent).message), sourceLocation: location)
         throw CheckReportUnavailable(model: model)

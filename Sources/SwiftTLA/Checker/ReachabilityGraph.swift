@@ -767,7 +767,9 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     func discovered(_ id: Int, recording index: inout Discovery.Writer?, from source: Int?,
                     on machine: Machine, action: Machine.Action?, choice: RecordedChoice? = nil) throws {
         try index?.append(id: id, source: source, slot: source == nil ? 0 : columns.moves.count,
-                          occurrence: pendingMove, machine: machine, action: action, choice: choice)
+                          occurrence: pendingMove, receipt: DiscoveryReceipt.encode(
+                            machine: machine, action: action, occurrence: pendingMove, choice: choice,
+                            target: columns.states[id], receipt: incomingReceipt))
     }
 
     mutating func retain(_ action: Machine.Action, snapshot: Machine.Identity, redirected: Bool, local: Int,

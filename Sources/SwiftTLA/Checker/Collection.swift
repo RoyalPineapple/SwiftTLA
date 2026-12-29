@@ -389,8 +389,7 @@ extension CheckerRun {
                 let id = try collector.admit(raw, key: raw, states: &sources, index: &index)
                 if id == before {
                     try topology.root(id + 1)
-                    try discovery.append(id: id, source: nil, slot: 0, occurrence: id,
-                                         machine: evidence.machine(at: raw), action: nil)
+                    try discovery.append(id: id, source: nil, slot: 0, occurrence: id)
                 }
                 return nil
             }, expand: { source, probe in
@@ -405,7 +404,7 @@ extension CheckerRun {
                     let slot = slots.count
                     try topology.append(from: source + 1, to: id + 1, slot: slot)
                     if id == before {
-                        try discovery.append(id: id, source: source, slot: slot, occurrence: slot, machine: state, action: move.action)
+                        try discovery.append(id: id, source: source, slot: slot, occurrence: slot)
                     }
                 }
                 try topology.close(source + 1)

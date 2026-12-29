@@ -1,6 +1,6 @@
 @testable import CheckFixtures
 import Foundation
-import SwiftTLA
+@testable import SwiftTLA
 @testable import SwiftTLATesting
 import Testing
 
@@ -179,5 +179,91 @@ struct RecoveryPathTests {
         let path = try #require(report?.trace)
         #expect(path.steps.map(\.action) == [nil, "advance"])
         #expect(path.steps.map { $0.state["value"] } == ["0", "1"])
+    }
+
+    // The writer is deliberately given an impossible final edge. Only the replay child can
+    // reach that overflow. A corrupt payload must stop even earlier, before its dispatch.
+    private static func interruptedChild() throws {
+        guard let child = ChildSite<EnabledPrefix>(), let directory = child.beginSearch(retaining: true),
+              let first = try EnabledPrefix.initialMachines().first else { throw ExplorationError.configurationMismatch }
+        var state = first
+        try state.step(.advance)
+        let script = RecordedChoice(taken: [], sizes: [])
+        var writer = Discovery.Writer(maximumStates: 3, directory: directory)
+        try writer.append(id: 0, source: nil, slot: 0, occurrence: 1,
+                          receipt: DiscoveryReceipt.encode(machine: first, action: nil, occurrence: 1, target: first.snapshot))
+        try writer.append(id: 1, source: 0, slot: 2, occurrence: 2,
+                          receipt: DiscoveryReceipt.encode(machine: first, action: .advance, occurrence: 2,
+                                                           choice: script, target: state.snapshot))
+        try writer.append(id: 2, source: 1, slot: 3, occurrence: 1,
+                          receipt: DiscoveryReceipt.encode(machine: state, action: .overflow, occurrence: 1,
+                                                           choice: script, target: first.snapshot))
+        child.site("rendering the original report")
+        child.source(2)
+        withExtendedLifetime(writer) { () -> Void in abort() }
+    }
+
+    private static func replay(_ encoded: String) async -> ExitTest.Result? {
+        #if compiler(>=6.3)
+        return await #expect(processExitsWith: .failure, observing: [\.standardOutputContent]) { [path = encoded as String] in
+            _replayDiscovery(path, for: EnabledPrefix.self) { try $0._recordedInitial($1) }
+        }
+        #else
+        return await _withReplayReceipt(encoded) {
+            await #expect(processExitsWith: .failure, observing: [\.standardOutputContent]) {
+                _replayDiscovery(_readReplayReceipt(), for: EnabledPrefix.self) { try $0._recordedInitial($1) }
+            }
+        }
+        #endif
+    }
+
+    @Test("A damaged receipt or a second signal preserves only the confirmed prefix and original crash", arguments: [false, true])
+    func interruptedReplay(corrupt: Bool) async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await _checkModel(named: "EnabledPrefix", failing: [], maximumStates: 3, location: #_sourceLocation,
+                owner: EnabledPrefix.self, reduction: EnabledPrefix._swiftTLAReduction, sentByHolder: nil, checking: {
+                    let result = await #expect(processExitsWith: .signal(SIGABRT), observing: [\.standardErrorContent]) {
+                        try RecoveryPathTests.interruptedChild()
+                    }
+                    if corrupt, let result {
+                        do {
+                            let site = try #require(CheckSite(from: ChildOutput(result.standardErrorContent).text))
+                            let directory = try #require(site.read()?.storage)
+                            let inputs = directory.appendingPathComponent("discovery-inputs")
+                            guard let reader = SharedDiscovery(reading: directory) else { throw ExplorationError.configurationMismatch }
+                            guard let last = reader.receipt(2) else { throw ExplorationError.traceTargetNotReachable }
+                            let bytes = try Data(contentsOf: inputs)
+                            let range = try #require(bytes.range(of: last))
+                            let file = try FileHandle(forWritingTo: inputs)
+                            defer { try? file.close() }
+                            try file.seek(toOffset: UInt64(range.lowerBound))
+                            try file.write(contentsOf: Data([last[0] ^ 1]))
+                        } catch { Issue.record(error) }
+                    }
+                    return result
+                }, recovering: {
+                    Issue.record("A crash must never restart the check")
+                    return nil
+                }, replaying: { encoded in
+                    let result = await RecoveryPathTests.replay(encoded)
+                    switch result?.exitStatus {
+                    case .exitCode(CheckChildExit.reported.rawValue) where corrupt: break
+                    case .signal(let signal) where !corrupt && (signal == SIGTRAP || signal == SIGILL): break
+                    default: Issue.record("Unexpected replay exit: \(String(describing: result?.exitStatus))")
+                    }
+                    return result
+                })
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("EnabledPrefix crashed in rendering the original report") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected original child crash")
+            return
+        }
+        #expect(crash.signal == "SIGABRT")
+        #expect(crash.during == "rendering the original report (source 3, incomplete path)")
+        #expect(report?.trace?.steps.map(\.action) == [nil, "advance"])
+        #expect(report?.trace?.steps.map { $0.state["value"] } == ["0", "1"])
     }
 }

@@ -27,11 +27,10 @@ struct Discovery: Sendable {
             }
         }
 
-        mutating func append<Machine: StateMachine>(id: Int, source: Int?, slot: Int, occurrence: Int,
-                                                    machine: Machine, action: Machine.Action?, choice: RecordedChoice? = nil) throws {
+        mutating func append(id: Int, source: Int?, slot: Int, occurrence: Int,
+                             receipt: @autoclosure () -> Data? = nil) throws {
             if shared != nil {
-                let receipt = shared?.acceptsReceipts == true ? DiscoveryReceipt.encode(
-                    machine: machine, action: action, occurrence: occurrence, choice: choice) : nil
+                let receipt = shared?.acceptsReceipts == true ? receipt() : nil
                 try shared?.append(id: id, source: source, slot: slot, occurrence: occurrence, receipt: receipt)
             } else {
                 local.append(source.map { ($0, slot) })
@@ -101,10 +100,10 @@ struct Discovery: Sendable {
     }
 
     static func recorded(in shared: borrowing SharedDiscovery, source: Int) throws -> Trace {
-        try walk(endingAt: source, root: { shared.entry($0)?.slot == 0 }, edge: { from, slot, _ in
-            guard let parent = shared.entry(from) else { return false }
+        try walk(endingAt: source, root: { shared.ancestry($0)?.slot == 0 }, edge: { from, slot, _ in
+            guard let parent = shared.ancestry(from) else { return false }
             return parent.slot < slot
-        }, predecessorOf: { try parent(shared.entry($0)) })
+        }, predecessorOf: { try parent(shared.ancestry($0)) })
     }
 }
 
@@ -121,6 +120,7 @@ package struct DiscoveryReceipt: Codable, Sendable {
 
     private let bindings: [Binding]?
     private let parameters: [Binding]?
+    private let digest: Data?
 
     package var start: TLAStateProjection? { get throws { try Self.projection(bindings) } }
     package var configuration: TLAStateProjection? { get throws { try Self.projection(parameters) } }
@@ -135,7 +135,9 @@ package struct DiscoveryReceipt: Codable, Sendable {
         })
     }
 
-    private init(call: FormalActionCall?, choice: RecordedChoice?, occurrence: Int, bindings: [Binding]? = nil, parameters: [Binding]? = nil) {
+    private init(call: FormalActionCall?, choice: RecordedChoice?, occurrence: Int, bindings: [Binding]? = nil, parameters: [Binding]? = nil,
+                 digest: Data? = nil) {
+        self.digest = digest
         self.parameters = parameters
         self.bindings = bindings
         self.call = call
@@ -143,7 +145,9 @@ package struct DiscoveryReceipt: Codable, Sendable {
         self.occurrence = occurrence
     }
 
-    fileprivate static func encode<Machine: StateMachine>(machine: Machine, action: Machine.Action?, occurrence: Int, choice: RecordedChoice?) -> Data? {
+    static func encode<Machine: StateMachine>(machine: Machine, action: Machine.Action?, occurrence: Int,
+                                              choice: RecordedChoice? = nil,
+                                              target: Machine.Identity, receipt: TurnReceipt? = nil) -> Data? {
         guard let action else {
             guard occurrence > 0, let start = try? machine.formalProjection(of: machine.snapshot),
                   let configuration = try? machine._recordedConfiguration() else { return nil }
@@ -151,28 +155,35 @@ package struct DiscoveryReceipt: Codable, Sendable {
             let bindings = start.entries.map { Binding(name: $0.token.description, value: $0.value) }
             return try? PropertyListEncoder().encode(Self(call: nil, choice: nil, occurrence: occurrence, bindings: bindings, parameters: parameters))
         }
-        guard let call = try? machine.formalCall(for: action) else { return nil }
-        let receipt = Self(call: call, choice: choice ?? recordedChoice(), occurrence: 0)
-        return try? PropertyListEncoder().encode(receipt)
+        guard let call = try? machine.formalCall(for: action),
+              let digest = try? DiscoveryDigest.of(machine.formalProjection(of: target), receipt) else { return nil }
+        return try? PropertyListEncoder().encode(Self(call: call, choice: choice ?? recordedChoice(),
+                                                      occurrence: occurrence, digest: digest))
     }
 
-    package static func path(in directory: URL, source: Int) throws -> [Self] {
+    package func matches<Machine: StateMachine>(_ machine: Machine, receipt: TurnReceipt?) throws -> Bool {
+        try digest == DiscoveryDigest.of(machine.formalProjection(of: machine.snapshot), receipt)
+    }
+
+    package static func path(in directory: URL, source: Int) throws -> (receipts: [Self], complete: Bool) {
         guard let shared = SharedDiscovery(reading: directory) else { throw ExplorationError.traceTargetNotReachable }
         let path = try Discovery.recorded(in: shared, source: source)
-        return try path.path.enumerated().map { index, number in
+        var prefix: [Self] = []
+        for (index, number) in path.path.enumerated() {
             let id = number - 1
-            guard let row = shared.entry(id) else { throw ExplorationError.traceTargetNotReachable }
-            guard let bytes = shared.receipt(id) else { throw ExplorationError.traceTargetNotReachable }
-            let decoded = try PropertyListDecoder().decode(Self.self, from: bytes)
+            guard let row = shared.ancestry(id), let bytes = shared.receipt(id),
+                  let decoded = try? PropertyListDecoder().decode(Self.self, from: bytes),
+                  decoded.occurrence == row.occurrence else { break }
             if index == 0 {
-                guard decoded.occurrence == row.occurrence, decoded.call == nil, decoded.choice == nil,
-                      try decoded.start != nil, try decoded.configuration != nil else { throw ExplorationError.configurationMismatch }
-                return decoded
+                guard decoded.call == nil, decoded.choice == nil, decoded.digest == nil,
+                      try decoded.start != nil, try decoded.configuration != nil else { break }
+            } else {
+                guard decoded.bindings == nil, decoded.parameters == nil, decoded.call != nil,
+                      decoded.choice != nil, decoded.digest?.count == 32 else { break }
             }
-            guard decoded.bindings == nil, decoded.parameters == nil, let call = decoded.call,
-                  let choice = decoded.choice else { throw ExplorationError.traceTargetNotReachable }
-            return Self(call: call, choice: choice, occurrence: row.occurrence)
+            prefix.append(decoded)
         }
+        return (prefix, prefix.count == path.path.count)
     }
 }
 

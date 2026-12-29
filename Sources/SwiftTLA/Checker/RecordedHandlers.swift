@@ -47,7 +47,8 @@ extension MachineStep {
     /// same callback as an enclosing holder, before the next odometer advance.
     package func recordedReceipt() -> TurnReceipt? {
         if let receipt { return receipt }
-        guard _TakenOutputs.recording, let choice = recordedChoice(inside: inside), !choice.taken.isEmpty else { return nil }
+        guard _TakenOutputs.recording, let choice = recordedChoice(inside: inside),
+              !choice.taken.isEmpty || !outputs.isEmpty || reply != nil else { return nil }
         return TurnReceipt(taken: [], inside: inside, outputs: outputs, reply: reply, choice: choice)
     }
 }

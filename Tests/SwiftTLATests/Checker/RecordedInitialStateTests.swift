@@ -72,9 +72,11 @@ struct RecordedInitialStateTests {
         let root = try DividingStartModel.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
         try CheckBreadcrumbs.$current.withValue(Recorder(directory: directory)) {
             var discovery = Discovery.Writer(maximumStates: 1, directory: CheckBreadcrumbs.current?.beginSearch(retaining: true))
-            try discovery.append(id: 0, source: nil, slot: 0, occurrence: 2, machine: root, action: nil)
+            try discovery.append(id: 0, source: nil, slot: 0, occurrence: 2,
+                                 receipt: DiscoveryReceipt.encode(machine: root, action: nil, occurrence: 2, target: root.snapshot))
         }
-        let path = try DiscoveryReceipt.path(in: directory, source: 0)
+        let (path, complete) = try DiscoveryReceipt.path(in: directory, source: 0)
+        #expect(complete)
         let bytes = try PropertyListEncoder().encode(path)
         let recorded = try PropertyListDecoder().decode([DiscoveryReceipt].self, from: bytes)
         let first = try #require(recorded.first)

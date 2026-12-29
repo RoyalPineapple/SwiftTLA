@@ -12,9 +12,9 @@ import Musl
 package struct SharedDiscovery: ~Copyable {
     package typealias Entry = (source: Int?, slot: Int, occurrence: Int)
 
-    private static let magic: UInt64 = 0x5357_544c_4144_0002
+    private static let magic: UInt64 = 0x5357_544c_4144_0003
     private static let header = 24
-    private static let rowBytes = 40
+    private static let rowBytes = 48
     private static let maximum = 2_097_152
     private static let allowance = 8 * 1024 * 1024
     private static let name = "discovery"
@@ -212,7 +212,10 @@ package struct SharedDiscovery: ~Copyable {
         record.storeBytes(of: slot, toByteOffset: 8, as: Int.self)
         record.storeBytes(of: occurrence, toByteOffset: 16, as: Int.self)
         record.storeBytes(of: descriptor, toByteOffset: 24, as: UInt64.self)
-        record.storeBytes(of: Self.seal(id, record, start, used - start, in: payload), toByteOffset: 32, as: UInt64.self)
+        // Authenticate the link separately. A damaged script cannot authorize its move,
+        // but the parent can still recover everything leading up to it.
+        record.storeBytes(of: Self.seal(id, record, 0, 0, in: payload), toByteOffset: 32, as: UInt64.self)
+        record.storeBytes(of: Self.seal(id, record, start, used - start, in: payload), toByteOffset: 40, as: UInt64.self)
         published += 1
         rows.bytes.storeBytes(of: Self.commit(published), toByteOffset: 16, as: UInt64.self)
     }
@@ -224,18 +227,30 @@ package struct SharedDiscovery: ~Copyable {
         }
     }
 
-    /// Validate the bounds before touching a single byte of a returned receipt.
-    private static func read(_ id: Int, _ record: UnsafeRawPointer, _ payload: UnsafeRawBufferPointer)
-        -> (entry: Entry, data: Range<Int>?)? {
+    func ancestry(_ id: Int) -> Entry? {
+        guard id >= 0, id < published else { return nil }
+        return Self.link(id, row(id), payload)
+    }
+
+    private static func link(_ id: Int, _ record: UnsafeRawPointer, _ payload: UnsafeRawBufferPointer) -> Entry? {
         let parent = record.load(as: Int.self)
         let slot = record.load(fromByteOffset: 8, as: Int.self)
         let occurrence = record.load(fromByteOffset: 16, as: Int.self)
+        guard Self.valid(id, parent, slot, occurrence),
+              record.load(fromByteOffset: 32, as: UInt64.self) == seal(id, record, 0, 0, in: payload) else { return nil }
+        return (parent < 0 ? nil : parent, slot, occurrence)
+    }
+
+    /// Validate the bounds before touching a single byte of a returned receipt.
+    private static func read(_ id: Int, _ record: UnsafeRawPointer, _ payload: UnsafeRawBufferPointer)
+        -> (entry: Entry, data: Range<Int>?)? {
+        guard let entry = link(id, record, payload) else { return nil }
         let descriptor = record.load(fromByteOffset: 24, as: UInt64.self)
         let start = Int(descriptor >> 32)
         let length = descriptor == 0 ? 0 : Int(UInt32(truncatingIfNeeded: descriptor)) - 1
-        guard Self.valid(id, parent, slot, occurrence), length >= 0, start <= payload.count - length,
-              record.load(fromByteOffset: 32, as: UInt64.self) == seal(id, record, start, length, in: payload) else { return nil }
-        return ((parent < 0 ? nil : parent, slot, occurrence), descriptor == 0 ? nil : start..<(start + length))
+        guard length >= 0, start <= payload.count - length,
+              record.load(fromByteOffset: 40, as: UInt64.self) == seal(id, record, start, length, in: payload) else { return nil }
+        return (entry, descriptor == 0 ? nil : start..<(start + length))
     }
 
     package func entry(_ id: Int) -> Entry? {

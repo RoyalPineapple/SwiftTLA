@@ -7,17 +7,25 @@ private let traceMarker = "SWIFTTLA-RECOVERED "
 
 /// Only the recorded prefix crosses the process boundary. A second signal, a torn
 /// predecessor or an unsupported binding cannot replace the original crash.
-func recoveryTrace(location: CheckSite.Snapshot?, replaying: @Sendable (String) async -> ExitTest.Result?) async -> CheckReport.Trace? {
+func recoveryTrace(location: CheckSite.Snapshot?, replaying: @Sendable (String) async -> ExitTest.Result?) async
+    -> (trace: CheckReport.Trace?, complete: Bool) {
     guard let location, let source = location.source, let storage = location.storage,
-          let path = try? DiscoveryReceipt.path(in: storage, source: source),
-          let data = try? PropertyListEncoder().encode(path), data.count <= 64 * 1024,
-          let child = await replaying(data.base64EncodedString()),
-          case .exitCode(CheckChildExit.reported.rawValue) = child.exitStatus,
-          let last = String(decoding: child.standardOutputContent, as: UTF8.self).split(separator: "\n").last,
-          last.hasPrefix(traceMarker),
-          let result = try? JSONDecoder().decode(CheckReport.Trace.self, from: Data(last.dropFirst(traceMarker.count).utf8)),
-          result.steps.count == path.count else { return nil }
-    return result
+          let prefix = try? DiscoveryReceipt.path(in: storage, source: source), !prefix.receipts.isEmpty,
+          let data = try? PropertyListEncoder().encode(prefix.receipts), data.count <= 64 * 1024,
+          let child = await replaying(data.base64EncodedString()) else { return (nil, false) }
+    var steps: [CheckReport.Step] = []
+    let output = String(decoding: child.standardOutputContent, as: UTF8.self)
+    for line in output.split(separator: "\n") where line.hasPrefix(traceMarker) {
+        let marker = traceMarker + String(steps.count) + " "
+        guard steps.count < prefix.receipts.count, line.hasPrefix(marker),
+              let step = try? JSONDecoder().decode(CheckReport.Step.self, from: Data(line.dropFirst(marker.count).utf8))
+        else { break }
+        steps.append(step)
+    }
+    guard !steps.isEmpty else { return (nil, false) }
+    let trace = CheckReport.Trace(steps: steps, cycleStart: nil, alwaysPossible: [], repeatedlyPossible: [])
+    guard case .exitCode(CheckChildExit.reported.rawValue) = child.exitStatus else { return (trace, false) }
+    return (trace, prefix.complete && steps.count == prefix.receipts.count)
 }
 
 /// Reconstruct an already committed path in isolation. Never ask for the failing
@@ -34,7 +42,6 @@ public func _replayDiscovery<Machine: StateMachine>(
               let settings = try first.configuration, try root._recordedConfiguration() == settings,
               try root.formalProjection(of: root.snapshot) == start else { finishChild(.failed) }
         var current = root
-        var steps: [CheckReport.Step] = []
         var arrival: TurnReceipt?
         try current.replaySteps(configuration: root, count: path.count, hasCommand: { path[$0].call != nil },
             action: { source, index in
@@ -54,14 +61,16 @@ public func _replayDiscovery<Machine: StateMachine>(
                 }
                 guard let next else { throw ExplorationError.configurationMismatch }
                 source = next
-            }, matches: { source, before, action, _ in
+            }, matches: { source, before, action, index in
+                guard try index == 0 || path[index].matches(source, receipt: arrival) else { return false }
                 let turn = try source._recordedTurn(action, from: before, to: source.snapshot, receipt: arrival)
-                steps.append(try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn, receipt: arrival))
+                let step = try SearchTraces<Machine>.step(action, source.snapshot, describedBy: source, turn: turn, receipt: arrival)
+                // Publish only a validated occurrence, before the next dispatch can trap.
+                let payload = try JSONEncoder().encode(step)
+                writeUnbuffered("\n" + traceMarker + String(index) + " " + String(decoding: payload, as: UTF8.self) + "\n",
+                                to: STDOUT_FILENO)
                 return true
             })
-        let trace = CheckReport.Trace(steps: steps, cycleStart: nil, alwaysPossible: [], repeatedlyPossible: [])
-        let payload = try JSONEncoder().encode(trace)
-        writeUnbuffered("\n" + traceMarker + String(decoding: payload, as: UTF8.self) + "\n", to: STDOUT_FILENO)
         finishChild(.reported)
     } catch { finishChild(.failed) }
 }
