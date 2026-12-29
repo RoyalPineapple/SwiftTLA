@@ -38,13 +38,15 @@ struct OutputsHandlerTests {
 
     @Test("A linked member's output waits in flight; the @Outputs method takes it later")
     func linkedLater() throws {
-        var machine = try HandledLinkedDoorbell.Interleaving.makeMachine()
-        var committed = 0
-        try MachineRun.run(&machine, input: .press, committed: &committed,
-                           holding: Set(HandledLinkedDoorbell.Interleaving._liveLinkedRunners.joined())) { _, _ in }
+        typealias Machine = HandledLinkedDoorbell.Interleaving
+        var run = MachineRun<Machine>(holding: Set(Machine._liveLinkedRunners.joined()))
+        var machine = try run.input(.press, to: Machine.makeMachine()).machine
+        let waiting = try run.take(machine)
+        #expect(waiting == nil && run.taken == 0)
         #expect(try machine._liveState.chimes == 0)
-        // The door holds one message, so a second press waits for the chime: a run without the hold takes it.
+        var committed = 0
         try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
+        #expect(committed == 2)
         #expect(try machine._liveState.chimes == 1)
     }
 
@@ -78,12 +80,12 @@ extension OutputsHandlerTests {
     @Test("A message sent through a linked member's door waits; the member takes it later, and its output comes back later")
     func doorSends() throws {
         var machine = try HandledLinkedDoorbell.Interleaving.makeMachine()
-        var committed = 0
-        try MachineRun.run(&machine, input: .press, committed: &committed,
-                           holding: Set(HandledLinkedDoorbell.Interleaving._liveLinkedRunners.joined())) { _, _ in }
+        try machine.step(.press)
         #expect(try machine._liveState.$chime.member.heard == 0)
-        try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
+        try machine.step(.deliver_self__send_chime)
         #expect(try machine._liveState.$chime.member.heard == 1)
+        #expect(try machine._liveState.chimes == 0)
+        try machine.step(.deliver_chime_outputs)
         #expect(try machine._liveState.chimes == 1)
         _ = try machine.send(.press)
         #expect(try machine._liveState.$chime.member.heard == 2)
