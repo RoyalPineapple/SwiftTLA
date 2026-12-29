@@ -181,7 +181,7 @@ extension SwiftEmitter {
     /// A step can leave the holder unchanged while sending through a linked door
     /// or publishing an output. Count both before the holder routes its messages.
     func holderSends(_ value: String) -> String {
-        let messages = "SwiftTLA._LinkedHolding.sentCount"
+        let messages = "SwiftTLA._authoredSendCount"
         return model.effectsType == nil ? messages : "\(value)._swiftTLAOutputs._said.count + " + messages
     }
 

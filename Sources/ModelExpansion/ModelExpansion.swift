@@ -901,20 +901,12 @@ extension ModelExpansion {
             let system = try? WiredSystemSyntax.read(declaration, checked: MacroExpansionHost.engineCheck,
                                                      storage: MacroExpansionHost.engineOwnCheck)
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
-            if linkedModel, system?.holdsOnlyOwned == true {
+            if linkedModel, system != nil {
                 extensions.append(try ExtensionDeclSyntax(
                     "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable, system != nil {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
-            }
-            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
-            if linkedModel, let system, !system.holdsOnlyOwned && !system.holdsOnlyLinked {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._ServiceBinding {}"))
-            }
-            if linkedModel, system?.holdsOnlyLinked == true {
-                extensions.append(try ExtensionDeclSyntax(
-                    "extension \(type): SwiftTLA._ServiceBinding, SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             return extensions
         }

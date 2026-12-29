@@ -185,12 +185,12 @@ public func _takeOwnedMove<Root: _LinkedModel>(
     on root: inout Root, includeStutters: Bool, _ take: (inout Root) throws -> Bool
 ) throws -> Bool {
     if includeStutters { return try take(&root) }
-    let sent = _LinkedHolding.sentCount
+    let sent = _authoredSendCount
     let choosing = ChoicePicker.picking != nil && ChoiceScript.current == nil
     return try _pickInPlace(when: choosing) {
         var next = root
         guard try take(&next),
-              next._said.count != root._said.count || _LinkedHolding.sentCount != sent || !root._sameTurnState(as: next) else {
+              next._said.count != root._said.count || _authoredSendCount != sent || !root._sameTurnState(as: next) else {
             if choosing { throw Refusal(reason: "The owned turn cannot move.") }
             return false
         }
@@ -260,4 +260,20 @@ where Member._Turn == _OwnedTurn {
 public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String {
     guard let member = turn.member?.turn as? Member._Turn else { return String(turn.turn) }
     return Member._linkedName(member)
+}
+
+/// A process binding that must travel with the owned turn until dispatch.
+@_documentation(visibility: internal)
+public struct _MemberTurn: Equatable, Sendable, CustomStringConvertible {
+    @usableFromInline let turn: any Sendable
+    @usableFromInline let same: @Sendable (any Sendable) -> Bool
+
+    @inlinable init<Turn: Equatable & Sendable>(_ turn: Turn) {
+        self.turn = turn
+        same = { ($0 as? Turn) == turn }
+    }
+
+    public var description: String { "\(turn)" }
+
+    public static func == (left: Self, right: Self) -> Bool { left.same(right.turn) }
 }

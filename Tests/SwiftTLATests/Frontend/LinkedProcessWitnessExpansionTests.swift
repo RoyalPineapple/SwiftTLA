@@ -87,7 +87,7 @@ struct LinkedProcessWitnessExpansionTests {
         let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let system = try #require(try WiredSystemSyntax.read(holder))
         let own = try #require(system.own)
-        #expect(system.holdsOnlyLinked)
+        #expect(system.requirements.map(\.handle) == ["stock"])
         #expect(own.checked.loadsFromStruct)
         #expect(own.checked.model == nil)
         #expect(own.checked.inPlaceSteps.isEmpty)

@@ -99,14 +99,9 @@ public func _failOwnedOutputs(_ error: any Error) {
     preconditionFailure("Send the action to the machine: \(error)")
 }
 
-/// Passes a message the step sent through a door, or a request it awaits an answer to, to whoever runs the step
-/// (`_LinkedHolding.step`): false for any other request, which is the model's own output.
+/// Outgoing requests count as effects even if no stored field changes.
 @_documentation(visibility: internal)
-public func _recordDoorMessage(_ request: TransitionEffectObservation) -> Bool {
-    guard LinkedDoorSend.isDoorMessage(request), let log = _AuthoredEffectLog.current else { return false }
-    log.append(request)
-    return true
-}
+public var _authoredSendCount: Int { _AuthoredEffectLog.current?.count ?? 0 }
 
 /// Records one send on the checked door in the current member access.
 @_documentation(visibility: internal)
