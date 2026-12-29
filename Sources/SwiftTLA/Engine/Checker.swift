@@ -2492,6 +2492,12 @@ struct Checker {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             switch action {
         case ._input(let input):
@@ -3475,7 +3481,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("c244c4ce9181dcac7e9ade5fba8a70441719664625253ddc85b5af4a03de5e49", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("55fb4d8a2cd10de20698e2667a57a2de50a0c33281ccdd9286d95e43f113b21f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

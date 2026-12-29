@@ -1005,6 +1005,12 @@ package struct LiveExecution {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             switch action {
         case ._input(let input):
@@ -1463,7 +1469,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("e32c1f48aacbfd640eb9790d0770459b7b2442bc65784b94725127b00e82d5fd", _build, [Scheduler.self])
+        return ("4b0cafe7a7b0528d3739d7dfa31620f6e1a438f464564037097db8b70fd8cba8", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

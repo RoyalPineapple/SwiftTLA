@@ -1008,6 +1008,12 @@ struct FairLoopSearch {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             return false
         }
@@ -1555,7 +1561,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("ba9bf09ae78df2687ca44f849d874c458c69f707df612397fe18a8d228908f26", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("470760ae1ced8c682191ffab51a0a66ec2a0ddab7d222534ce13e2063389e089", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

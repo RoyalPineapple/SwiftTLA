@@ -797,6 +797,12 @@ struct RetainedClaims {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             switch action {
         case ._input(let input):
@@ -1243,7 +1249,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("149309d913f8291f81ae4298916e30a4faf48af3a78655574d5646fd254ed3f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("c59afbd91fafbd797c294c7da4871762cd9afa28c9e5cb68f5589fb795777ab9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

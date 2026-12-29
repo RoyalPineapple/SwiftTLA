@@ -1653,6 +1653,12 @@ struct LassoSearch {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             return false
         }
@@ -2363,7 +2369,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("d724cb60e2973e34b89586a0f2a0047f09d75bc314065ef05ea7be1bd08686d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("ff30ff6b5c5b3ee0b14b3816d94b23809d64f7c81047ebcab839da2173348760", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -2355,6 +2355,12 @@ struct TemporalJudge {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             return false
         }
@@ -3169,7 +3175,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("0ed73a97ee50276c5d9c7943120587a7f4cab87d36227c28414f0493cdb19c85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("fb830ee4a50cba8affcc8957774446564d2c6d9c5ece18cc0c66db66c9f3b35b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

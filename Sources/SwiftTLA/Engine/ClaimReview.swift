@@ -671,6 +671,12 @@ struct ClaimReview {
             try _visit(._input($0))
         }
         }
+        public static func _isInput(_ action: Action) -> Swift.Bool {
+            guard case ._input = action else {
+            return false
+        }
+            return _ownAction(action) != nil
+        }
         public static func _acceptsArguments(_ action: Action, on model: Model) -> Swift.Bool {
             switch action {
         case ._input(let input):
@@ -1109,7 +1115,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("9e61b21afb32087f8ae88aadb0b6b501d7ef30a3b62d2e7d1338c1d2bd3da057", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("394c26334e0ded80ce969e18b04abea1c265642d33c712c769f97e518b092849", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)
