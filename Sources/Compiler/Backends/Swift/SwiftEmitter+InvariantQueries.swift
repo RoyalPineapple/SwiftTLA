@@ -63,9 +63,9 @@ struct InvariantQueries {
         }
         return """
         public struct \(name): Sendable {
-            fileprivate let _property: \(owner).Property
+            fileprivate let _property: \(owner).Subject.Property
             \(readable ? "fileprivate let _read: " + readType : "")
-            private init(_ property: \(owner).Property\(readable ? ", read: @escaping " + readType : "")) {
+            private init(_ property: \(owner).Subject.Property\(readable ? ", read: @escaping " + readType : "")) {
                 self._property = property
                 \(readable ? "self._read = read" : "")
             }
