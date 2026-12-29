@@ -25,22 +25,16 @@ public func _choose<Members: Sequence>(
     from members: Members, where test: (Members.Element) throws -> Bool,
     file: StaticString = #fileID, line: UInt = #line
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
-    // A search that swaps values needs each pick to have had one value to pick: the order of the values decides it.
-    if _choiceAmbiguityIsWatched() {
-        var passing = 0
-        for member in members where try test(member) {
-            passing += 1
-            if passing > 1 {
-                _recordAmbiguousChoice()
-                break
-            }
-        }
-    }
+    // Swapping is unsafe as soon as a second member passes the actual predicate.
+    var watching = ChoiceAmbiguity.isWatching
     // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
     if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
         var chosen: Members.Element?
         for member in members where try test(member) {
-            if let held = chosen, !precedes(member, held) { continue }
+            if let held = chosen {
+                if watching { ChoiceAmbiguity.recordAmbiguous(); watching = false }
+                if !precedes(member, held) { continue }
+            }
             chosen = member
         }
         guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
@@ -50,7 +44,10 @@ public func _choose<Members: Sequence>(
     var chosen: (member: Members.Element, value: TLAValue)?
     for member in members where try test(member) {
         let value = member.tlaValue
-        if let held = chosen, !(value < held.value) { continue }
+        if let held = chosen {
+            if watching { ChoiceAmbiguity.recordAmbiguous(); watching = false }
+            if !(value < held.value) { continue }
+        }
         chosen = (member, value)
     }
     guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }

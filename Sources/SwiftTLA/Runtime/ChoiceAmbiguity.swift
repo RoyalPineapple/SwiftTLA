@@ -3,6 +3,7 @@
 
 /// Whether a `#choose` had more than one value to pick from while a search with swaps ran. Its pick follows the order
 /// of the values, which a swap changes, so such a search cannot stand and the check searches again without swaps.
+@usableFromInline
 package enum ChoiceAmbiguity {
     @TaskLocal static var recorder: Locked<Bool>?
 
@@ -13,15 +14,9 @@ package enum ChoiceAmbiguity {
         return (result, recorder.withLock { $0 })
     }
 
-    /// Whether a search is watching, so `#choose` should count every value that passes.
-    static var isWatching: Bool { recorder != nil }
+    @usableFromInline static var isWatching: Bool { recorder != nil }
 
-    static func recordAmbiguous() {
+    @usableFromInline static func recordAmbiguous() {
         recorder?.withLock { $0 = true }
     }
 }
-
-/// Whether a search with swaps is watching `#choose`, for the author's `#choose`, which inlines into the model.
-@usableFromInline func _choiceAmbiguityIsWatched() -> Bool { ChoiceAmbiguity.isWatching }
-
-@usableFromInline func _recordAmbiguousChoice() { ChoiceAmbiguity.recordAmbiguous() }
