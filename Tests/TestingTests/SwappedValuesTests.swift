@@ -1,6 +1,6 @@
 @testable import CheckFixtures
 import SwiftTLA
-import SwiftTLATesting
+@testable import SwiftTLATesting
 import Testing
 
 /// A check swaps values the compiler proved the model treats alike, and visits one state of each swapped family.
@@ -91,6 +91,31 @@ struct SwappedValuesTests {
         let second = try #require(searches.last?.states)
         #expect(second < 20)
         #expect(second < (try #require(searches.first?.states)))
+    }
+
+    @Test("The deciding search supplies both its verdict and its own trace")
+    func mergingResults() {
+        typealias Report = SwiftTLATesting.CheckReport
+        func search(_ outcome: Report.Outcome, _ id: String) -> Report {
+            let start = Report.Step(action: nil, arguments: [:], state: ["search": id])
+            let path = Report.Trace(steps: [start], cycleStart: nil, alwaysPossible: [], repeatedlyPossible: [])
+            return Report(model: "Till", outcome: outcome, claims: [:], claimsLeftOut: [],
+                          constraintsApplied: [], fairnessAssumed: nil, maximumStates: 4, distinctStates: 1,
+                          transitions: 0, depth: 0, trace: path, witnesses: [:])
+        }
+        let idle = search(.held, "initial")
+        let missing = search(.undetermined("z"), "unresolved")
+        let limited = search(.stateLimitReached, "limited")
+        let stopped = search(.stopped, "stopped")
+        let failure = search(.violated("a"), "counterexample")
+        var parts = [idle, missing, search(.undetermined("b"), "later")]
+        for winner in [missing, limited, stopped, failure] {
+            if winner != missing { parts.append(winner) }
+            let report = Report.merging(parts, searches: [], undecided: ["unvisited"])
+            #expect(report.outcome == winner.outcome)
+            #expect(report.trace == winner.trace)
+            #expect(report.claims["unvisited"] == .undetermined)
+        }
     }
 
     @Test("a filling the model's code names stays in place")

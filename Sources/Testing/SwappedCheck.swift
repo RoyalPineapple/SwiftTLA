@@ -86,28 +86,37 @@ extension CheckReport {
         let first = parts[0]
         var claims: [String: ClaimResult] = Dictionary(uniqueKeysWithValues: undecided.map { ($0, .undetermined) })
         var witnesses: [String: Trace] = [:]
-        for part in parts {
-            // Each claim is in one search only, so no two parts decide the same claim.
+        var violation: (name: String, index: Int)?
+        var stopped: Int?
+        var limited: Int?
+        var unknown: Int?
+        var interrupted: Int?
+        for (index, part) in parts.enumerated() {
+            // Search scopes are disjoint. Preserve their order for unknowns and
+            // their physical traces, even when a later search finds a failure.
             claims.merge(part.claims) { _, found in found }
             witnesses.merge(part.witnesses) { first, _ in first }
-        }
-        func rank(_ outcome: Outcome) -> Int {
-            switch outcome {
-            case .crashed: 0
-            case .violated: 1
-            case .stopped, .neverIdle, .runsPastGuard: 2
-            case .stateLimitReached: 3
-            case .undetermined: 4
-            case .held: 5
+            switch part.outcome {
+            case .violated(let name):
+                if violation.map({ name < $0.name }) ?? true { violation = (name, index) }
+            case .stopped, .neverIdle, .runsPastGuard: stopped = stopped ?? index
+            case .stateLimitReached: limited = limited ?? index
+            case .undetermined: unknown = unknown ?? index
+            case .crashed: interrupted = interrupted ?? index
+            case .held: break
             }
         }
-        // Of two violations, the claim first by name decides, as in one search.
-        let deciding = parts.min { left, right in
-            let (l, r) = (rank(left.outcome), rank(right.outcome))
-            if l != r { return l < r }
-            if case .violated(let a) = left.outcome, case .violated(let b) = right.outcome { return a < b }
-            return false
-        }!
+        let decision = CheckVerdict.chooseReport(firstViolation: violation?.index ?? -1, firstUndetermined: unknown ?? -1,
+                                                 deadlock: stopped == nil ? .notSelected : .present, stateLimit: limited != nil)
+        let selected: Int = switch decision {
+        case .violated: violation!.index
+        case .deadlock: stopped!
+        case .stateLimit: limited!
+        case .undeterminedClaim: unknown!
+        case .held: 0
+        case .pending, .undeterminedDeadlock: preconditionFailure("No search produced this decision")
+        }
+        let deciding = parts[interrupted ?? selected]
         var report = CheckReport(model: first.model, outcome: deciding.outcome, claims: claims,
                                  claimsLeftOut: first.claimsLeftOut, constraintsApplied: first.constraintsApplied,
                                  fairnessAssumed: first.fairnessAssumed, maximumStates: first.maximumStates,
