@@ -333,7 +333,7 @@ extension SystemMachine {
         }
 
         func turns<Root: _LinkedComposable>(_ root: Root) throws {
-            try root._turns { turn in
+            func offer(_ turn: Root._Turn) throws {
                 guard let site = turn as? _OwnedTurn else { throw SystemMachineError.memberMismatch }
                 // Idle is a question about the raw operation. Its role may
                 // have no public action and live reads need no step report.
@@ -353,6 +353,18 @@ extension SystemMachine {
                 try outcomes(root, action, turn: site) {
                     try $0._take(turn, includeStutters: true)
                 }
+            }
+            if let inside, selected == nil, enabled == nil, replay == nil,
+               ChoicePicker.picking?.selection == .trial, Root._fixedTurns == nil {
+                let roster = TurnRoster(root, fixed: nil)
+                try visitBindingsAtSite(roster.turns, choosing: true, matching: {
+                    ($0 as? _OwnedTurn)?.number == inside
+                }) {
+                    try offer($0)
+                    return true
+                }
+            } else {
+                try root._turns(offer)
             }
         }
 

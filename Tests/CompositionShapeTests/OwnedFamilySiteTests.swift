@@ -7,6 +7,45 @@ struct OwnedFamilySiteTests {
         mutating func next() -> UInt64 { value }
     }
 
+    @Test(arguments: [UInt64(0), 3])
+    func linkedFamiliesConsumeOneStartingRank(_ seed: UInt64) throws {
+        var source = Seed(value: seed)
+        let reference = ChoicePicker(using: &source)
+        let first = reference.index(below: 2) == 1
+        #expect(first == (seed == 0))
+        let next = reference.index(below: 1_000_000)
+
+        let starts = try DynamicLinkedFamily.Interleaving.initialMachines(copies: ["workers": 1])
+        let start = try #require(starts.first)
+        let id = MemberID<DynamicFamilyWorker>(number: 1)
+        var desk = start
+        let childPicker = ChoicePicker(using: &source)
+        var committed = 0
+        try MachineRun.run(&desk, input: .hire(id: id), committed: &committed, picking: childPicker) { _, _ in }
+        #expect(committed == 2)
+        #expect(try desk._liveState.$workers[id]?.member.order == [first])
+        #expect(childPicker.index(below: 1_000_000) == next)
+
+        // Explicit checking keeps the same domain order and can replay either binding.
+        var hired = start
+        try hired.step(.hire(id: id))
+        let records = try hired.successors().compactMap { step -> Bool? in
+            guard case ._inside_workers(id, .record(process: let member)) = step.action else { return nil }
+            return member
+        }
+        #expect(records == [false, true])
+        try hired.step(._inside_workers(id, .record(process: first)))
+        #expect(hired.snapshot == desk.snapshot)
+
+        var owner = try LinkedFamilyOwner.Interleaving.makeMachine()
+        let ownerPicker = ChoicePicker(using: &source)
+        committed = 0
+        try MachineRun.run(&owner, input: nil, committed: &committed, picking: ownerPicker) { _, _ in }
+        #expect(committed == 1)
+        #expect(try owner._liveState.order == [first])
+        #expect(ownerPicker.index(below: 1_000_000) == next)
+    }
+
     private struct State: Equatable {
         let order: [Bool]
         let done: Bool

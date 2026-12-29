@@ -1139,10 +1139,8 @@ extension SwiftBackend {
             }
             \(ownerFairnessSource(system, compiled: compiled))
             \(hasTurnBindings ? """
-                public static func _visitOwnerBindings<_E: Error>(_ _model: Model, _ _visit: (SwiftTLA._OwnedTurn) throws(_E) -> Void) throws(_E) {
-                    for _turn in Model._boundTurns(on: _model) {
-                        try _visit(_turn.owned(number: 1, box: 0))
-                    }
+                public static func _ownerBindings(_ _model: Model) -> [SwiftTLA._BoundTurn<OwnAction>]? {
+                    Model._boundTurns(on: _model)
                 }
                 """ : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
@@ -1446,7 +1444,9 @@ extension SwiftBackend {
             """] : []
         if hasTurnBindings {
             visits = ["""
-                try \(systemSpecificationName)._visitOwnerBindings(self, _visit)
+                for _turn in Self._boundTurns(on: self) {
+                    try _visit(_turn.owned(number: 1, box: 0))
+                }
                 _number += Self._heldTurns.count
                 """]
         }

@@ -434,8 +434,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var rest = number - wires.count
         if rest <= Spec._ownerTurnCount {
-            try Spec.visitOwnerTurns(_systemModelForStep(), at: rest) { turn, action in
-                guard selected == nil || selected == action else { return }
+            try Spec.visitOwnerTurns(_systemModelForStep(), at: rest, for: selected) { turn, action in
                 guard try admits(demand: Spec._sends(action), on: wires, from: models) else {
                     if try !visit(.capacityRejected(action)) { throw EndOfRow.stop }
                     return

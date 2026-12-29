@@ -22,3 +22,18 @@ struct DynamicLinkedFamily {
         $workers.removeValue(forKey: id)
     }
 }
+
+@TLAModel
+struct LinkedFamilyOwner {
+    @Linked var lamp = OS_OwnLamp()
+    private(set) var order: [Bool] = []
+
+    @Process private static func run(_ member: Bool) async throws {
+        try await record(member)
+    }
+
+    @Step private mutating func record(_ member: Bool) throws {
+        try #when(order.isEmpty)
+        order.append(member)
+    }
+}

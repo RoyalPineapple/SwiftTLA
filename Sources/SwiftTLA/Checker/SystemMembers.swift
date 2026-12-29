@@ -5,6 +5,32 @@
 //
 // See Documentation/CheckingMachinesTogether.md.
 
+/// A live trial draws one rank in the declared binding domain. A refusal or
+/// a silent result advances to the next binding without constructing outcomes
+/// for later siblings. Strict calls, exploration and replay keep declaration order.
+func visitBindingsAtSite<Binding>(
+    _ bindings: [Binding], choosing: Bool,
+    matching belongs: (Binding) -> Bool, _ visit: (Binding) throws -> Bool
+) rethrows {
+    var start = 0
+    if choosing, let picker = ChoicePicker.picking, picker.selection == .trial {
+        let count = bindings.count(where: belongs)
+        if count > 1 {
+            var rank = picker.index(below: count)
+            for index in bindings.indices where belongs(bindings[index]) {
+                if rank == 0 { start = index; break }
+                rank -= 1
+            }
+        }
+    }
+    for binding in bindings[start...] where belongs(binding) {
+        if try !visit(binding) { return }
+    }
+    for binding in bindings[..<start] where belongs(binding) {
+        if try !visit(binding) { return }
+    }
+}
+
 /// A model that a system can hold as a member: a model of `@Action` steps, a model with a `@Process`, or a wired model.
 /// `@TLAModel` gives the conformance to every such model. A wiring line names a member's actions and effects through it.
 public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject: SystemMemberMachine {
@@ -151,17 +177,19 @@ extension SystemMemberMachine {
 
     public func _visitSystemInside(_: Int, for _: Action?, services _: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
 
-    /// Parameterized turns keep domain order. Stop the domain walk as soon as the visitor stops.
+    /// Stop the domain walk as soon as the visitor stops.
     @_documentation(visibility: internal)
     public func _visitSystemTurn(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool,
                                  _ isTurn: (Action) -> Bool) throws {
-        for candidate in try actionCandidates() where isTurn(candidate) && (selected == nil || selected == candidate) {
+        try visitBindingsAtSite(actionCandidates(), choosing: selected == nil, matching: {
+            isTurn($0) && (selected == nil || selected == $0)
+        }) { candidate in
             var more = true
             try visitOutcomes(for: candidate) { event in
                 more = try visit(event)
                 return more
             }
-            if !more { return }
+            return more
         }
     }
 
@@ -278,8 +306,8 @@ public protocol SystemSpecification: Sendable {
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
-    /// An empty family has a site but no binding.
-    static func _visitOwnerBindings<E: Error>(_ model: Model, _ visit: (_OwnedTurn) throws(E) -> Void) throws(E)
+    /// Nil for fixed sites. An empty family still has a site but no binding.
+    static func _ownerBindings(_ model: Model) -> [_BoundTurn<OwnAction>]?
     static func _ownerAction(_ turn: _OwnedTurn) -> Action?
     static func _takeOwnerTurn(_ turn: _OwnedTurn, on model: inout Model, services: ServiceCalls?) throws -> Bool
     static var _links: [SystemLink] { get }
@@ -357,11 +385,7 @@ extension SystemSpecification {
     }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> [TransitionEffectObservation] { [] }
-    public static func _visitOwnerBindings<E: Error>(_: Model, _ visit: (_OwnedTurn) throws(E) -> Void) throws(E) {
-        for index in 0..<_ownerTurnCount {
-            try visit(_OwnedTurn(number: index + 1, box: 0, turn: index + 1))
-        }
-    }
+    public static func _ownerBindings(_: Model) -> [_BoundTurn<OwnAction>]? { nil }
 
     public static func _ownerAction(_: _OwnedTurn) -> Action? { nil }
     public static func _takeOwnerTurn(_: _OwnedTurn, on _: inout Model, services _: ServiceCalls?) throws -> Bool {
@@ -369,11 +393,23 @@ extension SystemSpecification {
     }
 
     /// The network schedules only the owner's prefix. Members have their own physical sites.
-    static func visitOwnerTurns(_ model: Model, at site: Int? = nil, _ visit: (_OwnedTurn, Action) throws -> Void) throws {
-        try _visitOwnerBindings(model) { turn in
-            guard site == nil || turn.turn == site else { return }
+    static func visitOwnerTurns(_ model: Model, at site: Int? = nil, for selected: Action? = nil,
+                                _ visit: (_OwnedTurn, Action) throws -> Void) throws {
+        func offer(_ turn: _OwnedTurn) throws {
             guard let action = _ownerAction(turn) else { throw SystemMachineError.memberMismatch }
-            try visit(turn, action)
+            if selected == nil || selected == action { try visit(turn, action) }
+        }
+        if let bindings = _ownerBindings(model) {
+            try visitBindingsAtSite(bindings, choosing: site != nil && selected == nil, matching: {
+                site == nil || $0.site == site
+            }) {
+                try offer($0.owned(number: 1, box: 0))
+                return true
+            }
+        } else {
+            for index in 0..<_ownerTurnCount where site == nil || index + 1 == site {
+                try offer(_OwnedTurn(number: index + 1, box: 0, turn: index + 1))
+            }
         }
     }
 
