@@ -1427,14 +1427,11 @@ extension SwiftBackend {
     /// Settings affect identity. Only the owner's fields and each child's state under its role
     /// appear in the formal record.
     static func ownedFormal(_ system: WiredSystemSyntax.System) -> String {
-        let process = system.own?.checked.processes.first
-        let formal = system.own?.checked.model
-        var position = ""
-        if let formal, let process {
-            let field = formal.fields[process.position.index].name
-            position = ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
-        }
-        let kept = SwiftEmitter.embeddedLocals(process).map { ", locals: " + $0 } ?? ""
+        // A lexical holder can lack the full formal model. Use the same compiled
+        // process layout as SystemMachine's embedded projection.
+        let frame = system.own?.hasProcess == true
+            ? ", position: \(systemSpecificationName)._ownerPosition?.field, locals: \(systemSpecificationName)._ownerLocals"
+            : ""
         let members = system.members.filter { !$0.isLinked }.map { member in
             let role = "self.`\(member.handle)`"
             let value = member.isCopies ? "SwiftTLA._LinkedFormal.copies(\(role)) { $0._linkedFormal }" : role + "._linkedFormal"
@@ -1445,7 +1442,7 @@ extension SwiftBackend {
 
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(position)\(kept)\(fields))
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(frame)\(fields))
             }
 
             """

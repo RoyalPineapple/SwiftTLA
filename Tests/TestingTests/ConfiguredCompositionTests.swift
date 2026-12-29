@@ -99,7 +99,7 @@ struct ConfiguredCompositionTests {
             #expect(model._finished == (model.answer == 3 * factor))
             let position = try #require(fields["pc"])
             #expect(exported["position"] == position)
-            #expect(exported["pc"] == nil)
+            #expect(exported["pc"] == nil && local.value(named: "pc") == nil)
             #expect(exported["lamp"] == model.lamp._linkedFormal)
             #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
@@ -108,7 +108,8 @@ struct ConfiguredCompositionTests {
                 guard case .tuple(let values) = value else { continue }
                 let expected = values.first ?? TLAValue.constant("None")
                 #expect(exported[key] == expected)
-                #expect(exported[name] == nil)
+                #expect(local.value(named: key) == expected)
+                #expect(exported[name] == nil && local.value(named: name) == nil)
                 retained.insert(expected)
             }
         }
