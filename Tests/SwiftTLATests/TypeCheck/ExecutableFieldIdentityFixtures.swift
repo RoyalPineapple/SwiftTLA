@@ -55,7 +55,9 @@ enum ExecutableFieldIdentityFixtures {
                     do {
                         try machine.step(.copyTwin)
                         preconditionFailure("A disabled action committed")
-                    } catch GeneratedMachineError.noMatchingSuccessor {}
+                    } catch {
+                        precondition(error == Refusal(reason: "ready does not hold"))
+                    }
                     precondition(machine.snapshot == committed)
                     print("entry", entry, "copied", machine.result)
                 }

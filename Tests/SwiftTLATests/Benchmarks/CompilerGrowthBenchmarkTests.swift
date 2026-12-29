@@ -141,7 +141,7 @@ private struct GrowthSample: Sendable {
                     let enabled = try disabled.isEnabled(first)
                     precondition(!enabled)
                     do {
-                        try disabled.step(first)
+                        try disabled._step(first)
                         preconditionFailure("the disabled guard must suppress overflow")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(disabled.snapshot == beforeDisabled)

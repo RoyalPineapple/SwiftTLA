@@ -103,7 +103,9 @@ struct ProcessClientBoundaryTests {
                             do {
                                 try machine.step(.guarded)
                                 preconditionFailure("The disabled action committed")
-                            } catch GeneratedMachineError.noMatchingSuccessor {}
+                            } catch {
+                                precondition(error == Refusal(reason: "value == 1 does not hold"))
+                            }
                         } else {
                             try machine.step(.guarded)
                         }

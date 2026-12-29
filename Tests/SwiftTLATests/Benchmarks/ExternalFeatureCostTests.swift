@@ -66,7 +66,9 @@ private enum FeatureShape: String {
                 do {
                     try machine.step(.advance)
                     return true
-                } catch GeneratedMachineError.noMatchingSuccessor {
+                } catch {
+                    let refusal: Refusal = error
+                    precondition(refusal.description == "value < \(machine.value) does not hold")
                     return false
                 }
             }
