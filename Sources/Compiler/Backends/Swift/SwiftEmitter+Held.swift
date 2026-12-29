@@ -123,6 +123,12 @@ extension SwiftEmitter {
         model.typeName
     }
 
+    /// A declaration without an indexed frame needs no binding on insertion.
+    static let noCopyFamily = """
+        @_documentation(visibility: internal)
+        public mutating func _swiftTLAStartCopy() {}
+        """
+
     /// The struct's stored kept values (`keptFields`).
     func keptDeclarations() -> String {
         var fields = (keptFields() ?? []).map { "var \($0.property): \($0.type) = \($0.indexed ? "[:]" : $0.start)" }
@@ -139,6 +145,8 @@ extension SwiftEmitter {
                     for _index in _copies.indices { _copies.values[_index]._swiftTLAStartCopy() }
                 }
                 """)
+        } else if model.isSystemMember || readsOwnedValue {
+            fields.append(Self.noCopyFamily)
         }
         return fields.joined(separator: "\n")
     }
@@ -409,19 +417,17 @@ extension SwiftEmitter {
         let release = releaseBuffers
         // The authored value keeps its process positions and suspended frames.
         // Capture the effects only on a commit, never on a refusal.
-        let project = capturesOutputs || startsOwnedFamilies
-        let projection = project ? """
+        let projection = capturesOutputs ? """
             @_documentation(visibility: internal)
             public static func _ownedProjection(_ model: Self, binding _: SwiftTLA.SystemLinkReference.Start) throws -> Self {
                 var value = model
-                \(capturesOutputs ? "value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)" : "")
-                \(capturesOutputs ? "value._swiftTLAOutputs._said = []" : "")
-                \(startsOwnedFamilies ? "value._swiftTLAFamiliesStarted = true" : "")
+                value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+                value._swiftTLAOutputs._said = []
                 return value
             }
             """ : ""
-        let store = project ? "try Self._ownedProjection($0, binding: .root)" : "$0"
-        let unmoved = project ? "unmoved: { $0 }, " : ""
+        let store = capturesOutputs ? "try Self._ownedProjection($0, binding: .root)" : "$0"
+        let unmoved = capturesOutputs ? "unmoved: { $0 }, " : ""
         let running = model.surface.emitsValueStep && !model.api.actions.isEmpty ? """
             @_documentation(visibility: internal)
             public mutating func _liveRunOnModel(_ _action: Action?, services _services: SwiftTLA.ServiceCalls?,

@@ -68,7 +68,7 @@ extension SwiftBackend {
             let surface = SwiftEmitter.noInputReceiver(action: "Interleaving.Action") + "\n"
             let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
-            return try nativeDeclarations(surface + source + "\n" + fields)
+            return try nativeDeclarations(surface + source + "\n" + fields + "\n" + SwiftEmitter.noCopyFamily)
         }
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
