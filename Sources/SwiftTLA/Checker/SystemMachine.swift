@@ -602,16 +602,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if try !visit(.capacityRejected(wire.delivery)) { throw EndOfNetwork.stop }
             return
         }
-        let room: Int
-        if let outbox = outputWire(for: wire.linkedMember, copy: wire.copyNumber, in: wires), !SystemRoom.ignored {
-            let committed = snapshot.physicalQueues[outbox]
-            room = committed.capacity - committed.count
-        } else {
-            // No physical return wire, or a refusal-only query.
-            room = LinkSlots.uncountable
-        }
+        let target = wire.carried == nil || SystemRoom.ignored
+            ? nil : outputWire(for: wire.linkedMember, copy: wire.copyNumber, in: wires)
         try evaluating(wire.delivery) {
-            try wire.visitReceiver(models, from: queue, room: room) { event in
+            try wire.visitReceiver(models, from: queue, publishingTo: target.map { snapshot.physicalQueues[$0] },
+                                   dropping: target.map { wires[$0].dropped } ?? []) { event in
                 if case .attempt = event { return }
                 var rest = snapshot.physicalQueues
                 if case .step(let step, _, _, _) = event {
@@ -620,6 +615,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     } else {
                         guard let remaining = step.inbox else { throw SystemMachineError.memberMismatch }
                         rest[index] = remaining
+                        if let target {
+                            guard let published = step.outbox else { throw SystemMachineError.memberMismatch }
+                            rest[target] = published
+                        }
                     }
                 }
                 try publish(event, from: models, on: wires, onto: rest, as: wire.delivery, site: index + 1, visit)
@@ -639,6 +638,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         case .step(let step, let branch, let taken, let nested):
             try evaluating(action) {
                 var leases = snapshot.leases
+                if let reply = step.published.last, reply.address != nil {
+                    guard let site, site <= wires.count else { throw SystemMachineError.memberMismatch }
+                    try leases.complete(reply, on: wires[site - 1].endpoint)
+                }
                 if let site, site <= wires.count, wires[site - 1].carried == nil {
                     let front = try wires[site - 1].read(snapshot.physicalQueues[site - 1], 0, leases)
                     if let call = front.lease {
@@ -739,7 +742,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             // that policy directly instead of executing a disabled delivery twice.
             var accepted = false
             try SystemRoom.$ignored.withValue(true) {
-                try wires[index].visitReceiver(models, from: queue, room: LinkSlots.uncountable) { event in
+                try wires[index].visitReceiver(models, from: queue, publishingTo: nil, dropping: []) { event in
                     if case .step = event { accepted = true }
                 }
             }

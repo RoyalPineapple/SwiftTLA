@@ -517,7 +517,7 @@ extension SystemSpecification {
                         guard !overflow else { throw SystemMachineError.exceededQueueBound }
                         request.lease = try leases.reserve(address, on: wire.endpoint, through: boxes, capacity: slots)
                     } else {
-                        try leases.complete(request, on: wire.endpoint)
+                        throw SystemMachineError.memberMismatch
                     }
                 }
                 request.copyNumber = nil
@@ -1058,6 +1058,8 @@ struct SystemBoxRequest: Sendable {
 struct SystemBoxStep: Sendable {
     /// Only Driver's accepted delivery replaces its physical inbox.
     var inbox: (any WireMailbox)?
+    var outbox: (any WireMailbox)?
+    var published: [TransitionEffectObservation] = []
     /// Nil for a member-only change. The holder is never a member slot.
     var owner: NetworkOwner?
     var reply: TransitionEffectObservation?
@@ -1668,15 +1670,41 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     var declaration = 0
-    private var make: @Sendable (Int) -> any WireMailbox = { Mailbox<TransitionEffectObservation>(capacity: $0) }
-    private(set) var post: @Sendable (TransitionEffectObservation, inout any WireMailbox) throws -> Void = { message, queue in
-        guard var outbox = queue as? Mailbox<TransitionEffectObservation> else { throw SystemMachineError.memberMismatch }
-        outbox.append(message)
-        queue = outbox
-    }
-    private var label: @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation = { queue, index, _, _ in
-        guard let outbox = queue as? Mailbox<TransitionEffectObservation> else { throw SystemMachineError.memberMismatch }
-        return outbox.pending[index]
+    private typealias Make = @Sendable (Int) -> any WireMailbox
+    fileprivate typealias Post = @Sendable (TransitionEffectObservation, inout any WireMailbox) throws -> Void
+    private typealias Label = @Sendable (any WireMailbox, Int, Int, LinkedLeases) throws -> TransitionEffectObservation
+
+    private let make: Make
+    fileprivate let post: Post
+    private let label: Label
+
+    /// A receiver process may also publish without taking an input.
+    /// Both paths use the same typed outbox, including directed results.
+    private static func publications<M: Model>(
+        of _: M.Type, reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?
+    ) -> (Make, Post, Label) {
+        let make: Make = { Mailbox<Driver<M>.Publication>(capacity: $0) }
+        let post: Post = { message, queue in
+            guard var outbox = queue as? Mailbox<Driver<M>.Publication>, message.address == nil else {
+                throw SystemMachineError.memberMismatch
+            }
+            outbox.append(.event(try message.value(as: M.Output.self)))
+            queue = outbox
+        }
+        let label: Label = { queue, index, endpoint, leases in
+            guard let outbox = queue as? Mailbox<Driver<M>.Publication> else { throw SystemMachineError.memberMismatch }
+            switch outbox.pending[index] {
+            case .event(let event):
+                return M._Outputs._observation(event)
+            case .reply(let ticket, let value):
+                let (call, address) = try leases.answer(at: endpoint, ticket: ticket)
+                guard var message = try reply(value) else { throw SystemMachineError.memberMismatch }
+                message.lease = call
+                message.address = address
+                return message
+            }
+        }
+        return (make, post, label)
     }
 
     func empty() -> any WireMailbox { make(capacity) }
@@ -1740,52 +1768,57 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let capacity: Int
     let delivery: Spec.Action
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
-    let deliver: @Sendable (SystemModels, any WireMailbox, TransitionEffectObservation, Int, SystemBoxVisitor) throws -> Void
+    private let deliver: @Sendable (SystemModels, any WireMailbox, TransitionEffectObservation,
+                                    (any WireMailbox)?, Set<String>, SystemBoxVisitor) throws -> Void
 
-    /// The receiver's steps that take the message at the front of the queue, `front`. None when the queue is empty or
-    /// the receiver refuses the message.
-    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, room: Int,
-                       _ visit: SystemBoxVisitor) throws {
+    /// A reply follows the exact path reserved by its caller. The receiver
+    /// might have been removed while the request was waiting to be served.
+    func answer(_ models: SystemModels, front: TransitionEffectObservation) throws -> SystemBoxStep {
+        guard carried == nil, let address = front.address else { throw SystemMachineError.memberMismatch }
+        try models.leases.check(front, on: endpoint)
+        let role = Spec.members[sender].role
+        let boxes = SystemMachine<Spec>.recipient(address.hops[...], service: address.service, from: role)
+        guard let call = front.lease, front.baseName == "_return_" + address.operation, let boxes,
+              boxes == call.caller.path else { throw SystemMachineError.memberMismatch }
+        switch models.leases.disposition(call) {
+        case .invalid: throw SystemMachineError.memberMismatch
+        case .retire: return SystemBoxStep(members: [], requests: [])
+        case .resume: return try SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], models: models)
+        }
+    }
+
+    func visitReceiver(_ models: SystemModels, from queue: any WireMailbox, publishingTo outbox: (any WireMailbox)?,
+                       dropping omitted: Set<String>, _ visit: SystemBoxVisitor) throws {
         guard queue.count > 0 else { return }
         let front = try read(queue, 0, models.leases)
-        if front.address != nil { try models.leases.check(front, on: endpoint) }
-        if carried == nil, let address = front.address {
-            let role = Spec.members[sender].role
-            let boxes = SystemMachine<Spec>.recipient(address.hops[...], service: address.service, from: role)
-            guard let call = front.lease, front.baseName == "_return_" + address.operation, let boxes,
-                  boxes == call.caller.path else { throw SystemMachineError.memberMismatch }
-            switch models.leases.disposition(call) {
-            case .invalid: throw SystemMachineError.memberMismatch
-            case .retire: return try visit(.step(SystemBoxStep(members: [], requests: [])))
-            case .resume:
-                return try visit(.step(SystemMachine<Spec>.returnStep(front, to: address, through: boxes[...], models: models)))
-            }
+        if front.address != nil {
+            if carried == nil { return try visit(.step(answer(models, front: front))) }
+            try models.leases.check(front, on: endpoint)
         }
-        try deliver(models, queue, front, room) { event in
-            guard let address = front.address, case .step(let result, let branch, let taken, let nested) = event else { return try visit(event) }
-            var requests = result.requests
-            guard let last = requests.popLast(), last.request.baseName == "_return_" + address.operation else {
+        try deliver(models, queue, front, outbox, omitted) { event in
+            guard let address = front.address, case .step(var result, let branch, let taken, let nested) = event else {
+                return try visit(event)
+            }
+            guard let index = result.published.indices.last, result.published[index].baseName == "_return_" + address.operation else {
                 throw SystemMachineError.memberMismatch
             }
-            var answer = last.request
-            answer.address = address
-            answer.lease = front.lease
-            requests.append(SystemBoxRequest(box: last.box, request: answer))
-            var bound = result
-            bound.requests = requests
-            try visit(.step(bound, branch: branch, taken: taken, nested: nested))
+            result.published[index].address = address
+            result.published[index].lease = front.lease
+            try visit(.step(result, branch: branch, taken: taken, nested: nested))
         }
     }
 
     @_documentation(visibility: internal)
-    public init(returningFrom sender: Int, capacity: Int, delivery: Spec.Action) {
+    public init<M: Model>(returningFrom sender: Int, capacity: Int, delivery: Spec.Action, receiver: M.Type,
+                          reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?) {
         self.sender = sender
         carried = nil
         dropped = []
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { _, _, _, _, _ in throw SystemMachineError.memberMismatch }
+        (make, post, label) = Self.publications(of: receiver, reply: reply)
+        deliver = { _, _, _, _, _, _ in throw SystemMachineError.memberMismatch }
     }
 
     /// The wire from the holder to the `@Linked` member at `receiver`, which its `$member.send(_:)`
@@ -1827,32 +1860,45 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, queue, _, room, visit in
+        deliver = { models, queue, message, publications, omitted, visit in
             let states = models.members
             guard let inbox = queue as? Mailbox<Driver<M>.Request> else { throw SystemMachineError.memberMismatch }
+            let outbox: Mailbox<Driver<M>.Publication>
+            if let publications {
+                guard let typed = publications as? Mailbox<Driver<M>.Publication> else { throw SystemMachineError.memberMismatch }
+                outbox = typed
+            } else {
+                // Refusal-only probes and recipients without a publication port
+                // have no physical room constraint at this boundary.
+                outbox = Mailbox(capacity: LinkSlots.uncountable - 1)
+            }
+            let selected = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             if let copy {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
-                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, room: room,
-                    action: action, admits: admits, reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
+                return try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, outbox: outbox, dropping: omitted,
+                    binding: (selected, admits), reply: reply, replacing: { state.replacing(index, with: $0, requests: $1) }, visit: visit)
             }
             let machine = try states[receiver].machine(as: Receiver.self)
-            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, room: room,
-                action: action, admits: admits, reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
+            try Driver<M>.visitDelivery(machine, box: receiver, inbox: inbox, outbox: outbox, dropping: omitted,
+                binding: (selected, admits), reply: reply, replacing: { SystemMemberStep(member: SystemMemberState($0), requests: $1) },
                 visit: visit)
         }
     }
 
     /// The wire from every output of the member at `sender` to the model's `@Outputs` method: `handler` runs the
     /// method on the whole model with the output as the member's typed `Output`, inside the same authored turn.
-    public init<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
+    public init<Sender: SystemMemberMachine & LiveMachine, M: Model>(
+        from sender: Int, _: Sender.Type, receiver: M.Type,
+        reply: @escaping @Sendable (M.StepReply) throws -> TransitionEffectObservation?,
+        method: String, location: AuthoredBranchLocation?,
         handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action,
         outputs: @escaping @Sendable (Sender, Int) throws -> Int
-    ) {
+    ) where Sender.SystemModel == M {
         self.sender = sender
+        (make, post, label) = Self.publications(of: receiver, reply: reply)
         turnOutputs = { instance, number in
             guard let machine = instance as? Sender else { throw SystemMachineError.memberMismatch }
             return try outputs(machine, number)
@@ -1862,7 +1908,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { models, _, message, _, visit in
+        deliver = { models, _, message, _, _, visit in
             let output = try Sender._liveOutput(message)
             try Spec.visitOwn(models, {
                 _TakenOutputs.record(message, from: Spec.members[sender].role, handler: method,

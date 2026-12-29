@@ -111,6 +111,13 @@ struct LinkedLeases: Sendable {
         return (.init(address: .init(endpoint: endpoint, ticket: ticket), caller: caller), route)
     }
 
+    func answer(at endpoint: Int, ticket: Int) throws -> (LeasePool.Call, LinkedReturnAddress) {
+        guard let caller = endpoints[endpoint]?.calls.pending[ticket] else { throw SystemMachineError.memberMismatch }
+        let call = LeasePool.Call(address: .init(endpoint: endpoint, ticket: ticket), caller: caller)
+        guard let address = completion(call) else { throw SystemMachineError.memberMismatch }
+        return (call, address)
+    }
+
     func disposition(_ call: LeasePool.Call) -> LeasePool.Disposition {
         endpoints[call.address.endpoint]?.calls.route(call) ?? .invalid
     }

@@ -55,8 +55,8 @@ struct LinkedRunTests {
         inbox.append(.init(ticket: nil, input: input))
         let second = HeldSummer.Action.sum(values: [7])
         inbox.append(.init(ticket: nil, input: try HeldSummer._deliveryInput(second)))
-        try Driver<HeldSummer>.visitDelivery(summer, box: 0, inbox: inbox, room: 1,
-            action: HeldSummer._deliveryAction, admits: { HeldSummer._deliveryAdmits($0, on: $1) },
+        try Driver<HeldSummer>.visitDelivery(summer, box: 0, inbox: inbox, outbox: .init(capacity: 1),
+            dropping: [], binding: (sent, HeldSummer._deliveryAdmits),
             reply: HeldSummer._stepResponse, replacing: { SystemMemberStep(member: .init($0), requests: $1) }) { event in
                 guard case .step(let step, _, _, _) = event else {
                     Issue.record("Unexpected delivery event")

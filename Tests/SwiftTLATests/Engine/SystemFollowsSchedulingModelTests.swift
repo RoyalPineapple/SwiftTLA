@@ -61,7 +61,14 @@ struct SystemFollowsSchedulingModelTests {
             try #require(taken.count <= 1, "a fixture's inside step runs in one way")
             var leases = system.snapshot.leases
             let routed = try #require(try Spec.route(taken.first?.requests ?? [], onto: empty, wires: Spec.wires, leases: &leases))
-            let sent = routed.queues.map(\.count)
+            var sent = routed.queues.map(\.count)
+            if let step = taken.first, !step.published.isEmpty {
+                let wire = Spec.wires[number - 1]
+                let index = try #require(Spec.wires.firstIndex {
+                    $0.linkedMember == wire.linkedMember && $0.carried == nil && $0.copyNumber == wire.copyNumber
+                })
+                sent[index] += step.published.count
+            }
             try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
             return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
         }

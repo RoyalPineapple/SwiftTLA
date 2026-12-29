@@ -34,6 +34,14 @@ struct DirectedCallsTests {
         let served = try advanceMeter(sent)
         #expect(served.snapshot.queues.map(\.pending.count) == [2, 0])
         #expect(served.snapshot.queues[0].pending.map(\.baseName) == ["measured", "_return_measure"])
+        let outbox = try #require(served.snapshot.physicalQueues[0] as? SwiftTLA.Mailbox<Driver<MeterService>.Publication>)
+        try #require(outbox.pending.count == 2)
+        guard case .event(.measured(value: 6)) = outbox.pending[0],
+              case .reply(let issued, _) = outbox.pending[1] else {
+            Issue.record("Expected an event followed by its directed reply")
+            return
+        }
+        #expect(issued == captured.address.ticket)
         let batch = served.snapshot.queues[0].pending
         try #require(batch.count == 2)
         #expect(batch[0].lease == nil)

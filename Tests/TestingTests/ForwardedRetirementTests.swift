@@ -48,9 +48,7 @@ struct ForwardedRetirementTests {
         })
         let address = try #require(reply.address)
         try #require(address.retired && address.hops.count == 2)
-        let valid = try outbox.receiverBindings(machine.snapshot.models, front: reply)
-        let retirement = try #require(valid.first)
-        #expect(valid.count == 1)
+        let retirement = try outbox.answer(machine.snapshot.models, front: reply)
         #expect(retirement.members.isEmpty && retirement.requests.isEmpty)
 
         // Preserve the outer service binding, operation, value and lifetime.
@@ -62,7 +60,7 @@ struct ForwardedRetirementTests {
         #expect(forged.address?.retired == true)
         #expect(forged.baseName == reply.baseName)
         #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.receiverBindings(machine.snapshot.models, front: forged)
+            _ = try outbox.answer(machine.snapshot.models, front: forged)
         }
     }
 

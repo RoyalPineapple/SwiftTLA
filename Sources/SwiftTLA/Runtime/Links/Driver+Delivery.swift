@@ -2,24 +2,19 @@ extension Driver {
     /// Resolve the typed head once. The receiver is the value at this occurrence,
     /// including any saved program counters. Only deliver executes the operation.
     static func visitDelivery<Receiver: SystemMemberMachine>(
-        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, room: Int,
-        action: (M.StepInput) throws -> Receiver.Action,
-        admits: (Receiver.Action, M) -> Bool,
+        _ machine: Receiver, box: Int, inbox: Mailbox<Request>, outbox: Mailbox<Publication>,
+        dropping omitted: Set<String>, binding: (selected: Receiver.Action, admits: (Receiver.Action, M) -> Bool),
         reply: (M.StepReply) throws -> TransitionEffectObservation?,
         replacing: (Receiver, [TransitionEffectObservation]) -> SystemMemberStep,
         visit: SystemBoxVisitor
     ) throws where Receiver.SystemModel == M {
-        // The driver may see only the available suffix of the physical outbox.
-        // Already committed publications remain in their original FIFO.
-        let outbox = Mailbox<Publication>(capacity: min(room, LinkSlots.uncountable - 1))
         var capacityRejected = false
         guard let request = inbox.pending.first else { throw SystemMachineError.memberMismatch }
-        let selected = try action(request.input)
         let receiver = try machine._systemModelForStep()
         // Check the declaration for the bound head only. Holder-supplied values
         // need not occur in the receiver's external input enumeration.
-        guard Receiver.withSuppliedIDs(selected, bounded: !MemberIDPools.current.sizes.isEmpty,
-                                       { admits(selected, receiver) }) else { return }
+        guard Receiver.withSuppliedIDs(binding.selected, bounded: !MemberIDPools.current.sizes.isEmpty,
+                                       { binding.admits(binding.selected, receiver) }) else { return }
         let start = Self(receiver: receiver, inbox: inbox,
                          outbox: outbox, offers: [], tickets: [])
         let assertions = _AuthoredAssertions.live ? nil : _AuthoredAssertions(sites: [])
@@ -43,22 +38,32 @@ extension Driver {
                 throw refusal
             }
         }, said: { _ in [] }, requests: { after, effects in
-            var committed = after
             let outgoing = try effects.map { effect -> _AuthoredRequest in
                 guard effect.owner.first == "receiver" else { throw SystemMachineError.memberMismatch }
                 return _AuthoredRequest(owner: effect.owner.dropFirst(), callerCopy: effect.callerCopy, output: effect.output)
             }
-            var publications: [TransitionEffectObservation] = []
-            while !committed.outbox.pending.isEmpty {
-                switch try committed.drain() {
+            // The driver already wrote the FIFO. Translate only newly committed
+            // publications for handler receipts and the destination lease.
+            var labels: [TransitionEffectObservation] = []
+            var accepted: [Publication]?
+            for index in outbox.pending.count..<after.outbox.pending.count {
+                let item = after.outbox.pending[index]
+                switch item {
                 case .event(let event):
-                    publications.append(M._Outputs._observation(event))
+                    let label = M._Outputs._observation(event)
+                    if omitted.contains(label.baseName) {
+                        if accepted == nil { accepted = Array(after.outbox.pending.prefix(index)) }
+                        continue
+                    }
+                    labels.append(label)
                 case .reply(let issued, let result):
                     guard request.ticket == issued, let answer = try reply(result) else { throw SystemMachineError.memberMismatch }
-                    publications.append(answer)
+                    labels.append(answer)
                 }
+                accepted?.append(item)
             }
-            let next = try machine._systemStored(committed.receiver)
+            let published = accepted.map { Mailbox(capacity: outbox.capacity, pending: $0) } ?? after.outbox
+            let next = try machine._systemStored(after.receiver)
             let taken = capture?.withLock { log in
                 log.taken.compactMap { handler -> HandlerInvocation? in
                     guard !handler.owner.isEmpty else { return nil }
@@ -69,9 +74,11 @@ extension Driver {
             } ?? []
             func complete(_ accepted: Receiver?, routed: [TransitionEffectObservation]) throws {
                 guard let accepted else { return try visit(.capacityRejected) }
-                var step = SystemBoxStep(box: box, replacing(accepted, routed + publications))
-                step.inbox = committed.inbox
-                let nested = taken.isEmpty ? [:] : [box: TurnReceipt(taken: taken, inside: nil, outputs: publications)]
+                var step = SystemBoxStep(box: box, replacing(accepted, routed))
+                step.inbox = after.inbox
+                step.outbox = published
+                step.published = labels
+                let nested = taken.isEmpty ? [:] : [box: TurnReceipt(taken: taken, inside: nil, outputs: labels)]
                 try visit(.step(step, nested: nested))
             }
             if outgoing.isEmpty { return try complete(next, routed: []) }
