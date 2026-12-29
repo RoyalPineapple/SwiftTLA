@@ -96,8 +96,7 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
 /// A push committed by the router. Keep the typed payload and the concrete
 /// role at publication, even if the same turn removes or replaces the sender.
 /// Only rendering converts payloads to checked values and presentation text.
-@_documentation(visibility: internal)
-public struct _WirePost: Equatable, Sendable {
+struct _WirePost: Equatable, Sendable {
     let request: TransitionEffectObservation
     let role: String
     let inputs: [String: String]?

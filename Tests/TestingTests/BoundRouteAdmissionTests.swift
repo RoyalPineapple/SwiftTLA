@@ -3,6 +3,19 @@
 import Testing
 
 struct BoundRouteAdmissionTests {
+    @Test("Direct and forwarded calls share the FIFO in the order the owner made them")
+    func interleavedSenders() throws {
+        var subject = try InterleavedDeliveries.Interleaving.makeMachine()
+        let posted = try subject.takeObserved(.post)
+        #expect(posted.events.queued.map(\.receiver) == Array(repeating: "sink", count: 4))
+        #expect(posted.events.queued.map(\.arguments) == [[.int(1)], [.int(2)], [.int(3)], [.int(4)]])
+        for number in 1...4 {
+            try subject.step(.deliver_self__send_sink)
+            #expect(try subject._systemModelForStep().$sink.member.order == Array(1...number))
+        }
+        #expect(try subject.isIdle)
+    }
+
     @Test("The recipient binds one physical outbox for all retained events and one inbox for every alias")
     func uniqueRecipients() throws {
         func publications<Spec: SystemSpecification>(_ subject: SystemMachine<Spec>) throws -> [Int] {

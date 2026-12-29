@@ -815,21 +815,6 @@ extension SystemMachine: SystemMemberMachine {
         Spec.bindCaller(&model, id: id)
     }
 
-    /// The requests made inside the model by an own action of the model holding it: each box's own request goes onto
-    /// the model's queues as its own step would send it, and what the model passes out leaves it, as its outputs. A
-    /// request made inside a member with members is that member's to take first.
-    public func _systemAbsorbing(_ made: [_AuthoredRequest],
-                                 _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws {
-        let models = snapshot.models
-        let routes = snapshot.owned == nil ? shape(for: models.members).routes : SystemRoutes<Spec>([])
-        try Spec.absorb(made, into: models.members) { step in
-            guard let step else { return try visit(nil, [], []) }
-            try sending(step, from: models, on: routes, leases: snapshot.leases) { result, _ in
-                try visit(result?.member, result?.outputs ?? [], result?.posts ?? [])
-            }
-        }
-    }
-
     public func _systemDescription(at path: String) throws -> [String] {
         try Self.describe(snapshot, prefix: path + ".")
     }

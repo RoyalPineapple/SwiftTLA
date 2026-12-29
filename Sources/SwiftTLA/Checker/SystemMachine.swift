@@ -750,6 +750,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
+    /// The child operation and its handlers have already finished. Only
+    /// apply the recorded sends at the enclosing recipient.
+    func posting(_ requests: [_AuthoredRequest]) throws
+        -> (member: any SystemMemberMachine, outputs: [TransitionEffectObservation], posts: [_WirePost]) {
+        let models = snapshot.installed
+        let box = Spec.members.count
+        let step = SystemBoxStep(members: [], requests: requests.map { SystemBoxRequest(box: box, made: $0) })
+        let result = try routing(step, from: models, on: shape(for: models.members).routes, delivered: nil, leases: snapshot.leases)
+        return (result.member, result.outputs, result.posts)
+    }
+
     /// Nested and top-level turns commit the same complete batch or roll it back.
     private func routing(_ settled: SystemBoxStep, from models: SystemModels, on original: SystemRoutes<Spec>,
                          delivered: (SystemWire<Spec>, any PhysicalDriver)?, leases: LinkedLeases) throws -> Routed {
@@ -773,7 +784,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let candidate = SystemModels(members: members, configuration: snapshot.configuration, owner: settled.owner ?? snapshot.owner)
         let owner = try NetworkOwner(Spec.load(candidate))
         let next = Self(members: members, configuration: snapshot.configuration, owner: owner, leases: leases)
-        return (next, routed.outputs, settled.posts + routed.posts)
+        return (next, routed.outputs, routed.posts)
     }
 
     // MARK: Running

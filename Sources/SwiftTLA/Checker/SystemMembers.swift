@@ -79,12 +79,6 @@ public protocol SystemMemberMachine: StateMachine {
     /// Bind supplied links to an existing dictionary caller during model materialization.
     @_documentation(visibility: internal)
     static func _bindCaller<Caller>(_ model: inout SystemModel, id: MemberID<Caller>)
-    /// Admit sends made inside this model, relative to
-    /// this model. A model with members routes them onto its own queues; what leaves it is returned, as its outputs.
-    /// A nil result marks a request blocked by capacity.
-    @_documentation(visibility: internal)
-    func _systemAbsorbing(_ requests: [_AuthoredRequest],
-                          _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws
     /// The member's state for a report, each part under its path from the top model: `home.phone: ...`.
     @_documentation(visibility: internal)
     func _systemDescription(at path: String) throws -> [String]
@@ -146,14 +140,6 @@ extension SystemMemberMachine {
     public static var _systemCopyRoles: [(role: String, model: ObjectIdentifier)] { [] }
 
     public static func _bindCaller<Caller>(_ model: inout SystemModel, id: MemberID<Caller>) {}
-
-    /// A model without members has no box inside it to make a request.
-    @_documentation(visibility: internal)
-    public func _systemAbsorbing(_ requests: [_AuthoredRequest],
-                                 _ visit: (Self?, [TransitionEffectObservation], [_WirePost]) throws -> Void) throws {
-        guard requests.isEmpty else { throw SystemMachineError.requestInsideWiredMember }
-        try visit(self, [], [])
-    }
 
     public func _visitSystemInput(_ action: Action, services: ServiceCalls?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         try visitOutcomes(for: action, visit)
@@ -476,18 +462,18 @@ extension SystemSpecification {
         var posts: [_WirePost] = []
         var outputs: [TransitionEffectObservation] = []
         let wires = routes.wires
-        for made in requests {
-            var request = made.request
-            var sender = made.box
+        func post(_ message: TransitionEffectObservation, from box: Int, through binding: SystemLinkReference?) throws {
+            var request = message
+            var sender = box
             let door = LinkedDoorSend.isDoorMessage(request)
             if door {
                 if request.arguments.isEmpty, request.retirement == nil {
                     try retireCopy(request, routes: routes, states: &states, leases: &leases, outputs: &outputs)
-                    continue
+                    return
                 }
-                if made.box != members.count, let binding = routes.binding(from: made.box, effect: request.baseName) {
+                if let binding {
                     request = request.renamed(LinkedDoorSend.effectName(binding.target))
-                    let hop = LinkedReturnAddress.Hop(role: members[made.box].role,
+                    let hop = LinkedReturnAddress.Hop(role: members[box].role,
                                                       requirement: binding.requirement, copy: request.copyNumber)
                     request.address?.hops.insert(hop, at: 0)
                     request.retirement?.insert(hop, at: 0)
@@ -496,18 +482,18 @@ extension SystemSpecification {
                 }
                 if routes.forwards(request.baseName) {
                     outputs.append(request)
-                    continue
+                    return
                 }
             }
-            if made.box == members.count && !door {
+            if box == members.count && !door {
                 outputs.append(request)
-                continue
+                return
             }
             if let path = request.retirement {
                 leases.retire(path)
-                continue
+                return
             }
-            let destination = routes.destination(of: request, from: made.box, sender: sender, owner: members.count)
+            let destination = routes.destination(of: request, from: box, sender: sender, owner: members.count)
             if destination > 0 {
                 let index = destination - 1
                 let wire = wires[index]
@@ -537,6 +523,38 @@ extension SystemSpecification {
                 outputs.append(request.renamed(routes.output(destination)))
             } else if request.address != nil {
                 throw SystemMachineError.memberMismatch
+            }
+        }
+        // A single commit may alternate direct and forwarded sends to the
+        // same inbox. Resolve each occurrence in the order the caller made it.
+        for made in requests {
+            guard let role = made.owner.first else {
+                guard made.callerCopy == nil else { throw SystemMachineError.requestInsideWiredMember }
+                try post(made.request, from: made.box, through: routes.binding(from: made.box, effect: made.request.baseName))
+                continue
+            }
+            guard let box = members.firstIndex(where: { $0.role == role }), states.indices.contains(box),
+                  !members[box].isLinked, LinkedDoorSend.isDoorMessage(made.request) else {
+                throw SystemMachineError.requestInsideWiredMember
+            }
+            let copy = members[box].isCopies ? made.callerCopy : nil
+            let place = copy.flatMap { id in states[box].copies.firstIndex { $0.number == id } }
+            guard !members[box].isCopies || place != nil else { throw SystemMachineError.requestInsideWiredMember }
+            // A supplied door has no child transport. Bind it at its owner
+            // without re-entering the child or replaying any handler.
+            if made.owner.count == 1, let binding = routes.binding(from: box, effect: made.request.baseName) {
+                var message = made.request
+                message.copyNumber = copy
+                try post(message, from: box, through: binding)
+                continue
+            }
+            let nested = _AuthoredRequest(owner: made.owner.dropFirst(), callerCopy: copy == nil ? made.callerCopy : nil,
+                                          output: made.request)
+            let result = try states[box].post(nested, at: place, role: role)
+            posts += result.posts
+            for var message in result.outputs {
+                if let copy { message.copyNumber = copy }
+                try post(message, from: box, through: routes.binding(from: box, effect: message.baseName))
             }
         }
         return (outputs, posts)
@@ -592,50 +610,10 @@ extension SystemSpecification {
     @inline(__always)
     static func visitStored(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, _ visit: SystemBoxVisitor) throws {
         let stored = try store(next, into: models)
-        try absorb(made, into: stored) { step in
-            guard var step else { return try visit(.capacityRejected) }
-            step.owner = NetworkOwner(next)
-            try visit(.step(step))
-        }
-    }
-
-    /// An own send goes to this holder's wires. Each nested member admits its
-    /// own sends and returns only the outputs that actually leave it.
-    static func absorb(_ made: [_AuthoredRequest], into stored: [SystemMemberState],
-                       _ visit: (SystemBoxStep?) throws -> Void) throws {
-        var requests: [SystemBoxRequest] = []
-        var inside: [Int: [_AuthoredRequest]] = [:]
-        let boxes = members
-        for request in made {
-            if let role = request.owner.first {
-                guard let box = boxes.firstIndex(where: { $0.role == role }), stored.indices.contains(box) else {
-                    throw SystemMachineError.requestInsideWiredMember
-                }
-                inside[box, default: []].append(.init(owner: request.owner.dropFirst(),
-                                                    callerCopy: request.callerCopy, output: request.output))
-            } else {
-                guard request.callerCopy == nil else { throw SystemMachineError.requestInsideWiredMember }
-                requests.append(SystemBoxRequest(box: boxes.count, request: request.output))
-            }
-        }
-        let groups = inside.sorted { $0.key < $1.key }
-        func combine(_ index: Int, _ states: [SystemMemberState], _ pending: [SystemBoxRequest], _ posts: [_WirePost]) throws {
-            guard index < groups.count else {
-                var result = SystemBoxStep(members: states.enumerated().map {
-                    SystemBoxState(box: $0.offset, member: $0.element)
-                }, requests: pending)
-                result.posts = posts
-                return try visit(result)
-            }
-            let (box, made) = groups[index]
-            try boxes[box].absorbing(states[box], made) { member, outputs, published in
-                guard let member else { return try visit(nil) }
-                var changed = states
-                changed[box] = member
-                try combine(index + 1, changed, pending + outputs.map { SystemBoxRequest(box: box, request: $0) }, posts + published)
-            }
-        }
-        try combine(0, stored, requests, [])
+        let changes = stored.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) }
+        var step = SystemBoxStep(members: changes, requests: made.map { SystemBoxRequest(box: stored.count, made: $0) })
+        step.owner = NetworkOwner(next)
+        try visit(.step(step))
     }
 
     /// `step` from `models` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
@@ -674,7 +652,6 @@ extension SystemSpecification {
             // every preceding change, including member insertions and removals.
             var next = handled
             next.requests = requests + handled.requests
-            next.posts = step.posts + handled.posts
             let observed = consumed.isEmpty ? taken : taken + consumed
             try settle(next, from: models, services: services, handlers, observed, visit)
         }
@@ -815,6 +792,25 @@ public struct SystemMemberState: Hashable, Sendable {
             output.copyNumber = number
             return output
         })
+    }
+
+    mutating func post(_ request: _AuthoredRequest, at place: Int?, role: String) throws
+        -> (outputs: [TransitionEffectObservation], posts: [_WirePost]) {
+        let subject = place.map { copies[$0].machine } ?? base
+        guard let owner = subject as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
+        let result = try owner.posting([request])
+        let path: String
+        if let place {
+            let number = copies[place].number
+            copies[place] = SystemMemberCopy(number: number, machine: result.member)
+            guard !result.posts.isEmpty else { return (result.outputs, []) }
+            func name<M: SystemMemberMachine>(_: M) -> String { MemberID<M.SystemModel>(number: number).description }
+            path = role + "[" + name(result.member) + "]"
+        } else {
+            self = SystemMemberState(result.member)
+            path = role
+        }
+        return (result.outputs, result.posts.map { $0.under(path) })
     }
 
     func driver(for copy: Int?) -> (any PhysicalDriver)? {
@@ -1120,14 +1116,15 @@ struct SystemBoxState: Sendable {
 /// One request of a step, with the box that made it.
 struct SystemBoxRequest: Sendable {
     let box: Int
-    let request: TransitionEffectObservation
+    let made: _AuthoredRequest
+    var request: TransitionEffectObservation { made.output }
+    var owner: ArraySlice<String> { made.owner }
+    var callerCopy: Int? { made.callerCopy }
 }
 
 /// What one step of a system does to its boxes: the boxes after it, and the requests they made, in order. A member's
 /// step changes the member; a step of an own action changes the own part and the members it read or called.
 struct SystemBoxStep: Sendable {
-    /// Physical publications made inside a member before the holder routes its requests.
-    var posts: [_WirePost] = []
     /// The whole driver commits with its accepted occurrence.
     var driver: (any PhysicalDriver)?
     var published: [TransitionEffectObservation] = []
@@ -1147,7 +1144,7 @@ struct SystemBoxStep: Sendable {
     /// The step `step` of the box at `box` alone.
     init(box: Int, _ step: SystemMemberStep) {
         members = [SystemBoxState(box: box, member: step.member)]
-        requests = step.requests.map { SystemBoxRequest(box: box, request: $0) }
+        requests = step.requests.map { SystemBoxRequest(box: box, made: _AuthoredRequest(output: $0)) }
     }
 }
 
@@ -1281,11 +1278,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member's own inside steps that deliver its `@Linked` members' outputs to its `@Outputs` methods.
     var answerSteps: Set<Int> { readAnswerSteps() }
     private let readAnswerSteps: @Sendable () -> Set<Int>
-    /// The member after requests made inside it by an own action of the model holding it, and what leaves it.
-    let absorbing: @Sendable (
-        SystemMemberState, [_AuthoredRequest],
-        (SystemMemberState?, [TransitionEffectObservation], [_WirePost]) throws -> Void
-    ) throws -> Void
     /// Whether the member is a dictionary of copies of one model, keyed by `MemberID`.
     let isCopies: Bool
     /// Whether the member's share of the system's steps and wires is the same in every state: no copies here or in
@@ -1508,43 +1500,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         idle = { state in try state.copies(as: Machine.self).allSatisfy { try $0.machine.isIdle } }
         // A copy may have a link supplied by the holder. A sparse dictionary
         // is keyed by the stable MemberID, never by its iteration position.
-        absorbing = { state, made, visit in
-            let copies = try state.copies(as: Machine.self)
-            var inside: [Int: [_AuthoredRequest]] = [:]
-            for request in made {
-                guard let number = request.callerCopy,
-                      let place = copies.firstIndex(where: { $0.number == number }) else {
-                    throw SystemMachineError.requestInsideWiredMember
-                }
-                inside[place, default: []].append(.init(owner: request.owner, output: request.output))
-            }
-            var forwarded: [TransitionEffectObservation] = []
-            var posts: [_WirePost] = []
-            var machines = copies.map(\.machine)
-            for place in inside.keys.sorted() {
-                let requests = inside[place]!
-                var next: Machine?
-                try machines[place]._systemAbsorbing(requests) { member, outputs, published in
-                    posts += published.map { $0.under(path(copies[place].number)) }
-                    guard next == nil, let member,
-                          outputs.allSatisfy(LinkedDoorSend.isDoorMessage) else {
-                        throw SystemMachineError.copiesNotBuilt(role, "outputs of a model held inside a copy")
-                    }
-                    // Route each supplied requirement through its actual holder
-                    // binding. The same address as a copy's independent turn.
-                    for var output in outputs {
-                        output.copyNumber = copies[place].number
-                        forwarded.append(output)
-                    }
-                    next = member
-                }
-                guard let next else { throw SystemMachineError.copiesNotBuilt(role, "outputs of a model held inside a copy") }
-                machines[place] = next
-            }
-            try visit(SystemMemberState(copies: zip(copies, machines).map {
-                SystemMemberCopy(number: $0.number, machine: $1)
-            }), forwarded, posts)
-        }
     }
 
     /// The box `role` whose machine is `Machine`. `action` and `memberAction` name the box's inside steps in the system
@@ -1597,11 +1552,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         copyRoles = Machine._systemCopyRoles.map { (role: role + "." + $0.role, model: $0.model) }
         readLinkedRunners = { Machine._systemLinkedRunners }
         readAnswerSteps = { Machine._systemAnswerSteps }
-        absorbing = { state, made, visit in
-            try state.machine(as: Machine.self)._systemAbsorbing(made) { member, outputs, posts in
-                try visit(member.map { SystemMemberState($0) }, outputs, posts.map { $0.under(role) })
-            }
-        }
         properties = Machine.Property.allCases.map(property)
         invariantProperties = Machine.invariantProperties.map(property)
         reachabilityProperties = Machine.reachabilityProperties.map(property)

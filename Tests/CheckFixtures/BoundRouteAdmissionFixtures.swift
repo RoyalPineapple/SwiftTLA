@@ -146,3 +146,33 @@ struct AssertAtDelivery {
     @Linked var relay = RoomBeforeCall()
     @Action mutating func submit() throws { try $relay.send(.post) }
 }
+
+@TLAModel
+struct MailRecipient {
+    private(set) var order: [Int] = []
+    @Action mutating func record(@In(1...4) _ value: Int) { order.append(value) }
+}
+
+@TLAModel
+struct ForwardingClerk {
+    @Linked var sink: MailRecipient
+    @Action mutating func post(@In(1...4) _ value: Int) throws {
+        try $sink.send(.record(value: value))
+    }
+}
+
+@TLAModel
+struct InterleavedDeliveries {
+    @Linked(capacity: 4) var sink = MailRecipient()
+    @Owned private(set) var left = ForwardingClerk(sink: \Self.$sink)
+    @Owned private(set) var right = ForwardingClerk(sink: \Self.$sink)
+    private(set) var posted = false
+    @Action mutating func post() throws {
+        try #when(!posted)
+        try right.post(1)
+        try $sink.send(.record(value: 2))
+        try left.post(3)
+        try right.post(4)
+        posted = true
+    }
+}

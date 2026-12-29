@@ -36,8 +36,7 @@ public func _authoredStep<Answer>(_ step: Answer) throws {}
 
 /// One send, bound to its enclosing member roles when it occurs. A dictionary
 /// caller's real id is separate from the destination in the outgoing message.
-@_documentation(visibility: internal)
-public struct _AuthoredRequest: Sendable {
+struct _AuthoredRequest: Sendable {
     let owner: ArraySlice<String>
     let callerCopy: Int?
     let output: TransitionEffectObservation

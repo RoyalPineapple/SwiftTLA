@@ -148,20 +148,26 @@ extension Driver: PhysicalDriver {
                                              location: handler.location, output: handler.output)
                 }
             } ?? []
-            func complete(_ accepted: Receiver?, routed: [TransitionEffectObservation], posts: [_WirePost]) throws {
-                guard let accepted else { return try visit(.capacityRejected) }
-                var step = SystemBoxStep(box: box, replacing(accepted, routed))
-                step.driver = try Self(receiver: Self.stored(accepted), inbox: after.inbox,
-                                       outbox: omitted == nil ? self.outbox : published,
-                                       offers: after.offers, tickets: after.tickets, closed: after.closed)
-                step.published = labels
-                step.acknowledged = answer?.leases
-                let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
-                    taken: taken, inside: nil, outputs: labels, posts: posts)]
-                try visit(.step(step, nested: nested))
+            let accepted: Receiver
+            let routed: [TransitionEffectObservation]
+            let posts: [_WirePost]
+            if outgoing.isEmpty {
+                (accepted, routed, posts) = (next, [], [])
+            } else {
+                guard let owner = next as? any LinkedProvider else { throw SystemMachineError.requestInsideWiredMember }
+                let result = try owner.posting(outgoing)
+                guard let subject = result.member as? Receiver else { throw SystemMachineError.memberMismatch }
+                (accepted, routed, posts) = (subject, result.outputs, result.posts)
             }
-            if outgoing.isEmpty { return try complete(next, routed: [], posts: []) }
-            try next._systemAbsorbing(outgoing, complete)
+            var step = SystemBoxStep(box: box, replacing(accepted, routed))
+            step.driver = try Self(receiver: Self.stored(accepted), inbox: after.inbox,
+                                   outbox: omitted == nil ? self.outbox : published,
+                                   offers: after.offers, tickets: after.tickets, closed: after.closed)
+            step.published = labels
+            step.acknowledged = answer?.leases
+            let nested = taken.isEmpty && posts.isEmpty ? [:] : [box: TurnReceipt(
+                taken: taken, inside: nil, outputs: labels, posts: posts)]
+            try visit(.step(step, nested: nested))
         })
         if capacityRejected { try visit(.capacityRejected) }
     }

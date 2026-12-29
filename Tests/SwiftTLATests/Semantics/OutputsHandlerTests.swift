@@ -98,10 +98,17 @@ extension OutputsHandlerTests {
     func liveExecution() async throws {
         typealias Machine = HandledLinkedDoorbell.Interleaving
         #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
-        // The holder and directed reply travel beside the member writes and sends.
-        // Branch choices and handler receipts belong to the occurrence.
-        typealias Changes = (NetworkOwner?, TransitionEffectObservation?, [SystemBoxState], [SystemBoxRequest])
-        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<Changes>.size)
+        let source = try Machine.makeMachine()
+        var successful = 0
+        try source.visitOutcomes(for: .press) { event in
+            if case .step(let step) = event {
+                successful += 1
+                #expect(step.receipt == nil)
+                #expect(step.successor.snapshot.queues.map(\.pending.count) == [0, 1])
+            }
+            return true
+        }
+        #expect(successful == 1)
 
         let observer = _AuthoredEffectLog()
         try await _AuthoredEffectLog.$current.withValue(observer) {

@@ -285,7 +285,7 @@ struct LoweringTests {
     /// Require exactly those loops, separately from all physical actions.
     private func match<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, name: String, states: Int, moves: Int,
-        file: String = "LinkedStockFixtures"
+        file: String = "LinkedStockFixtures", processes: Bool = true
     ) throws where Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
         let check = CheckRequest<M>(name, checking: Set(Spec.Property.allCases), deadlock: nil)
@@ -303,8 +303,9 @@ struct LoweringTests {
         let module = try declaration.exported()
         let mapping = try #require(try LinkedProjection(model: declaration, names: module.identifiers))
         let bundle = TLAModuleBundle.external(root: .init(name: name, tla: module.tla, cfg: module.configuration))
-        let end = try #require(module.identifiers.terminating?.text)
-        let labels = (module.identifiers.orderedActions.map(\.text) + [end]).map {
+        let end = module.identifiers.terminating?.text
+        try #require((end != nil) == processes)
+        let labels = (module.identifiers.orderedActions.map(\.text) + (end.map { [$0] } ?? [])).map {
             RenderedAction(sourceName: $0, arguments: [], renderedName: $0)
         }
         let root = try #require(graph.initialStates.first)
@@ -320,7 +321,7 @@ struct LoweringTests {
             try positions?.restore(in: &values)
             let key = try CanonicalState(bindings: values.mapValues { try CanonicalValue($0) })
             keys[state] = key
-            if try !at._hasUnfinishedProcess {
+            if let end, try !at._hasUnfinishedProcess {
                 finished.insert(.init(source: key.key, action: end, target: key.key))
             }
         }
@@ -371,6 +372,8 @@ struct LoweringTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func linkedGraphsMatchTLC() throws {
+        try match(InterleavedDeliveries.Interleaving.self, name: "InterleavedDeliveries", states: 6, moves: 5,
+                  file: "BoundRouteAdmissionFixtures", processes: false)
         try match(SelectOne.Interleaving.self, name: "SelectOne", states: 8, moves: 8, file: "PublicationRoomFixtures")
         try match(SelectBoth.Interleaving.self, name: "SelectBoth", states: 11, moves: 12, file: "PublicationRoomFixtures")
         try match(FilteredBatch.Interleaving.self, name: "FilteredBatch", states: 41, moves: 60, file: "PublicationRoomFixtures")
