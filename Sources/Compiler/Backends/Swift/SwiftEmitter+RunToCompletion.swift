@@ -455,21 +455,17 @@ extension SwiftEmitter {
         return try nativeDeclarations(source) + nativeDeclarations(usesSend ? runStepDeclaration : "")
     }
 
-    /// How a model holding this one takes the process turn `action`, number `index`, on the author's struct in place,
-    /// or nil when the turn runs on a copy: as `inPlaceTurn` decides for a run to completion, and moreover the turn
-    /// takes no argument and makes no request (`AuthoredStruct.quietSteps`), so nothing the holder routes after it can
-    /// refuse the step.
-    func memberInPlaceTurn(_ action: GeneratedMachineAPI.Action, index: Int, quiet: Bool = true) -> InPlaceTurn? {
+    /// Resolve a checked direct turn on the held value, including its position and stutter test.
+    func memberInPlaceTurn(_ action: GeneratedMachineAPI.Action, index: Int) -> InPlaceTurn? {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index,
-              !quiet || (authored.quietSteps.contains(name) && !model.surface.memberSteps.contains(name)),
-              !asksEnabledness(action.compiledAction) || (!quiet && model.directOwner)
+              !asksEnabledness(action.compiledAction) || model.directOwner
         else { return nil }
         // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script.
         let picks = !authored.inPlaceSteps.contains(name)
-        guard !picks || (!quiet && authored.pickingSteps.contains(name)) else { return nil }
+        guard !picks || authored.pickingSteps.contains(name) else { return nil }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
         func moves(_ statements: [Stmt]?) -> Bool {
             guard let statements, statements.count == 1, case .assign(let field, _, _) = statements[0] else { return false }
@@ -527,50 +523,6 @@ extension SwiftEmitter {
         return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .compare(fields))
     }
 
-    /// `_systemTakeInPlace(_:)` of a system member: the turns of its process that run in place (`memberInPlaceTurn`),
-    /// each taken on the author's struct, which holds the collections' buffers alone while the method runs, as in
-    /// `authoredRunDeclarations`. `hidden` are the machine's fields outside State: where the process stands, and the
-    /// requests of the last step, `slot`, which an in-place turn leaves empty. Empty when no turn runs in place.
-    func systemTakeInPlaceSource(hidden: [CompiledVariableLayout], slot: VariableID?) throws -> String {
-        let turns = model.insideTurnActions
-        let inPlace = turns.enumerated().compactMap { index, action in
-            memberInPlaceTurn(action, index: index).map { (number: index + 1, step: $0) }
-        }
-        let counters = hidden.filter { $0.id != slot }
-        guard !inPlace.isEmpty, let authored = model.surface.authoredStruct, counters.count == 1,
-              counters[0].declaration.origin == .programCounter, program.variableTypes[counters[0].id] == .controlLocation
-        else { return "" }
-        let counter = counters[0].id
-        let release = model.api.variables.compactMap { field in
-            authored.emptyValues[field.argumentLabel].map { "self.\(field.swiftIdentifier) = \($0)" }
-        }.joined(separator: "\n")
-        let rest = hidden.map { ", \(variable($0.id)): " + ($0.id == slot ? "[]" : "_at") }.joined()
-        let cases = try inPlace.map { number, step in
-            let entry = try location(ofTurn: .init(process: 0, index: number - 1))
-            let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
-            return """
-            case \(number):
-                guard case .location\(entry.ordinal) = _at else { return false }
-                var _model = self
-                \(release)
-                defer { self = Self._binding(_value: _model\(rest)) }
-                \(take)
-                _model._swiftTLAPosition = \(positionOwner)._authoredPosition\(positionSuffix(of: 0))(_at)
-                return true
-            """
-        }
-        return """
-        @_documentation(visibility: internal)
-        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = \(try stateValue(counter, prefix: "self."))
-            switch number {
-            \(cases.joined(separator: "\n"))
-            default: return nil
-            }
-        }
-        """
-    }
-
     /// Each site uses the checked continuation or a direct call with a checked
     /// position advance. A holder must be able to dispatch every declared turn.
     func authoredTurnSource() throws -> (source: String, complete: Bool) {
@@ -582,7 +534,7 @@ extension SwiftEmitter {
         let turns = model.insideTurnActions
         let framed = try checkedHeldTurnCases()
         let direct: [(number: Int, step: InPlaceTurn)] = framed == nil ? turns.enumerated().compactMap { index, action in
-            memberInPlaceTurn(action, index: index, quiet: false).map { (number: index + 1, step: $0) }
+            memberInPlaceTurn(action, index: index).map { (number: index + 1, step: $0) }
         } : []
         guard !turns.isEmpty else { return ("", false) }
         guard framed != nil || direct.count == turns.count else {

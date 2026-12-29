@@ -60,12 +60,6 @@ public protocol SystemMemberMachine: StateMachine {
     func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     @_documentation(visibility: internal)
     func _visitSystemInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
-    /// Takes the inside step `number` in place, when the step is a turn of the process that the compiler lets run in
-    /// place: it makes no request, and it refuses or throws only before it writes. True when the turn ran, false when it
-    /// cannot run here (the machine is unchanged), nil when the step does not run in place. A running system takes it
-    /// so; a check takes the step on a copy.
-    @_documentation(visibility: internal)
-    mutating func _systemTakeInPlace(_ number: Int) throws -> Bool?
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -163,8 +157,6 @@ extension SystemMemberMachine {
     }
 
     public func _visitSystemInside(_: Int, for _: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
-
-    public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
 
     /// Parameterized turns keep domain order. Stop the domain walk as soon as the visitor stops.
     @_documentation(visibility: internal)
@@ -724,7 +716,7 @@ public enum SystemMachineError: Error, Equatable, Sendable {
 /// copy, by the number of its `MemberID`, in increasing order.
 public struct SystemMemberState: Hashable, Sendable {
     /// The member's machine, or nil for a dictionary of copies.
-    private(set) var base: (any SystemMemberMachine)?
+    let base: (any SystemMemberMachine)?
     /// The copies of a dictionary member, by id number in increasing order. Empty for a member that is one model.
     let copies: [SystemMemberCopy]
 
@@ -759,17 +751,6 @@ public struct SystemMemberState: Hashable, Sendable {
             hasher.combine(copy.number)
             hashMemberSnapshot(copy.machine, into: &hasher)
         }
-    }
-
-    /// Runs `body` on the member's machine where it is, as its only holder: the state lets go of the machine while
-    /// `body` runs, so a write to one of the machine's collections does not copy the collection.
-    mutating func withMachine<Machine: SystemMemberMachine, Result>(
-        as _: Machine.Type, _ body: (inout Machine) throws -> Result
-    ) throws -> Result {
-        guard var machine = base as? Machine else { throw SystemMachineError.memberMismatch }
-        base = nil
-        defer { base = machine }
-        return try body(&machine)
     }
 
     func machine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
@@ -1197,9 +1178,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         SystemMemberState, Int, Int, Spec.Action?, (Spec.Action, SystemBoxEvent) throws -> Void
     ) throws -> Void
 
-    /// Takes the member's inside step `number` in place (`SystemMemberMachine._systemTakeInPlace`). Nil for a member
-    /// whose step does not run in place, such as a dictionary of copies.
-    let takeInPlace: @Sendable (inout SystemMemberState, Int) throws -> Bool?
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
     let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
     /// The call of the system's action that is an inside step of the member: the member's call under its role.
@@ -1419,7 +1397,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
-        takeInPlace = { _, _ in nil }
         inside = { state, box, number, selected, visit in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return }
@@ -1652,9 +1629,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         fields = { state in
             let machine = try state.machine(as: Machine.self)
             return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
-        }
-        takeInPlace = { state, number in
-            try state.withMachine(as: Machine.self) { try $0._systemTakeInPlace(number) }
         }
         inside = { state, box, number, selected, visit in
             let turn = selected.flatMap(memberAction)

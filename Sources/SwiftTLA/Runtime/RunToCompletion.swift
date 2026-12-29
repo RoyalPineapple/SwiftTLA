@@ -48,7 +48,7 @@ public enum _RunToCompletion {
     }
 }
 
-/// Takes a member's process turn on the author's struct in place, for `SystemMemberMachine._systemTakeInPlace`: true
+/// Takes a member's process turn on the author's struct in place. True
 /// when it ran, false when it refused. The compiler sends a turn here only when every refusal and throw comes before the
 /// turn's first write, so a refused turn has changed nothing. Any other error is rethrown.
 @_documentation(visibility: internal)

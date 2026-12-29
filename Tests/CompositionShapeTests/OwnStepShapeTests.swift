@@ -95,9 +95,7 @@ struct OwnStepShapeTests {
 
     @Test("The check and the actor see the same member-only write and suppress the following stutter")
     func memberOnlySuccessor() throws {
-        var root = try #require(try OS_Once.Interleaving.initialMachines().first)
-        let inPlace = try root._liveTakeInPlace(1)
-        #expect(inPlace == nil)
+        let root = try #require(try OS_Once.Interleaving.initialMachines().first)
         let checked = try root.successors()
         let live = try root._liveInsideOutcomes(1)
         try #require(checked.count == 1 && live.count == 1)

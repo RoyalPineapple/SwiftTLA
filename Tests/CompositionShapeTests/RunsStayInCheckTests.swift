@@ -174,8 +174,8 @@ enum RunsStayInCheck {
         }
         for _ in 0..<inputsPerRun {
             var stale = previous
-            if let taken = try run.take(&stale) {
-                if case .copy(let outcome) = taken.taken { stale = outcome.machine }
+            if let taken = try run.take(stale) {
+                stale = taken.taken.machine
                 commit(nil, stale)
                 continue
             }

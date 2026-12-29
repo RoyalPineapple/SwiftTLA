@@ -55,11 +55,6 @@ public protocol LiveMachine: StateMachine {
     /// when that member is disabled. Listing positions never runs a step.
     @_documentation(visibility: internal)
     func _liveSites() throws -> [(number: Int, binding: Action?)]
-    /// Takes the inside step `number` in place when the compiler lets it run so: true when it moved, false when it cannot
-    /// run here or it stuttered, changing nothing and saying nothing (the machine is unchanged either way), nil when the step runs on a copy, through `_liveInsideOutcomes`. A step that
-    /// runs in place makes no request.
-    @_documentation(visibility: internal)
-    mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
     /// Execute on this value. A refusal throws before the next operation is requested.
     @_documentation(visibility: internal)
     mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
@@ -142,45 +137,29 @@ struct MachineRun<Machine: LiveMachine> {
         return try Self.pick(outcomes, using: picker, missing: .noMatchingSuccessor(reason: reason))
     }
 
-    /// A step the run took: on a copy, with the machine after it and the requests that left the model, or in place on
-    /// the run's machine, with no request.
-    enum Taken {
-        case copy(Outcome)
-        case inPlace
-    }
-
-    /// Takes the inside step the model picks from `machine`, and returns it with its number, or nil when none can run.
-    /// It asks the steps in the model's trying order and stops at the first that can run. A step the compiler lets run
-    /// in place runs on `machine` (`LiveMachine._liveTakeInPlace`); any other is computed on a copy, and the caller
-    /// stores the machine after it.
-    mutating func take(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
+    /// Visit sites in the model's order and choose one physical move at the first ready site.
+    mutating func take(_ machine: Machine) throws -> (number: Int, taken: Outcome)? {
         try ServiceCalls.$current.withValue(services) {
             let sites = try machine._liveSites()
             let held = held, picker = picker, services = services
             let previous = taken
-            return try execution.next(count: sites.count, order: &order) { position, admitted -> Taken? in
+            return try execution.next(count: sites.count, order: &order) { position, admitted -> Outcome? in
                 let (number, binding) = sites[position - 1]
                 guard !held.contains(number) else { return nil }
                 services.reading(number)
                 let read = services.answersRead
-                let result: Taken
-                if binding == nil, admitted, let ran = try machine._liveTakeInPlace(number) {
-                    guard ran || services.answersRead > read else { return nil }
-                    result = .inPlace
-                } else {
-                    let before = machine.snapshot
-                    let outcomes = try Self.live(picking: nil) {
-                        if let binding { return try machine._liveTurnOutcomes([binding]) }
-                        return try machine._liveInsideOutcomes(number)
-                    }
-                    let heard = services.answersRead > read
-                    let moves = outcomes.filter {
-                        SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
-                    }
-                    guard !moves.isEmpty else { return nil }
-                    guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
-                    result = .copy(try Self.pick(moves, using: picker))
+                let before = machine.snapshot
+                let outcomes = try Self.live(picking: nil) {
+                    if let binding { return try machine._liveTurnOutcomes([binding]) }
+                    return try machine._liveInsideOutcomes(number)
                 }
+                let heard = services.answersRead > read
+                let moves = outcomes.filter {
+                    SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
+                }
+                guard !moves.isEmpty else { return nil }
+                guard admitted else { throw MachineRunError.stillRunning(steps: previous) }
+                let result = try Self.pick(moves, using: picker)
                 services.taken(number)
                 return result
             }
@@ -214,11 +193,11 @@ struct MachineRun<Machine: LiveMachine> {
                                       guarded: guarded)
         var refusal = RefusalReasons.unexplained
         let accepted = try LiveExecution.drive(input: input != nil) { demand in
-            let taken: Taken
+            let taken: Outcome
             if demand == .offer || demand == .retry {
                 guard let input else { throw ExplorationError.configurationMismatch }
                 do {
-                    taken = .copy(try run.input(input, to: machine))
+                    taken = try run.input(input, to: machine)
                 } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
                     refusal = reason
                     if !admitted, demand == .offer, try machine._liveInputWaitsForQuiet(input) { return .waiting }
@@ -229,28 +208,16 @@ struct MachineRun<Machine: LiveMachine> {
                 if admitted, let system = machine as? any ScheduledSystem {
                     run.held = Set(system.layout.runners.flatMap(\.steps))
                 }
-                guard let step = try run.take(&machine) else { return .quiet }
+                guard let step = try run.take(machine) else { return .quiet }
                 taken = step.taken
             }
-            try finish(taken, on: &machine, committed: &committed, everyStep: everyStep, deliver: deliver)
+            committed += 1
+            machine = taken.machine
+            let outputs = try taken.requests.map(Machine._liveOutput)
+            if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
             return .moved
         }
         guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
-    }
-
-    /// Counts the step `taken` and, for one taken on a copy, stores the machine after it and delivers its outputs.
-    /// The run's machine is the only holder of its state while a step runs in place.
-    private static func finish(_ taken: Taken, on machine: inout Machine, committed: inout Int, everyStep: Bool = false,
-                               deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        committed += 1
-        switch taken {
-        case .inPlace:
-            if everyStep { try deliver([], machine) }
-        case .copy(let outcome):
-            machine = outcome.machine
-            let outputs = try outcome.requests.map(Machine._liveOutput)
-            if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
-        }
     }
 
     /// The outcome of a step the run takes: its one outcome, or a random one of several when the run picks.
@@ -309,10 +276,6 @@ extension LiveMachine {
 
     @_documentation(visibility: internal)
     public static func _sentByHolder(_ action: Action) -> Bool { false }
-
-    /// A machine whose every step runs on a copy.
-    @_documentation(visibility: internal)
-    public mutating func _liveTakeInPlace(_: Int) throws -> Bool? { nil }
 
     @_documentation(visibility: internal)
     public mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,

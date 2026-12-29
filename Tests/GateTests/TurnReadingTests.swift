@@ -285,7 +285,6 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps.isEmpty)
         #expect(checked.pickingSteps.isEmpty)
         #expect(checked.stillSteps.isEmpty)
-        #expect(checked.quietSteps.isEmpty)
     }
 
     @Test("An array helper must resolve before its caller can run in place")
@@ -448,7 +447,7 @@ struct TurnReadingTests {
         #expect(!checked.inPlaceSteps.contains("enter"))
     }
 
-    @Test func quietTurnsUseTheCheckedBranchAndIgnoreTheOutputReset() throws {
+    @Test func turnWritesUseTheCheckedBranchAndIgnoreTheOutputReset() throws {
         let source = """
             @TLAModel struct Bell {
                 @Outputs enum Output: Hashable, Sendable { case ding }
@@ -466,7 +465,8 @@ struct TurnReadingTests {
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: declaration)
         try #require(checked.model != nil, "\(checked.unresolved)")
-        #expect(checked.quietSteps == ["prepare"])
+        #expect(checked.effects?.operations["prepare"]?.outputs == 0)
+        #expect(checked.effects?.operations["finish"]?.outputs == 1)
         #expect(checked.stillSteps.isEmpty)
         #expect(checked.writtenFields["prepare"] == ["rang"])
         #expect(checked.writtenFields["finish"] == [])

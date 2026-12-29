@@ -60,7 +60,6 @@ struct LinkedProcessWitnessExpansionTests {
         #expect(facts.inPlaceSteps.isEmpty)
         #expect(facts.pickingSteps.isEmpty)
         #expect(facts.choosingInputs.contains("clear"))
-        #expect(facts.quietSteps.isEmpty)
         #expect(facts.stillSteps.isEmpty)
         #expect(facts.writtenFields.isEmpty)
 

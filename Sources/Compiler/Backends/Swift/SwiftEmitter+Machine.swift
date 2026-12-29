@@ -328,7 +328,6 @@ extension SwiftEmitter {
             \(step)
         }
         \(inside)
-        \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id))
         \(authoredTurn.source)
         \(try familyTurnSource())
         \(restore)

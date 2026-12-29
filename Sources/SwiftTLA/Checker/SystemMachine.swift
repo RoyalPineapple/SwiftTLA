@@ -517,30 +517,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    /// Takes the inside step `number` in place when it is a member's turn that runs in place
-    /// (`SystemMemberMachine._systemTakeInPlace`): true when it moved, false when it cannot run here or it stuttered
-    /// (changed nothing and said nothing: no step), nil when the step
-    /// runs on a copy. Such a turn makes no request, so the system routes nothing after it and its queues stay as they
-    /// are.
-    mutating func takeInPlace(_ number: Int) throws -> Bool? {
-        guard snapshot.owned == nil else { return nil }
-        guard number > snapshot.physicalQueues.count else { return nil }
-        var rest = number - snapshot.physicalQueues.count - Spec._ownerTurnCount
-        guard rest > 0 else { return nil }
-        var parts = snapshot.members
-        let counts = shape(for: parts).layout.memberCounts
-        for (box, member) in Spec.members.enumerated() {
-            guard rest > counts[box] else {
-                guard !member.isCopies, !(parts[box].base is any ScheduledSystem) else { return nil }
-                let moved = try member.takeInPlace(&parts[box], rest)
-                if moved == true { try snapshot.install(parts) }
-                return moved
-            }
-            rest -= counts[box]
-        }
-        return nil
-    }
-
     private func visitHoldingTurn(_ site: Int, from models: SystemModels, on shape: Shape, stopOnMove: Bool,
                                   _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Bool {
         var moved = false
@@ -825,10 +801,6 @@ extension SystemMachine: LiveMachine {
             }
         }
         return possible
-    }
-
-    public mutating func _liveTakeInPlace(_ number: Int) throws -> Bool? {
-        try takeInPlace(number)
     }
 
     /// Every outcome, as `turnOutcomes` works them out; the run picks among them.

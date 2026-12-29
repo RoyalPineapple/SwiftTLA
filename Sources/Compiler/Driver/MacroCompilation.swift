@@ -100,10 +100,6 @@ package struct GeneratedSurface: Sendable {
         /// Each parameter that takes what the model's holder sends, as "`action`'s `parameter`", in declaration order.
         /// The model has no check of its own, and its machine takes no such action from outside a holder.
         package var sentByHolder: [String] = []
-        /// Methods that make no request: they call no `outputs`, directly or through the struct's other methods, and the
-        /// struct holds no member. A model holding this one takes such a turn of its process in place, since nothing it
-        /// routes can refuse the step after the method writes.
-        package var quietSteps: Set<String> = []
         /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
         /// its process where it stood is no step.
         package var stillSteps: Set<String> = []

@@ -30,13 +30,13 @@ struct ServiceClaimSelectionTests {
 
     @Test("Scheduling never probes a held service site to count bindings")
     func heldTurnIsNotEvaluated() throws {
-        var machine = ReplyProbe()
+        let machine = ReplyProbe()
         var run = MachineRun<ReplyProbe>(holding: [1])
-        let waiting = try run.take(&machine)
+        let waiting = try run.take(machine)
         #expect(waiting == nil)
         #expect(run.taken == 0)
         run.held.remove(1)
-        #expect(throws: ReplyProbe.Fault.replayed) { try run.take(&machine) }
+        #expect(throws: ReplyProbe.Fault.replayed) { try run.take(machine) }
     }
 
     @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")

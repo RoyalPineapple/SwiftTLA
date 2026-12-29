@@ -189,7 +189,7 @@ extension SwiftEmitter {
         guard !authoredProcesses.isEmpty, locatesPosition, keptFields() != nil else { return false }
         if hasHeldFrame || authoredProcesses.first?.plan?.waiting != nil { return true }
         return model.insideTurnActions.enumerated().contains { index, action in
-            memberInPlaceTurn(action, index: index, quiet: false) == nil
+            memberInPlaceTurn(action, index: index) == nil
         }
     }
 

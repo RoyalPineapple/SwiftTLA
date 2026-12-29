@@ -108,7 +108,6 @@ extension Gate {
         package private(set) var inPlaceSteps: Set<String> = []
         package private(set) var pickingSteps: Set<String> = []
         package private(set) var choosingInputs: Set<String>?
-        package private(set) var quietSteps: Set<String> = []
         package private(set) var stillSteps: Set<String> = []
         package private(set) var writtenFields: [String: Set<String>] = [:]
 
@@ -130,7 +129,6 @@ extension Gate {
             for (name, indices) in methods {
                 var inPlace = true, picking = false, still = true, ownWrites = true
                 var writes: Set<String> = []
-                var quiet = header?.isSystem == false && effects?.operations[name]?.outputs == 0
                 for index in indices {
                     var picks = false, requests = false, asserts = false
                     func visit(_ body: [Stmt]) {
@@ -141,12 +139,12 @@ extension Gate {
                                 if slot.storage == .position { continue }
                                 still = false
                                 switch slot.storage {
-                                case .effects: quiet = false
+                                case .effects: break
                                 case .state: writes.insert(slot.name.unescapedSwift)
                                 default: ownWrites = false
                                 }
-                            case .send: still = false; quiet = false; ownWrites = false
-                            case .request: still = false; quiet = false; requests = true
+                            case .send: still = false; ownWrites = false
+                            case .request: still = false; requests = true
                             case .branch(_, let yes, let no, _): visit(yes); visit(no)
                             case .pick: picks = true
                             case .assertion: asserts = true
@@ -171,7 +169,6 @@ extension Gate {
                 if inPlace {
                     if picking { pickingSteps.insert(name) } else { inPlaceSteps.insert(name) }
                 }
-                if quiet { quietSteps.insert(name) }
                 if still { stillSteps.insert(name) }
                 if ownWrites { writtenFields[name] = writes }
             }
