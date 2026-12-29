@@ -116,17 +116,15 @@ extension SystemMachine {
 
     private func recordedTurn(_ action: Action?, from before: Identity?, to after: Identity,
                               receipt: TurnReceipt?) throws -> RecordedTurn? {
+        if action != nil, before == nil || receipt == nil { return nil }
+        // The sender may be retired by the very occurrence we are displaying.
+        // Resolve its label and delivery from that occurrence's original roster.
+        let source = before?.members ?? []
+        let previous = before.map { $0.owned == nil ? Self.wires(for: source) : [] } ?? []
+        let call = try action.map { action in try Self.formalCall(for: action) { (source, previous) } }
         var events = RecordedTurn.Events()
-        let members = Spec.members
-        let selected = action.flatMap { Self.memberAction($0) }
-        // The reporter holds the initial machine. Resolve the call where it was enabled, even if it removed its sender.
-        let start = before.map { state in
-            var machine = self
-            machine.snapshot = state
-            return machine
-        }
         func record(_ events: RecordedTurn.Events) throws -> RecordedTurn {
-            var turn = try RecordedTurn(events: events, call: action.map { try (start ?? self).formalCall(for: $0) },
+            var turn = try RecordedTurn(events: events, call: call,
                              state: formalProjection(of: after).entries.map(RecordedTurn.Field.init),
                              configuration: before == nil ? try? configuration.formalParameters().entries.map(RecordedTurn.Field.init) : nil)
             turn.choice = receipt?.choice
@@ -137,41 +135,43 @@ extension SystemMachine {
             return turn
         }
         if after.owned != nil {
-            if let action, let start {
-                guard let receipt else { return nil }
-                events = try start.ownedLabel(action)
+            if let action, let receipt {
+                events = try Self.ownedLabel(action, in: source)
                 events.moves += try receipt.taken.map { try $0.move() }
             }
             return try record(events)
         }
-        if action != nil, receipt == nil { return nil }
+        let members = Spec.members
+        let selected = action.flatMap { Self.memberAction($0) }
         if let action, let own = Spec._ownAction(action) {
             events = Self.ownerLabel(own)
         }
-        let previous = start?.wires ?? []
+        let destination = after.members
+        let oldQueues = before?.queues ?? []
+        let newQueues = after.queues
         let delivery = previous.firstIndex { $0.delivery == action }
         for (index, member) in members.enumerated() {
             let input = selected?.0 == index ? selected?.1 : nil
             let wire = delivery.map { previous[$0] }
             let sent = wire?.carried != nil && wire?.linkedMember == index
-            let message = sent ? delivery.flatMap { before?.queues[$0].pending.first } : nil
+            let message = sent ? delivery.flatMap { oldQueues[$0].pending.first } : nil
             // A dictionary of copies shows its changes in its fields; only a member that is one model has moves.
-            guard let machine = after.members[index].base else { continue }
+            guard let machine = destination[index].base else { continue }
             events.append(try Self.memberEvents(machine, role: member.role,
-                before: before?.members[index], action: input, delivered: message, receipt: receipt?.nested[index]))
+                before: before == nil ? nil : source[index], action: input, delivered: message, receipt: receipt?.nested[index]))
         }
         if let receipt { events.moves += try receipt.taken.map { try $0.move() } }
-        if let delivery, let head = before?.queues[delivery].pending.first {
+        if let delivery, let head = oldQueues[delivery].pending.first {
             events.delivered.append(try previous[delivery].message(head, in: members))
         }
-        for (index, wire) in Self.wires(for: after.members).enumerated() {
+        for (index, wire) in Self.wires(for: destination).enumerated() {
             func message(_ request: TransitionEffectObservation) throws -> RecordedTurn.Message {
                 try wire.message(request, in: members)
             }
             let old = previous.firstIndex { $0.delivery == wire.delivery }
-            var retained = old.flatMap { before?.queues[$0].pending[...] } ?? []
+            var retained = old.map { oldQueues[$0].pending[...] } ?? []
             if action == wire.delivery { _ = retained.popFirst() }
-            let waiting = after.queues[index].pending
+            let waiting = newQueues[index].pending
             // Retirement changes the address in place without sending a second request.
             for index in retained.indices where index - retained.startIndex < waiting.count {
                 if waiting[index - retained.startIndex].address?.retired == true { retained[index].address?.retired = true }

@@ -212,11 +212,21 @@ extension SystemMachine {
     }
 
     public func formalCall(for action: Action) throws -> FormalActionCall {
+        try Self.formalCall(for: action) {
+            let parts = snapshot.members
+            return (parts, snapshot.owned == nil ? Self.wires(for: parts) : [])
+        }
+    }
+
+    /// Calls on the owner need no member projection. For a member or delivery,
+    /// use the roster that existed before this particular occurrence.
+    static func formalCall(for action: Action, at source: () -> ([SystemMemberState], [SystemWire<Spec>])) throws -> FormalActionCall {
         if let call = Spec._boundCall(action) { return call }
         if let own = Spec._ownAction(action) {
             let call = try Spec._ownerCall(own)
             return FormalActionCall(name: Spec._ownerInputs[call.name] ?? call.name, arguments: call.arguments)
         }
+        let (parts, wires) = source()
         let members = Spec.members
         for wire in wires {
             let sender = wire.carried == nil ? members[wire.linkedMember].role : "self"
@@ -225,7 +235,6 @@ extension SystemMachine {
                                         arguments: wire.copyValue.map { [$0] } ?? [])
             }
         }
-        let parts = snapshot.members
         for passthrough in Spec.passthroughs {
             if let arguments = try passthrough.input?.arguments(parts[passthrough.member], action) {
                 return FormalActionCall(name: passthrough.name, arguments: arguments)

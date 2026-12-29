@@ -81,7 +81,8 @@ extension StateMachine {
 private protocol RecordedSystem {
     func record(_ input: any Hashable & Sendable, from: SystemSnapshot, to: SystemSnapshot,
                 receipt: TurnReceipt?) throws -> RecordedTurn?
-    func ownedLabel(_ action: any Hashable & Sendable) throws -> RecordedTurn.Events
+    var snapshot: SystemSnapshot { get }
+    static func ownedLabel(_ action: any Hashable & Sendable, in parts: [SystemMemberState]) throws -> RecordedTurn.Events
 }
 
 extension SystemMachine: RecordedSystem {
@@ -126,16 +127,16 @@ extension SystemMachine: RecordedSystem {
 
     /// Name the selected leaf without replaying each ancestor. Only the root
     /// sees the whole handler cascade and can match the recorded arrival.
-    func ownedLabel(_ input: any Hashable & Sendable) throws -> RecordedTurn.Events {
+    static func ownedLabel(_ input: any Hashable & Sendable, in parts: [SystemMemberState]) throws -> RecordedTurn.Events {
         guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
         if let own = Spec._ownAction(action) {
             return Self.ownerLabel(own)
         }
         guard let (index, selected) = Self.memberAction(action),
-              let member = snapshot.members[index].base else { return .init() }
+              let member = parts[index].base else { return .init() }
         let role = Spec.members[index].role
         if let nested = member as? any RecordedSystem {
-            return try nested.ownedLabel(selected).under(role)
+            return try type(of: nested).ownedLabel(selected, in: nested.snapshot.members).under(role)
         }
         return try Self.memberEvents(member, role: role, before: nil, action: selected, delivered: nil)
     }

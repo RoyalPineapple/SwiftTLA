@@ -62,6 +62,36 @@ struct OwnedReadinessReuseTests {
         #expect(root.attempts == [1, 1, 2, 1])
     }
 
+    @Test("Rendering a repeated poll reads each receipt without taking a turn or querying readiness")
+    func renderCollectedPolls() throws {
+        let machine = try start()
+        let root = try machine._systemModelForStep()
+        var steps: [MachineStep<Machine>] = []
+        try TurnReceipt.recording(for: Machine.self) {
+            try machine.visitOwned(root, selected: 1, inside: 1, inputs: false, quiet: false) { event in
+                if case .step(let step) = event { steps.append(step) }
+                return true
+            }
+        }
+        try #require(steps.count == 2)
+        try #require(root.attempts == [1, 1])
+        let source = machine.snapshot
+        for index in [1, 0, 1] {
+            let step = steps[index]
+            let target = step.successor.snapshot
+            #expect(target == source)
+            #expect(try machine._recordedTurn(step.action, from: source, to: target) == nil)
+            let turn = try #require(try machine._recordedTurn(step.action, from: source, to: target, receipt: step.receipt))
+            #expect(turn.choice == binding(index))
+            #expect(turn.inside == 1)
+            #expect(turn.call == FormalActionCall(name: "poll", arguments: [.int(1)]))
+        }
+        let stutter = try #require(try machine._recordedTurn(nil, from: source, to: source))
+        #expect(stutter.call == nil && stutter.choice == nil && stutter.inside == nil)
+        #expect(root.attempts == [1, 1])
+        #expect(root.answers.isEmpty)
+    }
+
     @Test func fieldsAndShortCircuitAskNothing() throws {
         for property in [Claim.field, .guarded] {
             let machine = try start(failAt: 0)
@@ -265,7 +295,11 @@ private enum Polling: SystemSpecification {
     static var name: String { "Polling" }
     static var members: [SystemMember<Self>] { [] }
     static var _outputSites: [SystemOutputSite<Self>] { [] }
-    static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)? { (action, action) }
+    // This counted owner exposes poll site numbers directly. It has no member action table.
+    static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
+    static func _boundCall(_ action: Action) -> FormalActionCall? {
+        .init(name: "poll", arguments: [.int(action)])
+    }
     static var wires: [SystemWire<Self>] { [] }
     static func _sends(_: Int) -> LinkSlots { .none }
     static func _sends(_: _OwnedTurn) -> LinkSlots { .none }
