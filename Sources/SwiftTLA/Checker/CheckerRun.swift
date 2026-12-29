@@ -1070,7 +1070,6 @@ extension CheckerRun {
         // Bind once. An all-only safety leaf has an arrival question. A conditional
         // belongs to the judge and cannot create an early finite counterexample.
         let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Snapshot>(bound: $0) }
-        evidence?.finiteBindings = bindings
         let ordered = bindings.keys.filter { !(bindings[$0]?.predicates.isEmpty ?? true) }.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))

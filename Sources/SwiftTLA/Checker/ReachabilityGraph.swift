@@ -632,7 +632,6 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     fileprivate private(set) var discovery = Discovery()
     // Admission binds an occurrence to its physical row only after the Checker answers.
     // Exclusions and redirections remain candidate evidence, never accepted moves.
-    var finiteBindings: [Machine.Property: FiniteSafety<Machine.Snapshot>] = [:]
     private struct Rejection {
         let leaf: Int
         let level: Int
@@ -1253,7 +1252,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             guard let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             CheckBreadcrumbs.current?.temporal(property, at: nil)
             let answer = try rows.evaluateClaim(condition, prior: temporalResults[property],
-                safety: capture.facts.finiteBindings[property], receipt: capture.facts.finiteReceipt(for: property),
+                receipt: capture.facts.finiteReceipt(for: property),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
             var trace = answer.trace
@@ -1589,46 +1588,49 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
 
     mutating func evaluateClaim(
-        _ condition: Condition, prior: Report? = nil, safety: FiniteSafety<Machine.Snapshot>? = nil,
-        receipt: FiniteSafetyReceipt, traversalDependent: Bool = false,
+        _ condition: Condition, prior: Report? = nil, receipt: FiniteSafetyReceipt, traversalDependent: Bool = false,
         viewOmittedSnapshots: Bool = false, fingerprintOmittedSnapshots: Bool = false, fairnessAvailable: Bool = true
     ) throws -> (analysis: Report?, trace: Trace) {
         let boundary = prior?.safetyPrefix
         let empty = Trace(path: [], loop: [], edges: [])
         let requested = TemporalObservations.request(traversal: traversalDependent, hasBoundary: boundary != nil)
-        let selected: TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
+        let trace: Trace
+        let result: Report
         switch requested {
         case .preserveBoundary: return (prior, empty)
         case .unavailable:
             return (.init(status: .unavailable, reason: .traversalContext), empty)
         case .safetyOnly:
-            guard let safety else { throw ExplorationError.configurationMismatch }
-            selected = .all(safety.predicates.map { .always($0) })
-        case .evaluate: selected = condition
-        }
-        if checker == nil { checker = try makeChecker() }
-        guard let checker else { throw ExplorationError.configurationMismatch }
-        let snapshots = self.snapshots
-        let breadcrumbs = CheckBreadcrumbs.current
-        let indexed = selected.map { predicate -> _TemporalPredicate<Int> in
-            predicate.project { source, target in
-                breadcrumbs?.source(source)
-                return (snapshots[source], snapshots[target])
+            // A raw boundary already proved the claim false. Only the collected retained
+            // prefix can improve its length. Neither the fair suffix nor its bindings apply.
+            guard let failure = receipt.failure else { return (prior, empty) }
+            trace = failure.prefix
+            result = .init(status: .violated, reason: .violatingSafetyPrefix,
+                safetyPrefix: .init(states: trace.path.map { snapshots[$0 - 1] }, actions: trace.edges.map { actions[$0 - 1] }))
+        case .evaluate:
+            if checker == nil { checker = try makeChecker() }
+            guard let checker else { throw ExplorationError.configurationMismatch }
+            let snapshots = self.snapshots
+            let breadcrumbs = CheckBreadcrumbs.current
+            let indexed = condition.map { predicate -> _TemporalPredicate<Int> in
+                predicate.project { source, target in
+                    breadcrumbs?.source(source)
+                    return (snapshots[source], snapshots[target])
+                }
             }
+            let answer = try checker.evaluate(bound: indexed, initialStates: topology.initial.map { $0 - 1 },
+                                              checkSafetyPrefixes: true, finiteSafety: receipt,
+                fairnessAvailable: fairnessAvailable, renderScope: { fairness[$0].name })
+            trace = answer.trace
+            result = answer.report.map(state: { snapshots[$0] }, action: { $0 })
         }
-        let answer = try checker.evaluate(bound: indexed, initialStates: topology.initial.map { $0 - 1 },
-                                          checkSafetyPrefixes: true, finiteSafety: receipt,
-            fairnessAvailable: fairnessAvailable, renderScope: { fairness[$0].name })
-        let trace = answer.trace
-        let result = answer.report.map(state: { snapshots[$0] }, action: { $0 })
         let decision = TemporalObservations.decision(hasBoundary: boundary != nil, boundaryLength: boundary?.states.count ?? 0,
             hasRetainedSafety: result.safetyPrefix != nil, retainedLength: result.safetyPrefix?.states.count ?? 0,
             satisfiedOrVacuous: result.status == .satisfied || result.status == .vacuous,
             view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots)
         switch decision {
         case .retainBoundary: return (prior, empty)
-        // Only the claim as written has members in the order of its ids; its safety part alone does not.
-        case .retainResult: return (requested == .safetyOnly ? result.at(nil) : result, trace)
+        case .retainResult: return (result, trace)
         case .viewOmitted, .fingerprintOmitted:
             return (.init(status: .unavailable,
                 reason: decision == .viewOmitted ? .viewOmittedSnapshots : .fingerprintOmittedSnapshots,

@@ -314,8 +314,12 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                 if formula[index - 1].kind == .collected {
                     guard safety, let finiteSafety else { throw ExplorationError.configurationMismatch }
                     // Ordered conjunction short-circuits on a violation. No later leaf can be requested.
-                    let failure = finiteSafety.failure
-                    let prefix = failure?.leaf == finiteLeaf ? failure!.prefix : Trace(path: [], loop: [], edges: [])
+                    let prefix: Trace
+                    if let failure = finiteSafety.failure, failure.leaf == finiteLeaf {
+                        prefix = failure.prefix
+                    } else {
+                        prefix = Trace(path: [], loop: [], edges: [])
+                    }
                     finiteLeaf += 1
                     try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.collected(prefix: prefix) }
                     continue

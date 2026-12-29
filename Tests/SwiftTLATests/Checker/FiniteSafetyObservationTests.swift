@@ -172,6 +172,20 @@ struct FiniteSafetyObservationTests {
         #expect(observed.withLock { $0 } == 1)
     }
 
+    @Test("A retained tie wins over the excluded boundary without starting the unneeded fair suffix")
+    func equalBoundary() throws {
+        let graph = try retained(.all([
+            .always { before, after in before == after },
+            .eventually { _, _ in throw ProbeFault.unselected }
+        ]))
+        let report = try #require(graph.temporalResults[.finite])
+        let prefix = try #require(report.safetyPrefix)
+        #expect(prefix.states == [0, 1])
+        #expect(prefix.actions == [.stay])
+        #expect(!prefix.isOutsideRetainedGraph)
+        #expect(report.conjunct == nil)
+    }
+
     @Test("A conditional stays in its selected behavior, even beside an unconditional finite leaf")
     func conditional() throws {
         let selected = Locked<[Int]>([])
