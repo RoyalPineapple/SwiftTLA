@@ -109,15 +109,7 @@ let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let gaps = module.map { Gate.KnownGaps(sources: target, module: $0) }
-for problem in gaps?.problems ?? [] {
-    print(problem)
-    refused += 1
-}
-if let gaps, !gaps.models.isEmpty {
-    print("warning: \(module ?? ""): \(gaps.models.count) known gap(s) build although no read has judged them")
-}
-let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries, unread: gaps?.files ?? [])
+let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries)
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1

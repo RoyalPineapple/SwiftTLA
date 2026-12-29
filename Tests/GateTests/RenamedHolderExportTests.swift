@@ -198,11 +198,12 @@ struct RenamedHolderExportTests {
         #expect(!source.contains("extension Door {"))
     }
 
-    @Test func aKnownGapCannotBeUsedAsACheckedChild() {
-        let result = Gate.check(sources: [("Bell.swift", local),
+    @Test func aRejectedReceiverCannotSupplyAConcreteBinding() {
+        let rejected = local.replacingOccurrences(of: "rang = true", with: "rang = true; try #when(!rang)")
+        let result = Gate.check(sources: [("Bell.swift", rejected),
             ("Alias.swift", "import RelayKit\ntypealias Door = Forwarder<Bell>")],
-            libraries: ["RelayKit": [("Forwarder.swift", library)]], unread: ["Bell.swift"])
-        #expect(result.diagnostics.contains { $0.message.contains("concrete model") })
+            libraries: ["RelayKit": [("Forwarder.swift", library)]])
+        #expect(result.diagnostics.contains { $0.span.file == "Bell.swift" && $0.message.contains("before the first assignment") })
         #expect(result.bindings.isEmpty)
     }
 

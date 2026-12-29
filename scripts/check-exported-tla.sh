@@ -59,6 +59,27 @@ if check_record --check > "$scratch/diagnostic" 2>&1; then
 fi
 grep -Fq "$record: error: out of date" "$scratch/diagnostic"
 test ! -e "$record"
+# Handwritten declarations must never exempt a source file from whole-target checking.
+cat > "$scratch/Refusing.swift" <<'SWIFT'
+@TLAModel struct Refusing {
+    private(set) var value = 0
+    @Action mutating func change() throws {
+        value += 1
+        try #when(value < 3)
+    }
+}
+SWIFT
+cat > "$scratch/Claim.swift" <<'SWIFT'
+extension SwiftTLAGateRecord {
+    static var _judged_GateRecordFixtures_Refusing: Bool { true }
+}
+SWIFT
+if check_record "$scratch/Refusing.swift" "$scratch/Claim.swift" > "$scratch/diagnostic" 2>&1; then
+    echo "a declaration skipped validation of a refusal after a write" >&2
+    exit 1
+fi
+grep -F 'Refusing.swift:' "$scratch/diagnostic" | grep -F 'before the first assignment' >/dev/null
+test ! -e "$record"
 if [ -z "${TLC_JAR:-}" ]; then
     echo "TLC_JAR is not set: the exported modules were not run through TLC"
     exit 0

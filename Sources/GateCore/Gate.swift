@@ -75,15 +75,13 @@ public enum Gate {
         check(sources: [(file, source)], values: values, copies: copies)
     }
 
-    /// Resolve file-level declarations in the target before reading any model body. The models declared in
-    /// `unread` files are left unread (`KnownGaps`), but the module-wide rules still read those files.
+    /// Resolve every declaration in the target before reading model bodies.
     public static func check(
         sources: [(file: String, source: String)], values: [String: String] = [:],
-        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:],
-        unread: Set<String> = []
+        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
     ) -> Result {
         CompilerStack.run {
-            read(trees: sources.map { ($0.file, parse($0.source)) }, values: values, copies: copies, libraries: libraries, unread: unread)
+            read(trees: sources.map { ($0.file, parse($0.source)) }, values: values, copies: copies, libraries: libraries)
         }
     }
 
@@ -94,7 +92,7 @@ public enum Gate {
     ) -> (diagnostics: [Diagnostic], declarations: [String: DeclarationResult]) {
         CompilerStack.run {
             var owners: [SourceSpan: DeclarationResult] = [:]
-            let result = read(trees: files, values: [:], copies: [:], libraries: [:], unread: []) { model, checked in
+            let result = read(trees: files, values: [:], copies: [:], libraries: [:]) { model, checked in
                 owners[model.span] = checked
             }
             guard result.diagnostics.isEmpty else { return (result.diagnostics, [:]) }
@@ -136,7 +134,7 @@ public enum Gate {
 
     private static func read(
         trees inputs: [(file: String, tree: SourceFileSyntax)], values: [String: String],
-        copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>,
+        copies: [String: Int], libraries: [String: [(file: String, source: String)]],
         accepted: ((Model, DeclarationResult) -> Void)? = nil
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
@@ -311,7 +309,6 @@ public enum Gate {
             diagnostics += world.refusals.map { Diagnostic($0, locations[file]) }
         }
         guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
-        waiting.removeAll { unread.contains($0.file) }
         // Standalone templates are indexed by declaration. A closed alias alone is executable.
         var deferred: [Record] = []
         let order = waiting.map { ($0.declaration.id, $0.record) }
@@ -323,7 +320,7 @@ public enum Gate {
         // The binding and its consumers live in the same dependency order.
         // Names are visible here; a body is read only after its receivers.
         var aliases: [(file: String, alias: TypeAliasDeclSyntax, type: TemplateReference, modules: Set<String>)] = []
-        for (file, tree) in trees where !unread.contains(file) {
+        for (file, tree) in trees {
             for statement in tree.statements {
                 guard let alias = statement.item.as(TypeAliasDeclSyntax.self),
                       let type = TemplateReference(alias.initializer.value),

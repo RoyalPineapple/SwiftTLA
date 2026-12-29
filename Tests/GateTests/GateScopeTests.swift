@@ -1,7 +1,7 @@
 import SwiftTLAGateCore
 import Testing
 
-/// What the gate reads a model's members as, and what it still reads when a target names known gaps.
+/// Resolve members and enforce module rules across source files.
 struct GateScopeTests {
     /// Two files each declare a `fileprivate` model named `Gadget`, as Swift allows. Each holder holds the one of its
     /// own file, so the holder whose `Gadget` can say no after the step writes is refused, whichever file is read first.
@@ -39,9 +39,7 @@ struct GateScopeTests {
                 "\(result.diagnostics)")
     }
 
-    /// A file whose models a target names as known gaps leaves those models unread, but the rules that read the whole
-    /// module still read it: here, an extension that gives a standard word another meaning for every model.
-    @Test func aKnownGapFileStillFollowsTheModuleRules() {
+    @Test func aSiblingFileCannotRedefineTheMeaningOfAppend() {
         let gap = """
             @TLAModel struct Dummy {
                 private(set) var n = 0
@@ -59,12 +57,11 @@ struct GateScopeTests {
                 }
             }
             """
-        let result = Gate.check(sources: [("Gap.swift", gap), ("Climber.swift", climber)], unread: ["Gap.swift"])
+        let result = Gate.check(sources: [("Gap.swift", gap), ("Climber.swift", climber)])
         #expect(result.diagnostics.contains { $0.span.file == "Gap.swift" }, "\(result.diagnostics)")
     }
 
-    /// The models of a known-gap file are not read, so a model there that the gate would refuse is not refused.
-    @Test func aKnownGapFileLeavesItsModelsUnread() {
+    @Test func aLateRefusalPreventsPublication() {
         let gap = """
             @TLAModel struct Odd {
                 private(set) var n = 0
@@ -74,8 +71,8 @@ struct GateScopeTests {
                 }
             }
             """
-        #expect(!Gate.check(sources: [("Gap.swift", gap)]).diagnostics.isEmpty)
-        let result = Gate.check(sources: [("Gap.swift", gap)], unread: ["Gap.swift"])
-        #expect(result.diagnostics.isEmpty && result.declarations.isEmpty, "\(result.diagnostics)")
+        let result = Gate.check(sources: [("Gap.swift", gap)])
+        #expect(result.diagnostics.contains { $0.span.file == "Gap.swift" && $0.message.contains("before the first assignment") })
+        #expect(result.declarations.isEmpty && result.memberRecords.isEmpty && result.bindings.isEmpty)
     }
 }
