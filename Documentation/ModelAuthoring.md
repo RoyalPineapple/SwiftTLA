@@ -63,8 +63,8 @@ identical in a snapshot. They differ when checking whether the system is stuck.
 
 Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
 
-1. **Declare the machine once.** Write a `@TLAModel` struct. `private(set) var` properties hold state and `let` properties without a value take configuration inputs. Declare inputs with `@Action`. When the order of steps matters, write a [process](#processes). To check several models together, hold them as `@Owned` or `@Linked` members of one model with an [`@Outputs` method](CheckingMachinesTogether.md) for each. SwiftTLA derives the `State`, `Action` and `Machine` types.
-2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
+1. **Declare the machine once.** Write a `@TLAModel` struct. `private(set) var` properties hold state and `let` properties without a value take configuration inputs. Declare inputs with `@Action`. When the order of steps matters, write a [process](#processes). To check several models together, hold them as `@Owned` or `@Linked` members of one model with an [`@Outputs` method](CheckingMachinesTogether.md) for each. SwiftTLA derives `Action` and the operations that drive the model.
+2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic checking code uses the model’s `Subject`, including its `Identity` and `Action` types. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
 3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
 4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `#when` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
 5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift).
@@ -172,7 +172,7 @@ can run.
 For a manual execution trace, commit one process turn at a time.
 
 ```swift
-var customer = try TypedCustomerTurn.Machine.makeMachine(.init(ticket: 7))
+var customer = try TypedCustomerTurn.makeMachine(.init(ticket: 7))
 try customer.step(.collect)
 // receipt == 8, trail == 19
 try customer.step(.finish)
@@ -227,7 +227,7 @@ the protocols of every `@Service` property the model has:
 struct Backend: Checkout.Services {
     func charge(_ cents: Int) async -> Checkout.Receipt { ... }
 }
-let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, state, inbox in ... }
+let checkout = try await Checkout.Actor(services: Backend()) { output, state, inbox in ... }
 ```
 
 Swift refuses a gateway that leaves out a call. The step waits until the
@@ -709,14 +709,14 @@ formal identity even when computation uses a different backing representation.
 
 ### Authored collection types
 
-The generated machine accepts and returns the authored `State`, including
-collection fields written through type aliases. Computation can use a
+The model retains its Swift fields, including collections written through
+type aliases. Computation can use a
 different representation where formal identity requires it.
 
 The compiler diagnoses violations of these two rules at compile time.
 
 **One spelling of each collection type** (`mixedCollectionSpelling`). A model
-writes each collection type the same way everywhere in its `State`,
+writes each collection type the same way everywhere in its stored fields,
 `Configuration` and records. Models write Swift's `Set`, `Dictionary` and
 `String`; SwiftTLA's formal collection types are internal to the package. Use
 `ZeroBasedSequence` for contiguous offsets starting at zero and `Dictionary`
@@ -725,7 +725,7 @@ for sparse keys.
 **No hand-written equality in model state** (`customEqualityInModelState`).
 Model state compares every value by its formal identity: two values are equal
 exactly when TLA+ says they are. A struct or enum that writes its own `==` or
-`hash(into:)` says something else, so it cannot be stored in `State`,
+`hash(into:)` says something else, so it cannot be stored in model state,
 `Configuration`, an action payload or a record those hold. To fix the error,
 remove the hand-written members and let Swift derive them, or model the
 distinction the custom equality was hiding as a field. The static
@@ -743,9 +743,9 @@ snapshot when a send fails.
 
 ### Refinement mappings
 
-Declare a computed `@Refinement` property returning the target model's
-`State`. For a configured target, return a tuple with the target's
-`Configuration` and `State`. The Swift type checker validates every supplied
+Declare a computed `@Refinement` property returning the target model.
+Supply its configuration together with its fields, as in
+`Target(value: count, limit: bound + 1)`. The Swift type checker validates every supplied
 field. Use `formalProjection(value)` only where two corresponding fields
 need a structural conversion. The compiler constructs the destination
 record, enum or collection with its own Swift type.

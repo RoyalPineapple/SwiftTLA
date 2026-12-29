@@ -54,9 +54,9 @@ struct SequentialCounter {
 In a throwing function, create the machine and take one process turn.
 
 ```swift
-var counter = try SequentialCounter.Machine.makeMachine()
+var counter = try SequentialCounter.makeMachine()
 try counter.step(.advance)
-print(counter.state.value)  // 1
+print(counter.value)  // 1
 ```
 
 After that call, `value < 5` still holds. A second `step(.advance)` throws
@@ -119,17 +119,16 @@ Two declarations describe the clock.
 
 ## Run the generated machine
 
-Each `ClockModel.Machine` instance has its own state. Pick its start and take
+Each `ClockModel` instance has its own state. Pick its start and take
 one tick with `step`. The clock's process never finishes, so it never becomes
 idle: drive it with `step`, which takes one transition, instead of `send`.
 
 ```swift
-var clock = try ClockModel.Machine.makeMachine(
+var clock = try ClockModel.makeMachine(
     .init(hour: 16, minute: 19, second: 59)
 )
 try clock.step(.tick)
-print(clock.state)
-// State(hour: 16, minute: 20, second: 0)
+print(clock.hour, clock.minute, clock.second)  // 16 20 0
 ```
 
 ## Check the clock

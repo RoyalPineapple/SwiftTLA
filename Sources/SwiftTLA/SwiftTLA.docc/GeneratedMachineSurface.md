@@ -1,17 +1,16 @@
 # Generated machine surface
 
-`@TLAModel` compiles a Swift struct at build time and generates a nested
-`Machine`. Its initialization, guards, and transitions execute ordinary Swift
+`@TLAModel` makes a standalone Swift struct executable. Its initialization, guards, and transitions execute ordinary Swift
 without runtime specification compilation or interpretation. Declare independent
 inputs with `@Action` and ordered turns with a `@Process` that awaits `@Step`
 methods. The machine runs your own compiled methods.
 
 ## Generated types
 
-Each generated machine exposes these `Sendable` value types:
+Generic code can use the model’s `Subject` type.
 
-- `State`: the authored Swift value with its declared fields.
-- `Snapshot`: the complete execution state, including compiler-owned control.
+- A standalone model is its own subject. A model with members runs as its `Interleaving`.
+- `Identity` includes control state and is the type of the subject’s `snapshot`.
 - `Action`: a typed action identity and typed parameters.
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
 
@@ -30,16 +29,15 @@ selects one concrete action with its payload.
 
 ## Direct generated-machine execution
 
-`Machine.makeMachine()` selects the preferred start or requires a unique legal
-start. Pass a typed `State` to `Machine.makeMachine(_:)` to select a legal start.
+`Model.makeMachine()` selects the preferred start or picks a legal start at random.
+Pass a model value to `Model.makeMachine(_:)` to select a legal start.
 
-`send(_:)` applies one typed action. `isEnabled(_:)` reports whether one action
-is permitted in the current state. Both methods can throw. `state` exposes the
-current authored value. `snapshot` includes hidden control used during execution.
+`send(_:)` applies a typed input and runs inside steps. `isEnabled(_:)` reports whether one action
+is permitted in the current state. Both methods can throw. Read fields directly on the model. `snapshot` includes hidden control used during execution.
 
 A process with a terminal step can expose the generated `.Terminating`
 action. Include it in an exhaustive Swift switch when the generated enum has
-that case. When the machine finishes, sending the terminal action leaves its
+that case. When the machine finishes, stepping the terminal action leaves its
 snapshot unchanged.
 
 SwiftUI stores the generated machine directly in `@State`. A successful
@@ -54,9 +52,9 @@ needs a handler, which gets each output with the state after its step and an
 inbox to send inputs back.
 
 ```swift
-let actor = try await IndependentCounter.Machine.Actor()
+let actor = try await IndependentCounter.Actor()
 try await actor.send(.advance)
-let seeded = try await IndependentCounter.Machine.Actor(.init(value: 0))
+let seeded = try await IndependentCounter.Actor(.init(value: 0))
 
 let actorState = await actor.state
 let seededState = await seeded.state

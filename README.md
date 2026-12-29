@@ -137,10 +137,10 @@ A lock that never opens satisfies this rule. [Checking progress](Documentation/S
 Take one step at a time with `step`, or let `send` run the machine until it is idle. Both run the same methods as the checker.
 
 ```swift
-var merge = try SortedMerge.Machine.makeMachine(configuration: .init(left: [1, 3], right: [3]))
+var merge = try SortedMerge.makeMachine(configuration: .init(left: [1, 3], right: [3]))
 try merge.step(.pick)
 try merge.step(.append)
-print(merge.state.merged)  // [1]
+print(merge.merged)  // [1]
 ```
 
 [Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L65-L86)

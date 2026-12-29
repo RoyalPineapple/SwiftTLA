@@ -17,7 +17,7 @@
 | [Checking machines together](CheckingMachinesTogether.md) | Models that hold other models: owned and linked members, outputs, many copies, TLA+ export. |
 | [Model authoring reference](ModelAuthoring.md) | The full rules of the checked Swift subset. |
 | [Typed collections](ModelCollections.md) | `TotalMap`, records and collections in model state. |
-| [Generated machines](GeneratedMachines.md) | The `Machine` and `Actor` a model generates, and how an app drives them. |
+| [Generated machines](GeneratedMachines.md) | How an app runs the model directly or through its `Actor`. |
 | [A counter and a clock in SwiftUI](CounterAndClock.md) | A small app that runs a checked model. |
 | [Find a double booking in Ticket Office](TicketOfficeWalkthrough.md) | The Ticket Office story, step by step. |
 

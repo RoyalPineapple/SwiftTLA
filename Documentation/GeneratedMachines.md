@@ -1,14 +1,13 @@
 # Generated machines
 
-`@TLAModel` generates a typed Swift state machine. The machine owns its
-execution state and exposes the declared fields through the model’s `State`
-value. Sending a typed action runs your own method and updates the machine in
-place.
+For a model without members, the struct you write is the executable value.
+`@TLAModel` adds typed actions and the operations that drive them.
+Sending an action runs your method and updates that value in place.
 
 ```swift
-var machine = try IndependentCounter.Machine.makeMachine()
+var machine = try IndependentCounter.makeMachine()
 try machine.send(.advance)
-let state = machine.state
+let value = machine.value
 ```
 
 Application code uses the generated machine. See the [independent counter](CounterAndClock.md#write-and-run-your-first-action)
@@ -59,15 +58,13 @@ A method marked `@Process` is a `private static async throws` function. Its body
 awaits the modeled turns in order. The compiler resolves each result's next
 turn and both backends use that continuation. A direct call such as `try await BoundedCounter.count()`
 stops the program, because no machine is running it. To take a specific
-process turn use the generated `Machine`'s `step(_:)`. The actor also runs
+process turn use `step(_:)` on the model. The actor also runs
 startup turns automatically. A process model runs on macOS 15, iOS 18 or later, and on Linux.
 
 ## State, actions, and transitions
 
-A caller uses three value types.
-
-- The generated `State` contains the application fields. Reading `machine.state` returns their current values.
-- `Snapshot` retains the complete execution state, including compiler-owned control state.
+- Read the application fields on the model, for example `machine.value`.
+- `machine.snapshot` includes the execution control needed to distinguish states. Its type is the subject’s `Identity`.
 - `Action` contains declared actions and their typed parameters.
 
 The method name determines the generated action case. Readers–Writers marks
@@ -89,7 +86,7 @@ nested values.
 Use `try machine.step(action)` to take one transition, nothing more. When a
 `#oneOf` gives the step several outcomes, it takes one at random, as `send`
 does. It returns `Void`. Read
-`machine.state` after success and save any fields you need before stepping.
+the updated fields after success and save any fields you need before stepping.
 `try machine.send(action)` accepts a public `@Action` input and then runs the
 machine until it is idle. Use `step(_:)` to commit a particular internal turn
 when inspecting execution. Sending an internal turn throws
@@ -97,8 +94,8 @@ when inspecting execution. Sending an internal turn throws
 Use `try await actor.send(action)` for an actor-owned machine.
 
 Distinctness is equality of complete snapshots. Pending effect requests, queued
-messages, and process control can distinguish successors with equal public
-`State` values. If two authored branches yield equal complete snapshots, a
+messages, and process control can distinguish successors whose visible
+fields agree. If two authored branches yield equal complete snapshots, a
 step commits once. A connected session delivers the committed requests in
 order. The checker visits both occurrences in order. A retained graph gives each its own transition slot, even when both lead to the same state.
 
@@ -126,24 +123,24 @@ control, so each branch can continue independently. When a path already supplies
 an exact destination, `successor(for:matching:)` returns the machine for that
 snapshot if the action can reach it.
 
-A computed `static var initial: State` on the model gives
+A computed `static var initial: Self` on the model gives
 `makeMachine()` its default. When fields have explicit initial domains, the
 default must identify one legal snapshot, including its hidden control state.
 Validation constructs the legal starts in choice order before expanding the first
 state. An empty choice domain skips that binding. An evaluation fault ends the
 check at that binding, including when a previous binding produced a valid start.
 No earlier start is expanded and no later binding is attempted. Without a default,
-`makeMachine()` requires a single legal snapshot.
+`makeMachine()` picks one of the legal starts at random.
 
 | Entry point | Starts used |
 | --- | --- |
-| `Machine.makeMachine()` | The authored preferred start; with no preference, one of the legal starts at random (each equally likely), as a `#anyOf` start. `makeMachine(using: &generator)` repeats it with a seeded generator. |
-| `Machine.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
-| `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
+| `Model.makeMachine()` | The authored preferred start; with no preference, one of the legal starts at random (each equally likely), as a `#anyOf` start. `makeMachine(using: &generator)` repeats it with a seeded generator. |
+| `Model.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
+| `Model.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
 | `#check(Model.self)` | Every permitted start, as `initialMachines()` gives them. |
 
-The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/main.swift)
-chooses value 2 by default, also accepts value 1, and rejects value 3. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+The [preferred level example](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/PreferredLevelStartTests.swift)
+chooses level 1 by default, also accepts 0 and 2, and rejects level 3. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
 starts both modes at the same public state, sends the same actions, and
 observes a different badge. Supply the intended configuration as well as a
 typed start when the model declares both.
@@ -321,11 +318,11 @@ input sent to a session. Sent to the closed old session, it throws
 
 ## Use the machine in an app
 
-An app uses one runtime for every model: the machine. A model with members and
-wires runs as one machine; a single model runs as a machine of one part.
+A model with members runs through its generated `Interleaving`. This value
+holds the whole composition, including the queues for linked messages.
 
 ```swift
-var machine = try Home.Machine.makeMachine()
+var machine = try Home.Interleaving.makeMachine()
 let outputs = try machine.send(.press)
 ```
 
@@ -475,9 +472,9 @@ same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in
 | --- | --- |
 | `@TLAModel` | Generates the typed machine surface for a source model. |
 | `GeneratedMachineError` | Reports a rejected or invalid generated-machine operation. |
-| Generated `State` | Holds declared model variables as Swift values. |
+| `Subject` | The type the checker explores. A standalone model is its own subject. A holder uses its `Interleaving`. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
-| Generated `state` | Reads the complete current generated state. |
+| `snapshot` | Reads the subject’s complete current identity. |
 | Generated `step(_:)` | Takes one transition: one typed action, or throws. A `#oneOf` with several values takes one at random. |
 | Generated `send(_:)` | Takes one input, then runs the machine's inside steps until it is idle, and returns the outputs. |
 | Generated `connect(_:)` | Connects a handler `{ output, state in … }` and returns a `MachineSession`. |

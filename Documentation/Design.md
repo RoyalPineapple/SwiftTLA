@@ -35,9 +35,8 @@ Decisions the runtime makes, such as which step of a model with members runs
 next, are engine models (below). The hand-written runtime only carries them out.
 
 An exploration key includes the complete execution state, including control
-locations. The application-facing `State` can omit those details; the
-generated `Snapshot` cannot. Equal application projections alone do not
-establish equal execution states.
+locations. Two values with the same visible fields can have different
+`snapshot` values if their processes are at different steps.
 
 ## Formal syntax ownership
 

@@ -72,12 +72,12 @@ import Testing
 Send the four actions to a machine to keep the exact sequence as a regression test. You can set a breakpoint and step through it in Xcode.
 
 ```swift
-var office = try TicketOffice.Machine.makeMachine(configuration: .init(reserveFirst: false))
+var office = try TicketOffice.makeMachine(configuration: .init(reserveFirst: false))
 try office.send(.begin(buyer: 1))
 try office.send(.begin(buyer: 2))
 try office.send(.approve(buyer: 1))
 try office.send(.approve(buyer: 2))
-#expect(office.state.booked == [1, 2])
+#expect(office.booked == [1, 2])
 ```
 
 ### Reserve the seat before taking payment
@@ -110,7 +110,7 @@ For these two buyers and one seat, [there are no other reachable states left to 
 
 Suppose you’ve checked a model of your booking system. How do you keep the implementation in sync as the design changes?
 
-Write the configuration, state, and transitions on one `@TLAModel` struct. The macro generates `Configuration`, `State`, `Action`, and `Machine`. Each `@Action` method becomes one atomic transition. `@In(Self.buyers)` limits the generated `buyer` argument to the two buyers.
+Write the configuration, state, and transitions on one `@TLAModel` struct. The macro adds `Configuration`, `Action` and the operations that run the model. Each `@Action` method becomes one atomic transition. `@In(Self.buyers)` limits the generated `buyer` argument to the two buyers.
 
 When the checker tries to book A1 for Bob, **it runs the same Swift code** that handles his purchase in the [ticket office actor](../Demo/Models/Sources/TicketBooking/TicketPurchaseSession.swift).
 

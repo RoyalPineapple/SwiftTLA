@@ -12,7 +12,7 @@ Rules
 
 - It goes on a `struct`, and the struct is the whole machine. Stored properties are the state, methods are the steps, and computed properties are the claims (the things you expect to be true).
 - Declare the structs and enums the state uses inside the model's struct, where the macro can read them. An enum without payloads needs nothing more: the checker tries each of its cases.
-- The macro writes `Foo.Machine` for you. Your app sends actions to it, the checker explores it, and both run your own methods. The machine you check is the machine you run.
+- The macro gives `Foo` a typed action API. The app and checker both run your own methods.
 - If the macro can’t give something a precise meaning, you get a compile error right at your line. It never guesses.
 
 Example
@@ -33,9 +33,9 @@ struct Counter {
     @Invariant var neverTooBig: Bool { count <= 3 }
 }
 
-var counter = try Counter.Machine.makeMachine()
+var counter = try Counter.makeMachine()
 try counter.send(.increment)
-counter.state.count // 1
+counter.count // 1
 ```
 
 ## Test an invariant before writing actions
@@ -61,14 +61,14 @@ public struct Seat {
 Try a few values in a Swift Testing test. You can construct a state even if the machine can never reach it.
 
 ```swift
-let sold = Seat.State(booked: [1])
+let sold = Seat(booked: [1])
 #expect(sold.satisfiesAll)
 
-let competing = Seat.State(pending: [1, 2])
+let competing = Seat(pending: [1, 2])
 #expect(competing.satisfies(.oneSeat))
 #expect(!competing.satisfies(.exclusiveReservation))
 
-let soldTwice = Seat.State(booked: [1, 2])
+let soldTwice = Seat(booked: [1, 2])
 #expect(!soldTwice.satisfies(.oneSeat))
 ```
 
@@ -180,7 +180,7 @@ Example
 And in the app:
 
 ```swift
-var foo = try Foo.Machine.makeMachine(.init(limit: 3))
+var foo = try Foo.makeMachine(configuration: .init(limit: 3))
 try foo.send(.increment)
 try foo.send(.book(seat: 2))   // throws if the action is not enabled
 ```
@@ -416,7 +416,7 @@ struct Camera {
 And in the app:
 
 ```swift
-let camera = try Camera.Machine.makeMachine()
+let camera = try Camera.makeMachine()
 let session = camera.connect { output, state in
     switch output {
     case .startWriter(let attempt): writer.start(attempt: attempt)

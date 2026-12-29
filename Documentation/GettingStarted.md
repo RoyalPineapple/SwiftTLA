@@ -189,7 +189,7 @@ import Testing
 
 ## Put the machine in your app
 
-Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
+Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.clean` to draw the badge.
 
 When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs your own `finished()` method, the one the checker explored. Your app handles the actual file write.
 

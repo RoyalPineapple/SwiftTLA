@@ -6,8 +6,8 @@ Generate typed Swift state machines from model structs.
 
 Apply `@TLAModel` to a struct. `private(set) var` properties hold model state.
 `let` properties without a value are configuration inputs, given whenever a
-machine or a check is made. The macro derives the generated `State`, `Action`,
-`Machine`, and `Actor`. The machine runs your own compiled methods.
+machine or a check is made. The macro adds typed actions and an `Actor` for driving the model.
+Both use your compiled methods.
 
 ## Authoring a model
 
@@ -48,7 +48,7 @@ struct Counter {
     @Invariant var bounded: Bool { count <= 1 }
 }
 
-var counter = try Counter.Machine.makeMachine()
+var counter = try Counter.makeMachine()
 try counter.send(.advance)
 ```
 
