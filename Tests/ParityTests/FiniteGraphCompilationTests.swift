@@ -23,15 +23,9 @@ struct FiniteGraphCompilationTests {
     }
   }
 
-  @Test("a batch preserves each scenario selection and rejects changed authored input")
-  func checksSourceBetweenConfigurations() throws {
-    let relative = "Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    let file = root.appendingPathComponent(relative)
-    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: root) }
-    try FileManager.default.copyItem(at: projectURL(relative), to: file)
-    var batch = CorpusRenderBatch(root: root)
+  @Test("one compiled model preserves each scenario selection")
+  func checksDistinctConfigurations() throws {
+    var batch = CorpusRenderBatch()
     let scenarios = try ConfiguredCounter.scenarios()
     let first = try #require(scenarios.first)
     let second = try #require(scenarios.last)
@@ -40,12 +34,5 @@ struct FiniteGraphCompilationTests {
     #expect(initial.compiledValidation?.name == first.name)
     #expect(other.compiledValidation?.name == second.name)
     #expect(initial.tlaBundle.cfg != other.tlaBundle.cfg)
-    try Data("struct Unrelated {}".utf8).write(to: file)
-    do {
-      _ = try batch.render(first)
-      Issue.record("A prior compilation survived replacement of its authored input")
-    } catch let error as CompilationDiagnostic {
-      #expect(error.code == .unknownReference)
-    }
   }
 }

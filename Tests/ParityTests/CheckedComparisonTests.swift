@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import struct SwiftTLACheckedModel.ComparisonArtifact
 import SwiftTLACompiler
 import Testing
 @testable import UpstreamParity
@@ -76,25 +77,39 @@ struct CheckedComparisonTests {
         }
     }
 
-    @Test func anEditedActionCannotReuseTheNativeMachinesIdentity() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let path = "Sources/UpstreamParity/ValidationModels/ActionReferencesModel.swift"
-        let file = root.appendingPathComponent(path)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let source = try String(contentsOf: projectURL(path), encoding: .utf8)
-        try source.write(to: file, atomically: true, encoding: .utf8)
-        let scenarios = try #require(try modelValidationScenarios(for: "action-references"))
-        let scenario = try #require(scenarios.first)
-        var batch = CorpusRenderBatch(root: root)
-        _ = try batch.render(scenario)
-        try source.replacingOccurrences(of: "count = amount", with: "count = amount + 1")
-            .write(to: file, atomically: true, encoding: .utf8)
-        do {
-            _ = try batch.render(scenario)
-            Issue.record("The changed action passed the source identity check")
-        } catch let error as CompilationDiagnostic {
-            #expect(error.code == .compilationIdentityMismatch)
+    @Test func onlyTheArtifactPairedWithThisOwnerCanDriveComparison() throws {
+        let input = ActionReferencesModel._comparisonInput
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: input.path))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        func read(_ name: String = "ActionReferencesModel", fileName: String = "ActionReferencesModel") throws -> ComparisonArtifact {
+            try ComparisonArtifact.read((file.path, input.digest), declaration: name, file: "ValidationModels/\(fileName).swift")
+        }
+        try bytes.write(to: file)
+        let checked = try read()
+        #expect(checked.digest == ActionReferencesModel._swiftTLADeclaration?.digest)
+        #expect(checked.inputs.count == 64)
+        for (name, source) in [("StringLiteralModel", "ActionReferencesModel"), ("ActionReferencesModel", "StringLiteralModel")] {
+            do {
+                _ = try read(name, fileName: source)
+                Issue.record("Accepted a different registration")
+            } catch let error as CompilationDiagnostic {
+                #expect(error.code == .unknownReference)
+            }
+        }
+        let other = try Data(contentsOf: URL(fileURLWithPath: StringLiteralModel._comparisonInput.path))
+        for replacement: Data? in [bytes + Data([32]), other, nil] {
+            if let replacement {
+                try replacement.write(to: file)
+            } else {
+                try FileManager.default.removeItem(at: file)
+            }
+            do {
+                _ = try read()
+                Issue.record("A missing or changed comparison reused the compiled identity")
+            } catch let error as CompilationDiagnostic {
+                #expect(error.code == .compilationIdentityMismatch)
+            }
         }
     }
 }
